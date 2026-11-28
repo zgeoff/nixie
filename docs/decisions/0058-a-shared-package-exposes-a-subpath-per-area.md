@@ -7,16 +7,17 @@
 
 A package that others import exposes a few named subpaths in its `exports` map, one per area of what
 it offers, such as `@heynixie/tools/registry` and `@heynixie/tools/run`. Each subpath points at a
-small entry file that re-exports only that area. A package that is truly one area keeps `.`. Every
-other package drops `.`, so an import always names the area it uses.
+small entry file that re-exports only that area. A package that is truly one area keeps `.`. A
+package that offers several areas drops `.` when its split lands, so an import then names the area
+it uses.
 
 The verify registry names each feature's entry files, and wringer walks the imports of those files
 one file at a time. A feature is changed when a file its entries reach is changed.
 
-A package that offers several areas gets its subpaths when its pull request lands, and follows the
-old rule until then: its `exports` map still points `.` at `src/index.ts`. A one-area package, such
-as `libs/retry`, never splits. The
-[split of the shared packages](https://linear.app/zgeoff/issue/GEO-2903) is tracked in Linear.
+Until that split lands, the package follows the old rule: its `exports` map still points `.` at
+`src/index.ts`. A one-area package, such as `libs/retry`, never splits. The
+[split of the shared packages](https://linear.app/zgeoff/issue/GEO-2903) is tracked in Linear, and
+the [code layout](../architecture/code-layout.md#packages) holds the current rules.
 
 ## Why
 
