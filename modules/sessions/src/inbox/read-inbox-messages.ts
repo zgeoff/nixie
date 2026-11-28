@@ -2,7 +2,7 @@ import type { LogRecord } from '@heynixie/log';
 import { readRecordAttachments } from '@heynixie/log';
 import type { TasksContext } from '@heynixie/tasks';
 import { inboxKinds, isInboxRecord, ownerMessageCodec } from '@heynixie/tasks';
-import type { ApprovedReply } from '@heynixie/tools';
+import type { ApprovedReply } from '@heynixie/tools/run';
 import type { InboxMessage } from '@heynixie/wire';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { GapReader, ImageTally, MessageTimeOptions, TurnGaps } from '../types';

@@ -4,7 +4,7 @@ import type { Definitions, JSONObject, Log } from '@heynixie/log';
 import { publishChanged, subscribeToChanged } from '@heynixie/log';
 import type { Logger } from '@heynixie/logger';
 import type { ProposalConfig, ProposalKindHandler } from '@heynixie/proposals';
-import { renderChangedSentence } from '@heynixie/tools';
+import { renderChangedSentence } from '@heynixie/tools/run';
 import { buildActionConnector } from './call/build-action-connector';
 import { pickCallGate } from './call/pick-call-gate';
 import { runServerCall } from './call/run-server-call';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { startTestDevices } from '../test-utils';
 import { buildDeviceTools } from './build-device-tools';
 

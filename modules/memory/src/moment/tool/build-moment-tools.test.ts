@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readRecords, writeRecords } from '@heynixie/log';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 /* oxlint-disable id-length -- the image pointer's field is n, as the number input of log.read_image names it */
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

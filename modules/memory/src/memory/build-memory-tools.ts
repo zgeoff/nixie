@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildMomentTools } from '../moment/tool/build-moment-tools';
 import type { RecallLineOptions } from '../recall/build-recall-tool';
 import { buildRecallTool } from '../recall/build-recall-tool';

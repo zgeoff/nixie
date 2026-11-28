@@ -1,4 +1,4 @@
-import { toSDKToolName } from '@heynixie/tools';
+import { toSDKToolName } from '@heynixie/tools/registry';
 
 // for each tool that needs a connection, by name, the short IDs of the connections that hold its
 // scopes now

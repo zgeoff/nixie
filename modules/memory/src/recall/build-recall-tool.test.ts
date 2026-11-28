@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { recallPageLimitBytes } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

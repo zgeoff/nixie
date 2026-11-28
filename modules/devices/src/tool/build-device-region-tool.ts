@@ -7,7 +7,7 @@ import {
   regionMarkdownLimit,
   regionPackagesLimit,
 } from '@heynixie/contract';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { readRegionCall } from './read-region-call';

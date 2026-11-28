@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildBuiltInBudgets } from '@heynixie/budgets';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { buildToolRegistry, findToolDeclaration, startToolEndpoint } from '@heynixie/tools';
-import type { ToolSource } from '@heynixie/tools';
+import type { ToolSource } from '@heynixie/tools/definition';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { buildStubActionQueue, withTestToolClient } from '@heynixie/tools/test-utils';
 import type { StandInMcp } from './start-stand-in-mcp';
 

@@ -1,6 +1,11 @@
 import { createShortID } from '@heynixie/db';
-import type { ConnectorFailure, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools';
-import { ToolResultRefusedError } from '@heynixie/tools';
+import type {
+  ConnectorFailure,
+  ToolDefinition,
+  ToolOutcome,
+  ToolRun,
+} from '@heynixie/tools/definition';
+import { ToolResultRefusedError } from '@heynixie/tools/definition';
 import type { DrawReply, ImageProvider } from '../types';
 import { getPageSession } from '../utils/get-page-session';
 import { probeSessionEnded } from '../web/probe-session-ended';

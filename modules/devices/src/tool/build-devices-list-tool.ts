@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { readDeviceWake } from '../device/read-device-wake';
 import { readDevices } from '../device/read-devices';
 import { readLayout } from '../layout/read-layout';

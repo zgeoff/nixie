@@ -2,7 +2,7 @@ import type { CheckedTables } from '@heynixie/db';
 import type { Decision, JSONObject } from '@heynixie/log';
 import type { CallDestination, Effect } from '@heynixie/policy';
 import type { TaskClaim, TasksTables } from '@heynixie/tasks';
-import type { ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
 
 export type ActionStatus = 'pending' | 'done' | 'failed' | 'unknown';
 

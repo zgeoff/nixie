@@ -2,7 +2,7 @@ import type { CompactionSettings } from '@heynixie/compaction';
 import type { Logger } from '@heynixie/logger';
 import type { SpendContext } from '@heynixie/spend';
 import type { StepInput, StepResult, TaskMessaging, TasksContext } from '@heynixie/tasks';
-import type { ToolEndpoint } from '@heynixie/tools';
+import type { ToolEndpoint } from '@heynixie/tools/definition';
 import type {
   ConversationMemory,
   ConversationMemorySettings,

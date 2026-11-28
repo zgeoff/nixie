@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 import { makeTypedExemption } from './make-typed-exemption';
 
 function setupTest(isTyped: boolean, covers: 'named_url' | 'redirects') {

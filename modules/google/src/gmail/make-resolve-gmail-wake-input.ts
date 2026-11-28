@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log';
 import { conversationTaskID } from '@heynixie/tasks';
-import type { InputResolution, ToolResolveContext } from '@heynixie/tools';
+import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { pickWakeTiming, resolveWakeTarget } from '@heynixie/triggers';
 import { findTextField } from './find-text-field';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';

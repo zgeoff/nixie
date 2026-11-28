@@ -5,7 +5,7 @@ import type {
   ProviderResponse,
 } from '@heynixie/connectors';
 import { packageInputSchema } from '@heynixie/contract';
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import { readPackageCard } from '../package/package-card';
 import { readDevicePackage } from '../package/read-device-packages';
 import type { DeviceToolOptions } from './device-tool-options';

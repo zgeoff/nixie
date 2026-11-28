@@ -13,7 +13,7 @@ import {
 } from '@heynixie/policy';
 import { buildPolicyCall } from '@heynixie/policy/test-utils';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
-import { toolCalledCodec } from '@heynixie/tools';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import type { SeedParts } from '../seed/run-queued-seed';

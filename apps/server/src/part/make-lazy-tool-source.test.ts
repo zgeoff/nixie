@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { makeLazyToolSource } from './make-lazy-tool-source';
 

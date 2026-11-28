@@ -1,6 +1,6 @@
 import { withWriteTransaction } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
-import { findToolPins } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { findToolPins } from '@heynixie/tools/registry';
 import { endWakeRuleInTransaction, readWakeRules } from '@heynixie/triggers';
 import { z } from 'zod';
 import { pickPinnedContexts } from '../call/pick-pinned-contexts';

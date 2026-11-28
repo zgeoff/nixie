@@ -1,5 +1,5 @@
 import { imageLimits } from '@heynixie/contract';
-import type { ImageRoom } from '@heynixie/tools';
+import type { ImageRoom } from '@heynixie/tools/definition';
 
 // the base64 form of the largest image the model is sent, which the session's caps count
 export const largestImageBytes = Math.ceil(imageLimits.bytes / 3) * 4;

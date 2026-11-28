@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildImageDrawTool } from './build-image-draw-tool';
 import { buildImageImportTool } from './build-image-import-tool';
 import { buildImageListTool } from './build-image-list-tool';

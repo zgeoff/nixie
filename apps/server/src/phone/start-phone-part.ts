@@ -14,7 +14,7 @@ import {
 } from '@heynixie/phone';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
 import type { TasksContext } from '@heynixie/tasks';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { TriggerSource } from '@heynixie/triggers';
 import invariant from 'tiny-invariant';
 import type { PhoneInputs } from './create-phone-inputs';

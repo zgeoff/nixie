@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
 test.each([

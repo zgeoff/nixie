@@ -1,5 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log';
-import type { MemoryWriteVerdict } from '@heynixie/tools';
+import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';
 import type { WriteCaller } from '../gate/gate-context';
 import { pickCoveringRule } from '../gate/pick-covering-rule';

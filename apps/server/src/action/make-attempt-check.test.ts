@@ -18,8 +18,10 @@ import {
   writePlaceActed,
 } from '@heynixie/policy';
 import { readStarterRules } from '@heynixie/policy/test-utils';
-import type { ApprovedCallRequest, ToolDefinition } from '@heynixie/tools';
-import { buildToolRegistry, toolCalledCodec } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { toolCalledCodec } from '@heynixie/tools/records';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { ApprovedCallRequest } from '@heynixie/tools/run';
 import { buildMockVariantToolDefinition } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { makeAttemptCheck } from './make-attempt-check';

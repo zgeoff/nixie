@@ -2,8 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { buildActionHash } from '@heynixie/policy';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildSandboxSpec } from '@heynixie/sandbox';
-import type { DirectResult, PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import type {
+  DirectResult,
+  PrepareRefusal,
+  Prepared,
+  ToolDefinition,
+} from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue } from '@heynixie/tools/test-utils';
 import type { ComputerHandler, ComputerReply, ComputerRequest } from '@heynixie/wire';
 import { runComputerGuest } from '@heynixie/wire';

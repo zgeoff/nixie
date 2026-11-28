@@ -1,5 +1,5 @@
 import type { Log } from '@heynixie/log';
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 import { readOwnerMessages } from '../owner/read-owner-messages';
 import { collectTypedSegments } from './collect-typed-segments';
 

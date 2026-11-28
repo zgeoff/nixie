@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { cutResultLists } from './cut-result-lists';
 import type { NotebookToolStore } from './notebook-tool-store';
 import { ownerData, untrusted } from './one-line-pattern';

@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildDeviceAddPackageTool } from './build-device-add-package-tool';
 import { buildDeviceLayoutRemoveTool } from './build-device-layout-remove-tool';
 import { buildDeviceLayoutRestoreTool } from './build-device-layout-restore-tool';

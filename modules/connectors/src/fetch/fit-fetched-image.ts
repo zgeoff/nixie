@@ -1,5 +1,5 @@
 import { imageLimits } from '@heynixie/contract';
-import type { ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
 
 export type FittedImage =
   | {

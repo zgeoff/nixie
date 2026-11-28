@@ -9,7 +9,7 @@ import { sandboxCreatedCodec } from '@heynixie/sandbox';
 import { createPlanLoginsHolder, spendProjections } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { GuestToolRun, ToolOutcome, ToolStepHold } from '@heynixie/tools';
+import type { GuestToolRun, ToolOutcome, ToolStepHold } from '@heynixie/tools/definition';
 import { buildMockToolContext, buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

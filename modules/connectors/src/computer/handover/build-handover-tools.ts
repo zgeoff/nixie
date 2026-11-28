@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ComputerToolOptions } from '../computer-tool-options';
 import { refuseComputer } from '../run-computer-call';

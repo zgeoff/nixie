@@ -19,7 +19,7 @@ import { sessionsRecordTopics, workerRecordTopics } from '@heynixie/sessions';
 import { skillsRecordTopics } from '@heynixie/skills';
 import { spendRecordTopics } from '@heynixie/spend';
 import { tasksRecordTopics } from '@heynixie/tasks';
-import { toolsRecordTopics } from '@heynixie/tools';
+import { toolsRecordTopics } from '@heynixie/tools/records';
 import { triggersRecordTopics } from '@heynixie/triggers';
 import { turnInputsRecordTopics } from '@heynixie/turn-inputs';
 import { apiRecordTopics } from '../api/api-record-topics';

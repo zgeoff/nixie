@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolOutcome } from '@heynixie/tools';
-import { renderChangedSentence } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
+import { renderChangedSentence } from '@heynixie/tools/run';
 import type { ToolForm } from '../types';
 import { buildCallOutcome } from './build-call-outcome';
 import type { ProxyCalls } from './types';

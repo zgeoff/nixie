@@ -1,6 +1,6 @@
 import type { JSONObject, RecordInput } from '@heynixie/log';
 import type { TaskControl } from '@heynixie/task-control';
-import type { JsonSchema, ToolDefinition } from '@heynixie/tools';
+import type { JsonSchema, ToolDefinition } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';
 import type { z } from 'zod';
 import type { RunMeterName } from '../run/types';

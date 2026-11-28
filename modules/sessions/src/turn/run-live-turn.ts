@@ -2,7 +2,7 @@ import type { LogRecord } from '@heynixie/log';
 import type { RuleSource } from '@heynixie/policy';
 import type { StepInput } from '@heynixie/tasks';
 import { LeaseLostError, buildStepRunID, conversationTaskID } from '@heynixie/tasks';
-import type { ToolSession } from '@heynixie/tools';
+import type { ToolSession } from '@heynixie/tools/definition';
 import type { InboxMessage, SessionPoint } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';

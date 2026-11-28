@@ -1,5 +1,5 @@
 import type { ErasureStuckPort } from '@heynixie/api';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildStuckForgetsResult } from './build-stuck-forgets-result';
 import { erasureNotStartedMessage, stuckForgetsOutput, stuckForgetsResults } from './constants';
 

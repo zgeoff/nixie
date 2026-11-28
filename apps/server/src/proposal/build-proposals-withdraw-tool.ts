@@ -1,7 +1,7 @@
 import { withWriteTransaction } from '@heynixie/log';
 import { readMergedStakes } from '@heynixie/memory';
 import { readProposal, withdrawStakeInTransaction } from '@heynixie/proposals';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readProposers } from './read-proposers';
 import type { ProposalsToolDeps } from './types';

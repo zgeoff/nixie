@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import type { MemoryWriteVerdict, ToolContext, ToolRun } from '@heynixie/tools';
+import type { MemoryWriteVerdict, ToolContext, ToolRun } from '@heynixie/tools/definition';
 
 export function buildMockToolContext(
   overrides: Partial<ToolRun> = {},

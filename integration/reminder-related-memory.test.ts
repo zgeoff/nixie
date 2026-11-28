@@ -13,8 +13,11 @@ import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildReminderSetTool } from '@heynixie/reminders';
 import { buildReminderToolCall, startTestReminders } from '@heynixie/reminders/test-utils';
 import { renderActionResult } from '@heynixie/sessions';
-import type { ApprovedRun, RelatedMemoryLookup, ToolCallOptions, ToolRun } from '@heynixie/tools';
-import { buildToolRegistry, runApprovedCall, runToolCall } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
+import type { ApprovedRun, ToolCallOptions } from '@heynixie/tools/run';
+import { runApprovedCall, runToolCall } from '@heynixie/tools/run';
 import { buildMockToolContext, buildStubActionQueue } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 

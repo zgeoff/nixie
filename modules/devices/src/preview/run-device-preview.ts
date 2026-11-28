@@ -1,5 +1,5 @@
 import { imageLimits } from '@heynixie/contract';
-import type { ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
 import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';
 import { readScreenState } from '../screen/read-screen-state';

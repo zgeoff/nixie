@@ -1,4 +1,4 @@
-import type { RunEndpoint } from '@heynixie/tools';
+import type { RunEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import type { WorkerDeps, WorkerPlan, WorkerRunNames } from './types';
 

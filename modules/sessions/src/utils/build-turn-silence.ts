@@ -1,5 +1,5 @@
 import type { EnvelopeRecord } from '@heynixie/log';
-import type { SilentEnd } from '@heynixie/tools';
+import type { SilentEnd } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 
 type TakenRecord = Pick<EnvelopeRecord, 'kind' | 'payload' | 'thread'>;

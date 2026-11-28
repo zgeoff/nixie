@@ -4,7 +4,7 @@ import type { MandateRefusal } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log';
 import { listUncoveredMemoryWrites } from '@heynixie/policy';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { memoryRuleArguments } from './memory-rule-arguments';

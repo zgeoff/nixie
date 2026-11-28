@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log';
-import { toolResultCodec } from '@heynixie/tools';
+import { toolResultCodec } from '@heynixie/tools/records';
 import type { ShortIDLookup } from '../utils/key/swapped-keys';
 import { swapToolResultUUIDs } from './swap-tool-result-uuids';
 

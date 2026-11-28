@@ -1,5 +1,5 @@
 import type { JSONObject, Log } from '@heynixie/log';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire';
 import { z } from 'zod';
 import { makeInputRecorder } from '../utils/make-input-recorder';

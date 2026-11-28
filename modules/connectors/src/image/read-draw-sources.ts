@@ -1,4 +1,4 @@
-import type { DirectResult } from '@heynixie/tools';
+import type { DirectResult } from '@heynixie/tools/definition';
 import type { DrawArguments } from './draw-arguments';
 import type { ImageSize } from './image-size';
 import { isImageSize, parseImageSize, pickNearestImageSize } from './image-size';

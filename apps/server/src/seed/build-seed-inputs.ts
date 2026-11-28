@@ -6,7 +6,7 @@ import { resolveRoleProfile } from '@heynixie/models';
 import { consentCheckerPrompt, getFixedRules } from '@heynixie/policy';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { TaskStartBounds } from '@heynixie/tasks';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 import { buildSnapshotPolicy } from './build-snapshot-policy';
 

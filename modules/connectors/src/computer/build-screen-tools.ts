@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { JSONObject } from '@heynixie/log';
 import { actionProposalLapseMs, buildActionHash } from '@heynixie/policy';
-import type { DirectResult, Prepared, ToolDefinition, ToolResolveContext } from '@heynixie/tools';
-import type { ScreenAct, ScreenBinding } from '@heynixie/wire';
+import type {
+  DirectResult,
+  Prepared,
+  ToolDefinition,
+  ToolResolveContext,
+} from '@heynixie/tools/definition';
+import type { ScreenAct } from '@heynixie/wire';
 import { z } from 'zod';
 import type { ComputerState, ScreenPrepared } from './computer-state';
 import { buildActionKey } from './computer-state';
@@ -11,6 +16,7 @@ import { isSameList } from './is-same-list';
 import { pickScreenDestinations } from './pick-screen-destinations';
 import { prepareScreenRead } from './prepare-screen-read';
 import { refuseBlockedFocus } from './refuse-blocked-focus';
+import { refuseWheelSteps } from './refuse-wheel-steps';
 import {
   makeActionScans,
   refuseComputer,
@@ -19,6 +25,7 @@ import {
 } from './run-computer-call';
 import { screenMessages } from './screen-messages';
 import { fitPicture, showPicture } from './show-picture';
+import { toBindingObject } from './to-binding-object';
 import { toFocusResult } from './to-focus-result';
 import type { ComputerAttempt } from './types';
 
@@ -228,17 +235,6 @@ function refuseOutsideDisplay(x: number, y: number): DirectResult | null {
       );
 }
 
-const maxWheelSteps = 50;
-
-function refuseWheelSteps(by: number): DirectResult | null {
-  return Number.isInteger(by) && Math.abs(by) >= 1 && Math.abs(by) <= maxWheelSteps
-    ? null
-    : refuseComputer(
-        'BAD_STEPS',
-        `by is a whole number of wheel steps, 1 to ${String(maxWheelSteps)} in either direction`,
-      );
-}
-
 const queuedNote = [
   ' The call waits for the owner to allow it, per site, and then runs against the window it was ',
   'asked about: if another window is there by then, it is refused with SCREEN_CHANGED. A click ',
@@ -384,15 +380,6 @@ async function prepareScreenAct(
     destinations: pickScreenDestinations(binding),
     expectWindow,
     ...(picture === null ? {} : { attachments: [new Uint8Array(picture.bytes)] }),
-  };
-}
-
-function toBindingObject(binding: ScreenBinding): JSONObject {
-  return {
-    windowID: binding.windowID,
-    kind: binding.kind,
-    ...(binding.tab === undefined ? {} : { tab: binding.tab }),
-    ...(binding.url === undefined ? {} : { url: binding.url }),
   };
 }
 

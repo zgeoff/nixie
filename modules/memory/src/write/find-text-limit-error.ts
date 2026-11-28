@@ -1,4 +1,4 @@
-import { countCodePoints, formatOverLimit } from '@heynixie/tools';
+import { countCodePoints, formatOverLimit } from '@heynixie/tools/definition';
 import type { MemorySubject } from '../types';
 
 // The limit hangs on the subject, which an edit that keeps it reads from the stored item, so no

@@ -1,5 +1,5 @@
-import { buildSchemaParser } from '@heynixie/tools';
-import type { ToolImage, ToolOutcome } from '@heynixie/tools';
+import { buildSchemaParser } from '@heynixie/tools/definition';
+import type { ToolImage, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ToolForm } from '../types';
 

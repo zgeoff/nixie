@@ -1,5 +1,5 @@
 import { parseJSONObject } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { requestDefinitionChange } from '../request-definition-change';
 import type { ChatToolOptions } from './chat-tool-options';

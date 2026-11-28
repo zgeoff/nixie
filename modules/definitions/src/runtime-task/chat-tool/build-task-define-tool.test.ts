@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { parseJSONObject } from '@heynixie/log';
-import type { RelatedMemoryLookup } from '@heynixie/tools';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';

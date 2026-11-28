@@ -10,7 +10,7 @@ import type {
   SandboxLimits,
 } from '@heynixie/sandbox';
 import type { SpendContext, SpendGateway } from '@heynixie/spend';
-import type { ToolEndpoint, ToolRun, ToolStepHold } from '@heynixie/tools';
+import type { ToolEndpoint, ToolRun, ToolStepHold } from '@heynixie/tools/definition';
 import type { SkillCatalogInput } from '../types';
 import type { WorkerUsed } from './worker-used';
 

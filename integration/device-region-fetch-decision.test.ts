@@ -4,8 +4,10 @@ import { startTestDevices } from '@heynixie/devices/test-utils';
 import type { RuleEntry } from '@heynixie/policy';
 import { makeDecisionPoint } from '@heynixie/policy';
 import { waitForCondition } from '@heynixie/testing';
-import type { ToolCallOptions, ToolRun } from '@heynixie/tools';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { ToolCallOptions } from '@heynixie/tools/run';
+import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 

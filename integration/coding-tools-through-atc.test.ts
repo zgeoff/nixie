@@ -4,7 +4,7 @@ import { buildATCAdapter } from '@heynixie/coding-atc';
 import { buildMemoryCursorStore, startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
 import { startTestCodingOn } from '@heynixie/coding/test-utils';
 import { writeTaskControl } from '@heynixie/tasks';
-import { buildSchemaParser } from '@heynixie/tools';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {

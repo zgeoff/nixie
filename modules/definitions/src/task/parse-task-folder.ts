@@ -2,7 +2,7 @@ import type { JSONObject } from '@heynixie/log';
 import { parseJSONObject } from '@heynixie/log';
 import { checkPromptOverride } from '@heynixie/prompts';
 import { sandboxStartSchema } from '@heynixie/tasks';
-import { checkCallCaps, collectHeldToolNames } from '@heynixie/tools';
+import { checkCallCaps, collectHeldToolNames } from '@heynixie/tools/registry';
 import { z } from 'zod';
 import { normalizeInstructions } from '../definition/normalize-instructions';
 import { buildDefinitionHash } from './build-definition-hash';

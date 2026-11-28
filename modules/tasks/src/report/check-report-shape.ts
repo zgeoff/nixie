@@ -1,4 +1,4 @@
-import { buildSchemaParser } from '@heynixie/tools';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import { reportShapeSchema } from './report-shape-schema';
 import type { FieldKeyword, FieldType, ReportShape, ShapeFault } from './types';
 

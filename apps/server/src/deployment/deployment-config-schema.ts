@@ -24,7 +24,7 @@ import { approvalsConfigSchema, quietHoursSchema } from '@heynixie/proposals';
 import { remindersConfigSchema } from '@heynixie/reminders';
 import { skillsConfigSchema } from '@heynixie/skills';
 import { tasksConfigSchema } from '@heynixie/tasks';
-import { toolsConfigSchema } from '@heynixie/tools';
+import { toolsConfigSchema } from '@heynixie/tools/registry';
 import { wakeRulesConfigSchema } from '@heynixie/triggers';
 import { turnInputLogConfigSchema } from '@heynixie/turn-inputs';
 import { z } from 'zod';

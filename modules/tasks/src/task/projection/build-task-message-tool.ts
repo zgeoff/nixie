@@ -1,6 +1,6 @@
 import type { taskMessageResultSchema } from '@heynixie/contract';
 import { taskMessageInputSchema } from '@heynixie/contract';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import type { TaskMessaging, TasksContext } from '../../types';

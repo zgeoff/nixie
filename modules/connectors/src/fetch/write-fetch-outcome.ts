@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import type { FetchReply } from '@heynixie/wire';
 import type { PageFetch } from '../page/page-fetch';
 import { pickPageView } from '../page/pick-page-view';

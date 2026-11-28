@@ -8,7 +8,8 @@ import {
   readStarterDecisionPoint,
   readStarterRules,
 } from '@heynixie/policy/test-utils';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { buildLogForgetTool } from './build-log-forget-tool';
 

@@ -3,7 +3,7 @@ import type { CheckedTables } from '@heynixie/db';
 import type { Definitions, JSONObject, JSONValue, Log, WriteTransaction } from '@heynixie/log';
 import type { Logger } from '@heynixie/logger';
 import type { TasksContext } from '@heynixie/tasks';
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 import type { WakeRulesConfig } from '@heynixie/triggers';
 import type { FetchReply } from '@heynixie/wire';
 

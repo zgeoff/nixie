@@ -5,7 +5,7 @@ import type { Harness, ResolvedProfile } from '@heynixie/models';
 import type { SpendGateway } from '@heynixie/spend';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks';
 import { conversationTaskID } from '@heynixie/tasks';
-import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools';
+import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import { runConversationStep } from '../step/run-conversation-step';
 import type {
   ConversationMemory,

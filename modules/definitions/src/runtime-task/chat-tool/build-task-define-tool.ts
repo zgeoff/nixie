@@ -1,7 +1,7 @@
 import type { JSONObject } from '@heynixie/log';
 import { parseJSONObject } from '@heynixie/log';
-import type { InputResolution, ToolDefinition } from '@heynixie/tools';
-import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools';
+import type { InputResolution, ToolDefinition } from '@heynixie/tools/definition';
+import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { buildOffsetAt, checkSchedule } from '@heynixie/triggers';
 import type { ScheduleFacts } from '@heynixie/triggers';
 import invariant from 'tiny-invariant';

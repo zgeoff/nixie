@@ -1,4 +1,4 @@
-import type { ConnectorFailure } from '@heynixie/tools';
+import type { ConnectorFailure } from '@heynixie/tools/definition';
 
 interface FailureRefusal {
   readonly status: 'error';

@@ -2,7 +2,7 @@ import type { SkillLookup } from '@heynixie/connectors';
 import type { DefinitionsInForce } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log';
 import { loadOrPinTaskSkills } from '@heynixie/skills';
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 import { readRunSkillList } from './read-run-skill-list';
 
 // The skills of the run's pinned list that the call names, or the first name the list lacks.

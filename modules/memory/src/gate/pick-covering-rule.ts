@@ -1,6 +1,6 @@
 import type { RuleNeed } from '@heynixie/policy';
 import { isNeedMet } from '@heynixie/policy';
-import type { MemoryWriteVerdict } from '@heynixie/tools';
+import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 
 export interface CoveringRule {
   readonly id: string;

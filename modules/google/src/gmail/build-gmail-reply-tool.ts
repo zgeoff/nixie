@@ -1,4 +1,4 @@
-import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools';
+import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
 import { forgottenOutcome } from '../call/forgotten-outcome';

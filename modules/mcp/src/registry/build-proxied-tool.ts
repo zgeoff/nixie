@@ -1,5 +1,5 @@
-import { buildToolRegistry } from '@heynixie/tools';
-import type { RegisteredTool } from '@heynixie/tools';
+import type { RegisteredTool } from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ProxyCalls } from '../call/types';
 import type { ToolDeclaration, ToolForm } from '../types';
 import { buildProxiedDefinition } from './build-proxied-definition';

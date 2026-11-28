@@ -1,6 +1,6 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
-import type { ToolCall, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools';
+import type { ToolCall, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { promptsOverrideProposedCodec } from '../override/prompts-override-proposed-codec';
 import type { PromptToolsContext } from '../types';

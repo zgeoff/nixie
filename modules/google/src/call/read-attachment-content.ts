@@ -1,4 +1,4 @@
-import type { ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
 import type { GoogleToolkit } from '../gmail/types';
 
 export const maxAttachmentBytes = 25 * 1024 * 1024;

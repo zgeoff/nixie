@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
 import type { MomentCursor } from '../page/pick-moment-page';

@@ -26,7 +26,7 @@ import {
   taskMessageCodec,
   taskStoppedCodec,
 } from '@heynixie/tasks';
-import { toolResultCodec } from '@heynixie/tools';
+import { toolResultCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 import type { RecordLookups } from '../contract/to-contract-record';
 import type { APIContext } from '../types';

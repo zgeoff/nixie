@@ -8,7 +8,8 @@ import {
 } from '@heynixie/log';
 import type { ErasureSessionCause } from '@heynixie/log';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMemoryTools } from '../../memory/build-memory-tools';

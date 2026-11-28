@@ -1,6 +1,6 @@
 import type { PlaceContext } from '@heynixie/policy';
 import { formatPlaceKey, parseProposedPlaces, rankTrust, readPlaces } from '@heynixie/policy';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 
 // Declares policy_widen, so stage 4 always asks. The approval adds or raises each ticked place, and
 // the call runs once it is approved, to report where each place stands.

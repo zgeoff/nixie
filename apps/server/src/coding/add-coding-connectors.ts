@@ -1,5 +1,5 @@
 import { buildCodingActionTools, buildCodingConnectors } from '@heynixie/coding';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { ActionsWithForget } from '../forget/add-log-forget';
 import type { ServerCoding } from './build-server-coding';
 

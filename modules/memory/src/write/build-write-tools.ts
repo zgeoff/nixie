@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { ModelWriteStore } from '../gate/gate-context';
 import { buildPinTool } from '../pin/build-pin-tool';
 import { buildEditTool } from '../tool/build-edit-tool';

@@ -1,7 +1,12 @@
 import { createShortID } from '@heynixie/db';
 import { readOwnerImage } from '@heynixie/tasks';
-import type { DirectResult, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools';
-import { ToolResultRefusedError } from '@heynixie/tools';
+import type {
+  DirectResult,
+  ToolDefinition,
+  ToolOutcome,
+  ToolRun,
+} from '@heynixie/tools/definition';
+import { ToolResultRefusedError } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readCodeFileBytes } from '../code/read-code-file';
 import { readCodeFileEntry } from '../code/read-code-file-entry';

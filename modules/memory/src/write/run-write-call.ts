@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import type { ModelWriteStore, WriteOutcome } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';
 import { buildHiddenUUIDs } from '../utils/build-hidden-uuids';

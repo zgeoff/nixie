@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { ToolContext, ToolDefinition, ToolRun } from '@heynixie/tools';
+import type { ToolContext, ToolDefinition, ToolRun } from '@heynixie/tools/definition';
 import { buildDeviceTools } from '../tool/build-device-tools';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
 

@@ -2,7 +2,7 @@ import type { JSONObject } from '@heynixie/log';
 import type { MemoryProposal } from '@heynixie/memory';
 import type { ProposalFamily, SharedProposal } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readProposers } from './read-proposers';

@@ -1,5 +1,5 @@
 import type { McpToolOverride } from '@heynixie/policy';
-import { toSDKToolName } from '@heynixie/tools';
+import { toSDKToolName } from '@heynixie/tools/registry';
 import { buildMissingToolFault } from '../declaration/build-missing-tool-fault';
 import { buildProxiedToolName, pickNameRefusal } from '../name/pick-name-refusal';
 import { decideMissingPin, decidePin } from '../pin/decide-pin';

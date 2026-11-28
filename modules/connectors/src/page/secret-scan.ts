@@ -1,6 +1,6 @@
 import type { Logger } from '@heynixie/logger';
 import type { SecretFinder } from '@heynixie/secret-scan';
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 
 // Asked only after a match, with the hop's number. true lets the URL through, and nothing is logged.
 export type IsExempt = (hop: number) => Promise<boolean>;

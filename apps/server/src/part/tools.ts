@@ -1,6 +1,6 @@
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { TaskStartBounds } from '@heynixie/tasks';
-import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools';
+import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
 import type { ActionsWithCoding } from '../coding/add-coding-connectors';
 import type { WebFetch } from './start-web-fetch';
 

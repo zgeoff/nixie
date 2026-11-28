@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { MemoryWriteVerdict } from '@heynixie/tools';
+import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import { pickCoveringRule } from './pick-covering-rule';
 
 test.each<[string, MemoryWriteVerdict | undefined]>([

@@ -12,7 +12,7 @@ import type {
 } from '@heynixie/sessions';
 import { buildGuestCommand, getHarnessImage, startConversationRunner } from '@heynixie/sessions';
 import type { TaskMessaging, TasksContext } from '@heynixie/tasks';
-import type { ToolEndpoint } from '@heynixie/tools';
+import type { ToolEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 
 export interface ConversationOptions {

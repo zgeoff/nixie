@@ -1,4 +1,4 @@
-import { countCodePoints } from '@heynixie/tools';
+import { countCodePoints } from '@heynixie/tools/definition';
 import type { BodyChange } from './apply-changes';
 import { applyChanges } from './apply-changes';
 import { mergeTags } from './merge-tags';

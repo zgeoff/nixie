@@ -4,7 +4,7 @@ import { toErrorFields } from '@heynixie/logger';
 import type { Mcp } from '@heynixie/mcp';
 import type { RunStep } from '@heynixie/tasks';
 import { startTaskClaimPools } from '@heynixie/tasks';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { makeAttemptCheck } from '../action/make-attempt-check';
 import { makeConversationFailureMarker } from '../conversation/make-conversation-failure-marker';
 import { buildProposalConfig } from '../deployment/build-proposal-config';

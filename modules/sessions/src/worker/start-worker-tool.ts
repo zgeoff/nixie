@@ -6,7 +6,7 @@ import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixi
 import { sandboxSizes } from '@heynixie/sandbox';
 import type { SpendContext } from '@heynixie/spend';
 import type { TaskStartBounds, WorkerRunsConfig } from '@heynixie/tasks';
-import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools';
+import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { buildGuestCommand } from '../task/build-guest-command';
 import { getHarnessImage } from '../task/get-harness-image';

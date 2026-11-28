@@ -1,5 +1,5 @@
 import { normalize } from 'node:path/posix';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
 import type { TaskSkill } from './load-or-pin-task-skills';

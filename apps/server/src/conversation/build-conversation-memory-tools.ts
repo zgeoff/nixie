@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { MemoryToolStore } from '@heynixie/memory';
 import { buildMemoryTools } from '@heynixie/memory';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildProposalsPendingTool } from '../proposal/build-proposals-pending-tool';
 import { buildProposalsWithdrawTool } from '../proposal/build-proposals-withdraw-tool';
 import type { ProposalsToolDeps } from '../proposal/types';

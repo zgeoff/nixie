@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords, withWriteTransaction } from '@heynixie/log';
 import { setFaultPointHandler } from '@heynixie/tasks';
-import type { ApprovedCallRequest, ApprovedRun } from '@heynixie/tools';
+import type { ApprovedCallRequest, ApprovedRun } from '@heynixie/tools/run';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
 import { createTestStep } from '../test-utils/create-test-step';
 import { readTestAction } from '../test-utils/read-test-action';

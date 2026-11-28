@@ -11,7 +11,7 @@ import { readRecords } from '@heynixie/log';
 import { createConversationTask } from '@heynixie/tasks';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { runComputerGuest } from '@heynixie/wire';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

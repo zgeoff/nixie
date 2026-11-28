@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { PhoneContext, TextForgetter } from '../types';
 import { buildPhoneForgetTool } from './build-phone-forget-tool';
 import { buildPhoneListTool } from './build-phone-list-tool';

@@ -1,6 +1,11 @@
 import type { JSONObject } from '@heynixie/log';
 import { actionProposalLapseMs } from '@heynixie/policy';
-import type { DirectResult, Prepared, ToolDefinition, ToolResolveContext } from '@heynixie/tools';
+import type {
+  DirectResult,
+  Prepared,
+  ToolDefinition,
+  ToolResolveContext,
+} from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildIdleNote } from './build-idle-note';
 import type { ComputerState } from './computer-state';

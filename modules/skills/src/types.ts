@@ -2,7 +2,8 @@ import type { Clock } from '@heynixie/clock';
 import type { DefinitionsInForce, SkillOrigin } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log';
 import type { ProposalConfig, ProposalContext, ProposalOutcome } from '@heynixie/proposals';
-import type { RelatedMemoryLookup, ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { skillsWriteProposedCodec } from './write/skills-write-proposed-codec';
 
 export interface SkillToolsContext {

@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import type { PageView } from '../utils/parse-web-fetch-request';
 import type { StoredPage } from '../web/write-web-fetch-page';

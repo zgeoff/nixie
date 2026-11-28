@@ -4,8 +4,13 @@ import { checkSkillFiles, loadSkillVersions } from '@heynixie/definitions';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
 import { checkUntypedToken, defaultGateLimits } from '@heynixie/memory';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
-import type { ToolCall, ToolContext, ToolDefinition, ToolOutcome } from '@heynixie/tools';
-import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools';
+import type {
+  ToolCall,
+  ToolContext,
+  ToolDefinition,
+  ToolOutcome,
+} from '@heynixie/tools/definition';
+import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
 import { skillsWriteProposedCodec } from '../write/skills-write-proposed-codec';

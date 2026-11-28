@@ -1,4 +1,4 @@
-import type { DirectResult } from '@heynixie/tools';
+import type { DirectResult } from '@heynixie/tools/definition';
 import { collectImageProfiles } from './collect-image-profiles';
 import type { ImagesConfig } from './images-config-schema';
 

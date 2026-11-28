@@ -1,6 +1,6 @@
 import { buildWebFetchTool, makeFetchBackoff } from '@heynixie/connectors';
 import type { TestMail } from '@heynixie/mail/test-utils';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { PageReply } from '@heynixie/wire';
 
 // The web_fetch tool of a test mailbox: it shares the mailbox's log, so it opens the links that

@@ -18,7 +18,7 @@ import {
   selfNoteToolNames,
   startedTaskDefaultTools,
 } from '@heynixie/tasks';
-import type { ToolRun, ToolRunModel } from '@heynixie/tools';
+import type { ToolRun, ToolRunModel } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { buildGuestCommand } from './build-guest-command';

@@ -1,6 +1,6 @@
 import type { NarrowRefusal, NarrowRequest, PlaceContext } from '@heynixie/policy';
 import { writePlaceNarrowed } from '@heynixie/policy';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 

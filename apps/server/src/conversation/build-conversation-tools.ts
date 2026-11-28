@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { ConversationMemory } from './build-conversation-memory-tools';
 import { buildConversationMemoryTools } from './build-conversation-memory-tools';
 

@@ -1,5 +1,5 @@
 import { largestImageBytes } from '@heynixie/connectors';
-import type { ToolSession } from '@heynixie/tools';
+import type { ToolSession } from '@heynixie/tools/definition';
 import type { LiveImages } from '../inbox/read-live-inbox';
 import { isPastImageBudget } from '../utils/is-past-image-budget';
 import { mergeImageTallies } from '../utils/merge-image-tallies';

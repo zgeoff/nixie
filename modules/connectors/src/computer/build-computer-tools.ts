@@ -1,4 +1,4 @@
-import type { DirectResult, ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { DirectResult, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ActionConnector, ProviderResponse } from '../types';
 import { buildBrowserActTools, runBrowserAct } from './build-browser-act-tools';

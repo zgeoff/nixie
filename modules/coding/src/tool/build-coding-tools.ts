@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { CodingAdapter, CodingToolContext } from '../types';
 import { buildCodingInputTool } from './build-coding-input-tool';
 import { buildCodingReadTool } from './build-coding-read-tool';

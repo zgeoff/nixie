@@ -1,6 +1,6 @@
 import { createShortID } from '@heynixie/db';
 import { actionProposalLapseMs } from '@heynixie/policy';
-import type { DirectResult, ToolDefinition } from '@heynixie/tools';
+import type { DirectResult, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { CodeFilesTables } from '../code/code-files-tables';
 import { pickMediaType } from '../code/pick-media-type';

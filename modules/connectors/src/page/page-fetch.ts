@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
-import type { ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
 import type { FetchBackoff } from '../fetch/make-fetch-backoff';
 import type { FetchSandbox } from '../fetch/start-fetch-sandbox';
 import type { PageSession } from '../utils/get-page-session';

@@ -1,4 +1,4 @@
-import type { DirectResult, Prepared, ToolResolveContext } from '@heynixie/tools';
+import type { DirectResult, Prepared, ToolResolveContext } from '@heynixie/tools/definition';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { findURLHost } from './find-url-host';
 import { refuseWrongReply } from './refuse-wrong-reply';

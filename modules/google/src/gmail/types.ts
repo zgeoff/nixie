@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { ConnectorContext } from '@heynixie/connections';
 import type { Log } from '@heynixie/log';
-import type { ToolImage, ToolRun } from '@heynixie/tools';
+import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
 import type { WakeRuleContext } from '@heynixie/triggers';
 import type { FetchReply, MarkedTextPart } from '@heynixie/wire';
 import type { Transaction } from 'kysely';

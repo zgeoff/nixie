@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 
 export const forgottenOutcome = {
   status: 'error',

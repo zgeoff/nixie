@@ -2,7 +2,7 @@ import type { SnapshotPolicy } from '@heynixie/definitions';
 import type { JSONObject } from '@heynixie/log';
 import type { RuleEntry } from '@heynixie/policy';
 import { renderRule, toRuleForm } from '@heynixie/policy';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 
 export function buildSnapshotPolicy(
   rules: readonly RuleEntry[],

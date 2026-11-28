@@ -1,4 +1,4 @@
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 import type { IsExempt, IsOwnerTyped } from './secret-scan';
 
 interface TypedExemptionInputs {

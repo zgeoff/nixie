@@ -1,4 +1,4 @@
-import type { DeadlineResolution, ToolDefinition } from '@heynixie/tools';
+import type { DeadlineResolution, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 // The test build's checked send tools, one for each way an unknown outcome is settled.

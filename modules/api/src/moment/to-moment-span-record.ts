@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log';
-import { toolCalledCodec } from '@heynixie/tools';
+import { toolCalledCodec } from '@heynixie/tools/records';
 
 const textKinds: ReadonlySet<string> = new Set(['owner_message', 'model.reply']);
 

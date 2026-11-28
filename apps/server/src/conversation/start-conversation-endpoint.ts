@@ -59,13 +59,14 @@ import {
 } from '@heynixie/tasks';
 import type {
   ActionQueue,
-  ConnectionChoice,
   ToolDefinition,
   ToolEndpoint,
   ToolRegistry,
   ToolSource,
-} from '@heynixie/tools';
-import { buildToolRegistry, findToolDeclaration, startToolEndpoint } from '@heynixie/tools';
+} from '@heynixie/tools/definition';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
+import type { ConnectionChoice } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';

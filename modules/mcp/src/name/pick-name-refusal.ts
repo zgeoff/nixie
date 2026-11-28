@@ -1,4 +1,4 @@
-import { toSDKToolName } from '@heynixie/tools';
+import { toSDKToolName } from '@heynixie/tools/registry';
 
 const serverToolNamePattern = /^[A-Za-z0-9_-]{1,64}$/u;
 const modelNameLimit = 64;

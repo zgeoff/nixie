@@ -1,5 +1,5 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import { countCodePoints } from '@heynixie/tools';
+import { countCodePoints } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import type { NoteIndex } from '../index/start-note-index';
 import type { NoteRefusal } from '../note/note-refusal';

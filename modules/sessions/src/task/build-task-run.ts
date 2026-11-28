@@ -1,5 +1,5 @@
 import type { Sandbox } from '@heynixie/sandbox';
-import type { RunEndpoint } from '@heynixie/tools';
+import type { RunEndpoint } from '@heynixie/tools/definition';
 import { buildHeldSessionGuard } from '../held/build-held-session-guard';
 import { buildDefaultStatus } from '../session/build-default-status';
 import type { ConversationRun } from '../types';

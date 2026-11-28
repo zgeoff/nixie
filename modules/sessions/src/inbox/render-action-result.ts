@@ -1,5 +1,6 @@
 import type { LogRecord } from '@heynixie/log';
-import type { ApprovedReply, ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
+import type { ApprovedReply } from '@heynixie/tools/run';
 import type { InboxImage } from '@heynixie/wire';
 import { mintBlockID, renderFenced } from '@heynixie/wire';
 

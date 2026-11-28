@@ -1,4 +1,4 @@
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 
 export interface PageSession {
   readonly sessionKey: string;

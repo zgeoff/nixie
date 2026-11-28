@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition, ToolImage } from '@heynixie/tools';
+import type { ToolDefinition, ToolImage } from '@heynixie/tools/definition';
 
 export type ProviderResponse =
   | {

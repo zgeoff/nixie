@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import { downloadPackage } from '../package/download-package';
 import { readPackageCard } from '../package/package-card';
 import { writeDevicePackage } from '../package/write-device-package';
