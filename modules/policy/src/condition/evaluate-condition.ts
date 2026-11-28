@@ -1,8 +1,9 @@
 import type { ParseResult } from '@marcbachmann/cel-js';
 import type { Rule, RuleCall } from '../types';
 import { buildConditionContext } from './build-condition-context';
-import { hasExceededConditionWork, startConditionWork } from './make-condition-environment';
+import { hasExceededConditionWork } from './has-exceeded-condition-work';
 import { readCompiledCondition } from './read-compiled-condition';
+import { startConditionWork } from './start-condition-work';
 import type { ConditionResult } from './types';
 
 // The result of a condition on a call never changes, so the decision point's stages share one

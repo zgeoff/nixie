@@ -1,4 +1,5 @@
 import { Environment } from '@marcbachmann/cel-js';
+import { conditionWork } from './condition-work';
 import {
   boundedLowerAsciiName,
   comparedOperandFunctionName,
@@ -20,25 +21,6 @@ class ListReceiverError extends Error {
   override readonly name = 'ListReceiverError';
 
   readonly code = 'invalid_comprehension_range';
-}
-
-// The evaluation is synchronous, so one tally serves the one evaluation that runs.
-let loweredUnits = 0;
-let comparedValues = 0;
-
-// CEL settles `false && x` and `true || x` without the error of x, so a call that went over a limit
-// is also recorded here, and the result is an error whatever value the condition gave.
-let exceeded = false;
-
-// Called before each evaluation, so its work counts from zero.
-export function startConditionWork(): void {
-  loweredUnits = 0;
-  comparedValues = 0;
-  exceeded = false;
-}
-
-export function hasExceededConditionWork(): boolean {
-  return exceeded;
 }
 
 // The environment registers no async function. Every name a condition reads is declared here, and
@@ -75,17 +57,17 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
   // condition can repeat the call for each element of a list. A condition that names lowerAscii runs
   // this in its place, which stops at the first result or total past the limits.
   environment.registerFunction(`string.${boundedLowerAsciiName}(): string`, (text: string) => {
-    loweredUnits += text.length;
+    conditionWork.loweredUnits += text.length;
 
-    if (loweredUnits > maxConditionLoweredUnits) {
-      exceeded = true;
+    if (conditionWork.loweredUnits > maxConditionLoweredUnits) {
+      conditionWork.exceeded = true;
       throw new TooCostlyError();
     }
 
     const lowered = text.toLowerCase();
 
     if (lowered.length > maxConditionTextUnits) {
-      exceeded = true;
+      conditionWork.exceeded = true;
       throw new TooCostlyError();
     }
 
@@ -95,10 +77,10 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
   // A condition that compares runs this on each operand, which stops at the first total past the
   // limit, so the count never walks far beyond it.
   environment.registerFunction(`${comparedOperandFunctionName}(dyn): dyn`, (value: unknown) => {
-    comparedValues = countOperandValues(value, comparedValues);
+    conditionWork.comparedValues = countOperandValues(value, conditionWork.comparedValues);
 
-    if (comparedValues > maxConditionComparedValues) {
-      exceeded = true;
+    if (conditionWork.comparedValues > maxConditionComparedValues) {
+      conditionWork.exceeded = true;
       throw new TooCostlyError();
     }
 

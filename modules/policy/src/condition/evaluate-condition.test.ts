@@ -704,9 +704,10 @@ test('it evaluates the costliest condition to its result over text that no term 
 });
 
 test('it stops the costliest condition over the largest 2-byte text with condition_too_costly', () => {
+  const ctx = setupTest();
   const costliest = buildCostliestCondition();
 
-  expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, costliest.call)).toStrictEqual({
+  expect(ctx.evaluate(costliest.cel, costliest.call)).toStrictEqual({
     kind: 'error',
     code: 'condition_too_costly',
   });
@@ -726,7 +727,6 @@ test('it stops a condition that lowercases more text in total than the limit', (
   const ctx = setupTest();
   const items = Array.from({ length: 1000 }, () => 1);
 
-  // 1,000 items each lower 200,000 units: 200 million, over the limit of 134 million
   expect(
     ctx.evaluate('args.items.exists(item, definition.lowerAscii().startsWith("m"))', {
       task: 'a'.repeat(200_000),
@@ -748,11 +748,12 @@ test.each([
 });
 
 test('it lowercases the text of the costliest input to exactly the limit on a result', () => {
+  const ctx = setupTest();
   const costliest = buildCostliestCondition();
 
-  expect(
-    evaluateCondition({ cel: 'size(definition.lowerAscii()) > 0', note: 'a note' }, costliest.call),
-  ).toStrictEqual({ kind: 'true' });
+  expect(ctx.evaluate('size(definition.lowerAscii()) > 0', costliest.call)).toStrictEqual({
+    kind: 'true',
+  });
 });
 
 test('it evaluates the values of an input up to 8,192 in total', () => {
@@ -781,7 +782,6 @@ test('it stops a condition that compares more values in total than the limit', (
   const args = { items, other: other(2) };
   const comparison = 'args.items == args.other';
 
-  // 10 comparisons of 2 lists of 1,000 for each of 1,000 items: 20 million values, over 2 ** 24
   expect(
     ctx.evaluate(
       `args.items.exists(item, ${Array.from({ length: 10 }, () => comparison).join(' || ')})`,
@@ -799,8 +799,6 @@ test('it stops a condition that looks up lists in a list of lists more than the 
   const ctx = setupTest();
   const items = Array.from({ length: 1000 }, () => 1);
   const rows = Array.from({ length: 7 }, () => items.map(() => 2));
-
-  // 3 lookups of 8,000 values for each of 1,000 items: 24 million values, over 2 ** 24
   const lookup = 'args.items in args.rows';
 
   expect(
