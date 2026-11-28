@@ -111,7 +111,9 @@ function countOperandValues(value: unknown, total: number): number {
     counted += 1;
 
     if (Array.isArray(next)) {
-      pending.push(...next);
+      const items: unknown[] = next;
+
+      pending.push(...items);
     } else if (next instanceof Map) {
       pending.push(...next.keys(), ...next.values());
     } else if (isPlainObject(next)) {
