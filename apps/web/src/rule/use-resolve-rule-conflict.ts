@@ -7,7 +7,7 @@ import { describeRuleError } from './describe-rule-error';
 type ConflictChoice = 'nixie' | 'repo';
 
 // What the page showed of the conflict: the change and the repo's version that a choice settles.
-export interface ShownConflict {
+interface ShownConflict {
   readonly ruleID: string;
   readonly changeID: string;
   readonly repoHash: string | null;
