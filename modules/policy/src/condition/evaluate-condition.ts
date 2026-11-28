@@ -1,5 +1,6 @@
 import type { Rule, RuleCall } from '../types';
 import { buildConditionContext } from './build-condition-context';
+import { startConditionWork } from './make-condition-environment';
 import { readCompiledCondition } from './read-compiled-condition';
 import type { ConditionResult } from './types';
 
@@ -44,6 +45,8 @@ function runCondition(cel: string, note: string | undefined, call: RuleCall): Co
   if (built.status === 'too_large') {
     return { kind: 'error', code: 'input_too_large' };
   }
+
+  startConditionWork();
 
   try {
     const value: unknown = compiled.run(built.context);

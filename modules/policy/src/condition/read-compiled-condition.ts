@@ -5,7 +5,7 @@ import { getConditionDepth } from './get-condition-depth';
 import { makeConditionEnvironment } from './make-condition-environment';
 import { normalizeConditionLiterals } from './normalize-condition-literals';
 import { pickRefusedConstruct } from './pick-refused-construct';
-import { rewriteTimeMethods } from './rewrite-time-methods';
+import { rewriteHostMethods } from './rewrite-host-methods';
 import type { ConditionCheck, ConditionSource } from './types';
 import { wrapMacroReceivers } from './wrap-macro-receivers';
 
@@ -81,7 +81,7 @@ function compile(text: string, hasNote: boolean): CompiledCondition {
 
   const view = buildConditionView(parsed.ast);
 
-  rewriteTimeMethods(parsed.ast);
+  rewriteHostMethods(parsed.ast);
 
   const refused = pickTypeRefusal(parsed.check());
 
@@ -92,7 +92,7 @@ function compile(text: string, hasNote: boolean): CompiledCondition {
   const runnable = runEnvironment.parse(wrapMacroReceivers(text, parsed.ast));
 
   normalizeConditionLiterals(runnable.ast);
-  rewriteTimeMethods(runnable.ast);
+  rewriteHostMethods(runnable.ast);
 
   const wrapped = pickTypeRefusal(runnable.check());
 

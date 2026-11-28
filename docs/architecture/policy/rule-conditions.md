@@ -100,6 +100,17 @@ error, as CEL defines.
   makes every condition on the call error with `input_too_large`. A unit test builds the costliest
   condition at the node limit over the largest input, and checks that each limit refuses one more.
   `bun run bench` times that condition against a budget.
+- `lowerAscii` is the one allowed function whose cost grows: it copies its text, a character such as
+  `İ` lowercases to 2 units, and 2-byte text costs about 100 times as much to copy as ASCII. The
+  evaluation counts the work and ends with the error `condition_too_costly` at the first call that
+  gives a text longer than 262,144 units, or that takes the units it lowercased in this evaluation
+  past 134,217,728 (`2 ** 27`). The costliest condition over the largest 2-byte text reaches the
+  total in about half a second on a development host, well inside the benchmark's budget. The count
+  is of work and not of time, so a replay gives the same verdict on every host. A condition that
+  reaches the bound is an error like any other: an allow rule does not cover the call, an ask rule
+  catches it, and a deny rule asks with the cause `condition_error`. To make nixie run `lowerAscii`
+  with the bound, the check points each call at nixie's own function, as it does for the timestamp
+  methods.
 - A deny that errors never refuses a call unseen. The deny stage sets it aside, and the ask-rule
   stage counts it as an ask rule. A deny that errors therefore asks where it meant to refuse,
   whatever the order of the rule IDs. A deny that matches wins over one that errored. To refuse a

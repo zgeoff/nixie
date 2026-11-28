@@ -10,7 +10,7 @@ import { buildRuleCall } from './build-rule-call';
 
 // The parser counts 5 nodes in each term `definition.lowerAscii().lowerAscii().contains("m0")` and
 // 4 in the wrapper `args.items.exists(item, …)`. Timing found this term the costliest: lowerAscii
-// copies the text, and no other string function that a condition may call costs as much.
+// copies the text, about 100 times as slowly when it is 2-byte, and no other function costs as much.
 const nodesPerTerm = 5;
 const wrapperNodes = 4;
 
@@ -21,12 +21,13 @@ export interface CostliestConditionOptions {
 }
 
 // The condition that works the largest string once for each element of the longest list and each
-// term the node limit allows, with its call and its result over text that no term matches. With
-// no option, each sits at its limit. An option puts one dimension past it.
+// term the node limit allows, with its call and its result. With no option, each sits at its limit.
+// An option puts one dimension past it.
 export function buildCostliestCondition(options: CostliestConditionOptions = {}): {
   readonly cel: string;
   readonly call: RuleCall;
   readonly result: ConditionResult;
+  readonly plainResult: ConditionResult;
 } {
   const termCount = Math.floor((maxConditionNodes - wrapperNodes + 1) / (nodesPerTerm + 1));
   const termNodes = termCount * (nodesPerTerm + 1) - 1;
@@ -55,10 +56,13 @@ export function buildCostliestCondition(options: CostliestConditionOptions = {})
     'items',
   ].join('').length;
 
-  const task = 'a'.repeat(maxInputStringUnits - otherUnits + (options.extraUnits ?? 0));
+  const units = maxInputStringUnits - otherUnits + (options.extraUnits ?? 0);
+  const task = 'Ａ'.repeat(units);
 
-  // no term matches, so the search over the items ends false, and each `!` turns it over
-  const result: ConditionResult = { kind: negations.length % 2 === 1 ? 'true' : 'false' };
+  // over plain text no term matches, so the search over the items ends false, and each `!` turns
+  // it over
+  const plainResult: ConditionResult = { kind: negations.length % 2 === 1 ? 'true' : 'false' };
+  const result: ConditionResult = { kind: 'error', code: 'condition_too_costly' };
 
-  return { cel, call: { ...base, task }, result };
+  return { cel, call: { ...base, task }, result, plainResult };
 }

@@ -699,8 +699,48 @@ test('it evaluates the costliest condition to its result over text that no term 
   const call = { ...costliest.call, task: 'a' };
 
   expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, call)).toStrictEqual(
-    costliest.result,
+    costliest.plainResult,
   );
+});
+
+test('it stops the costliest condition over the largest 2-byte text with condition_too_costly', () => {
+  const costliest = buildCostliestCondition();
+
+  expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, costliest.call)).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it stops a chain of lowerAscii over text of İ once the text outgrows an input', () => {
+  const ctx = setupTest();
+  const chain = `size(definition${'.lowerAscii()'.repeat(10)}) > 0`;
+
+  expect(ctx.evaluate(chain, { task: 'İ'.repeat(200_000) })).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it stops a condition that lowercases more text in total than the limit', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+
+  // 1,000 items each lower 200,000 units: 200 million, over the limit of 134 million
+  expect(
+    ctx.evaluate('args.items.exists(item, definition.lowerAscii().startsWith("m"))', {
+      task: 'a'.repeat(200_000),
+      args: { items },
+    }),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
+});
+
+test('it lowercases ordinary text as before', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate('definition.lowerAscii() == "mixed case"', { task: 'Mixed CASE' }),
+  ).toStrictEqual({ kind: 'true' });
 });
 
 test('it evaluates a condition over the largest input that the limits allow', () => {
