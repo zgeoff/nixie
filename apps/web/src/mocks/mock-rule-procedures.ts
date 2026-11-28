@@ -26,6 +26,51 @@ export const mockRuleProcedures = {
     };
   }),
 
+  listConflicts: rules.listConflicts.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return store.ruleConflicts.all().map((conflict) => ({
+      ruleID: conflict.ruleID,
+      changeID: `change-${conflict.ruleID}`,
+      nixie: ruleVersion(conflict.nixieSentence),
+      repo: ruleVersion(conflict.repoSentence),
+      base: ruleVersion(conflict.baseSentence),
+      changedBy: 'owner' as const,
+      reason: 'A change made in the client.',
+      changedAt: new Date(),
+    }));
+  }),
+
+  resolveConflict: rules.resolveConflict.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const ruleID = options.input.ruleID;
+    const keep = options.input.keep;
+    const conflict = store.ruleConflicts.findFirst((query) => query.where({ ruleID }));
+
+    if (conflict === undefined) {
+      throw options.errors.NOT_FOUND();
+    }
+
+    const sentence = keep === 'nixie' ? conflict.nixieSentence : conflict.repoSentence;
+    const rule = store.rules.findFirst((query) => query.where({ ruleID }));
+
+    if (rule === undefined) {
+      await store.rules.create({ ruleID, sentence });
+    } else {
+      await store.rules.update(rule, {
+        data: (draft) => {
+          draft.sentence = sentence;
+          draft.revision += 1;
+        },
+      });
+    }
+
+    store.ruleConflicts.delete((query) => query.where({ ruleID }));
+
+    return { ruleID, keep };
+  }),
+
   removeRule: rules.removeRule.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
@@ -65,6 +110,10 @@ export const mockRuleProcedures = {
     return { ruleID, revision: result.revision };
   }),
 };
+
+function ruleVersion(sentence: string) {
+  return { ruleHash: sentence, sentence };
+}
 
 interface ConflictOptions {
   readonly data: { readonly revision: number };

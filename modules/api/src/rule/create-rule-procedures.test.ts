@@ -1,11 +1,18 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createPathSource, runInForceSeed, runSeed } from '@heynixie/definitions';
+import {
+  createPathSource,
+  readRuleConflicts,
+  runInForceSeed,
+  runSeed,
+} from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
+import { readRecords } from '@heynixie/log';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';
 import { createDeviceSession } from '../test-utils/create-device-session';
+import { seedRuleConflict } from '../test-utils/seed-rule-conflict';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { createRuleProcedures } from './create-rule-procedures';
 
@@ -64,6 +71,21 @@ async function setupTest() {
   });
 
   return {
+    writeConflict: () => seedRuleConflict({ context: api.context, root }),
+    readConflictIDs: async () => {
+      const conflicts = await readRuleConflicts(log.writer.db);
+
+      return conflicts.map((conflict) => conflict.ruleID);
+    },
+    readConflictRecords: async () => {
+      const reads = await readRecords(log, { afterSequence: 0 });
+
+      return reads
+        .map((read) => read.record)
+        .filter((record) => record.kind === 'rules.conflict_resolved')
+        .map((record) => record.payload);
+    },
+
     // Holds every seed that a rule change starts, until the returned function runs.
     holdSeeds: () => {
       const gate = Promise.withResolvers<void>();
@@ -405,4 +427,98 @@ test('#removeRule removes a rule with its condition', async () => {
   const refusal = await ctx.readRefusal(ctx.client.readRule({ ruleID: 'allow-term-mail' }));
 
   expect(refusal).toStrictEqual({ code: 'NOT_FOUND', data: undefined });
+});
+
+test("#listConflicts lists the conflict of a rule with nixie's version and the repo's", async () => {
+  const ctx = await setupTest();
+  const change = await ctx.writeConflict();
+  const conflicts = await ctx.client.listConflicts();
+
+  expect(conflicts).toStrictEqual([
+    {
+      ruleID: 'allow-mail',
+      changeID: change.changeID,
+      nixie: { ruleHash: expect.any(String), sentence: expect.toInclude('harbour@example.org') },
+      repo: { ruleHash: expect.any(String), sentence: expect.toInclude('marina@example.org') },
+      base: { ruleHash: expect.any(String), sentence: expect.toInclude('marina@example.org') },
+      changedBy: 'owner',
+      reason: 'Only the harbour.',
+      changedAt: expect.any(Date),
+    },
+  ]);
+});
+
+test('#listConflicts lists nothing when no rule is in conflict', async () => {
+  const ctx = await setupTest();
+  const conflicts = await ctx.client.listConflicts();
+
+  expect(conflicts).toStrictEqual([]);
+});
+
+test('#listConflicts refuses a caller with no session with UNAUTHORIZED', async () => {
+  const ctx = await setupTest();
+  const refusal = await ctx.readRefusal(ctx.signedOut.listConflicts());
+
+  expect(refusal).toStrictEqual({ code: 'UNAUTHORIZED', data: undefined });
+});
+
+test("#resolveConflict keeps nixie's rule, so the rule keeps nixie's version and the conflict ends", async () => {
+  const ctx = await setupTest();
+  const change = await ctx.writeConflict();
+  const resolved = await ctx.client.resolveConflict({ ruleID: 'allow-mail', keep: 'nixie' });
+  const rule = await ctx.client.readRule({ ruleID: 'allow-mail' });
+  const conflictIDs = await ctx.readConflictIDs();
+  const conflictRecords = await ctx.readConflictRecords();
+
+  expect(resolved).toStrictEqual({ ruleID: 'allow-mail', keep: 'nixie' });
+  expect(rule.destinations).toStrictEqual(['harbour@example.org']);
+  expect(conflictIDs).toStrictEqual([]);
+
+  expect(conflictRecords).toStrictEqual([
+    { changeID: change.changeID, ruleID: 'allow-mail', keep: 'nixie' },
+  ]);
+});
+
+test("#resolveConflict keeps the repo's rule, so the rule takes the repo's version and the conflict ends", async () => {
+  const ctx = await setupTest();
+  const change = await ctx.writeConflict();
+  const resolved = await ctx.client.resolveConflict({ ruleID: 'allow-mail', keep: 'repo' });
+  const rule = await ctx.client.readRule({ ruleID: 'allow-mail' });
+  const conflictIDs = await ctx.readConflictIDs();
+  const conflictRecords = await ctx.readConflictRecords();
+
+  expect(resolved).toStrictEqual({ ruleID: 'allow-mail', keep: 'repo' });
+  expect(rule.destinations).toStrictEqual(['marina@example.org']);
+  expect(conflictIDs).toStrictEqual([]);
+
+  expect(conflictRecords).toStrictEqual([
+    { changeID: change.changeID, ruleID: 'allow-mail', keep: 'repo' },
+  ]);
+});
+
+test('#resolveConflict refuses a rule with no conflict with NOT_FOUND and writes no record', async () => {
+  const ctx = await setupTest();
+
+  const call = ctx.client.resolveConflict({ ruleID: 'allow-mail', keep: 'nixie' });
+
+  const refusal = await ctx.readRefusal(call);
+  const conflictRecords = await ctx.readConflictRecords();
+
+  expect(refusal).toStrictEqual({ code: 'NOT_FOUND', data: undefined });
+  expect(conflictRecords).toStrictEqual([]);
+});
+
+test('#resolveConflict refuses a caller with no session with UNAUTHORIZED', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeConflict();
+
+  const refusal = await ctx.readRefusal(
+    ctx.signedOut.resolveConflict({ ruleID: 'allow-mail', keep: 'repo' }),
+  );
+
+  const conflictIDs = await ctx.readConflictIDs();
+
+  expect(refusal).toStrictEqual({ code: 'UNAUTHORIZED', data: undefined });
+  expect(conflictIDs).toStrictEqual(['allow-mail']);
 });

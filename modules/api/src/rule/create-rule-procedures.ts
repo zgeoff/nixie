@@ -1,10 +1,16 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { pickNoteAuthor, readCurrentRule, readMandateAuthors } from '@heynixie/definitions';
+import {
+  pickNoteAuthor,
+  readCurrentRule,
+  readMandateAuthors,
+  writeRuleResolution,
+} from '@heynixie/definitions';
 import { describeCondition, renderRule } from '@heynixie/policy';
 import invariant from 'tiny-invariant';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { readRuleConflictEntries } from '../utils/read-rule-conflict-entries';
 import { toConditionField } from '../utils/to-condition-field';
 import type { RuleChange, RuleChangeRun } from './run-rule-change';
 import { runRuleChange } from './run-rule-change';
@@ -34,6 +40,24 @@ export function createRuleProcedures(context: RuleProcedureContext) {
         outcome: current.rule.outcome,
         destinations: current.rule.destinations ?? [],
       };
+    }),
+
+    listConflicts: rules.listConflicts.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      return readRuleConflictEntries(context.log.writer.db);
+    }),
+
+    resolveConflict: rules.resolveConflict.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      const resolved = await writeRuleResolution(context, options.input);
+
+      if (resolved.status === 'refused') {
+        throw options.errors.NOT_FOUND();
+      }
+
+      return { ruleID: options.input.ruleID, keep: options.input.keep };
     }),
 
     removeRule: rules.removeRule.handler(async (options) => {

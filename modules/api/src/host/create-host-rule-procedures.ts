@@ -1,9 +1,8 @@
-import type { RuleContext, RuleInForceEntry, StoredRule } from '@heynixie/definitions';
+import type { RuleContext, RuleInForceEntry } from '@heynixie/definitions';
 import {
   pickNoteAuthor,
   readMandateAuthors,
   readPendingRuleProposals,
-  readRuleConflicts,
   readRuleVersions,
   readRulesInForce,
   writeRuleResolution,
@@ -11,6 +10,7 @@ import {
 import { describeCondition, renderRule } from '@heynixie/policy';
 import { runRuleProposalAnswer } from '../proposal/run-rule-proposal-answer';
 import { buildRuleProposalEntry } from '../utils/build-rule-proposal-entry';
+import { readRuleConflictEntries } from '../utils/read-rule-conflict-entries';
 import { toConditionField } from '../utils/to-condition-field';
 import { hostImplementer } from './host-implementer';
 
@@ -25,20 +25,7 @@ export function createHostRuleProcedures(context: RuleContext) {
       return inForce.map((entry) => buildRuleEntry(entry, authors));
     }),
 
-    conflicts: rules.conflicts.handler(async () => {
-      const conflicts = await readRuleConflicts(context.log.writer.db);
-
-      return conflicts.map((change) => ({
-        ruleID: change.ruleID,
-        changeID: change.changeID,
-        nixie: toRuleVersion(change.rule),
-        repo: toRuleVersion(change.beneath),
-        base: toRuleVersion(change.base),
-        changedBy: change.changedBy,
-        reason: change.reason,
-        changedAt: new Date(change.changedAt),
-      }));
-    }),
+    conflicts: rules.conflicts.handler(() => readRuleConflictEntries(context.log.writer.db)),
 
     resolve: rules.resolve.handler(async (options) => {
       const resolved = await writeRuleResolution(context, options.input);
@@ -96,14 +83,4 @@ function buildRuleEntry(entry: RuleInForceEntry, authors: ReadonlyMap<string, 'y
     changeID: entry.changeID,
     lastFiredAt: entry.lastFiredAt === null ? null : new Date(entry.lastFiredAt),
   };
-}
-
-function toRuleVersion(stored: StoredRule | null) {
-  return stored === null
-    ? null
-    : {
-        ruleHash: stored.hash,
-        sentence: renderRule(stored.rule),
-        ...toConditionField(describeCondition(stored.rule, 'you')),
-      };
 }

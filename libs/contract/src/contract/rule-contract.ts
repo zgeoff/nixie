@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { reusedIDErrors } from './reused-id-errors';
 import { ruleConditionSchema } from './rule-condition-schema';
+import { ruleConflictSchema } from './rule-conflict-schema';
 import { signedIn } from './signed-in';
 
 const ruleIDSchema = z.string().min(1).max(200);
@@ -83,6 +84,13 @@ export const ruleContract = {
     .errors(notFound)
     .input(z.object({ ruleID: ruleIDSchema }))
     .output(ruleSchema),
+
+  listConflicts: signedIn.output(z.array(ruleConflictSchema)),
+
+  resolveConflict: signedIn
+    .errors({ NOT_FOUND: { message: 'The rule has no conflict with the repo', status: 404 } })
+    .input(z.object({ ruleID: ruleIDSchema, keep: z.enum(['nixie', 'repo']) }))
+    .output(z.object({ ruleID: z.string(), keep: z.enum(['nixie', 'repo']) })),
 
   removeRule: ruleChange
     .input(z.object({ ruleID: ruleIDSchema, revision: revisionSchema, clientActionID: z.uuid() }))

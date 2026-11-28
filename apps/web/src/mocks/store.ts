@@ -382,6 +382,15 @@ const rules = new Collection({
   }),
 });
 
+const ruleConflicts = new Collection({
+  schema: z.object({
+    baseSentence: z.string().default('Allow mail.send.'),
+    nixieSentence: z.string().default('Allow mail.send and mail.reply.'),
+    repoSentence: z.string().default('Ask before mail.send.'),
+    ruleID: z.string().default(() => faker.string.alphanumeric({ length: 10, casing: 'lower' })),
+  }),
+});
+
 const mandateRuleSchema = z.object({ ruleID: z.string(), sentence: z.string() });
 
 const mandates = new Collection({
@@ -477,6 +486,7 @@ export const store = {
   records,
   retryActions,
   rules,
+  ruleConflicts,
   approvalRows,
   unknownOutcomeRows,
 
@@ -500,6 +510,7 @@ export const store = {
       passkeyChecks,
       passkeyRows,
       rules,
+      ruleConflicts,
       mandates,
       backupNotices,
       memoryVersions,

@@ -35,6 +35,7 @@ const bridges: readonly Bridge[] = [
   { collection: store.memoryItems, topics: ['memory'], changes: ['create', 'delete'] },
   { collection: store.memoryProposals, topics: ['memory'] },
   { collection: store.memoryNotices, topics: ['memory'] },
+  { collection: store.ruleConflicts, topics: ['rules'] },
   { collection: approvalRows, topics: ['approvals'] },
   { collection: unknownOutcomeRows, topics: ['approvals'] },
   { collection: pauseStore.pauses, topics: ['nixie', 'tasks'] },

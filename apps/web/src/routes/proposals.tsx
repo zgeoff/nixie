@@ -33,9 +33,14 @@ function Approvals(): ReactNode {
       <ApprovalDigest
         {...(search.proposal === undefined ? {} : { openProposalID: search.proposal })}
         navigation={
-          <Link className={link} to="/mandates">
-            Mandates
-          </Link>
+          <>
+            <Link className={link} to="/mandates">
+              Mandates
+            </Link>{' '}
+            <Link className={link} to="/rules">
+              Rules
+            </Link>
+          </>
         }
       />
     </SignedInPage>
