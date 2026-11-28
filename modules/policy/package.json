@@ -25,6 +25,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@zgeoff/rig": "catalog:",
     "@zgeoff/testing": "catalog:",
     "ajv": "catalog:",
     "fast-check": "catalog:"

@@ -97,8 +97,9 @@ error, as CEL defines.
 
 - The library evaluates synchronously, so the limits bound the work: every list in the input holds
   at most 1,000 elements and the strings total at most 262,144 UTF-16 code units. A larger input
-  makes every condition on the call error with `input_too_large`. A unit test times the costliest
-  condition over the largest input.
+  makes every condition on the call error with `input_too_large`. A unit test builds the costliest
+  condition at the node limit over the largest input, and checks that each limit refuses one more.
+  `bun run bench` times that condition against a budget.
 - A deny that errors never refuses a call unseen. The deny stage sets it aside, and the ask-rule
   stage counts it as an ask rule. A deny that errors therefore asks where it meant to refuse,
   whatever the order of the rule IDs. A deny that matches wins over one that errored. To refuse a

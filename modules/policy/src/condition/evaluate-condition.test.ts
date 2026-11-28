@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { updateEnv } from '@zgeoff/testing';
-import { buildBalancedCondition } from '../test-utils/build-balanced-condition';
+import { buildCostliestCondition } from '../test-utils/build-costliest-condition';
 import { buildRuleCall } from '../test-utils/build-rule-call';
+import { checkCondition } from './check-condition';
 import { evaluateCondition } from './evaluate-condition';
 
 // Most cases below are the conformance suite: each is an expression, a call and the result that
@@ -677,26 +678,39 @@ test('it errors every condition with input_too_large on strings past 262,144 uni
   });
 });
 
-test('it evaluates the costliest condition the limits allow over the largest input in 50 ms', () => {
-  const words = Array.from({ length: 1000 }, (_, index) => 'w'.repeat(250) + String(index));
+test('it accepts the costliest condition that the node limit allows', () => {
+  const costliest = buildCostliestCondition();
 
-  // a balanced tree stays within the depth limit where a flat chain of 12 terms would not
-  const predicate = buildBalancedCondition(
-    Array.from({ length: 12 }, (_, index) => `word.contains("${'x'.repeat(8)}${index}")`),
-    '||',
-  );
+  expect(checkCondition({ cel: costliest.cel, note: 'a note' })).toMatchObject({ ok: true });
+});
 
-  const cel = `args.words.exists(word, ${predicate})`;
-  const call = buildRuleCall({ args: { words } });
+test('it refuses the costliest condition with one more node as too large', () => {
+  const costliest = buildCostliestCondition({ extraNodes: 1 });
 
-  evaluateCondition({ cel, note: 'a note' }, buildRuleCall({ args: { words: ['warm'] } }));
+  expect(checkCondition({ cel: costliest.cel, note: 'a note' })).toMatchObject({
+    ok: false,
+    fault: 'condition_too_large',
+  });
+});
 
-  const startedAt = performance.now();
-  const result = evaluateCondition({ cel, note: 'a note' }, call);
-  const elapsedMs = performance.now() - startedAt;
+test('it evaluates a condition over the largest input that the limits allow', () => {
+  const costliest = buildCostliestCondition();
 
-  expect(result).toStrictEqual({ kind: 'false' });
-  expect(elapsedMs).toBeLessThan(50);
+  expect(evaluateCondition({ cel: 'true == true', note: 'a note' }, costliest.call)).toStrictEqual({
+    kind: 'true',
+  });
+});
+
+test.each([
+  ['one more unit of text', { extraUnits: 1 }],
+  ['one more list element', { extraItems: 1 }],
+])('it errors every condition with input_too_large on %s past the limits', (_, options) => {
+  const costliest = buildCostliestCondition(options);
+
+  expect(evaluateCondition({ cel: 'true == true', note: 'a note' }, costliest.call)).toStrictEqual({
+    kind: 'error',
+    code: 'input_too_large',
+  });
 });
 
 test('it reads each condition text of a call once', () => {
