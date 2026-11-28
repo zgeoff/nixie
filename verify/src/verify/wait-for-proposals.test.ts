@@ -85,3 +85,28 @@ test('#waitForProposals fails without a re-read once a short wait is spent', asy
 
   expect([ctx.state.reads, ctx.state.sleptMs]).toStrictEqual([1, [1]]);
 });
+
+test('#waitForProposals keeps waiting while only another tool holds a call', async () => {
+  const ctx = setupTest();
+
+  const lists = [
+    [{ proposalID: 'p1', tool: 'computer.run' }],
+    [
+      { proposalID: 'p1', tool: 'computer.run' },
+      { proposalID: 'p2', tool: 'memory.export' },
+    ],
+  ];
+
+  const listed = await waitForProposals(
+    () => {
+      ctx.state.reads += 1;
+
+      return Promise.resolve({ proposals: lists.shift() ?? [] });
+    },
+    { tool: 'memory.export', waiting: 'pending', waitMs: 5000 },
+    ctx.clock,
+  );
+
+  expect(ctx.state.reads).toBe(2);
+  expect(listed.proposals).toHaveLength(2);
+});

@@ -27,3 +27,21 @@ test('#pickProposalRefusal refuses none while a call of the tool waits', () => {
     'held calls of memory.export that wait for an answer: 1, not 0',
   );
 });
+
+test('#pickProposalRefusal counts only the named tool when another tool shares its prefix', () => {
+  const proposals = [
+    { proposalID: 'kestrel01', tool: 'memory.export' },
+    { proposalID: 'kestrel02', tool: 'memory.export_all' },
+  ];
+
+  expect(pickProposalRefusal(proposals, { tool: 'memory.export', waiting: 'pending' })).toBeNull();
+});
+
+test('#pickProposalRefusal accepts none for a name that only prefixes the tools that wait', () => {
+  const proposals = [
+    { proposalID: 'kestrel01', tool: 'memory.export' },
+    { proposalID: 'kestrel02', tool: 'memory.export_all' },
+  ];
+
+  expect(pickProposalRefusal(proposals, { tool: 'memory', waiting: 'none' })).toBeNull();
+});
