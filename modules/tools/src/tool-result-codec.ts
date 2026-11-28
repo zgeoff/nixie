@@ -1,10 +1,11 @@
 import { defineRecordCodec } from '@heynixie/log';
 import { z } from 'zod';
+import type { ToolsRecordKind } from './tools-record-kind';
 
 const sourcesSchema = z.record(z.string(), z.enum(['owner', 'owner_data', 'untrusted']));
 
 export const toolResultCodec = defineRecordCodec(
-  'tool_result',
+  'tool_result' satisfies ToolsRecordKind,
   z.object({
     callID: z.string(),
     runID: z.string(),

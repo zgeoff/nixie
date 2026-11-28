@@ -18,4 +18,3 @@ export { readRetryAfterMs } from '../../failure/read-retry-after-ms';
 export { renderFailureMessage } from '../../failure/render-failure-message';
 export type { ToolCallRequest } from '../../run-tool-call';
 export { runToolCall } from '../../run-tool-call';
-export type { ToolsRecordKind } from '../../tools-record-kind';
