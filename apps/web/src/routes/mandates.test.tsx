@@ -14,7 +14,10 @@ test('it reads the mandates once for the route and once when the live stream ope
   const rendered = renderRoute('/mandates');
   const queryKey = queryUtils.rules.listMandates.queryKey();
   const events: QueryCacheNotifyEvent[] = [];
-  const unsubscribe = rendered.queryClient.getQueryCache().subscribe((event) => events.push(event));
+
+  const unsubscribe = rendered.queryClient.getQueryCache().subscribe((event) => {
+    events.push(event);
+  });
 
   await rendered.findByText('No mandate is in force.');
 

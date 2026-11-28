@@ -82,7 +82,9 @@ test('it fails on a format file it cannot read, and leaves the file as it was', 
     deploymentKey: 'test-key',
   });
 
-  await expect(seeding).rejects.toMatchObject({ code: 'EACCES' });
+  const failure = await seeding.catch((error: unknown) => error);
+
+  expect(failure).toMatchObject({ code: 'EACCES' });
 
   await chmod(formatFile, 0o600);
 
@@ -107,7 +109,9 @@ test('it fails instead of overwriting a rules file of its own name that already 
     deploymentKey: 'test-key',
   });
 
-  await expect(seeding).rejects.toMatchObject({ code: 'EEXIST' });
+  const failure = await seeding.catch((error: unknown) => error);
+
+  expect(failure).toMatchObject({ code: 'EEXIST' });
 
   const after = await readFile(join(directory, 'definitions', 'rules', 'ask-mail.yaml'), 'utf8');
 
