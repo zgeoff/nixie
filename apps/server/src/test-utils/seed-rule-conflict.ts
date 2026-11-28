@@ -6,9 +6,11 @@ import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';
 
+const conflictFile = 'ask-mail.yaml';
+
 // The rule `ask-mail` holds a runtime change, and the definitions then change the same rule, so the
 // next seed lists a conflict on it. No nixie may hold the data's writer lock. Definitions that
-// already exist keep their format and their other rules.
+// already exist keep their format and the rules of their other files.
 export async function seedRuleConflict(
   nixie: Pick<BootFiles, 'configPath' | 'dataDir' | 'deploymentKey'>,
 ): Promise<void> {
@@ -19,7 +21,13 @@ export async function seedRuleConflict(
   // the rules need format 3, and a later format keeps what it holds
   const formatFile = join(definitions, 'nixie.yaml');
 
-  const held = await readFile(formatFile, 'utf8').catch(() => '');
+  const held = await readFile(formatFile, 'utf8').catch((error: unknown) => {
+    if (isMissingFileError(error)) {
+      return '';
+    }
+
+    throw error;
+  });
 
   const heldFormat = Number(/^format: (?<format>\d+)/mu.exec(held)?.groups?.['format'] ?? 0);
 
@@ -28,7 +36,7 @@ export async function seedRuleConflict(
   }
 
   await writeFile(
-    join(definitions, 'rules', 'mail.yaml'),
+    join(definitions, 'rules', conflictFile),
     'ask-mail:\n  outcome: ask\n  tools: [mail.send]\n',
   );
 
@@ -67,9 +75,13 @@ export async function seedRuleConflict(
   }
 
   await writeFile(
-    join(definitions, 'rules', 'mail.yaml'),
+    join(definitions, 'rules', conflictFile),
     'ask-mail:\n  outcome: ask\n  tools: [mail.reply, mail.send]\n',
   );
+}
+
+function isMissingFileError(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
 }
 
 function buildPolicy() {

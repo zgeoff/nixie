@@ -165,12 +165,12 @@ test('it flags each feature for its own journey file', async () => {
   expect(unflagged).toStrictEqual([]);
 });
 
-test('it gives the proposals route to the policy-proposal feature alone', async () => {
+test('it gives the proposals route to the policy-proposal feature and to rule-conflicts, which reaches the rules page from it', async () => {
   const ctx = await setupTest();
 
   const claimants = ctx.readClaimants('apps/web/src/routes/proposals.tsx');
 
-  expect(claimants).toStrictEqual(['policy-proposal']);
+  expect(claimants).toStrictEqual(['policy-proposal', 'rule-conflicts']);
 });
 
 test.each([

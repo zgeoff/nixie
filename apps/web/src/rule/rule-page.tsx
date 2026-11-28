@@ -15,7 +15,6 @@ const layout = css({
 
 const header = css({ alignItems: 'baseline', display: 'flex', justifyContent: 'space-between' });
 
-// The rules page: the conflicts between nixie's rules and the repo's, each with its 2 choices.
 export function RulePage(props: RulePageProps): ReactNode {
   return (
     <main className={layout}>

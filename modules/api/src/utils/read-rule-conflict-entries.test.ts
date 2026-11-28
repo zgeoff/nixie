@@ -10,8 +10,7 @@ import { readRuleConflictEntries } from './read-rule-conflict-entries';
 
 async function setupTest() {
   const api = await startTestAPI();
-
-  await startTestAPIDefinitions(api);
+  const definitions = await startTestAPIDefinitions(api);
 
   const root = join(api.dataDir, 'definitions');
 
@@ -22,7 +21,7 @@ async function setupTest() {
     'allow-mail:\n  outcome: allow\n  tools: [mail.send]\n',
   );
 
-  await seedRuleConflict({ context: api.context, root });
+  await seedRuleConflict({ context: api.context, definitions: definitions.context, root });
 
   const writer = api.context.log.writer;
   const writes: Promise<unknown>[] = [];

@@ -23,8 +23,6 @@ const versions = css({ display: 'grid', gap: '4', gridTemplateColumns: '1fr 1fr'
 const heading = css({ fontSize: 'lg', fontWeight: 'bold', marginTop: '4' });
 const buttons = css({ display: 'flex', gap: '2' });
 
-// Each conflict between a rule that nixie changed and the repo's version of it, with the 2 ways to
-// settle it. It shows nothing while no rule is in conflict and none was just settled.
 export function RuleConflictList(): ReactNode {
   const nixie = useNixieClient();
   const resolver = useResolveRuleConflict();
@@ -35,7 +33,6 @@ export function RuleConflictList(): ReactNode {
     staleTime: routeDataStaleTimeMs,
   });
 
-  // A list that failed to refresh may still hold a conflict that was just resolved.
   const conflicts = list.isError ? [] : (list.data ?? []);
 
   return (
@@ -156,6 +153,7 @@ function ResolvedRuleLine(props: ResolvedRuleLineProps): ReactNode {
     .with({ kind: 'applies' }, (applies) => (
       <>
         <code>{applies.ruleID}</code> now reads: <RuleSentence sentence={applies.sentence} />
+        {applies.condition === undefined ? null : <RuleCondition condition={applies.condition} />}
       </>
     ))
     .with({ kind: 'gone' }, (gone) => (

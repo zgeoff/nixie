@@ -101,7 +101,7 @@ async function setupTest() {
   const callerContext = { sessionToken: laptop.token, tokenSource: 'bearer' } as const;
 
   return {
-    writeConflict: () => seedRuleConflict({ context: api.context, root }),
+    writeConflict: () => seedRuleConflict({ context: api.context, definitions, root }),
     readConflictIDs: async () => {
       const conflicts = await readRuleConflicts(log.writer.db);
 
@@ -468,9 +468,18 @@ test("#listConflicts lists the conflict of a rule with nixie's version and the r
     {
       ruleID: 'allow-mail',
       changeID: change.changeID,
-      nixie: { ruleHash: expect.any(String), sentence: expect.toInclude('harbour@example.org') },
-      repo: { ruleHash: expect.any(String), sentence: expect.toInclude('marina@example.org') },
-      base: { ruleHash: expect.any(String), sentence: expect.toInclude('marina@example.org') },
+      nixie: {
+        ruleHash: expect.any(String),
+        sentence: expect.stringMatching(/^(?!.*marina).*harbour/su),
+      },
+      repo: {
+        ruleHash: expect.any(String),
+        sentence: expect.stringMatching(/^(?!.*harbour).*marina/su),
+      },
+      base: {
+        ruleHash: expect.any(String),
+        sentence: expect.stringMatching(/^(?=.*harbour)(?=.*marina)/su),
+      },
       changedBy: 'owner',
       reason: 'Only the harbour.',
       changedAt: expect.any(Date),

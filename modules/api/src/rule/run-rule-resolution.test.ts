@@ -22,7 +22,11 @@ async function setupTest() {
     'allow-mail:\n  outcome: allow\n  tools: [mail.send]\n',
   );
 
-  const change = await seedRuleConflict({ context: api.context, root });
+  const change = await seedRuleConflict({
+    context: api.context,
+    definitions: definitions.context,
+    root,
+  });
 
   const log = api.context.log;
 

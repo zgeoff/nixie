@@ -18,6 +18,7 @@ export const mockRuleProcedures = {
     }
 
     return {
+      ...(rule.condition === undefined ? {} : { condition: rule.condition }),
       destinations: [...rule.destinations],
       outcome: rule.outcome,
       revision: rule.revision,
@@ -32,12 +33,9 @@ export const mockRuleProcedures = {
     return store.ruleConflicts.all().map((conflict) => ({
       ruleID: conflict.ruleID,
       changeID: toChangeID(conflict.ruleID),
-      nixie: {
-        ...ruleVersion(conflict.nixieSentence),
-        ...(conflict.nixieCondition === undefined ? {} : { condition: conflict.nixieCondition }),
-      },
-      repo: ruleVersion(conflict.repoSentence),
-      base: ruleVersion(conflict.baseSentence),
+      nixie: buildRuleVersion(conflict.nixieSentence, conflict.nixieCondition),
+      repo: buildRuleVersion(conflict.repoSentence, conflict.repoCondition),
+      base: buildRuleVersion(conflict.baseSentence, undefined),
       changedBy: 'owner' as const,
       reason: 'A change made in the client.',
       changedAt: new Date(),
@@ -62,15 +60,38 @@ export const mockRuleProcedures = {
       throw options.errors.CONFLICT();
     }
 
-    const sentence = keep === 'nixie' ? conflict.nixieSentence : conflict.repoSentence;
+    const kept =
+      keep === 'nixie'
+        ? {
+            sentence: conflict.nixieSentence,
+            outcome: conflict.nixieOutcome,
+            condition: conflict.nixieCondition,
+          }
+        : {
+            sentence: conflict.repoSentence,
+            outcome: conflict.repoOutcome,
+            condition: conflict.repoCondition,
+          };
+
     const rule = store.rules.findFirst((query) => query.where({ ruleID }));
 
-    if (rule === undefined) {
-      await store.rules.create({ ruleID, sentence });
+    if (kept.sentence === null) {
+      store.rules.delete((query) => query.where({ ruleID }));
+    } else if (rule === undefined) {
+      await store.rules.create({
+        ruleID,
+        sentence: kept.sentence,
+        outcome: kept.outcome,
+        condition: kept.condition,
+      });
     } else {
+      const sentence = kept.sentence;
+
       await store.rules.update(rule, {
         data: (draft) => {
           draft.sentence = sentence;
+          draft.outcome = kept.outcome;
+          draft.condition = kept.condition;
           draft.revision += 1;
         },
       });
@@ -125,8 +146,19 @@ function toChangeID(ruleID: string): string {
   return `change-${ruleID}`;
 }
 
-function ruleVersion(sentence: string) {
-  return { ruleHash: sentence, sentence };
+interface MockRuleCondition {
+  readonly note: string;
+  readonly noteBy: 'you' | 'nixie';
+  readonly words: string;
+  readonly source: string;
+}
+
+function buildRuleVersion(sentence: string | null, condition: MockRuleCondition | undefined) {
+  if (sentence === null) {
+    return null;
+  }
+
+  return { ruleHash: sentence, sentence, ...(condition === undefined ? {} : { condition }) };
 }
 
 interface ConflictOptions {

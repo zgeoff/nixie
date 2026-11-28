@@ -1,12 +1,12 @@
 import { ORPCError } from '@orpc/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeRuleError } from './describe-rule-error';
+import type { RuleConditionProps } from './rule-condition';
 
 type ConflictChoice = 'nixie' | 'repo';
 
-// What the page showed of the conflict: the change and the repo's version that a choice settles.
 interface ShownConflict {
   readonly ruleID: string;
   readonly changeID: string;
@@ -18,7 +18,13 @@ interface ConflictRequest extends ShownConflict {
 }
 
 export type ResolvedRule =
-  | { readonly kind: 'applies'; readonly ruleID: string; readonly sentence: string }
+  | {
+      readonly kind: 'applies';
+      readonly ruleID: string;
+      readonly revision: number;
+      readonly sentence: string;
+      readonly condition?: RuleConditionProps['condition'] | undefined;
+    }
   | { readonly kind: 'gone'; readonly ruleID: string }
   | { readonly kind: 'unread'; readonly ruleID: string };
 
@@ -29,17 +35,40 @@ export interface RuleConflictResolver {
   readonly message: string | null;
 }
 
-// Resolves a conflict, then reads the rule to show the version that now applies.
 export function useResolveRuleConflict(): RuleConflictResolver {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const [resolved, setResolved] = useState<readonly ResolvedRule[]>([]);
 
+  const reads = useQueries({
+    queries: resolved.map((entry) => ({
+      ...nixie.queryUtils.rules.readRule.queryOptions({ input: { ruleID: entry.ruleID } }),
+      enabled: entry.kind === 'applies',
+    })),
+  });
+
   const mutation = useMutation({
-    mutationFn: async (choice: ConflictRequest) => {
+    mutationFn: async (choice: ConflictRequest): Promise<ResolvedRule> => {
       await nixie.client.rules.resolveConflict(choice);
 
-      return readResolvedRule(nixie.client, choice.ruleID);
+      try {
+        const rule = await queryClient.fetchQuery({
+          ...nixie.queryUtils.rules.readRule.queryOptions({ input: { ruleID: choice.ruleID } }),
+          staleTime: 0,
+        });
+
+        return {
+          kind: 'applies',
+          ruleID: choice.ruleID,
+          revision: rule.revision,
+          sentence: rule.sentence,
+          condition: rule.condition,
+        };
+      } catch (error) {
+        return isNotFound(error)
+          ? { kind: 'gone', ruleID: choice.ruleID }
+          : { kind: 'unread', ruleID: choice.ruleID };
+      }
     },
     onSuccess: (rule) => {
       setResolved((earlier) => [...earlier.filter((entry) => entry.ruleID !== rule.ruleID), rule]);
@@ -58,23 +87,28 @@ export function useResolveRuleConflict(): RuleConflictResolver {
       });
     },
     isPending: mutation.isPending,
-    resolved,
+    resolved: resolved.filter((entry, index) => !hasRuleChanged(entry, reads[index])),
     message: mutation.isError ? (describeRuleError(mutation.error)[0] ?? null) : null,
   };
 }
 
-// The choice is saved by now, so a read that fails says so apart from a rule that is gone.
-async function readResolvedRule(
-  client: ReturnType<typeof useNixieClient>['client'],
-  ruleID: string,
-): Promise<ResolvedRule> {
-  try {
-    const rule = await client.rules.readRule({ ruleID });
+function isNotFound(error: unknown): boolean {
+  return error instanceof ORPCError && error.code === 'NOT_FOUND';
+}
 
-    return { kind: 'applies', ruleID, sentence: rule.sentence };
-  } catch (error) {
-    return error instanceof ORPCError && error.code === 'NOT_FOUND'
-      ? { kind: 'gone', ruleID }
-      : { kind: 'unread', ruleID };
+interface RuleRead {
+  readonly data: { readonly revision: number } | undefined;
+  readonly error: unknown;
+}
+
+function hasRuleChanged(entry: ResolvedRule, read: RuleRead | undefined): boolean {
+  if (entry.kind !== 'applies' || read === undefined) {
+    return false;
   }
+
+  if (read.data !== undefined && read.data.revision !== entry.revision) {
+    return true;
+  }
+
+  return isNotFound(read.error);
 }
