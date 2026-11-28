@@ -1,5 +1,10 @@
 import type { RuleCall } from '../types';
-import { maxInputDepth, maxInputListElements, maxInputStringUnits } from './constants';
+import {
+  maxInputDepth,
+  maxInputListElements,
+  maxInputStringUnits,
+  maxInputValues,
+} from './constants';
 
 export type ConditionContext =
   | { readonly status: 'ok'; readonly context: Record<string, unknown> }
@@ -11,12 +16,13 @@ class InputTooLargeError extends Error {
 
 interface Budget {
   stringUnits: number;
+  values: number;
 }
 
 // What a condition reads, built from the call and nothing else. Content arguments are left out, an
 // integral number becomes an int and any other a double, and every string is in NFC.
 export function buildConditionContext(call: RuleCall): ConditionContext {
-  const budget: Budget = { stringUnits: 0 };
+  const budget: Budget = { stringUnits: 0, values: 0 };
 
   try {
     const content = new Set(call.contentArgs);
@@ -66,7 +72,9 @@ function convertText(text: string, budget: Budget): string {
 const int64Limit = 2 ** 63;
 
 function convertValue(value: unknown, budget: Budget, depth: number): unknown {
-  if (depth > maxInputDepth) {
+  budget.values += 1;
+
+  if (depth > maxInputDepth || budget.values > maxInputValues) {
     throw new InputTooLargeError();
   }
 

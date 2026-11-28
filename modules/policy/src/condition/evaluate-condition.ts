@@ -1,6 +1,7 @@
+import type { ParseResult } from '@marcbachmann/cel-js';
 import type { Rule, RuleCall } from '../types';
 import { buildConditionContext } from './build-condition-context';
-import { startConditionWork } from './make-condition-environment';
+import { hasExceededConditionWork, startConditionWork } from './make-condition-environment';
 import { readCompiledCondition } from './read-compiled-condition';
 import type { ConditionResult } from './types';
 
@@ -48,8 +49,14 @@ function runCondition(cel: string, note: string | undefined, call: RuleCall): Co
 
   startConditionWork();
 
+  const result = runCompiled(compiled.run, built.context);
+
+  return hasExceededConditionWork() ? { kind: 'error', code: 'condition_too_costly' } : result;
+}
+
+function runCompiled(run: ParseResult, context: Record<string, unknown>): ConditionResult {
   try {
-    const value: unknown = compiled.run(built.context);
+    const value: unknown = run(context);
 
     return value === true ? { kind: 'true' } : toFalseOrError(value);
   } catch (error) {

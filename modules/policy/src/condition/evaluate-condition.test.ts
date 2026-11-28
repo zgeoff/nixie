@@ -735,6 +735,45 @@ test('it stops a condition that lowercases more text in total than the limit', (
   ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
+test.each([
+  ['a false term that settles an and', 'definition.lowerAscii().startsWith("m") && false'],
+  ['a true term that settles an or', 'definition.lowerAscii().startsWith("m") || true'],
+])('it stops with condition_too_costly even when %s', (_, cel) => {
+  const ctx = setupTest();
+
+  expect(ctx.evaluate(cel, { task: 'İ'.repeat(200_000) })).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it lowercases the text of the costliest input to exactly the limit on a result', () => {
+  const costliest = buildCostliestCondition();
+
+  expect(
+    evaluateCondition({ cel: 'size(definition.lowerAscii()) > 0', note: 'a note' }, costliest.call),
+  ).toStrictEqual({ kind: 'true' });
+});
+
+test('it evaluates the values of an input up to 8,192 in total', () => {
+  const ctx = setupTest();
+  const list = Array.from({ length: 1000 }, () => 1);
+  const args = Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`list${index}`, list]));
+
+  expect(ctx.evaluate('size(args.list0) == 1000', { args })).toStrictEqual({ kind: 'true' });
+});
+
+test('it errors every condition with input_too_large on more than 8,192 values in total', () => {
+  const ctx = setupTest();
+  const list = Array.from({ length: 1000 }, () => 1);
+  const args = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`list${index}`, list]));
+
+  expect(ctx.evaluate('true == true', { args })).toStrictEqual({
+    kind: 'error',
+    code: 'input_too_large',
+  });
+});
+
 test('it lowercases ordinary text as before', () => {
   const ctx = setupTest();
 

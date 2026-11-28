@@ -23,9 +23,18 @@ class ListReceiverError extends Error {
 // The evaluation is synchronous, so one tally serves the one evaluation that runs.
 let loweredUnits = 0;
 
+// CEL settles `false && x` and `true || x` without the error of x, so a call that went over a limit
+// is also recorded here, and the result is an error whatever value the condition gave.
+let exceeded = false;
+
 // Called before each evaluation, so its work counts from zero.
 export function startConditionWork(): void {
   loweredUnits = 0;
+  exceeded = false;
+}
+
+export function hasExceededConditionWork(): boolean {
+  return exceeded;
 }
 
 // The environment registers no async function. Every name a condition reads is declared here, and
@@ -58,19 +67,21 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
     );
   }
 
-  // The built-in lowerAscii lowercases every character, so `İ` doubles in length, and a chain of
-  // calls doubles it again each time. A condition that names lowerAscii runs this in its place,
-  // which stops at the first result or total past the limits.
+  // The built-in lowerAscii lowercases every character, so `İ` doubles in length once, and a
+  // condition can repeat the call for each element of a list. A condition that names lowerAscii runs
+  // this in its place, which stops at the first result or total past the limits.
   environment.registerFunction(`string.${boundedLowerAsciiName}(): string`, (text: string) => {
     loweredUnits += text.length;
 
     if (loweredUnits > maxConditionLoweredUnits) {
+      exceeded = true;
       throw new TooCostlyError();
     }
 
     const lowered = text.toLowerCase();
 
     if (lowered.length > maxConditionTextUnits) {
+      exceeded = true;
       throw new TooCostlyError();
     }
 
