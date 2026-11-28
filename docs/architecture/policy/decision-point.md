@@ -161,11 +161,11 @@ The cause line names the rule that decided the ask, and the call's effects or de
 
 An ask rule that outranks a matching allow rule is named, because the strictest outcome wins: the
 model sees the ask rule's ID and never the allow rule's. A rule's ID is the user's own text and
-reaches the model as it is. A destination can come from a server or a page, so the line marks it as
-untrusted content. The effects come from the declaration in the snapshot that the decision used,
-never from the tool's declaration in code. A memory write that an ask rule holds gets the same line
-after the memory tool's own result. A call that waits behind a repeat of its own ask, a decline or
-the action queue gets no cause line.
+reaches the model as it is. A destination can come from a server or a page, so the line puts it in a
+block marked untrusted. The effects come from the declaration in the snapshot that the decision
+used, never from the tool's declaration in code. A memory write that an ask rule holds gets the same
+line after the memory tool's own result. A call that waits behind a repeat of its own ask, a decline
+or the action queue gets no cause line.
 
 A call that asks again while its proposal is open, or while its approval is unused, writes no second
 proposal. The model reads "Waiting for approval as `<shortID>`" with the open proposal's short ID,
