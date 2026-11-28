@@ -1,4 +1,4 @@
-import { toSDKToolName } from '@heynixie/tools/registry';
+import { toSDKToolName } from '@heynixie/tools/names';
 import { match } from 'ts-pattern';
 import { renderShapeFault } from '../../report/render-shape-fault';
 import type { TaskStartChoiceRefusal } from './plan-task-start';

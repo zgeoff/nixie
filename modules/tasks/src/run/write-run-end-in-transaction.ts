@@ -2,7 +2,7 @@ import { createShortID } from '@heynixie/db';
 import { readRecords, writeRecordsInTransaction } from '@heynixie/log';
 import type { JSONObject } from '@heynixie/log';
 import { isFinishedState } from '@heynixie/task-control';
-import { countCapCalls } from '@heynixie/tools/registry';
+import { countCapCalls } from '@heynixie/tools/caps';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

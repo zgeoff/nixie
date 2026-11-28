@@ -62,10 +62,10 @@ pins the versions the component's tests run against. These rules don't cover the
 `research/`. A library package is consumed as source, and nothing builds it before use. Its
 `exports` map lists a few subpaths, one per area, each pointing at a small entry file that
 re-exports only that area: `@heynixie/tools/registry` is
-`modules/tools/src/entries/registry/index.ts`. A package that is one area keeps `.`, and a package
-that has not been split yet points `.` at `./src/index.ts`. The
-[decision record](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md) gives the
-reason. A package whose helpers other packages' tests use exports them as a second entry,
+`modules/tools/src/entries/registry/index.ts`. A package that is one area keeps `.`, pointing at
+`./src/index.ts`, and a package with several areas that has not been split yet does the same until
+its split. The [decision record](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md)
+gives the reason. A package whose helpers other packages' tests use exports them as a second entry,
 `./test-utils`. A package that nothing imports, such as the fetch guest or the root suites, has no
 `exports` map. An `exports` map refuses every subpath it does not list, and `turbo boundaries`
 refuses a relative path into another package, so no package but a spike imports another package's

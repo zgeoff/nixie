@@ -37,8 +37,9 @@ Every package takes the name `@heynixie/<folder>`, and every package is private 
 each release publishes to npm: the Pulumi component in `deploy/pulumi-k8s/` and the API contract in
 `libs/contract/`. A package that others import is consumed as source through an `exports` map that
 lists a few named subpaths, one per area, such as `@heynixie/tools/registry`. Each subpath points at
-a small entry file that re-exports only that area, and a package that is one area keeps `.`. A
-package whose `exports` map still points `.` at `src/index.ts` is waiting for its split, as
+a small entry file that re-exports only that area, and a package that is one area keeps `.`,
+pointing at `src/index.ts`. A package that offers several areas and still points `.` at
+`src/index.ts` is waiting for its split, as
 [decision 0058](docs/decisions/0058-a-shared-package-exposes-a-subpath-per-area.md) says.
 
 ```text
