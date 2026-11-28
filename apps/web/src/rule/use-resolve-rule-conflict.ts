@@ -96,15 +96,16 @@ function isNotFound(error: unknown): boolean {
 interface RuleRead {
   readonly data: { readonly revision: number } | undefined;
   readonly error: unknown;
+  readonly isFetching: boolean;
 }
 
 function hasRuleChanged(entry: ResolvedRule, read: RuleRead | undefined): boolean {
-  if (entry.kind === 'unread' || read === undefined) {
+  if (entry.kind === 'unread' || read === undefined || read.isFetching) {
     return false;
   }
 
   if (entry.kind === 'gone') {
-    return read.data !== undefined;
+    return read.data !== undefined && read.error === null;
   }
 
   if (read.data !== undefined && read.data.revision !== entry.revision) {

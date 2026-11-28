@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildQueryUtils } from '@heynixie/contract';
 import { network } from '@heynixie/mock-server';
 import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -433,4 +434,40 @@ test('it refuses a choice when only the condition of the repo version changed si
   });
 
   expect(call).rejects.toMatchObject({ code: 'CONFLICT' });
+});
+
+test('it shows the rule as gone when a removal is kept and the page still holds the rule it read before', async () => {
+  const ctx = await setupTest();
+
+  await store.rules.create({ ruleID: 'allow-mail', sentence: 'Allow `mail.send` to the harbour.' });
+
+  await store.ruleConflicts.create({
+    ruleID: 'allow-mail',
+    nixieSentence: 'Allow `mail.send` to the harbour.',
+    repoSentence: null,
+  });
+
+  const rendered = renderRoute('/rules');
+  const client = buildBrowserClient();
+
+  const earlier = await client.rules.readRule({ ruleID: 'allow-mail' });
+
+  rendered.queryClient.setQueryData(
+    buildQueryUtils(client).rules.readRule.queryKey({ input: { ruleID: 'allow-mail' } }),
+    earlier,
+  );
+
+  const conflict = await rendered.findByRole('listitem', { name: 'allow-mail' });
+
+  await waitFor(() => {
+    expect(within(conflict).getByRole('button', { name: "Keep the repo's rule" })).toBeEnabled();
+  });
+
+  await ctx.user.click(within(conflict).getByRole('button', { name: "Keep the repo's rule" }));
+
+  const resolved = await rendered.findByRole('list', { name: 'Resolved conflicts' });
+
+  await waitFor(() => {
+    expect(resolved.textContent).toBe('allow-mail now reads: the rule is gone.');
+  });
 });
