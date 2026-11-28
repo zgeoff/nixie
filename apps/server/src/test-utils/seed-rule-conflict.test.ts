@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
@@ -66,12 +66,15 @@ test('it leaves a rules file that the definitions already hold as it was', async
   expect(held).toBe(shared);
 });
 
-test('it fails when the format file cannot be read, instead of taking it for empty', async () => {
+test('it fails on a format file it cannot read, and leaves the file as it was', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'rule-conflict-'));
+
+  const formatFile = join(directory, 'definitions', 'nixie.yaml');
 
   onTestFinished(() => rm(directory, { force: true, recursive: true }));
 
-  await mkdir(join(directory, 'definitions', 'nixie.yaml'), { recursive: true });
+  await mkdir(join(directory, 'definitions'), { recursive: true });
+  await writeFile(formatFile, 'format: 4\n', { mode: 0o200 });
 
   const seeding = seedRuleConflict({
     configPath: join(directory, 'config.yaml'),
@@ -79,5 +82,34 @@ test('it fails when the format file cannot be read, instead of taking it for emp
     deploymentKey: 'test-key',
   });
 
-  expect(seeding).rejects.toThrow();
+  await expect(seeding).rejects.toMatchObject({ code: 'EACCES' });
+
+  await chmod(formatFile, 0o600);
+
+  const held = await readFile(formatFile, 'utf8');
+
+  expect(held).toBe('format: 4\n');
+});
+
+test('it fails instead of overwriting a rules file of its own name that already exists', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'rule-conflict-'));
+
+  const held = 'ask-mail:\n  outcome: deny\n  tools: [shell.run]\n';
+
+  onTestFinished(() => rm(directory, { force: true, recursive: true }));
+
+  await mkdir(join(directory, 'definitions', 'rules'), { recursive: true });
+  await writeFile(join(directory, 'definitions', 'rules', 'ask-mail.yaml'), held);
+
+  const seeding = seedRuleConflict({
+    configPath: join(directory, 'config.yaml'),
+    dataDir: join(directory, 'data'),
+    deploymentKey: 'test-key',
+  });
+
+  await expect(seeding).rejects.toMatchObject({ code: 'EEXIST' });
+
+  const after = await readFile(join(directory, 'definitions', 'rules', 'ask-mail.yaml'), 'utf8');
+
+  expect(after).toBe(held);
 });

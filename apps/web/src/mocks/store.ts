@@ -392,6 +392,7 @@ const rules = new Collection({
 
 const ruleConflicts = new Collection({
   schema: z.object({
+    baseCondition: ruleConditionSchema.optional(),
     baseSentence: z.string().nullable().default('Allow mail.send.'),
     nixieCondition: ruleConditionSchema.optional(),
     nixieOutcome: z.enum(['allow', 'ask', 'deny']).default('allow'),

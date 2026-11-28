@@ -4,6 +4,7 @@ import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
+import { buildBrowserClient } from '../client/build-browser-client';
 import { store } from '../mocks/store';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { renderRoute } from '../test-utils/render-route';
@@ -365,4 +366,71 @@ test('it shows the rule as gone when the kept version is the removal', async () 
   const resolved = await rendered.findByRole('list', { name: 'Resolved conflicts' });
 
   expect(resolved.textContent).toBe('allow-mail now reads: the rule is gone.');
+});
+
+test('it drops the gone result once the rule comes back from another session', async () => {
+  const ctx = await setupTest();
+
+  await store.rules.create({ ruleID: 'allow-mail', sentence: 'Allow `mail.send` to the harbour.' });
+
+  await store.ruleConflicts.create({
+    ruleID: 'allow-mail',
+    nixieSentence: 'Allow `mail.send` to the harbour.',
+    repoSentence: null,
+  });
+
+  const rendered = renderRoute('/rules');
+
+  const conflict = await rendered.findByRole('listitem', { name: 'allow-mail' });
+
+  await waitFor(() => {
+    expect(within(conflict).getByRole('button', { name: "Keep the repo's rule" })).toBeEnabled();
+  });
+
+  await ctx.user.click(within(conflict).getByRole('button', { name: "Keep the repo's rule" }));
+  await rendered.findByRole('list', { name: 'Resolved conflicts' });
+  await store.rules.create({ ruleID: 'allow-mail', sentence: 'Allow `mail.send` to the quay.' });
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('list', { name: 'Resolved conflicts' })).toBeNull();
+  });
+});
+
+test('it refuses a choice when only the condition of the repo version changed since it was listed', async () => {
+  await setupTest();
+
+  const condition = {
+    note: 'Term mail goes out in the working day.',
+    noteBy: 'you',
+    words: 'the hour in Europe/London is before 17',
+    source: 'now.getHours("Europe/London") < 17',
+  } as const;
+
+  const row = await store.ruleConflicts.create({
+    ruleID: 'allow-mail',
+    nixieSentence: 'Allow `mail.send` to the harbour.',
+    repoSentence: 'Allow `mail.send` to the marina.',
+    repoCondition: condition,
+  });
+
+  const client = buildBrowserClient();
+
+  const [shown] = await client.rules.listConflicts();
+
+  invariant(shown !== undefined, 'the conflict is listed');
+
+  await store.ruleConflicts.update(row, {
+    data: (draft) => {
+      draft.repoCondition = { ...condition, words: 'the hour in Europe/London is before 12' };
+    },
+  });
+
+  const call = client.rules.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'repo',
+    changeID: shown.changeID,
+    repoHash: shown.repo?.ruleHash ?? null,
+  });
+
+  expect(call).rejects.toMatchObject({ code: 'CONFLICT' });
 });

@@ -43,7 +43,7 @@ export function useResolveRuleConflict(): RuleConflictResolver {
   const reads = useQueries({
     queries: resolved.map((entry) => ({
       ...nixie.queryUtils.rules.readRule.queryOptions({ input: { ruleID: entry.ruleID } }),
-      enabled: entry.kind === 'applies',
+      enabled: entry.kind !== 'unread',
     })),
   });
 
@@ -52,10 +52,7 @@ export function useResolveRuleConflict(): RuleConflictResolver {
       await nixie.client.rules.resolveConflict(choice);
 
       try {
-        const rule = await queryClient.fetchQuery({
-          ...nixie.queryUtils.rules.readRule.queryOptions({ input: { ruleID: choice.ruleID } }),
-          staleTime: 0,
-        });
+        const rule = await nixie.client.rules.readRule({ ruleID: choice.ruleID });
 
         return {
           kind: 'applies',
@@ -102,8 +99,12 @@ interface RuleRead {
 }
 
 function hasRuleChanged(entry: ResolvedRule, read: RuleRead | undefined): boolean {
-  if (entry.kind !== 'applies' || read === undefined) {
+  if (entry.kind === 'unread' || read === undefined) {
     return false;
+  }
+
+  if (entry.kind === 'gone') {
+    return read.data !== undefined;
   }
 
   if (read.data !== undefined && read.data.revision !== entry.revision) {

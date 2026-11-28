@@ -38,6 +38,7 @@ export async function seedRuleConflict(
   await writeFile(
     join(definitions, 'rules', conflictFile),
     'ask-mail:\n  outcome: ask\n  tools: [mail.send]\n',
+    { flag: 'wx' },
   );
 
   const testLog = await startDataLog({

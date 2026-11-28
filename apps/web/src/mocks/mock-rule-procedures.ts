@@ -35,7 +35,7 @@ export const mockRuleProcedures = {
       changeID: toChangeID(conflict.ruleID),
       nixie: buildRuleVersion(conflict.nixieSentence, conflict.nixieCondition),
       repo: buildRuleVersion(conflict.repoSentence, conflict.repoCondition),
-      base: buildRuleVersion(conflict.baseSentence, undefined),
+      base: buildRuleVersion(conflict.baseSentence, conflict.baseCondition),
       changedBy: 'owner' as const,
       reason: 'A change made in the client.',
       changedAt: new Date(),
@@ -55,7 +55,8 @@ export const mockRuleProcedures = {
 
     if (
       options.input.changeID !== toChangeID(ruleID) ||
-      options.input.repoHash !== conflict.repoSentence
+      options.input.repoHash !==
+        (buildRuleVersion(conflict.repoSentence, conflict.repoCondition)?.ruleHash ?? null)
     ) {
       throw options.errors.CONFLICT();
     }
@@ -158,7 +159,11 @@ function buildRuleVersion(sentence: string | null, condition: MockRuleCondition 
     return null;
   }
 
-  return { ruleHash: sentence, sentence, ...(condition === undefined ? {} : { condition }) };
+  return {
+    ruleHash: JSON.stringify([sentence, condition ?? null]),
+    sentence,
+    ...(condition === undefined ? {} : { condition }),
+  };
 }
 
 interface ConflictOptions {

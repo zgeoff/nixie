@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildQueryUtils } from '@heynixie/contract';
+import type { QueryCacheNotifyEvent } from '@tanstack/react-query';
 import { hashKey } from '@tanstack/react-query';
 import { buildBrowserClient } from '../client/build-browser-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -12,17 +13,8 @@ test('it reads the mandates once for the route and once when the live stream ope
 
   const rendered = renderRoute('/mandates');
   const queryKey = queryUtils.rules.listMandates.queryKey();
-  const actions: string[] = [];
-
-  const unsubscribe = rendered.queryClient.getQueryCache().subscribe((event) => {
-    if (
-      event.type === 'updated' &&
-      event.query.queryHash === hashKey(queryKey) &&
-      (event.action.type === 'fetch' || event.action.type === 'invalidate')
-    ) {
-      actions.push(event.action.type);
-    }
-  });
+  const events: QueryCacheNotifyEvent[] = [];
+  const unsubscribe = rendered.queryClient.getQueryCache().subscribe((event) => events.push(event));
 
   await rendered.findByText('No mandate is in force.');
 
@@ -33,6 +25,11 @@ test('it reads the mandates once for the route and once when the live stream ope
   expect({
     dataUpdateCount: state?.dataUpdateCount,
     fetchStatus: state?.fetchStatus,
-    invalidations: actions.filter((action) => action === 'invalidate').length,
+    invalidations: events.filter(
+      (event) =>
+        event.type === 'updated' &&
+        event.action.type === 'invalidate' &&
+        event.query.queryHash === hashKey(queryKey),
+    ).length,
   }).toStrictEqual({ dataUpdateCount: 2, fetchStatus: 'idle', invalidations: 1 });
 });
