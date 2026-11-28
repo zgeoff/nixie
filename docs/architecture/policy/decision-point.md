@@ -132,10 +132,11 @@ checker counts as unreachable.
 
 An ask writes the `tool_called` record and a `policy.action_proposed` record in one transaction, and
 the model reads "Waiting for approval as `<shortID>`" followed by one line that says why the call
-waits. The model keeps working. A memory write that an ask rule catches is the one ask that writes
-no action proposal: it becomes a memory proposal, as [Approvals](approvals.md#memory_write) says.
-The decision point gives an ask the cause `outside_steering`, `always_ask`, `ask_rule`, `no_rule` or
-`condition_error`. The last is a call that asks because a deny rule's condition errored, as
+waits. The model keeps working. An ask rule that catches a memory write writes no action proposal:
+the write becomes a memory proposal, as [Approvals](approvals.md#memory_write) says. The exception
+is `memory.retopic`, which waits as an action proposal. The decision point gives an ask the cause
+`outside_steering`, `always_ask`, `ask_rule`, `no_rule` or `condition_error`. The last is a call
+that asks because a deny rule's condition errored, as
 [rule conditions](rule-conditions.md#evaluating-a-condition) describes. The record codecs also
 accept `direct_request` and `repeat` as a cause, but the decision point never writes either as a
 cause.
@@ -160,11 +161,11 @@ The cause line names the rule that decided the ask, and the call's effects or de
 
 An ask rule that outranks a matching allow rule is named, because the strictest outcome wins: the
 model sees the ask rule's ID and never the allow rule's. A rule's ID is the user's own text and
-reaches the model as it is. A destination can come from a server or a page, so it sits inside the
-untrusted fence. The effects come from the declaration that the decision judged, so a snapshot's
-declaration decides them, never the tool's declaration in code. A memory write that an ask rule
-holds gets the same line after the memory tool's own result. A call that waits behind a repeat of
-its own ask, a decline or the action queue gets no cause line.
+reaches the model as it is. A destination can come from a server or a page, so the line marks it as
+untrusted content. The effects come from the declaration in the snapshot that the decision used,
+never from the tool's declaration in code. A memory write that an ask rule holds gets the same line
+after the memory tool's own result. A call that waits behind a repeat of its own ask, a decline or
+the action queue gets no cause line.
 
 A call that asks again while its proposal is open, or while its approval is unused, writes no second
 proposal. The model reads "Waiting for approval as `<shortID>`" with the open proposal's short ID,
