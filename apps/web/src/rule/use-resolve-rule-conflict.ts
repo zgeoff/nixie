@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeRuleError } from './describe-rule-error';
 
-export type ConflictChoice = 'nixie' | 'repo';
+type ConflictChoice = 'nixie' | 'repo';
 
 interface ConflictRequest {
   readonly ruleID: string;
   readonly keep: ConflictChoice;
 }
 
-export interface ResolvedRule {
+interface ResolvedRule {
   readonly ruleID: string;
   readonly sentence: string | null;
 }
