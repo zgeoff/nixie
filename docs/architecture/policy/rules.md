@@ -277,7 +277,8 @@ and, for a rule that reaches memory, the memory writes it will not cover
   one `rules.mandate_ended` with the reason `ended` or `expired`, and run a seed. Neither writes a
   runtime removal, so the export never offers to remove a rule of the user's. At start, the timer
   ends each mandate whose expiry passed while nixie was down.
-- The export filters out each change whose rule holds `mandate`.
+- The export filters out each change whose rule holds `mandate`, because a mandate ends within a day
+  while the repo holds rules that last.
 - The server adds a line to the [events block](../core/conversation-turns.md#the-events-block) when
   a mandate starts and when it ends.
 
@@ -329,8 +330,7 @@ a prompt part under `rules/`, such as a `rules/nixie.yaml` that the `prompts:` m
 same way.
 
 The pull request opens for "always allow", for an accepted proposed rule, and for a runtime edit or
-delete. It never opens for a one-off approval, a reject or a defer, and a mandate never exports,
-because it ends within a day while the repo holds rules that last. Nothing waits on the merge: each
+delete. It never opens for a one-off approval, a reject or a defer. Nothing waits on the merge: each
 runtime change is in force when the user makes it, and the merge only makes the definitions hold it.
 The next seed after the merge finds the repo and nixie agree, and marks each rule as seeded.
 **Why:** one branch keeps one review open however many changes the user makes, and an in-place edit
