@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.130.0](https://github.com/zgeoff/nixie/compare/v0.129.0...v0.130.0) (2026-11-28)
+
+
+### Features
+
+* **approvals:** show the message and tasks that led to a card ([#1569](https://github.com/zgeoff/nixie/issues/1569)) ([61fa06b](https://github.com/zgeoff/nixie/commit/61fa06b484e876d60d68a2d99495a9cec681718c))
+* **memory:** add events lines for forgotten items, moments and messages ([#1584](https://github.com/zgeoff/nixie/issues/1584)) ([1d2cb60](https://github.com/zgeoff/nixie/commit/1d2cb60250fe3d82684b30c2510d6d6ba65e45c1))
+* **memory:** withdraw a stopped task's open memory proposals ([#1586](https://github.com/zgeoff/nixie/issues/1586)) ([e03e4c6](https://github.com/zgeoff/nixie/commit/e03e4c6fb3eeb63b057e032ff301ebabcae9ed2c))
+* **tools:** tell the model why a call was held, record card sightings ([#1587](https://github.com/zgeoff/nixie/issues/1587)) ([720dea0](https://github.com/zgeoff/nixie/commit/720dea05f82c7147e9d6f4d03f6c4e2ab587f573))
+
+
+### Bug Fixes
+
+* **verify:** flag each feature from the files its entries import ([#1581](https://github.com/zgeoff/nixie/issues/1581)) ([cd1e3eb](https://github.com/zgeoff/nixie/commit/cd1e3ebd075dd9b2f4e24b4ae229ec56f4e58954))
+
 ## [0.129.0](https://github.com/zgeoff/nixie/compare/v0.128.0...v0.129.0) (2026-11-28)
 
 
