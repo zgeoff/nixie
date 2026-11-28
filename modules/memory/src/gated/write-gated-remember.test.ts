@@ -264,6 +264,14 @@ test('it fails the token check of a write whose destination appears only in dict
     .where('proposal_id', '=', outcome.proposalID)
     .executeTakeFirstOrThrow();
 
+  expect(outcome).toStrictEqual({
+    status: 'proposed',
+    proposalID: expect.toBeString(),
+    shortID: expect.toBeString(),
+    reason: 'from_photo',
+    merged: false,
+  });
+
   expect(row).toStrictEqual({
     checks: JSON.stringify({ tokens: 'fail', image: { messageSequence: photo, image: 1 } }),
   });
@@ -299,6 +307,14 @@ test('it passes the token check of a write whose destination appears in typed te
     .select('checks')
     .where('proposal_id', '=', outcome.proposalID)
     .executeTakeFirstOrThrow();
+
+  expect(outcome).toStrictEqual({
+    status: 'proposed',
+    proposalID: expect.toBeString(),
+    shortID: expect.toBeString(),
+    reason: 'from_photo',
+    merged: false,
+  });
 
   expect(row).toStrictEqual({
     checks: JSON.stringify({ tokens: 'pass', image: { messageSequence: photo, image: 1 } }),
