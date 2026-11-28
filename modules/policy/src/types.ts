@@ -200,6 +200,10 @@ export interface PolicyDecision {
   readonly decision: DecisionDetail;
   readonly sentence: string | null;
 
+  // present only on an ask: the effects the decision judged, which the snapshot's declaration and
+  // the call's own added effects set
+  readonly effects?: readonly Effect[];
+
   // present only on an allow by a rule, when a matched allow rule lists the tool by its exact name
   readonly namingRules?: readonly NamingRule[];
 

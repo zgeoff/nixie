@@ -7,6 +7,10 @@ import { useNixieClient } from '../utils/use-nixie-client';
 // A card counts as seen once it stays this long on screen, so a quick scroll past counts for nothing.
 export const seenAfterMs = 2000;
 
+// A card counts as on screen once this share of it shows. An entry can say it intersects while
+// none of the card shows, when the card only touches the edge of the viewport.
+const visibleRatio = 0.5;
+
 export interface CardSeenOptions {
   readonly proposalID: string;
 
@@ -37,14 +41,17 @@ export function useCardSeen(options: CardSeenOptions): RefObject<HTMLElement | n
     };
 
     const report = async () => {
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', arm);
+      state.stopTimer = null;
 
       try {
         await client.approvals.markSeen({ proposalID });
       } catch {
-        // a failed report leaves the card unseen until it shows again
+        // a failed report keeps watching, so the next time the card shows it reports again
+        return;
       }
+
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', arm);
     };
 
     const arm = () => {
@@ -61,12 +68,12 @@ export function useCardSeen(options: CardSeenOptions): RefObject<HTMLElement | n
         const latest = entries.at(-1);
 
         if (latest !== undefined) {
-          state.isOnScreen = latest.isIntersecting;
+          state.isOnScreen = latest.isIntersecting && latest.intersectionRatio >= visibleRatio;
 
           arm();
         }
       },
-      { threshold: 0.5 },
+      { threshold: [0, visibleRatio] },
     );
 
     observer.observe(element);

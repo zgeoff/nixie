@@ -57,6 +57,9 @@ export interface StubActionQueueOptions {
 
   // the short ID of the proposal that every enqueue asks instead of queueing, as a lift's budget does
   readonly asksWith?: string;
+
+  // the reason that a lift's budget gave for the ask, with the proposal that asksWith names
+  readonly asksBecause?: string;
 }
 
 export function buildStubActionQueue(options: StubActionQueueOptions = {}): StubActionQueue {
@@ -87,7 +90,11 @@ export function buildStubActionQueue(options: StubActionQueueOptions = {}): Stub
       }
 
       if (options.asksWith !== undefined) {
-        return Promise.resolve({ status: 'asked', shortID: options.asksWith });
+        return Promise.resolve({
+          status: 'asked',
+          shortID: options.asksWith,
+          ...(options.asksBecause === undefined ? {} : { budgetReached: options.asksBecause }),
+        });
       }
 
       const earlier = actions.find((entry) => isSameAction(entry.action, action));

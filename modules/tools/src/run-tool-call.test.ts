@@ -5435,6 +5435,158 @@ test('it names the effect that always asks in a held call', async () => {
   ]);
 });
 
+test('it names the effect of the snapshot declaration that always asks in a held call', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'notes_plan',
+        execution: 'queued',
+        declaration: { effects: ['write'] },
+      }),
+    ],
+    snapshotTools: new Map<string, EffectDeclaration>([
+      [
+        'notes_plan',
+        {
+          effects: ['write', 'policy_widen'],
+          destinations: [],
+          amount: null,
+          content: [],
+          results: { text: 'owner_data' },
+        },
+      ],
+    ]),
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_plan', input: { query: 'hello' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_plan'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: expect.stringMatching(
+        / Held because the effect policy_widen always asks, and no allow rule lifts it\.$/u,
+      ),
+    },
+  ]);
+});
+
+test('it names the ask rule in the result of a memory write that the rule holds', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'memory.remember',
+        declaration: { effects: ['memory_write'], results: { proposalID: 'owner_data' } },
+        output: { properties: { proposalID: { type: 'string' } } },
+        run: () => Promise.resolve({ status: 'ok', result: { text: 'kept', proposalID: 'k3v8' } }),
+      }),
+    ],
+    rules: [
+      {
+        id: 'ask-memory',
+        revision: 3,
+        rule: { id: 'ask-memory', outcome: 'ask', effects: ['memory_write'] },
+      },
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'conversation',
+      logThread: 'conversation',
+      tools: ['memory.remember'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: 'Held by the rule `ask-memory`, which asks for calls with the effects memory_write; an ask rule outranks any allow rule that also matches.',
+    },
+  ]);
+});
+
+test('it adds no cause to a memory write that an ask rule matched but the tool did not hold', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'memory.remember',
+        declaration: { effects: ['memory_write'] },
+        run: () => Promise.resolve({ status: 'ok', result: { text: 'kept' } }),
+      }),
+    ],
+    rules: [
+      {
+        id: 'ask-memory',
+        revision: 3,
+        rule: { id: 'ask-memory', outcome: 'ask', effects: ['memory_write'] },
+      },
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'memory.remember', input: { query: 'tea' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'conversation',
+      logThread: 'conversation',
+      tools: ['memory.remember'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([]);
+});
+
+test('it says why the budget of a lift stops an allowed purchase that waits for approval', async () => {
+  const ctx = await setupTest({
+    queue: {
+      asksWith: 'k7f2',
+      asksBecause: 'budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
+    },
+    tools: [
+      buildMockToolDefinition({
+        name: 'test.send',
+        execution: 'queued',
+        declaration: { effects: ['send'] },
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'test.send', input: { query: 'hello' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['test.send'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: 'Waiting for approval as `k7f2`. You can keep working; you will hear the answer in your inbox. Held because a lift allows this purchase but its budget stops it: budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
+    },
+  ]);
+});
+
 test('it fences a destination that no place or rule covers inside the held call result', async () => {
   const ctx = await setupTest({
     tools: [

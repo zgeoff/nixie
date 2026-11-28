@@ -1,7 +1,7 @@
 import type { JSONObject } from '@heynixie/log';
 import type { MemoryProposal } from '@heynixie/memory';
 import type { ProposalFamily, SharedProposal } from '@heynixie/proposals';
-import { readOpenProposals } from '@heynixie/proposals';
+import { readOpenProposals, renderSeen } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -119,10 +119,7 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
           task: task === null ? null : (names.get(task) ?? task),
           state: row.state === 'deferred' ? 'deferred' : 'pending',
           lapsesAt: new Date(row.lapsesAt).toISOString(),
-          seen:
-            row.firstSeenAt === null
-              ? 'not seen yet'
-              : `seen ${new Date(row.firstSeenAt).toISOString()}`,
+          seen: renderSeen(row.firstSeenAt),
         };
 
         const proposal = memory.get(row.id);

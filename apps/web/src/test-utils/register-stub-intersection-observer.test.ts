@@ -42,3 +42,19 @@ test('it stops calling back once the observer disconnects', () => {
 
   expect(callback).not.toHaveBeenCalled();
 });
+
+test('it calls back with the share of the element that the test gives', () => {
+  const stub = registerStubIntersectionObserver();
+  const callback = mock<IntersectionObserverCallback>();
+  const target = document.createElement('div');
+
+  const observer = new IntersectionObserver(callback);
+
+  observer.observe(target);
+  stub.setIntersecting(target, true, 0);
+
+  expect(callback).toHaveBeenCalledExactlyOnceWith(
+    [expect.objectContaining({ target, isIntersecting: true, intersectionRatio: 0 })],
+    observer,
+  );
+});

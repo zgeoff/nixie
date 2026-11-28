@@ -25,10 +25,14 @@ async function setupTest() {
 
   stack.defer(() => db.destroy());
 
-  await runMigrations(db, { schema: nixieSchema, copyDir: directory });
-
   return {
     db,
+    startPreviousRelease: () =>
+      runMigrations(db, {
+        schema: { migrations: nixieSchema.migrations.slice(0, 103), oldestReader: 0 },
+        copyDir: directory,
+      }),
+    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
     writeRecord: async (kind: string, payload: unknown) => {
       await sql`insert into records (recorded_at, kind, snapshot_hash, payload)
         values (1000, ${kind}, 'snapshot', ${JSON.stringify(payload)})`.execute(db);
@@ -42,7 +46,6 @@ async function setupTest() {
           1, 1000, 2000, ${state}
         )`.execute(db);
     },
-    runMigration: () => db.transaction().execute((tx) => proposalFirstSeenMigration.up(tx)),
   };
 }
 
@@ -50,14 +53,15 @@ test('it is the migration of version 104', () => {
   expect(nixieSchema.migrations.indexOf(proposalFirstSeenMigration) + 1).toBe(104);
 });
 
-test('it fills the first seen time from the earliest seen record of each row', async () => {
+test('it adds the column to a populated database of the release before and fills it', async () => {
   const ctx = await setupTest();
 
+  await ctx.startPreviousRelease();
   await ctx.writeProposal('seen-twice', 'pending');
   await ctx.writeProposal('never-seen', 'pending');
   await ctx.writeRecord('proposals.seen', { proposalID: 'seen-twice', seenAt: 1500 });
   await ctx.writeRecord('proposals.seen', { proposalID: 'seen-twice', seenAt: 1800 });
-  await ctx.runMigration();
+  await ctx.upgrade();
 
   const rows = await sql`select proposal_id, first_seen_at from proposals
     order by proposal_id`.execute(ctx.db);

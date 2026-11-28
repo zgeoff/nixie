@@ -149,19 +149,22 @@ always asks, and approving it marks the contact.
 
 The cause line names the rule that decided the ask, and the call's effects or destination:
 
-| Cause              | The line says                                                                 |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `ask_rule`         | the ask rule's ID and the call's effects, and that an ask rule outranks allow |
-| `condition_error`  | the ID of the rule whose condition failed, and the call's effects             |
-| `always_ask`       | the effect that always asks, and that no allow rule lifts it                  |
-| `outside_steering` | the destination that no place, task or allow rule covers                      |
-| `no_rule`          | that no allow rule matched, and the call's effects                            |
+| Cause              | The line says                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `ask_rule`         | the ask rule's ID and the call's effects, and that an ask rule outranks allow       |
+| `condition_error`  | the ID of the rule whose condition failed, and the call's effects                   |
+| `always_ask`       | the effect that always asks, and that no allow rule lifts it                        |
+| `outside_steering` | the destination that no place, task or allow rule covers                            |
+| `no_rule`          | that no allow rule matched, and the call's effects                                  |
+| a lift's budget    | that a lift allows the purchase but its budget stops it, and the budget's own words |
 
 An ask rule that outranks a matching allow rule is named, because the strictest outcome wins: the
 model sees the ask rule's ID and never the allow rule's. A rule's ID is the user's own text and
 reaches the model as it is. A destination can come from a server or a page, so it sits inside the
-untrusted fence. A call that waits behind a repeat of its own ask, a decline or the action queue
-gets no cause line.
+untrusted fence. The effects come from the declaration that the decision judged, so a snapshot's
+declaration decides them, never the tool's declaration in code. A memory write that an ask rule
+holds gets the same line after the memory tool's own result. A call that waits behind a repeat of
+its own ask, a decline or the action queue gets no cause line.
 
 A call that asks again while its proposal is open, or while its approval is unused, writes no second
 proposal. The model reads "Waiting for approval as `<shortID>`" with the open proposal's short ID,

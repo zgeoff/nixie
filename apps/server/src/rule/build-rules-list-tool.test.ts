@@ -3,7 +3,7 @@ import { startTestRules } from '@heynixie/api/test-utils';
 import { runMandateEnd, runMandateExpiry, writeRuntimeRule } from '@heynixie/definitions';
 import type { MandateInput } from '@heynixie/definitions';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { runProposalLapses } from '@heynixie/proposals';
+import { runProposalLapses, writeProposalSeen } from '@heynixie/proposals';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildRulesListTool } from './build-rules-list-tool';
@@ -117,12 +117,38 @@ test('it gives each mandate its short ID, title, state, expiry and rules in word
         title: 'Full authority over my test sends',
         state: 'pending',
         expires: '2026-11-02T13:00:00.000Z',
+        seen: 'not seen yet',
         rules: [
           '**Allow** `test.send`, until 2026-11-02T13:00:00.000Z.',
           '**Allow** `test.reply`, until 2026-11-02T13:00:00.000Z.',
         ],
         conditions: [],
       },
+    ],
+    rules: [],
+  });
+});
+
+test('it shows when the owner first had a pending mandate on screen', async () => {
+  const ctx = await setupTest();
+
+  const sends = [{ outcome: 'allow' as const, tools: ['test.send'] }];
+
+  const pending = await ctx.propose({ title: 'Pending sends', rules: sends });
+
+  await ctx.start({ title: 'Active sends', rules: sends });
+
+  await writeProposalSeen(ctx.deps, pending.proposalID);
+
+  const listed = await ctx.list();
+
+  expect(listed).toStrictEqual({
+    mandates: [
+      expect.objectContaining({ title: 'Active sends', state: 'active' }),
+      expect.objectContaining({
+        title: 'Pending sends',
+        seen: 'seen 2026-11-02T09:00:00.000Z',
+      }),
     ],
     rules: [],
   });

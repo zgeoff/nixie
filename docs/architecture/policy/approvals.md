@@ -107,7 +107,7 @@ proposals projection folds into the row's `first_seen_at`, and writes nothing fo
 time already or has closed. Nothing changes on the card for the user.
 
 `proposals.pending` gives the model each open row's `seen` field, `seen <time>` with the time of the
-first report, or `not seen yet`.
+first report, or `not seen yet`. `rules.list` gives the same field for each pending mandate.
 
 ## Listing and reading
 

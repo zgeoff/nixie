@@ -23,7 +23,7 @@ import type { PaidState } from './paid/try-prepare-paid-call';
 import { tryPreparePaidCall } from './paid/try-prepare-paid-call';
 import type { PaidGate } from './paid/types';
 import { buildConditionNotice } from './policy-call/build-condition-notice';
-import { buildHoldCause } from './policy-call/build-hold-cause';
+import { buildBudgetCause, buildHoldCause } from './policy-call/build-hold-cause';
 import { buildMemoryVerdict, isMemoryRuleAsk } from './policy-call/build-memory-verdict';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
 import { joinEffects, pickCallDeclaration } from './policy-call/pick-call-declaration';
@@ -299,11 +299,21 @@ export async function runToolCall(
   const recorded = await recorder.writeSettled(written.sequence, settled);
 
   const result = toCallToolResult(recorded.settled);
-  const notice = buildConditionNotice(policy.decision.conditionErrors ?? []);
 
-  return notice === null
+  const notices = [
+    buildConditionNotice(policy.decision.conditionErrors ?? []),
+    isProposedMemoryWrite(policy, recorded.settled) ? buildHoldCause(policy) : null,
+  ].filter((notice) => notice !== null);
+
+  return notices.length === 0
     ? result
-    : { ...result, content: [...result.content, { type: 'text', text: notice }] };
+    : {
+        ...result,
+        content: [
+          ...result.content,
+          ...notices.map((notice) => ({ type: 'text' as const, text: notice })),
+        ],
+      };
 }
 
 // A tool missing from the run's list skips the schema, so its errors never show the tool to the
@@ -358,9 +368,7 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
       return Promise.resolve(buildDeclinedMessage(declinedBy));
     }
 
-    const effects = pickCallDeclaration(registered, rest.prepared?.effects)?.effects ?? [];
-
-    return Promise.resolve(buildAskMessage(shortID, buildHoldCause(policy, effects)));
+    return Promise.resolve(buildAskMessage(shortID, buildHoldCause(policy)));
   }
 
   if (policy.decision.outcome === 'deny' || registered === null) {
@@ -519,7 +527,10 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
   });
 
   if (enqueued.status === 'asked') {
-    return buildAskMessage(enqueued.shortID);
+    const cause =
+      enqueued.budgetReached === undefined ? null : buildBudgetCause(enqueued.budgetReached);
+
+    return buildAskMessage(enqueued.shortID, cause);
   }
 
   if (enqueued.status === 'declined') {
@@ -531,4 +542,15 @@ async function runQueued(allowed: AllowedCall): Promise<Settled> {
     timeoutMs: allowed.options.queuedWaitMs,
     reserveImages: allowed.run.session?.reserveImages,
   });
+}
+
+// An ask rule on a memory write holds it as a memory proposal, which the memory tool reports in its
+// own result, so only a result that names a proposal got held.
+function isProposedMemoryWrite(policy: PolicyDecision, settled: Settled): boolean {
+  return (
+    isMemoryRuleAsk(policy) &&
+    settled.reply.kind === 'typed' &&
+    settled.reply.isError !== true &&
+    'proposalID' in settled.reply.result
+  );
 }

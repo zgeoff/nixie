@@ -1,13 +1,18 @@
 import { onTestFinished } from 'bun:test';
 
 export interface StubIntersectionObserver {
-  // tells every observer of the target that it moved into view or out of it
-  readonly setIntersecting: (target: Element, isIntersecting: boolean) => void;
+  // tells every observer of the target that it moved into view or out of it, with the share of the
+  // target that shows; the share is 1 in view and 0 out of view unless the test gives one
+  readonly setIntersecting: (
+    target: Element,
+    isIntersecting: boolean,
+    intersectionRatio?: number,
+  ) => void;
 }
 
 interface StubObserver extends IntersectionObserver {
   readonly targets: Set<Element>;
-  readonly emit: (target: Element, isIntersecting: boolean) => void;
+  readonly emit: (target: Element, isIntersecting: boolean, intersectionRatio: number) => void;
 }
 
 // happy-dom's IntersectionObserver never calls back, because happy-dom lays nothing out.
@@ -23,10 +28,10 @@ export function registerStubIntersectionObserver(): StubIntersectionObserver {
   });
 
   return {
-    setIntersecting: (target, isIntersecting) => {
+    setIntersecting: (target, isIntersecting, intersectionRatio = isIntersecting ? 1 : 0) => {
       for (const observer of observers) {
         if (observer.targets.has(target)) {
-          observer.emit(target, isIntersecting);
+          observer.emit(target, isIntersecting, intersectionRatio);
         }
       }
     },
@@ -55,8 +60,8 @@ function createStubObserver(
       targets.clear();
     },
     takeRecords: () => [],
-    emit: (target, isIntersecting) => {
-      onIntersect([buildEntry(target, isIntersecting)], observer);
+    emit: (target, isIntersecting, intersectionRatio) => {
+      onIntersect([buildEntry(target, isIntersecting, intersectionRatio)], observer);
     },
   };
 
@@ -65,12 +70,16 @@ function createStubObserver(
   return observer;
 }
 
-function buildEntry(target: Element, isIntersecting: boolean): IntersectionObserverEntry {
+function buildEntry(
+  target: Element,
+  isIntersecting: boolean,
+  intersectionRatio: number,
+): IntersectionObserverEntry {
   const rect = target.getBoundingClientRect();
 
   return {
     boundingClientRect: rect,
-    intersectionRatio: isIntersecting ? 1 : 0,
+    intersectionRatio,
     intersectionRect: rect,
     isIntersecting,
     rootBounds: null,

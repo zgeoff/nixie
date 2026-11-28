@@ -22,6 +22,7 @@ export interface QueuedAction {
 
 export interface AskedAction {
   readonly shortID: string;
+  readonly budgetReached?: string;
 }
 
 // The owner declined this same action earlier in the task run, so nothing is queued or asked.
@@ -202,7 +203,7 @@ async function writeBudgetAsk(
   );
 
   if (asked !== undefined) {
-    return { shortID: asked.shortID };
+    return { shortID: asked.shortID, budgetReached };
   }
 
   const shortID = await writeActionProposal(
@@ -229,5 +230,5 @@ async function writeBudgetAsk(
     },
   );
 
-  return { shortID };
+  return { shortID, budgetReached };
 }

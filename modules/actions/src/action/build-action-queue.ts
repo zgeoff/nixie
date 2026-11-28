@@ -65,7 +65,13 @@ export function buildActionQueue(
         }
 
         return 'shortID' in queued
-          ? { status: 'asked', shortID: queued.shortID }
+          ? {
+              status: 'asked',
+              shortID: queued.shortID,
+              ...(queued.budgetReached === undefined
+                ? {}
+                : { budgetReached: queued.budgetReached }),
+            }
           : { status: 'queued', actionID: queued.actionID };
       },
       readOpenRepeat: (query) =>

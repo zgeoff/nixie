@@ -5,8 +5,9 @@ import { mintBlockID, renderFenced } from '@heynixie/wire';
 // The one line that tells the model why a call waits. A rule's ID is owner-written, and an effect
 // is a name from nixie's own list. A destination can come from a server or a page, so it sits
 // inside the untrusted fence.
-export function buildHoldCause(policy: PolicyDecision, effects: readonly Effect[]): string | null {
+export function buildHoldCause(policy: PolicyDecision): string | null {
   const decision = policy.decision;
+  const effects: readonly Effect[] = policy.effects ?? [];
   const ruleID = decision.rule?.id;
   const effectList = effects.length === 0 ? 'none' : effects.join(', ');
 
@@ -37,6 +38,12 @@ export function buildHoldCause(policy: PolicyDecision, effects: readonly Effect[
   }
 
   return null;
+}
+
+// The line for a purchase that a lift allowed but whose budget refused the charge. The budget's ID
+// and its limits are owner-written.
+export function buildBudgetCause(budgetReached: string): string {
+  return `Held because a lift allows this purchase but its budget stops it: ${budgetReached}`;
 }
 
 function renderOutside(text: string): string {

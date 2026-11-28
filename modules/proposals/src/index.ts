@@ -11,6 +11,7 @@ export type {
 export { answerProposal } from './answer/answer-proposal';
 export { approvalsConfigSchema, quietHoursSchema } from './settings/approvals-config-schema';
 export { buildProposalsProjection } from './rows/build-proposals-projection';
+export { renderSeen } from './rows/render-seen';
 export { pickPasskeyChoices } from './answer/pick-passkey-choices';
 export { pickProposalChoices } from './answer/pick-proposal-choices';
 export type { QuietHours } from './sweeps/pick-return-at';

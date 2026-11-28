@@ -423,6 +423,10 @@ test('it queues nothing and asks the owner, naming the budget and its reset, at 
 
   const proposals = records.filter((entry) => entry.record.kind === 'policy.action_proposed');
 
+  expect(asked.budgetReached).toBe(
+    'budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
+  );
+
   expect(actions).toHaveLength(1);
   expect(proposals).toHaveLength(1);
 
@@ -453,7 +457,11 @@ test('it answers a retry of a call the budget refused with the question already 
 
   invariant('shortID' in asked);
 
-  expect(retried).toStrictEqual({ shortID: asked.shortID });
+  expect(retried).toStrictEqual({
+    shortID: asked.shortID,
+    budgetReached: 'budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
+  });
+
   expect(records.filter((entry) => entry.record.kind === 'policy.action_proposed')).toHaveLength(1);
 });
 
@@ -523,7 +531,12 @@ test('it asks again for a call the owner declined in an earlier run of the task'
   const records = await readRecords(ctx.context.log, { afterSequence: 0 });
 
   expect(sameRun).toStrictEqual({ declinedBy: asked.shortID });
-  expect(askedAgain).toStrictEqual({ shortID: expect.any(String) });
+
+  expect(askedAgain).toStrictEqual({
+    shortID: expect.any(String),
+    budgetReached: 'budget reached: groceries ($6.00 of $10.00). Resets at midnight.',
+  });
+
   expect(askedAgain).not.toStrictEqual({ shortID: asked.shortID });
   expect(records.filter((entry) => entry.record.kind === 'policy.action_proposed')).toHaveLength(2);
 });
