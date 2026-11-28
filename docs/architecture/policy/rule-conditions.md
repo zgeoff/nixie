@@ -107,12 +107,12 @@ error, as CEL defines.
   `condition_too_costly` at the first call that gives a text longer than 262,144 units, or that
   takes the units it lowercased in this evaluation past 134,217,728 (`2 ** 27`). The costliest
   condition over the largest 2-byte text reaches the total in about half a second on a development
-  host, well inside the benchmark's budget. The count is of work and not of time, so a replay gives
-  the same verdict on every host. A condition that reaches the bound is an error whatever value it
-  gives, even when `&&` or `||` would have settled without the call that failed. It is an error like
-  any other: an allow rule does not cover the call, an ask rule catches it, and a deny rule asks
-  with the cause `condition_error`. To make nixie run `lowerAscii` with the bound, the check points
-  each call at nixie's own function, as it does for the timestamp methods.
+  host, well inside the benchmark's budget. The count is of work, so a replay gives the same verdict
+  on every host. A condition that reaches the bound is an error whatever value it gives, even when
+  `&&` or `||` would have settled without the call that failed. It is an error like any other: an
+  allow rule does not cover the call, an ask rule catches it, and a deny rule asks with the cause
+  `condition_error`. To make nixie run `lowerAscii` with the bound, the check points each call at
+  nixie's own function, as it does for the timestamp methods.
 - A comparison with `==`, `!=` or `in` costs the values in its 2 operands, because it visits each
   one, and a macro repeats it for each of its 1,000 elements. The evaluation adds up those values
   and ends with the error `condition_too_costly` at the first comparison that takes the total past
