@@ -246,7 +246,7 @@ rests on.
 
 ### Policy
 
-- [Policy design index](design/platform/policy/README.md) — the 5 policy docs and the spike behind
+- [Policy design index](design/platform/policy/README.md) — the 4 policy docs and the spike behind
   them
 - [The policy decision point](design/platform/policy/decision-point.md) — the pipeline, effects, the
   always-ask set, destination limits and consent, taint in the first build, auto-mode and prompt

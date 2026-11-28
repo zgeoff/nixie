@@ -7,15 +7,18 @@ keeps its own version in force, and the rules page, `/rules`, lists the conflict
 side by side and 2 buttons: "Keep nixie's rule" and "Keep the repo's rule". After a choice, the
 conflict leaves the list and the page shows the version that now applies.
 
-Run this journey on `local` only. It needs a start with `NIXIE_VERIFY_RULE_CONFLICT=1`, which gives
-the rule `ask-mail` a runtime change that denies `mail.send`, and has the definitions hold an ask
-rule for `mail.reply` and `mail.send` in its place. The first seed lists the conflict.
+Run this journey on `local` only. Start nixie with `NIXIE_VERIFY_RULE_CONFLICT=1` and `up`: `attach`
+starts nothing, so the variable has no effect there. The variable gives the rule `ask-mail` a
+runtime change that denies `mail.send`, and has the definitions hold an ask rule for `mail.reply`
+and `mail.send` in its place. The first seed lists the conflict.
 
 Before you start:
 
 - Run `NIXIE_VERIFY_RULE_CONFLICT=1 bun verify up --restart` and `bun verify doctor`.
 - Run [sign-in-enrol](feature-sign-in-enrol.md) when you have not since `up`.
-- Run this journey once per `up`: the conflict is gone after one choice.
+- Run this journey once per `up`: the conflict is gone after one choice. When step 2 finds no
+  conflict, run `bun verify up --restart` as above and start again. For any failed command, follow
+  [Exit codes](exit-codes.md).
 
 ## Journey
 
@@ -49,7 +52,7 @@ Before you start:
    bun verify browser snapshot --until-text 'now reads'
    ```
 
-   Expect: both commands exit 0, the page shows "ask-mail now reading" the ask rule with
+   Expect: both commands exit 0, the page shows `ask-mail now reads:` followed by the ask rule with
    `mail.reply`, and shows no "Keep the repo's rule" button.
 
 4. Check what nixie holds:
