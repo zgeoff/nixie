@@ -147,10 +147,13 @@ test('it reports nothing for a card that scrolled past before 2 seconds', async 
 
   ctx.intersection.setIntersecting(card, true);
   ctx.timer.advance(1500);
+
+  // a report starts only from the timer, so a timer still pending at 1.5 seconds has sent nothing
+  expect(ctx.timer.countPending()).toBe(1);
+
   ctx.intersection.setIntersecting(card, false);
   ctx.timer.advance(1000);
 
-  // a report starts only from the timer, so nothing pending means nothing is on its way
   expect(ctx.timer.countPending()).toBe(0);
 
   ctx.intersection.setIntersecting(card, true);
