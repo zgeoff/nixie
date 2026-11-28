@@ -17,10 +17,14 @@ export const maxInputDepth = 32;
 export const maxInputValues = 8192;
 
 // lowerAscii copies its text, and `İ` lowercases to 2 units, so one call can double a text. A text
-// of `İ` and its copy are then the longest the limit on a result lets through. Lowercasing 2-byte text costs about 4 ns a unit, so the total keeps the worst condition under a
-// second on a development host. The doc of rule conditions says what happens at each bound.
+// of `İ` and its copy are then the longest the limit on a result lets through. Lowercasing 2-byte
+// text costs about 4 ns a unit, so the total keeps the worst condition under a second.
 export const maxConditionTextUnits = maxInputStringUnits;
 export const maxConditionLoweredUnits = 2 ** 27;
+
+// Each operand of `==`, `!=` and `in` costs the values it holds, because comparing 2 lists, or
+// looking a value up in one, visits each of them. The evaluation counts them in total.
+export const maxConditionComparedValues = 2 ** 24;
 export const timeParts: readonly TimePart[] = ['hour', 'minute', 'weekday', 'day', 'month', 'year'];
 
 // The names of the functions that read each part of a timestamp in a zone, apart from the host.
@@ -37,3 +41,7 @@ export const zonedFunctionNames: Readonly<Record<TimePart, string>> = {
 // instead of looping over its keys.
 export const boundedLowerAsciiName = 'boundedLowerAscii';
 export const listReceiverFunctionName = 'listReceiver';
+
+// The function that each operand of `==`, `!=` and `in` passes through, so the evaluation counts the
+// values that a comparison visits.
+export const comparedOperandFunctionName = 'comparedOperand';

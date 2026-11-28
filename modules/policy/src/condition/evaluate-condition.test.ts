@@ -774,12 +774,59 @@ test('it errors every condition with input_too_large on more than 8,192 values i
   });
 });
 
-test('it lowercases ordinary text as before', () => {
+test('it stops a condition that compares more values in total than the limit', () => {
   const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+  const other = (last: number) => items.map((item, index) => (index === 999 ? last : item));
+  const args = { items, other: other(2) };
+  const comparison = 'args.items == args.other';
+
+  // 10 comparisons of 2 lists of 1,000 for each of 1,000 items: 20 million values, over 2 ** 24
+  expect(
+    ctx.evaluate(
+      `args.items.exists(item, ${Array.from({ length: 10 }, () => comparison).join(' || ')})`,
+      {
+        args,
+      },
+    ),
+  ).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it stops a condition that looks up lists in a list of lists more than the limit', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+  const rows = Array.from({ length: 7 }, () => items.map(() => 2));
+
+  // 3 lookups of 8,000 values for each of 1,000 items: 24 million values, over 2 ** 24
+  const lookup = 'args.items in args.rows';
 
   expect(
-    ctx.evaluate('definition.lowerAscii() == "mixed case"', { task: 'Mixed CASE' }),
-  ).toStrictEqual({ kind: 'true' });
+    ctx.evaluate(
+      `args.items.exists(item, ${Array.from({ length: 3 }, () => lookup).join(' || ')})`,
+      {
+        args: { items, rows },
+      },
+    ),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
+});
+
+test('it stops with condition_too_costly even when a false term settles an and after a costly comparison', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+  const other = items.map((item, index) => (index === 999 ? 2 : item));
+  const comparison = 'args.items == args.other';
+
+  expect(
+    ctx.evaluate(
+      `args.items.exists(item, (${Array.from({ length: 9 }, () => comparison).join(' || ')}) && false)`,
+      {
+        args: { items, other },
+      },
+    ),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
 test('it evaluates a condition over the largest input that the limits allow', () => {

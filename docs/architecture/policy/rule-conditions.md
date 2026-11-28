@@ -113,6 +113,12 @@ error, as CEL defines.
   any other: an allow rule does not cover the call, an ask rule catches it, and a deny rule asks
   with the cause `condition_error`. To make nixie run `lowerAscii` with the bound, the check points
   each call at nixie's own function, as it does for the timestamp methods.
+- A comparison with `==`, `!=` or `in` costs the values in its 2 operands, because it visits each
+  one, and a macro repeats it for each of its 1,000 elements. The evaluation adds up those values
+  and ends with the error `condition_too_costly` at the first comparison that takes the total past
+  16,777,216 (`2 ** 24`). It is the same error as for `lowerAscii`, and gives the same result in
+  every rule. To count them, the check passes each operand of these 3 operators through nixie's own
+  function.
 - A deny that errors never refuses a call unseen. The deny stage sets it aside, and the ask-rule
   stage counts it as an ask rule. A deny that errors therefore asks where it meant to refuse,
   whatever the order of the rule IDs. A deny that matches wins over one that errored. To refuse a

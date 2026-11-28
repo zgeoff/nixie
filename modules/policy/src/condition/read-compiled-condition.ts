@@ -7,7 +7,7 @@ import { normalizeConditionLiterals } from './normalize-condition-literals';
 import { pickRefusedConstruct } from './pick-refused-construct';
 import { rewriteHostMethods } from './rewrite-host-methods';
 import type { ConditionCheck, ConditionSource } from './types';
-import { wrapMacroReceivers } from './wrap-macro-receivers';
+import { wrapRunOperands } from './wrap-run-operands';
 
 export interface CompiledCondition {
   readonly check: ConditionCheck;
@@ -89,7 +89,7 @@ function compile(text: string, hasNote: boolean): CompiledCondition {
     return refused;
   }
 
-  const runnable = runEnvironment.parse(wrapMacroReceivers(text, parsed.ast));
+  const runnable = runEnvironment.parse(wrapRunOperands(text, parsed.ast));
 
   normalizeConditionLiterals(runnable.ast);
   rewriteHostMethods(runnable.ast);

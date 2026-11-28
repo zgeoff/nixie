@@ -1,8 +1,10 @@
 import { Environment } from '@marcbachmann/cel-js';
 import {
   boundedLowerAsciiName,
+  comparedOperandFunctionName,
   listReceiverFunctionName,
   maxConditionCallArguments,
+  maxConditionComparedValues,
   maxConditionDepth,
   maxConditionListElements,
   maxConditionLoweredUnits,
@@ -22,6 +24,7 @@ class ListReceiverError extends Error {
 
 // The evaluation is synchronous, so one tally serves the one evaluation that runs.
 let loweredUnits = 0;
+let comparedValues = 0;
 
 // CEL settles `false && x` and `true || x` without the error of x, so a call that went over a limit
 // is also recorded here, and the result is an error whatever value the condition gave.
@@ -30,6 +33,7 @@ let exceeded = false;
 // Called before each evaluation, so its work counts from zero.
 export function startConditionWork(): void {
   loweredUnits = 0;
+  comparedValues = 0;
   exceeded = false;
 }
 
@@ -88,6 +92,19 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
     return lowered;
   });
 
+  // A condition that compares runs this on each operand, which stops at the first total past the
+  // limit, so the count never walks far beyond it.
+  environment.registerFunction(`${comparedOperandFunctionName}(dyn): dyn`, (value: unknown) => {
+    comparedValues = countOperandValues(value, comparedValues);
+
+    if (comparedValues > maxConditionComparedValues) {
+      exceeded = true;
+      throw new TooCostlyError();
+    }
+
+    return value;
+  });
+
   environment.registerFunction(`${listReceiverFunctionName}(dyn): list<dyn>`, (value: unknown) => {
     if (!Array.isArray(value)) {
       throw new ListReceiverError();
@@ -99,4 +116,32 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
   });
 
   return environment;
+}
+
+// Adds the values that the operand holds to the total, and stops once it is past the limit.
+function countOperandValues(value: unknown, total: number): number {
+  let counted = total;
+  const pending: unknown[] = [value];
+
+  while (pending.length > 0 && counted <= maxConditionComparedValues) {
+    const next = pending.pop();
+
+    counted += 1;
+
+    if (Array.isArray(next)) {
+      pending.push(...next);
+    } else if (next instanceof Map) {
+      pending.push(...next.keys(), ...next.values());
+    } else if (isPlainObject(next)) {
+      pending.push(...Object.values(next));
+    }
+  }
+
+  return counted;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
+  );
 }
