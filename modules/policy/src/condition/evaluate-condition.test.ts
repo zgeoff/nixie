@@ -699,8 +699,132 @@ test('it evaluates the costliest condition to its result over text that no term 
   const call = { ...costliest.call, task: 'a' };
 
   expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, call)).toStrictEqual(
-    costliest.result,
+    costliest.plainResult,
   );
+});
+
+test('it stops the costliest condition over the largest 2-byte text with condition_too_costly', () => {
+  const ctx = setupTest();
+  const costliest = buildCostliestCondition();
+
+  expect(ctx.evaluate(costliest.cel, costliest.call)).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it stops a chain of lowerAscii over text of İ once the text outgrows an input', () => {
+  const ctx = setupTest();
+  const chain = `size(definition${'.lowerAscii()'.repeat(10)}) > 0`;
+
+  expect(ctx.evaluate(chain, { task: 'İ'.repeat(200_000) })).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it stops a condition that lowercases more text in total than the limit', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+
+  expect(
+    ctx.evaluate('args.items.exists(item, definition.lowerAscii().startsWith("m"))', {
+      task: 'a'.repeat(200_000),
+      args: { items },
+    }),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
+});
+
+test.each([
+  ['a false term that settles an and', 'definition.lowerAscii().startsWith("m") && false'],
+  ['a true term that settles an or', 'definition.lowerAscii().startsWith("m") || true'],
+])('it stops with condition_too_costly even when %s', (_, cel) => {
+  const ctx = setupTest();
+
+  expect(ctx.evaluate(cel, { task: 'İ'.repeat(200_000) })).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it lowercases the text of the costliest input to exactly the limit on a result', () => {
+  const ctx = setupTest();
+  const costliest = buildCostliestCondition();
+
+  expect(ctx.evaluate('size(definition.lowerAscii()) > 0', costliest.call)).toStrictEqual({
+    kind: 'true',
+  });
+});
+
+test('it evaluates the values of an input up to 8,192 in total', () => {
+  const ctx = setupTest();
+  const list = Array.from({ length: 1000 }, () => 1);
+  const args = Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`list${index}`, list]));
+
+  expect(ctx.evaluate('size(args.list0) == 1000', { args })).toStrictEqual({ kind: 'true' });
+});
+
+test('it errors every condition with input_too_large on more than 8,192 values in total', () => {
+  const ctx = setupTest();
+  const list = Array.from({ length: 1000 }, () => 1);
+  const args = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`list${index}`, list]));
+
+  expect(ctx.evaluate('true == true', { args })).toStrictEqual({
+    kind: 'error',
+    code: 'input_too_large',
+  });
+});
+
+test('it stops a condition that compares more values in total than the limit', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+  const other = (last: number) => items.map((item, index) => (index === 999 ? last : item));
+  const args = { items, other: other(2) };
+  const comparison = 'args.items == args.other';
+
+  expect(
+    ctx.evaluate(
+      `args.items.exists(item, ${Array.from({ length: 10 }, () => comparison).join(' || ')})`,
+      {
+        args,
+      },
+    ),
+  ).toStrictEqual({
+    kind: 'error',
+    code: 'condition_too_costly',
+  });
+});
+
+test('it stops a condition that looks up lists in a list of lists more than the limit', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+  const rows = Array.from({ length: 7 }, () => items.map(() => 2));
+  const lookup = 'args.items in args.rows';
+
+  expect(
+    ctx.evaluate(
+      `args.items.exists(item, ${Array.from({ length: 3 }, () => lookup).join(' || ')})`,
+      {
+        args: { items, rows },
+      },
+    ),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
+});
+
+test('it stops with condition_too_costly even when a false term settles an and after a costly comparison', () => {
+  const ctx = setupTest();
+  const items = Array.from({ length: 1000 }, () => 1);
+  const other = items.map((item, index) => (index === 999 ? 2 : item));
+  const comparison = 'args.items == args.other';
+
+  expect(
+    ctx.evaluate(
+      `args.items.exists(item, (${Array.from({ length: 9 }, () => comparison).join(' || ')}) && false)`,
+      {
+        args: { items, other },
+      },
+    ),
+  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
 test('it evaluates a condition over the largest input that the limits allow', () => {

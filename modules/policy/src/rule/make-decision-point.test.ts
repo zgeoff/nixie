@@ -1165,6 +1165,54 @@ test('it asks at stage 9 and lists the error when the condition of an allow rule
   });
 });
 
+test('it asks at stage 9 and lists condition_too_costly when an allow rule that cannot match also reads huge text', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
+    rules: [
+      buildRuleEntry('allow-short-reads', {
+        outcome: 'allow',
+        effects: ['read'],
+        cel: 'args.text.lowerAscii().startsWith("m") && false',
+        note: 'Short reads.',
+      }),
+    ],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ args: { text: 'İ'.repeat(200_000) } }));
+
+  expect(decided.decision.conditionErrors).toStrictEqual([
+    {
+      ruleID: 'allow-short-reads',
+      outcome: 'allow',
+      revision: 2,
+      code: 'condition_too_costly',
+    },
+  ]);
+});
+
+test('it asks with the cause condition_error at stage 6 when a deny rule condition is too costly', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
+    rules: [
+      buildRuleEntry('deny-m-reads', {
+        outcome: 'deny',
+        effects: ['read'],
+        cel: 'args.text.lowerAscii().startsWith("m") && false',
+        note: 'Reads that start with m.',
+      }),
+      buildRuleEntry('allow-reads', { outcome: 'allow', effects: ['read'] }),
+    ],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ args: { text: 'İ'.repeat(200_000) } }));
+
+  expect(decided.decision).toMatchObject({
+    outcome: 'ask',
+    stage: 6,
+    cause: 'condition_error',
+  });
+});
+
 test('it names a missing key that needs quotes in the condition error', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),

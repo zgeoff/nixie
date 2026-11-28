@@ -1,6 +1,9 @@
+import type { ParseResult } from '@marcbachmann/cel-js';
 import type { Rule, RuleCall } from '../types';
 import { buildConditionContext } from './build-condition-context';
+import { hasExceededConditionWork } from './has-exceeded-condition-work';
 import { readCompiledCondition } from './read-compiled-condition';
+import { startConditionWork } from './start-condition-work';
 import type { ConditionResult } from './types';
 
 // The result of a condition on a call never changes, so the decision point's stages share one
@@ -45,8 +48,16 @@ function runCondition(cel: string, note: string | undefined, call: RuleCall): Co
     return { kind: 'error', code: 'input_too_large' };
   }
 
+  startConditionWork();
+
+  const result = runCompiled(compiled.run, built.context);
+
+  return hasExceededConditionWork() ? { kind: 'error', code: 'condition_too_costly' } : result;
+}
+
+function runCompiled(run: ParseResult, context: Record<string, unknown>): ConditionResult {
   try {
-    const value: unknown = compiled.run(built.context);
+    const value: unknown = run(context);
 
     return value === true ? { kind: 'true' } : toFalseOrError(value);
   } catch (error) {

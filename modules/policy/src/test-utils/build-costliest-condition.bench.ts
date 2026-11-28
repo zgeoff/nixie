@@ -4,7 +4,7 @@ import { evaluateCondition } from '../condition/evaluate-condition';
 import { buildCostliestCondition } from './build-costliest-condition';
 
 export default defineBench({
-  name: 'evaluate the costliest condition over the largest input the limits allow',
+  name: 'evaluate the costliest condition over the largest input the limits allow, up to its work limit',
   budget: '30s',
   setup: () => Promise.resolve(buildCostliestCondition()),
   run: (costliest) => {
@@ -12,6 +12,6 @@ export default defineBench({
     const call = { ...costliest.call };
     const result = evaluateCondition({ cel: costliest.cel, note: 'a note' }, call);
 
-    invariant(result.kind === costliest.result.kind);
+    invariant(JSON.stringify(result) === JSON.stringify(costliest.result));
   },
 });
