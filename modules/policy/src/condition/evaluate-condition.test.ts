@@ -690,7 +690,17 @@ test('it refuses the costliest condition with one more node as too large', () =>
   expect(checkCondition({ cel: costliest.cel, note: 'a note' })).toMatchObject({
     ok: false,
     fault: 'condition_too_large',
+    detail: expect.stringContaining('maxAstNodes'),
   });
+});
+
+test('it evaluates the costliest condition to its result over text that no term matches', () => {
+  const costliest = buildCostliestCondition();
+  const call = { ...costliest.call, task: 'a' };
+
+  expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, call)).toStrictEqual(
+    costliest.result,
+  );
 });
 
 test('it evaluates a condition over the largest input that the limits allow', () => {
