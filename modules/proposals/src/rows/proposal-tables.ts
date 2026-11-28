@@ -38,6 +38,7 @@ export type ProposalTables = CheckedTables<
       readonly defer_until: number | null;
       readonly return_at: number | null;
       readonly same_thing: string | null;
+      readonly first_seen_at: number | null;
     };
   }>
 >;

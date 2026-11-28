@@ -29,6 +29,10 @@ const pendingOutput = {
           task: { type: ['string', 'null'], description: 'the proposing task; null for yours' },
           state: { type: 'string', enum: ['pending', 'deferred'] },
           lapsesAt: { type: 'string' },
+          seen: {
+            type: 'string',
+            description: 'seen <time> once the owner had the card on screen, else not seen yet',
+          },
           change: { type: 'string', enum: ['add', 'edit', 'retire', 'pin'] },
           gist: { type: ['string', 'null'] },
           topic: { type: ['string', 'null'] },
@@ -36,7 +40,7 @@ const pendingOutput = {
           text: { type: 'string', description: 'the proposed text of a memory proposal' },
           sentence: { type: 'string', description: 'the one line the owner reads on the card' },
         },
-        required: ['shortID', 'family', 'task', 'state', 'lapsesAt'],
+        required: ['shortID', 'family', 'task', 'state', 'lapsesAt', 'seen'],
       },
     },
   },
@@ -115,6 +119,10 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
           task: task === null ? null : (names.get(task) ?? task),
           state: row.state === 'deferred' ? 'deferred' : 'pending',
           lapsesAt: new Date(row.lapsesAt).toISOString(),
+          seen:
+            row.firstSeenAt === null
+              ? 'not seen yet'
+              : `seen ${new Date(row.firstSeenAt).toISOString()}`,
         };
 
         const proposal = memory.get(row.id);

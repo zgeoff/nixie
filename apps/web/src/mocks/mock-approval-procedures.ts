@@ -46,6 +46,12 @@ export const mockApprovalProcedures = {
     });
   }),
 
+  markSeen: approvals.markSeen.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return { isFirst: true };
+  }),
+
   answerProposal: approvals.answerProposal.handler(async (options) => {
     const session = requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 

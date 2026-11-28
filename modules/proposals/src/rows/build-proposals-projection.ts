@@ -3,6 +3,7 @@ import type { Transaction } from 'kysely';
 import { proposalsDeferredCodec } from '../records/proposals-deferred-codec';
 import { proposalsProposedCodec } from '../records/proposals-proposed-codec';
 import { proposalsReturnedCodec } from '../records/proposals-returned-codec';
+import { proposalsSeenCodec } from '../records/proposals-seen-codec';
 import { proposalsSettledCodec } from '../records/proposals-settled-codec';
 import { proposalsWithdrawnCodec } from '../records/proposals-withdrawn-codec';
 import type { ProposalChange, ProposalRecordMapper } from './proposal-change';
@@ -92,6 +93,19 @@ export function buildProposalsProjection(mappers: readonly ProposalRecordMapper[
         return [returned.proposalID];
       }
 
+      if (record.kind === 'proposals.seen') {
+        const seen = proposalsSeenCodec.decode(record.payload);
+
+        await db
+          .updateTable('proposals')
+          .set({ first_seen_at: seen.seenAt })
+          .where('proposal_id', '=', seen.proposalID)
+          .where('first_seen_at', 'is', null)
+          .execute();
+
+        return [seen.proposalID];
+      }
+
       if (record.kind === 'proposals.withdrawn') {
         const withdrawn = proposalsWithdrawnCodec.decode(record.payload);
 
@@ -161,6 +175,7 @@ async function writeChange(
         defer_until: null,
         return_at: null,
         same_thing: proposal.sameThing ?? null,
+        first_seen_at: null,
       })
       .onConflict((conflict) => conflict.doNothing())
       .execute();

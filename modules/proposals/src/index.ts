@@ -51,6 +51,8 @@ export type { ProposalRecordKind } from './records/proposal-record-kind';
 export { proposalsWithdrawnCodec } from './records/proposals-withdrawn-codec';
 export { proposalsDeferredCodec } from './records/proposals-deferred-codec';
 export { proposalsReturnedCodec } from './records/proposals-returned-codec';
+export { proposalsSeenCodec } from './records/proposals-seen-codec';
+export { writeProposalSeen } from './answer/write-proposal-seen';
 export { readOpenProposals } from './rows/read-open-proposals';
 export type { OpenProposalQuery } from './rows/probe-open-proposal-since';
 export { probeOpenProposalSince } from './rows/probe-open-proposal-since';

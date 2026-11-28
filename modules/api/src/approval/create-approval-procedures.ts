@@ -1,6 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { readImageEntry } from '@heynixie/connectors';
 import type { AnswerSettlement } from '@heynixie/proposals';
+import { writeProposalSeen } from '@heynixie/proposals';
 import { requireCaller } from '../memory/require-caller';
 import { createPasskeyAnswerGate } from '../passkey/create-passkey-answer-gate';
 import { buildProposalCoreDeps } from '../proposal/build-proposal-core-deps';
@@ -58,6 +59,14 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
       return new File([image.bytes], `image-${image.row.image_id}`, {
         type: image.row.media_type,
       });
+    }),
+
+    markSeen: approvals.markSeen.handler(async (options) => {
+      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      const seen = await writeProposalSeen(deps, options.input.proposalID);
+
+      return { isFirst: seen === 'recorded' };
     }),
 
     answerProposal: approvals.answerProposal.handler(async (options) => {
