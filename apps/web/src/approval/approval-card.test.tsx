@@ -1,11 +1,34 @@
 import { expect, test } from 'bun:test';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import { HttpResponse, http } from 'msw';
+import { z } from 'zod';
+import { server } from '../mocks/server';
+import { buildStubTimer } from '../test-utils/build-stub-timer';
+import { registerStubIntersectionObserver } from '../test-utils/register-stub-intersection-observer';
 import { render } from '../test-utils/render';
 import type { ApprovalRead } from '../types';
 import { ApprovalCard } from './approval-card';
 
 function setupTest() {
+  const timer = buildStubTimer();
+  const intersection = registerStubIntersectionObserver();
+  const seenIDs: string[] = [];
+  const bodySchema = z.object({ json: z.object({ proposalID: z.string() }) });
+
+  server.use(
+    http.post('*/rpc/approvals/markSeen', async (info) => {
+      const raw: unknown = await info.request.clone().json();
+
+      seenIDs.push(bodySchema.parse(raw).json.proposalID);
+
+      return HttpResponse.json({ json: { isFirst: true } });
+    }),
+  );
+
   return {
+    timer,
+    intersection,
+    seenIDs,
     show: (overrides: Partial<ApprovalRead>) => {
       const item: ApprovalRead = {
         proposal: {
@@ -47,6 +70,7 @@ function setupTest() {
           defer={{ defaultMinutes: 60, eveningAt: '18:00', morningAt: '08:00', zone: 'UTC' }}
           item={item}
           onRefresh={() => {}}
+          startTimer={timer.startTimer}
         />,
       );
     },
@@ -96,4 +120,30 @@ test('it lists no chain for a card that a task with no starter asked', () => {
   ctx.show({ chain: [{ kind: 'task', id: 'p4k8v2m6xa', name: 'Read the inbox' }] });
 
   expect(screen.queryByRole('list', { name: 'How this came about' })).toBeNull();
+});
+
+test('it reports a card that stayed on screen for 2 seconds', async () => {
+  const ctx = setupTest();
+
+  ctx.show({});
+  ctx.intersection.setIntersecting(screen.getByRole('region', { name: 'Routine proposal' }), true);
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(ctx.seenIDs).toStrictEqual(['proposal-1']);
+  });
+});
+
+test('it reports nothing for a card that scrolled past before 2 seconds', () => {
+  const ctx = setupTest();
+
+  ctx.show({});
+
+  const card = screen.getByRole('region', { name: 'Routine proposal' });
+
+  ctx.intersection.setIntersecting(card, true);
+  ctx.timer.advance(1500);
+  ctx.intersection.setIntersecting(card, false);
+
+  expect([ctx.timer.countPending(), ctx.seenIDs]).toStrictEqual([0, []]);
 });
