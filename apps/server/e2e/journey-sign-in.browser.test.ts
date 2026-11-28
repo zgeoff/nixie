@@ -14,7 +14,7 @@ test('it enrols the browser with the code nixie issued, and keeps it signed in o
   // The form's controls stay disabled until React hydrates the page, and text typed before that is lost
   await waitForPage(
     ctx.view,
-    "document.querySelector('input[autocomplete=\"one-time-code\"]:enabled') !== null && document.querySelector('button[type=submit]:enabled') !== null",
+    "document.querySelectorAll('form input:enabled').length === 2 && document.querySelector('button[type=submit]:enabled') !== null",
   );
 
   await ctx.view.click('input[autocomplete="one-time-code"]');
