@@ -10,6 +10,7 @@ import { encodeTestImage } from '../test-utils/encode-test-image';
 import { readImageID, readToolResult } from '../test-utils/read-tool-result';
 import { seedOwnerPhoto } from '../test-utils/seed-owner-photo';
 import { startTestImages } from '../test-utils/start-test-images';
+import { readImageRow } from './read-image-row';
 
 async function setupTest() {
   const main = buildStubImageProvider();
@@ -671,4 +672,43 @@ test('it keeps the last room for the draw that holds it while its picture is fit
   expect(readToolResult(second)).toMatchObject({ refused: { code: 'IMAGE_CAPS_FULL' } });
   expect(main.requests).toHaveLength(1);
   expect(ledger?.spentMicros).toBe(40_000);
+});
+
+test('it names every image by its short ID in the result and the stored record, and takes either ID', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.read('image.draw', { prompt: 'a cove' });
+  const keeper = await ctx.read('image.draw', { prompt: 'a keeper' });
+  const firstRow = await readImageRow(ctx.log, readImageID(first));
+  const keeperRow = await readImageRow(ctx.log, readImageID(keeper));
+
+  invariant(firstRow !== null && keeperRow !== null, 'both images have a row');
+
+  const reply = await ctx.call('image.draw', {
+    prompt: 'warmer light',
+    from: firstRow.uuid,
+    references: [keeperRow.uuid],
+  });
+
+  const drawnRow = await readImageRow(ctx.log, readImageID(readToolResult(reply)));
+
+  const [stored] = await readRecords(ctx.log, {
+    afterSequence: 0,
+    kinds: ['tool_result'],
+    order: 'newest',
+    limit: 1,
+  });
+
+  invariant(stored !== undefined && drawnRow !== null, 'the draw wrote a record and a row');
+
+  const modelSees = JSON.stringify([reply, stored.record.payload]);
+
+  expect(readToolResult(reply)).toMatchObject({ from: readImageID(first) });
+  expect(modelSees).not.toContain(firstRow.uuid);
+  expect(modelSees).not.toContain(keeperRow.uuid);
+  expect(modelSees).not.toContain(drawnRow.uuid);
+  expect(JSON.stringify(stored.record.erasable)).toContain(readImageID(keeper));
+
+  expect(JSON.stringify(stored.record.erasable)).toContain(
+    `"${drawnRow.image_id}":"${drawnRow.uuid}"`,
+  );
 });
