@@ -50,10 +50,12 @@ Before you start:
    ```bash
    bun verify browser click --role button --name "Keep the repo's rule"
    bun verify browser snapshot --until-text 'now reads'
+   bun verify browser snapshot --until-no-text "Keep the repo's rule"
    ```
 
-   Expect: both commands exit 0, the page shows `ask-mail now reads:` followed by the ask rule with
-   `mail.reply`, and shows no "Keep the repo's rule" button.
+   The list reads again after the result shows, so take the page from the last snapshot. Expect: all
+   3 commands exit 0, and the last snapshot shows `ask-mail now reads:` followed by the ask rule
+   with `mail.reply`, and no "Keep the repo's rule" button.
 
 4. Check what nixie holds:
 

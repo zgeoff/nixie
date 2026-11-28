@@ -328,14 +328,13 @@ fails and opens no pull request, because those formats apply no rule file. An ex
 a prompt part under `rules/`, such as a `rules/nixie.yaml` that the `prompts:` map names, fails the
 same way.
 
-The one pull request holds every runtime change in force on one fixed branch, `nixie/rules`. A pull
-request opens for "always allow", for an accepted proposed rule, and for a runtime edit or delete.
-It never opens for a one-off approval, a reject or a defer, and a mandate never exports, because it
-ends within a day while the repo holds rules that last. Nothing waits on the merge: each runtime
-change is in force when the user makes it, and the merge only makes the definitions hold it. The
-next seed after the merge finds the repo and nixie agree, and marks each rule as seeded. **Why:**
-one branch keeps one review open however many changes the user makes, and an in-place edit keeps the
-diff to the rules that changed.
+The pull request opens for "always allow", for an accepted proposed rule, and for a runtime edit or
+delete. It never opens for a one-off approval, a reject or a defer, and a mandate never exports,
+because it ends within a day while the repo holds rules that last. Nothing waits on the merge: each
+runtime change is in force when the user makes it, and the merge only makes the definitions hold it.
+The next seed after the merge finds the repo and nixie agree, and marks each rule as seeded.
+**Why:** one branch keeps one review open however many changes the user makes, and an in-place edit
+keeps the diff to the rules that changed.
 
 ## Narrowing a rule from the client
 
@@ -373,12 +372,15 @@ The web client calls `rules.listConflicts` and `rules.resolveConflict`, which sh
 writes with the host procedures. `rules.resolveConflict` carries the change ID and the repo's
 version hash that the page showed, and refuses with `CONFLICT` when either has moved, so a choice
 never applies a version you did not see. It checks that the device is still signed in inside the
-transaction that writes the choice. The rules page shows each conflict with both versions side by
-side and the buttons "Keep nixie's rule" and "Keep the repo's rule". After a choice, the conflict
-leaves the list and the page shows the sentence of the rule that now applies. The page shows nothing
-extra while no rule is in conflict. A seed, a runtime change or a choice made elsewhere, such as
-through the CLI, moves the `rules` live topic, so the conflict leaves the list at the next live
-update or refresh.
+transaction that writes the choice.
+
+The rules page shows each conflict with nixie's version and the repo's version side by side, each
+with its condition when the rule has one, and the buttons "Keep nixie's rule" and "Keep the repo's
+rule". After a choice, the conflict leaves the list and a list of resolved rules shows the rule that
+now applies, with its sentence and its condition. A resolved rule leaves that list when another
+session changes or removes the rule. The page shows nothing extra while no rule is in conflict and
+none was resolved. A seed, a runtime change or a choice made elsewhere, such as through the CLI,
+moves the `rules` live topic, so the conflict leaves the list at the next live update or refresh.
 
 ## Commands and the proposals screen
 
