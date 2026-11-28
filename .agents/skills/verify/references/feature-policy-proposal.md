@@ -81,8 +81,10 @@ Before you start:
    Expect: `proposals` exits 0. The last row of `data.rows` of the first query is the export call's
    result, with `outcome` `queued` and `action` `null`. Earlier rows are from earlier journeys' tool
    calls. The second query returns one row, with `task` `conversation`. That is the task that made
-   the call, and the chain that its card lists starts there. The third query returns one row with
-   `seen` 0: no one has had the card on screen yet. `model received` exits 0: the scripted model's
+   the call, and the chain that its card lists starts there. The third query returns one row. Its
+   `seen` is 1 once the held call's card, which the conversation page shows under the reply, has
+   stayed on screen for 2 seconds. When `seen` is 0, run the query again, up to 5 runs in all. A
+   `seen` of 0 after 5 runs fails the journey. `model received` exits 0: the scripted model's
    request after the call holds the cause line, which names the rule `ask-exports` and the effect
    `export`.
 
@@ -114,7 +116,6 @@ Before you start:
    ```bash
    bun verify browser click --ref '<item_ref>'
    bun verify browser snapshot
-   bun verify db query "select first_seen_at is not null as seen from proposals where family = 'action'"
    bun verify browser click --role button --name 'Run memory.export'
    ```
 
@@ -122,10 +123,7 @@ Before you start:
    about" with one entry, "Message conversation: Your message: Export my memory, please.". The
    conversation made this call itself, in the turn that the user's message woke, so the chain is
    that message alone, with no entry for a task. To check a chain that runs through a task, follow
-   [coding-session](feature-coding-session.md#held-spawn). The query returns one row with `seen` 1,
-   because the expanded card stayed on screen for 2 seconds. When it returns `seen` 0, run it again,
-   up to 5 runs in all, because the card counts as seen only after 2 seconds on screen. A `seen` of
-   0 after 5 runs fails the journey.
+   [coding-session](feature-coding-session.md#held-spawn).
 
 7. Check the answer. `proposals --waiting none` checks once, with no wait, and exits 0 when nixie
    holds no call of the tool.
@@ -161,8 +159,7 @@ Before you start:
 ## End state
 
 - Step 3: nixie held one call of `memory.export`. Its result had the outcome `queued` and no action.
-- Step 3: the call's result held the cause line, and the row had no first-seen time.
-- Step 6: the row's first-seen time was set once the card had stayed on screen for 2 seconds.
+- Step 3: the call's result held the cause line, and the row's first-seen time was set.
 - Step 7: no call is held. The call's row in `proposals` and its `proposals.settled` record both say
   `approved`.
 - Step 8: the turn after the approval ended in `task.step_committed`, with no `task.step_errored`.
