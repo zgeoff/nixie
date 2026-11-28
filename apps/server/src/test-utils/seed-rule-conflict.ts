@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { systemClock } from '@heynixie/clock';
 import { createPathSource, runInForceSeed, runSeed, writeRuntimeRule } from '@heynixie/definitions';
@@ -7,14 +7,25 @@ import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';
 
 // The rule `ask-mail` holds a runtime change, and the definitions then change the same rule, so the
-// next seed lists a conflict on it. No nixie may hold the data's writer lock.
+// next seed lists a conflict on it. No nixie may hold the data's writer lock. Definitions that
+// already exist keep their format and their other rules.
 export async function seedRuleConflict(
   nixie: Pick<BootFiles, 'configPath' | 'dataDir' | 'deploymentKey'>,
 ): Promise<void> {
   const definitions = join(dirname(nixie.configPath), 'definitions');
 
-  await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-  await mkdir(join(definitions, 'rules'));
+  await mkdir(join(definitions, 'rules'), { recursive: true });
+
+  // the rules need format 3, and a later format keeps what it holds
+  const formatFile = join(definitions, 'nixie.yaml');
+
+  const held = await readFile(formatFile, 'utf8').catch(() => '');
+
+  const heldFormat = Number(/^format: (?<format>\d+)/mu.exec(held)?.groups?.['format'] ?? 0);
+
+  if (heldFormat < 3) {
+    await writeFile(formatFile, 'format: 3\n');
+  }
 
   await writeFile(
     join(definitions, 'rules', 'mail.yaml'),

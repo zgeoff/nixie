@@ -254,6 +254,10 @@ export const featureFiles = {
     'apps/web/src/mandate',
     'apps/web/src/routes/mandates.tsx',
   ]),
+  'rule-conflicts': readFeatureFiles('rule-conflicts', [
+    'apps/web/src/rule',
+    'apps/web/src/routes/rules.tsx',
+  ]),
   'task-control': readFeatureFiles('task-control', [taskPages, connectionStatus]),
   'coding-session': readFeatureFiles('coding-session', coding),
   'coding-supervision': readFeatureFiles('coding-supervision', coding),

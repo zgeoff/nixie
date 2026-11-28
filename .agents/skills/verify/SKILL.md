@@ -51,6 +51,7 @@ feature with no verdict there.
 | call-hand-off      | Hand a question off in a call                    | [references/feature-call-hand-off.md](references/feature-call-hand-off.md)           |
 | call-screen        | Start a call, see its proposal card, and hang up | [references/feature-call-screen.md](references/feature-call-screen.md)               |
 | call-device-show   | Show an answer on the call's device              | [references/feature-call-device-show.md](references/feature-call-device-show.md)     |
+| rule-conflicts     | Resolve a rule conflict                          | [references/feature-rule-conflicts.md](references/feature-rule-conflicts.md)         |
 | drawing            | Draw a picture, edit it, and list both           | [references/feature-drawing.md](references/feature-drawing.md)                       |
 | images-page        | Browse and forget images                         | [references/feature-images-page.md](references/feature-images-page.md)               |
 | notebook-pages     | Browse notes, open a private one, forget one     | [references/feature-notebook-pages.md](references/feature-notebook-pages.md)         |

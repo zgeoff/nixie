@@ -13,6 +13,7 @@ import {
   createSpawnedNixie,
   createTestClient,
   readTestBundle,
+  seedRuleConflict,
   startDeviceTestSite,
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
@@ -216,6 +217,12 @@ export async function runVerifyHarness(): Promise<void> {
       join(dirname(nixie.configPath), 'definitions', 'rules', 'hold-spawns.yaml'),
       'ask-coding-spawns:\n  outcome: ask\n  tools: [coding.spawn]\n',
     );
+  }
+
+  // A start with NIXIE_VERIFY_RULE_CONFLICT=1 leaves a conflict on the rule `ask-mail` for the first
+  // seed: a runtime change that the definitions' own change of the rule then meets.
+  if (process.env['NIXIE_VERIFY_RULE_CONFLICT'] === '1') {
+    await seedRuleConflict(nixie);
   }
 
   // how far the harness moved nixie's clock, which stamps a Gmail mail so it falls after its rule

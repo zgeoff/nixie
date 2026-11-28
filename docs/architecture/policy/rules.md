@@ -186,9 +186,7 @@ moved since:
   and the rule's origin becomes the definitions.
 - **The definitions still hold the base.** The runtime change stays in force.
 - **The definitions hold another version.** The runtime change stays in force, and the seed record
-  lists the conflict. Keeping nixie's version makes the definitions' version its base. Keeping the
-  repo's version retires the runtime change and applies the definitions' version as seeded, with no
-  widening check, because the user chose it. The rule store writes a record of each choice.
+  lists the conflict. [Resolving a conflict](#resolving-a-conflict) covers the 2 choices.
 
 A seed of the definitions in force skips the repo and reads the snapshot already in force. A runtime
 change, an approved proposal and a resolved conflict each take effect at once through one, as
@@ -330,6 +328,15 @@ fails and opens no pull request, because those formats apply no rule file. An ex
 a prompt part under `rules/`, such as a `rules/nixie.yaml` that the `prompts:` map names, fails the
 same way.
 
+The one pull request holds every runtime change in force on one fixed branch, `nixie/rules`. A pull
+request opens for "always allow", for an accepted proposed rule, and for a runtime edit or delete.
+It never opens for a one-off approval, a reject or a defer, and a mandate never exports, because it
+ends within a day while the repo holds rules that last. Nothing waits on the merge: each runtime
+change is in force when the user makes it, and the merge only makes the definitions hold it. The
+next seed after the merge finds the repo and nixie agree, and marks each rule as seeded. **Why:**
+one branch keeps one review open however many changes the user makes, and an in-place edit keeps the
+diff to the rules that changed.
+
 ## Narrowing a rule from the client
 
 The web client changes a rule in force through 2 calls of the device API, and each one only narrows:
@@ -344,6 +351,29 @@ moved. Both run as checked actions with a client action ID, write a runtime chan
 transaction, and run the seed of the definitions in force after it commits. The client uses them to
 undo an Always allow and to drop destinations from the rule it added. `rules.readRule` reads a rule
 in force with its sentence, outcome, destinations and revision.
+
+## Resolving a conflict
+
+A conflict means the definitions and nixie disagree about a rule, and only the user knows which one
+is right, so nixie never picks one. The host commands `nixie rules conflicts` and
+`nixie rules resolve`, and the rules page of the web client at `/rules`, list each conflict with
+nixie's version, the repo's version and the base, and resolve it in one of 2 ways:
+
+| Choice               | Effect                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| Keep nixie's rule    | The repo's version becomes the base of the runtime change, which stays in force and goes to the export |
+| Keep the repo's rule | The runtime change retires and the repo's version applies as seeded, with no widening check            |
+
+Each choice writes one `rules.conflict_resolved` record that names the rule and the choice, then
+runs a seed of the definitions in force. A rule with no conflict refuses the choice as not found.
+
+The web client calls `rules.listConflicts` and `rules.resolveConflict`, which share their reads and
+writes with the host procedures. The rules page shows each conflict with both versions side by side
+and the buttons "Keep nixie's rule" and "Keep the repo's rule". After a choice, the conflict leaves
+the list and the page shows the sentence of the rule that now applies. The page shows nothing extra
+while no rule is in conflict. A seed, a runtime change or a choice made elsewhere, such as through
+the CLI, moves the `rules` live topic, so the conflict leaves the list at the next live update or
+refresh.
 
 ## Commands and the proposals screen
 
