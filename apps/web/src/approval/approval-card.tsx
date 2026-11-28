@@ -6,6 +6,7 @@ import { toRuleDraft } from '../rule/rule-draft';
 import { RuleSentence } from '../rule/rule-sentence';
 import { css } from '../styled-system/css';
 import type { ApprovalRead } from '../types';
+import type { StartTimer } from '../utils/start-platform-timer';
 import { ApprovalBounds } from './approval-bounds';
 import { ApprovalChanges } from './approval-changes';
 import { ApprovalControls } from './approval-controls';
@@ -23,6 +24,7 @@ import { formatLapsesIn } from './format-lapses-in';
 import { formatRefusalReason } from './format-refusal-reason';
 import type { ApprovalOutcome } from './use-approval-answer';
 import { useApprovalAnswer } from './use-approval-answer';
+import { useCardSeen } from './use-card-seen';
 
 export interface ApprovalCardProps {
   readonly item: ApprovalRead;
@@ -33,6 +35,9 @@ export interface ApprovalCardProps {
 
   // called once an Always allow added its rule, so a parent keeps the card's notice on screen
   readonly onRuleAdded?: () => void;
+
+  // runs the 2 seconds a card stays on screen before nixie counts it as seen
+  readonly startTimer?: StartTimer;
 }
 
 const frames = {
@@ -78,6 +83,12 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
   const [hasSeenBounds, setSeenBounds] = useState(false);
   const isOpen = proposal.state === 'pending' || proposal.state === 'deferred';
 
+  const seenRef = useCardSeen({
+    proposalID: proposal.proposalID,
+    isOpen,
+    ...(props.startTimer === undefined ? {} : { startTimer: props.startTimer }),
+  });
+
   const answerer = useApprovalAnswer({
     passkeyChoices: item.passkeyChoices,
     onOutcome: (next) => {
@@ -114,6 +125,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
     <section
       aria-label={frameLabels[proposal.riskClass]}
       className={`${frames[proposal.riskClass]} ${stack}`}
+      ref={seenRef}
     >
       {proposal.riskClass === 'always_ask' ? <p className={marker}>Always asks</p> : null}
       {isLifting ? <p className={marker}>Lifts the always-ask set</p> : null}

@@ -24,6 +24,7 @@ test('it builds a pending routine action proposal by default', () => {
     deferUntil: null,
     returnAt: null,
     sameThing: null,
+    firstSeenAt: null,
   });
 });
 

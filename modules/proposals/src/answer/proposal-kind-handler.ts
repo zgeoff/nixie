@@ -33,6 +33,9 @@ export interface SharedProposal {
 
   // the key that makes a new proposal replace this one, null for a family that never replaces
   readonly sameThing: string | null;
+
+  // when the card first stayed on the user's screen, null while no one has seen it
+  readonly firstSeenAt: number | null;
 }
 
 export type ProposalChoice = 'approve' | 'always_allow' | 'defer' | 'decline';

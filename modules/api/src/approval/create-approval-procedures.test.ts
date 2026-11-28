@@ -1473,3 +1473,22 @@ test('#approvals.listItems starts the chain of a definition task that outside co
     { kind: 'task', id: taskID, name: 'Water the tomatoes' },
   ]);
 });
+
+test('#approvals.markSeen keeps the first time a card was seen, whichever device reports it', async () => {
+  const ctx = await setupTest();
+  const proposed = await ctx.proposeMailSend('conversation');
+  const phone = await createDeviceSession(ctx.api.context, 'phone');
+
+  const fromPhone = buildTestClient(ctx.url, phone.token);
+  const firstMs = ctx.api.clock.now();
+
+  const first = await fromPhone.approvals.markSeen({ proposalID: proposed });
+
+  ctx.api.clock.advance(60_000);
+
+  const second = await ctx.client.approvals.markSeen({ proposalID: proposed });
+  const row = await readProposal(ctx.api.context.log.writer.db, proposed);
+
+  expect([first, second]).toStrictEqual([{ isFirst: true }, { isFirst: false }]);
+  expect(row?.firstSeenAt).toBe(firstMs);
+});

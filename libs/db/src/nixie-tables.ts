@@ -666,6 +666,7 @@ export interface NixieTables {
     readonly return_at: number | null;
     readonly answered_by: string | null;
     readonly same_thing: string | null;
+    readonly first_seen_at: number | null;
   };
   readonly record_attachments: {
     readonly sequence: number;

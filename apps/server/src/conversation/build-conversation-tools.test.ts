@@ -490,7 +490,7 @@ test('it asks about a model call to memory.export under the starter rules, so no
       {
         type: 'text',
         text: expect.stringMatching(
-          /^Waiting for approval as `[a-z0-9]{10}`\. You can keep working; you will hear the answer in your inbox\.$/u,
+          /^Waiting for approval as `[a-z0-9]{10}`\. You can keep working; you will hear the answer in your inbox\. Held by the rule `ask-exports`, which asks for calls with the effects export; an ask rule outranks any allow rule that also matches\.$/u,
         ),
       },
     ],

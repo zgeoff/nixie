@@ -150,3 +150,34 @@ test('it lists a proposal of the conversation under tasks once a task it started
     proposals: [{ shortID: proposed.shortID, family: 'memory', task: null }],
   });
 });
+
+test('it lists a card as not seen yet until the user had it on screen, then as seen with the time', async () => {
+  const ctx = await setupTest();
+  const proposed = await ctx.propose('Keeps two cats');
+
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'proposals.pending', input: { by: 'me' } } },
+    { text: 'One waits.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'What waits?' }, 'One waits.');
+
+  const before = ctx.readLastResult();
+
+  await ctx.api.client.approvals.markSeen({ proposalID: proposed.proposalID });
+
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'proposals.pending', input: { by: 'me' } } },
+    { text: 'Still one.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'And now?' }, 'Still one.');
+
+  const after = ctx.readLastResult();
+
+  expect(before).toMatchObject({ result: { proposals: [{ seen: 'not seen yet' }] } });
+
+  expect(after).toMatchObject({
+    result: { proposals: [{ seen: expect.stringMatching(/^seen \d{4}-\d{2}-\d{2}T[\d:.]+Z$/u) }] },
+  });
+});

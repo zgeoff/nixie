@@ -26,5 +26,6 @@ export function toSharedProposal(row: ProposalRow): SharedProposal {
     deferUntil: row.defer_until,
     returnAt: row.return_at,
     sameThing: row.same_thing,
+    firstSeenAt: row.first_seen_at,
   };
 }

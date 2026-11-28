@@ -3,6 +3,7 @@ export type ProposalRecordKind =
   | 'proposals.settled'
   | 'proposals.deferred'
   | 'proposals.returned'
+  | 'proposals.seen'
   | 'proposals.proposer_left'
   | 'proposals.withdrawn';
 

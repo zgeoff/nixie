@@ -391,6 +391,7 @@ function buildDecision(
   return {
     decision: detail,
     sentence,
+    ...(verdict.outcome === 'ask' ? { effects: run.declaration.effects } : {}),
     ...(naming.length === 0 ? {} : { namingRules: naming }),
     ...(run.declaration.effects.includes('memory_write')
       ? {

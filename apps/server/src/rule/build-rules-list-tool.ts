@@ -3,6 +3,7 @@ import type { ListedMandate, StandingRule } from '@heynixie/definitions';
 import type { JSONObject } from '@heynixie/log';
 import type { RuleCondition } from '@heynixie/policy';
 import type { ProposalContext } from '@heynixie/proposals';
+import { readOpenProposals, renderSeen } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools';
 
 const rulesListToolName = 'rules.list';
@@ -49,6 +50,11 @@ export function buildRulesListTool(
                 enum: ['pending', 'active', 'rejected', 'lapsed', 'ended', 'expired'],
               },
               expires: { type: 'string', description: 'ISO in UTC' },
+              seen: {
+                type: 'string',
+                description:
+                  'a pending mandate only: seen <time> once the owner had its card on screen, else not seen yet',
+              },
               rules: sentencesSchema,
               conditions: {
                 type: 'array',
@@ -99,11 +105,14 @@ export function buildRulesListTool(
 
       const mandates = await readMandateList(context.log, now);
       const inForce = await readRulesInForce(context.log.writer.db);
+      const open = await readOpenProposals(context.log.writer.db, now);
+
+      const firstSeen = new Map(open.map((row) => [row.shortID, row.firstSeenAt]));
 
       return {
         status: 'ok',
         result: {
-          mandates: mandates.map((mandate) => toMandateJSON(mandate)),
+          mandates: mandates.map((mandate) => toMandateJSON(mandate, firstSeen)),
           rules: collectStandingRules(inForce, now).map((rule) => toRuleJSON(rule)),
         },
       };
@@ -111,12 +120,18 @@ export function buildRulesListTool(
   };
 }
 
-function toMandateJSON(mandate: ListedMandate): JSONObject {
+function toMandateJSON(
+  mandate: ListedMandate,
+  firstSeen: ReadonlyMap<string, number | null>,
+): JSONObject {
+  const seenAt = firstSeen.get(mandate.shortID) ?? null;
+
   return {
     mandate: mandate.shortID,
     title: mandate.title,
     state: mandate.state,
     expires: new Date(mandate.expires).toISOString(),
+    ...(mandate.state === 'pending' ? { seen: renderSeen(seenAt) } : {}),
     rules: [...mandate.sentences],
     conditions: mandate.conditions.map((condition) => ({
       rule: condition.rule,

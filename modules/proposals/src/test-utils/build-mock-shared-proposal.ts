@@ -26,6 +26,7 @@ export function buildMockSharedProposal(overrides: Partial<SharedProposal> = {})
     deferUntil: null,
     returnAt: null,
     sameThing: null,
+    firstSeenAt: null,
     ...overrides,
   };
 }

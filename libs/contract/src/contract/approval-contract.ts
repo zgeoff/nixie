@@ -296,6 +296,11 @@ export const approvalContract = {
     .input(z.object({ imageID: z.string().min(1).max(200) }))
     .output(z.file()),
 
+  // Tells nixie that a card stayed on this device's screen. Only the first report of a card is kept.
+  markSeen: signedIn
+    .input(z.object({ proposalID: z.string().min(1).max(200) }))
+    .output(z.object({ isFirst: z.boolean() })),
+
   answerProposal: answerErrors.input(passkeyAnswerSchema).output(resultSchema),
 
   answerUnknownOutcome: unknownAnswerErrors

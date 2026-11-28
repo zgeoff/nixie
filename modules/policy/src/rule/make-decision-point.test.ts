@@ -134,6 +134,16 @@ test('it asks at stage 4 for a tool that spends, whatever the rules allow', asyn
   });
 });
 
+test('it reports the effects it judged, with the ones the call added, on an ask', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ effects: ['policy_widen'] }));
+
+  expect(decided.effects).toStrictEqual(['write', 'policy_widen']);
+});
+
 test('it passes stage 4 for a purchase within the lift, and carries the lift', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({
