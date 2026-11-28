@@ -469,6 +469,12 @@ export const hostContract = {
     conflicts: rules.output(z.array(ruleConflictSchema)),
 
     resolve: rules
+      .errors({
+        DEFINITIONS_NOT_STARTED: {
+          message: 'nixie has not started its definitions yet',
+          status: 503,
+        },
+      })
       .input(z.strictObject({ ruleID: z.string().min(1), keep: z.enum(['nixie', 'repo']) }))
       .output(
         z.object({ ruleID: z.string(), changeID: z.string(), keep: z.enum(['nixie', 'repo']) }),

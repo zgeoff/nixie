@@ -5,6 +5,10 @@ import { ruleConflictSchema } from './rule-conflict-schema';
 import { signedIn } from './signed-in';
 
 const ruleIDSchema = z.string().min(1).max(200);
+
+// The definitions and the host take a rule ID of any length, so a conflict can hold one that the
+// edit and removal calls refuse.
+const conflictRuleIDSchema = z.string().min(1);
 const revisionSchema = z.int().positive();
 
 const ruleSchema = z.object({
@@ -82,14 +86,25 @@ const destinationsSchema = z.array(z.string().regex(/^\S+$/u)).max(100);
 export const ruleContract = {
   readRule: signedIn
     .errors(notFound)
-    .input(z.object({ ruleID: ruleIDSchema }))
+    .input(z.object({ ruleID: conflictRuleIDSchema }))
     .output(ruleSchema),
 
   listConflicts: signedIn.output(z.array(ruleConflictSchema)),
 
   resolveConflict: signedIn
-    .errors({ NOT_FOUND: { message: 'The rule has no conflict with the repo', status: 404 } })
-    .input(z.object({ ruleID: ruleIDSchema, keep: z.enum(['nixie', 'repo']) }))
+    .errors({
+      NOT_FOUND: { message: 'The rule has no conflict with the repo', status: 404 },
+      CONFLICT: { message: 'The conflict changed since the page showed it', status: 409 },
+      NOT_STARTED: { message: 'Rule definitions are not ready yet', status: 503 },
+    })
+    .input(
+      z.object({
+        ruleID: conflictRuleIDSchema,
+        keep: z.enum(['nixie', 'repo']),
+        changeID: z.string().min(1),
+        repoHash: z.string().nullable(),
+      }),
+    )
     .output(z.object({ ruleID: z.string(), keep: z.enum(['nixie', 'repo']) })),
 
   removeRule: ruleChange

@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNixieClient } from '../utils/use-nixie-client';
@@ -5,18 +6,24 @@ import { describeRuleError } from './describe-rule-error';
 
 type ConflictChoice = 'nixie' | 'repo';
 
-interface ConflictRequest {
+// What the page showed of the conflict: the change and the repo's version that a choice settles.
+export interface ShownConflict {
   readonly ruleID: string;
+  readonly changeID: string;
+  readonly repoHash: string | null;
+}
+
+interface ConflictRequest extends ShownConflict {
   readonly keep: ConflictChoice;
 }
 
-interface ResolvedRule {
-  readonly ruleID: string;
-  readonly sentence: string | null;
-}
+export type ResolvedRule =
+  | { readonly kind: 'applies'; readonly ruleID: string; readonly sentence: string }
+  | { readonly kind: 'gone'; readonly ruleID: string }
+  | { readonly kind: 'unread'; readonly ruleID: string };
 
 export interface RuleConflictResolver {
-  readonly resolve: (ruleID: string, keep: ConflictChoice) => void;
+  readonly resolve: (conflict: ShownConflict, keep: ConflictChoice) => void;
   readonly isPending: boolean;
   readonly resolved: readonly ResolvedRule[];
   readonly message: string | null;
@@ -32,9 +39,7 @@ export function useResolveRuleConflict(): RuleConflictResolver {
     mutationFn: async (choice: ConflictRequest) => {
       await nixie.client.rules.resolveConflict(choice);
 
-      const rule = await nixie.client.rules.readRule({ ruleID: choice.ruleID }).catch(() => null);
-
-      return { ruleID: choice.ruleID, sentence: rule?.sentence ?? null };
+      return readResolvedRule(nixie.client, choice.ruleID);
     },
     onSuccess: (rule) => {
       setResolved((earlier) => [...earlier.filter((entry) => entry.ruleID !== rule.ruleID), rule]);
@@ -44,11 +49,32 @@ export function useResolveRuleConflict(): RuleConflictResolver {
   });
 
   return {
-    resolve: (ruleID, keep) => {
-      mutation.mutate({ ruleID, keep });
+    resolve: (conflict, keep) => {
+      mutation.mutate({
+        ruleID: conflict.ruleID,
+        changeID: conflict.changeID,
+        repoHash: conflict.repoHash,
+        keep,
+      });
     },
     isPending: mutation.isPending,
     resolved,
     message: mutation.isError ? (describeRuleError(mutation.error)[0] ?? null) : null,
   };
+}
+
+// The choice is saved by now, so a read that fails says so apart from a rule that is gone.
+async function readResolvedRule(
+  client: ReturnType<typeof useNixieClient>['client'],
+  ruleID: string,
+): Promise<ResolvedRule> {
+  try {
+    const rule = await client.rules.readRule({ ruleID });
+
+    return { kind: 'applies', ruleID, sentence: rule.sentence };
+  } catch (error) {
+    return error instanceof ORPCError && error.code === 'NOT_FOUND'
+      ? { kind: 'gone', ruleID }
+      : { kind: 'unread', ruleID };
+  }
 }

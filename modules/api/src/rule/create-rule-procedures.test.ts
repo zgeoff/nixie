@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { DefinitionsContext } from '@heynixie/definitions';
 import {
   createPathSource,
   readRuleConflicts,
@@ -11,6 +12,7 @@ import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { readRecords } from '@heynixie/log';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';
+import invariant from 'tiny-invariant';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { seedRuleConflict } from '../test-utils/seed-rule-conflict';
 import { startTestAPI } from '../test-utils/start-test-api';
@@ -46,12 +48,35 @@ async function setupTest() {
   );
 
   const log = api.context.log;
+  const tasks = buildTestTaskSeed();
 
   await runSeed({
-    tasks: buildTestTaskSeed(),
+    tasks,
     log,
     source: createPathSource({ directory: root }),
     buildPolicy: () => ({ rules: [], tools: [] }),
+  });
+
+  const buildDefinitions = (buildPolicy: DefinitionsContext['inForceSeed']['buildPolicy']) => ({
+    log,
+    checkTaskStart: tasks.checkTaskStart,
+    toolNames: tasks.toolNames,
+    runSeed: () =>
+      runSeed({
+        tasks,
+        log,
+        source: createPathSource({ directory: root }),
+        buildPolicy: () => ({ rules: [], tools: [] }),
+      }),
+    inForceSeed: { log, buildPolicy },
+    onSeeded: () => {},
+    wakeExport: () => {},
+  });
+
+  const definitions = buildDefinitions(() => ({ rules: [], tools: [] }));
+
+  const brokenDefinitions = buildDefinitions(() => {
+    throw new Error('the policy would not build');
   });
 
   const laptop = await createDeviceSession(api.context, 'laptop');
@@ -59,7 +84,7 @@ async function setupTest() {
   let seedGate = Promise.resolve();
   const seedStarted = Promise.withResolvers<void>();
 
-  const procedures = createRuleProcedures({
+  const context = {
     ...api.context,
     runInForceSeed: async () => {
       seedStarted.resolve();
@@ -68,7 +93,12 @@ async function setupTest() {
 
       return runInForceSeed({ log, buildPolicy: () => ({ rules: [], tools: [] }) });
     },
-  });
+  };
+
+  const procedures = createRuleProcedures(context, () => definitions);
+  const brokenProcedures = createRuleProcedures(context, () => brokenDefinitions);
+  const unstartedProcedures = createRuleProcedures(context, () => null);
+  const callerContext = { sessionToken: laptop.token, tokenSource: 'bearer' } as const;
 
   return {
     writeConflict: () => seedRuleConflict({ context: api.context, root }),
@@ -112,9 +142,9 @@ async function setupTest() {
 
       return { code, data };
     },
-    client: createRouterClient(procedures, {
-      context: { sessionToken: laptop.token, tokenSource: 'bearer' },
-    }),
+    client: createRouterClient(procedures, { context: callerContext }),
+    brokenClient: createRouterClient(brokenProcedures, { context: callerContext }),
+    unstartedClient: createRouterClient(unstartedProcedures, { context: callerContext }),
     signedOut: createRouterClient(procedures, {
       context: { sessionToken: undefined, tokenSource: 'none' },
     }),
@@ -465,7 +495,17 @@ test('#listConflicts refuses a caller with no session with UNAUTHORIZED', async 
 test("#resolveConflict keeps nixie's rule, so the rule keeps nixie's version and the conflict ends", async () => {
   const ctx = await setupTest();
   const change = await ctx.writeConflict();
-  const resolved = await ctx.client.resolveConflict({ ruleID: 'allow-mail', keep: 'nixie' });
+  const [conflict] = await ctx.client.listConflicts();
+
+  invariant(conflict !== undefined, 'the seeded rule is in conflict');
+
+  const resolved = await ctx.client.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'nixie',
+    changeID: conflict.changeID,
+    repoHash: conflict.repo?.ruleHash ?? null,
+  });
+
   const rule = await ctx.client.readRule({ ruleID: 'allow-mail' });
   const conflictIDs = await ctx.readConflictIDs();
   const conflictRecords = await ctx.readConflictRecords();
@@ -482,7 +522,17 @@ test("#resolveConflict keeps nixie's rule, so the rule keeps nixie's version and
 test("#resolveConflict keeps the repo's rule, so the rule takes the repo's version and the conflict ends", async () => {
   const ctx = await setupTest();
   const change = await ctx.writeConflict();
-  const resolved = await ctx.client.resolveConflict({ ruleID: 'allow-mail', keep: 'repo' });
+  const [conflict] = await ctx.client.listConflicts();
+
+  invariant(conflict !== undefined, 'the seeded rule is in conflict');
+
+  const resolved = await ctx.client.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'repo',
+    changeID: conflict.changeID,
+    repoHash: conflict.repo?.ruleHash ?? null,
+  });
+
   const rule = await ctx.client.readRule({ ruleID: 'allow-mail' });
   const conflictIDs = await ctx.readConflictIDs();
   const conflictRecords = await ctx.readConflictRecords();
@@ -499,7 +549,12 @@ test("#resolveConflict keeps the repo's rule, so the rule takes the repo's versi
 test('#resolveConflict refuses a rule with no conflict with NOT_FOUND and writes no record', async () => {
   const ctx = await setupTest();
 
-  const call = ctx.client.resolveConflict({ ruleID: 'allow-mail', keep: 'nixie' });
+  const call = ctx.client.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'nixie',
+    changeID: 'change-a',
+    repoHash: null,
+  });
 
   const refusal = await ctx.readRefusal(call);
   const conflictRecords = await ctx.readConflictRecords();
@@ -508,13 +563,126 @@ test('#resolveConflict refuses a rule with no conflict with NOT_FOUND and writes
   expect(conflictRecords).toStrictEqual([]);
 });
 
+test('#resolveConflict refuses a rule ID of over 200 characters as a rule with no conflict', async () => {
+  const ctx = await setupTest();
+
+  const call = ctx.client.resolveConflict({
+    ruleID: 'r'.repeat(201),
+    keep: 'repo',
+    changeID: 'change-a',
+    repoHash: null,
+  });
+
+  const refusal = await ctx.readRefusal(call);
+
+  expect(refusal).toStrictEqual({ code: 'NOT_FOUND', data: undefined });
+});
+
+test('#resolveConflict refuses a choice for a change that is not the one shown, and writes nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeConflict();
+
+  const [conflict] = await ctx.client.listConflicts();
+
+  invariant(conflict !== undefined, 'the seeded rule is in conflict');
+
+  const call = ctx.client.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'repo',
+    changeID: 'another-change',
+    repoHash: conflict.repo?.ruleHash ?? null,
+  });
+
+  const refusal = await ctx.readRefusal(call);
+  const conflictIDs = await ctx.readConflictIDs();
+  const conflictRecords = await ctx.readConflictRecords();
+
+  expect(refusal).toStrictEqual({ code: 'CONFLICT', data: undefined });
+  expect(conflictIDs).toStrictEqual(['allow-mail']);
+  expect(conflictRecords).toStrictEqual([]);
+});
+
+test('#resolveConflict refuses a choice for a repo version that is not the one shown, and writes nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeConflict();
+
+  const [conflict] = await ctx.client.listConflicts();
+
+  invariant(conflict !== undefined, 'the seeded rule is in conflict');
+
+  const call = ctx.client.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'repo',
+    changeID: conflict.changeID,
+    repoHash: 'a-version-the-page-never-showed',
+  });
+
+  const refusal = await ctx.readRefusal(call);
+  const conflictIDs = await ctx.readConflictIDs();
+  const conflictRecords = await ctx.readConflictRecords();
+
+  expect(refusal).toStrictEqual({ code: 'CONFLICT', data: undefined });
+  expect(conflictIDs).toStrictEqual(['allow-mail']);
+  expect(conflictRecords).toStrictEqual([]);
+});
+
+test('#resolveConflict leaves the conflict and its choice unsaved when the seed fails', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeConflict();
+
+  const [conflict] = await ctx.client.listConflicts();
+
+  invariant(conflict !== undefined, 'the seeded rule is in conflict');
+
+  const call = ctx.brokenClient.resolveConflict({
+    ruleID: 'allow-mail',
+    keep: 'repo',
+    changeID: conflict.changeID,
+    repoHash: conflict.repo?.ruleHash ?? null,
+  });
+
+  await Promise.allSettled([call]);
+
+  const conflictIDs = await ctx.readConflictIDs();
+  const conflictRecords = await ctx.readConflictRecords();
+
+  expect(call).rejects.toThrow('the policy would not build');
+  expect(conflictIDs).toStrictEqual(['allow-mail']);
+  expect(conflictRecords).toStrictEqual([]);
+});
+
+test('#resolveConflict refuses with NOT_STARTED before the definitions start', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeConflict();
+
+  const refusal = await ctx.readRefusal(
+    ctx.unstartedClient.resolveConflict({
+      ruleID: 'allow-mail',
+      keep: 'repo',
+      changeID: 'change-a',
+      repoHash: null,
+    }),
+  );
+
+  expect(refusal).toStrictEqual({ code: 'NOT_STARTED', data: undefined });
+});
+
 test('#resolveConflict refuses a caller with no session with UNAUTHORIZED', async () => {
   const ctx = await setupTest();
 
   await ctx.writeConflict();
 
   const refusal = await ctx.readRefusal(
-    ctx.signedOut.resolveConflict({ ruleID: 'allow-mail', keep: 'repo' }),
+    ctx.signedOut.resolveConflict({
+      ruleID: 'allow-mail',
+      keep: 'repo',
+      changeID: 'change-a',
+      repoHash: null,
+    }),
   );
 
   const conflictIDs = await ctx.readConflictIDs();

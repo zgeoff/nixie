@@ -1,10 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import {
-  pickNoteAuthor,
-  readCurrentRule,
-  readMandateAuthors,
-  writeRuleResolution,
-} from '@heynixie/definitions';
+import type { DefinitionsContext } from '@heynixie/definitions';
+import { pickNoteAuthor, readCurrentRule, readMandateAuthors } from '@heynixie/definitions';
 import { describeCondition, renderRule } from '@heynixie/policy';
 import invariant from 'tiny-invariant';
 import { requireCaller } from '../memory/require-caller';
@@ -14,10 +10,14 @@ import { readRuleConflictEntries } from '../utils/read-rule-conflict-entries';
 import { toConditionField } from '../utils/to-condition-field';
 import type { RuleChange, RuleChangeRun } from './run-rule-change';
 import { runRuleChange } from './run-rule-change';
+import { runRuleResolution } from './run-rule-resolution';
 
 type RuleProcedureContext = APIContext & { readonly runInForceSeed: () => Promise<unknown> };
 
-export function createRuleProcedures(context: RuleProcedureContext) {
+export function createRuleProcedures(
+  context: RuleProcedureContext,
+  readDefinitions: () => DefinitionsContext | null,
+) {
   const rules = apiImplementer.rules;
 
   return {
@@ -49,15 +49,35 @@ export function createRuleProcedures(context: RuleProcedureContext) {
     }),
 
     resolveConflict: rules.resolveConflict.handler(async (options) => {
-      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
 
-      const resolved = await writeRuleResolution(context, options.input);
+      const definitions = readDefinitions();
 
-      if (resolved.status === 'refused') {
-        throw options.errors.NOT_FOUND();
+      if (definitions === null) {
+        throw options.errors.NOT_STARTED();
       }
 
-      return { ruleID: options.input.ruleID, keep: options.input.keep };
+      const input = options.input;
+
+      const run = await runRuleResolution(context, definitions, caller, {
+        ruleID: input.ruleID,
+        keep: input.keep,
+        seen: { changeID: input.changeID, repoHash: input.repoHash },
+      });
+
+      if (run.status === 'unauthorized') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      if (run.status === 'refused') {
+        throw run.code === 'CHANGED' ? options.errors.CONFLICT() : options.errors.NOT_FOUND();
+      }
+
+      return { ruleID: input.ruleID, keep: input.keep };
     }),
 
     removeRule: rules.removeRule.handler(async (options) => {

@@ -31,8 +31,11 @@ export const mockRuleProcedures = {
 
     return store.ruleConflicts.all().map((conflict) => ({
       ruleID: conflict.ruleID,
-      changeID: `change-${conflict.ruleID}`,
-      nixie: ruleVersion(conflict.nixieSentence),
+      changeID: toChangeID(conflict.ruleID),
+      nixie: {
+        ...ruleVersion(conflict.nixieSentence),
+        ...(conflict.nixieCondition === undefined ? {} : { condition: conflict.nixieCondition }),
+      },
       repo: ruleVersion(conflict.repoSentence),
       base: ruleVersion(conflict.baseSentence),
       changedBy: 'owner' as const,
@@ -50,6 +53,13 @@ export const mockRuleProcedures = {
 
     if (conflict === undefined) {
       throw options.errors.NOT_FOUND();
+    }
+
+    if (
+      options.input.changeID !== toChangeID(ruleID) ||
+      options.input.repoHash !== conflict.repoSentence
+    ) {
+      throw options.errors.CONFLICT();
     }
 
     const sentence = keep === 'nixie' ? conflict.nixieSentence : conflict.repoSentence;
@@ -110,6 +120,10 @@ export const mockRuleProcedures = {
     return { ruleID, revision: result.revision };
   }),
 };
+
+function toChangeID(ruleID: string): string {
+  return `change-${ruleID}`;
+}
 
 function ruleVersion(sentence: string) {
   return { ruleHash: sentence, sentence };

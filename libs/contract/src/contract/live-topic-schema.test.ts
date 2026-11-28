@@ -20,7 +20,6 @@ function setupTest() {
     'reminders',
     'records',
     'recovery',
-    'rules',
     'sessions',
   ];
 

@@ -1,4 +1,4 @@
-import type { RuleContext, RuleInForceEntry } from '@heynixie/definitions';
+import type { DefinitionsContext, RuleContext, RuleInForceEntry } from '@heynixie/definitions';
 import {
   pickNoteAuthor,
   readMandateAuthors,
@@ -14,7 +14,10 @@ import { readRuleConflictEntries } from '../utils/read-rule-conflict-entries';
 import { toConditionField } from '../utils/to-condition-field';
 import { hostImplementer } from './host-implementer';
 
-export function createHostRuleProcedures(context: RuleContext) {
+export function createHostRuleProcedures(
+  context: RuleContext,
+  readDefinitions: () => DefinitionsContext | null,
+) {
   const rules = hostImplementer.rules;
 
   return {
@@ -28,7 +31,24 @@ export function createHostRuleProcedures(context: RuleContext) {
     conflicts: rules.conflicts.handler(() => readRuleConflictEntries(context.log.writer.db)),
 
     resolve: rules.resolve.handler(async (options) => {
-      const resolved = await writeRuleResolution(context, options.input);
+      const definitions = readDefinitions();
+      const buildNotStarted = options.errors.DEFINITIONS_NOT_STARTED;
+
+      if (definitions === null) {
+        throw buildNotStarted();
+      }
+
+      const resolved = await writeRuleResolution(
+        {
+          log: context.log,
+          clock: context.clock,
+          definitions: context.definitions,
+          inForceSeed: definitions.inForceSeed,
+          onSeeded: definitions.onSeeded,
+          wakeExport: definitions.wakeExport,
+        },
+        options.input,
+      );
 
       if (resolved.status === 'refused') {
         const buildNotFound = options.errors.NOT_FOUND;

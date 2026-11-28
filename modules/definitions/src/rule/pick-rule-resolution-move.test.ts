@@ -48,6 +48,45 @@ test.each<[string, RuleResolutionInput, RuleResolutionMove]>([
     },
     { status: 'refused', code: 'NOT_FOUND', reason: expect.any(String) },
   ],
+  [
+    'keeps the version the caller saw',
+    {
+      change: { change_id: 'change-1', base_hash: 'h-ask', definitions_hash: 'h-ask-wider' },
+      definitionsHash: 'h-ask-wider',
+      resolution: {
+        ruleID: 'ask-mail',
+        keep: 'repo',
+        seen: { changeID: 'change-1', repoHash: 'h-ask-wider' },
+      },
+    },
+    { status: 'keep-repo', changeID: 'change-1', seededHash: 'h-ask-wider' },
+  ],
+  [
+    'refuses a change that is not the one the caller saw',
+    {
+      change: { change_id: 'change-2', base_hash: 'h-ask', definitions_hash: 'h-ask-wider' },
+      definitionsHash: 'h-ask-wider',
+      resolution: {
+        ruleID: 'ask-mail',
+        keep: 'nixie',
+        seen: { changeID: 'change-1', repoHash: 'h-ask-wider' },
+      },
+    },
+    { status: 'refused', code: 'CHANGED', reason: expect.any(String) },
+  ],
+  [
+    'refuses a repo version that is not the one the caller saw',
+    {
+      change: { change_id: 'change-1', base_hash: 'h-ask', definitions_hash: 'h-ask-widest' },
+      definitionsHash: 'h-ask-widest',
+      resolution: {
+        ruleID: 'ask-mail',
+        keep: 'repo',
+        seen: { changeID: 'change-1', repoHash: 'h-ask-wider' },
+      },
+    },
+    { status: 'refused', code: 'CHANGED', reason: expect.any(String) },
+  ],
 ])('it %s', (_name, input, move) => {
   expect(pickRuleResolutionMove(input)).toStrictEqual(move);
 });

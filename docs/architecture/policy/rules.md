@@ -365,15 +365,20 @@ nixie's version, the repo's version and the base, and resolve it in one of 2 way
 | Keep the repo's rule | The runtime change retires and the repo's version applies as seeded, with no widening check            |
 
 Each choice writes one `rules.conflict_resolved` record that names the rule and the choice, then
-runs a seed of the definitions in force. A rule with no conflict refuses the choice as not found.
+runs a seed of the definitions in force, all in one transaction. When the seed fails, the choice and
+its record roll back, and the conflict stays. A rule with no conflict refuses the choice as not
+found.
 
 The web client calls `rules.listConflicts` and `rules.resolveConflict`, which share their reads and
-writes with the host procedures. The rules page shows each conflict with both versions side by side
-and the buttons "Keep nixie's rule" and "Keep the repo's rule". After a choice, the conflict leaves
-the list and the page shows the sentence of the rule that now applies. The page shows nothing extra
-while no rule is in conflict. A seed, a runtime change or a choice made elsewhere, such as through
-the CLI, moves the `rules` live topic, so the conflict leaves the list at the next live update or
-refresh.
+writes with the host procedures. `rules.resolveConflict` carries the change ID and the repo's
+version hash that the page showed, and refuses with `CONFLICT` when either has moved, so a choice
+never applies a version you did not see. It checks that the device is still signed in inside the
+transaction that writes the choice. The rules page shows each conflict with both versions side by
+side and the buttons "Keep nixie's rule" and "Keep the repo's rule". After a choice, the conflict
+leaves the list and the page shows the sentence of the rule that now applies. The page shows nothing
+extra while no rule is in conflict. A seed, a runtime change or a choice made elsewhere, such as
+through the CLI, moves the `rules` live topic, so the conflict leaves the list at the next live
+update or refresh.
 
 ## Commands and the proposals screen
 

@@ -4,6 +4,9 @@ import { isRuleConflict } from './is-rule-conflict';
 export interface RuleResolution {
   readonly ruleID: string;
   readonly keep: 'nixie' | 'repo';
+
+  // the versions the caller saw; a conflict that moved since then refuses the choice
+  readonly seen?: { readonly changeID: string; readonly repoHash: string | null };
 }
 
 interface RuntimeChangeHashes {
@@ -19,7 +22,7 @@ export interface RuleResolutionInput {
 }
 
 export type RuleResolutionMove =
-  | { readonly status: 'refused'; readonly code: 'NOT_FOUND'; readonly reason: string }
+  | { readonly status: 'refused'; readonly code: 'NOT_FOUND' | 'CHANGED'; readonly reason: string }
   | { readonly status: 'keep-nixie'; readonly changeID: string }
   | { readonly status: 'keep-repo'; readonly changeID: string; readonly seededHash: string | null };
 
@@ -31,6 +34,21 @@ export function pickRuleResolutionMove(input: RuleResolutionInput): RuleResoluti
       status: 'refused',
       code: 'NOT_FOUND',
       reason: `the rule ${input.resolution.ruleID} has no conflict between nixie's version and the repo's`,
+    };
+  }
+
+  const seen = input.resolution.seen;
+
+  if (
+    seen !== undefined &&
+    (seen.changeID !== change.change_id ||
+      seen.repoHash !== change.definitions_hash ||
+      seen.repoHash !== input.definitionsHash)
+  ) {
+    return {
+      status: 'refused',
+      code: 'CHANGED',
+      reason: `the conflict of the rule ${input.resolution.ruleID} changed since it was shown`,
     };
   }
 

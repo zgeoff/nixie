@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { match } from 'ts-pattern';
 import { routeDataStaleTimeMs } from '../conversation/read-route-session';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { css } from '../styled-system/css';
@@ -7,6 +8,7 @@ import { useNixieClient } from '../utils/use-nixie-client';
 import type { RuleConditionProps } from './rule-condition';
 import { RuleCondition } from './rule-condition';
 import { RuleSentence } from './rule-sentence';
+import type { ResolvedRule } from './use-resolve-rule-conflict';
 import { useResolveRuleConflict } from './use-resolve-rule-conflict';
 
 const conflictBox = css({
@@ -33,11 +35,8 @@ export function RuleConflictList(): ReactNode {
     staleTime: routeDataStaleTimeMs,
   });
 
-  if (list.isError) {
-    return <p role="alert">The rule conflicts did not load. Reload to try again.</p>;
-  }
-
-  const conflicts = list.data ?? [];
+  // A list that failed to refresh may still hold a conflict that was just resolved.
+  const conflicts = list.isError ? [] : (list.data ?? []);
 
   return (
     <>
@@ -61,7 +60,14 @@ export function RuleConflictList(): ReactNode {
                     disabled={resolver.isPending || !isHydrated}
                     name="keep-nixie"
                     onClick={() => {
-                      resolver.resolve(conflict.ruleID, 'nixie');
+                      resolver.resolve(
+                        {
+                          ruleID: conflict.ruleID,
+                          changeID: conflict.changeID,
+                          repoHash: conflict.repo?.ruleHash ?? null,
+                        },
+                        'nixie',
+                      );
                     }}
                     type="button"
                   >
@@ -71,7 +77,14 @@ export function RuleConflictList(): ReactNode {
                     disabled={resolver.isPending || !isHydrated}
                     name="keep-repo"
                     onClick={() => {
-                      resolver.resolve(conflict.ruleID, 'repo');
+                      resolver.resolve(
+                        {
+                          ruleID: conflict.ruleID,
+                          changeID: conflict.changeID,
+                          repoHash: conflict.repo?.ruleHash ?? null,
+                        },
+                        'repo',
+                      );
                     }}
                     type="button"
                   >
@@ -87,16 +100,14 @@ export function RuleConflictList(): ReactNode {
         <ul aria-label="Resolved conflicts">
           {resolver.resolved.map((rule) => (
             <li key={rule.ruleID}>
-              <code>{rule.ruleID}</code> now reads:{' '}
-              {rule.sentence === null ? (
-                'the rule is gone.'
-              ) : (
-                <RuleSentence sentence={rule.sentence} />
-              )}
+              <ResolvedRuleLine rule={rule} />
             </li>
           ))}
         </ul>
       )}
+      {list.isError ? (
+        <p role="alert">The rule conflicts did not load. Reload to try again.</p>
+      ) : null}
       {resolver.message === null ? null : <p role="alert">{resolver.message}</p>}
     </>
   );
@@ -121,13 +132,41 @@ function VersionBox(props: VersionBoxProps): ReactNode {
       {props.version === null ? (
         <p>The rule is removed.</p>
       ) : (
-        <p>
-          <RuleSentence sentence={props.version.sentence} />
+        <div>
+          <p>
+            <RuleSentence sentence={props.version.sentence} />
+          </p>
           {props.version.condition === undefined ? null : (
             <RuleCondition condition={props.version.condition} />
           )}
-        </p>
+        </div>
       )}
     </div>
   );
+}
+
+interface ResolvedRuleLineProps {
+  readonly rule: ResolvedRule;
+}
+
+function ResolvedRuleLine(props: ResolvedRuleLineProps): ReactNode {
+  const rule = props.rule;
+
+  return match(rule)
+    .with({ kind: 'applies' }, (applies) => (
+      <>
+        <code>{applies.ruleID}</code> now reads: <RuleSentence sentence={applies.sentence} />
+      </>
+    ))
+    .with({ kind: 'gone' }, (gone) => (
+      <>
+        <code>{gone.ruleID}</code> now reads: the rule is gone.
+      </>
+    ))
+    .with({ kind: 'unread' }, (unread) => (
+      <>
+        <code>{unread.ruleID}</code> is settled. Its rule did not load, so reload to read it.
+      </>
+    ))
+    .exhaustive();
 }

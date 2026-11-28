@@ -138,7 +138,14 @@ export { readPendingRuleProposals } from './rule/read-pending-rule-proposals';
 export { readRuleVersions } from './rule/read-rule-versions';
 export type { RuleContext } from './runtime/write-runtime-rule';
 export { writeRuntimeRule } from './runtime/write-runtime-rule';
-export { writeRuleResolution } from './rule/write-rule-resolution';
+export type { RuleResolution } from './rule/pick-rule-resolution-move';
+export type { RuleResolutionContext } from './rule/write-rule-resolution';
+
+export {
+  writeRuleResolution,
+  writeRuleResolutionInTransaction,
+} from './rule/write-rule-resolution';
+
 export type { DefinitionsRecordKind } from './skill/definitions-record-kind';
 export type { RulesRecordKind } from './skill/rules-record-kind';
 export { makeRuleProposalHandler } from './rule/make-rule-proposal-handler';

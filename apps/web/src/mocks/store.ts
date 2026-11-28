@@ -382,9 +382,17 @@ const rules = new Collection({
   }),
 });
 
+const ruleConditionSchema = z.object({
+  note: z.string(),
+  noteBy: z.enum(['you', 'nixie']),
+  words: z.string(),
+  source: z.string(),
+});
+
 const ruleConflicts = new Collection({
   schema: z.object({
     baseSentence: z.string().default('Allow mail.send.'),
+    nixieCondition: ruleConditionSchema.optional(),
     nixieSentence: z.string().default('Allow mail.send and mail.reply.'),
     repoSentence: z.string().default('Ask before mail.send.'),
     ruleID: z.string().default(() => faker.string.alphanumeric({ length: 10, casing: 'lower' })),
