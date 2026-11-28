@@ -111,21 +111,22 @@ space, and case, punctuation and spelling must match. Every character of the mat
 the client labelled typed, and a pasted, dropped, dictated or unknown character fails it. A voice
 client of nixie's own marks the words it transcribed as `dictated`, and dictated text never counts
 as evidence, for the quote check, the token check and the checker. A phone keyboard's voice typing
-carries no mark that the client can read, so only the client's multi-word rule catches it. A write
-whose quote matches only dictated text becomes a proposal with the reason `quote_not_typed`, unless
-the quote also matches fully typed text in another message or an allow rule covers the write and
-skips the check.
+carries no mark that the client can read, so the client catches only voice input of more than one
+word, which it labels unknown ([paste spans](../channels/client.md#paste-spans)). A write whose
+quote matches only dictated text becomes a proposal with the reason `quote_not_typed`, unless the
+quote also matches fully typed text, in the same message or another, or an allow rule covers the
+write and skips the check.
 
 **Why:** a transcript can mishear a name, a number or an address, so the token check would match the
 misheard value, and a microphone also hears a TV or another person, whom a transcript cannot tell
 apart from the user. During a call, the proposal's card appears in the call screen, so a dictated
 fact costs one tap. Any one typed occurrence passes, so a pasted copy elsewhere in the message never
-hides it.
+hides a typed one.
 
 A match inside a blockquote, a code fence, or below a reply or forward header fails, because the
-user did not write those words as their own. Inline quotation marks are left to the checker. A quote
-that holds a Unicode format character fails with the reason `invisible_character`, so an invisible
-character never splits a word that the token check compares.
+user did not write those words as their own. Inline quotation marks are left to
+[the checker](#the-checker). A quote that holds a Unicode format character fails with the reason
+`invisible_character`, so an invisible character never splits a word that the token check compares.
 
 ### Forgotten evidence
 
