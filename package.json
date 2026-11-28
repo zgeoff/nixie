@@ -186,6 +186,7 @@
     "test:imp": "rig imp --config=bunfig.imp.toml",
     "test:userns": "rig userns",
     "check:docs": "chex prose length links readmes skill",
+    "bench": "rig bench",
     "eval": "rig eval"
   },
   "devDependencies": {

@@ -9,7 +9,8 @@
   ],
   "ignoreWorkspaces": ["research/**"],
   // the Bun plugin takes its test files from a `bun test` script, and rig runs the root's tests
-  "bun": { "entry": ["**/*.test.{ts,tsx}"] },
+  // and runs each benchmark by its path
+  "bun": { "entry": ["**/*.test.{ts,tsx}", "**/*.bench.ts"] },
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
