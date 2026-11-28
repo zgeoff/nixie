@@ -85,9 +85,9 @@ because step 1 reads it.
 
 A condition evaluates only after every fixed field of its rule matched, and once per call and
 condition text. The result is true, false or an error with a code, which is the library's code such
-as `no_such_key`, or one of nixie's: `input_too_large`, `condition_invalid`, `not_bool` and
-`evaluation_failed`. An error inside one side of `&&` or `||` that the other side settles is no
-error, as CEL defines.
+as `no_such_key`, or one of nixie's: `input_too_large`, `condition_invalid`, `condition_too_costly`,
+`not_bool` and `evaluation_failed`. An error inside one side of `&&` or `||` that the other side
+settles is no error, as CEL defines.
 
 | The rule | `true`          | `false`        | `error`                                                                        |
 | -------- | --------------- | -------------- | ------------------------------------------------------------------------------ |
