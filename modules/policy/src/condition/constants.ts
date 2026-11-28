@@ -15,11 +15,6 @@ export const maxInputDepth = 32;
 // that for each of its 1,000 elements. A cap on all the values of the input bounds the comparison
 // work of the condition. Timing found the worst condition under 2 seconds at this cap.
 export const maxInputValues = 8192;
-
-// lowerAscii copies its text, and `İ` lowercases to 2 units, so one call can double a text. A text
-// of `İ` and its copy are then the longest the limit on a result lets through. Lowercasing 2-byte
-// text costs about 4 ns a unit, so the total keeps the worst condition under a second.
-export const maxConditionTextUnits = maxInputStringUnits;
 export const maxConditionLoweredUnits = 2 ** 27;
 
 // Each operand of `==`, `!=` and `in` costs the values it holds, because comparing 2 lists, or

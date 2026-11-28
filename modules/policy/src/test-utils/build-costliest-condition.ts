@@ -1,6 +1,5 @@
 import {
   maxConditionNodes,
-  maxConditionTextUnits,
   maxInputListElements,
   maxInputStringUnits,
 } from '../condition/constants';
@@ -61,7 +60,7 @@ export function buildCostliestCondition(options: CostliestConditionOptions = {})
 
   // each `İ` lowercases to 2 units, so this many take the lowercased text to exactly the limit on a
   // result, and the rest of the text stays 2-byte and keeps its length
-  const expandingUnits = maxConditionTextUnits - baseUnits;
+  const expandingUnits = maxInputStringUnits - baseUnits;
   const task = `${'İ'.repeat(expandingUnits)}${'Ａ'.repeat(baseUnits + (options.extraUnits ?? 0) - expandingUnits)}`;
 
   // over plain text no term matches, so the search over the items ends false, and each `!` turns

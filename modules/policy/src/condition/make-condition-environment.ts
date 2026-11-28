@@ -10,7 +10,7 @@ import {
   maxConditionListElements,
   maxConditionLoweredUnits,
   maxConditionNodes,
-  maxConditionTextUnits,
+  maxInputStringUnits,
   timeParts,
   zonedFunctionNames,
 } from './constants';
@@ -66,7 +66,7 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
 
     const lowered = text.toLowerCase();
 
-    if (lowered.length > maxConditionTextUnits) {
+    if (lowered.length > maxInputStringUnits) {
       conditionWork.exceeded = true;
       throw new TooCostlyError();
     }
