@@ -72,29 +72,25 @@ async function setupTest() {
       );
     },
 
-    // The names of the features that a change to each path flags, resolved once from the real
-    // registry narrowed to the named features, so each feature's reached files and extra files
-    // count and the ignore globs apply.
-    readFlaggedFeatures: async (
+    // The paths that flag the feature, resolved from the real registry narrowed to that feature,
+    // so its reached files and extra files count and the ignore globs apply.
+    readFlaggedPaths: async (
+      featureName: string,
       paths: readonly string[],
-      featureNames: readonly string[],
-    ): Promise<Record<string, readonly string[]>> => {
+    ): Promise<readonly string[]> => {
       const narrowed: Wringer = {
         ...registry,
-        features: registry.features.filter((feature) => featureNames.includes(feature.name)),
+        features: registry.features.filter((feature) => feature.name === featureName),
       };
 
       const resolved = await resolveFeatures(createNodeRepoHost(), narrowed, rootDir);
 
       const scopes = collectFeatureScopes(resolved.wringer);
 
-      return Object.fromEntries(
-        paths.map((path) => [
-          path,
-          isGlobMatch(path, registry.ignore)
-            ? []
-            : scopes.filter((scope) => isGlobMatch(path, scope.globs)).map((scope) => scope.name),
-        ]),
+      return paths.filter(
+        (path) =>
+          !isGlobMatch(path, registry.ignore) &&
+          scopes.some((scope) => isGlobMatch(path, scope.globs)),
       );
     },
     collectFeatureNames: () => registry.features.map((feature) => feature.name),
@@ -177,24 +173,26 @@ test('it gives the proposals route to the policy-proposal feature alone', async 
   expect(claimants).toStrictEqual(['policy-proposal']);
 });
 
-test('it flags only the feature that reaches a file that no other feature reaches', async () => {
-  const ctx = await setupTest();
+test.each([
+  [
+    'policy-proposal',
+    ['apps/web/src/routes/proposals.tsx', 'apps/web/src/approval/build-batch-answers.ts'],
+  ],
+  ['chat-turn', ['apps/web/src/components/definition-list.tsx']],
+])(
+  'it flags %s for the files that only it reaches, among a route and 2 imported files',
+  async (featureName, expected) => {
+    const ctx = await setupTest();
 
-  const flagged = await ctx.readFlaggedFeatures(
-    [
+    const flagged = await ctx.readFlaggedPaths(featureName, [
       'apps/web/src/routes/proposals.tsx',
       'apps/web/src/approval/build-batch-answers.ts',
       'apps/web/src/components/definition-list.tsx',
-    ],
-    ['chat-turn', 'policy-proposal'],
-  );
+    ]);
 
-  expect(flagged).toStrictEqual({
-    'apps/web/src/routes/proposals.tsx': ['policy-proposal'],
-    'apps/web/src/approval/build-batch-answers.ts': ['policy-proposal'],
-    'apps/web/src/components/definition-list.tsx': ['chat-turn'],
-  });
-});
+    expect(flagged).toStrictEqual(expected);
+  },
+);
 
 test('it flags coding-session for a change to the fake coding gateway that it imports', async () => {
   const ctx = await setupTest();
