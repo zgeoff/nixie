@@ -187,6 +187,48 @@ test('it records the stop of a running task with the step it ends and its pendin
   });
 });
 
+test('it withdraws the proposals of a task it stops, in the stop transaction', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'ready');
+
+  const withdrawn: string[] = [];
+
+  await writeTaskControl(
+    {
+      ...ctx.context,
+      withdrawTaskProposals: (_tx, taskID) => {
+        withdrawn.push(taskID);
+
+        return Promise.resolve();
+      },
+    },
+    { taskID: task.taskID, control: 'stop' },
+  );
+
+  expect(withdrawn).toStrictEqual([task.taskID]);
+});
+
+test('it withdraws no proposals on a pause', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'ready');
+
+  const withdrawn: string[] = [];
+
+  await writeTaskControl(
+    {
+      ...ctx.context,
+      withdrawTaskProposals: (_tx, taskID) => {
+        withdrawn.push(taskID);
+
+        return Promise.resolve();
+      },
+    },
+    { taskID: task.taskID, control: 'pause' },
+  );
+
+  expect(withdrawn).toStrictEqual([]);
+});
+
 test('it frees the lease of the step a stop ends, so the step commits nothing', async () => {
   const ctx = await setupTest();
   const task = await createTestTaskInState(ctx.context, 'running');

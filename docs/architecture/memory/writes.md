@@ -105,7 +105,13 @@ end time passes the same gate as new text.
 
 The quote and each message compare in Unicode NFC with each stretch of whitespace collapsed to one
 space, and case, punctuation and spelling must match. Every character of the match lies in a span
-the client labelled typed, and a pasted, dropped or unknown character fails it. Any one typed
+the client labelled typed, and a pasted, dropped, dictated or unknown character fails it. A voice
+client marks the words it transcribed as `dictated`, and dictated text never counts as evidence, for
+the quote check, the token check and the checker. A write whose quote touches a dictated span
+becomes a proposal with the reason `quote_not_typed`. **Why:** a transcript can mishear a name, a
+number or an address, so the token check would match the misheard value, and a microphone also hears
+a TV or another person, whom a transcript cannot tell apart from the user. During a call, the
+proposal's card appears in the call screen, so a dictated fact costs one tap. Any one typed
 occurrence passes, so a pasted copy elsewhere in the message never hides it.
 
 A match inside a blockquote, a code fence, or below a reply or forward header fails, because the
@@ -474,9 +480,12 @@ answers again: as a revision of that item, or as a new item anyway.
 A proposal lapses after a configurable time, or at its end time when that comes first, so an
 approval never applies a fact that has already ended. A conversation turn or a task run makes at
 most a configurable number of proposals, the proposal cap, and the next one fails as a tool error,
-so an injected instruction cannot flood the user's review. A lapsed or rejected proposal for a new
-item deletes that item's key, because the proposal held its only reference, and so does an approval
-that applies it as a revision of another item.
+so an injected instruction cannot flood the user's review. Stopping a task withdraws each open
+memory proposal it made, in the transaction of the stop, and the proposals settle with the outcome
+`withdrawn`, which reaches each proposer as a lapse does. When another proposer merged into the
+proposal, the stop takes back only the task's stake and the proposal stays open. A lapsed or
+rejected proposal for a new item deletes that item's key, because the proposal held its only
+reference, and so does an approval that applies it as a revision of another item.
 
 ## Notices
 

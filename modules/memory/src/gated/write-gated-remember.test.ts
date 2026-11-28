@@ -176,6 +176,76 @@ test('it proposes a write whose quote lies in a pasted span, before the checker 
   expect(check).not.toHaveBeenCalled();
 });
 
+test('it proposes a write whose quote lies in a dictated span, before the checker runs', async () => {
+  const check = mock(() => Promise.resolve(buildMockCheckerAnswer()));
+
+  const memory = await startTestMemory({ gate: { check } });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'I take my coffee black',
+    spans: [{ start: 0, end: 22, source: 'dictated' }],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Takes coffee black',
+    quote: 'I take my coffee black',
+    caller: buildMockWriteCaller(),
+  });
+
+  expect(outcome).toMatchObject({ status: 'proposed', reason: 'quote_not_typed' });
+  expect(check).not.toHaveBeenCalled();
+});
+
+test('it proposes a write whose quote only partly lies in a dictated span', async () => {
+  const check = mock(() => Promise.resolve(buildMockCheckerAnswer()));
+
+  const memory = await startTestMemory({ gate: { check } });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'I take my coffee black',
+    spans: [
+      { start: 0, end: 11, source: 'typed' },
+      { start: 11, end: 22, source: 'dictated' },
+    ],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Takes coffee black',
+    quote: 'I take my coffee black',
+    caller: buildMockWriteCaller(),
+  });
+
+  expect(outcome).toMatchObject({ status: 'proposed', reason: 'quote_not_typed' });
+});
+
+test('it proposes a write whose destination appears only in dictated text', async () => {
+  const check = mock(() => Promise.resolve(buildMockCheckerAnswer()));
+
+  const memory = await startTestMemory({ gate: { check } });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'My email is sam@home.example',
+    spans: [{ start: 0, end: 28, source: 'dictated' }],
+  });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Remember that I like tea',
+    spans: [{ start: 0, end: 24, source: 'typed' }],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Likes tea, email sam@home.example',
+    quote: 'I like tea',
+    caller: buildMockWriteCaller(),
+  });
+
+  expect(outcome).toMatchObject({ status: 'proposed', reason: 'token_missing' });
+});
+
 test('it applies a write that quotes words typed on Gboard, a run-together word it split included', async () => {
   const memory = await startTestMemory({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },

@@ -37,14 +37,15 @@ change to it is a record. It holds:
 The registered operation fixes the proposal's kind, and neither model output nor a client request
 changes it. Every kind shares the operation hash, the identity check, the lapse, rejection and
 deferral. An action goes to the [action queue](../../../architecture/core/actions.md), a memory
-write applies an item version under the [memory write contract](../memory/writes.md), and an
-internal change to policy, a mandate or a job runs its registered host mutation. A memory write
-reaches review through the same rules as an action: its tool declares `memory_write`, your rules
-decide first, and the memory gate decides a write that no rule matches, as the
-[memory writes design](../memory/writes.md#the-gate-as-a-rule-lookup) covers. A memory proposal
-carries its operation, remember or retire, its quote, and the exact item and version it targets. Its
-review reason is not one of the [prompt causes](decision-point.md#prompt-causes), so memory review
-counts stay apart from policy prompts.
+write applies an item version under the
+[memory write contract](../../../architecture/memory/writes.md), and an internal change to policy, a
+mandate or a job runs its registered host mutation. A memory write reaches review through the same
+rules as an action: its tool declares `memory_write`, your rules decide first, and the memory gate
+decides a write that no rule matches, as the
+[memory writes on rules](../../../architecture/memory/writes.md#rules-on-memory-writes) covers. A
+memory proposal carries its operation, remember or retire, its quote, and the exact item and version
+it targets. Its review reason is not one of the [prompt causes](decision-point.md#prompt-causes), so
+memory review counts stay apart from policy prompts.
 
 The canonical operation serialises like the [snapshot form](rules.md#the-snapshot-hash): sorted
 keys, no whitespace, NFC strings. The hash covers the kind, the tool, every argument, the target
@@ -70,8 +71,9 @@ it.
 
 A proposal lapses after 72 hours by default, which the lapse timer in [tasks](../core/tasks.md)
 enforces. A memory proposal takes the longer lapse that the
-[memory write contract](../memory/writes.md) sets. The model can withdraw a proposal and post a new
-one, such as after you say "make it 8:30", because the conversation never waits on a proposal.
+[memory write contract](../../../architecture/memory/writes.md) sets. The model can withdraw a
+proposal and post a new one, such as after you say "make it 8:30", because the conversation never
+waits on a proposal.
 
 ### Risk class
 

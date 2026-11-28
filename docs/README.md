@@ -263,7 +263,6 @@ rests on.
 
 ### Memory
 
-- [Memory writes](design/platform/memory/writes.md) — the client's proposal cards and notices
 - [Memory in context](design/platform/memory/context.md) — past messages in retrieval, the recall
   tools, compaction summaries, and the SDK transcript as a cache
 - [Moments](design/platform/memory/moments.md) — kept spans of the event log, their records and
