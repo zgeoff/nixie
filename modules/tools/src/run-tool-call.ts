@@ -23,6 +23,7 @@ import type { PaidState } from './paid/try-prepare-paid-call';
 import { tryPreparePaidCall } from './paid/try-prepare-paid-call';
 import type { PaidGate } from './paid/types';
 import { buildConditionNotice } from './policy-call/build-condition-notice';
+import { buildHoldCause } from './policy-call/build-hold-cause';
 import { buildMemoryVerdict, isMemoryRuleAsk } from './policy-call/build-memory-verdict';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
 import { joinEffects, pickCallDeclaration } from './policy-call/pick-call-declaration';
@@ -357,7 +358,9 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
       return Promise.resolve(buildDeclinedMessage(declinedBy));
     }
 
-    return Promise.resolve(buildAskMessage(shortID));
+    const effects = pickCallDeclaration(registered, rest.prepared?.effects)?.effects ?? [];
+
+    return Promise.resolve(buildAskMessage(shortID, buildHoldCause(policy, effects)));
   }
 
   if (policy.decision.outcome === 'deny' || registered === null) {
@@ -385,14 +388,13 @@ function runDecidedCall(decided: DecidedCall): Promise<Settled> {
   });
 }
 
-function buildAskMessage(shortID: string | null): Settled {
+function buildAskMessage(shortID: string | null, cause: string | null = null): Settled {
   invariant(shortID !== null && shortID !== '', 'an ask wrote an action proposal');
 
-  return buildMessage(
-    'queued',
-    `Waiting for approval as \`${shortID}\`. You can keep working; you will hear the answer in your inbox.`,
-    { isError: false },
-  );
+  const waiting = `Waiting for approval as \`${shortID}\`. You can keep working; you will hear the answer in your inbox.`;
+  const text = cause === null ? waiting : `${waiting} ${cause}`;
+
+  return buildMessage('queued', text, { isError: false });
 }
 
 interface AllowedCall {

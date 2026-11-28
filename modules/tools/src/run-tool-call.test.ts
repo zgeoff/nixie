@@ -1432,7 +1432,7 @@ test('it writes one action proposal beside the call of an ask, and tells the mod
     content: [
       {
         type: 'text',
-        text: `Waiting for approval as \`${shortID}\`. You can keep working; you will hear the answer in your inbox.`,
+        text: `Waiting for approval as \`${shortID}\`. You can keep working; you will hear the answer in your inbox. Held by the rule \`ask-permanent-deletes\`, which asks for calls with the effects delete; an ask rule outranks any allow rule that also matches.`,
       },
     ],
     isError: false,
@@ -3343,7 +3343,7 @@ test('it writes no second proposal for a call whose question the owner has not a
     content: [
       {
         type: 'text',
-        text: 'Waiting for approval as `k3v8n2p6wd`. You can keep working; you will hear the answer in your inbox.',
+        text: 'Waiting for approval as `k3v8n2p6wd`. You can keep working; you will hear the answer in your inbox. Held by the rule `ask-exports`, which asks for calls with the effects export; an ask rule outranks any allow rule that also matches.',
       },
     ],
     isError: false,
@@ -5327,4 +5327,144 @@ test('it cuts the provider message of a failed direct call to the configured len
     content: [{ type: 'text', text: expect.stringContaining('abcd… [cut]') }],
     isError: true,
   });
+});
+
+test('it names the ask rule that outranked a matching allow rule in a held call', async () => {
+  const ctx = await setupTest({
+    rules: [
+      {
+        id: 'allow-boxxy',
+        revision: 1,
+        rule: { id: 'allow-boxxy', outcome: 'allow', tools: ['boxxy.*'] },
+      },
+    ],
+    tools: [
+      buildMockToolDefinition({
+        name: 'boxxy.close',
+        execution: 'queued',
+        declaration: { effects: ['delete'] },
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'boxxy.close', input: { query: 'old' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['boxxy.close'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: expect.stringMatching(
+        /Held by the rule `ask-permanent-deletes`, which asks for calls with the effects delete; an ask rule outranks any allow rule that also matches\.$/u,
+      ),
+    },
+  ]);
+});
+
+test('it says no allow rule matched when no rule covers a held call', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'notes_plan',
+        execution: 'direct',
+        declaration: { effects: ['schedule'] },
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_plan', input: { query: 'hello' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_plan'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: expect.stringMatching(
+        / Held because no allow rule matched\. The call's effects are schedule\.$/u,
+      ),
+    },
+  ]);
+});
+
+test('it names the effect that always asks in a held call', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'notes_buy',
+        execution: 'queued',
+        declaration: { effects: ['spend'] },
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_buy', input: { query: 'hello' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_buy'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: expect.stringMatching(
+        / Held because the effect spend always asks, and no allow rule lifts it\.$/u,
+      ),
+    },
+  ]);
+});
+
+test('it fences a destination that no place or rule covers inside the held call result', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'notes_plan',
+        execution: 'direct',
+        declaration: { effects: ['schedule'], destinations: ['to'] },
+        input: { properties: { to: { type: 'array', items: { type: 'string' } } } },
+      }),
+    ],
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_plan', input: { query: 'hello', to: ['sam@example.org'] }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_plan'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result.content).toStrictEqual([
+    {
+      type: 'text',
+      text: expect.stringMatching(
+        /Held because no place, task or allow rule covers the destination <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\.$/u,
+      ),
+    },
+  ]);
 });
