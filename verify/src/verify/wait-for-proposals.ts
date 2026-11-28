@@ -21,7 +21,8 @@ const monotonicClock: WaitClock = {
 };
 
 // Lists the held calls until they match, and fails with `check-failed` when they do not in time.
-// It returns only the calls of the named tool. With no `waitMs` it reads once. With one, it never reads again at or after the deadline.
+// It returns only the calls of the named tool. With no `waitMs` it reads once. With one, it never
+// reads again at or after the deadline.
 export async function waitForProposals<Listed extends { readonly proposals: ListedProposals }>(
   listProposals: () => Promise<Listed>,
   wait: ProposalWait,
