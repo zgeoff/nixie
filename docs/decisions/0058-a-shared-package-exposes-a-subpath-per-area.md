@@ -38,8 +38,8 @@ as `libs/retry`, never splits. The
 
 ## Consequences
 
-- Each package that others import is split in its own pull request, with a codemod that rewrites its
-  importers.
+- Each package that offers several areas is split in its own pull request, with a codemod that
+  rewrites its importers.
 - A feature that needs one area of a package reaches that area's files, and the files the area
   imports, and no more.
 - A change that adds an export picks the area it belongs to, and adds an entry file only for a new
