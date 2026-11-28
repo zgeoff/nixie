@@ -98,6 +98,17 @@ A rollback past the release that ships the lifecycle needs a restore from a back
 upgrade: the upgrade drops the memory table's `status` and `lapse_at` columns and renames the
 suggested-rule tables.
 
+## The seen mark
+
+A card that stays on the user's screen for 2 seconds in a visible tab tells nixie so, with
+`approvals.markSeen`. A card that scrolls past in less time reports nothing. Any signed-in device
+can report, and only the first report counts: the call writes a `proposals.seen` record, which the
+proposals projection folds into the row's `first_seen_at`, and writes nothing for a row that has a
+time already or has closed. Nothing changes on the card for the user.
+
+`proposals.pending` gives the model each open row's `seen` field, `seen <time>` with the time of the
+first report, or `not seen yet`.
+
 ## Listing and reading
 
 `approvals.listItems` returns each open row that has a body, with the choices the host offers, in

@@ -131,11 +131,11 @@ checker counts as unreachable.
 ## Asks
 
 An ask writes the `tool_called` record and a `policy.action_proposed` record in one transaction, and
-the model reads "Waiting for approval as `<shortID>`". The model keeps working. A memory write that
-an ask rule catches is the one ask that writes no action proposal: it becomes a memory proposal, as
-[Approvals](approvals.md#memory_write) says. The decision point gives an ask the cause
-`outside_steering`, `always_ask`, `ask_rule`, `no_rule` or `condition_error`. The last is a call
-that asks because a deny rule's condition errored, as
+the model reads "Waiting for approval as `<shortID>`" followed by one line that says why the call
+waits. The model keeps working. A memory write that an ask rule catches is the one ask that writes
+no action proposal: it becomes a memory proposal, as [Approvals](approvals.md#memory_write) says.
+The decision point gives an ask the cause `outside_steering`, `always_ask`, `ask_rule`, `no_rule` or
+`condition_error`. The last is a call that asks because a deny rule's condition errored, as
 [rule conditions](rule-conditions.md#evaluating-a-condition) describes. The record codecs also
 accept `direct_request` and `repeat` as a cause, but the decision point never writes either as a
 cause.
@@ -146,6 +146,22 @@ call once, and the call runs as [actions](../core/actions.md#approved-actions) d
 lapses after a fixed time without an answer. For the row and the answer path, read
 [Approvals](approvals.md). `contacts.mark_known` is a tool that declares `policy_widen`, so it
 always asks, and approving it marks the contact.
+
+The cause line names the rule that decided the ask, and the call's effects or destination:
+
+| Cause              | The line says                                                                 |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `ask_rule`         | the ask rule's ID and the call's effects, and that an ask rule outranks allow |
+| `condition_error`  | the ID of the rule whose condition failed, and the call's effects             |
+| `always_ask`       | the effect that always asks, and that no allow rule lifts it                  |
+| `outside_steering` | the destination that no place, task or allow rule covers                      |
+| `no_rule`          | that no allow rule matched, and the call's effects                            |
+
+An ask rule that outranks a matching allow rule is named, because the strictest outcome wins: the
+model sees the ask rule's ID and never the allow rule's. A rule's ID is the user's own text and
+reaches the model as it is. A destination can come from a server or a page, so it sits inside the
+untrusted fence. A call that waits behind a repeat of its own ask, a decline or the action queue
+gets no cause line.
 
 A call that asks again while its proposal is open, or while its approval is unused, writes no second
 proposal. The model reads "Waiting for approval as `<shortID>`" with the open proposal's short ID,
