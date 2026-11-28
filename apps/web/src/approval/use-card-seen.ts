@@ -5,7 +5,7 @@ import { startPlatformTimer } from '../utils/start-platform-timer';
 import { useNixieClient } from '../utils/use-nixie-client';
 
 // A card counts as seen once it stays this long on screen, so a quick scroll past counts for nothing.
-export const seenAfterMs = 2000;
+const seenAfterMs = 2000;
 
 // A card counts as on screen once this share of it shows. An entry can say it intersects while
 // none of the card shows, when the card only touches the edge of the viewport.
