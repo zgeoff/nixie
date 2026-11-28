@@ -335,15 +335,9 @@ nixie proposals reject k3x9m2p7qa --reason "Not this week"
 
 ### Memory writes
 
-- Memory writes declare `note`, and the approval record design moves them to `memory_write`. While
-  they declare `note`, a deny or an ask rule on `memory_write` applies to `note` too, as
-  [memory writes on rules](../../architecture/memory/writes.md#rules-on-memory-writes) sets, and
-  comes before the starter rule `allow-notes`. Otherwise `allow-notes` allows them at stage 7, and
-  each memory tool's own gate decides whether the write applies or becomes a memory proposal, as it
-  does in the code today.
-- While memory writes declare `note`, a `note` call that no rule allows reaches stages 8 and 9 like
-  any other call. The decision point design's rule that such a call never reaches them applies to
-  `memory_write`.
+- Memory writes declare `memory_write`, so a deny or an ask rule on `memory_write` comes before the
+  starter rule `allow-notes`, and each memory tool's own gate decides a write that no rule covers,
+  as [memory writes on rules](../../architecture/memory/writes.md#rules-on-memory-writes) sets.
 - A moment note written from chat keeps the quote check of
   [0008](../../decisions/0008-memory-write-review.md) in the memory module, which refuses a note
   whose text is not word for word in your typed message. The decision point never stands in for it.

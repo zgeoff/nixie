@@ -482,10 +482,13 @@ approval never applies a fact that has already ended. A conversation turn or a t
 most a configurable number of proposals, the proposal cap, and the next one fails as a tool error,
 so an injected instruction cannot flood the user's review. Stopping a task withdraws each open
 memory proposal it made, in the transaction of the stop, and the proposals settle with the outcome
-`withdrawn`, which reaches each proposer as a lapse does. When another proposer merged into the
-proposal, the stop takes back only the task's stake and the proposal stays open. A lapsed or
-rejected proposal for a new item deletes that item's key, because the proposal held its only
-reference, and so does an approval that applies it as a revision of another item.
+`withdrawn`, which reaches the task's inbox as a lapse does. When another proposer merged into the
+proposal, the stop takes back only the task's stake and the proposal stays open. A write that
+proposes or merges after the stop fails, because its step no longer holds its lease. A task that
+restarts and proposes the same change gets a proposal of its own, since a write never merges into a
+proposal its thread took its stake back from. A lapsed or rejected proposal for a new item deletes
+that item's key, because the proposal held its only reference, and so does an approval that applies
+it as a revision of another item.
 
 ## Notices
 

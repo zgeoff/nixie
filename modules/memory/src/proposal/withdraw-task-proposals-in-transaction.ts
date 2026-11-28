@@ -42,6 +42,7 @@ export async function withdrawTaskProposalsInTransaction(
       row,
       caller: taskID,
       mergedThreads: stakes.map((stake) => stake.thread),
+      byProposer: false,
     });
   }
 }

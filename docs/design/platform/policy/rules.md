@@ -216,9 +216,6 @@ permissive inside those bounds. An effect the set does not mention, such as `dev
 rule matched" until you add a rule. `allow-notes` allows every `note` call, and no starter rule
 allows `memory_write`, so every memory write runs the full memory gate, as the
 [memory writes on rules](../../../architecture/memory/writes.md#rules-on-memory-writes) covers.
-Until memory writes declare `memory_write`, they declare `note`, and the memory tools' own gate
-decides them after `allow-notes`, as the
-[decision point cutover](../../queue/decision-point-cutover.md) says.
 
 ### Jobs
 

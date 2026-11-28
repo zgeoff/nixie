@@ -36,6 +36,7 @@ async function setupTest() {
           row,
           caller,
           mergedThreads: ['task-b'],
+          byProposer: true,
         }),
       );
     },

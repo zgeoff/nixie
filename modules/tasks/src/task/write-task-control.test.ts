@@ -187,7 +187,30 @@ test('it records the stop of a running task with the step it ends and its pendin
   });
 });
 
-test('it withdraws the proposals of a task it stops, in the stop transaction', async () => {
+test('it leaves the task unstopped when the withdrawal of its proposals fails', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'ready');
+
+  const [settled] = await Promise.allSettled([
+    writeTaskControl(
+      {
+        ...ctx.context,
+        withdrawTaskProposals: () => Promise.reject(new Error('the withdrawal failed')),
+      },
+      { taskID: task.taskID, control: 'stop' },
+    ),
+  ]);
+
+  const row = await ctx.db
+    .selectFrom('tasks')
+    .select('state')
+    .where('task_id', '=', task.taskID)
+    .executeTakeFirstOrThrow();
+
+  expect([settled.status, row.state]).toStrictEqual(['rejected', 'ready']);
+});
+
+test('it withdraws the proposals of the task it stops', async () => {
   const ctx = await setupTest();
   const task = await createTestTaskInState(ctx.context, 'ready');
 

@@ -11,6 +11,7 @@ export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: st
     taskID: run.thread,
     runID: run.runID,
     model: run.model.model,
+    ...(run.stepRunID === undefined ? {} : { stepRunID: run.stepRunID }),
   };
 
   return run.thread === conversationTaskID
