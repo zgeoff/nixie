@@ -1,6 +1,7 @@
 # Platform design
 
-The platform design is the locked baseline of nixie's first build, one folder per area.
+The platform design is the locked baseline of nixie's first build, one folder per area. Open the
+folder for the area you are changing or checking.
 
 - [Core](core/README.md) — the event log, tasks, the action queue and model profiles
 - [Policy](policy/README.md) — the decision point, rules, proposals and approvals, and budgets
@@ -22,3 +23,5 @@ boundary where a deployment picks its own technology:
 - [Credential store](connectors/credentials.md): OAuth clients, refresh and the credentials a tool
   gets without the model seeing them
 - [Definitions source](connectors/definitions-source.md): where nixie reads your definitions from
+- [Sandbox adapter](../../architecture/connectors/sandboxes.md): a sandbox for each model loop and
+  code run

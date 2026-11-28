@@ -6,7 +6,8 @@
 nixie's [decision point](../../architecture/policy/decision-point.md) decides every tool call. In
 the code today, stages 1 and 2 deny an unknown tool and a tool outside the caller's list, and then
 one rule written in code, `slice1.read-only`, allows reads, fetches and notes and denies every other
-call. The cutover replaces that rule with stages 3 to 9 of the
+call, beside `slice1.queue-check`, which allows `actions.log` alone. The cutover replaces that rule
+with stages 3 to 9 of the
 [decision point design](../platform/policy/decision-point.md#the-pipeline):
 
 | Stage | Decides                                                            |
@@ -442,8 +443,8 @@ nixie proposals reject k3x9m2p7qa --reason "Not this week"
 2. On a release that still has `slice1.read-only`, restart nixie, so its start seeds the
    definitions. Expect: `nixie proposals list` shows one rule change proposal that holds every
    starter allow.
-3. Approve it with `nixie proposals approve <id>`. Expect: `nixie rules list` shows the 9 starter
-   rules in force.
+3. Approve it with `nixie proposals approve <id>`. Expect: `nixie rules list` lists every starter
+   rule in force.
 4. Deploy the cutover release. Expect: the server start logs no warning about rules.
 
 ### A rollback to the release before

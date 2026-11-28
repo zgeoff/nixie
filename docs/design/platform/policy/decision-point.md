@@ -69,9 +69,9 @@ ask has nowhere to wait until the cutover adds the action proposal.
 
 A [test build](../../../architecture/code-layout.md#test-builds) registers one more rule,
 `test.allow-send`, which allows `test.send` from the crash tests' test connector. A release build
-holds only the fixed rule. The [decision point cutover](../../queue/decision-point-cutover.md), in
-slice 5, replaces the fixed rule with the full pipeline and your seeded rules, and says what happens
-to the rules beside it.
+holds the fixed rule and `slice1.queue-check`, a rule in code that allows `actions.log` alone. The
+[decision point cutover](../../queue/decision-point-cutover.md), in slice 5, replaces the fixed rule
+with the full pipeline and your seeded rules, and says what happens to the rules beside it.
 
 ## Effects
 

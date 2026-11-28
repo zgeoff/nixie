@@ -28,7 +28,8 @@ on an Android phone insert pasted text that the client labels as typed?
   named counts as `unknown` there.
 
 Label by `inputType`, fail closed to `unknown`, and treat a multi-word `insertText` or
-`insertCompositionText` as `unknown`. A dictated single word lands `typed` under that rule.
+`insertCompositionText` as `unknown`. A dictated single word still lands `typed` under that rule,
+because a keyboard marks no dictation.
 
 ## Run it
 

@@ -193,7 +193,7 @@ the mandate ended.
 
 The starter rule set ships as a template in the definitions scaffold that you copy, never as rules
 built into the public repo, because the principle "Behaviour is data" keeps policy out of the system
-tier. It has 13 rules:
+tier. It holds these rules:
 
 | Rule                          | Outcome | Matches                                                 |
 | ----------------------------- | ------- | ------------------------------------------------------- |

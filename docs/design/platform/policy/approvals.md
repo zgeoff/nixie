@@ -5,11 +5,12 @@
 
 nixie has one approval system for every kind of proposal: one record, one answer path, and one place
 for rules. When the [decision point](decision-point.md) asks, or the memory gate sends a write to
-review, the tool creates a proposal and the turn ends. You answer a proposal with a checked action
-in the client, never with a chat message or a spoken "yes". An approval holds the hash of one exact
-action and is used once. Proposals that wait for you gather on the approval digest. Policy owns the
-data and the rules here; [channels](../channels/approvals.md) covers how the client shows cards, the
-approval digest and push.
+review, the tool creates a proposal and returns without running the action or applying the write.
+You answer a proposal with a checked action in the client, never with a chat message or a spoken
+"yes". An approval holds the hash of one exact action and is used once. Proposals that wait for you
+gather on the approval digest. Policy owns the data and the rules here;
+[channels](../channels/approvals.md) covers how the client shows cards, the approval digest and
+push.
 
 ## The proposal
 
@@ -43,9 +44,10 @@ mandate or a job runs its registered host mutation. A memory write reaches revie
 rules as an action: its tool declares `memory_write`, your rules decide first, and the memory gate
 decides a write that no rule matches, as the
 [memory writes on rules](../../../architecture/memory/writes.md#rules-on-memory-writes) covers. A
-memory proposal carries its operation, remember or retire, its quote, and the exact item and version
-it targets. Its review reason is not one of the [prompt causes](decision-point.md#prompt-causes), so
-memory review counts stay apart from policy prompts.
+memory proposal carries its operation (a remember or edit, a retirement or a pin), its quote, and
+the exact item and version it targets. Its review reason is not one of the
+[prompt causes](decision-point.md#prompt-causes), so memory review counts stay apart from policy
+prompts.
 
 The canonical operation serialises like the [snapshot form](rules.md#the-snapshot-hash): sorted
 keys, no whitespace, NFC strings. The hash covers the kind, the tool, every argument, the target
