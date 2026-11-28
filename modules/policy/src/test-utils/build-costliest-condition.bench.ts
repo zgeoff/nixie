@@ -1,7 +1,7 @@
 import { defineBench } from '@zgeoff/rig/bench';
 import invariant from 'tiny-invariant';
-import { buildCostliestCondition } from '../test-utils/build-costliest-condition';
-import { evaluateCondition } from './evaluate-condition';
+import { evaluateCondition } from '../condition/evaluate-condition';
+import { buildCostliestCondition } from './build-costliest-condition';
 
 export default defineBench({
   name: 'evaluate the costliest condition over the largest input the limits allow',

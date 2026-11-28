@@ -17,7 +17,6 @@ export const ignoredPaths = [
   '**/LICENSE',
   '**/*.test.ts',
   '**/*.test.tsx',
-  '**/*.bench.ts',
   'research/**',
   'evals/**',
   'integration/**',
