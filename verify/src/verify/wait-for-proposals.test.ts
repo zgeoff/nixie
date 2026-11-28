@@ -108,5 +108,35 @@ test('#waitForProposals keeps waiting while only another tool holds a call', asy
   );
 
   expect(ctx.state.reads).toBe(2);
-  expect(listed.proposals).toHaveLength(2);
+  expect(listed.proposals).toStrictEqual([{ proposalID: 'p2', tool: 'memory.export' }]);
+});
+
+test('#waitForProposals returns only the named tool when another tool shares its prefix', async () => {
+  const ctx = setupTest();
+
+  const listed = await waitForProposals(
+    () =>
+      Promise.resolve({
+        proposals: [
+          { proposalID: 'p1', tool: 'memory.export' },
+          { proposalID: 'p2', tool: 'memory.export_all' },
+        ],
+      }),
+    { tool: 'memory.export', waiting: 'pending' },
+    ctx.clock,
+  );
+
+  expect(listed.proposals).toStrictEqual([{ proposalID: 'p1', tool: 'memory.export' }]);
+});
+
+test('#waitForProposals returns no call of the named tool when it waits for none', async () => {
+  const ctx = setupTest();
+
+  const listed = await waitForProposals(
+    () => Promise.resolve({ proposals: [{ proposalID: 'p2', tool: 'memory.export_all' }] }),
+    { tool: 'memory.export', waiting: 'none' },
+    ctx.clock,
+  );
+
+  expect(listed.proposals).toStrictEqual([]);
 });
