@@ -108,7 +108,7 @@ function pickUnreadableImage(
     }
 
     if (item.entry.kind === 'forgotten') {
-      return refuseImage('IMAGE_FORGOTTEN', `The image ${item.id} was forgotten.`);
+      return refuseImage('IMAGE_FORGOTTEN', `The image ${item.entry.row.image_id} was forgotten.`);
     }
   }
 

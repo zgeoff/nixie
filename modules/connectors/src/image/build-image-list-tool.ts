@@ -69,7 +69,7 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
       if (parent?.kind === 'forgotten') {
         return {
           status: 'ok',
-          ...refuseImage('IMAGE_FORGOTTEN', `The image ${input.from ?? ''} was forgotten.`),
+          ...refuseImage('IMAGE_FORGOTTEN', `The image ${parent.row.image_id} was forgotten.`),
         };
       }
 
