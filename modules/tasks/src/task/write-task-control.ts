@@ -8,7 +8,13 @@ import { writeTaskControlInTransaction } from './write-task-control-in-transacti
 export async function writeTaskControl(
   context: Pick<
     TasksContext,
-    'log' | 'clock' | 'definitions' | 'runSettings' | 'runners' | 'queueRunnerActions'
+    | 'log'
+    | 'clock'
+    | 'definitions'
+    | 'runSettings'
+    | 'runners'
+    | 'queueRunnerActions'
+    | 'withdrawTaskProposals'
   >,
   request: TaskControlRequest,
 ): Promise<TaskControlOutcome> {

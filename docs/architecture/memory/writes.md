@@ -1,17 +1,20 @@
 # Memory writes
 
-A model write to memory applies at once in 2 cases: the user's own typed words back it, or an allow
-rule of the user's covers it ([rules on memory writes](#rules-on-memory-writes)). Every other write
-waits for the user's review as a memory proposal. With no covering rule, `memory.remember` and
+A model write that adds, changes or retires a fact applies at once in 2 cases: the user's own typed
+words back it, or an allow rule of the user's covers it
+([rules on memory writes](#rules-on-memory-writes)). Every other such write waits for the user's
+review as a memory proposal. Two writes are the exceptions: they only narrow what memory reads, and
+they apply at once with no gate. They are an unpin ([pins](#pins)) and the conversation's retirement
+of a self-note ([self-notes](#self-notes)). With no covering rule, `memory.remember` and
 `memory.edit` pass a content gate, and `memory.retire` passes an intent gate. Each gate runs code
 checks on a quote from a message the user typed, then asks a separate checker model whether the
 message asserts the memory. The first check that fails ends the gate, and the write becomes a
 proposal with that check as its review reason, so nothing the model writes reaches memory on the
 model's word alone. A pin of an item outside the pinned core waits for review unless an allow rule
-covers it, and an unpin applies at once ([pins](#pins)). A write from a task passes the same gates
-as a write from the conversation, because the conversation and the tasks it starts write memory
-through the same tools. nixie has no built-in memory task. The one exception is a write of a
-self-note by a task without the self-note grant ([self-notes](#self-notes)).
+covers it. A write from a task passes the same gates as a write from the conversation, because the
+conversation and the tasks it starts write memory through the same tools. The one exception is a
+write of a self-note by a task without the self-note grant ([self-notes](#self-notes)). nixie has no
+built-in memory task.
 
 A few writes fail outright instead. The tool returns an error to the model, and nothing is written:
 no item, no version and no proposal. These are:
@@ -105,13 +108,25 @@ end time passes the same gate as new text.
 
 The quote and each message compare in Unicode NFC with each stretch of whitespace collapsed to one
 space, and case, punctuation and spelling must match. Every character of the match lies in a span
-the client labelled typed, and a pasted, dropped or unknown character fails it. Any one typed
-occurrence passes, so a pasted copy elsewhere in the message never hides it.
+the client labelled typed, and a pasted, dropped, dictated or unknown character fails it. A voice
+client of nixie's own marks the words it transcribed as `dictated`, and dictated text never counts
+as evidence, for the quote check, the token check and the checker. A phone keyboard's voice typing
+carries no mark that the client can read, so the client catches only voice input of more than one
+word, which it labels unknown ([paste spans](../channels/client.md#paste-spans)). A write whose
+quote matches only dictated text becomes a proposal with the reason `quote_not_typed`, unless the
+quote also matches fully typed text, in the same message or another, or an allow rule covers the
+write and skips the check.
+
+**Why:** a transcript can mishear a name, a number or an address, so the token check would match the
+misheard value, and a microphone also hears a TV or another person, whom a transcript cannot tell
+apart from the user. During a call, the proposal's card appears in the call screen, so a dictated
+fact costs one tap. Any one typed occurrence passes, so a pasted copy elsewhere in the message never
+hides a typed one.
 
 A match inside a blockquote, a code fence, or below a reply or forward header fails, because the
-user did not write those words as their own. Inline quotation marks are left to the checker. A quote
-that holds a Unicode format character fails with the reason `invisible_character`, so an invisible
-character never splits a word that the token check compares.
+user did not write those words as their own. Inline quotation marks are left to
+[the checker](#the-checker). A quote that holds a Unicode format character fails with the reason
+`invisible_character`, so an invisible character never splits a word that the token check compares.
 
 ### Forgotten evidence
 
@@ -382,11 +397,11 @@ An allow rule covers a write when it matches and holds the checks that the write
 When several allow rules match, one covering rule is enough, and the version's checks record that
 rule. A covered write applies from the conversation or from a task, takes outside content as its
 source, and adds a [notice](#notices) entry. The covered kinds are a new fact, a text edit, a label
-edit, a subject change, a self-note write, a pin, an unpin and a retirement. The one check that
-stays under every rule is the hidden-character check: a covered text or label write that holds a
-hidden character becomes a proposal with the reason `invisible_character`. A covered write skips the
-quote check, the checker and the token check, because the rule is the user's consent. A pin, an
-unpin and a retirement add no text, so they run no check.
+edit, a subject change, a self-note write, a pin and a retirement. The one check that stays under
+every rule is the hidden-character check: a covered text or label write that holds a hidden
+character becomes a proposal with the reason `invisible_character`. A covered write skips the quote
+check, the checker and the token check, because the rule is the user's consent. A pin and a
+retirement add no text, so they run no check.
 
 The decision point gives a write the source `owner` only when it finds the quote in text the user
 typed, and adds the source `task` to a write from a task run. An allow rule whose `sources` lists
@@ -474,9 +489,15 @@ answers again: as a revision of that item, or as a new item anyway.
 A proposal lapses after a configurable time, or at its end time when that comes first, so an
 approval never applies a fact that has already ended. A conversation turn or a task run makes at
 most a configurable number of proposals, the proposal cap, and the next one fails as a tool error,
-so an injected instruction cannot flood the user's review. A lapsed or rejected proposal for a new
-item deletes that item's key, because the proposal held its only reference, and so does an approval
-that applies it as a revision of another item.
+so an injected instruction cannot flood the user's review. Stopping a task withdraws each open
+memory proposal it made, in the transaction of the stop, and the proposals settle with the outcome
+`withdrawn`, which reaches the task's inbox as a lapse does. When another proposer merged into the
+proposal, the stop takes back only the task's stake and the proposal stays open. A write that
+proposes or merges after the stop fails, because its step no longer holds its lease. A task that
+restarts and proposes the same change gets a proposal of its own, since a write never merges into a
+proposal its thread took its stake back from. A lapsed or rejected proposal for a new item deletes
+that item's key, because the proposal held its only reference, and so does an approval that applies
+it as a revision of another item.
 
 ## Notices
 

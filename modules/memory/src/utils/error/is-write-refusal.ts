@@ -8,6 +8,7 @@ import { ProposalCapError } from './proposal-cap-error';
 import { QuotedRecordForgettingError } from './quoted-record-forgetting-error';
 import { SelfNoteError } from './self-note-error';
 import { StaleVersionError } from './stale-version-error';
+import { StepEndedError } from './step-ended-error';
 import { TextLimitError } from './text-limit-error';
 import { TopicMoveError } from './topic-move-error';
 import { UntilPassedError } from './until-passed-error';
@@ -16,6 +17,7 @@ import { UntilPassedError } from './until-passed-error';
 export function isWriteRefusal(error: unknown): error is Error {
   return (
     error instanceof StaleVersionError ||
+    error instanceof StepEndedError ||
     error instanceof MemoryItemNotFoundError ||
     error instanceof MemoryStateError ||
     error instanceof NotPinnedError ||

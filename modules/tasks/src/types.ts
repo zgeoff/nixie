@@ -31,6 +31,10 @@ export interface TasksContext {
   // what a claim and the end of a task run read: the report defaults, the meters and the hop limit
   readonly runSettings: RunSettings;
 
+  // Withdraws the open proposals that a task made, in the transaction that stops it. The server
+  // builds it, because tasks depends on no proposals family; absent, a stop withdraws none.
+  readonly withdrawTaskProposals?: (tx: Transaction<unknown>, taskID: string) => Promise<void>;
+
   // the runner of each task: the definitions, built once before any part starts
   readonly runners: TaskRunnerRegistry;
 

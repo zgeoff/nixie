@@ -54,6 +54,7 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
           row,
           caller,
           mergedThreads: merged.map((stake) => stake.thread),
+          byProposer: true,
         });
 
         if (withdrawn.status === 'not_proposer') {

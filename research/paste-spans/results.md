@@ -49,9 +49,10 @@ Android, 2 Gboard paths insert pasted text as `insertText`, and the client label
 clipboard chip and Gboard's own undo. The mapping of that run could not tell them from typing, and
 the client now applies the rule in [the client fix](#the-client-fix). Gboard's voice typing inserts
 each spoken sentence as one composition, and the voice typing run labelled the dictated words
-`typed`, which [memory writes](../../docs/design/platform/memory/writes.md#dictated-text) forbids.
+`typed`, which [memory writes](../../docs/architecture/memory/writes.md#the-quote-check) forbids.
 The client applies the same rule to a composition, as [voice typing](#android-voice-typing) shows,
-and only a dictation of one word still lands `typed`.
+and a dictation of one word still lands `typed`, because the keyboard marks no dictation. After a
+change to the span logic, rerun the spike with the commands in [Setup](#setup).
 
 ### Desktop browsers
 
@@ -117,9 +118,11 @@ not the recognizer.
 ### The client fix
 
 A rule that a single `insertText` of more than one word counts as `unknown` catches both bad cases
-in the log, the chip with 3 words and the undo with 2. It demotes none of the typed cases, because a
-prediction, an autocorrection and a swiped word each insert one word, with at most a trailing space.
-The rule needs the event's `data` in the pending input, which `beforeinput` carries.
+in the log, the chip with 3 words and the undo with 2. It demotes none of the typed cases except
+one, because a prediction, an autocorrection and a swiped word each insert one word, with at most a
+trailing space. The exception is the split of a run-together word, which
+[the second Android run](#android-a-second-run) meets. The rule needs the event's `data` in the
+pending input, which `beforeinput` carries.
 
 The rule leaves one gap: a clipboard item of one word, or an undo that restores one word, still
 lands `typed`.
@@ -184,7 +187,7 @@ before each update.
 
 - **Label in the run:** the mapping of the run counted `insertCompositionText` as typed, and its
   multi-word rule covered only `insertText`, so all 3 sentences ended `typed`. Under
-  [memory writes](../../docs/design/platform/memory/writes.md#dictated-text), dictated text never
+  [memory writes](../../docs/architecture/memory/writes.md#the-quote-check), dictated text never
   counts as evidence, so that label was wrong. Run 3 shows the risk behind that rule: Gboard
   misheard the last word, which the log holds as the invented "cap" heard as "cab".
 - **The client rule:** the client applies the multi-word rule to `insertCompositionText` as well,

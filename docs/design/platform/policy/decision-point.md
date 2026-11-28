@@ -41,9 +41,10 @@ Within stages 3, 6 and 7 the strictest matching outcome wins, so rule order neve
 
 A call whose effects include `memory_write` never reaches stages 8 and 9. When no stage before them
 decides it, the memory gate decides it in their place, and the write applies at once or becomes a
-memory proposal (see the [memory writes design](../memory/writes.md#the-gate-as-a-rule-lookup)).
-**Why:** the gate's checks are the default for a memory write, so consent never lets a direct
-"remember that" skip them.
+memory proposal (see the
+[memory writes on rules](../../../architecture/memory/writes.md#rules-on-memory-writes)). **Why:**
+the gate's checks are the default for a memory write, so consent never lets a direct "remember that"
+skip them.
 
 The caller's tool list at stage 2 is the job's list for a job run, and the subset its caller passed
 for a worker, so delegation only narrows. A connector tool on the list comes with the connections it
@@ -68,9 +69,9 @@ ask has nowhere to wait until the cutover adds the action proposal.
 
 A [test build](../../../architecture/code-layout.md#test-builds) registers one more rule,
 `test.allow-send`, which allows `test.send` from the crash tests' test connector. A release build
-holds only the fixed rule. The [decision point cutover](../../queue/decision-point-cutover.md), in
-slice 5, replaces the fixed rule with the full pipeline and your seeded rules, and says what happens
-to the rules beside it.
+holds the fixed rule and `slice1.queue-check`, a rule in code that allows `actions.log` alone. The
+[decision point cutover](../../queue/decision-point-cutover.md), in slice 5, replaces the fixed rule
+with the full pipeline and your seeded rules, and says what happens to the rules beside it.
 
 ## Effects
 
@@ -256,7 +257,7 @@ set or the pipeline.
 
 - Read [Rules](rules.md) for evaluation order, the snapshot hash, and gaps and proposed rules.
 - Read [Budgets](budgets.md) for lifting rules and budget limits.
-- Read [Memory writes](../memory/writes.md) for the memory gate.
+- Read [Memory writes](../../../architecture/memory/writes.md) for the memory gate.
 - Read [Connectors](../connectors/connector.md) for the connection argument.
 - Read [Tasks](../core/tasks.md) for job runs and their definitions.
 - Read [Actions](../../../architecture/core/actions.md) for how an approval answers each outcome.

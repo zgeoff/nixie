@@ -13,6 +13,10 @@ export interface StakeWithdrawal {
 
   // the threads of the writes that merged into the proposal, besides the row's own thread
   readonly mergedThreads: readonly string[];
+
+  // true when the proposer's own call takes the stake back, so the note to the proposer leaves it
+  // out; a stop that takes it back for the proposer is no such call
+  readonly byProposer: boolean;
 }
 
 export type StakeWithdrawalResult = Withdrawal | { readonly status: 'not_proposer' };
@@ -57,5 +61,5 @@ export async function withdrawStakeInTransaction(
     return { status: 'withdrawn' };
   }
 
-  return withdrawInTransaction(deps, tx, row.id, { byProposer: true });
+  return withdrawInTransaction(deps, tx, row.id, { byProposer: request.byProposer });
 }

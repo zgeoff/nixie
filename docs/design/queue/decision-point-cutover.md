@@ -6,7 +6,8 @@
 nixie's [decision point](../../architecture/policy/decision-point.md) decides every tool call. In
 the code today, stages 1 and 2 deny an unknown tool and a tool outside the caller's list, and then
 one rule written in code, `slice1.read-only`, allows reads, fetches and notes and denies every other
-call. The cutover replaces that rule with stages 3 to 9 of the
+call, beside `slice1.queue-check`, which allows `actions.log` alone. The cutover replaces that rule
+with stages 3 to 9 of the
 [decision point design](../platform/policy/decision-point.md#the-pipeline):
 
 | Stage | Decides                                                            |
@@ -335,15 +336,9 @@ nixie proposals reject k3x9m2p7qa --reason "Not this week"
 
 ### Memory writes
 
-- Memory writes declare `note`, and the approval record design moves them to `memory_write`. While
-  they declare `note`, a deny or an ask rule on `memory_write` applies to `note` too, as
-  [memory writes on rules](../../architecture/memory/writes.md#rules-on-memory-writes) sets, and
-  comes before the starter rule `allow-notes`. Otherwise `allow-notes` allows them at stage 7, and
-  each memory tool's own gate decides whether the write applies or becomes a memory proposal, as it
-  does in the code today.
-- While memory writes declare `note`, a `note` call that no rule allows reaches stages 8 and 9 like
-  any other call. The decision point design's rule that such a call never reaches them applies to
-  `memory_write`.
+- Memory writes declare `memory_write`, so a deny or an ask rule on `memory_write` comes before the
+  starter rule `allow-notes`, and each memory tool's own gate decides a write that no rule covers,
+  as [memory writes on rules](../../architecture/memory/writes.md#rules-on-memory-writes) sets.
 - A moment note written from chat keeps the quote check of
   [0008](../../decisions/0008-memory-write-review.md) in the memory module, which refuses a note
   whose text is not word for word in your typed message. The decision point never stands in for it.
@@ -448,8 +443,8 @@ nixie proposals reject k3x9m2p7qa --reason "Not this week"
 2. On a release that still has `slice1.read-only`, restart nixie, so its start seeds the
    definitions. Expect: `nixie proposals list` shows one rule change proposal that holds every
    starter allow.
-3. Approve it with `nixie proposals approve <id>`. Expect: `nixie rules list` shows the 9 starter
-   rules in force.
+3. Approve it with `nixie proposals approve <id>`. Expect: `nixie rules list` lists every starter
+   rule in force.
 4. Deploy the cutover release. Expect: the server start logs no warning about rules.
 
 ### A rollback to the release before

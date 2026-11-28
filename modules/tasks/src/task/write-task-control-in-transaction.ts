@@ -45,7 +45,10 @@ export type TaskControlOutcome =
 // record that moves it commit together.
 export async function writeTaskControlInTransaction(
   tx: Transaction<unknown>,
-  context: Pick<TasksContext, 'log' | 'definitions' | 'runSettings' | 'runners' | 'budgets'>,
+  context: Pick<
+    TasksContext,
+    'log' | 'definitions' | 'runSettings' | 'runners' | 'budgets' | 'withdrawTaskProposals'
+  >,
   request: TaskControlRequest,
 ): Promise<TaskControlOutcome> {
   const db = tx.$extendTables<TasksTables>();
@@ -112,6 +115,8 @@ export async function writeTaskControlInTransaction(
   }
 
   if (plan.kind === 'task.stopped') {
+    await context.withdrawTaskProposals?.(tx, task.task_id);
+
     await writeRunEndInTransaction(tx, context, {
       taskID: task.task_id,
       trigger: { kind: 'stopped' },

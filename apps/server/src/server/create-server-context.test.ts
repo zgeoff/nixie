@@ -1,0 +1,171 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createPathSource, runSeed } from '@heynixie/definitions';
+import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
+import { readRecords } from '@heynixie/log';
+import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
+import { isInboxRecord, writeTaskControl } from '@heynixie/tasks';
+import {
+  buildTestRunSettings,
+  buildTestTaskRunners,
+  createTestTaskInState,
+  readTestTasks,
+} from '@heynixie/tasks/test-utils';
+import invariant from 'tiny-invariant';
+import { startTestLog } from '../test-utils/start-test-log';
+import { createServerContext } from './create-server-context';
+
+async function setupTest() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  const dataDir = await mkdtemp(join(tmpdir(), 'nixie-server-context-'));
+
+  stack.defer(() => rm(dataDir, { recursive: true, force: true }));
+
+  const started = await startTestLog(dataDir);
+
+  stack.defer(() => started.writer.stop());
+
+  const server = await createServerContext(started.writer, started.deploymentKey, {
+    runSettings: buildTestRunSettings(),
+    taskRunLimits: { turns: 25, dollars: 2 },
+    defaultZone: 'UTC',
+    features: [],
+    runners: buildTestTaskRunners(),
+  });
+
+  const context = server.apiContext;
+  const root = join(dataDir, 'definitions');
+
+  await mkdir(root);
+  await writeFile(join(root, 'nixie.yaml'), 'format: 2\n');
+  await writeFile(join(root, 'persona.md'), '# Persona\n');
+
+  const seeded = await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: context.log,
+    source: createPathSource({ directory: root }),
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  });
+
+  invariant(seeded.status === 'seeded', 'the definitions seed');
+
+  server.inForce.set(seeded.inForce);
+
+  const store = await startMemoryStore({
+    log: context.log,
+    definitions: context.definitions,
+    gate: {
+      check: () =>
+        Promise.resolve({
+          verdict: 'unsure',
+          reason: 'no checker is wired',
+          model: 'no-checker',
+          failure: 'error',
+        }),
+      clock: context.clock,
+      defaultZone: 'UTC',
+      limits: defaultGateLimits,
+      ownerName: null,
+      ownerPronouns: defaultOwnerPronouns,
+      getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
+    },
+  });
+
+  stack.defer(() => store.stop());
+
+  return {
+    context,
+    seed: {
+      taskWithProposal: async () => {
+        const task = await createTestTaskInState(context, 'running');
+
+        await store.writes.remember({
+          text: 'Keeps a rowing boat at the lake',
+          caller: buildMockWriteCaller({
+            origin: 'task',
+            thread: task.taskID,
+            taskID: task.taskID,
+          }),
+        });
+
+        return task.taskID;
+      },
+    },
+    stopTask: (taskID: string) => writeTaskControl(context, { taskID, control: 'stop' }),
+    stopTaskAndRollBack: (taskID: string) => {
+      const withdraw = context.withdrawTaskProposals;
+
+      invariant(withdraw, 'the server context wires the withdrawal of a stopped task');
+
+      return writeTaskControl(
+        {
+          ...context,
+          withdrawTaskProposals: async (tx, id) => {
+            await withdraw(tx, id);
+
+            throw new Error('the stop fails after its withdrawal');
+          },
+        },
+        { taskID, control: 'stop' },
+      );
+    },
+    listPending: () => store.proposals.listPending(),
+    readTaskStates: async () => {
+      const tasks = await readTestTasks(context.log.writer);
+
+      return tasks.map((task) => task.state);
+    },
+    readInboxSettlements: async () => {
+      const settled = await readRecords(context.log, {
+        afterSequence: 0,
+        kinds: ['proposals.settled'],
+      });
+
+      return settled.map((entry) => ({
+        thread: entry.record.thread,
+        outcome: entry.record.payload['outcome'],
+        isInbox: isInboxRecord(entry.record),
+      }));
+    },
+  };
+}
+
+test('it withdraws the open memory proposals of a task that the owner stops', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.seed.taskWithProposal();
+
+  await ctx.stopTask(taskID);
+
+  const pending = await ctx.listPending();
+
+  expect(pending).toStrictEqual([]);
+});
+
+test('it settles the withdrawn proposal in the inbox of the stopped task', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.seed.taskWithProposal();
+
+  await ctx.stopTask(taskID);
+
+  const settlements = await ctx.readInboxSettlements();
+
+  expect(settlements).toStrictEqual([{ thread: taskID, outcome: 'withdrawn', isInbox: true }]);
+});
+
+test('it leaves the task running and its proposal open when the stop fails after the withdrawal', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.seed.taskWithProposal();
+
+  await Promise.allSettled([ctx.stopTaskAndRollBack(taskID)]);
+
+  const pending = await ctx.listPending();
+  const states = await ctx.readTaskStates();
+
+  expect([pending.length, states]).toStrictEqual([1, ['running']]);
+});

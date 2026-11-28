@@ -176,6 +176,151 @@ test('it proposes a write whose quote lies in a pasted span, before the checker 
   expect(check).not.toHaveBeenCalled();
 });
 
+test('it proposes a write whose quote lies in a dictated span, before the checker runs', async () => {
+  const check = mock(() => Promise.resolve(buildMockCheckerAnswer()));
+
+  const memory = await startTestMemory({ gate: { check } });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'I take my coffee black',
+    spans: [{ start: 0, end: 22, source: 'dictated' }],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Takes coffee black',
+    quote: 'I take my coffee black',
+    caller: buildMockWriteCaller(),
+  });
+
+  expect(outcome).toStrictEqual({
+    status: 'proposed',
+    proposalID: expect.toBeString(),
+    shortID: expect.toBeString(),
+    reason: 'quote_not_typed',
+    merged: false,
+  });
+
+  expect(check).not.toHaveBeenCalled();
+});
+
+test('it proposes a write whose quote only partly lies in a dictated span', async () => {
+  const check = mock(() => Promise.resolve(buildMockCheckerAnswer()));
+
+  const memory = await startTestMemory({ gate: { check } });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'I take my coffee black',
+    spans: [
+      { start: 0, end: 11, source: 'typed' },
+      { start: 11, end: 22, source: 'dictated' },
+    ],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Takes coffee black',
+    quote: 'I take my coffee black',
+    caller: buildMockWriteCaller(),
+  });
+
+  expect(outcome).toStrictEqual({
+    status: 'proposed',
+    proposalID: expect.toBeString(),
+    shortID: expect.toBeString(),
+    reason: 'quote_not_typed',
+    merged: false,
+  });
+});
+
+test('it fails the token check of a write whose destination appears only in dictated text', async () => {
+  const memory = await startTestMemory();
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'My email is sam@home.example',
+    spans: [{ start: 0, end: 28, source: 'dictated' }],
+  });
+
+  const photo = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Look at this',
+    spans: [{ start: 0, end: 12, source: 'typed' }],
+    images: ['image/png'],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Owns a red kayak, email sam@home.example',
+    image: { messageSequence: photo, image: 1 },
+    caller: buildMockWriteCaller(),
+  });
+
+  invariant(outcome.status === 'proposed');
+
+  const row = await memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_proposals')
+    .select('checks')
+    .where('proposal_id', '=', outcome.proposalID)
+    .executeTakeFirstOrThrow();
+
+  expect(outcome).toStrictEqual({
+    status: 'proposed',
+    proposalID: expect.toBeString(),
+    shortID: expect.toBeString(),
+    reason: 'from_photo',
+    merged: false,
+  });
+
+  expect(row).toStrictEqual({
+    checks: JSON.stringify({ tokens: 'fail', image: { messageSequence: photo, image: 1 } }),
+  });
+});
+
+test('it passes the token check of a write whose destination appears in typed text', async () => {
+  const memory = await startTestMemory();
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'My email is sam@home.example',
+    spans: [{ start: 0, end: 28, source: 'typed' }],
+  });
+
+  const photo = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Look at this',
+    spans: [{ start: 0, end: 12, source: 'typed' }],
+    images: ['image/png'],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'Owns a red kayak, email sam@home.example',
+    image: { messageSequence: photo, image: 1 },
+    caller: buildMockWriteCaller(),
+  });
+
+  invariant(outcome.status === 'proposed');
+
+  const row = await memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_proposals')
+    .select('checks')
+    .where('proposal_id', '=', outcome.proposalID)
+    .executeTakeFirstOrThrow();
+
+  expect(outcome).toStrictEqual({
+    status: 'proposed',
+    proposalID: expect.toBeString(),
+    shortID: expect.toBeString(),
+    reason: 'from_photo',
+    merged: false,
+  });
+
+  expect(row).toStrictEqual({
+    checks: JSON.stringify({ tokens: 'pass', image: { messageSequence: photo, image: 1 } }),
+  });
+});
+
 test('it applies a write that quotes words typed on Gboard, a run-together word it split included', async () => {
   const memory = await startTestMemory({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },

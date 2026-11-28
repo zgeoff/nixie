@@ -1,4 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
+import { readLeftProposalIDs } from '@heynixie/proposals';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { ImageRef, MemoryProposalRow } from '../gate/gate-context';
@@ -42,14 +43,19 @@ export interface ProposedChange {
 
 const checksColumn = z.record(z.string(), z.json());
 
+// A proposal that the proposer's thread took its stake back from is no match: a merge into it would
+// report a stake that settlement and withdrawal skip.
 export async function readMatchingProposal(
   db: Kysely<unknown>,
   parts: Pick<StoreParts, 'context'>,
   change: ProposedChange,
+  proposer: string,
 ): Promise<MemoryProposalRow | null> {
   if (change.operation === 'retire') {
     return null;
   }
+
+  const left = await readLeftProposalIDs(db, [proposer]);
 
   const target = change.target;
   const isPinned = change.isPinned ? 1 : 0;
@@ -82,8 +88,9 @@ export async function readMatchingProposal(
           .where('target_version', '=', target.version)
           .where('new_subject', 'is', change.newSubject ?? null);
 
-  const rows = await sameTarget.orderBy('created_sequence').execute();
+  const open = await sameTarget.orderBy('created_sequence').execute();
 
+  const rows = open.filter((row) => !left.has(row.proposal_id));
   const image = findImageSource(change.checks ?? null);
 
   const samePhoto = rows.filter((row) => {

@@ -1,6 +1,11 @@
 import { makeQueueRunnerActions } from '@heynixie/actions';
 import type { APIContext, APISettings } from '@heynixie/api';
-import { createClientRegistry, createPasskeyState, defaultAPISettings } from '@heynixie/api';
+import {
+  buildProposalCoreDeps,
+  createClientRegistry,
+  createPasskeyState,
+  defaultAPISettings,
+} from '@heynixie/api';
 import { buildBuiltInBudgets } from '@heynixie/budgets';
 import { callBudgetName } from '@heynixie/calls';
 import type { FeatureID } from '@heynixie/contract';
@@ -11,6 +16,7 @@ import {
   readDefinitionsInForce,
 } from '@heynixie/definitions';
 import type { Writer } from '@heynixie/log';
+import { withdrawTaskProposalsInTransaction } from '@heynixie/memory';
 import type {
   DisplayRates,
   PlanLoginsHolder,
@@ -81,44 +87,52 @@ export async function createServerContext(
       ),
   };
 
-  return {
-    inForce,
-    apiContext: {
-      log,
-      clock: writer.clock,
-      definitions,
-      budgets,
-      ...(options.spend === undefined
-        ? {}
-        : {
-            spend: {
-              gateway: options.spend.gateway,
-              log,
-              clock: writer.clock,
-              zone: options.defaultZone,
-              limits: options.spend.limits,
-              definitions,
-              planLogins: options.spend.planLogins,
-              ...(options.spend.display === null ? {} : { display: options.spend.display }),
-            },
-          }),
-      runSettings: options.runSettings,
-      runners: options.runners,
-      queueRunnerActions: makeQueueRunnerActions({ log, clock: writer.clock, definitions }),
-      readDefinitionVersion,
-      readDefinitionRunPolicy: makeReadDefinitionRunPolicy(options.taskRunLimits),
-      readDefinitionNextFire: (db, definitionID) =>
-        readDefinitionNextFire(db, makeReadZone(writer, db, options.defaultZone), definitionID),
-      readDefinitionNotices: (db, changeIDs) =>
-        readDefinitionNotices(db, changeIDs, {
-          now: writer.clock.now(),
-          readZone: makeReadZone(writer, db, options.defaultZone),
+  const apiContext: APIContext = {
+    log,
+    clock: writer.clock,
+    definitions,
+    budgets,
+    ...(options.spend === undefined
+      ? {}
+      : {
+          spend: {
+            gateway: options.spend.gateway,
+            log,
+            clock: writer.clock,
+            zone: options.defaultZone,
+            limits: options.spend.limits,
+            definitions,
+            planLogins: options.spend.planLogins,
+            ...(options.spend.display === null ? {} : { display: options.spend.display }),
+          },
         }),
-      settings: options.settings ?? defaultAPISettings,
-      features: options.features,
-      passkeys: createPasskeyState(),
-      clients: createClientRegistry({ clock: writer.clock }),
-      readZone: makeReadZone(writer, writer.db, options.defaultZone),
-    },
+    runSettings: options.runSettings,
+    runners: options.runners,
+    queueRunnerActions: makeQueueRunnerActions({ log, clock: writer.clock, definitions }),
+    readDefinitionVersion,
+    readDefinitionRunPolicy: makeReadDefinitionRunPolicy(options.taskRunLimits),
+    readDefinitionNextFire: (db, definitionID) =>
+      readDefinitionNextFire(db, makeReadZone(writer, db, options.defaultZone), definitionID),
+    readDefinitionNotices: (db, changeIDs) =>
+      readDefinitionNotices(db, changeIDs, {
+        now: writer.clock.now(),
+        readZone: makeReadZone(writer, db, options.defaultZone),
+      }),
+    settings: options.settings ?? defaultAPISettings,
+    features: options.features,
+    passkeys: createPasskeyState(),
+    clients: createClientRegistry({ clock: writer.clock }),
+    readZone: makeReadZone(writer, writer.db, options.defaultZone),
+    withdrawTaskProposals: (tx, taskID) =>
+      withdrawTaskProposalsInTransaction(
+        buildProposalCoreDeps(apiContext, {
+          readMemory: () => null,
+          runInForceSeed: () => Promise.resolve(),
+        }),
+        tx,
+        taskID,
+      ),
   };
+
+  return { inForce, apiContext };
 }

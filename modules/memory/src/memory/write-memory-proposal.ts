@@ -7,6 +7,7 @@ import { requireUnforgottenQuote } from '../evidence/require-unforgotten-quote';
 import type { ReviewReason, WriteCaller } from '../gate/gate-context';
 import { createSealedProposal } from '../proposal/create-sealed-proposal';
 import { readMatchingProposal } from '../proposal/read-matching-proposal';
+import { requireStepHeld } from '../proposal/require-step-held';
 import type { PendingProposal } from '../proposal/write-proposal-record';
 import { writeProposalRecord } from '../proposal/write-proposal-record';
 import { requireItemNotPurging } from '../purge/require-item-not-purging';
@@ -70,7 +71,7 @@ export async function writeMemoryProposal(
   const log = parts.context.log;
 
   const merged = await withWriteTransaction(log.writer, async (tx) => {
-    await requireProposalWritable(tx, plan);
+    await requireProposalWritable(tx, parts, plan);
 
     return writePendingMerge(tx, parts, plan);
   });
@@ -100,12 +101,15 @@ export async function writeMemoryProposal(
   return written;
 }
 
-// A proposal that quotes a record a forget began on, or that edits an item a purge has not finished,
-// writes nothing.
+// A proposal that a stopped step made, that quotes a record a forget began on, or that edits an item
+// a purge has not finished, writes nothing.
 async function requireProposalWritable(
   tx: Transaction<unknown>,
+  parts: StoreParts,
   plan: ProposalPlan,
 ): Promise<void> {
+  await requireStepHeld(tx, plan.caller, parts.context.gate.clock.now());
+
   if (plan.evidence !== null) {
     await requireUnforgottenQuote(tx, plan.evidence.recordSequence);
   }
@@ -124,7 +128,7 @@ async function writePendingMerge(
   parts: StoreParts,
   plan: ProposalPlan,
 ): Promise<WrittenProposal | null> {
-  const match = await readMatchingProposal(tx, parts, plan);
+  const match = await readMatchingProposal(tx, parts, plan, plan.caller.thread);
 
   if (match === null) {
     return null;
@@ -153,7 +157,7 @@ async function writeProposalOrMerge(
 ): Promise<WrittenProposal> {
   const pending = written.pending;
 
-  await requireProposalWritable(tx, pending.plan);
+  await requireProposalWritable(tx, parts, pending.plan);
 
   if (pending.plan.target !== null) {
     await requireSealingKeyCurrent(tx, parts.context.log, {

@@ -187,6 +187,71 @@ test('it records the stop of a running task with the step it ends and its pendin
   });
 });
 
+test('it leaves the task unstopped when the withdrawal of its proposals fails', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'ready');
+
+  const [settled] = await Promise.allSettled([
+    writeTaskControl(
+      {
+        ...ctx.context,
+        withdrawTaskProposals: () => Promise.reject(new Error('the withdrawal failed')),
+      },
+      { taskID: task.taskID, control: 'stop' },
+    ),
+  ]);
+
+  const row = await ctx.db
+    .selectFrom('tasks')
+    .select('state')
+    .where('task_id', '=', task.taskID)
+    .executeTakeFirstOrThrow();
+
+  expect([settled.status, row.state]).toStrictEqual(['rejected', 'ready']);
+});
+
+test('it withdraws the proposals of the task it stops', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'ready');
+
+  const withdrawn: string[] = [];
+
+  await writeTaskControl(
+    {
+      ...ctx.context,
+      withdrawTaskProposals: (_tx, taskID) => {
+        withdrawn.push(taskID);
+
+        return Promise.resolve();
+      },
+    },
+    { taskID: task.taskID, control: 'stop' },
+  );
+
+  expect(withdrawn).toStrictEqual([task.taskID]);
+});
+
+test('it withdraws no proposals on a pause', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'ready');
+
+  const withdrawn: string[] = [];
+
+  await writeTaskControl(
+    {
+      ...ctx.context,
+      withdrawTaskProposals: (_tx, taskID) => {
+        withdrawn.push(taskID);
+
+        return Promise.resolve();
+      },
+    },
+    { taskID: task.taskID, control: 'pause' },
+  );
+
+  expect(withdrawn).toStrictEqual([]);
+});
+
 test('it frees the lease of the step a stop ends, so the step commits nothing', async () => {
   const ctx = await setupTest();
   const task = await createTestTaskInState(ctx.context, 'running');

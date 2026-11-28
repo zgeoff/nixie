@@ -83,6 +83,10 @@ interface WriteCallerFields {
   readonly taskID: string;
   readonly runID: string;
   readonly model: string;
+
+  // the step that made the call, which a write that opens or merges a proposal needs to still hold
+  // its lease; a call that no step made leaves it out
+  readonly stepRunID?: string;
 }
 
 interface ConversationWriteCaller extends WriteCallerFields {
