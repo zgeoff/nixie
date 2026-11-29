@@ -115,6 +115,9 @@ test('it leaves an approval unconsumed when nixie dies before the answer commits
   const ctx = await setupTest();
   const asked = await ctx.askForSend();
 
+  // The point fires inside the transaction that also writes the client action row, so the kill
+  // rolls both back and no state after the restart tells the hook's position apart. The ordering
+  // test in `run-approval-answer.test.ts` guards that the hook comes after `writeClientAction`.
   await asked.process.request('arm', {
     point: 'consume.commit.before',
     kind: 'proposal',
