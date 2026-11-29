@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { withWriteTransaction } from '@heynixie/log';
+import { parsePlacePattern, writePlaceAddedInTransaction } from '@heynixie/policy';
 import { createRouterClient } from '@orpc/server';
+import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { seedPasskey } from '../test-utils/seed-passkey';
@@ -25,6 +28,32 @@ async function setupTest() {
   return {
     host,
     device,
+    startUnmarkBesideWildcardAdd: async (placeID: string) => {
+      const key = parsePlacePattern('*.example.org');
+
+      invariant(key !== null, 'the pattern is valid');
+
+      const places = {
+        log: api.context.log,
+        definitions: api.context.definitions,
+        runInForce: () => Promise.resolve(),
+      };
+
+      let unmarked: Promise<unknown> = Promise.resolve();
+
+      await withWriteTransaction(api.context.log.writer, async (tx) => {
+        unmarked = host.unmark({ placeID });
+
+        await writePlaceAddedInTransaction(tx, places, {
+          key,
+          trust: 'act',
+          name: null,
+          addedBy: 'you',
+        });
+      });
+
+      return unmarked;
+    },
     addWildcardAtAct: async () => {
       const passkey = await seedPasskey(api.context, { caller: laptop.caller, origin });
 
@@ -62,6 +91,17 @@ test('#unmark refuses a removal that leaves a destination higher through another
   const marked = await ctx.host.markKnown({ destination: 'forms.example.org' });
 
   const unmarked = ctx.host.unmark({ placeID: marked.place.placeID });
+
+  await Promise.allSettled([unmarked]);
+
+  expect(unmarked).rejects.toMatchObject({ code: 'RAISES_DESTINATION' });
+});
+
+test('#unmark refuses a removal when an entry that holds the destination higher commits first', async () => {
+  const ctx = await setupTest();
+  const marked = await ctx.host.markKnown({ destination: 'forms.example.org' });
+
+  const unmarked = ctx.startUnmarkBesideWildcardAdd(marked.place.placeID);
 
   await Promise.allSettled([unmarked]);
 

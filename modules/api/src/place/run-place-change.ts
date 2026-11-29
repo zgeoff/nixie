@@ -95,7 +95,11 @@ export function runPlaceChange(
         return { status: 'reused' };
       }
 
-      const isReplay = await probeReplayMatches(tx, places, change.request, placeID);
+      const isReplay = await probeReplayMatches(tx, places, {
+        request: change.request,
+        placeID,
+        nameDigest: earlier.result['nameDigest'],
+      });
 
       return isReplay ? { status: 'done', placeID } : { status: 'reused' };
     }
@@ -117,7 +121,10 @@ export function runPlaceChange(
       procedure: change.procedure,
       identityID: caller.identityID,
       inputHash,
-      result: { placeID: written.placeID },
+      result: {
+        placeID: written.placeID,
+        nameDigest: buildNameDigest(written.placeID, toSentName(change.request)),
+      },
       recordedAt: context.clock.now(),
     });
 
@@ -144,15 +151,31 @@ function toHashedInput(request: PlaceRequest) {
   };
 }
 
-// Whether the place that the first request wrote still holds the destination and the name that this
-// request sends. A place whose key a forget removed matches nothing.
+interface ReplayCheck {
+  readonly request: PlaceRequest;
+  readonly placeID: string;
+  readonly nameDigest: unknown;
+}
+
+// The name is compared with the one the first request sent, never with the row, which a later
+// rename may have changed. A place whose key a forget removed matches nothing.
 async function probeReplayMatches(
   tx: Transaction<unknown>,
   places: PlaceContext,
-  request: PlaceRequest,
-  placeID: string,
+  check: ReplayCheck,
 ): Promise<boolean> {
+  const request = check.request;
+  const placeID = check.placeID;
+
   if (request.action === 'remove' || (request.action === 'change' && request.name === undefined)) {
+    return true;
+  }
+
+  if (check.nameDigest !== buildNameDigest(placeID, toSentName(request))) {
+    return false;
+  }
+
+  if (request.action === 'change') {
     return true;
   }
 
@@ -165,13 +188,24 @@ async function probeReplayMatches(
     return false;
   }
 
-  if (request.action === 'change') {
-    return held.name === request.name;
-  }
-
   const key = parsePlacePattern(request.place);
 
-  return key !== null && isSameKey(held.key, key) && held.name === (request.name ?? null);
+  return key !== null && isSameKey(held.key, key);
+}
+
+// A name joins a digest only beside the random ID of its place, so the digest of a stored action
+// confirms no guess at a name without that ID.
+function buildNameDigest(placeID: string, name: string | null | undefined): string {
+  return buildInputHash({ placeID, name: name ?? null });
+}
+
+// The name that a request sends, or undefined when it sends none to keep or change.
+function toSentName(request: PlaceRequest): string | null | undefined {
+  if (request.action === 'add') {
+    return request.name ?? null;
+  }
+
+  return request.action === 'change' ? request.name : undefined;
 }
 
 function toTransactionLog(places: PlaceContext, tx: Transaction<unknown>): Log {

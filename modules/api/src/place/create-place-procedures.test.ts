@@ -605,3 +605,33 @@ test('#places.list lists the address of a connected Google account at self', asy
     ],
   });
 });
+
+test('#places.add refuses a replay that names the place differently from the first add, after a rename', async () => {
+  const ctx = await setupTest();
+
+  const clientActionID = crypto.randomUUID();
+
+  const added = await ctx.client.places.add({
+    clientActionID,
+    place: 'garden.example.org',
+    trust: 'known',
+    name: 'Garden',
+  });
+
+  await ctx.client.places.change({
+    clientActionID: crypto.randomUUID(),
+    placeID: added.placeID,
+    name: 'Orchard',
+  });
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.places.add({
+      clientActionID,
+      place: 'garden.example.org',
+      trust: 'known',
+      name: 'Orchard',
+    }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+});
