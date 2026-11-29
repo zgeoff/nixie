@@ -23,13 +23,17 @@ ran every step here on local containers.
 
 The host key needs no backup, because your recovery key is a second recipient of the sops file. The
 SDK transcript is a cache that a task rebuilds from the event log, as
-[memory context](../memory/context.md) describes.
+[opening a new session](../../../architecture/core/conversation-turns.md#opening-a-new-session)
+describes.
 
 A sandbox backend never backs up nixie's sandboxes, whatever snapshot or backup feature the backend
 offers. A sandbox holds the SDK transcript and other working copies of what the model read, so a
 backup of one would keep forgotten memory text where no forget reaches it. The event log owns
-history and task state, so a lost conversation or worker sandbox costs a session rebuild from it, as
-[memory context](../memory/context.md#rebuilding-a-session) describes.
+history and task state, so a lost conversation sandbox costs a session rebuild from it, as
+[opening a new session](../../../architecture/core/conversation-turns.md#opening-a-new-session)
+describes. A worker starts a fresh session on each call, as
+[workers](../../../architecture/core/tasks.md#workers) describes, so a lost worker sandbox costs
+nothing.
 
 ## nixie and the backup job
 

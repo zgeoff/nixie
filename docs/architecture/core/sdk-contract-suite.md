@@ -32,8 +32,8 @@ watchdog to fire.
   the step boundary and matches that message.
 - `pinned-core`: a resume with `snapshot: false` sends a changed system prompt, and a resume with
   the default snapshot keeps the recorded one, so
-  [the pinned core](../../design/platform/memory/context.md#the-pinned-core) sets the snapshot off
-  on every query.
+  [the guest's query](./conversation-turns.md#what-a-query-holds) sets the snapshot off on every
+  query.
 - `tool-list`: a resumed session with `snapshot: false` lists the tools again and sends the model a
   changed tool's new description and input schema. A session that snapshots its system prompt
   records the tool list beside it and keeps the recorded form on a resume. Inside a turn, the CLI

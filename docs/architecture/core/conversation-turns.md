@@ -24,7 +24,8 @@ sandbox. The conversation image holds the guest's 2 bundles, `/app/conversation/
 and `/app/conversation/check.js` for a check, and the SDK's CLI at `/app/claude`, and nothing of the
 workspace. The host starts a guest as `bun --no-install /app/<package>/<file>.js`, so Bun never
 installs a package that a bundle lacks, and the bundles name the CLI's path. The image runs as an
-unprivileged user whose home holds the SDK's session transcripts.
+unprivileged user whose home holds the SDK's session transcripts, as JSON lines under the
+`CLAUDE_CONFIG_DIR` that the guest sets.
 
 At start, nixie stores the conversation profile's credential with the sandbox backend and keeps the
 conversation's sandbox when its spec matches the one the profile gives and its adapter has not
