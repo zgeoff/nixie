@@ -30,17 +30,6 @@ async function setupTest(scanLimits?: LogReadScanLimits) {
       })),
     );
 
-  const writeFillerToolResults = (count: number) =>
-    writeRecords(
-      memory.log,
-      Array.from({ length: count }, (_, index) => ({
-        kind: 'tool_result' as const,
-        definitions: { snapshotHash: 'sha256:test' },
-        thread: 'conversation',
-        erasable: { result: { page: `Nothing to see in result ${index}` } },
-      })),
-    );
-
   const tool = buildLogReadTool(memory.log, () => Promise.resolve(new Map()), scanLimits);
   const registered = buildToolRegistry([tool]).findTool('log.read');
 
@@ -49,7 +38,6 @@ async function setupTest(scanLimits?: LogReadScanLimits) {
   return {
     log: memory.log,
     writeFillerReplies,
-    writeFillerToolResults,
     tool,
     parseInput: registered.parseInput,
   };
@@ -696,13 +684,13 @@ test('it says a search stopped early when no page in the cap holds a match', asy
 test('it reads only the owner messages and the replies when include is absent, from a thread that holds every type', async () => {
   const ctx = await setupTest();
 
-  await writeOwnerMessageRecord(ctx.log, {
+  const owner = await writeOwnerMessageRecord(ctx.log, {
     thread: 'conversation',
     text: 'Is the locker code still 2291?',
     spans: [{ start: 0, end: 30, source: 'typed' }],
   });
 
-  await writeReplyRecord(ctx.log, 'It is 2291.');
+  const reply = await writeReplyRecord(ctx.log, 'It is 2291.');
 
   await writeRecords(ctx.log, [
     {
@@ -751,57 +739,50 @@ test('it reads only the owner messages and the replies when include is absent, f
     buildMockToolContext(),
   );
 
-  invariant(outcome.status === 'ok', 'the read is accepted');
-
-  const entrySchema = z.object({ role: z.string(), text: z.string() });
-  const parsed = z.object({ entries: z.array(entrySchema) }).parse(outcome.result);
-
-  expect(parsed.entries).toStrictEqual([
-    { role: 'owner', text: 'Is the locker code still 2291?' },
-    { role: 'assistant', text: 'It is 2291.' },
-  ]);
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      entries: [
+        {
+          eventID: String(owner),
+          role: 'owner',
+          recordedAt: expect.toBeString(),
+          text: 'Is the locker code still 2291?',
+          isCut: false,
+        },
+        {
+          eventID: String(reply),
+          role: 'assistant',
+          recordedAt: expect.toBeString(),
+          text: 'It is 2291.',
+          isCut: false,
+        },
+      ],
+      next: null,
+    },
+    record: { eventIDs: [String(owner), String(reply)], next: null },
+  });
 });
 
 test.each([
-  { include: ['owner'], entries: [{ role: 'owner', text: 'Is the locker code still 2291?' }] },
-  { include: ['assistant'], entries: [{ role: 'assistant', text: 'It is 2291.' }] },
-  {
-    include: ['tools'],
-    entries: [
-      { role: 'tool', text: expect.stringContaining('The locker code is 2291.') },
-      { role: 'tool', text: expect.stringContaining('Locker 2291 opened') },
-    ],
-  },
-  {
-    include: ['tasks'],
-    entries: [{ role: 'task', text: 'report r8d2 from task t4m2\nLocker 2291 is empty.' }],
-  },
-  {
-    include: ['owner', 'assistant'],
-    entries: [
-      { role: 'owner', text: 'Is the locker code still 2291?' },
-      { role: 'assistant', text: 'It is 2291.' },
-    ],
-  },
-  {
-    include: ['tasks', 'owner'],
-    entries: [
-      { role: 'owner', text: 'Is the locker code still 2291?' },
-      { role: 'task', text: 'report r8d2 from task t4m2\nLocker 2291 is empty.' },
-    ],
-  },
+  { include: ['owner'], shown: ['owner'] },
+  { include: ['assistant'], shown: ['reply'] },
+  { include: ['tools'], shown: ['toolResult', 'actionOutcome'] },
+  { include: ['tasks'], shown: ['task'] },
+  { include: ['owner', 'assistant'], shown: ['owner', 'reply'] },
+  { include: ['tasks', 'owner'], shown: ['owner', 'task'] },
 ] as const)('it reads only the $include entries when include is $include', async (row) => {
   const ctx = await setupTest();
 
-  await writeOwnerMessageRecord(ctx.log, {
+  const owner = await writeOwnerMessageRecord(ctx.log, {
     thread: 'conversation',
     text: 'Is the locker code still 2291?',
     spans: [{ start: 0, end: 30, source: 'typed' }],
   });
 
-  await writeReplyRecord(ctx.log, 'It is 2291.');
+  const reply = await writeReplyRecord(ctx.log, 'It is 2291.');
 
-  await writeRecords(ctx.log, [
+  const [toolResult, actionOutcome, task] = await writeRecords(ctx.log, [
     {
       kind: 'tool_result',
       definitions: { snapshotHash: 'sha256:test' },
@@ -848,12 +829,38 @@ test.each([
     buildMockToolContext(),
   );
 
-  invariant(outcome.status === 'ok', 'the read is accepted');
+  invariant(toolResult && actionOutcome && task, 'the log wrote every record');
 
-  const entrySchema = z.object({ role: z.string(), text: z.string() });
-  const parsed = z.object({ entries: z.array(entrySchema) }).parse(outcome.result);
+  const written = {
+    owner: { eventID: String(owner), role: 'owner', text: 'Is the locker code still 2291?' },
+    reply: { eventID: String(reply), role: 'assistant', text: 'It is 2291.' },
+    toolResult: {
+      eventID: String(toolResult.sequence),
+      role: 'tool',
+      text: expect.stringContaining('The locker code is 2291.'),
+    },
+    actionOutcome: {
+      eventID: String(actionOutcome.sequence),
+      role: 'tool',
+      text: expect.stringContaining('Locker 2291 opened'),
+    },
+    task: {
+      eventID: String(task.sequence),
+      role: 'task',
+      text: 'report r8d2 from task t4m2\nLocker 2291 is empty.',
+    },
+  };
 
-  expect(parsed.entries).toStrictEqual([...row.entries]);
+  const shown = row.shown.map((name) => written[name]);
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      entries: shown.map((entry) => ({ ...entry, recordedAt: expect.toBeString(), isCut: false })),
+      next: null,
+    },
+    record: { eventIDs: shown.map((entry) => entry.eventID), next: null },
+  });
 });
 
 test('it skips a tool result that holds a searched word and finds the owner message that holds it when include is absent', async () => {
@@ -900,7 +907,15 @@ test('it skips a tool result that holds a searched word and finds the owner mess
 test('it finds an owner message past more tool results than the empty-search budget in one call when include is absent', async () => {
   const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
 
-  await ctx.writeFillerToolResults(30);
+  await writeRecords(
+    ctx.log,
+    Array.from({ length: 30 }, (_, index) => ({
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: `Nothing to see in result ${index}` } },
+    })),
+  );
 
   const matched = await writeOwnerMessageRecord(ctx.log, {
     thread: 'conversation',
