@@ -121,8 +121,10 @@ test('it fires no timer that a stop withdrew after the timer runner picked it', 
     timers: [{ dueAt: 1_060_000 }],
   });
 
-  setFaultPointHandler(async () => {
-    await writeTaskControl(ctx.context, { taskID: claim.lease.workID, control: 'stop' });
+  setFaultPointHandler(async (id) => {
+    if (id === 'timer.fire.before') {
+      await writeTaskControl(ctx.context, { taskID: claim.lease.workID, control: 'stop' });
+    }
   });
 
   onTestFinished(() => {

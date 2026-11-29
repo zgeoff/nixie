@@ -144,6 +144,13 @@ async function runAttempt(
   if (step.kind !== 'go') {
     const isWritten = await writeRefusalUnlessHeld(context, attempt, step, options.proposalConfig);
 
+    if (isWritten && NIXIE_TEST_BUILD) {
+      await waitAtFaultPoint('policy.recheck.after', {
+        kind: 'action',
+        id: claimed.action.action_id,
+      });
+    }
+
     if (isWritten && step.kind === 'deny' && NIXIE_TEST_BUILD) {
       await waitAtFaultPoint('attempt.result.after', {
         kind: 'action',

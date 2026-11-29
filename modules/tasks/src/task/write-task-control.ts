@@ -1,4 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log';
+import { waitAtFaultPoint } from '../lease/wait-at-fault-point';
 import { withRunEndSettled } from '../run/with-run-end-settled';
 import { runEndedHook } from '../runner/run-ended-hook';
 import type { TasksContext } from '../types';
@@ -19,9 +20,15 @@ export async function writeTaskControl(
   request: TaskControlRequest,
 ): Promise<TaskControlOutcome> {
   const outcome = await withRunEndSettled(context, () =>
-    withWriteTransaction(context.log.writer, (tx) =>
-      writeTaskControlInTransaction(tx, context, request),
-    ),
+    withWriteTransaction(context.log.writer, async (tx) => {
+      const written = await writeTaskControlInTransaction(tx, context, request);
+
+      if (NIXIE_TEST_BUILD && written.status === 'controlled') {
+        await waitAtFaultPoint('control.commit.before', { kind: 'task', id: request.taskID });
+      }
+
+      return written;
+    }),
   );
 
   if (outcome.status === 'controlled') {

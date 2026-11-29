@@ -148,6 +148,10 @@ async function runInStepAction(
       });
     });
 
+    if (NIXIE_TEST_BUILD) {
+      await waitAtFaultPoint('policy.recheck.after', { kind: 'action', id: action.action_id });
+    }
+
     return step.kind === 'deny' && sequence !== undefined
       ? { actionID: action.action_id, outcomeSequence: sequence, reply: null }
       : null;

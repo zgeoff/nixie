@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { join } from 'node:path';
+import { runHostCommand, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -94,6 +95,69 @@ test('it refuses a second process while the first is frozen, and the first resum
   expect(refusedExit.code).not.toBe(0);
   expect(refused.readOutput()).toInclude('writer lock held by another process');
   expect(epochAfterRefusal).toStrictEqual(epochBefore);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});
+
+test('it refuses a restore while the first process holds the writer lock, and leaves the data whole', async () => {
+  const ctx = await setupTest();
+
+  const processA = ctx.nixie.harness.start();
+
+  await processA.ready;
+
+  await ctx.nixie.waitForQueueCheck();
+
+  const target = join(ctx.nixie.directory, 'backup');
+
+  const backup = await runHostCommand(ctx.nixie.configPath, ['backup', '--to', target]);
+
+  ctx.nixie.model.addReplies({ text: 'Hi.' });
+  void processA.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+
+  const epochBefore = await ctx.nixie.readWriterEpoch();
+  const recordsBefore = await ctx.nixie.readRecords();
+
+  const restore = await runHostCommand(ctx.nixie.configPath, [
+    'restore',
+    '--from',
+    target,
+    '--yes',
+  ]);
+
+  const epochAfter = await ctx.nixie.readWriterEpoch();
+  const recordsAfter = await ctx.nixie.readRecords();
+  const marker = await Bun.file(join(ctx.nixie.dataDir, 'restore-incomplete')).exists();
+
+  ctx.nixie.model.addReplies({ text: 'Still here.' });
+  void processA.request('sendMessage', { thread: 'conversation', text: 'Are you there?' });
+
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
+  await processA.kill();
+
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(backup.exitCode).toBe(0);
+  expect(restore.exitCode).toBe(1);
+  expect(restore.stdout).toInclude('another nixie process holds the data directory');
+  expect(marker).toBeFalse();
+  expect(epochAfter).toStrictEqual(epochBefore);
+
+  // Process A's queue-check task goes on writing on its own thread meanwhile.
+  expect(recordsAfter.filter((record) => record.thread !== 'queue-check')).toStrictEqual(
+    recordsBefore.filter((record) => record.thread !== 'queue-check'),
+  );
 
   expect(oracle).toStrictEqual({
     repeatedStepKeys: [],

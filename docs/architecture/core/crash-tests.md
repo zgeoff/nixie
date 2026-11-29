@@ -212,9 +212,39 @@ The next start runs that cleanup again. The rerun of an aborted turn answers onl
 the turn's kept reply had not read, as [Conversation turns](./conversation-turns.md) explains. The
 conversation runner's unit tests cover that rerun, and no crash test does.
 
+## Fault points of control, approvals and policy rechecks
+
+Five more points sit behind the test-build flag. Arm each with the kind and ID in the table.
+
+| Fault point             | Kind and ID              | Reached                                                                                                                                    |
+| ----------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `control.commit.before` | `task`, the task         | inside the transaction of a task control, through the harness or the task API, after its record and effects are written, before it commits |
+| `proposal.commit.after` | `task`, the thread       | after the transaction that writes a tool call and its new ask commits, held through an option of the tool endpoint                         |
+| `consume.commit.before` | `proposal`, the proposal | inside an approval's transaction, after it queues or releases the action, before it commits                                                |
+| `defer.commit.after`    | `proposal`, the proposal | after the transaction of a defer commits                                                                                                   |
+| `policy.recheck.after`  | `action`, the action     | after the transaction that writes what an attempt's policy check left, a failed action or a held one with its ask                          |
+
+The two `before` points sit inside an open write transaction, so a kill there rolls the whole group
+back. `recover-task-control.test.ts` holds `control.commit.before` for both paths, and
+`recover-approval.test.ts` holds the other 4 points. Each case kills nixie, starts it again, and
+checks these beside the oracle:
+
+- After `proposal.commit.after`, the rerun of the step makes the same call and writes no second ask.
+- After `consume.commit.before`, the proposal is still pending and queues no action. A second answer
+  queues it once.
+- After `defer.commit.after`, the proposal is still deferred with defer generation 1, and it returns
+  once, with that generation.
+- After `policy.recheck.after`, the action is held once, behind one proposal, and the provider sees
+  no call beyond the first attempt.
+
 ## Coverage
 
 The [crash tests design](../../design/platform/core/crash-tests.md#slice-1-tests) lists the slice 1
 tests and their variants. Each test is one `recover-*.test.ts` file in `apps/server/e2e/`. Two
-variants wait on parts that nixie does not have. The wake-up from a trigger event needs a trigger
-source, and the second writer that runs the restore command needs that command.
+variants have a case of their own:
+
+- `recover-schedule-fire.test.ts` kills nixie at `trigger.batch.after` for the second fire of a task
+  that waits between runs, and checks that the restart runs the task once for it.
+- `recover-second-writer.test.ts` runs the restore command while a process holds the writer lock.
+  The command exits with 1 and writes no marker, the epoch and records stay, and the process goes
+  on.

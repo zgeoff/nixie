@@ -3,6 +3,7 @@ import type { TaskControl, TaskControlRefusal, TaskState } from '@heynixie/tasks
 import {
   runControlEnded,
   taskStateSchema,
+  waitAtFaultPoint,
   withRunEndSettled,
   writeTaskControlInTransaction,
   writeTaskResumeInTransaction,
@@ -93,6 +94,10 @@ export async function writeCheckedTaskControl(
         result: controlled,
         recordedAt: controlledAt,
       });
+
+      if (NIXIE_TEST_BUILD) {
+        await waitAtFaultPoint('control.commit.before', { kind: 'task', id: input.taskID });
+      }
 
       return { status: 'controlled', ...controlled };
     }),

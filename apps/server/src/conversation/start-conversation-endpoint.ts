@@ -66,7 +66,7 @@ import type {
 } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
-import type { ConnectionChoice } from '@heynixie/tools/run';
+import type { ConnectionChoice, WrittenAsk } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
@@ -136,6 +136,9 @@ export interface ConversationEndpointTools {
   readonly worker: WorkerTool | null;
 
   readonly testTools: readonly ToolDefinition[];
+
+  // the test build's hold after a new ask commits; absent in a release and without a harness
+  readonly afterProposalCommit?: (ask: WrittenAsk) => Promise<void>;
 
   // sources of more tools, which join the registry as they start
   readonly toolSources: readonly ToolSource[];
@@ -486,6 +489,9 @@ export async function startConversationEndpoint(
     readLiveConnections: tools.readLiveConnections,
     proposalConfig: buildProposalConfig(options.config),
     retry: options.config.tools.retry,
+    ...(NIXIE_TEST_BUILD && tools.afterProposalCommit !== undefined
+      ? { afterProposalCommit: tools.afterProposalCommit }
+      : {}),
     ...(options.context.budgets === undefined ? {} : { budgets: options.context.budgets }),
   });
 

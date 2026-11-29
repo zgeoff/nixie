@@ -1,0 +1,330 @@
+import { expect, test } from 'bun:test';
+import {
+  createTestClient,
+  runHostCommand,
+  runOracle,
+  startE2ENixie,
+} from '@heynixie/server/test-utils';
+import { z } from 'zod';
+
+async function setupTest() {
+  const nixie = await startE2ENixie();
+
+  const askForSend = async () => {
+    const process = nixie.harness.start();
+
+    await process.ready;
+
+    const api = await createTestClient(process);
+
+    await nixie.waitForQueueCheck();
+
+    nixie.model.addReplies(
+      { toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } } },
+      { text: 'I asked first.' },
+    );
+
+    void process.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+    await nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+
+    const listed = await api.client.approvals.listItems();
+
+    const item = listed.items.find((candidate) => candidate.proposal.kind === 'action');
+
+    if (item === undefined) {
+      throw new Error('the ask left no proposal that waits for an answer');
+    }
+
+    return { process, api, proposal: item.proposal };
+  };
+
+  return { nixie, askForSend };
+}
+
+test('it asks once when nixie dies after the ask commits and the rerun makes the same call', async () => {
+  const ctx = await setupTest();
+
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await ctx.nixie.waitForQueueCheck();
+
+  await first.request('arm', {
+    point: 'proposal.commit.after',
+    kind: 'task',
+    workID: 'conversation',
+  });
+
+  ctx.nixie.model.addReplies({
+    toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } },
+  });
+
+  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+  await first.waitForArrival('proposal.commit.after', 'conversation');
+  await first.kill();
+
+  ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } } },
+    { text: 'I asked.' },
+  );
+
+  const second = ctx.nixie.harness.start();
+
+  await second.ready;
+
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+  await second.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  const proposed = records.filter(
+    (record) => record.kind === 'proposals.proposed' && record.thread === 'conversation',
+  );
+
+  const shortID = proposed[0]?.payload['shortID'];
+
+  expect(proposed).toHaveLength(1);
+  expect(typeof shortID).toBe('string');
+
+  // the model's reply after the repeated call holds the original ask's short ID in its result
+  const blocks = (ctx.nixie.model.requests.at(-1)?.body?.messages ?? []).flatMap((message) =>
+    Array.isArray(message.content)
+      ? z
+          .array(z.looseObject({ type: z.string(), is_error: z.boolean().optional() }))
+          .parse(message.content)
+      : [],
+  );
+
+  const results = blocks.filter((block) => block.type === 'tool_result');
+
+  expect(results).toHaveLength(1);
+  expect(JSON.stringify(results[0])).toContain(`Waiting for approval as \`${String(shortID)}\``);
+  expect(results[0]?.is_error).not.toBe(true);
+  expect(ctx.nixie.provider.calls).toStrictEqual([]);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});
+
+test('it leaves an approval unconsumed when nixie dies before the answer commits, and consumes it once on the retry', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askForSend();
+
+  // The point fires inside the transaction that also writes the client action row, so the kill
+  // rolls both back and no state after the restart tells the hook's position apart. The ordering
+  // test in `run-approval-answer.test.ts` guards that the hook comes after `writeClientAction`.
+  await asked.process.request('arm', {
+    point: 'consume.commit.before',
+    kind: 'proposal',
+    workID: asked.proposal.proposalID,
+  });
+
+  const clientActionID = crypto.randomUUID();
+
+  const answering = asked.api.client.approvals.answerProposal({
+    proposalID: asked.proposal.proposalID,
+    actionHash: asked.proposal.actionHash,
+    choice: 'approve',
+    clientActionID,
+  });
+
+  void Promise.allSettled([answering]);
+
+  await asked.process.waitForArrival('consume.commit.before', asked.proposal.proposalID);
+  await asked.process.kill();
+
+  ctx.nixie.model.addReplies({ text: 'It was sent.' });
+  ctx.nixie.provider.addReplies({ kind: 'success', result: { delivered: true } });
+
+  const second = ctx.nixie.harness.start();
+
+  await second.ready;
+
+  const api = await createTestClient(second, { token: asked.api.token });
+  const afterRestart = await api.client.approvals.listItems();
+  const recordsAfterRestart = await ctx.nixie.readRecords();
+
+  await api.client.approvals.answerProposal({
+    proposalID: asked.proposal.proposalID,
+    actionHash: asked.proposal.actionHash,
+    choice: 'approve',
+    clientActionID,
+  });
+
+  await ctx.nixie.waitForRecord(
+    (record) => record.kind === 'action.outcome' && record.thread === 'conversation',
+  );
+
+  await second.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(afterRestart.items.map((item) => item.proposal.state)).toStrictEqual(['pending']);
+
+  expect(
+    recordsAfterRestart.filter(
+      (record) => record.kind === 'action.queued' && record.thread === 'conversation',
+    ),
+  ).toStrictEqual([]);
+
+  expect(
+    records.filter((record) => record.kind === 'action.queued' && record.thread === 'conversation'),
+  ).toHaveLength(1);
+
+  expect(ctx.nixie.provider.calls).toHaveLength(1);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});
+
+test('it keeps a deferred proposal across a crash after the defer commits, and returns it once', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askForSend();
+
+  await asked.process.request('arm', {
+    point: 'defer.commit.after',
+    kind: 'proposal',
+    workID: asked.proposal.proposalID,
+  });
+
+  const answering = asked.api.client.approvals.answerProposal({
+    proposalID: asked.proposal.proposalID,
+    actionHash: asked.proposal.actionHash,
+    choice: 'defer',
+    deferUntil: new Date(ctx.nixie.harness.now() + 3_600_000),
+    clientActionID: crypto.randomUUID(),
+  });
+
+  void Promise.allSettled([answering]);
+
+  await asked.process.waitForArrival('defer.commit.after', asked.proposal.proposalID);
+  await asked.process.kill();
+
+  const second = ctx.nixie.harness.start();
+
+  await second.ready;
+
+  const api = await createTestClient(second, { token: asked.api.token });
+  const afterRestart = await api.client.approvals.listItems();
+
+  await ctx.nixie.advanceUntilRecord(900_000, 8, (record) => record.kind === 'proposals.returned');
+  await ctx.nixie.harness.advance(900_000, { settle: true, settleTimeoutMs: 10_000 });
+  await second.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(
+    afterRestart.items.map((item) => [item.proposal.state, item.proposal.deferGeneration]),
+  ).toStrictEqual([['deferred', 1]]);
+
+  expect(records.filter((record) => record.kind === 'proposals.deferred')).toHaveLength(1);
+
+  expect(
+    records
+      .filter((record) => record.kind === 'proposals.returned')
+      .map((record) => record.payload['generation']),
+  ).toStrictEqual([1]);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});
+
+test('it holds a retried action once when nixie dies after the policy recheck asks', async () => {
+  const ctx = await setupTest();
+
+  const first = ctx.nixie.harness.start();
+
+  await first.ready;
+
+  await ctx.nixie.waitForQueueCheck();
+
+  const marked = await runHostCommand(ctx.nixie.configPath, ['places', 'mark-known', 'team']);
+
+  const placeID = z.object({ placeID: z.coerce.string() }).parse(JSON.parse(marked.stdout)).placeID;
+
+  ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } } },
+    { text: 'Queued.' },
+  );
+
+  ctx.nixie.provider.addReplies({ kind: 'refused_retryable', reason: 'rate limited' });
+  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+  const retry = await ctx.nixie.waitForRecord((record) => record.kind === 'action.retry_scheduled');
+
+  await ctx.nixie.advanceUntilRecord(10_000, 2, (record) => record.stepKey === 'conversation:1');
+
+  const actionID = String(retry.payload['actionID']);
+
+  await first.request('arm', { point: 'policy.recheck.after', kind: 'action', workID: actionID });
+
+  await runHostCommand(ctx.nixie.configPath, ['places', 'unmark', placeID]);
+
+  await ctx.nixie.advanceUntilArrival(first, 'policy.recheck.after', {
+    stepMs: 10_000,
+    maxSteps: 6,
+  });
+
+  await first.kill();
+
+  const second = ctx.nixie.harness.start();
+
+  await second.ready;
+
+  await ctx.nixie.harness.advance(600_000, { settle: true, settleTimeoutMs: 10_000 });
+  await second.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(records.filter((record) => record.kind === 'action.held')).toHaveLength(1);
+
+  expect(
+    records.filter(
+      (record) => record.kind === 'proposals.proposed' && record.thread === 'conversation',
+    ),
+  ).toHaveLength(1);
+
+  expect(ctx.nixie.provider.calls).toHaveLength(1);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});

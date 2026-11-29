@@ -407,6 +407,11 @@ export type FaultPointID =
   | 'attempt.result.before'
   | 'attempt.result.after'
   | 'timer.fire.before'
+  | 'control.commit.before'
+  | 'proposal.commit.after'
+  | 'consume.commit.before'
+  | 'policy.recheck.after'
+  | 'defer.commit.after'
   | 'inbox.write.after'
   | 'task_list.read.after'
   | 'turn.reply.after'
@@ -445,7 +450,8 @@ export interface FaultPointContext {
     | 'memory'
     | 'erasure'
     | 'backup'
-    | 'trigger';
+    | 'trigger'
+    | 'proposal';
   readonly id: string | null;
 }
 
