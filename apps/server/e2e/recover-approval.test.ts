@@ -90,10 +90,13 @@ test('it asks once when nixie dies after the ask commits and the rerun makes the
   expect(typeof shortID).toBe('string');
 
   // the model's reply after the repeated call holds the original ask's short ID in its result
-  expect(JSON.stringify(ctx.nixie.model.requests.at(-1)?.body)).toContain(
-    `Waiting for approval as \`${String(shortID)}\``,
-  );
+  const results = (ctx.nixie.model.requests.at(-1)?.body?.messages ?? [])
+    .flatMap((message) => (Array.isArray(message.content) ? message.content : []))
+    .filter((block) => block.type === 'tool_result');
 
+  expect(results).toHaveLength(1);
+  expect(JSON.stringify(results[0])).toContain(`Waiting for approval as \`${String(shortID)}\``);
+  expect(results[0]?.is_error).not.toBe(true);
   expect(ctx.nixie.provider.calls).toStrictEqual([]);
 
   expect(oracle).toStrictEqual({

@@ -1,12 +1,13 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { claimAction, makeQueueRunnerActions, runActionAttempt } from '@heynixie/actions';
 import type { AttemptCheck } from '@heynixie/actions';
 import { createTestStep, readTestAction, seedStoredArguments } from '@heynixie/actions/test-utils';
 import type { ActionAttempt } from '@heynixie/connectors';
 import type { JSONObject } from '@heynixie/log';
 import { withWriteTransaction } from '@heynixie/log';
-import { writeTaskControl } from '@heynixie/tasks';
+import { setFaultPointHandler, writeTaskControl } from '@heynixie/tasks';
 import { ORPCError } from '@orpc/client';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -133,6 +134,28 @@ async function setupTest() {
       return code;
     },
     readAction: (actionID: string) => readTestAction(api.context.log.writer, actionID),
+
+    // makes the write of a client action fail, and lists each time an approval reaches its commit
+    failClientActionWrites: async () => {
+      const reached: string[] = [];
+
+      await sql`
+        CREATE TRIGGER refuse_client_actions BEFORE INSERT ON client_actions
+        BEGIN SELECT RAISE(ABORT, 'client action write refused'); END
+      `.execute(api.context.log.writer.db);
+
+      setFaultPointHandler((id) => {
+        reached.push(id);
+
+        return Promise.resolve();
+      });
+
+      onTestFinished(() => {
+        setFaultPointHandler(null);
+      });
+
+      return reached;
+    },
 
     // a runner queues the call through the real runner queue, and its attempt asks
     holdRunnerAction: async (call: HeldCall, hashParts: readonly string[]) => {
@@ -335,4 +358,23 @@ test('#approvals.answerProposal logs the proposal and the reason when it refuses
       },
     ],
   });
+});
+
+test('#approvals.answerProposal reaches the consume commit fault point only after it writes the client action', async () => {
+  const ctx = await setupTest();
+
+  await ctx.holdRunnerAction(
+    {
+      tool: 'coding.spawn',
+      effects: ['coding_start'],
+      input: { name: 'Fix the flaky test', brief: 'Find why it fails.' },
+    },
+    ['spawn'],
+  );
+
+  const reached = await ctx.failClientActionWrites();
+
+  await ctx.approveOpenCard().catch(() => null);
+
+  expect(reached.filter((id) => id === 'consume.commit.before')).toStrictEqual([]);
 });
