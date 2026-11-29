@@ -6,7 +6,7 @@ import type {
   RecordInput,
   RecordKind,
 } from '@heynixie/log';
-import type { ToolRunModel } from '@heynixie/tools';
+import type { ToolRunModel } from '@heynixie/tools/definition';
 
 export interface ModelRecordSource {
   readonly definitions: () => Definitions;

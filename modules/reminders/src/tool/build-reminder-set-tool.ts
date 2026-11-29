@@ -1,6 +1,6 @@
 import { withWriteTransaction } from '@heynixie/log';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
-import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
+import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { z } from 'zod';
 import { checkReminderTrigger } from '../reminder/check-reminder-trigger';
 import { writeReminderSet } from '../reminder/write-reminder-set';

@@ -1,5 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { checkReminderTrigger } from '../reminder/check-reminder-trigger';
 import { readReminderByShortID } from '../reminder/read-reminder-by-short-id';

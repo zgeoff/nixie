@@ -1,7 +1,7 @@
 import type { LogRecord } from '@heynixie/log';
 import type { RuleSource } from '@heynixie/policy';
 import { taskMessageCodec, triggerMailWokeCodec } from '@heynixie/tasks';
-import type { StepPolicyFrame } from '@heynixie/tools';
+import type { StepPolicyFrame } from '@heynixie/tools/definition';
 import type { SessionFrame } from '../types';
 
 // What a step's tool calls tell the decision point about the turn they belong to: where the call

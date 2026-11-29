@@ -3,7 +3,7 @@ import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter, SandboxSpec } from '@heynixie/sandbox';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
-import type { ToolCall, ToolContext, ToolOutcome } from '@heynixie/tools';
+import type { ToolCall, ToolContext, ToolOutcome } from '@heynixie/tools/definition';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 import type { CodeRunInput } from './code-run-input';

@@ -1,5 +1,10 @@
 import type { ConnectorContext } from '@heynixie/connections';
-import type { ConnectorFailure, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools';
+import type {
+  ConnectorFailure,
+  ToolDefinition,
+  ToolOutcome,
+  ToolRun,
+} from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
 import { forgottenOutcome } from '../call/forgotten-outcome';

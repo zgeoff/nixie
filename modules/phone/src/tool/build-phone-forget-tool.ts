@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';
 import { phoneToolNames } from '../connector/phone-tool-names';

@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import { buildSchemaParser } from '@heynixie/tools';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import type { ProxyCalls } from '../call/types';
 import { buildToolDeclaration } from '../declaration/build-tool-declaration';
 import type { ToolForm } from '../types';

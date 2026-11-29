@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import { rewriteFetchURL } from '../fetch/rewrite-fetch-url';
 import { writeFetchOutcome } from '../fetch/write-fetch-outcome';
 import type { PageView } from '../utils/parse-web-fetch-request';

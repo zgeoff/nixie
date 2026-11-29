@@ -2,7 +2,11 @@ import type { Clock } from '@heynixie/clock';
 import type { JSONObject, Log } from '@heynixie/log';
 import type { Logger } from '@heynixie/logger';
 import type { SecretFinder } from '@heynixie/secret-scan';
-import type { DestinationResolution, ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type {
+  DestinationResolution,
+  ToolDefinition,
+  ToolOutcome,
+} from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import type { FetchBackoff } from '../fetch/make-fetch-backoff';
 import type { FetchSandbox } from '../fetch/start-fetch-sandbox';

@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { PolicyFactsResolution } from '@heynixie/tools';
+import type { PolicyFactsResolution } from '@heynixie/tools/definition';
 import type { WriteSource } from '../gate/gate-context';
 import { isWriteRefusal } from '../utils/error/is-write-refusal';
 

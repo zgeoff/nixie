@@ -1,5 +1,5 @@
 import { isJSONWithin, pageMessageLimitBytes } from '@heynixie/contract';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayout } from '../layout/read-layout';

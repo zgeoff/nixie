@@ -7,7 +7,8 @@ import { seedReceivedMail, startTestMail } from '@heynixie/mail/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildMailPorts } from '@heynixie/server';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 

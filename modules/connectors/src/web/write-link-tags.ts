@@ -1,5 +1,5 @@
 import type { Log } from '@heynixie/log';
-import type { ToolRun } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
 import { getPageSession } from '../utils/get-page-session';
 import { formatLinkTag } from '../utils/render-linked-text';
 import { writeHitLinks } from './write-hit-links';

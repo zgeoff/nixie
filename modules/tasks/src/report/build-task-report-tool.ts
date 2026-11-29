@@ -1,8 +1,8 @@
 import { createShortID } from '@heynixie/db';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
-import { buildSchemaParser } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readOpenRun } from '../run/read-open-run';
 import { taskRunReportRequestedCodec } from '../run/task-run-report-requested-codec';

@@ -1,5 +1,5 @@
 import { untilConventions } from '@heynixie/prompts';
-import type { ToolCall, ToolContext, ToolDefinition } from '@heynixie/tools';
+import type { ToolCall, ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';

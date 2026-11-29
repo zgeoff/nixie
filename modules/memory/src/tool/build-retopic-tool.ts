@@ -8,7 +8,7 @@ import type {
   ToolDefinition,
   ToolOutcome,
   ToolResolveContext,
-} from '@heynixie/tools';
+} from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ModelWriteStore } from '../gate/gate-context';
 import { labelInputSchema } from '../label/label-input-schema';

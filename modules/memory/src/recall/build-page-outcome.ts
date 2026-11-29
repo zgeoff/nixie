@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire';
 import type { EntryPage } from '../index-block/types';
 import { buildHiddenUUIDs } from '../utils/build-hidden-uuids';

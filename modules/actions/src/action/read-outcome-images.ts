@@ -1,6 +1,7 @@
 import type { Log, LogRecord } from '@heynixie/log';
 import { readRecordAttachments } from '@heynixie/log';
-import type { ApprovedReply, ToolImage } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
+import type { ApprovedReply } from '@heynixie/tools/run';
 import { isJSONObject } from './is-json-object';
 
 // The pictures that a connector's result carried: their media types sit in the outcome's fields and

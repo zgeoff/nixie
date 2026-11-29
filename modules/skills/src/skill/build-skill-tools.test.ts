@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startWriter } from '@heynixie/log';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildSkillTools } from './build-skill-tools';
 

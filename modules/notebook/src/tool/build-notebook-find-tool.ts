@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { formatUTC } from '../note/format-utc';
 import { buildCursor } from '../read/read-found-notes';

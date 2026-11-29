@@ -4,7 +4,7 @@ import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { WorkerTool } from '@heynixie/sessions';
 import { startWorkerTool } from '@heynixie/sessions';
 import type { SpendContext } from '@heynixie/spend';
-import type { ToolEndpoint } from '@heynixie/tools';
+import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { toImageNames } from '../sandbox/to-image-names';
 import type { ServerPartsOptions } from '../server/start-server';
 import { readRunSkillList } from '../skill/read-run-skill-list';

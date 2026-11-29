@@ -33,7 +33,7 @@ import {
   taskStepInterruptedCodec,
   taskStepStartedCodec,
 } from '@heynixie/tasks';
-import { toolCalledCodec, toolResultCodec } from '@heynixie/tools';
+import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 import { forgetToolName } from '../proposal/read-forget-body-fields';
 import { toGap } from './to-gap';

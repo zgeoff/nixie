@@ -3,7 +3,7 @@ import { buildCodingActionTools } from '@heynixie/coding';
 import { buildDefinitionsSnapshot } from '@heynixie/definitions';
 import { mcpConfigSchema } from '@heynixie/mcp';
 import { buildMockTaskStartBounds } from '@heynixie/tasks/test-utils';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildTestModelsConfig } from '../test-utils/build-test-models-config';
 import { buildLogConnector } from '../test/build-log-connector';
 import { buildSeedInputs } from './build-seed-inputs';

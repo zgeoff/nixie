@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import type { RelatedMemoryLookup } from '@heynixie/tools';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readReminderList } from '../reminder/read-reminder-list';
 import { buildReminderToolCall, startTestReminders } from '../test-utils';

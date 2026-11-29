@@ -1,6 +1,6 @@
 import { hasQueuedEffect } from '@heynixie/policy';
 import type { EffectDeclaration } from '@heynixie/policy';
-import type { ToolDefinition, ToolImage, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolImage, ToolOutcome } from '@heynixie/tools/definition';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';
 import { pickIdempotencyKey } from '../declaration/pick-idempotency-key';

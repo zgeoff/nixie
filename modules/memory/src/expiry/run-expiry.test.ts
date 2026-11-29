@@ -10,7 +10,8 @@ import {
 } from '@heynixie/log';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { writeWorkerTurnEnded } from '@heynixie/sessions';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';

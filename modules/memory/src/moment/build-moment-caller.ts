@@ -1,4 +1,4 @@
-import type { ToolContext } from '@heynixie/tools';
+import type { ToolContext } from '@heynixie/tools/definition';
 import type { MomentCaller } from '../utils/moment-context';
 
 // The thread and the model come from the task run, never from the tool's arguments, so a model

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildToolRegistry } from '@heynixie/tools';
-import type { ToolCall, ToolContext } from '@heynixie/tools';
+import type { ToolCall, ToolContext } from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildTimeTool } from './build-time-tool';

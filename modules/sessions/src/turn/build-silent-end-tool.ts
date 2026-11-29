@@ -1,5 +1,5 @@
 import type { TaskMessaging } from '@heynixie/tasks';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 
 export const silentEndToolName = 'turn.end_silently';

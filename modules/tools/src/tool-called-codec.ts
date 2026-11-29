@@ -1,8 +1,9 @@
 import { defineRecordCodec } from '@heynixie/log';
 import { z } from 'zod';
+import type { ToolsRecordKind } from './tools-record-kind';
 
 export const toolCalledCodec = defineRecordCodec(
-  'tool_called',
+  'tool_called' satisfies ToolsRecordKind,
   z.object({
     callID: z.string(),
     runID: z.string(),

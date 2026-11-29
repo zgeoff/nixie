@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildToolRegistry } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { startTestCoding } from '../test-utils';
 import { buildCodingActionTools } from './build-coding-action-tools';
 

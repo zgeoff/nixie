@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { MomentToolStore } from '../../tool/memory-tool-store';
 import type { ItemIDStore } from '../../types';
 import { buildMomentEditTool } from './build-moment-edit-tool';

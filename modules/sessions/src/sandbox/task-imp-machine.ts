@@ -1,5 +1,5 @@
 import type { Sandbox } from '@heynixie/sandbox';
-import type { RunEndpoint } from '@heynixie/tools';
+import type { RunEndpoint } from '@heynixie/tools/definition';
 import { machineTypes } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';

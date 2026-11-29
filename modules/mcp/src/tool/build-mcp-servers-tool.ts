@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { McpServerView } from '../rows/build-server-views';
 import type { Mcp } from '../start-mcp';
 import { renderOutsideText } from './render-outside-text';

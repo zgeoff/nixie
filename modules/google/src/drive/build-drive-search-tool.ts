@@ -1,4 +1,4 @@
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
 import { buildGoogleFailure } from '../call/build-google-failure';

@@ -3,7 +3,7 @@ import { withWriteTransaction } from '@heynixie/log';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Lease, TasksContext } from '@heynixie/tasks';
 import { requireLease, waitAtFaultPoint } from '@heynixie/tasks';
-import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools';
+import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { ActionRow, ActionsTables, AdmitTool, OutcomeReason } from '../types';
 import type { AttemptCheck } from './attempt-check';
 import { buildCancelledCheck } from './build-cancelled-check';

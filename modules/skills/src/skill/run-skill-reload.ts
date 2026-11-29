@@ -1,5 +1,5 @@
 import { waitForSettled } from '@heynixie/async';
-import type { ToolOutcome, ToolRun } from '@heynixie/tools';
+import type { ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import type { SkillToolsContext } from '../types';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';

@@ -1,5 +1,5 @@
 import { conversationTaskID } from '@heynixie/tasks';
-import type { ToolContext } from '@heynixie/tools';
+import type { ToolContext } from '@heynixie/tools/definition';
 import type { WriteCaller } from '../gate/gate-context';
 
 export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: string): WriteCaller {

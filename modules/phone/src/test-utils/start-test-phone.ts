@@ -13,7 +13,7 @@ import {
   buildTestRunSettings,
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
-import type { ToolOutcome } from '@heynixie/tools';
+import type { ToolOutcome } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import type { TriggerCoreContext, TriggerSource } from '@heynixie/triggers';
 import { startTriggerSources, textSources, triggersProjections } from '@heynixie/triggers';

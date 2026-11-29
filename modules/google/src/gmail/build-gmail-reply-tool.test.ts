@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Prepared } from '@heynixie/tools';
+import type { Prepared } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import type { FakeMailSeed } from '../test-utils/fake-gmail/create-fake-gmail';
 import { startGmailTools } from '../test-utils/start-gmail-tools';

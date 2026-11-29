@@ -1,5 +1,10 @@
 import { conversationTaskID } from '@heynixie/tasks';
-import type { ToolCall, ToolContext, ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type {
+  ToolCall,
+  ToolContext,
+  ToolDefinition,
+  ToolOutcome,
+} from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ModelWriteStore, WriteSource } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';

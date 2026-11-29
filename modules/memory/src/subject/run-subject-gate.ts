@@ -1,5 +1,5 @@
 import type { RuleNeed } from '@heynixie/policy';
-import type { MemoryWriteVerdict } from '@heynixie/tools';
+import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import { buildAskReview } from '../gate/build-ask-review';
 import { buildRuleGate } from '../gate/build-rule-gate';
 import type { ContentGateResult, GatedRememberRequest } from '../gate/gate-context';

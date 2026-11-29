@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildNotebookCheckTool } from './build-notebook-check-tool';
 import { buildNotebookEditTool } from './build-notebook-edit-tool';
 import { buildNotebookFindTool } from './build-notebook-find-tool';

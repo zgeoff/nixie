@@ -1,5 +1,5 @@
 import { conversationTaskID } from '@heynixie/tasks';
-import type { ToolContext } from '@heynixie/tools';
+import type { ToolContext } from '@heynixie/tools/definition';
 import type { NoteWriter } from '../types';
 
 // The writer and the model come from the run, never from a tool's input: the conversation, or the

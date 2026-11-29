@@ -1,4 +1,4 @@
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { TaskMessaging, TasksContext } from '../types';

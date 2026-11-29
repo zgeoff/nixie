@@ -1,7 +1,7 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import invariant from 'tiny-invariant';
-import { isPriceMicros } from '../build-tool-registry';
 import type { RegisteredTool, ToolCall, ToolRun } from '../types';
+import { isPriceMicros } from './is-price-micros';
 import type { PaidPreparation } from './types';
 
 export interface PaidCallFacts {

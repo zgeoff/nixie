@@ -1,5 +1,6 @@
 import type { EffectDeclaration } from '@heynixie/policy';
 import { hasQueuedEffect } from '@heynixie/policy';
+import { isPriceMicros } from './paid/is-price-micros';
 import { buildSchemaParser } from './schema/build-schema-parser';
 import type { RegisteredTool, ToolDefinition, ToolRegistry, ToolSource } from './types';
 
@@ -138,8 +139,4 @@ function findInSources(sources: readonly ToolSource[], name: string): Registered
   }
 
   return null;
-}
-
-export function isPriceMicros(price: number): boolean {
-  return Number.isInteger(price) && price > 0;
 }

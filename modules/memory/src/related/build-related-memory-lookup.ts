@@ -1,4 +1,4 @@
-import type { RelatedMemoryLookup } from '@heynixie/tools';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { ConversationMemoryStore } from '../tool/memory-tool-store';
 
 const relatedLookupTimeoutMs = 3000;

@@ -6,7 +6,7 @@ import { buildSandboxSpec, buildWorkerRunOwner } from '@heynixie/sandbox';
 import type { SandboxCount } from '@heynixie/spend';
 import { checkSpendTurns } from '@heynixie/spend';
 import { readTaskGateSnapshot } from '@heynixie/tasks';
-import type { RunEndpoint } from '@heynixie/tools';
+import type { RunEndpoint } from '@heynixie/tools/definition';
 import type { ModelCallUsage } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { resolvePlanTurnProfile } from '../turn/resolve-plan-turn-profile';

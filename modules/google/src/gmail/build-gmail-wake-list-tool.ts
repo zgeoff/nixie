@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatDurationText, readWakeRules } from '@heynixie/triggers';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { buildGmailMailbox } from './build-gmail-mailbox';

@@ -11,7 +11,7 @@ import {
 import type { ActionAttempt, ActionConnector, ProviderResponse } from '@heynixie/connectors';
 import { CodeSandboxDestroyError } from '@heynixie/connectors';
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 

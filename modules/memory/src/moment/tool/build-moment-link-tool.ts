@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { ItemIDStore } from '../../types';
 import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';

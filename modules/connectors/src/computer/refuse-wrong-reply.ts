@@ -1,4 +1,4 @@
-import type { DirectResult } from '@heynixie/tools';
+import type { DirectResult } from '@heynixie/tools/definition';
 import { refuseComputer } from './run-computer-call';
 
 export function refuseWrongReply(): DirectResult {

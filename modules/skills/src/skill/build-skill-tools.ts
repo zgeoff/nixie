@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { SkillToolsContext } from '../types';
 import { buildSkillReadTool } from './build-skill-read-tool';
 import { buildSkillReloadAllTool } from './build-skill-reload-all-tool';

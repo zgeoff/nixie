@@ -1,4 +1,4 @@
-import type { ToolSource } from '@heynixie/tools';
+import type { ToolSource } from '@heynixie/tools/definition';
 
 // A tool source that reaches its tools only once they exist: the registry is built before the
 // source starts, so each read asks again, and a source that has not started has no tools.

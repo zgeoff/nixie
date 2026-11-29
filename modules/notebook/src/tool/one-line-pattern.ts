@@ -1,4 +1,4 @@
-import type { JsonSchema } from '@heynixie/tools';
+import type { JsonSchema } from '@heynixie/tools/definition';
 import { linkTypes } from '../types';
 
 // one line: no line break

@@ -1,6 +1,6 @@
 import type { ModelPrices } from '@heynixie/models';
 import { buildCallCost } from '@heynixie/models';
-import type { ToolStepHold } from '@heynixie/tools';
+import type { ToolStepHold } from '@heynixie/tools/definition';
 import type { ModelCallUsage } from '@heynixie/wire';
 
 export interface CallBudget {

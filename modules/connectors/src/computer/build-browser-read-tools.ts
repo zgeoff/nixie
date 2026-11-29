@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { browserPageFields } from './browser-page-fields';
 import { buildIdleNote } from './build-idle-note';

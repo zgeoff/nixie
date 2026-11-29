@@ -1,5 +1,5 @@
 import { layoutLimits, regionBackgroundNames } from '@heynixie/contract';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import type { ParsedLayout } from '../layout/parse-layout';

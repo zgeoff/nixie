@@ -3,7 +3,7 @@ import type { ContentSource } from '@heynixie/log';
 import type { RuleSource } from '@heynixie/policy';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { RunCheck } from '@heynixie/sessions';
-import type { MemoryWriteVerdict } from '@heynixie/tools';
+import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import type { Selectable, Transaction } from 'kysely';
 import type { FoldOrderRequest } from '../fold/write-fold-order';
 import type {

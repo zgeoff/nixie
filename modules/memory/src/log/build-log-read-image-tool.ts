@@ -1,6 +1,6 @@
 import type { Log } from '@heynixie/log';
 import { readOwnerImage } from '@heynixie/tasks';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 const logReadImageInput = {

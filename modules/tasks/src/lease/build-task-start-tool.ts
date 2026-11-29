@@ -1,4 +1,5 @@
-import type { RelatedMemoryLookup, ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { TaskStartBounds } from '../types';
 import { buildRunnerStartTool } from './build-runner-start-tool';
 import type { StartMessaging, StartToolContext } from './types';

@@ -6,7 +6,8 @@ import { parseJSONObject, readRecords } from '@heynixie/log';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { createConversationTask } from '@heynixie/tasks';
 import { waitForCondition } from '@heynixie/testing';
-import { buildToolRegistry, startToolEndpoint } from '@heynixie/tools';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import {
   buildMockToolCall,
   buildMockToolContext,

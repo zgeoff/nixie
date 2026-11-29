@@ -1,4 +1,4 @@
-import type { DirectResult } from '@heynixie/tools';
+import type { DirectResult } from '@heynixie/tools/definition';
 
 const messages: Readonly<Record<string, string>> = {
   UNKNOWN_DEVICE: 'No device of yours has this ID. devices.list names them.',

@@ -1,6 +1,7 @@
 import type { TaskMessaging, TaskStartBounds } from '@heynixie/tasks';
 import { buildRunnerStartTool } from '@heynixie/tasks';
-import type { RelatedMemoryLookup, ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { codingToolNames } from '../connector/coding-tool-names';
 import type { CodingAdapter, CodingToolContext } from '../types';
 

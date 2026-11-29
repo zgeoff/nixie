@@ -1,5 +1,5 @@
 import { untilConventions } from '@heynixie/prompts';
-import type { ToolContext, ToolDefinition } from '@heynixie/tools';
+import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';
 import { labelInputSchema } from '../label/label-input-schema';

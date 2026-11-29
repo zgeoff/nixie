@@ -1,7 +1,7 @@
 import type { JSONObject, Log } from '@heynixie/log';
 import { findMcpToolOverride } from '@heynixie/policy';
-import { buildSchemaParser } from '@heynixie/tools';
-import type { RegisteredTool, SchemaCheck, ToolSource } from '@heynixie/tools';
+import { buildSchemaParser } from '@heynixie/tools/definition';
+import type { RegisteredTool, SchemaCheck, ToolSource } from '@heynixie/tools/definition';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxiedCallResult } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';

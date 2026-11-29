@@ -4,7 +4,7 @@ import { bindHarness, grantModelSecret } from '@heynixie/models';
 import type { Harness, ModelRole, ResolvedProfile } from '@heynixie/models';
 import type { GuestCommand, Sandbox, SandboxAdapter, SandboxLimits } from '@heynixie/sandbox';
 import type { TasksContext } from '@heynixie/tasks';
-import type { RunEndpoint, ToolEndpoint, ToolRunModel } from '@heynixie/tools';
+import type { RunEndpoint, ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import { isContextOverflow } from '../utils/is-context-overflow';

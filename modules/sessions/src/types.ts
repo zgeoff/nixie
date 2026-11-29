@@ -7,14 +7,8 @@ import type { PromptOverrides } from '@heynixie/prompts';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
 import type { SpendContext } from '@heynixie/spend';
 import type { StepInput, TaskMessaging, TaskReport, TasksContext } from '@heynixie/tasks';
-import type {
-  ApprovedCallRequest,
-  ApprovedReply,
-  ApprovedRun,
-  RunEndpoint,
-  ToolRunModel,
-  ToolStepHold,
-} from '@heynixie/tools';
+import type { RunEndpoint, ToolRunModel, ToolStepHold } from '@heynixie/tools/definition';
+import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { InboxMessage, ModelCallUsage, SessionPoint, TurnProfile } from '@heynixie/wire';
 import type { StatusRegistry } from './session/build-status-registry';
 import type { SessionGuard } from './utils/make-session-guard';

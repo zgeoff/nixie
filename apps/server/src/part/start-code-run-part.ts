@@ -3,7 +3,7 @@ import type { DefinitionsInForce } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log';
 import { buildNoteBodies } from '@heynixie/notebook';
 import type { SandboxAdapter } from '@heynixie/sandbox';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';
 import type { ServerPartsOptions } from '../server/start-server';
 import { readRunSkills } from '../skill/read-run-skills';

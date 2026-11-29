@@ -1,6 +1,6 @@
 import type { ActionConnector } from '@heynixie/connectors';
 import type { Logger } from '@heynixie/logger';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 
 export interface LogConnector {
   readonly tool: ToolDefinition;

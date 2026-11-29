@@ -1,6 +1,6 @@
 import type { SkillToolsContext, SkillVendorContext } from '@heynixie/skills';
 import { buildSkillTools, buildSkillVendorTool } from '@heynixie/skills';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { readRunSkillList } from '../skill/read-run-skill-list';
 
 export function buildConversationSkillTools(

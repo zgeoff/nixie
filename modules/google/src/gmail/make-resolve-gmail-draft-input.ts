@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { InputResolution, ToolResolveContext } from '@heynixie/tools';
+import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { buildDraftDigest } from './build-draft-digest';

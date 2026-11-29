@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { MailHTMLReader, MailToolContext } from '../types';
 import { buildMailListTool } from './build-mail-list-tool';
 import { buildMailReadTool } from './build-mail-read-tool';

@@ -14,8 +14,9 @@ import {
   startTestSessionHost,
 } from '@heynixie/sessions/test-utils';
 import { seedDefinitionTask, writeTestTriggerFire } from '@heynixie/tasks/test-utils';
-import type { ConnectionChoice } from '@heynixie/tools';
-import { buildToolRegistry, startToolEndpoint } from '@heynixie/tools';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { ConnectionChoice } from '@heynixie/tools/run';
 import { buildMockToolDefinition, withTestToolClient } from '@heynixie/tools/test-utils';
 import { triggersProjections } from '@heynixie/triggers';
 import { createFakeClock } from '@zgeoff/testing/clock';

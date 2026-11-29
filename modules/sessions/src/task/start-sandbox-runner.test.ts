@@ -29,7 +29,7 @@ import {
   writeTestTriggerFire,
 } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { ToolSource } from '@heynixie/tools';
+import type { ToolSource } from '@heynixie/tools/definition';
 import {
   buildMockToolCall,
   buildMockToolContext,

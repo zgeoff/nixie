@@ -1,7 +1,7 @@
 import { createShortID } from '@heynixie/db';
 import type { CollectedOutput } from '@heynixie/sandbox';
-import type { ToolImage, ToolOutcome, ToolRun } from '@heynixie/tools';
-import { ToolResultRefusedError } from '@heynixie/tools';
+import type { ToolImage, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
+import { ToolResultRefusedError } from '@heynixie/tools/definition';
 import { fitFetchedImage } from '../fetch/fit-fetched-image';
 import { getPageSession } from '../utils/get-page-session';
 import { probeSessionEnded } from '../web/probe-session-ended';

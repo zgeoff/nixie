@@ -1,4 +1,4 @@
-import type { DirectResult } from '@heynixie/tools';
+import type { DirectResult } from '@heynixie/tools/definition';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { refuseComputer } from './run-computer-call';
 

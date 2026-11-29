@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ConnectorFailure } from '@heynixie/tools';
+import type { ConnectorFailure } from '@heynixie/tools/definition';
 import { buildGoogleFailure } from './build-google-failure';
 
 interface FailureCase {

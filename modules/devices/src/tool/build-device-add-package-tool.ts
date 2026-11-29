@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildTarballURL } from '../package/build-tarball-url';
 import { toPackageCardBytes } from '../package/package-card';
 import type { DeviceToolOptions } from './device-tool-options';

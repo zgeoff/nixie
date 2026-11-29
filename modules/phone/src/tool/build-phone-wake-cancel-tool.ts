@@ -1,5 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { endWakeRuleInTransaction, readWakeRules } from '@heynixie/triggers';
 import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';

@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition, ToolResolveContext } from '@heynixie/tools';
+import type { ToolDefinition, ToolResolveContext } from '@heynixie/tools/definition';
 import { buildDeviceTools } from '../tool/build-device-tools';
 import type { DeviceToolOptions } from '../tool/device-tool-options';
 

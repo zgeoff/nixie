@@ -13,8 +13,9 @@ import type { JSONObject } from '@heynixie/log';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
 import { makeDecisionPoint } from '@heynixie/policy';
 import { makeAttemptCheck } from '@heynixie/server';
-import type { ToolDefinition } from '@heynixie/tools';
-import { buildToolRegistry, toolCalledCodec } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { toolCalledCodec } from '@heynixie/tools/records';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import invariant from 'tiny-invariant';
 
 // The attempt check is the one that a running nixie runs, over no rules, so every call asks.

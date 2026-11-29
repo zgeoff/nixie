@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log';
-import type { ToolDefinition, ToolOutcome, ToolResolveContext } from '@heynixie/tools';
-import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome, ToolResolveContext } from '@heynixie/tools/definition';
+import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { StartDeclaration, StartableRunner } from '../runner/types';

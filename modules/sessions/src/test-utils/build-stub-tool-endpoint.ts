@@ -1,10 +1,5 @@
-import type {
-  ApprovedCallRequest,
-  ApprovedRun,
-  GuestToolRun,
-  ToolEndpoint,
-  ToolSession,
-} from '@heynixie/tools';
+import type { GuestToolRun, ToolEndpoint, ToolSession } from '@heynixie/tools/definition';
+import type { ApprovedCallRequest, ApprovedRun } from '@heynixie/tools/run';
 
 interface StubStepToken {
   readonly stepRunID: string;

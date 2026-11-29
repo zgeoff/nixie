@@ -1,4 +1,4 @@
-import type { RelatedMemoryLookup } from '@heynixie/tools';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { ReadZone } from '@heynixie/triggers';
 import type { DefinitionsContext } from '../types';
 

@@ -1,4 +1,4 @@
-import type { ImageRoom } from '@heynixie/tools';
+import type { ImageRoom } from '@heynixie/tools/definition';
 import type { LiveImages } from '../inbox/read-live-inbox';
 
 // What the live tally leaves of the budget, in the same base64 bytes that the reserver counts.

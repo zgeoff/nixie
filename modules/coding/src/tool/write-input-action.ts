@@ -1,7 +1,7 @@
 import { withWriteTransaction } from '@heynixie/log';
 import type { TasksTables } from '@heynixie/tasks';
 import { isFinishedState, parseStepRunID, readLeasedStepHop } from '@heynixie/tasks';
-import type { ToolCall, ToolContext } from '@heynixie/tools';
+import type { ToolCall, ToolContext } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { readBinding } from '../session/read-binding';
 import type { Binding, CodingContext } from '../types';

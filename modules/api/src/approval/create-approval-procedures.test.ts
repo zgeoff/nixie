@@ -38,7 +38,7 @@ import {
   writeTaskControl,
 } from '@heynixie/tasks';
 import { buildTaskSeeder, seedDefinitionTask } from '@heynixie/tasks/test-utils';
-import { toolCalledCodec } from '@heynixie/tools';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { buildProposalCoreDeps } from '../proposal/build-proposal-core-deps';
 import { buildTestClient } from '../test-utils/build-test-client';

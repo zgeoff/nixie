@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { SkillToolsContext } from '../types';
 import { runSkillReload } from './run-skill-reload';
 import { skillReloadOutput } from './skill-reload-output';

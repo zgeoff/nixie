@@ -1,4 +1,4 @@
-import type { RelatedMemoryLookup } from '@heynixie/tools';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import type { TaskMessaging, TasksContext } from '../types';
 
 export type StartToolContext = Pick<TasksContext, 'clock' | 'definitions' | 'log' | 'runners'>;

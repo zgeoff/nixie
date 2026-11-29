@@ -12,8 +12,10 @@ import {
   buildTestRunSettings,
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
-import type { ToolDefinition, ToolEndpoint, ToolEndpointOptions } from '@heynixie/tools';
-import { buildToolRegistry, startToolEndpoint } from '@heynixie/tools';
+import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
+import type { ToolEndpointOptions } from '@heynixie/tools/endpoint';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { getSandboxRootDir } from '../part/get-sandbox-root-dir';
 import { buildTestFakeSandboxes } from './build-test-fake-sandboxes';
 import { createTestSandboxes } from './create-test-sandboxes';

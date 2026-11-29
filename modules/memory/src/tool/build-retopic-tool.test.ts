@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log';
 import { readRecordAttachments, readRecords, removeRecordKey, writeRecords } from '@heynixie/log';
-import type { MemoryWriteVerdict, ToolDefinition } from '@heynixie/tools';
+import type { MemoryWriteVerdict, ToolDefinition } from '@heynixie/tools/definition';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import {

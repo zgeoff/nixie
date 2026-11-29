@@ -1,7 +1,7 @@
-import type { ConnectorFailure } from '@heynixie/tools';
+import type { ConnectorFailure } from '@heynixie/tools/definition';
 import type { ImageSize } from './image/image-size';
 
-export type { ConnectorFailure } from '@heynixie/tools';
+export type { ConnectorFailure } from '@heynixie/tools/definition';
 
 export type {
   ActionAttempt,

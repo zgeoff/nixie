@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { codingDeclarations } from '../connector/coding-declarations';
 import { codingToolNames } from '../connector/coding-tool-names';

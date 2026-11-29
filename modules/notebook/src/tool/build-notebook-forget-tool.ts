@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildUnknownNote } from '../write/write-note-link';
 import { buildNoteHidden } from './build-note-hidden';

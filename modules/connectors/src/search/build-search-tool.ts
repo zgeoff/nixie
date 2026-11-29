@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { JSONObject, Log } from '@heynixie/log';
 import { periodOf } from '@heynixie/periods';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { SearchHit, SearchProvider, SearchRequest } from '../types';

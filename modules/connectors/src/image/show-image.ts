@@ -1,4 +1,4 @@
-import type { ToolImage, ToolRun } from '@heynixie/tools';
+import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
 import { fitFetchedImage } from '../fetch/fit-fetched-image';
 
 export interface ShownImage {

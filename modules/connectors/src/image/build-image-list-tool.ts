@@ -1,4 +1,4 @@
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';

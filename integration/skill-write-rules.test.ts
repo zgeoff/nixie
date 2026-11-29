@@ -9,7 +9,8 @@ import { makeDecisionPoint } from '@heynixie/policy';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { readProposal } from '@heynixie/proposals';
 import { buildSkillTools } from '@heynixie/skills';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {

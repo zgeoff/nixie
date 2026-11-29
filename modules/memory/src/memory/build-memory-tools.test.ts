@@ -8,8 +8,10 @@ import {
   readStarterRules,
 } from '@heynixie/policy/test-utils';
 import { readProposal } from '@heynixie/proposals';
-import type { ToolCallOptions, ToolRun } from '@heynixie/tools';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import type { ToolRun } from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { ToolCallOptions } from '@heynixie/tools/run';
+import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { defaultGateLimits } from '../gate/default-gate-limits';

@@ -1,7 +1,7 @@
 import type { ConsentCheck, DecisionInputs, JSONObject, Log } from '@heynixie/log';
 import { JSON_OBJECT_SCHEMA, readRecords } from '@heynixie/log';
 import type { CallDestination } from '@heynixie/policy';
-import { toolCalledCodec } from '@heynixie/tools';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 
 // What a tool_called record holds that the decision point reads again.

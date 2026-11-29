@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { readRecords } from '@heynixie/log';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import type { RelatedMemoryLookup } from '@heynixie/tools';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { RelatedMemoryLookup } from '@heynixie/tools/related';
+import { runToolCall } from '@heynixie/tools/run';
 import {
   buildMockToolCall,
   buildMockToolContext,

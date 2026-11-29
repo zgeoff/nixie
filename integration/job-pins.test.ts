@@ -8,8 +8,10 @@ import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { createConversationTask, planSandboxStart } from '@heynixie/tasks';
 import { buildMockTaskStartBounds } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { ConnectionChoice, ToolDefinition } from '@heynixie/tools';
-import { buildToolRegistry, startToolEndpoint } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import type { ConnectionChoice } from '@heynixie/tools/run';
 import {
   buildMockToolCall,
   buildMockToolContext,

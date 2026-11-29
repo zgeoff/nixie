@@ -21,8 +21,8 @@ import {
   readActedPlaceIDs,
   writePlaceActed,
 } from '@heynixie/policy';
-import type { ToolRegistry } from '@heynixie/tools';
-import { findToolDeclaration, pickPolicyToolName } from '@heynixie/tools';
+import type { ToolRegistry } from '@heynixie/tools/definition';
+import { findToolDeclaration, pickPolicyToolName } from '@heynixie/tools/registry';
 import invariant from 'tiny-invariant';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import { isCallVersionMoved } from './is-call-version-moved';

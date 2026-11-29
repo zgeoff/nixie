@@ -1,5 +1,5 @@
 import { buildCodingTools } from '@heynixie/coding';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { CodingToolsContext } from './types';
 
 // The tools that a model calls on coding sessions, or none without a coding runner.

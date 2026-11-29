@@ -1,7 +1,8 @@
 import type { RunStep, TasksContext } from '@heynixie/tasks';
 import { buildStepRunID } from '@heynixie/tasks';
-import type { ActionQueue, ToolDefinition } from '@heynixie/tools';
-import { buildToolRegistry, findToolDeclaration, runToolCall } from '@heynixie/tools';
+import type { ActionQueue, ToolDefinition } from '@heynixie/tools/definition';
+import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
 
 export interface QueueCheckStepOptions {

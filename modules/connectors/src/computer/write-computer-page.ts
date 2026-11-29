@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { DirectResult, ToolRun } from '@heynixie/tools';
+import type { DirectResult, ToolRun } from '@heynixie/tools/definition';
 import type { ComputerReply } from '@heynixie/wire';
 import { getPageSession } from '../utils/get-page-session';
 import { writeWebFetchPage } from '../web/write-web-fetch-page';

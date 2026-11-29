@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { StartedClaim } from '@heynixie/tasks';
-import { buildSchemaParser } from '@heynixie/tools';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { startTestCoding } from '../test-utils/start-test-coding';
 

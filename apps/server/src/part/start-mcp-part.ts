@@ -7,7 +7,7 @@ import { makeToolChangeNotifier, startMcp } from '@heynixie/mcp';
 import type { ModelCredentials } from '@heynixie/models';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks';
-import { toSDKToolName } from '@heynixie/tools';
+import { toSDKToolName } from '@heynixie/tools/names';
 import type { Cleanup, PartReader } from '../types';
 import type { ServerPartValues } from './server-part-values';
 

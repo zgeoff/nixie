@@ -1,5 +1,5 @@
 import type { ConnectorContext } from '@heynixie/connections';
-import { readRetryAfterMs } from '@heynixie/tools';
+import { readRetryAfterMs } from '@heynixie/tools/run';
 import { parseJSONOrNull } from '@heynixie/wire';
 import { readGoogleError } from '../call/read-google-error';
 import type { GoogleHosts } from '../types';

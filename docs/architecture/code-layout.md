@@ -59,12 +59,18 @@ Pulumi component and the API contract, which each release
 component declares the Pulumi SDKs as peer dependencies with a range, because a deployment's own
 Pulumi program supplies them. That is the one exception to the catalog rule below, and the catalog
 pins the versions the component's tests run against. These rules don't cover the spikes in
-`research/`. A library package is consumed as source: its `exports` map points at `./src/index.ts`,
-and nothing builds it before use. A package whose helpers other packages' tests use exports them as
-a second entry, `./test-utils`. A package that nothing imports, such as the fetch guest or the root
-suites, has no `exports` map. An `exports` map refuses every subpath it does not list, and
-`turbo boundaries` refuses a relative path into another package, so no package but a spike imports
-another package's internal files.
+`research/`.
+
+A library package is consumed as source, and nothing builds it before use. Its `exports` map lists a
+few subpaths, one per area, each pointing at a small entry file that re-exports only that area:
+`@heynixie/tools/registry` is `modules/tools/src/entries/registry/index.ts`. A package that is one
+area keeps `.`, pointing at `./src/index.ts`, and a package with several areas that has not been
+split yet does the same until its split.
+[Decision 0058](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md) gives the reason.
+A package whose helpers other packages' tests use exports them as a second entry, `./test-utils`. A
+package that nothing imports, such as the fetch guest or the root suites, has no `exports` map. An
+`exports` map refuses every subpath it does not list, and `turbo boundaries` refuses a relative path
+into another package, so no package but a spike imports another package's internal files.
 
 Every external version lives once, in the root `workspaces.catalog`. A package writes `"catalog:"`
 for an external dependency and `"workspace:*"` for an internal one, and pins no version itself. The

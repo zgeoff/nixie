@@ -1,6 +1,7 @@
 import type { StepInput } from '@heynixie/tasks';
 import { buildStepRunID, markBeforeTurnFailure, readInbox } from '@heynixie/tasks';
-import type { ApprovedReply, ToolRun, ToolSession, ToolStepHold } from '@heynixie/tools';
+import type { ToolRun, ToolSession, ToolStepHold } from '@heynixie/tools/definition';
+import type { ApprovedReply } from '@heynixie/tools/run';
 import { makeImageReserver } from '../task/make-image-reserver';
 import { makeImageRoomHolder } from '../task/make-image-room-holder';
 import { makeImageRoomReader } from '../task/make-image-room-reader';

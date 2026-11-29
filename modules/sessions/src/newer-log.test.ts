@@ -10,7 +10,7 @@ import {
   taskCreatedCodec,
   writeTaskLimitRaise,
 } from '@heynixie/tasks';
-import { toolCalledCodec, toolResultCodec } from '@heynixie/tools';
+import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { renderInboxMessage } from './inbox/render-inbox-message';
 import { buildMockTaskMessageView } from './test-utils/build-mock-task-message-view';

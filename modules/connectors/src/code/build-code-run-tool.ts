@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { SandboxAdapter } from '@heynixie/sandbox';
-import type { JsonSchema, ToolDefinition } from '@heynixie/tools';
+import type { JsonSchema, ToolDefinition } from '@heynixie/tools/definition';
 import { codeRunLanguages } from './code-run-input';
 import { codeRunLimits } from './code-run-limits';
 import { codeRunToolName } from './code-run-tool-name';

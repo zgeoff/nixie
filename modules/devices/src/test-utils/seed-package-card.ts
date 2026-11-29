@@ -1,7 +1,7 @@
 import type { APIContext } from '@heynixie/api';
 import { writeRecords } from '@heynixie/log';
 import { buildActionProposalInput } from '@heynixie/policy';
-import { toolCalledCodec } from '@heynixie/tools';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { toPackageCardBytes } from '../package/package-card';
 

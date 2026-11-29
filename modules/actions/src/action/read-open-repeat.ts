@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { OpenRepeat } from '@heynixie/tools';
+import type { OpenRepeat } from '@heynixie/tools/definition';
 import type { Kysely } from 'kysely';
 import type { ActionsTables } from '../types';
 import { buildActionHash } from './build-action-hash';

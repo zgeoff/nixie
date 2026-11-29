@@ -1,5 +1,5 @@
 import { withWriteTransaction } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildReminderTriggerID, formatZonedISO, writeTriggerDeferral } from '@heynixie/triggers';
 import { z } from 'zod';
 import type { RemindersContext } from '../types';

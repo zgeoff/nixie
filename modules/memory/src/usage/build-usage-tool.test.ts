@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { buildToolRegistry, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { z } from 'zod';
 import { buildMemoryTools } from '../memory/build-memory-tools';

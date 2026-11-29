@@ -6,7 +6,7 @@ import {
   skillsLockPath,
 } from '@heynixie/definitions';
 import type { RunCheck } from '@heynixie/sessions';
-import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import type { KeyedQueue } from './make-keyed-queue';
 import { makeKeyedQueue } from './make-keyed-queue';
 import { parseSkillVendorInput } from './parse-skill-vendor-input';

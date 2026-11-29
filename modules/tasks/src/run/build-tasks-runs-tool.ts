@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire';
 import { z } from 'zod';
 import { readTaskDirectory } from '../task/read-task-directory';

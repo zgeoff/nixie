@@ -1,8 +1,8 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log';
 import { waitForCondition } from '@heynixie/testing';
-import type { ToolImage } from '@heynixie/tools';
-import { buildToolRegistry } from '@heynixie/tools';
+import type { ToolImage } from '@heynixie/tools/definition';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { PageReply } from '@heynixie/wire';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';

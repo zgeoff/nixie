@@ -1,6 +1,6 @@
 import type { PlaceContext } from '@heynixie/policy';
 import { collectPlacesList, placeKeyKinds, readPlaces, trustLevels } from '@heynixie/policy';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 
 const listArguments = z.object({

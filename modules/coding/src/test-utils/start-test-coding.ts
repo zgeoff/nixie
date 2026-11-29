@@ -15,7 +15,7 @@ import {
   sandboxRunner,
 } from '@heynixie/tasks';
 import { buildMockTaskStartBounds, createTestConversationClaim } from '@heynixie/tasks/test-utils';
-import type { ToolDefinition, ToolOutcome } from '@heynixie/tools';
+import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import type { TriggerCoreContext } from '@heynixie/triggers';
 import { triggersProjections } from '@heynixie/triggers';

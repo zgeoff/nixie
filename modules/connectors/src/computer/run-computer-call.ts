@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { DirectResult, ToolRun } from '@heynixie/tools';
+import type { DirectResult, ToolRun } from '@heynixie/tools/definition';
 import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
 import { makeTypedExemption } from '../page/make-typed-exemption';
 import { refuseFetchURL } from '../page/refuse-fetch-url';

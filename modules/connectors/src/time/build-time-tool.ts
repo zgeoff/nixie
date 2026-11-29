@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import { waitAtFaultPoint } from '@heynixie/tasks';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 
 export interface TimeToolOptions {
   readonly clock: Pick<Clock, 'now'>;

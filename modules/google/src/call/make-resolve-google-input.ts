@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log';
-import type { InputResolution, ToolResolveContext } from '@heynixie/tools';
+import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { parseItemID } from '../gmail/parse-item-id';
 import type { GmailAccess } from '../gmail/types';
 import { forgottenOutcome } from './forgotten-outcome';

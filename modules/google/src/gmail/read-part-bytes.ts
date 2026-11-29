@@ -1,5 +1,5 @@
 import type { ConnectorContext } from '@heynixie/connections';
-import type { ConnectorFailure } from '@heynixie/tools';
+import type { ConnectorFailure } from '@heynixie/tools/definition';
 import { buildGoogleFailure } from '../call/build-google-failure';
 import { buildUnreadableFailure } from '../call/build-unreadable-failure';
 import type { GoogleHosts } from '../types';

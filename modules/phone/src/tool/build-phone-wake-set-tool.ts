@@ -1,6 +1,6 @@
 import { withWriteTransaction } from '@heynixie/log';
 import { conversationTaskID } from '@heynixie/tasks';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import {
   formatDurationText,
   pickWakeTiming,

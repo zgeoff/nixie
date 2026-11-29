@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log';
 import { startTestMemory } from '@heynixie/memory/test-utils';
-import { toolCalledCodec } from '@heynixie/tools';
+import { toolCalledCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { readRetopicBodyFields } from './read-retopic-body-fields';
 

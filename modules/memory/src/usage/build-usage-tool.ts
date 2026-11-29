@@ -1,5 +1,5 @@
 import { formatMemoryDay } from '@heynixie/sessions';
-import type { ToolDefinition } from '@heynixie/tools';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 import type { PageShape } from '../recall/build-page-outcome';

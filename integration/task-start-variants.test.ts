@@ -17,7 +17,8 @@ import {
   buildTaskSeeder,
   startTestTasks,
 } from '@heynixie/tasks/test-utils';
-import { buildToolRegistry, findToolDeclaration, runToolCall } from '@heynixie/tools';
+import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
