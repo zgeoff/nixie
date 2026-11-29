@@ -793,8 +793,15 @@ test('it collects each rebuild a step committed with the sequence of its record'
     rebuild: { reason: 'lost' },
   });
 
-  expect(buildActivity([started, opened])).toMatchObject([
-    { rebuilds: [{ reason: 'lost', sequence: 2 }] },
+  expect(buildActivity([started, opened])).toStrictEqual([
+    {
+      calls: [],
+      key: 1,
+      kind: 'step',
+      rebuilds: [{ reason: 'lost', sequence: 2 }],
+      records: [started, opened],
+      status: 'running',
+    },
   ]);
 });
 
