@@ -1,6 +1,7 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -29,10 +30,28 @@ async function setupTest(scanLimits?: LogReadScanLimits) {
       })),
     );
 
+  const writeFillerToolResults = (count: number) =>
+    writeRecords(
+      memory.log,
+      Array.from({ length: count }, (_, index) => ({
+        kind: 'tool_result' as const,
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        erasable: { result: { page: `Nothing to see in result ${index}` } },
+      })),
+    );
+
+  const tool = buildLogReadTool(memory.log, () => Promise.resolve(new Map()), scanLimits);
+  const registered = buildToolRegistry([tool]).findTool('log.read');
+
+  invariant(registered, 'the registry holds log.read');
+
   return {
     log: memory.log,
     writeFillerReplies,
-    tool: buildLogReadTool(memory.log, () => Promise.resolve(new Map()), scanLimits),
+    writeFillerToolResults,
+    tool,
+    parseInput: registered.parseInput,
   };
 }
 
@@ -310,7 +329,7 @@ test('it gives a tool result the eventID of the call it answers', async () => {
   ]);
 
   const outcome = await ctx.tool.run(
-    { callID: 'call-1', tool: 'log.read', input: {}, toolUseID: null },
+    { callID: 'call-1', tool: 'log.read', input: { include: ['tools'] }, toolUseID: null },
     buildMockToolContext(),
   );
 
@@ -508,6 +527,7 @@ test.each([
   { name: 'to', extra: { to: '2026-10-12' } },
   { name: 'query', extra: { query: 'reply' } },
   { name: 'limit', extra: { limit: 5 } },
+  { name: 'include', extra: { include: ['owner'] } },
 ])('it refuses record beside $name', async (row) => {
   const ctx = await setupTest();
   const eventID = await writeReplyRecord(ctx.log, 'A short reply');
@@ -673,11 +693,7 @@ test('it says a search stopped early when no page in the cap holds a match', asy
   });
 });
 
-test.each([
-  { role: 'owner', text: 'Is the locker code still 2291?' },
-  { role: 'assistant', text: 'It is 2291.' },
-  { role: 'tool', text: expect.stringContaining('The locker code is 2291.') },
-] as const)('it reads only the $role entries when role is $role', async (row) => {
+test('it reads only the owner messages and the replies when include is absent, from a thread that holds every type', async () => {
   const ctx = await setupTest();
 
   await writeOwnerMessageRecord(ctx.log, {
@@ -695,10 +711,43 @@ test.each([
       thread: 'conversation',
       erasable: { result: { page: 'The locker code is 2291.' } },
     },
+    {
+      kind: 'action.outcome',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        actionID: 'b-uuid',
+        tool: 'locker.open',
+        status: 'done',
+        attempt: 1,
+        reason: null,
+      },
+      erasable: { result: { opened: 'Locker 2291 opened' } },
+    },
+    {
+      kind: 'task_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        messageID: 'r8d2',
+        from: 't4m2',
+        to: 'conversation',
+        kind: 'report',
+        replyTo: null,
+        onBehalfOf: [],
+        hop: 1,
+        hopLimit: 6,
+        wake: true,
+        woke: true,
+        opensWait: false,
+        source: 'task:t4m2',
+      },
+      erasable: { body: 'Locker 2291 is empty.' },
+    },
   ]);
 
   const outcome = await ctx.tool.run(
-    { callID: 'call-1', tool: 'log.read', input: { role: row.role }, toolUseID: null },
+    { callID: 'call-1', tool: 'log.read', input: {}, toolUseID: null },
     buildMockToolContext(),
   );
 
@@ -707,7 +756,269 @@ test.each([
   const entrySchema = z.object({ role: z.string(), text: z.string() });
   const parsed = z.object({ entries: z.array(entrySchema) }).parse(outcome.result);
 
-  expect(parsed.entries).toStrictEqual([{ role: row.role, text: row.text }]);
+  expect(parsed.entries).toStrictEqual([
+    { role: 'owner', text: 'Is the locker code still 2291?' },
+    { role: 'assistant', text: 'It is 2291.' },
+  ]);
+});
+
+test.each([
+  { include: ['owner'], entries: [{ role: 'owner', text: 'Is the locker code still 2291?' }] },
+  { include: ['assistant'], entries: [{ role: 'assistant', text: 'It is 2291.' }] },
+  {
+    include: ['tools'],
+    entries: [
+      { role: 'tool', text: expect.stringContaining('The locker code is 2291.') },
+      { role: 'tool', text: expect.stringContaining('Locker 2291 opened') },
+    ],
+  },
+  {
+    include: ['tasks'],
+    entries: [{ role: 'task', text: 'report r8d2 from task t4m2\nLocker 2291 is empty.' }],
+  },
+  {
+    include: ['owner', 'assistant'],
+    entries: [
+      { role: 'owner', text: 'Is the locker code still 2291?' },
+      { role: 'assistant', text: 'It is 2291.' },
+    ],
+  },
+  {
+    include: ['tasks', 'owner'],
+    entries: [
+      { role: 'owner', text: 'Is the locker code still 2291?' },
+      { role: 'task', text: 'report r8d2 from task t4m2\nLocker 2291 is empty.' },
+    ],
+  },
+] as const)('it reads only the $include entries when include is $include', async (row) => {
+  const ctx = await setupTest();
+
+  await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Is the locker code still 2291?',
+    spans: [{ start: 0, end: 30, source: 'typed' }],
+  });
+
+  await writeReplyRecord(ctx.log, 'It is 2291.');
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'The locker code is 2291.' } },
+    },
+    {
+      kind: 'action.outcome',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        actionID: 'b-uuid',
+        tool: 'locker.open',
+        status: 'done',
+        attempt: 1,
+        reason: null,
+      },
+      erasable: { result: { opened: 'Locker 2291 opened' } },
+    },
+    {
+      kind: 'task_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        messageID: 'r8d2',
+        from: 't4m2',
+        to: 'conversation',
+        kind: 'report',
+        replyTo: null,
+        onBehalfOf: [],
+        hop: 1,
+        hopLimit: 6,
+        wake: true,
+        woke: true,
+        opensWait: false,
+        source: 'task:t4m2',
+      },
+      erasable: { body: 'Locker 2291 is empty.' },
+    },
+  ]);
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { include: row.include }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  invariant(outcome.status === 'ok', 'the read is accepted');
+
+  const entrySchema = z.object({ role: z.string(), text: z.string() });
+  const parsed = z.object({ entries: z.array(entrySchema) }).parse(outcome.result);
+
+  expect(parsed.entries).toStrictEqual([...row.entries]);
+});
+
+test('it skips a tool result that holds a searched word and finds the owner message that holds it when include is absent', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { body: '{"status":"marigold","items":[]}' } },
+    },
+  ]);
+
+  const matched = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Plant the marigold seeds on Sunday',
+    spans: [{ start: 0, end: 34, source: 'typed' }],
+  });
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { query: 'marigold' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      entries: [
+        {
+          eventID: String(matched),
+          role: 'owner',
+          recordedAt: expect.toBeString(),
+          text: 'Plant the marigold seeds on Sunday',
+          isCut: false,
+        },
+      ],
+      next: null,
+    },
+    record: { eventIDs: [String(matched)], next: null },
+  });
+});
+
+test('it finds an owner message past more tool results than the empty-search budget in one call when include is absent', async () => {
+  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
+
+  await ctx.writeFillerToolResults(30);
+
+  const matched = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'The cobalt kettle needs descaling',
+    spans: [{ start: 0, end: 33, source: 'typed' }],
+  });
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { query: 'cobalt kettle' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      entries: [
+        {
+          eventID: String(matched),
+          role: 'owner',
+          recordedAt: expect.toBeString(),
+          text: 'The cobalt kettle needs descaling',
+          isCut: false,
+        },
+      ],
+      next: null,
+    },
+    record: { eventIDs: [String(matched)], next: null },
+  });
+});
+
+test.each([
+  { name: 'role', input: { role: 'owner' } },
+  { name: 'an empty include', input: { include: [] } },
+  { name: 'a name include does not know', input: { include: ['summaries'] } },
+  { name: 'a name twice in include', input: { include: ['owner', 'owner'] } },
+])('it rejects $name in its input schema', async (row) => {
+  const ctx = await setupTest();
+
+  expect(ctx.parseInput(row.input)).toMatchObject({ isValid: false });
+});
+
+test('it accepts every include name together in its input schema', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.parseInput({ include: ['owner', 'assistant', 'tools', 'tasks'] })).toStrictEqual({
+    isValid: true,
+  });
+});
+
+test.each([
+  {
+    kind: 'tool result',
+    record: {
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'The locker code is 2291.' } },
+    },
+    role: 'tool',
+    text: expect.stringContaining('The locker code is 2291.'),
+  },
+  {
+    kind: 'task message',
+    record: {
+      kind: 'task_message' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: {
+        messageID: 'r8d2',
+        from: 't4m2',
+        to: 'conversation',
+        kind: 'report',
+        replyTo: null,
+        onBehalfOf: [],
+        hop: 1,
+        hopLimit: 6,
+        wake: true,
+        woke: true,
+        opensWait: false,
+        source: 'task:t4m2',
+      },
+      erasable: { body: 'Locker 2291 is empty.' },
+    },
+    role: 'task',
+    text: 'report r8d2 from task t4m2\nLocker 2291 is empty.',
+  },
+])('it reads a $kind whole with record, which a read without include leaves out', async (row) => {
+  const ctx = await setupTest();
+  const [written] = await writeRecords(ctx.log, [row.record]);
+
+  invariant(written, 'the log wrote the record');
+
+  const outcome = await ctx.tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { record: String(written.sequence) },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      entries: [
+        {
+          eventID: String(written.sequence),
+          role: row.role,
+          recordedAt: expect.toBeString(),
+          text: row.text,
+          isCut: false,
+        },
+      ],
+      next: null,
+    },
+    record: { eventIDs: [String(written.sequence)], next: null },
+  });
 });
 
 test('it keeps a page of long tool results under the byte limit and pages on with a next cursor', async () => {
@@ -739,7 +1050,7 @@ test('it keeps a page of long tool results under the byte limit and pages on wit
       {
         callID: 'call-1',
         tool: 'log.read',
-        input: { role: 'tool', limit: 50, ...(after === undefined ? {} : { after }) },
+        input: { include: ['tools'], limit: 50, ...(after === undefined ? {} : { after }) },
         toolUseID: null,
       },
       buildMockToolContext(),
