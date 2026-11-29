@@ -34,11 +34,11 @@ as [Exit codes](exit-codes.md) says.
    nixie", and its state reads "Running" or "Idle".
 
 2. Tell the coding gateway that the session waits for you. The `--state` values of this journey are
-   `needs_you` and `done`; they are session states, and `bun verify done` is a separate command. Do
+   `blocked` and `done`; they are session states, and `bun verify done` is a separate command. Do
    not run `browser goto` after this, so the next snapshot shows what the live stream moved.
 
    ```bash
-   bun verify action set-session-state --state needs_you
+   bun verify action set-session-state --state blocked
    bun verify browser snapshot
    ```
 

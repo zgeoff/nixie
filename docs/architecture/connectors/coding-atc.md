@@ -63,15 +63,18 @@ The adapter maps atc's session state to the coding module's `SessionState`:
 
 | atc                                            | Session state |
 | ---------------------------------------------- | ------------- |
-| `running`                                      | `running`     |
-| `needs_you`                                    | `waiting`     |
+| `working`                                      | `running`     |
+| `blocked`, whatever its `kind`                 | `waiting`     |
+| `idle`                                         | `idle`        |
 | `done`                                         | `idle`        |
+| `error`, a failed turn of a live session       | `idle`        |
 | `exited`, with `lifecycle.harness` `suspended` | `gone`        |
 | `exited`, otherwise                            | `ended`       |
 | the answer `no_such_session`                   | `gone`        |
 
-atc may add a state value in a later release. On a value the table lacks, the adapter keeps the last
-state it mapped and logs the value.
+atc 9.0.0 named these states; the 8.x values `running` and `needs_you` are no longer valid, and the
+client and gateway refuse another major. atc may add a state value in a later release. On a value
+the table lacks, the adapter keeps the last state it mapped and logs the value.
 
 `events` builds each session event from the trail:
 
