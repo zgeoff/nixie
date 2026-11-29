@@ -146,27 +146,24 @@ of one. The tool checks the folder against:
 A skill that fails a folder check returns every problem as an error.
 
 `skill_write` also reads the skill's base: the version in force that the write would replace, or
-none for a new skill. Then it runs the token check of the memory content gate on the files, which
-[the token check](../memory/writes.md#the-token-check) covers. The check succeeds when every
-destination-like token in the files appears in the persona, in a skill in force, or in the user's 20
-latest messages on the thread, the default size of the gate's
-[evidence window](../memory/writes.md#the-content-gate). `skill_write` uses that default and never
-reads the deployment's `evidence_window` setting.
+none for a new skill. It never checks the places that the files name. Writing a skill reaches no
+one, and a skill that names a place the user never trusted takes effect like any other. The first
+call that the skill leads to, to that place, meets [the decision point](../policy/decision-point.md)
+like any other call, and an acting call there asks.
 
 A skill that passes the folder checks either applies at once, as
 [writes under a rule](#writes-under-a-rule) describes, or becomes a proposal. The server writes the
-proposal as a record on the calling task's thread. The record holds the files, the base, the first
-token that failed the token check, and the task run and the tool call that wrote it, so the review
-shows a destination the user never named. The model reads the proposal by its
+proposal as a record on the calling task's thread. The record holds the files, the base, and the
+task run and the tool call that wrote it. The model reads the proposal by its
 [short ID](./database.md#short-ids).
 
 ### The review of a proposal
 
 The user reviews a proposal through the skill host commands, which
 [host commands](../deployment/host-commands.md#memory) lists. The commands show each pending
-proposal with its files, the version of the skill in force at the time of the listing, and the
-outcome of the token check, so a diff of each file against the version in force shows what the
-proposal changes. The user gives the proposal and its skill hash in each answer.
+proposal with its files and the version of the skill in force at the time of the listing, so a diff
+of each file against the version in force shows what the proposal changes. The user gives the
+proposal and its skill hash in each answer.
 
 The server refuses an answer when the diff the user read no longer shows what the answer changes:
 
@@ -217,8 +214,6 @@ A write that passes the folder checks becomes a proposal, and never applies, in 
 - The matched allow rules leave `skill_write` unnamed, such as when only the `allow-notes` rule of
   the [starter rules](../../../deploy/compose/definitions/rules/starter.yaml) matches the `note`
   effect.
-- The token check fails. The check runs under every rule, because the worst skill nixie could write
-  is one that sends future tasks to a destination the user never named.
 - Another write changed the skill after the tool read the base and before the write applies, so
   applying would replace a version the model never saw.
 
@@ -263,8 +258,8 @@ tool refuses to replace a skill of the user's own, one with no lock entry.
 
 The pull request body holds a review report that the tool builds from the files:
 
-- each destination-like token, by the token check that `skill_write` runs, with the file and line
-  where it appears
+- each destination-like token, by the token check of the memory gate, with the file and line where
+  it appears
 - each line that installs a package or reaches the network, such as `pip install` or `curl`
 - the skill's `allowed-tools` and `compatibility` fields, which nixie never grants
 - the commit's signature, when the publisher signed it, as GitHub verified it or with the reason it

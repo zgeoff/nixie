@@ -160,6 +160,14 @@ A lookalike letter from another script fails every comparison. The token check s
 harmful poisoned memory, one that points nixie at an attacker's destination, whatever the checker
 answers.
 
+The token check of a self-note and of a write from a photo asks whether the user typed each
+destination. It reads the window of the [consent check](../policy/decision-point.md#consent): the
+message that started the turn, and the user's typed messages that the turn carries, within
+`policy.consent.link_max_age` hours. A typed domain, or the host of a typed URL, covers its
+subdomains, unless it is a public suffix. A turn with no message of the user's has no typed place,
+so every destination fails. The quote check keeps its own window of the newest messages, which
+`evidence_window` sets.
+
 ### The checker
 
 The checker is one model call with no tools, in a sandbox of its own, on the checker role's
