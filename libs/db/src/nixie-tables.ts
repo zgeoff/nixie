@@ -953,17 +953,6 @@ export interface NixieTables {
     readonly wait_state: string;
     readonly sent_sequence: number;
   };
-  readonly task_waits: {
-    readonly wait_id: string;
-    readonly task_id: string;
-    readonly proposal_id: string;
-    readonly wait_state: string;
-    readonly opened_sequence: number;
-
-    // the record whose closing of the wait wakes its task; null while the wait is open, and for a
-    // close that wakes nothing
-    readonly woke_sequence: number | null;
-  };
   readonly task_runs: {
     readonly run_id: string;
     readonly task_id: string;
@@ -975,6 +964,14 @@ export interface NixieTables {
     readonly ended_sequence: number | null;
     readonly ended_at: number | null;
     readonly ended: string | null;
+  };
+  readonly task_waits: {
+    readonly wait_id: string;
+    readonly task_id: string;
+    readonly proposal_id: string;
+    readonly wait_state: string;
+    readonly opened_sequence: number;
+    readonly woke_sequence: number | null;
   };
   readonly tasks: {
     readonly task_id: string;

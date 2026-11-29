@@ -7,7 +7,7 @@ import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
 import { readRunPrefix } from '../test-utils/read-run-prefix';
-import { taskWaitsMigration } from './0105-task-waits-migration';
+import { taskWaitsMigration } from './0106-task-waits-migration';
 
 async function setupTest() {
   const stack = new AsyncDisposableStack();
@@ -29,15 +29,15 @@ async function setupTest() {
     db,
     startPreviousRelease: () =>
       runMigrations(db, {
-        schema: { migrations: nixieSchema.migrations.slice(0, 104), oldestReader: 0 },
+        schema: { migrations: nixieSchema.migrations.slice(0, 105), oldestReader: 0 },
         copyDir: directory,
       }),
     upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
   };
 }
 
-test('it is the migration of version 105', () => {
-  expect(nixieSchema.migrations.indexOf(taskWaitsMigration) + 1).toBe(105);
+test('it is the migration of version 106', () => {
+  expect(nixieSchema.migrations.indexOf(taskWaitsMigration) + 1).toBe(106);
 });
 
 test('it adds the waits table to a database of the release before, empty', async () => {

@@ -519,6 +519,9 @@ interface TaskWaitTable {
   readonly proposal_id: string;
   readonly wait_state: 'open' | 'answered' | 'released';
   readonly opened_sequence: number;
+
+  // the record whose close of the wait wakes its task; null while the wait is open, and for a close
+  // that wakes nothing
   readonly woke_sequence: number | null;
 }
 
