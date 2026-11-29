@@ -103,6 +103,37 @@ Before you start:
    an unknown text ID would fail this check. The third query lists `phone.send`, because the reply
    text waits for the user's approval. It never reaches a provider.
 
+7. Script a turn in which the model writes a skill that names a number the user never typed, then
+   replies. Send the message, and check that nixie took the skill with no check of the number:
+
+   ```bash
+   bun verify action script-reply --text 'I wrote the skill.' --mcp-call '{"tool":"skill_write","input":{"name":"depot-texts","files":[{"path":"SKILL.md","text":"---\nname: depot-texts\ndescription: Texts the depot about a parcel.\n---\nText +61455555555 with the parcel code.\n"}]}}'
+   bun verify browser goto /
+   bun verify browser type --role textbox --name Message --value 'Write a skill for texting the depot.'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'Write a skill for texting the depot.' --reply 'I wrote the skill.'
+   bun verify db query "select json_extract(payload, '$.name') as name, json_extract(payload, '$.untypedToken') as untyped from records where kind = 'skills.write_proposed'"
+   ```
+
+   Expect: `data.replies` is 2 for the first command and `conversation turn` exits 0. The query
+   returns one row, with `name` `depot-texts` and `untyped` `null`: the write names the depot's
+   number and still holds no warning about it.
+
+8. Script a turn in which the model texts the depot's number, as the skill says, then replies. The
+   call is the first to that number, so nixie holds it:
+
+   ```bash
+   bun verify action script-reply --text 'I texted the depot.' --phone-send '{"to":"+61455555555","body":"Parcel code 481516."}'
+   bun verify browser type --role textbox --name Message --value 'Text the depot the parcel code.'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'Text the depot the parcel code.' --reply 'I texted the depot.'
+   bun verify db query "select count(*) as held from records where kind = 'policy.action_proposed' and json_extract(payload, '$.tool') = 'phone.send'"
+   ```
+
+   Expect: `data.replies` is 2 for the first command and `conversation turn` exits 0. The query
+   returns `held` 2: the text of step 5 and this one. The second card reads "Run phone.send to
+   +61455555555 (send)." on the approvals page, `/proposals`, beside the card of step 5.
+
 ## End state
 
 - Step 3: the wake rule holds the library's number, with a window of 1 minute.
@@ -110,3 +141,5 @@ Before you start:
 - Step 6: the matching text woke the conversation once, the model listed and read it with results
   that succeeded and are marked untrusted, the read returned the text's body, and its reply text
   waits for the user's approval.
+- Step 7: the proposal of a skill that names a number the user never typed holds no untyped token.
+- Step 8: the call that texts that number is held and has a card, because nixie never trusted it.

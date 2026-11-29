@@ -897,7 +897,13 @@ test("it refuses an approval after the proposal's lapse time", async () => {
   const memory = await startTestMemory({
     gate: {
       clock,
-      limits: { evidenceWindow: 20, proposalLapseMs: 5000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 5000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 

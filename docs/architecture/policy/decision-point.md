@@ -115,13 +115,21 @@ read.
 ## Consent
 
 Consent has two parts. The code check runs first and needs no model: every destination appears word
-for word in text you typed, or lies inside the one place whose name you typed as a word of its own:
-"Sam" is no part of "Samson". A pasted or dropped span never counts. The checker, a model that sees
-the call and your message, then answers asserted, not asserted or unsure. A failure of the checker
-counts as unreachable.
+for word in text you typed, lies inside a place that your typed text names, or lies inside the one
+place whose name you typed as a word of its own: "Sam" is no part of "Samson". A pasted or dropped
+span never counts. The checker, a model that sees the call and your message, then answers asserted,
+not asserted or unsure. A failure of the checker counts as unreachable.
 
 - The turn's message counts with no age limit. A message the task passed on counts when you typed it
   within `policy.consent.link_max_age` hours, 24 by default.
+- The same window decides whether you typed a place for the
+  [memory gate's token check](../memory/writes.md#the-token-check). It reads no other message of the
+  thread.
+- Your typed text names a place for each URL, email address, bare domain or phone number in it.
+  `isPlaceCovered` compares the destination with the key that `parsePlacePattern` reads from each. A
+  typed domain, or the host of a typed URL, names its subdomains, so `example.org` names
+  `api.example.org`. A typed public suffix, such as `github.io`, names that exact name only. The
+  secret scan keeps its own rule: a URL it lets through is a whole URL that you typed.
 - Stage 8 allows when the code check passes and the checker answers asserted.
 - An ask at stage 5 or 9 where the code check passed and the checker did not agree carries the
   defect `direct_request` beside its cause. It is a defect to count, because you asked and nixie

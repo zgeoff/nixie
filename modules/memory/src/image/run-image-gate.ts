@@ -18,7 +18,10 @@ export async function runImageGate(
     return buildGateReview('invisible_character', { checks: { tokens: 'fail' } });
   }
 
-  const tokens = await readTokenVerdict(context, { text: gatedText, thread: request.thread });
+  const tokens = await readTokenVerdict(context, {
+    text: gatedText,
+    typedEvidence: request.typedEvidence,
+  });
 
   return buildGateReview('from_photo', { checks: { tokens } });
 }

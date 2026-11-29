@@ -1,6 +1,6 @@
 import type { ContentSource, JSONObject } from '@heynixie/log';
 import type { QuoteEvidence } from '../types';
-import type { ReviewReason } from './gate-context';
+import type { ReviewReason, TypedEvidenceFrame } from './gate-context';
 
 export interface ContentGateRequest {
   readonly text: string;
@@ -16,6 +16,9 @@ export interface ContentGateRequest {
   readonly logThread: string;
 
   readonly until: number | null;
+
+  // the frame whose messages count as typed places; without it no message counts
+  readonly typedEvidence?: TypedEvidenceFrame | undefined;
 }
 
 export type ContentGateResult =

@@ -1,8 +1,7 @@
 import { createShortID } from '@heynixie/db';
-import type { DefinitionsInForce, ParseProblem, ParsedSkill } from '@heynixie/definitions';
-import { checkSkillFiles, loadSkillVersions } from '@heynixie/definitions';
+import type { ParseProblem, ParsedSkill } from '@heynixie/definitions';
+import { checkSkillFiles } from '@heynixie/definitions';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import { checkUntypedToken, defaultGateLimits } from '@heynixie/memory';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import type {
   ToolCall,
@@ -29,8 +28,8 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
       'Writes a skill: a new skill, or a new version of one, with its complete set of files. ' +
       'SKILL.md opens with YAML frontmatter that holds the name and a description of when to use ' +
       "the skill. When an allow rule of the owner's names skill_write, the write applies at once " +
-      'and the skill is in force for new tasks. Otherwise, or when the files hold a destination ' +
-      'the owner never typed, the write becomes a proposal that the owner reviews. When memory ' +
+      'and the skill is in force for new tasks. Otherwise the write becomes a proposal that the ' +
+      'owner reviews. When memory ' +
       'holds active items close to the skill, `related` lists them with their IDs and text.',
     input: {
       type: 'object',
@@ -123,15 +122,6 @@ async function runSkillWrite(
     return { status: 'error', message: `the files match the version of ${name} in force` };
   }
 
-  const ownText = await readOwnText(context, inForce);
-
-  const token = await checkUntypedToken(context.log, {
-    thread: run.thread,
-    limit: defaultGateLimits.evidenceWindow,
-    text: [...skill.files.values()].join('\n'),
-    ownText,
-  });
-
   const definitions = {
     snapshotHash: inForce.snapshotHash,
     personaVersion: inForce.personaVersion,
@@ -141,8 +131,7 @@ async function runSkillWrite(
   const [rule] = tool.namingRules ?? [];
   const baseHash = base?.skillHash ?? null;
 
-  // the token check holds under every rule, so a skill that names an untyped destination waits
-  if (rule !== undefined && token === null) {
+  if (rule !== undefined) {
     const isApplied = await writeRuleAppliedSkill(context.log, {
       writeID: createShortID(),
       skill,
@@ -207,7 +196,7 @@ async function runSkillWrite(
           skillHash: skill.skillHash,
           baseHash,
           files: [...skill.files].map(([path, text]) => ({ path, text })),
-          untypedToken: token === null ? null : { kind: token.kind, raw: token.raw },
+          untypedToken: null,
           provenance,
         }),
       },
@@ -232,18 +221,4 @@ function isProblemList(
   checked: ParsedSkill | readonly ParseProblem[],
 ): checked is readonly ParseProblem[] {
   return Array.isArray(checked);
-}
-
-async function readOwnText(
-  context: SkillToolsContext,
-  inForce: DefinitionsInForce,
-): Promise<string> {
-  const versions = await loadSkillVersions(
-    context.log.writer.db,
-    inForce.skills.map((skill) => skill.skillHash),
-  );
-
-  const texts = [...versions.values()].flatMap((version) => version.files.values().toArray());
-
-  return [inForce.persona, ...texts].join('\n');
 }

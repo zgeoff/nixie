@@ -48,6 +48,15 @@ async function setupTest() {
         text,
         spans: [{ start: 0, end: text.length, source: typed ? 'typed' : 'pasted' }],
       }),
+    writeTypedThenPasted: (typedText: string, pastedText: string) =>
+      writeOwnerMessageRecord(log, {
+        thread: 'conversation',
+        text: `${typedText}${pastedText}`,
+        spans: [
+          { start: 0, end: typedText.length, source: 'typed' },
+          { start: typedText.length, end: typedText.length + pastedText.length, source: 'pasted' },
+        ],
+      }),
     runFetch: async (url: string, options: FetchOptions = {}) => {
       const adapter = buildStubSandboxAdapter(
         makeStubFetcher((request) => buildMockPageReply(request.url, { text: 'The page text' }), {
@@ -145,6 +154,19 @@ test('it refuses a URL with a key that sits in a pasted span', async () => {
     status: 'error',
     message: 'the URL holds a secret (rule github-pat), so it was not fetched',
   });
+});
+
+test('it fetches a URL with a key that you typed whole, though pasted text continues its last word', async () => {
+  const ctx = await setupTest();
+
+  const url = ctx.publicKeyURL;
+
+  await ctx.writeTypedThenPasted(url, 'pasted');
+
+  const fetched = await ctx.runFetch(url);
+
+  expect(fetched.outcome).toMatchObject({ status: 'ok', result: { status: 200 } });
+  expect(ctx.logged).toStrictEqual([]);
 });
 
 test('it reads no owner message for a fetch that matches no rule', async () => {

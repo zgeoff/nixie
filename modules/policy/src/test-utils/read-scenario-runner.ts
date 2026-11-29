@@ -71,6 +71,7 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
               ),
             ),
           isTypedText: (message, text) => message.text.includes(text),
+          collectTypedSegments: (message) => [message.text],
           runCheck: () => Promise.resolve({ verdict: 'asserted', failure: null }),
           getLinkMaxAgeMs: () => 24 * 3_600_000,
         },

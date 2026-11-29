@@ -51,6 +51,9 @@ export interface OwnerPronouns {
 export interface GateLimits {
   readonly evidenceWindow: number;
 
+  // how old a linked message may be and still count as typed evidence of a place
+  readonly linkMaxAgeMs: number;
+
   readonly proposalLapseMs: number;
 
   readonly proposalCap: number;
@@ -87,6 +90,14 @@ interface WriteCallerFields {
   // the step that made the call, which a write that opens or merges a proposal needs to still hold
   // its lease; a call that no step made leaves it out
   readonly stepRunID?: string;
+
+  // the messages the turn typed places in; a call that no turn made leaves it out
+  readonly typedEvidence?: TypedEvidenceFrame;
+}
+
+export interface TypedEvidenceFrame {
+  readonly turnMessageSequence: number | null;
+  readonly onBehalfOf: readonly number[];
 }
 
 interface ConversationWriteCaller extends WriteCallerFields {

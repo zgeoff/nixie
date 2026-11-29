@@ -214,7 +214,13 @@ test('it applies an edit that quotes a message outside the window by its event I
   const memory = await startTestMemory({
     gate: {
       check: () => Promise.resolve(buildMockCheckerAnswer()),
-      limits: { evidenceWindow: 1, proposalLapseMs: 1000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 1,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 

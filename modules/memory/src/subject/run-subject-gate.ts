@@ -134,6 +134,9 @@ function runGateOfSubject(
     thread: request.caller.thread,
     logThread: request.caller.logThread,
     until: request.until ?? null,
+    ...(request.caller.typedEvidence === undefined
+      ? {}
+      : { typedEvidence: request.caller.typedEvidence }),
   };
 
   if (subjects.covering !== null) {
@@ -145,6 +148,7 @@ function runGateOfSubject(
       text: request.text,
       labelTexts: content.labelTexts,
       thread: request.caller.thread,
+      ...(content.typedEvidence === undefined ? {} : { typedEvidence: content.typedEvidence }),
     });
   }
 

@@ -1,7 +1,8 @@
 # Trusted places
 
 - **Status:** partly built; the directory, the decision point's reads, the card's answers, the
-  places tools, the notice of an act, and the places page with `nixie places` are built
+  places tools, the notice of an act, the places page with `nixie places`, the one evidence window
+  and the skill guard's move to first use are built
 - **Work items:** [the vault](https://linear.app/zgeoff/issue/GEO-2731),
   [locked entries](https://linear.app/zgeoff/issue/GEO-2814),
   [the wallet](https://linear.app/zgeoff/issue/GEO-2757),
@@ -16,8 +17,7 @@ answer.
 
 Build each work item above from this design and the [places](../../architecture/policy/places.md)
 and [decision point](../../architecture/policy/decision-point.md) docs, which describe what is
-built. The directory's own work item still to build is the one evidence window, and the skill
-guard's move to first use.
+built.
 
 ## Shape
 
@@ -63,21 +63,19 @@ place. The rest is still to build:
 
 ### Evidence from what you typed
 
-Today the consent check, the memory gate and the skill guard each check whether you named a place,
-over a window of its own. The consent check reads the turn's message, plus your linked messages
-within `policy.consent.link_max_age` hours. The memory gate and the skill guard each read your last
-20 messages. This design drops the skill guard's check, as
-[the next section](#the-skill-guard-moves-to-first-use) says, and gives the consent check and the
-memory gate one window, the consent check's, and one comparison: `isPlaceCovered` over
-`parsePlacePattern` of each place you typed, with `subdomains: true` on each typed domain that isn't
-a public suffix. The secret scan's exemption for a URL you typed keeps its own rule, the whole URL,
-because it guards a secret, not a place.
+Built. The consent check and the memory gate decide whether you named a place over one window, the
+consent check's, and by one comparison. The
+[decision point doc](../../architecture/policy/decision-point.md#consent) describes both. The secret
+scan's exemption for a URL you typed keeps its own rule, the whole URL, because it guards a secret,
+not a place.
 
 ### The skill guard moves to first use
 
-nixie writes its own skills freely. `skill_write` stops checking the places a skill names, and
-applies under its own rules. A skill that names a place you never trusted takes effect. Its first
-call to that place meets the decision point like any other call, and an acting call there asks.
+Built. nixie writes its own skills freely. `skill_write` checks none of the places a skill names,
+and applies under its own rules, as
+[the skills doc](../../architecture/core/skills.md#writes-under-a-rule) says. A skill that names a
+place you never trusted takes effect. Its first call to that place meets the decision point like any
+other call, and an acting call there asks.
 
 ### The places page
 

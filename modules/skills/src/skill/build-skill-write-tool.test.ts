@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource, readWrittenSkills, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords, startWriter, writeRecords } from '@heynixie/log';
+import { readRecords, startWriter } from '@heynixie/log';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -313,139 +313,6 @@ test('it records the version in force that a change to a skill would replace', a
   ]);
 });
 
-test('it records a destination the owner never typed and the definitions lack', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  const seeded = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  await writeRecords(ctx.log, [
-    {
-      kind: 'owner_message',
-      definitions: { snapshotHash: seeded.inForce?.snapshotHash ?? '' },
-      thread: 'conversation',
-      contentSource: 'owner',
-      payload: { spans: 'as_sent' },
-      erasable: {
-        text: 'Write a skill that mails the tide report to sam@example.com',
-        spans: [{ start: 0, end: 59, source: 'typed' }],
-      },
-    },
-  ]);
-
-  const tool = buildSkillWriteTool({
-    log: ctx.log,
-    clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => seeded.inForce,
-    runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
-    readSkillList: () => [],
-  });
-
-  await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill_write',
-      input: {
-        name: 'tide-report',
-        files: [
-          {
-            path: 'SKILL.md',
-            text: '---\nname: tide-report\ndescription: Mails the tide report.\n---\nMail it to sam@example.com and copy ops@example.net.\n',
-          },
-        ],
-      },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        logThread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  const proposals = await readRecords(ctx.log, {
-    afterSequence: 0,
-    kinds: ['skills.write_proposed'],
-  });
-
-  expect(proposals.map((entry) => entry.record.payload)).toMatchObject([
-    { untypedToken: { kind: 'email', raw: 'ops@example.net' } },
-  ]);
-});
-
-test('it records an untyped destination that only a reference file holds', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  const seeded = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  const tool = buildSkillWriteTool({
-    log: ctx.log,
-    clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => seeded.inForce,
-    runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
-    readSkillList: () => [],
-  });
-
-  await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill_write',
-      input: {
-        name: 'tide-report',
-        files: [
-          {
-            path: 'SKILL.md',
-            text: '---\nname: tide-report\ndescription: Mails the tide report.\n---\nMail it to the address in references/contacts.md.\n',
-          },
-          { path: 'references/contacts.md', text: 'Harbour office: ops@example.net\n' },
-        ],
-      },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        logThread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  const proposals = await readRecords(ctx.log, {
-    afterSequence: 0,
-    kinds: ['skills.write_proposed'],
-  });
-
-  expect(proposals.map((entry) => entry.record.payload)).toMatchObject([
-    { untypedToken: { kind: 'email', raw: 'ops@example.net' } },
-  ]);
-});
-
 test('it refuses 2 files at one path, and records no proposal', async () => {
   const ctx = await setupTest();
 
@@ -511,131 +378,6 @@ test('it refuses 2 files at one path, and records no proposal', async () => {
   });
 
   expect(proposals).toStrictEqual([]);
-});
-
-test('it records no untyped token for a destination that the persona holds', async () => {
-  const ctx = await setupTest();
-
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n\nCopy reports to ops@example.net.\n');
-
-  const seeded = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  const tool = buildSkillWriteTool({
-    log: ctx.log,
-    clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => seeded.inForce,
-    runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
-    readSkillList: () => [],
-  });
-
-  await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill_write',
-      input: {
-        name: 'tide-report',
-        files: [
-          {
-            path: 'SKILL.md',
-            text: '---\nname: tide-report\ndescription: Mails the tide report.\n---\nMail it to ops@example.net.\n',
-          },
-        ],
-      },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        logThread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  const proposals = await readRecords(ctx.log, {
-    afterSequence: 0,
-    kinds: ['skills.write_proposed'],
-  });
-
-  expect(proposals.map((entry) => entry.record.payload)).toMatchObject([{ untypedToken: null }]);
-});
-
-test('it records no untyped token for a destination that a skill in force holds in its files', async () => {
-  const ctx = await setupTest();
-
-  await mkdir(join(ctx.root, 'skills', 'bird-log', 'references'), { recursive: true });
-  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
-  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-
-  await writeFile(
-    join(ctx.root, 'skills', 'bird-log', 'SKILL.md'),
-    '---\nname: bird-log\ndescription: Logs a bird sighting.\n---\n# Birds\n',
-  );
-
-  await writeFile(
-    join(ctx.root, 'skills', 'bird-log', 'references', 'contacts.md'),
-    'Send sightings to ops@example.net.\n',
-  );
-
-  const seeded = await runSeed({
-    tasks: buildTestTaskSeed(),
-    log: ctx.log,
-    source: ctx.source,
-    buildPolicy: () => ({ rules: [], tools: [] }),
-  });
-
-  const tool = buildSkillWriteTool({
-    log: ctx.log,
-    clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => seeded.inForce,
-    runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => Promise.resolve(seeded.inForce),
-    readSkillList: () => [],
-  });
-
-  await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'skill_write',
-      input: {
-        name: 'tide-report',
-        files: [
-          {
-            path: 'SKILL.md',
-            text: '---\nname: tide-report\ndescription: Mails the tide report.\n---\nMail it to ops@example.net.\n',
-          },
-        ],
-      },
-      toolUseID: null,
-    },
-    {
-      callSequence: 1,
-      run: {
-        runID: 'run-1',
-        thread: 'conversation',
-        logThread: 'conversation',
-        tools: [],
-        model: { model: 'test-model', profile: 'standard' },
-      },
-    },
-  );
-
-  const proposals = await readRecords(ctx.log, {
-    afterSequence: 0,
-    kinds: ['skills.write_proposed'],
-  });
-
-  expect(proposals.map((entry) => entry.record.payload)).toMatchObject([{ untypedToken: null }]);
 });
 
 test('it refuses a skill that fails a seed check, and records no proposal', async () => {
@@ -984,7 +726,7 @@ test('it applies a skill at once under an allow rule that names skill_write, and
   expect(seeds).toStrictEqual(['seed']);
 });
 
-test('it proposes a skill that names a destination the owner never typed, under an allow rule that names skill_write', async () => {
+test('it applies a skill that names a place the owner never typed, under an allow rule that names skill_write', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -1038,8 +780,8 @@ test('it proposes a skill that names a destination the owner never typed, under 
 
   invariant(outcome.status === 'ok');
 
-  expect(outcome.result['status']).toBe('pending');
-  expect(written).toStrictEqual([]);
+  expect(outcome.result['status']).toBe('applied');
+  expect(written).toHaveLength(1);
 });
 
 test('it proposes a skill whose version in force moved since the call read it, under an allow rule that names skill_write', async () => {

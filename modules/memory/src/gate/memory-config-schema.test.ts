@@ -5,6 +5,7 @@ test('it sets the gate, pinned core, trigger and rebuild defaults', () => {
   expect(memoryConfigSchema.safeParse({}).data).toStrictEqual({
     limits: {
       evidenceWindow: 20,
+      linkMaxAgeMs: 86_400_000,
       proposalLapseMs: 1_209_600_000,
       proposalCap: 10,
       closeMatchScore: 0.6,

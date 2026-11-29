@@ -35,5 +35,5 @@ export async function runContentGate(
           eventID: request.eventID,
         });
 
-  return runQuotedGate(context, request, { quote: request.quote, found });
+  return runQuotedGate(context, request, found);
 }

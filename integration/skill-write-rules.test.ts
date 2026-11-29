@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { buildActionQueue } from '@heynixie/actions';
+import { createTestStep } from '@heynixie/actions/test-utils';
 import { startTestRules } from '@heynixie/api/test-utils';
 import type { MandateInput } from '@heynixie/definitions';
 import { readDefinitionsInForce, readSnapshotPolicy } from '@heynixie/definitions';
@@ -9,6 +11,9 @@ import { makeDecisionPoint } from '@heynixie/policy';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { readProposal } from '@heynixie/proposals';
 import { buildSkillTools } from '@heynixie/skills';
+import { buildStepRunID } from '@heynixie/tasks';
+import type { StartedClaim } from '@heynixie/tasks';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
@@ -74,9 +79,71 @@ async function setupTest() {
     );
   };
 
+  const sendMail: ToolDefinition = {
+    name: 'mail.send',
+    description: 'Sends a mail.',
+    input: { type: 'object', properties: { to: { type: 'string' } }, required: ['to'] },
+    output: { type: 'object' },
+    execution: 'queued',
+    declaration: {
+      effects: ['send'],
+      destinations: ['to'],
+      amount: null,
+      content: [],
+      results: {},
+    },
+    run: () => Promise.reject(new Error('mail.send runs as an action, never inside the turn')),
+  };
+
+  const bridge = buildActionQueue(rules.context);
+
+  const callMailSend = (claim: StartedClaim, to: string) => {
+    const registry = buildToolRegistry([sendMail]);
+
+    const decide = makeDecisionPoint({
+      findDeclaration: (tool) => registry.findTool(tool)?.definition.declaration ?? null,
+      readInputs: async (snapshot) => {
+        const read = await readSnapshotPolicy(rules.log.writer.db, snapshot);
+
+        return { rules: read.rules, places: [], tools: read.tools };
+      },
+      findTaskDestinations: () => [],
+      readConsent: () => Promise.resolve(null),
+    });
+
+    return runToolCall(
+      { tool: 'mail.send', input: { to }, toolUseID: 'toolu_1' },
+      {
+        runID: 'run-2',
+        thread: claim.lease.workID,
+        logThread: claim.lease.workID,
+        tools: ['mail.send'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+        stepRunID: buildStepRunID(claim),
+      },
+      {
+        registry,
+        decide,
+        log: rules.log,
+        definitions: rules.context.definitions,
+        queue: bridge.queue,
+        queuedWaitMs: 1000,
+      },
+    );
+  };
+
   return {
     ...rules,
     startMandate,
+    callMailSend,
+    readActionProposalCount: async () => {
+      const entries = await readRecords(rules.log, {
+        afterSequence: 0,
+        kinds: ['policy.action_proposed'],
+      });
+
+      return entries.length;
+    },
 
     // decides each call from the snapshot in force, which holds the mandates' rules
     writeSkill: (input: JSONObject) =>
@@ -174,4 +241,30 @@ test('it keeps the proposal for a skill write under the starter rules, whose all
   const names = await ctx.readSkillNamesInForce();
 
   expect([kinds, names]).toStrictEqual([['skills.write_proposed'], []]);
+});
+
+test('it applies a skill that names an untrusted place, and raises a card for its first acting call to that place', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startMandate({
+    title: 'Write my harbour skills',
+    rules: [{ outcome: 'allow', tools: ['skill_write'] }],
+  });
+
+  await ctx.writeSkill({
+    name: 'harbour-report',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: harbour-report\ndescription: Mails the harbour report.\n---\nMail it to ops@harbour.example.\n',
+      },
+    ],
+  });
+
+  const claim = await createTestStep(ctx.context);
+  const called = await ctx.callMailSend(claim, 'ops@harbour.example');
+  const names = await ctx.readSkillNamesInForce();
+  const proposals = await ctx.readActionProposalCount();
+
+  expect([names, called.isError, proposals]).toStrictEqual([['harbour-report'], false, 1]);
 });
