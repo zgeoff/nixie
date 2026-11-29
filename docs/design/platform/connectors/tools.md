@@ -113,8 +113,8 @@ set.
 - **The status entry** joins the [status](../../../architecture/core/session-opening.md#status) in
   the session's first user message, and lists each such connection when the session opens. The model
   credential joins the entry when it is `expiring`, although it has no tools. The entry in a
-  [job run](../core/tasks.md#job-runs) leaves it out. The entry renders nothing when every
-  connection is `active`.
+  [job run](../../../architecture/connectors/google-connections.md#the-status-line) leaves it out.
+  The entry renders nothing when every connection is `active`.
 - **The events-block entry** joins
   [the events block](../../../architecture/core/conversation-turns.md#the-events-block), before the
   next message, with each change into one of the 4 statuses, each return to `active`, and a break
@@ -160,8 +160,8 @@ ahead.
 
 A `failing` connection keeps its tools listed, so a call can succeed once the connection recovers. A
 call that a status stops returns [`connection_unavailable`](#a-failed-direct-call). A job run starts
-whatever the status of its pinned connections, and its result says what it skipped, as
-[job runs](../core/tasks.md#job-runs) sets out.
+whatever the status of its pinned connections, and nixie records each connection it ran without, as
+[status events](../../../architecture/connectors/google-connections.md#status-events) sets out.
 
 ## Starting a model loop
 

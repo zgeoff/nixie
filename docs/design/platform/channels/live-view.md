@@ -4,7 +4,7 @@ The dashboard shows every task's state and what it waits on, and the finished on
 days. The live view adds the history of tasks that finished earlier, and what each task did and why.
 Both read the same projections as the conversation's `tasks.list` tool, so you and the conversation
 see the same state. Read the projections in the [event log design](../core/event-log.md), and the
-conversation's task tools and task states in [tasks](../core/tasks.md).
+conversation's task tools and task states in [tasks](../../../architecture/core/tasks.md).
 
 Read this before you build or change the dashboard, a task's view, the task controls or the stream
 the client follows. Then read [the client architecture](../../../architecture/channels/client.md),
@@ -27,9 +27,10 @@ The dashboard lists the conversation first, then every task in 4 groups: needs y
 nixie and not a task group, holds the coding sessions that nixie supervises through atc. Each row
 shows the title, state, last update and what the task waits on, such as "approval: send email". A
 job run also shows its scheduled time and whether it is a catch-up. The trigger report lists the
-scheduled times a job run skipped or ran late; [tasks](../core/tasks.md) holds a job run's trigger
-details. The dashboard filters by job and state. For what is built, which keeps 3 groups,
-Conversation, Working and Held, read
+scheduled times a job run skipped or ran late;
+[what opens a task run](../../../architecture/core/definitions.md#what-opens-a-task-run) holds a job
+run's trigger details. The dashboard filters by job and state. For what is built, which keeps 3
+groups, Conversation, Working and Held, read
 [the task dashboard](../../../architecture/channels/client.md#the-task-dashboard).
 
 ## A task as a conversation

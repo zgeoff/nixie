@@ -179,7 +179,9 @@ stages such as taint per job run:
   URL, an address and an ID are never endorsed. An endorsed field keeps outside content as its
   source. In the first build, endorsement changes no decision.
 - **Job definitions.** Each job keeps its schedule, instructions, tool list and allowed destinations
-  as separate fields, which [tasks](../core/tasks.md) uses for a job run.
+  as separate fields, which
+  [task definitions](../../../architecture/core/definitions.md#task-definitions) describes for a job
+  run.
 
 ## auto-mode
 
@@ -259,7 +261,7 @@ set or the pipeline.
 - Read [Budgets](budgets.md) for lifting rules and budget limits.
 - Read [Memory writes](../../../architecture/memory/writes.md) for the memory gate.
 - Read [Connectors](../connectors/connector.md) for the connection argument.
-- Read [Tasks](../core/tasks.md) for job runs and their definitions.
+- Read [Definitions](../../../architecture/core/definitions.md) for job runs and their definitions.
 - Read [Actions](../../../architecture/core/actions.md) for how an approval answers each outcome.
 - Read [Coding tasks](../../../architecture/core/coding-tasks.md#policy) for the policy of
   `coding.start`.

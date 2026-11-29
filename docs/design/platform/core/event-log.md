@@ -88,8 +88,9 @@ A projection is a table that answers a question the log answers too slowly, such
 wait on a proposal". nixie writes each record and every projection row it changes in one
 transaction, so a projection never disagrees with the log at a commit. The core projections:
 
-- **Task state:** one row per task, with its state, its lease, its open waits and its pinned
-  definition versions, covered in [tasks](tasks.md).
+- **Task state:** one row per task, with its state, covered in
+  [tasks](../../../architecture/core/tasks.md). Leases, open waits and each task run's pinned
+  definition version sit in their own tables.
 - **Proposals and approvals:** each proposal's action hash, status, lapse time, optional
   `deadlineAt`, deferred-until time and defer generation.
 - **Actions:** each queued action and its outcome, covered in

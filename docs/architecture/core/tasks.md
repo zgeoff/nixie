@@ -10,8 +10,7 @@ user might want to talk to, or that waits for something, is a task, and any othe
 timers.
 
 [Leases and the restart sweep](./leases-and-restart-sweep.md) covers how a claim takes a step and
-what a restart does, and the [tasks design](../../design/platform/core/tasks.md) covers the states
-that are not built. The [glossary](../../glossary.md) defines a task run and a lease.
+what a restart does. The [glossary](../../glossary.md) defines a task run and a lease.
 
 ## States
 
@@ -168,8 +167,9 @@ never runs a turn twice.
 
 ## Waits
 
-A task waits on a timer, a reply, a proposal or a trigger event. It has an open wait only while it
-waits on a reply or a proposal.
+A task waits on a timer, a reply or a proposal. It has an open wait only while it waits on a reply
+or a proposal. A wait on a trigger event is planned under
+[GEO-1827](https://linear.app/zgeoff/issue/GEO-1827).
 
 - **Replies.** A question or a request can open a message wait, whose record is the `task_message`
   record that sent it. A reply that names the question answers it, as
