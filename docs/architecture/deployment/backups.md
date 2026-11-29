@@ -236,9 +236,9 @@ the copy. A record whose key is gone counts as forgotten, because a backup holds
 legitimately. The sample covers the erasable fields of log records and the text of memory versions.
 A version whose key a purge removed counts as forgotten too.
 
-The pins in the reference Compose recipe name a release, and the check runs only once both the nixie
-and the backup image come from a release that holds it. The release notes of the first such release
-give the pins to move to, and CI checks the check against images built from the checkout.
+The check runs only when the nixie image and the backup image both come from a release that holds
+it, so a deployment that pins an earlier release records no check. CI runs the check against images
+built from the checkout.
 
 A request that the job leaves unanswered for a day records a failed check, so a stopped job shows up
 as a failure and a new request follows a day later. nixie sends no push notice on a failed check

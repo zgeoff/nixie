@@ -30,7 +30,7 @@ notes, and move every pin together.
 
 1. Change the pins:
    - Compose: every `ghcr.io/zgeoff/nixie` image, in the `setup`, `nixie` and `enrol` services, the
-     `nixie-web` image, and the `nixie-backup` image.
+     `nixie-web` image, and the `nixie-backup` image when the deployment runs a backup job.
    - Kubernetes manifests: the image in `nixie.yaml` and the image in `web.yaml`.
    - Pulumi component: the nixie image and the web image arguments, and the `@heynixie/pulumi-k8s`
      version. The version brings the release's backup image. When `backup.image` names one, move
@@ -81,6 +81,9 @@ Set `NIXIE_SECRETS_FILE` and `NIXIE_AGE_KEY_FILE` on each `docker compose` comma
 assignments before it.
 
 ### Deploy on Kubernetes with the manifests
+
+The reference manifests have no backup job, so there is no backup step here. When you run a backup
+job beside them, apply its change first.
 
 1. Apply nixie, then wait for the StatefulSet:
 

@@ -202,8 +202,8 @@ recovery key. On a host that meets [the host's needs](deployment.md#the-host):
 
 4. Start nixie with `docker compose up -d --wait`. Expect the client to become ready once impd
    answers, with nixie paused for your review.
-5. Make a new host key, add it to both secrets files with `sops updatekeys`, commit, and put the
-   recovery key away.
+5. Make a new host key, add it to the sops file with `sops updatekeys`, commit, and put the recovery
+   key away.
 
 On Kubernetes, the StatefulSet scales to 0, and a one-off pod on the same volume runs the backup
 job's fetch and then nixie's restore. The backup job only fetches and checks. nixie alone replaces
