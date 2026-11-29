@@ -152,25 +152,25 @@ never runs a turn twice.
 
 ## Waits
 
-A task waits on a timer, a reply, a proposal or a trigger event, and the tasks module counts a task
-with a reply wait or a proposal wait as having an open wait.
+A task waits on a timer, a reply, a proposal or a trigger event. It has an open wait only while it
+waits on a reply or a proposal.
 
-- **Replies.** A question or a request that opens a message wait is the open wait, and the
-  `task_message` record that sent it is its record. A reply that names the question answers it, as
+- **Replies.** A question or a request can open a message wait, whose record is the `task_message`
+  record that sent it. A reply that names the question answers it, as
   [task messages](./task-messages.md#message-waits) describes. That reply wakes its asker even when
   no message wakes that task otherwise, because the asker waits for it inside its open task run.
 - **Proposals.** A step that raised a proposal opens a wait on it in its commit. The commit writes
   one `task.wait_opened` record per proposal on the task's thread, before the commit record, and a
   proposal that the step lists twice gets one. The runner takes the proposals from the log: each
-  `proposals.proposed` record on the task's thread after the step started, an action's included. A
+  `proposals.proposed` record on the task's thread after the step started, including an action's. A
   step result can also list proposals in `waits`, from any thread. The conversation opens no
   proposal wait, because it reads a settlement in the note of its next turn. A proposal commits in
   its own transaction, so it can settle, or lose the task as a proposer, before the step commits.
   The wait then opens already answered or released, because the fold of `task.wait_opened` looks for
-  an earlier `proposals.settled` or `proposals.proposer_left` record. A step that lists a wait that
-  opens already answered, or lists waits that all open closed, leaves its task `ready`, so the task
-  runs again. A reply or a settlement that readied a task whose run waited keeps that run, so a fire
-  of another key does not replace it.
+  an earlier `proposals.settled` or `proposals.proposer_left` record. A step leaves its task
+  `ready`, so the task runs again, when any wait it lists opens already answered or every wait it
+  lists opens already closed. A reply or a settlement that readied a task whose task run waited
+  keeps that task run, so a fire of another key does not replace it.
 - **Answers.** The `proposals.settled` record of an approval, a decline or a lapse answers the wait.
   A withdrawal releases the wait, and so does a proposer that left a shared proposal. An answer
   always wakes the task, and a release wakes it only when the task has no other open wait. An
@@ -180,19 +180,19 @@ with a reply wait or a proposal wait as having an open wait.
   thread the closing record lands on, because some closing records reach no inbox of the task: a
   settlement on the conversation's thread and a withdrawal by the proposer's own call. Such a task
   wakes with nothing new in its inbox. A task whose closing record is also in its inbox is already
-  `ready`, so the answer wakes it once. The row keeps the sequence of the record whose close woke
-  the task. A wait can close while its task runs a step, and then the step's commit of `wait` leaves
-  the task `ready`, unless the step read that record.
+  `ready`, so that record wakes it once. The wait's row in `task_waits` keeps the sequence of the
+  record whose close woke the task. A wait can close while its task runs a step, and then the step's
+  commit of `wait` leaves the task `ready`, unless the step read that record.
 - **Ends.** A stop, a close, a step that commits as done and a failure release every open wait of
   the task. Only an open wait moves, so an answered wait stays answered.
 
 The `task_waits` projection holds one row per proposal wait, with the state `open`, `answered` or
 `released`, and a rebuild of the log gives the same rows. A task has an open wait while it has a row
-in `task_waits` in the state `open` or a message wait in the state `open`. That one fact decides
-whether a step leaves the task run open, whether a task run of a definition is `waiting_reply`, and
-whether a disposable task closes after its report. A step that commits with nothing unread and no
-open wait ends the task run of a task that no message wakes, as [started tasks](./started-tasks.md)
-describes.
+in `task_waits` in the state `open` or a message wait in the state `open`. nixie checks that one
+fact to decide whether a step leaves the task run open, whether a task run of a definition is
+`waiting_reply`, and whether a disposable task closes after its report. A step that commits with
+nothing unread and no open wait ends the task run of a task that no message wakes, as
+[started tasks](./started-tasks.md) describes.
 
 ## Pause, stop and close
 
