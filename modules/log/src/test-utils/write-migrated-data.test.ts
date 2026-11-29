@@ -73,13 +73,15 @@ test('it gives each data directory files of its own that a change to the other l
   await writeMigratedData(ctx.otherDir, ctx.io);
 
   const otherDatabase = getDataFilePath(ctx.otherDir, 'nixie.db');
+  const otherKeys = getDataFilePath(ctx.otherDir, 'keys.db');
 
-  const before = await readFile(otherDatabase);
+  const before = await Promise.all([readFile(otherDatabase), readFile(otherKeys)]);
 
   await writeFile(getDataFilePath(ctx.dataDir, 'nixie.db'), 'a changed database');
+  await writeFile(getDataFilePath(ctx.dataDir, 'keys.db'), 'a changed key store');
 
   const files = await readdir(ctx.otherDir);
-  const after = await readFile(otherDatabase);
+  const after = await Promise.all([readFile(otherDatabase), readFile(otherKeys)]);
 
   expect(files).toIncludeSameMembers(['nixie.db', 'keys.db']);
   expect(after).toStrictEqual(before);

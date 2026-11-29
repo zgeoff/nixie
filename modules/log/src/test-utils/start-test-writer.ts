@@ -6,7 +6,8 @@ import { startWriter } from '../writer/start-writer';
 import { createMigratedTemplate } from './write-migrated-data';
 
 // The template's key hashes every input file, about 50 ms a lookup, and no input changes during a
-// run, so each worker looks the template up once.
+// run, so each worker looks the template up once. A failed lookup is forgotten, so the next start
+// tries again.
 let template: Promise<string> | undefined;
 
 // Migrating an empty data directory costs each start about 250 ms, so a start on a missing or empty
@@ -18,9 +19,19 @@ export async function startTestWriter(options: StartWriterOptions): Promise<Writ
   if (isEmpty && options.schema === undefined) {
     template ??= createMigratedTemplate({ createTemplate: readTestTemplate, startWriter });
 
-    const templateDir = await template;
+    const lookup = template;
 
-    await cp(templateDir, options.dataDir, { recursive: true });
+    try {
+      const templateDir = await lookup;
+
+      await cp(templateDir, options.dataDir, { recursive: true });
+    } catch (error) {
+      if (template === lookup) {
+        template = undefined;
+      }
+
+      throw error;
+    }
   }
 
   return startWriter(options);
