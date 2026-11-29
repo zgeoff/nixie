@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
 import { buildToolRegistry } from '@heynixie/tools/registry';
@@ -10,6 +10,7 @@ import { buildMemoryTools } from '../memory/build-memory-tools';
 import type { TestMemoryOptions } from '../test-utils';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';
+import { buildStubEncoder } from '../test-utils/build-stub-encoder';
 import { readItemShortID } from '../test-utils/read-item-short-id';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';
 import { seedSharedKeyVersion } from '../test-utils/seed-shared-key-version';
@@ -50,6 +51,8 @@ async function setupTest(config: TestMemoryOptions = {}) {
     itemID: z.string(),
     text: z.string(),
     subject: z.string(),
+    searchMode: z.string().optional(),
+    fallback: z.string().optional(),
     labelHistory: z.array(revisionSchema).default([]),
   });
 
@@ -853,4 +856,59 @@ test('it shows the version a purge kept as kept, never as an edit the owner said
   const kept = { change: 'kept', about: expect.stringMatching(aboutPattern) };
 
   expect(page.items).toStrictEqual([{ ...kept, history: [kept] }]);
+});
+
+test('it shows the model the search mode of each result, with no fallback while the encoder works', async () => {
+  const ctx = await setupTest({
+    semanticSearch: {
+      encoder: buildStubEncoder([['sister', 'sibling']]),
+      onError: mock<(error: unknown) => void>(),
+    },
+  });
+
+  await ctx.memory.store.remember({
+    text: 'My sister lives in Leeds',
+    provenance: buildMockProvenance(),
+  });
+
+  await ctx.memory.store.remember({ text: 'Ana is my sibling', provenance: buildMockProvenance() });
+  await ctx.memory.store.waitForSemanticIndex();
+
+  const page = await ctx.readPage({ query: 'my sister' });
+
+  expect(page.items.map((item) => [item.text, item.searchMode])).toStrictEqual([
+    ['My sister lives in Leeds', 'hybrid'],
+    ['Ana is my sibling', 'vector'],
+  ]);
+
+  expect(page.items.some((item) => item.fallback !== undefined)).toBeFalse();
+});
+
+test('it shows the model the fallback when the encoder fails on the query', async () => {
+  const stub = buildStubEncoder([['sister', 'sibling']]);
+
+  const ctx = await setupTest({
+    semanticSearch: {
+      encoder: {
+        encode: (texts, kind) =>
+          kind === 'query'
+            ? Promise.reject(new Error('the encoder is down'))
+            : stub.encode(texts, kind),
+      },
+      onError: mock<(error: unknown) => void>(),
+    },
+  });
+
+  await ctx.memory.store.remember({
+    text: 'My sister lives in Leeds',
+    provenance: buildMockProvenance(),
+  });
+
+  await ctx.memory.store.waitForSemanticIndex();
+
+  const page = await ctx.readPage({ query: 'my sister' });
+
+  expect(page.items.map((item) => [item.searchMode, item.fallback])).toStrictEqual([
+    ['keyword', 'encoder-failed'],
+  ]);
 });

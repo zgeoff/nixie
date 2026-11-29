@@ -173,6 +173,7 @@ test('it returns the items that match a query word for word, with their provenan
         model: null,
         approval: null,
         isBridge: false,
+        search: { mode: 'keyword' },
       },
     ],
     next: null,
@@ -692,8 +693,8 @@ test('it records the match score of each item a query delivered', async () => {
 
   expect(records.at(-1)?.record.payload).toStrictEqual({
     items: [
-      { itemID: both.itemID, version: 1, score: expect.toBePositive() },
-      { itemID: one.itemID, version: 1, score: expect.toBePositive() },
+      { itemID: both.itemID, version: 1, score: expect.toBePositive(), searchMode: 'keyword' },
+      { itemID: one.itemID, version: 1, score: expect.toBePositive(), searchMode: 'keyword' },
     ],
     searchMode: 'keyword',
   });
@@ -895,9 +896,13 @@ test('it recalls the keyword matches alone while the vector index rebuilds', asy
 
   expect(result.items.map((recalled) => recalled.itemID)).toStrictEqual([sister.itemID]);
   expect(result.searchMode).toBe('keyword-fallback');
+
+  expect(result.items.map((recalled) => recalled.search)).toStrictEqual([
+    { mode: 'keyword', fallback: 'rebuilding' },
+  ]);
 });
 
-test('it recalls the keyword matches and records keyword-fallback when the encoder fails on the query', async () => {
+test('it recalls the keyword matches, and records and returns the encoder-failed fallback, when the encoder fails on the query', async () => {
   const stub = buildStubEncoder([['sister', 'sibling']]);
   const onError = mock<(error: unknown) => void>();
 
@@ -917,11 +922,53 @@ test('it recalls the keyword matches and records keyword-fallback when the encod
 
   await memory.store.waitForSemanticIndex();
 
-  const result = await memory.store.recall({ query: 'sister' });
+  const result = await memory.store.recall({ query: 'sister', thread: 'conversation' });
 
-  expect(result.items.map((recalled) => recalled.itemID)).toStrictEqual([sister.itemID]);
+  const [recalled] = await readRecords(memory.log, {
+    afterSequence: 0,
+    kinds: ['memory.recalled'],
+  });
+
+  expect(result.items.map((item) => [item.itemID, item.search])).toStrictEqual([
+    [sister.itemID, { mode: 'keyword', fallback: 'encoder-failed' }],
+  ]);
+
   expect(result.searchMode).toBe('keyword-fallback');
+
+  expect(recalled?.record.payload).toStrictEqual({
+    items: [
+      {
+        itemID: sister.itemID,
+        version: 1,
+        score: expect.toBeNumber(),
+        searchMode: 'keyword',
+        fallback: 'encoder-failed',
+      },
+    ],
+    searchMode: 'keyword-fallback',
+  });
+
   expect(onError).toHaveBeenCalledWith(failure);
+});
+
+test('it records a keyword match without a fallback when no encoder runs', async () => {
+  const memory = await startTestMemory();
+  const sister = await createMemoryItem(memory.store, { text: 'Ana is my sister' });
+  const result = await memory.store.recall({ query: 'sister', thread: 'conversation' });
+
+  const [recalled] = await readRecords(memory.log, {
+    afterSequence: 0,
+    kinds: ['memory.recalled'],
+  });
+
+  expect(result.items.map((item) => item.search)).toStrictEqual([{ mode: 'keyword' }]);
+
+  expect(recalled?.record.payload).toStrictEqual({
+    items: [
+      { itemID: sister.itemID, version: 1, score: expect.toBeNumber(), searchMode: 'keyword' },
+    ],
+    searchMode: 'keyword',
+  });
 });
 
 test('it records each item keyword score and similarity, and how the query searched', async () => {
@@ -952,8 +999,14 @@ test('it records each item keyword score and similarity, and how the query searc
         version: 1,
         score: expect.toBeNumber(),
         similarity: expect.toBeWithin(0.7, 0.72),
+        searchMode: 'hybrid',
       },
-      { itemID: meaning.itemID, version: 1, similarity: expect.toBeWithin(0.99, 1.02) },
+      {
+        itemID: meaning.itemID,
+        version: 1,
+        similarity: expect.toBeWithin(0.99, 1.02),
+        searchMode: 'vector',
+      },
     ],
     searchMode: 'hybrid',
   });

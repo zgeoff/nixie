@@ -2,7 +2,8 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
 import type { TurnMemory } from '@heynixie/sessions';
 import { memoryRecalledCodec } from '@heynixie/sessions';
 import { readDeliverableItems } from '../item/read-deliverable-items';
-import type { RecalledItem, SearchMode, StoreParts } from '../types';
+import type { ItemSearch, RecalledItem, SearchFallback, SearchMode, StoreParts } from '../types';
+import { buildItemSearch } from '../view/build-item-search';
 import type { TurnSelection } from './select-turn-memory';
 import type { PushPick } from './types';
 
@@ -70,6 +71,7 @@ async function writeRecallRecord(parts: StoreParts, recall: TurnRecallRecord): P
               ...(pick?.score === undefined ? {} : { score: pick.score }),
               ...(pick?.similarity === undefined ? {} : { similarity: pick.similarity }),
               ...(pick === undefined ? {} : { triggers: [...pick.triggers] }),
+              ...buildRecordedSearch(pick),
             };
           }),
           searchMode: recall.searchMode,
@@ -77,6 +79,20 @@ async function writeRecallRecord(parts: StoreParts, recall: TurnRecallRecord): P
       },
     ]),
   );
+}
+
+function buildRecordedSearch(pick: PushPick | undefined): {
+  readonly searchMode?: ItemSearch['mode'];
+  readonly fallback?: SearchFallback;
+} {
+  const search = buildItemSearch(pick, pick?.fallback);
+
+  return search === undefined
+    ? {}
+    : {
+        searchMode: search.mode,
+        ...(search.fallback === undefined ? {} : { fallback: search.fallback }),
+      };
 }
 
 // A fallback in any search shows in the record, then a hybrid search, then keyword only.

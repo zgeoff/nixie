@@ -25,6 +25,7 @@ export function makeTriggerPush(trigger: TurnMemorySettings['trigger']): SelectP
                 version: state.version,
                 isSelf: state.isSelf,
                 triggers: match.triggers,
+                ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
                 ...(match.score === undefined ? {} : { score: match.score }),
                 ...(match.similarity === undefined ? {} : { similarity: match.similarity }),
               },

@@ -329,10 +329,15 @@ rankings, because a BM25 score and a similarity share no scale. A query can also
 their own: it then ranks them apart, so the user's and the shared items never crowd self-notes out,
 and its one recall record lists both. The record's search mode is hybrid, keyword with no encoder,
 or keyword fallback while the vector index rebuilds or after the encoder fails on the query, when
-the store reports the error and ranks by keywords alone. An item in a hybrid record that holds only
-a keyword score matched by keyword alone, and one that holds only a similarity matched by meaning
-alone. The trigger push records the same modes in its `memory.recalled` record, and the model never
-sees the mode.
+the store reports the error and ranks by keywords alone.
+
+Each item a query recall returns carries its own `searchMode`: `keyword` for an item that holds only
+a keyword score, `vector` for one that holds only a similarity, and `hybrid` for one that holds
+both. An item that a keyword fallback ranked also carries `fallback`, which is `rebuilding` while
+the vector index rebuilds and `encoder-failed` after the encoder fails on the query. The model reads
+both fields on each item of the `memory.recall` result, and the item's entry in the recall record
+holds the same two fields beside the record's own `searchMode`. The trigger push writes the same
+fields on each item of its `memory.recalled` record, and shows the model nothing of them.
 
 ### The page limit
 

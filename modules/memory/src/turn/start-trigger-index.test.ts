@@ -165,6 +165,7 @@ test('it falls back to keywords and says so while the vectors are not rebuilt', 
   expect(result).toMatchObject({
     matches: [{ itemID: 'item-family' }],
     searchMode: 'keyword-fallback',
+    fallback: 'rebuilding',
   });
 });
 
@@ -193,6 +194,7 @@ test('it falls back to keywords and says so when the encoder fails on the messag
   expect(result).toMatchObject({
     matches: [{ itemID: 'item-family' }],
     searchMode: 'keyword-fallback',
+    fallback: 'encoder-failed',
   });
 
   expect(onError).toHaveBeenCalledWith(failure);
@@ -208,5 +210,9 @@ test('it reports keyword-fallback when nothing matches while the vectors are not
 
   const result = await ctx.triggers.readMatches('tractor', ctx.options);
 
-  expect(result).toStrictEqual({ matches: [], searchMode: 'keyword-fallback' });
+  expect(result).toStrictEqual({
+    matches: [],
+    searchMode: 'keyword-fallback',
+    fallback: 'rebuilding',
+  });
 });
