@@ -38,12 +38,6 @@ export type BackupTables = CheckedTables<
       readonly cause: BackupNoticeCause;
       readonly raised_at: number;
     };
-    backup_restore_checks: {
-      readonly requested_at: number;
-      readonly state: 'requested' | 'passed' | 'failed';
-      readonly finished_at: number | null;
-      readonly detail: string | null;
-    };
     backup_sets: {
       readonly sequence: number;
       readonly kind: BackupSetKind;

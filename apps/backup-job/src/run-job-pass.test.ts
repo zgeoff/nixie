@@ -517,7 +517,10 @@ test('it publishes a staged set, then fetches the copies that a restore check as
   );
 
   const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, localFetchFiles);
-  const copies = await readdir(join(checkDir, restoreCheckLayout.copies));
+
+  const copies = await readdir(
+    join(ctx.config.stagingDir, restoreCheckLayout.fetchDirectory, restoreCheckLayout.copies),
+  );
 
   expect(pass).toMatchObject({
     status: 'ran',

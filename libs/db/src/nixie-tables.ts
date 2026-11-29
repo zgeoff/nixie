@@ -34,12 +34,6 @@ export interface NixieTables {
     readonly cause: string;
     readonly raised_at: number;
   };
-  readonly backup_restore_checks: {
-    readonly requested_at: number;
-    readonly state: string;
-    readonly finished_at: number | null;
-    readonly detail: string | null;
-  };
   readonly backup_sets: {
     readonly sequence: number;
     readonly kind: string;

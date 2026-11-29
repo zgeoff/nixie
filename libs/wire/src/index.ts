@@ -86,6 +86,8 @@ export { parseBackupSetName } from './backup/parse-backup-set-name';
 export { restoreCheckLayout } from './backup/restore-check-layout';
 export type { RestoreCheckOutcome } from './backup/restore-check-outcome';
 export { restoreCheckOutcomeSchema } from './backup/restore-check-outcome';
+export type { RestoreCheckRecord } from './backup/restore-check-record';
+export { restoreCheckRecordSchema } from './backup/restore-check-record';
 export type { RestoreCheckRequest } from './backup/restore-check-request';
 export { restoreCheckRequestSchema } from './backup/restore-check-request';
 export type { RestoreNote } from './backup/restore-note';

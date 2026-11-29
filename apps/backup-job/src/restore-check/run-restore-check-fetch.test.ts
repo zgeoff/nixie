@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,6 +35,7 @@ async function setupTest() {
 
   const stagingDir = join(directory, 'backup');
   const checkDir = join(stagingDir, restoreCheckLayout.directory);
+  const fetchDir = join(stagingDir, restoreCheckLayout.fetchDirectory);
 
   const writePublish = async (publish: number) => {
     const keyFile = join(directory, `keys-${String(publish)}.bin`);
@@ -65,7 +67,7 @@ async function setupTest() {
     now: () => 1_798_761_660_000,
   };
 
-  return { checkDir, writePublish, writeRequest, request };
+  return { checkDir, fetchDir, writePublish, writeRequest, request };
 }
 
 test('it fetches the newest pair into the copies folder and writes a fetched outcome', async () => {
@@ -76,9 +78,9 @@ test('it fetches the newest pair into the copies folder and writes a fetched out
   await ctx.writeRequest();
 
   const outcome = await runRestoreCheckFetch(ctx.request);
-  const copies = await readdir(join(ctx.checkDir, restoreCheckLayout.copies));
-  const keys = await Bun.file(join(ctx.checkDir, 'copies', 'keys.db')).bytes();
-  const text = await Bun.file(join(ctx.checkDir, restoreCheckLayout.outcome)).text();
+  const copies = await readdir(join(ctx.fetchDir, restoreCheckLayout.copies));
+  const keys = await Bun.file(join(ctx.fetchDir, 'copies', 'keys.db')).bytes();
+  const text = await Bun.file(join(ctx.fetchDir, restoreCheckLayout.outcome)).text();
 
   expect(outcome).toStrictEqual({
     format: 1,
@@ -124,8 +126,8 @@ test('it fetches again over the leftovers of a crashed fetch', async () => {
   await ctx.writePublish(1);
   await ctx.writeRequest();
 
-  await mkdir(join(ctx.checkDir, restoreCheckLayout.copies));
-  await writeFile(join(ctx.checkDir, restoreCheckLayout.copies, 'keys.db'), 'half a copy');
+  await mkdir(join(ctx.fetchDir, restoreCheckLayout.copies), { recursive: true });
+  await writeFile(join(ctx.fetchDir, restoreCheckLayout.copies, 'keys.db'), 'half a copy');
 
   const outcome = await runRestoreCheckFetch(ctx.request);
 
@@ -138,7 +140,7 @@ test('it fetches nothing when nixie asked for no check', async () => {
   await ctx.writePublish(1);
 
   const outcome = await runRestoreCheckFetch(ctx.request);
-  const exists = await Bun.file(join(ctx.checkDir, restoreCheckLayout.outcome)).exists();
+  const exists = await Bun.file(join(ctx.fetchDir, restoreCheckLayout.outcome)).exists();
 
   expect(outcome).toBeNull();
   expect(exists).toBeFalse();
@@ -175,7 +177,29 @@ test('it answers again a request that follows an answered one', async () => {
   expect(second?.requestedAt).toBe(1_798_761_700_000);
 });
 
-test('it writes no outcome and leaves no copies when nixie removes the request during the fetch', async () => {
+test('it writes no outcome and leaves no folder of nixie when nixie withdraws the request before the fetch starts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  const fetchFiles = {
+    ...localFetchFiles,
+    createDirectory: async (path: string) => {
+      await rm(ctx.checkDir, { recursive: true, force: true });
+
+      await localFetchFiles.createDirectory(path);
+    },
+  };
+
+  const outcome = await runRestoreCheckFetch({ ...ctx.request, fetchFiles });
+
+  expect(outcome).toBeNull();
+  expect(existsSync(ctx.checkDir)).toBeFalse();
+  expect(existsSync(ctx.fetchDir)).toBeFalse();
+});
+
+test('it writes no outcome when nixie replaces the request during the fetch', async () => {
   const ctx = await setupTest();
 
   await ctx.writePublish(1);
@@ -186,13 +210,41 @@ test('it writes no outcome and leaves no copies when nixie removes the request d
     createDirectory: async (path: string) => {
       await localFetchFiles.createDirectory(path);
 
-      await rm(join(ctx.checkDir, restoreCheckLayout.request));
+      await writeFile(
+        join(ctx.checkDir, restoreCheckLayout.request),
+        formatBackupFile({ format: 1, requestedAt: 1_798_761_700_000 }),
+      );
     },
   };
 
   const outcome = await runRestoreCheckFetch({ ...ctx.request, fetchFiles });
-  const names = await readdir(ctx.checkDir);
 
   expect(outcome).toBeNull();
-  expect(names).toStrictEqual([]);
+  expect(existsSync(ctx.fetchDir)).toBeFalse();
+});
+
+test('it never writes into the folder of a request that replaced the one it answers', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  // the replacement lands after the job's last check of the request
+  const files = {
+    ...localJobFiles,
+    writeFile: async (path: string, text: string) => {
+      await localJobFiles.writeFile(path, text);
+
+      await writeFile(
+        join(ctx.checkDir, restoreCheckLayout.request),
+        formatBackupFile({ format: 1, requestedAt: 1_798_761_700_000 }),
+      );
+    },
+  };
+
+  await runRestoreCheckFetch({ ...ctx.request, files });
+
+  const names = await readdir(ctx.checkDir);
+
+  expect(names).toStrictEqual([restoreCheckLayout.request]);
 });

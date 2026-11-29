@@ -26,17 +26,18 @@ export async function runRestoreCheckFetch(
   request: RestoreCheckFetchRequest,
 ): Promise<RestoreCheckOutcome | null> {
   const directory = join(request.stagingDir, restoreCheckLayout.directory);
-  const copies = join(directory, restoreCheckLayout.copies);
+  const fetchDirectory = join(request.stagingDir, restoreCheckLayout.fetchDirectory);
+  const copies = join(fetchDirectory, restoreCheckLayout.copies);
 
   const requestedAt = await readRequestedAt(request.files, directory);
-  const answeredAt = await readAnsweredAt(request.files, directory);
+  const answeredAt = await readAnsweredAt(request.files, fetchDirectory);
 
   if (requestedAt === null || answeredAt === requestedAt) {
     return null;
   }
 
   // a crash can leave half a fetch, and the fetch refuses a directory that holds anything
-  await request.fetchFiles.removeDirectory(copies);
+  await request.fetchFiles.removeDirectory(fetchDirectory);
 
   const fetched = await runBackupFetch({
     repos: request.repos,
@@ -46,12 +47,12 @@ export async function runRestoreCheckFetch(
     now: request.now,
   });
 
-  // nixie removes the folder of a request that went unanswered for a day, and the fetch above
-  // recreates it, so the job answers only a request that still stands
+  // nixie removes the request of a check that went unanswered for a day, so the job answers only a
+  // request that still stands
   const stillRequestedAt = await readRequestedAt(request.files, directory);
 
   if (stillRequestedAt !== requestedAt) {
-    await request.fetchFiles.removeDirectory(copies);
+    await request.fetchFiles.removeDirectory(fetchDirectory);
 
     return null;
   }
@@ -61,7 +62,9 @@ export async function runRestoreCheckFetch(
       ? { format: 1, requestedAt, writtenAt: request.now(), status: 'fetched', step: null }
       : { format: 1, requestedAt, writtenAt: request.now(), status: 'failed', step: fetched.step };
 
-  await writeOutcome(request.files, directory, outcome);
+  await request.fetchFiles.createDirectory(fetchDirectory);
+
+  await writeOutcome(request.files, fetchDirectory, outcome);
 
   return outcome;
 }
@@ -92,8 +95,8 @@ async function readRequestedAt(files: JobFiles, directory: string): Promise<numb
 }
 
 // null: no outcome, or one that does not parse
-async function readAnsweredAt(files: JobFiles, directory: string): Promise<number | null> {
-  const path = join(directory, restoreCheckLayout.outcome);
+async function readAnsweredAt(files: JobFiles, fetchDirectory: string): Promise<number | null> {
+  const path = join(fetchDirectory, restoreCheckLayout.outcome);
 
   if (!(await files.probeFile(path))) {
     return null;

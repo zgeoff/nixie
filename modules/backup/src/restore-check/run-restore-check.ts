@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { checkDatabaseCopies, withWriteTransaction } from '@heynixie/log';
+import { checkDatabaseCopies } from '@heynixie/log';
 import {
   formatBackupFile,
   parseBackupFile,
@@ -10,6 +10,8 @@ import { getBackupStagingDir } from '../backup/get-backup-staging-dir';
 import type { BackupContext, BackupTables, RestoreCheckOptions } from '../types';
 import type { RestoreCheckOutcomeRead } from './pick-restore-check-step';
 import { pickRestoreCheckStep } from './pick-restore-check-step';
+import { readRestoreCheckRecord } from './read-restore-check-record';
+import { writeRestoreCheckRecord } from './write-restore-check-record';
 
 export type RestoreCheckReport =
   | { readonly state: 'requested' }
@@ -17,29 +19,29 @@ export type RestoreCheckReport =
   | { readonly state: 'failed'; readonly detail: string };
 
 // Asks the backup job for a fetch of the newest copies when a check is due, and checks the copies
-// once the job has put them in the staging folder. The check opens only the fetched copies, read-only.
-// It writes to the live database only the rows that record each request and its result.
+// once the job has put them in the staging folder, read-only. It writes nothing to the live
+// database: the record of each request and its result is a file in the staging folder.
 export async function runRestoreCheck(
   context: BackupContext,
   options: RestoreCheckOptions,
 ): Promise<RestoreCheckReport | null> {
   const files = context.storage.files;
-  const directory = join(getBackupStagingDir(context.writer.dataDir), restoreCheckLayout.directory);
-  const db = context.writer.db.$extendTables<BackupTables>();
+  const stagingDir = getBackupStagingDir(context.writer.dataDir);
+  const directory = join(stagingDir, restoreCheckLayout.directory);
+  const fetchDirectory = join(stagingDir, restoreCheckLayout.fetchDirectory);
   const nowMs = context.writer.clock.now();
 
-  const latest = await db
-    .selectFrom('backup_restore_checks')
-    .select(['requested_at', 'state', 'finished_at'])
-    .orderBy('requested_at', 'desc')
-    .executeTakeFirst();
+  const latest = await readRestoreCheckRecord(context);
 
-  // a folder with no request row is what a stop between the two writes leaves
+  // folders with no requested record are what a stop between the two writes leaves, or a job that
+  // answered a request after nixie ended it
   if (latest?.state !== 'requested') {
     await files.removeFile(directory);
+    await files.removeFile(fetchDirectory);
   }
 
-  const published = await db
+  const published = await context.writer.db
+    .$extendTables<BackupTables>()
     .selectFrom('backup_sets')
     .select('sequence')
     .where('state', '=', 'published')
@@ -48,14 +50,14 @@ export async function runRestoreCheck(
 
   const outcome: RestoreCheckOutcomeRead =
     latest?.state === 'requested'
-      ? await readOutcome(context, directory, latest.requested_at)
+      ? await readOutcome(context, fetchDirectory, latest.requestedAt)
       : { status: 'none' };
 
   const pick = pickRestoreCheckStep({
     latest:
-      latest === undefined
+      latest === null
         ? null
-        : { requestedAt: latest.requested_at, state: latest.state, finishedAt: latest.finished_at },
+        : { requestedAt: latest.requestedAt, state: latest.state, finishedAt: latest.finishedAt },
     hasPublishedSet: published !== undefined,
     outcome,
     nowMs,
@@ -73,12 +75,12 @@ export async function runRestoreCheck(
       formatBackupFile({ format: 1, requestedAt: nowMs }),
     );
 
-    await withWriteTransaction(context.writer, async (tx) => {
-      await tx
-        .$extendTables<BackupTables>()
-        .insertInto('backup_restore_checks')
-        .values({ requested_at: nowMs, state: 'requested', finished_at: null, detail: null })
-        .execute();
+    await writeRestoreCheckRecord(context, {
+      format: 1,
+      requestedAt: nowMs,
+      state: 'requested',
+      finishedAt: null,
+      detail: null,
     });
 
     return { state: 'requested' };
@@ -87,22 +89,18 @@ export async function runRestoreCheck(
   const report =
     pick.step === 'fail'
       ? { state: 'failed' as const, detail: pick.detail }
-      : await checkCopies(context, options, join(directory, restoreCheckLayout.copies));
+      : await checkCopies(context, options, join(fetchDirectory, restoreCheckLayout.copies));
 
-  await withWriteTransaction(context.writer, async (tx) => {
-    await tx
-      .$extendTables<BackupTables>()
-      .updateTable('backup_restore_checks')
-      .set({
-        state: report.state,
-        finished_at: nowMs,
-        detail: report.state === 'failed' ? report.detail : null,
-      })
-      .where('requested_at', '=', latest?.requested_at ?? nowMs)
-      .execute();
+  await writeRestoreCheckRecord(context, {
+    format: 1,
+    requestedAt: latest?.requestedAt ?? nowMs,
+    state: report.state,
+    finishedAt: nowMs,
+    detail: report.state === 'failed' ? report.detail : null,
   });
 
   await files.removeFile(directory);
+  await files.removeFile(fetchDirectory);
 
   return report;
 }
@@ -159,7 +157,7 @@ async function checkCopies(
   context: BackupContext,
   options: RestoreCheckOptions,
   copies: string,
-): Promise<RestoreCheckReport> {
+): Promise<Exclude<RestoreCheckReport, { readonly state: 'requested' }>> {
   try {
     const result = await checkDatabaseCopies({
       storage: context.storage,

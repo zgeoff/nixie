@@ -13,6 +13,7 @@ import { waitForCondition } from '@heynixie/testing';
 import { formatBackupFile } from '@heynixie/wire';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
+import { readRestoreCheckRecord } from '../restore-check/read-restore-check-record';
 import { buildBackupSeeder, buildStubFailingStorage, writeTestBackupReceipt } from '../test-utils';
 import type { BackupPass } from './run-backup-pass';
 import { startBackupSchedule } from './start-backup-schedule';
@@ -927,9 +928,10 @@ test('it asks for a restore check again a day after a failed one', async () => {
   onTestFinished(() => schedule.stop());
 
   await waitForCondition(() => ctx.onPass.mock.calls.length === 1);
+  await mkdir(join(ctx.dataDir, 'backup', 'restore-check-fetch'), { recursive: true });
 
   await writeFile(
-    join(ctx.dataDir, 'backup', 'restore-check', 'outcome.json'),
+    join(ctx.dataDir, 'backup', 'restore-check-fetch', 'outcome.json'),
     formatBackupFile({
       format: 1,
       requestedAt: ctx.clock.now(),
@@ -947,10 +949,8 @@ test('it asks for a restore check again a day after a failed one', async () => {
 
   const checked = ctx.onPass.mock.calls.map((call) => call[0].checked?.state);
 
-  const checks = await sql`select state from backup_restore_checks order by requested_at`.execute(
-    ctx.writer.db,
-  );
+  const record = await readRestoreCheckRecord({ writer: ctx.writer, storage: localDataStorage });
 
   expect(checked.slice(0, 3)).toStrictEqual(['requested', 'failed', 'requested']);
-  expect(checks.rows).toStrictEqual([{ state: 'failed' }, { state: 'requested' }]);
+  expect(record).toMatchObject({ state: 'requested' });
 });
