@@ -4,6 +4,11 @@ import type { DecisionPoint } from '@heynixie/policy';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { ActionQueue, ToolRegistry } from '../types';
 
+export interface WrittenAsk {
+  readonly thread: string;
+  readonly shortID: string;
+}
+
 export interface ToolCallOptions {
   readonly registry: ToolRegistry;
   readonly decide: DecisionPoint;
@@ -20,6 +25,10 @@ export interface ToolCallOptions {
   readonly proposalConfig?: ProposalConfig | undefined;
 
   readonly retry?: ToolRetryOptions;
+
+  // Test build only: runs after the transaction that wrote a call's new ask commits, so a crash test
+  // can hold the process there. The release build never sets it.
+  readonly afterProposalCommit?: (ask: WrittenAsk) => Promise<void>;
 
   // what a paid tool charges; a deployment with a paid tool sets it
   readonly budgets?: BudgetsContext;

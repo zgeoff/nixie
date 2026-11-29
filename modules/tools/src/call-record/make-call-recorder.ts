@@ -124,8 +124,10 @@ export function makeCallRecorder(
   const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
 
   return {
-    writeCall: (decided) =>
-      withWriteTransaction(options.log.writer, async (tx) => {
+    writeCall: async (decided) => {
+      const proposed: { shortID: string | null } = { shortID: null };
+
+      const result = await withWriteTransaction(options.log.writer, async (tx) => {
         const recorded = decided?.args ?? call.input;
         const input = recordInput?.(recorded) ?? recorded;
         const destinations = decided?.destinations ?? [];
@@ -288,6 +290,8 @@ export function makeCallRecorder(
           },
         );
 
+        proposed.shortID = shortID;
+
         return {
           sequence: written.sequence,
           shortID,
@@ -296,7 +300,14 @@ export function makeCallRecorder(
           repeatOf: null,
           gate: null,
         };
-      }),
+      });
+
+      if (NIXIE_TEST_BUILD && proposed.shortID !== null) {
+        await options.afterProposalCommit?.({ thread: run.thread, shortID: proposed.shortID });
+      }
+
+      return result;
+    },
     writeSettled: async (callSequence, raw) => {
       const settled = removeOwnValues(raw, options.readOwnValues?.() ?? []);
 

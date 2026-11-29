@@ -8,6 +8,7 @@ import type {
   ProposalRefusal,
 } from '@heynixie/proposals';
 import { answerProposal } from '@heynixie/proposals';
+import { waitAtFaultPoint } from '@heynixie/tasks';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { APIContext, Identity } from '../types';
@@ -77,6 +78,17 @@ async function runCheckedAnswer(
           throw new SettledError(settled);
         }
 
+        if (
+          NIXIE_TEST_BUILD &&
+          settlement.status === 'answered' &&
+          settlement.result.state === 'approved'
+        ) {
+          await waitAtFaultPoint('consume.commit.before', {
+            kind: 'proposal',
+            id: answer.proposalID,
+          });
+        }
+
         await writeClientAction(tx, {
           clientActionID: answer.clientActionID,
           procedure,
@@ -87,6 +99,10 @@ async function runCheckedAnswer(
         });
       },
     });
+
+    if (NIXIE_TEST_BUILD && outcome.status === 'answered' && outcome.result.state === 'deferred') {
+      await waitAtFaultPoint('defer.commit.after', { kind: 'proposal', id: answer.proposalID });
+    }
 
     return toRun(outcome);
   } catch (error) {

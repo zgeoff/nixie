@@ -20,6 +20,7 @@ import { startPhonePart } from '../phone/start-phone-part';
 import { readPlaceContext } from '../place/read-place-context';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { buildActions } from '../test/build-actions';
+import { makeProposalHold } from '../test/make-proposal-hold';
 import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
 import { buildDeviceFetch } from './build-device-fetch';
@@ -268,6 +269,9 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
                   buildTestSendTool(kind, { providerURL: options.harness?.providerURL ?? null }),
                 )
               : [],
+          ...(NIXIE_TEST_BUILD && options.harness !== undefined
+            ? { afterProposalCommit: makeProposalHold(options.harness.link) }
+            : {}),
           queue: parts.get('actions').queue,
           makeDecide: parts.get('decisions'),
           readStore: () => parts.find('memory'),

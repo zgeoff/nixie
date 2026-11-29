@@ -10,6 +10,7 @@ export type {
   ConnectionChoice,
   ToolCallOptions,
   ToolRetryOptions,
+  WrittenAsk,
 } from '../../call-record/tool-call-options';
 
 export { renderChangedSentence } from '../../call-record/render-changed-sentence';
