@@ -132,6 +132,11 @@ async function readFetchedPair(options: DataRestoreOptions): Promise<FetchedPair
   return parsed.value;
 }
 
+const restoredTables: Readonly<Record<DataFile, readonly string[]>> = {
+  'nixie.db': ['schema_version', 'records'],
+  'keys.db': ['record_keys'],
+};
+
 async function requireIntactDatabase(options: DataRestoreOptions, file: DataFile): Promise<void> {
   const problems = await readIntegrityProblems(
     options.storage,
@@ -147,7 +152,7 @@ async function requireIntactDatabase(options: DataRestoreOptions, file: DataFile
   const missing = await readMissingTables(
     options.storage,
     getDataFilePath(options.directory, file),
-    file,
+    restoredTables[file],
   );
 
   if (missing.length > 0) {

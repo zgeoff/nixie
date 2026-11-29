@@ -131,5 +131,13 @@ async function writeOutcome(
   await files.writeFile(partial, formatBackupFile(outcome));
   await files.writeToDisk(partial);
   await files.renameFile(partial, path);
-  await files.writeToDisk(directory);
+
+  // nixie removes the folder as soon as it has read the outcome, which can come before this sync
+  try {
+    await files.writeToDisk(directory);
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      throw error;
+    }
+  }
 }

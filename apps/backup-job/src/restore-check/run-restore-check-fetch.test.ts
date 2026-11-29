@@ -281,3 +281,29 @@ test('it leaves the outcome of a replaced request where nixie never reads it', a
     restoreCheckLayout.outcome(1_798_761_600_000),
   ]);
 });
+
+test('it answers when nixie removes the folder right after it reads the outcome', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  const files = {
+    ...localJobFiles,
+    renameFile: async (from: string, to: string) => {
+      await localJobFiles.renameFile(from, to);
+
+      await rm(ctx.fetchDir, { recursive: true, force: true });
+    },
+  };
+
+  const outcome = await runRestoreCheckFetch({ ...ctx.request, files });
+
+  expect(outcome).toStrictEqual({
+    format: 1,
+    requestedAt: 1_798_761_600_000,
+    writtenAt: 1_798_761_660_000,
+    status: 'fetched',
+    step: null,
+  });
+});

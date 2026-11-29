@@ -36,7 +36,7 @@ test('it passes copies whose memory versions decrypt', async () => {
 
   const result = await ctx.check(ctx.memory.deploymentKey);
 
-  expect(result.status).toBe('passed');
+  expect(result).toStrictEqual({ status: 'passed', decrypted: 1 });
 });
 
 test('it fails copies whose memory keys the deployment key cannot unwrap', async () => {

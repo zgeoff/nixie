@@ -293,3 +293,29 @@ test('it ignores an outcome that answers an earlier request', async () => {
   expect(report).toBeNull();
   expect(record).toMatchObject({ state: 'requested' });
 });
+
+test('it ignores an outcome whose body answers an earlier request than its name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.publishSet();
+  await ctx.run();
+
+  await mkdir(ctx.fetchDir, { recursive: true });
+
+  await writeFile(
+    join(ctx.fetchDir, restoreCheckLayout.outcome(ctx.requestedAtMs)),
+    formatBackupFile({
+      format: 1,
+      requestedAt: ctx.requestedAtMs - 1,
+      writtenAt: ctx.clock.now(),
+      status: 'fetched',
+      step: null,
+    }),
+  );
+
+  const report = await ctx.run();
+  const record = await ctx.readRecord();
+
+  expect(report).toBeNull();
+  expect(record).toMatchObject({ state: 'requested' });
+});

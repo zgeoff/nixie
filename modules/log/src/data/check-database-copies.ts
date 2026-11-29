@@ -55,6 +55,11 @@ export async function checkDatabaseCopies(
   }
 }
 
+const checkedTables: Readonly<Record<DataFile, readonly string[]>> = {
+  'nixie.db': ['schema_version', 'records', 'memory_versions', 'memory_item_keys'],
+  'keys.db': ['record_keys'],
+};
+
 async function readFileProblems(
   check: DatabaseCopiesCheck,
   file: DataFile,
@@ -73,7 +78,7 @@ async function readFileProblems(
     return integrity.map((line) => `${file} fails its integrity check: ${line}`);
   }
 
-  const missing = await readMissingTables(check.storage, path, file);
+  const missing = await readMissingTables(check.storage, path, checkedTables[file]);
 
   return missing.length > 0 ? [`${file} holds no ${missing.join(' or ')} table`] : [];
 }
