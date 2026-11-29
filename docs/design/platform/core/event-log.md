@@ -139,8 +139,9 @@ record that names the memory item and its new version, and the record, the histo
 approval commit in one transaction. The log holds why a memory changed, and the history table holds
 what it changed to.
 
-Retrieval over past conversation searches the log, as
-[reading the log](../../../architecture/memory/context.md#reading-the-log) covers. nixie builds the
+Retrieval over past conversation searches the log. Today `log.read` scans a bounded span, as
+[reading the log](../../../architecture/memory/context.md#reading-the-log) covers, and the index
+below is planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893). nixie builds the
 free-text search index in memory at start, from the payloads it can still decrypt, and updates it on
 each append. Forgetting a record removes its entries. **Why:** the index never reaches a backup.
 

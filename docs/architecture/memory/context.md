@@ -7,8 +7,9 @@ or a forget reaches the conversation on its next turn, or its next session for t
 also cleans up every session copy that could still hold the item, and the next turn runs on a
 session rebuilt from the event log. [Conversation turns](../core/conversation-turns.md) covers the
 turn these parts fit into, and [session opening](../core/session-opening.md) covers what a new
-session opens with. Word and meaning search over past messages in `log.read` is planned under
-[GEO-2893](https://linear.app/zgeoff/issue/GEO-2893).
+session opens with. `log.read` finds words in a bounded scan of past messages, as
+[reading the log](#reading-the-log) covers. Word search across the whole log and search by meaning
+are planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893).
 
 ## The pinned core
 

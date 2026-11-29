@@ -255,9 +255,9 @@ repeating an action.
 A crash stops the steps in flight, and a restart resumes every task from the log. Recovery runs only
 in a process that holds the
 [writer lock and a new writer epoch](../../../architecture/core/database.md#the-single-writer).
-Before any task starts, nixie finishes any pending session cleanup, as
+nixie finishes any pending session cleanup before any runner claims work, as
 [forgetting and the live session](../../../architecture/memory/context.md#forgetting-and-the-live-session)
-covers, then:
+covers. Recovery:
 
 1. Expires every lease claimed under an older writer epoch. A task without a pause or a recovery
    hold returns to `ready`.
@@ -279,10 +279,11 @@ brief.
 
 A rerun never resumes at a boundary that a compaction of the session passed. When the session's
 transcript holds a `compact_boundary` entry after the boundary, the rerun rebuilds the session from
-the event log before it calls `query()`, as
+the event log before it calls `query()`. A lost or invalid transcript already takes that rebuild, as
 [opening a new session](../../../architecture/core/conversation-turns.md#opening-a-new-session)
-covers for a lost or invalid transcript. The rerun takes the same rebuild when `query()` ends in
-`error_during_execution` with a message that starts `No message found with message.uuid of:` or
+covers, and [GEO-2779](https://linear.app/zgeoff/issue/GEO-2779) plans the compaction case and the 2
+errors below. The rerun takes the same rebuild when `query()` ends in `error_during_execution` with
+a message that starts `No message found with message.uuid of:` or
 `Resume rejected by --resume-drops-turn:`. **Why:** a compaction that came after any uncommitted
 entry drops the boundary from the chain that a resume loads, so the resume fails the same way on
 every try. Where the compaction kept the boundary, the resume works, but the model continues from a

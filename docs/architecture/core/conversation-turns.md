@@ -24,7 +24,8 @@ sandbox. The conversation image holds the guest's 2 bundles, `/app/conversation/
 and `/app/conversation/check.js` for a check, and the SDK's CLI at `/app/claude`, and nothing of the
 workspace. The host starts a guest as `bun --no-install /app/<package>/<file>.js`, so Bun never
 installs a package that a bundle lacks, and the bundles name the CLI's path. The image runs as an
-unprivileged user whose home holds the SDK's session transcripts.
+unprivileged user whose home holds the SDK's session transcripts, as JSON lines under the
+`CLAUDE_CONFIG_DIR` that the guest sets.
 
 At start, nixie stores the conversation profile's credential with the sandbox backend and keeps the
 conversation's sandbox when its spec matches the one the profile gives and its adapter has not
@@ -172,12 +173,11 @@ Each step reads the session's state from the log once, before it acts, and looks
 state allows in one transition table: open, resume or compact. Both step paths read the table, so
 the resume rule has one copy.
 
-Every new session opens from one builder, with the status, the pinned memory, the task's brief when
-it has one, the newest summary and the recent turns before the turn's own blocks, and the step
-writes a session-opened record in the turn's commit ([session opening](./session-opening.md)). A
-turn that resumes its session carries no opening. The SDK transcript is a cache, so a rebuild
-restores the conversation's recent context from the event log, and the new session need not match
-the old one.
+Every new session opens from one builder, with the status, the pinned memory, the newest summary and
+the recent turns before the turn's own blocks, and the step writes a session-opened record in the
+turn's commit ([session opening](./session-opening.md)). A turn that resumes its session carries no
+opening. The SDK transcript is a cache, so a rebuild restores the conversation's recent context from
+the event log, and the new session need not match the old one.
 
 ## Inbox records as messages
 

@@ -19,12 +19,9 @@ The first build implements every part of this design with keyword search:
 - **The client:** the timeline, the moment view, edits, and destroy behind a preview.
 - **Export:** moments in the memory export.
 
-Each extension below keeps the same contract:
-
-- **Semantic search:** titles, notes and reflections in the local encoder index from
-  [the memory store](../../../architecture/memory/store.md#the-indexes), for `moment.find` and the
-  timeline only.
-- **Redaction:** removing one part of a span, such as a pasted secret, with a mark in its place.
+Search by meaning over titles, notes and reflections is built, as
+[moments](../../../architecture/memory/moments.md) covers. Redaction extends the design under the
+same contract: it removes one part of a span, such as a pasted secret, and puts a mark in its place.
 
 ## What a moment holds
 
@@ -155,9 +152,10 @@ The record of a moment tool call holds references, not text: moment IDs, version
 sequences. The title, the note and each reflection live only in the moment records, under their
 keys. **Why:** a destroy then leaves no readable copy in the tool-call records, as the recall record
 does for memory in [the store](../../../architecture/memory/store.md#recall). A destroy also
-rebuilds live sessions and deletes compaction summaries as a memory forget does under
-[compaction](../../../architecture/core/compaction.md#forgetting). Your messages and the replies
-that quote a moment stay under their own record keys, and the destroy preview shows that scope.
+rebuilds live sessions and deletes compaction summaries, as
+[destroying a moment](../../../architecture/memory/moments.md#destroying-a-moment) covers. Your
+messages and the replies that quote a moment stay under their own record keys, and the destroy
+preview shows that scope.
 
 A kept span blocks any automatic pruning of its records. A forget always wins over a span, and a
 record inside a span that becomes unreadable shows as a gap in the moment.
