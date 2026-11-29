@@ -622,7 +622,7 @@ test('it builds answers and notes from the trail, with the key of the daemon cur
       message: 'm1',
       text: 'Yes.',
     },
-    { session: 'cloud.3f9a1c2e.a', kind: 'turn-done', at: Date.UTC(2026, 10, 25), detail: null },
+    { session: 'cloud.3f9a1c2e.a', kind: 'done', at: Date.UTC(2026, 10, 25), detail: null },
   );
 
   const pages = await ctx.readPages('g0', 1, [{ id: 'cloud.3f9a1c2e.a', state: 'running' }]);
