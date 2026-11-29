@@ -10,7 +10,7 @@ import {
 } from '@heynixie/log';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { formatBackupFile } from '@heynixie/wire';
+import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
 import { readRestoreCheckRecord } from '../restore-check/read-restore-check-record';
@@ -930,8 +930,10 @@ test('it asks for a restore check again a day after a failed one', async () => {
   await waitForCondition(() => ctx.onPass.mock.calls.length === 1);
   await mkdir(join(ctx.dataDir, 'backup', 'restore-check-fetch'), { recursive: true });
 
+  const outcomeName = restoreCheckLayout.outcome(ctx.clock.now());
+
   await writeFile(
-    join(ctx.dataDir, 'backup', 'restore-check-fetch', 'outcome.json'),
+    join(ctx.dataDir, 'backup', 'restore-check-fetch', outcomeName),
     formatBackupFile({
       format: 1,
       requestedAt: ctx.clock.now(),

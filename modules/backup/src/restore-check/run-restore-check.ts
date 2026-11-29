@@ -112,7 +112,7 @@ async function readOutcome(
   directory: string,
   requestedAt: number,
 ): Promise<RestoreCheckOutcomeRead> {
-  const path = join(directory, restoreCheckLayout.outcome);
+  const path = join(directory, restoreCheckLayout.outcome(requestedAt));
   const files = context.storage.files;
 
   const isAnswered = await files.probeFile(path);

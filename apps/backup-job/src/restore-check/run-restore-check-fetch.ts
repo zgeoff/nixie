@@ -30,9 +30,14 @@ export async function runRestoreCheckFetch(
   const copies = join(fetchDirectory, restoreCheckLayout.copies);
 
   const requestedAt = await readRequestedAt(request.files, directory);
-  const answeredAt = await readAnsweredAt(request.files, fetchDirectory);
 
-  if (requestedAt === null || answeredAt === requestedAt) {
+  if (requestedAt === null) {
+    return null;
+  }
+
+  const answeredAt = await readAnsweredAt(request.files, fetchDirectory, requestedAt);
+
+  if (answeredAt === requestedAt) {
     return null;
   }
 
@@ -95,8 +100,12 @@ async function readRequestedAt(files: JobFiles, directory: string): Promise<numb
 }
 
 // null: no outcome, or one that does not parse
-async function readAnsweredAt(files: JobFiles, fetchDirectory: string): Promise<number | null> {
-  const path = join(fetchDirectory, restoreCheckLayout.outcome);
+async function readAnsweredAt(
+  files: JobFiles,
+  fetchDirectory: string,
+  requestedAt: number,
+): Promise<number | null> {
+  const path = join(fetchDirectory, restoreCheckLayout.outcome(requestedAt));
 
   if (!(await files.probeFile(path))) {
     return null;
@@ -109,13 +118,14 @@ async function readAnsweredAt(files: JobFiles, fetchDirectory: string): Promise<
   return 'refused' in parsed ? null : parsed.value.requestedAt;
 }
 
-// The rename leaves nixie a whole outcome or none.
+// The rename leaves nixie a whole outcome or none. The file name carries the request's time, so
+// nixie reads only the outcome of the request that stands.
 async function writeOutcome(
   files: JobFiles,
   directory: string,
   outcome: RestoreCheckOutcome,
 ): Promise<void> {
-  const path = join(directory, restoreCheckLayout.outcome);
+  const path = join(directory, restoreCheckLayout.outcome(outcome.requestedAt));
   const partial = `${path}.partial`;
 
   await files.writeFile(partial, formatBackupFile(outcome));

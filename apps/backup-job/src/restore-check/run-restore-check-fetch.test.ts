@@ -80,7 +80,10 @@ test('it fetches the newest pair into the copies folder and writes a fetched out
   const outcome = await runRestoreCheckFetch(ctx.request);
   const copies = await readdir(join(ctx.fetchDir, restoreCheckLayout.copies));
   const keys = await Bun.file(join(ctx.fetchDir, 'copies', 'keys.db')).bytes();
-  const text = await Bun.file(join(ctx.fetchDir, restoreCheckLayout.outcome)).text();
+
+  const text = await Bun.file(
+    join(ctx.fetchDir, restoreCheckLayout.outcome(1_798_761_600_000)),
+  ).text();
 
   expect(outcome).toStrictEqual({
     format: 1,
@@ -140,7 +143,8 @@ test('it fetches nothing when nixie asked for no check', async () => {
   await ctx.writePublish(1);
 
   const outcome = await runRestoreCheckFetch(ctx.request);
-  const exists = await Bun.file(join(ctx.fetchDir, restoreCheckLayout.outcome)).exists();
+
+  const exists = existsSync(ctx.fetchDir);
 
   expect(outcome).toBeNull();
   expect(exists).toBeFalse();
@@ -247,4 +251,33 @@ test('it never writes into the folder of a request that replaced the one it answ
   const names = await readdir(ctx.checkDir);
 
   expect(names).toStrictEqual([restoreCheckLayout.request]);
+});
+
+test('it leaves the outcome of a replaced request where nixie never reads it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  // the replacement lands after the job's last check of the request, as the outcome is written
+  const files = {
+    ...localJobFiles,
+    writeFile: async (path: string, text: string) => {
+      await writeFile(
+        join(ctx.checkDir, restoreCheckLayout.request),
+        formatBackupFile({ format: 1, requestedAt: 1_798_761_700_000 }),
+      );
+
+      await localJobFiles.writeFile(path, text);
+    },
+  };
+
+  await runRestoreCheckFetch({ ...ctx.request, files });
+
+  const names = await readdir(ctx.fetchDir);
+
+  expect(names.toSorted()).toStrictEqual([
+    restoreCheckLayout.copies,
+    restoreCheckLayout.outcome(1_798_761_600_000),
+  ]);
 });

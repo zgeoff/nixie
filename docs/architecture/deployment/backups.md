@@ -208,10 +208,11 @@ opening because only nixie holds the deployment key that decrypts the sample.
 
 The 2 programs exchange files in 2 folders of the staging folder, and each program writes only its
 own. nixie writes `request.json` in `restore-check/`. The job writes the copies in `copies/` and
-`outcome.json` in `restore-check-fetch/`, so a job that answers late never recreates a folder that
-nixie removed. The wire library owns the formats. The outcome names the `requestedAt` of the request
-it answers: the job answers a request only while it still stands, and nixie ignores an outcome that
-answers an earlier one. The check steps:
+`outcome-<requestedAt>.json` in `restore-check-fetch/`, so a job that answers late never recreates a
+folder that nixie removed. The wire library owns the formats. The outcome file is named for the
+request it answers, so nixie reads only the outcome of the request that stands, and an outcome that
+a late job writes after nixie replaced the request is a file that nixie never reads. The job also
+answers a request only while it still stands. The check steps:
 
 1. A pass of nixie's schedule asks for a check once a set has published and the newest check is 30
    days old. After a failed check it asks again a day later. The pass writes `request.json` and the
@@ -219,9 +220,9 @@ answers an earlier one. The check steps:
    `requested`, which a stop between the 2 writes leaves, or a late job.
 2. A job pass that holds the staging lock finds the request with no outcome, after it publishes the
    staged sets. It fetches the newest backup pair into `restore-check-fetch/copies/`, as
-   [fetching the backup pair](#fetching-the-backup-pair) describes, and writes `outcome.json` with
-   the status `fetched`, or `failed` and the step that failed. It logs
-   `backup.restore_check_fetched` or `backup.restore_check_fetch_failed`.
+   [fetching the backup pair](#fetching-the-backup-pair) describes, and writes
+   `outcome-<requestedAt>.json` with the status `fetched`, or `failed` and the step that failed. It
+   logs `backup.restore_check_fetched` or `backup.restore_check_fetch_failed`.
 3. nixie's next pass reads the outcome. For `fetched`, it opens both copies read-only, runs SQLite's
    integrity check on each, and confirms each holds its own tables. It then decrypts a random sample
    of 20 log records that have sealed text, and of 20 memory versions, under the deployment key.

@@ -4,7 +4,7 @@ import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { localDataStorage, writeDataBackup, writeRecords } from '@heynixie/log';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { formatBackupFile } from '@heynixie/wire';
+import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire';
 import { seedPublishedBackupSet } from '../test-utils/seed-published-backup-set';
 import { readRestoreCheckRecord } from './read-restore-check-record';
 import { runRestoreCheck } from './run-restore-check';
@@ -41,7 +41,7 @@ async function setupTest() {
     });
 
     await writeFile(
-      join(fetchDir, 'outcome.json'),
+      join(fetchDir, restoreCheckLayout.outcome(requestedAtMs)),
       formatBackupFile({
         format: 1,
         requestedAt: requestedAtMs,
@@ -175,7 +175,7 @@ test('it records a failed check when the job could not fetch the copies', async 
   await mkdir(ctx.fetchDir, { recursive: true });
 
   await writeFile(
-    join(ctx.fetchDir, 'outcome.json'),
+    join(ctx.fetchDir, restoreCheckLayout.outcome(ctx.requestedAtMs)),
     formatBackupFile({
       format: 1,
       requestedAt: ctx.requestedAtMs,
@@ -250,8 +250,11 @@ test('it records a failed check and removes the folder when the outcome cannot b
 
   // a file nobody may read makes the read fail with a real error
   await mkdir(ctx.fetchDir, { recursive: true });
-  await writeFile(join(ctx.fetchDir, 'outcome.json'), '{}');
-  await chmod(join(ctx.fetchDir, 'outcome.json'), 0);
+
+  const outcomePath = join(ctx.fetchDir, restoreCheckLayout.outcome(ctx.requestedAtMs));
+
+  await writeFile(outcomePath, '{}');
+  await chmod(outcomePath, 0);
 
   const report = await ctx.run();
   const record = await ctx.readRecord();
@@ -274,7 +277,7 @@ test('it ignores an outcome that answers an earlier request', async () => {
   await mkdir(ctx.fetchDir, { recursive: true });
 
   await writeFile(
-    join(ctx.fetchDir, 'outcome.json'),
+    join(ctx.fetchDir, restoreCheckLayout.outcome(ctx.requestedAtMs - 1)),
     formatBackupFile({
       format: 1,
       requestedAt: ctx.requestedAtMs - 1,
