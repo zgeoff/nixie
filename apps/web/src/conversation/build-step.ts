@@ -30,6 +30,10 @@ export function buildStep(
     record.compaction === undefined ? [] : [{ ...record.compaction, sequence: record.sequence }],
   );
 
+  const rebuilds = records.flatMap((record) =>
+    record.rebuild === undefined ? [] : [{ ...record.rebuild, sequence: record.sequence }],
+  );
+
   const summaries = records.flatMap((record) =>
     record.summary === undefined ? [] : [{ ...record.summary, sequence: record.sequence }],
   );
@@ -54,6 +58,7 @@ export function buildStep(
   return {
     calls,
     ...(compactions.length === 0 ? {} : { compactions }),
+    ...(rebuilds.length === 0 ? {} : { rebuilds }),
     ...(summaries.length === 0 ? {} : { summaries }),
     ...(context === undefined ? {} : { context }),
     ...(durationMs === undefined ? {} : { durationMs }),

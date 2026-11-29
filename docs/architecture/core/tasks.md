@@ -92,6 +92,17 @@ on the step's record. The next step receives the boundary of the last commit, an
 [conversation turns](./conversation-turns.md#resume-and-fork) covers how a turn forks the session
 there.
 
+A rerun of an interrupted step starts a turn that reads the status of the proposals and actions the
+interrupted attempt started. The turn carries it as a `task-state` system message, with the actions
+that the step key queued and the proposals created since the interrupted attempt began. A repeat
+call still matches by action hash, so the model never queues a second action. When the session
+cannot be resumed at the boundary, the rerun rebuilds it from the log instead, and the first turn of
+the new session carries the answer of every proposal and the status of every action, each named by
+its short ID, as [opening a new session](./conversation-turns.md#opening-a-new-session) says. The
+rerun rebuilds when the session is missing from the guest's disk, when the transcript holds a
+compaction after the boundary, and when `query()` fails on the resume with a message that drops a
+turn.
+
 A step commit writes the step's records, the moved read cursor, any timers the step asked for, and
 the task's next state, all in one transaction that checks the step's lease first and frees it last.
 The commit record carries the step key, which the log holds unique, so a second commit for the same
@@ -350,12 +361,11 @@ sandbox and frees its slot. The destroy runs after the call has its result, and 
 is tried again before the next worker creates its sandbox. A rebuilt session leaves the worker
 records out.
 
-A worker's model calls count in the dollars of the caller's task run, and in no turn. A worker run's
-planned dollars come off the calling turn's budget while it runs, and what it charged stays off, so
-a worker can end the turn at its dollar limit. The task run's dollars add the dollars of each of its
-worker runs, whichever step started it.
-[Sandboxes](../connectors/sandboxes.md#records-and-the-restart-sweep) covers how the restart sweep
-removes the sandbox of a worker that a crash cut off.
+A worker's model calls are the spend of no turn, and the task run's dollars add the dollars of each
+of its worker runs, whichever step started it. Still, a worker run's planned dollars come off the
+calling turn's budget while it runs, and what it charged stays off, so a worker can end the turn at
+its dollar limit. [Sandboxes](../connectors/sandboxes.md#records-and-the-restart-sweep) covers how
+the restart sweep removes the sandbox of a worker that a crash cut off.
 
 ## Timers
 

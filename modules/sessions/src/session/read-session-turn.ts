@@ -9,6 +9,7 @@ import type { SessionTurn } from '../turn/run-planned-turn';
 import type { SessionStart, SessionStep } from '../types';
 import { isTaskWorkCut } from '../utils/is-task-work-cut';
 import { pickBriefPlace } from './pick-brief-place';
+import { readTurnTaskState } from './read-turn-task-state';
 
 // `start` is how the session that the turn opens starts, or null for a turn that resumes one.
 export async function readSessionTurn(
@@ -57,6 +58,13 @@ export async function readSessionTurn(
     isContinuation: step.input.inbox.length === 0 && isTaskWorkCut(step.run.frame, step.marks),
   });
 
+  const taskState = await readTurnTaskState(step.run.context, {
+    taskID: step.input.taskID,
+    stepKey: step.input.stepKey,
+    ownerName: step.run.memorySettings.ownerName,
+    start,
+  });
+
   return {
     run: step.run,
     input: step.input,
@@ -71,6 +79,7 @@ export async function readSessionTurn(
     openingRunBlocks: isPinned ? runBlocks : null,
     isFirstSession,
     context,
+    taskState,
   };
 }
 

@@ -14,3 +14,5 @@ export { buildTestActionsContext } from './build-test-actions-context';
 export { claimTestAction } from './claim-test-action';
 export { seedStoredArguments } from './seed-stored-arguments';
 export { seedDeclinedProposal } from './seed-declined-proposal';
+export { seedApprovedProposal } from './seed-approved-proposal';
+export { seedInterruptedStep } from './seed-interrupted-step';

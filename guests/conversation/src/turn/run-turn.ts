@@ -16,7 +16,9 @@ import { commandLifecycleSchema } from './command-lifecycle-schema';
 import { countContextTokens } from './count-context-tokens';
 import { getCompactWindow } from './get-compact-window';
 import { hasAwaited } from './has-awaited';
+import { isLostSessionResult } from './is-lost-session-result';
 import { isOverflowReason } from './is-overflow-reason';
+import { probeCompactionPastBoundary } from './probe-compaction-past-boundary';
 import { readTurnInput } from './read-turn-input';
 import { setupTurnDisk } from './setup-turn-disk';
 import { startCutIfDue } from './start-cut-if-due';
@@ -69,6 +71,18 @@ async function runTurnThrough(
 
   await setupTurnDisk(options, turn.resume?.sessionID ?? null);
 
+  const isCompacted = await probeResumeCompacted(turn, options.env?.['CLAUDE_CONFIG_DIR']);
+
+  if (isCompacted) {
+    await deps.emit({
+      type: 'failed',
+      reason: 'session_missing',
+      detail: 'the session transcript is compacted past its boundary or unreadable',
+    });
+
+    return;
+  }
+
   const state: TurnState = {
     pending: new Set(),
     cutting: new Set(),
@@ -118,6 +132,14 @@ async function runTurnThrough(
 
     await session.return();
   }
+}
+
+function probeResumeCompacted(turn: TurnFrame, configDir: string | undefined): Promise<boolean> {
+  if (turn.resume === undefined || turn.resume === null || configDir === undefined) {
+    return Promise.resolve(false);
+  }
+
+  return probeCompactionPastBoundary(configDir, turn.resume);
 }
 
 function subscribeToInterrupt(
@@ -442,8 +464,6 @@ function updateUserBoundary(
   }
 }
 
-const missingSessionPrefix = 'No conversation found with session ID';
-
 async function emitResult(
   message: SDKResultMessage,
   deps: TurnDependencies,
@@ -465,11 +485,9 @@ async function emitResult(
   }
 
   if (message.subtype !== 'success') {
-    const isMissing = message.errors.some((error) => error.startsWith(missingSessionPrefix));
-
     await deps.emit({
       type: 'failed',
-      reason: isMissing ? 'session_missing' : 'error',
+      reason: isLostSessionResult(message) ? 'session_missing' : 'error',
       detail: message.errors.join('; '),
     });
 

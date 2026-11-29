@@ -39,6 +39,7 @@ import { forgetToolName } from '../proposal/read-forget-body-fields';
 import { toGap } from './to-gap';
 import { toPlaceActed } from './to-place-acted';
 import { toPlaceNarrowed } from './to-place-narrowed';
+import { toRebuild } from './to-rebuild';
 import { toWorkerView } from './to-worker-view';
 
 const messageKinds: ReadonlySet<RecordKind> = new Set(['owner_message', 'model.reply']);
@@ -492,7 +493,7 @@ function toHandover(record: LogRecord): Handover {
 
 type SessionFields = Pick<
   ContractRecord,
-  'compaction' | 'compactionFailure' | 'context' | 'isSilentTurn' | 'summary'
+  'compaction' | 'compactionFailure' | 'context' | 'isSilentTurn' | 'rebuild' | 'summary'
 >;
 
 function toSessionFields(record: LogRecord): SessionFields {
@@ -504,6 +505,7 @@ function toSessionFields(record: LogRecord): SessionFields {
   const context = turn === undefined ? undefined : toContext(turn);
   const compaction = record.kind === 'model.compacted' ? toCompaction(record) : undefined;
   const summary = record.kind === 'model.session_summarized' ? toSummary(record) : undefined;
+  const rebuild = toRebuild(record);
 
   const compactionFailure =
     record.kind === 'model.compaction_failed' ? toCompactionFailure(record) : undefined;
@@ -513,6 +515,7 @@ function toSessionFields(record: LogRecord): SessionFields {
     ...(compactionFailure === undefined ? {} : { compactionFailure }),
     ...(context === undefined ? {} : { context }),
     ...(turn?.isSilent === true ? { isSilentTurn: true } : {}),
+    ...(rebuild === undefined ? {} : { rebuild }),
     ...(summary === undefined ? {} : { summary }),
   };
 }

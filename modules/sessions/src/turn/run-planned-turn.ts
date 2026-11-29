@@ -1,6 +1,8 @@
 import type { StepInput, TaskBrief } from '@heynixie/tasks';
 import { ownerMessageCodec } from '@heynixie/tasks';
 import type { SessionPoint } from '@heynixie/wire';
+import { renderSystemMessage } from '@heynixie/wire';
+import { formatMessageTime } from '../message/format-message-time';
 import type { BriefPlace } from '../session/pick-brief-place';
 import type { OpeningRecord, SessionOpening } from '../session/read-session-opening';
 import { readSessionOpening } from '../session/read-session-opening';
@@ -20,6 +22,10 @@ export interface SessionTurn {
   readonly input: StepInput;
   readonly definitions: SessionDefinitions;
   readonly context: TurnContext;
+
+  // the task's proposals and actions as the stores hold them, for a session that was rebuilt or a
+  // rerun of an interrupted step, or null
+  readonly taskState: string | null;
 
   // the task's own brief, or null for a task with none
   readonly brief: TaskBrief | null;
@@ -68,7 +74,11 @@ export async function runPlannedTurn(
   const completed = await runLiveTurn(turn.run, turn.input, {
     resume: session.resume,
     systemPrompt: turn.context.systemPrompt,
-    preamble: [...(opening?.blocks ?? []), ...turn.context.preamble],
+    preamble: [
+      ...(opening?.blocks ?? []),
+      ...renderStateBlock(turn, times),
+      ...turn.context.preamble,
+    ],
     signal: turn.signal,
     times,
     view: { messaging: turn.run.messaging, wake: turn.input.wake },
@@ -125,4 +135,14 @@ function findNewestZone(inbox: StepInput['inbox']): string | null {
       : ownerMessageCodec.tryDecodePartial(message.payload)?.timeZone;
 
   return zone ?? null;
+}
+
+function renderStateBlock(turn: SessionTurn, times: MessageTimeOptions): readonly string[] {
+  if (turn.taskState === null) {
+    return [];
+  }
+
+  const at = formatMessageTime(times.now, null, times);
+
+  return [renderSystemMessage({ type: 'task-state', at, body: turn.taskState })];
 }

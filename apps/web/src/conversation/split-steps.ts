@@ -171,6 +171,7 @@ function hasContent(segment: StepActivity): boolean {
     segment.workers !== undefined ||
     segment.memories !== undefined ||
     segment.compactions !== undefined ||
+    segment.rebuilds !== undefined ||
     segment.summaries !== undefined
   );
 }

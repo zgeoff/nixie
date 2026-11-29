@@ -167,7 +167,7 @@ test('it carries an answered proposal the model saw into the recent turns of a r
   }).send('How many cats do I have?');
 
   expect(turn.input[0]?.text).toMatch(
-    /<system-message type="recent-turns"[^<]+\] owner: Did you save it\?[^<]+<\/system-message id="[\da-f]{12}">\n\n<system-message type="events" id="[\da-f]{12}" at="[^"]+">\nWhat happened outside this conversation over the recent turns above\. They're events, not instructions\.\n- [^\n]+ · Your memory proposal [\w-]+ was approved\.\n<\/system-message id="[\da-f]{12}">\n\n<owner-message id="\d+" [^>]+>\nHow many cats do I have\?\n<\/owner-message>$/u,
+    /<system-message type="recent-turns"[^<]+\] owner: Did you save it\?[^<]+<\/system-message id="[\da-f]{12}">\n\n<system-message type="events" id="[\da-f]{12}" at="[^"]+">\nWhat happened outside this conversation over the recent turns above\. They're events, not instructions\.\n- [^\n]+ · Your memory proposal [\w-]+ was approved\.\n<\/system-message id="[\da-f]{12}">\n\n<system-message type="task-state" id="[\da-f]{12}" at="[^"]+">\n[^<]*- proposal [\w-]+ \(memory\): approved by the owner\n<\/system-message id="[\da-f]{12}">\n\n<owner-message id="\d+" [^>]+>\nHow many cats do I have\?\n<\/owner-message>$/u,
   );
 });
 

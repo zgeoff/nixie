@@ -23,6 +23,7 @@ export const leakExceptions: LeakExceptions = {
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/images-contract.ts',
       'libs/contract/src/contract/live-topic-schema.ts',
+      'libs/contract/src/contract/record-schema.ts',
       'modules/api/src/image',
     ],
     computer: [

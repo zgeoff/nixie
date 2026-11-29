@@ -620,6 +620,48 @@ test('it carries a summary a forget erased with no text', () => {
   });
 });
 
+test('it carries the reason of a session that a turn rebuilt from the log', () => {
+  const record = buildMockLogRecord({
+    kind: 'model.session_opened',
+    thread: 'conversation',
+    payload: {
+      kind: 'rebuild',
+      reason: 'lost',
+      lostSessionID: null,
+      summarySequence: null,
+      recentRecords: 0,
+      recentEvents: 0,
+      recalledThrough: 0,
+      status: {},
+      personaHash: 'sha256:persona',
+      policyHash: 'sha256:policy',
+    },
+  });
+
+  expect(toContractRecord(record)?.rebuild).toStrictEqual({ reason: 'lost' });
+});
+
+test('it carries a rebuild with no reason for a session that the picker replaced without one', () => {
+  const record = buildMockLogRecord({
+    kind: 'model.session_opened',
+    thread: 'conversation',
+    payload: {
+      kind: 'rebuild',
+      reason: null,
+      lostSessionID: null,
+      summarySequence: null,
+      recentRecords: 0,
+      recentEvents: 0,
+      recalledThrough: 0,
+      status: {},
+      personaHash: 'sha256:persona',
+      policyHash: 'sha256:policy',
+    },
+  });
+
+  expect(toContractRecord(record)?.rebuild).toStrictEqual({ reason: null });
+});
+
 test('it carries the failures in a row of a failed compaction, and never its error', () => {
   const record = buildMockLogRecord({
     sequence: 22,

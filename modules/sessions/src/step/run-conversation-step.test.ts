@@ -1,4 +1,11 @@
 import { expect, mock, test } from 'bun:test';
+import { createAllowedAction } from '@heynixie/actions';
+import {
+  buildActionSeeder,
+  buildMockLiftedCall,
+  seedApprovedProposal,
+  startTestBudgetedActions,
+} from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log';
 import {
@@ -14,7 +21,7 @@ import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/t
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { startTestSpend } from '@heynixie/spend/test-utils';
-import { createConversationTask, writeInboxRecords } from '@heynixie/tasks';
+import { claimTask, createConversationTask, writeInboxRecords } from '@heynixie/tasks';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import type { InboxMessage } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
@@ -23,7 +30,6 @@ import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { buildStubTurnScript } from '../test-utils/build-stub-turn-script';
 import { runNextStep } from '../test-utils/run-next-step';
-import { startTestTasks } from '../test-utils/start-test-tasks';
 import { takeGuestMessages } from '../test-utils/take-guest-messages';
 import type { ConversationMemory } from '../types';
 import type { StepCaptureInput, StepCapturePort } from '../utils/open-step-capture';
@@ -60,7 +66,7 @@ interface RunnerExtra {
 }
 
 async function setupTest() {
-  const tasks = await startTestTasks();
+  const tasks = await startTestBudgetedActions();
 
   const sandboxes = buildStubSandboxes();
 
@@ -1260,6 +1266,174 @@ test('it voids the replies of a session the guest lost, and keeps the replies of
     voids.map((record) => [record.payload['replySequence'], record.payload['reason']]),
   ).toStrictEqual([[stale.sequence, 'turn_dropped']]);
 });
+
+test('it carries the proposals and action outcomes of the task in the first turn of a session it rebuilt', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  ctx.sandboxes.setGuestScript((turn, guest) =>
+    turn.resume === null
+      ? buildStubTurnScript(() => ({
+          boundary: {
+            harness: 'agent-sdk',
+            sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+            messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+          },
+          reply: 'Fresh answer.',
+        }))(turn, guest)
+      : [{ type: 'failed', reason: 'session_missing', detail: 'No conversation found' }],
+  );
+
+  await ctx.sendMessage(runner, 'Hi.');
+  await ctx.writeMessage('Hi again.');
+
+  const step = await claimTask(ctx.context, { holder: 'earlier-runner', leaseMs: 60_000 });
+
+  invariant(step);
+
+  const seed = buildActionSeeder(ctx);
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(step, 6_000_000));
+
+  const pending = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 7_000_000));
+  const approved = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 8_000_000));
+
+  invariant('shortID' in pending && 'shortID' in approved);
+
+  await seedApprovedProposal(ctx.context, approved.shortID);
+
+  await seed.doneAction({ step, tool: 'test.done' });
+  await seed.unknownAction({ step, tool: 'test.unknown' });
+
+  ctx.clock.advance(60_001);
+
+  await ctx.runNextStep(runner);
+
+  const stateLines = ctx.sandboxes.turns.map((turn) =>
+    (turn.input.at(0)?.text ?? '')
+      .split('\n')
+      .filter((line) => line.startsWith('- proposal ') || line.startsWith('- action ')),
+  );
+
+  const expectedState = [
+    `- proposal ${pending.shortID} (action): still waiting for the owner’s answer, so do not act as if it were approved`,
+    `- proposal ${approved.shortID} (action): approved by the owner`,
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
+    expect.stringMatching(
+      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
+    ),
+  ];
+
+  expect(stateLines).toStrictEqual([[], expectedState, expectedState]);
+});
+
+test('it carries the proposals and action outcomes of the interrupted step in the resumed turn of its rerun', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  ctx.sandboxes.setGuestScript(
+    buildStubTurnScript(() => ({
+      boundary: {
+        harness: 'agent-sdk',
+        sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+        messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+      },
+      reply: 'Answer.',
+    })),
+  );
+
+  await ctx.sendMessage(runner, 'Hi.');
+  await ctx.writeMessage('Hi again.');
+
+  const step = await claimTask(ctx.context, { holder: 'earlier-runner', leaseMs: 60_000 });
+
+  invariant(step);
+
+  const seed = buildActionSeeder(ctx);
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(step, 6_000_000));
+
+  const pending = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 7_000_000));
+  const approved = await createAllowedAction(ctx.context, buildMockLiftedCall(step, 8_000_000));
+
+  invariant('shortID' in pending && 'shortID' in approved);
+
+  await seedApprovedProposal(ctx.context, approved.shortID);
+
+  await seed.doneAction({ step, tool: 'test.done' });
+  await seed.unknownAction({ step, tool: 'test.unknown' });
+
+  ctx.clock.advance(60_001);
+
+  await ctx.runNextStep(runner);
+
+  const stateLines = ctx.sandboxes.turns.map((turn) =>
+    (turn.input.at(0)?.text ?? '')
+      .split('\n')
+      .filter((line) => line.startsWith('- proposal ') || line.startsWith('- action ')),
+  );
+
+  const expectedState = [
+    `- proposal ${pending.shortID} (action): still waiting for the owner’s answer, so do not act as if it were approved`,
+    `- proposal ${approved.shortID} (action): approved by the owner`,
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
+    expect.stringMatching(
+      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
+    ),
+  ];
+
+  expect([ctx.sandboxes.turns.map((turn) => turn.resume === null), stateLines]).toStrictEqual([
+    [true, false],
+    [[], expectedState],
+  ]);
+});
+
+test.each([
+  'No conversation found with session ID: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+  'No message found with message.uuid of: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+  'Resume rejected by --resume-drops-turn: the resume would drop a turn',
+])(
+  'it rebuilds a session the guest lost with "%s" once, and fails the step when the rebuilt session is lost too',
+  async (detail) => {
+    const ctx = await setupTest();
+
+    await createConversationTask(ctx.context);
+
+    const runner = await ctx.startRunner();
+
+    ctx.sandboxes.setGuestScript((turn, guest) =>
+      turn.resume === null && ctx.sandboxes.turns.length === 1
+        ? buildStubTurnScript(() => ({
+            boundary: {
+              harness: 'agent-sdk',
+              sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+              messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+            },
+            reply: 'Fresh answer.',
+          }))(turn, guest)
+        : [{ type: 'failed', reason: 'session_missing', detail }],
+    );
+
+    await ctx.sendMessage(runner, 'Hi.');
+    await ctx.sendMessage(runner, 'Hi again.');
+
+    const errored = await ctx.readKinds('task.step_errored');
+
+    expect([ctx.sandboxes.turns.map((turn) => turn.resume === null), errored.length]).toStrictEqual(
+      [[true, false, true], 1],
+    );
+  },
+);
 
 test('it voids a reply that no step commit kept before it takes the task, and voids none a commit kept', async () => {
   const ctx = await setupTest();

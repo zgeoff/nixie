@@ -620,6 +620,30 @@
                               "cancelledActions"
                             ]
                           },
+                          "rebuild": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "lost",
+                                      "forget",
+                                      "persona",
+                                      "images"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "reason"
+                            ]
+                          },
                           "summary": {
                             "type": "object",
                             "properties": {
@@ -1526,6 +1550,30 @@
                               },
                               "required": [
                                 "cancelledActions"
+                              ]
+                            },
+                            "rebuild": {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "lost",
+                                        "forget",
+                                        "persona",
+                                        "images"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "reason"
                               ]
                             },
                             "summary": {
@@ -45589,6 +45637,30 @@
                                       },
                                       "required": [
                                         "cancelledActions"
+                                      ]
+                                    },
+                                    "rebuild": {
+                                      "type": "object",
+                                      "properties": {
+                                        "reason": {
+                                          "anyOf": [
+                                            {
+                                              "enum": [
+                                                "lost",
+                                                "forget",
+                                                "persona",
+                                                "images"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "reason"
                                       ]
                                     },
                                     "summary": {

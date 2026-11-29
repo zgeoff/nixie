@@ -29,6 +29,7 @@ export function toLogRecord(record: StoredRecord): LogRecord {
     ...(record.stop === undefined
       ? {}
       : { stop: { cancelledActions: record.stop.cancelledActions.map(toLogAction) } }),
+    ...(record.rebuild === undefined ? {} : { rebuild: { ...record.rebuild } }),
     ...(record.summary === undefined ? {} : { summary: { ...record.summary } }),
     ...(record.task === undefined ? {} : { task: structuredClone(record.task) }),
     ...(record.taskMessage === undefined

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createShortID } from '@heynixie/db';
 import { writeRecordsInTransaction } from '@heynixie/log';
 import type {
   QueueRunnerActions,
@@ -64,6 +65,7 @@ async function writeRunnerAction(
       thread: request.taskID,
       payload: {
         actionID,
+        shortID: createShortID(),
         taskID: request.taskID,
         stepKey: request.stepKey,
         tool: action.tool,

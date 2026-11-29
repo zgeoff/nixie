@@ -784,6 +784,27 @@ test('it collects each summary a step committed with the sequence of its record'
   ]);
 });
 
+test('it collects each rebuild a step committed with the sequence of its record', () => {
+  const started = buildMockLogRecord({ kind: 'task.step_started', sequence: 1 });
+
+  const opened = buildMockLogRecord({
+    kind: 'model.session_opened',
+    sequence: 2,
+    rebuild: { reason: 'lost' },
+  });
+
+  expect(buildActivity([started, opened])).toStrictEqual([
+    {
+      calls: [],
+      key: 1,
+      kind: 'step',
+      rebuilds: [{ reason: 'lost', sequence: 2 }],
+      records: [started, opened],
+      status: 'running',
+    },
+  ]);
+});
+
 test('it counts a recall that delivered nothing as a recall', () => {
   const started = buildMockLogRecord({ kind: 'task.step_started', sequence: 1 });
 

@@ -16,6 +16,7 @@ export type SystemMessageType =
   | 'outcome'
   | 'task-messages'
   | 'task-continue'
+  | 'task-state'
   | 'task-limit'
   | 'approval'
   | 'reminder'

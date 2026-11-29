@@ -51,6 +51,10 @@ export type CompactionActivity = NonNullable<LiveRecord['compaction']> & {
   readonly sequence: number;
 };
 
+export type RebuildActivity = NonNullable<LiveRecord['rebuild']> & {
+  readonly sequence: number;
+};
+
 export type SummaryActivity = NonNullable<LiveRecord['summary']> & {
   readonly sequence: number;
 };
@@ -97,6 +101,8 @@ export interface StepActivity {
   readonly compactions?: readonly CompactionActivity[];
 
   readonly context?: ContextActivity;
+
+  readonly rebuilds?: readonly RebuildActivity[];
 
   readonly summaries?: readonly SummaryActivity[];
 

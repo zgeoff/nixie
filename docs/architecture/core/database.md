@@ -130,6 +130,10 @@ length. Every kind of record that the model can see follows the same rule when i
 A tool's stored result follows the same rule: it holds the short ID, and the UUID sits under the
 result's `hidden.uuids`, keyed by short ID.
 
+An action takes a short ID in the `actions` table, which its `action.queued` record carries so that
+a rebuild of the table keeps it. The task state that a rebuilt or rerun turn reads names each action
+by it. An action queued before it had one has none, and the state names it by its UUID.
+
 A code run's file takes a short ID the same way, in the `code_files` table
 ([the files](../connectors/code-tool.md#the-files)).
 
@@ -149,8 +153,9 @@ record ([pages and parts](../connectors/web-fetch.md#pages-and-parts)). The page
 UUID, because no record in the log carries a page.
 
 The record that creates a row carries the row's short ID, so a rebuild from the log gives the same
-ID. A row from before short IDs takes one derived from its UUID, and the migration that adds the
-short ID backfills the same derived value, so the fold and the backfill agree. A memory proposal
+ID. Except for an action, a row from before short IDs takes one derived from its UUID, and the
+migration that adds the short ID backfills the same derived value, so the fold and the backfill
+agree. An action from before short IDs keeps none and the model reads its UUID. A memory proposal
 takes its ID derived from its UUID on each read with no column, because its `memory.proposed` record
 keeps the shape that the release before reads. That release rejects an unknown key in the record, so
 a rollback could not rebuild its tables from a record that carried the short ID.

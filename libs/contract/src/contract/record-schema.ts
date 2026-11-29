@@ -35,6 +35,11 @@ const summarySchema = z.object({
   trigger: z.enum(['threshold', 'overflow']),
 });
 
+// the session that a turn opened from the event log, because its earlier session could not be resumed
+const rebuildSchema = z.object({
+  reason: z.enum(['lost', 'forget', 'persona', 'images']).nullable(),
+});
+
 const compactionFailureSchema = z.object({ failures: z.int().positive() });
 
 export const versionTextSchema = versionRefSchema.extend({
@@ -148,6 +153,8 @@ export const recordSchema = z.object({
     .optional(),
 
   stop: z.object({ cancelledActions: z.array(listedActionSchema) }).optional(),
+
+  rebuild: rebuildSchema.optional(),
 
   summary: summarySchema.optional(),
   thread: threadSchema,
