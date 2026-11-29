@@ -17,6 +17,7 @@ test('it sends a question one hop past its step, wakes a receiver that wakes for
         senderHop: 2,
         receiverState: 'waiting',
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(['4821']),
       },
       {
@@ -58,6 +59,7 @@ test('it holds a message one hop past the limit, and wakes nobody', () => {
         senderHop: 3,
         receiverState: 'waiting',
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(),
       },
       {
@@ -99,6 +101,7 @@ test('it sends a message that reaches the limit exactly, and wakes the receiver'
         senderHop: 2,
         receiverState: 'waiting',
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(),
       },
       {
@@ -148,6 +151,7 @@ test.each([
           senderHop: 0,
           receiverState: row.receiverState,
           isReplyToKnown: false,
+          isAnswerToOpenWait: false,
           ownerMessageIDs: new Set(),
         },
         {
@@ -190,6 +194,7 @@ test('it holds a message to a running asleep receiver past the hop limit', () =>
         senderHop: 3,
         receiverState: 'running',
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(),
       },
       {
@@ -231,6 +236,7 @@ test('it sends a message with no wake as no hold, and wakes nobody', () => {
         senderHop: 0,
         receiverState: 'waiting',
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(),
       },
       {
@@ -272,6 +278,7 @@ test('it opens no wait for a question to a scheduled receiver sent with no wake'
         senderHop: 0,
         receiverState: 'waiting',
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(),
       },
       {
@@ -386,6 +393,7 @@ test.each([
         senderHop: 0,
         receiverState: row.receiverState,
         isReplyToKnown: false,
+        isAnswerToOpenWait: false,
         ownerMessageIDs: new Set(['4821']),
       },
       {
@@ -409,4 +417,46 @@ test.each([
       },
     ),
   ).toStrictEqual({ status: 'refused', refusal: row.refusal });
+});
+
+test('it wakes an asleep receiver for a reply to a question of its own that is still open', () => {
+  expect(
+    planTaskMessage(
+      {
+        from: 'conversation',
+        to: 'sweeper',
+        kind: 'reply',
+        body: 'Tuesday is free.',
+        replyTo: 'M42',
+        onBehalfOf: [],
+        wake: true,
+      },
+      {
+        senderHop: 1,
+        receiverState: 'waiting',
+        isReplyToKnown: true,
+        isAnswerToOpenWait: true,
+        ownerMessageIDs: new Set(),
+      },
+      {
+        directory: [
+          {
+            taskID: 'sweeper',
+            name: 'Sweeper',
+            brief: 'Saves.',
+            wakeable: false,
+            speaker: 'plain_task',
+          },
+        ],
+        hopLimit: 20,
+      },
+    ),
+  ).toStrictEqual({
+    status: 'send',
+    hop: 2,
+    woke: true,
+    hold: 'none',
+    opensWait: false,
+    onBehalfOf: [],
+  });
 });

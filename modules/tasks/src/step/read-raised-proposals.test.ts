@@ -10,7 +10,7 @@ async function setupTest() {
 
   return {
     ...tasks,
-    writeProposed: (thread: string, proposalID: string) =>
+    writeProposed: (thread: string, proposalID: string, family: 'skill' | 'action' = 'skill') =>
       withWriteTransaction(tasks.writer, (tx) =>
         writeThreadRecordInTransaction(tx, tasks.context, {
           kind: 'proposals.proposed',
@@ -19,7 +19,7 @@ async function setupTest() {
           payload: {
             proposalID,
             shortID: proposalID,
-            family: 'skill',
+            family,
             kind: 'internal_change',
             cause: 'skill_write',
             riskClass: 'routine',
@@ -63,4 +63,29 @@ test('it leaves out a proposal that the task raised before its step started', as
   const awaited2 = await readRaisedProposals(ctx.context, taskID, Number.MAX_SAFE_INTEGER);
 
   expect(awaited2).toStrictEqual([]);
+});
+
+test('it leaves out an action proposal, which the action outcome answers in place of a settlement', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(taskID, 'proposal-a', 'action');
+  await ctx.writeProposed(taskID, 'proposal-b');
+
+  const awaited3 = await readRaisedProposals(ctx.context, taskID, claim.startSequence);
+
+  expect(awaited3).toStrictEqual(['proposal-b']);
+});
+
+test('it reads no proposal of the conversation, which reads a settlement in its next turn', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  await ctx.writeProposed('conversation', 'proposal-a');
+
+  const awaited4 = await readRaisedProposals(ctx.context, 'conversation', claim.startSequence);
+
+  expect(awaited4).toStrictEqual([]);
 });

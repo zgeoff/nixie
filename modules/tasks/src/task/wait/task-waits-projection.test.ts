@@ -43,6 +43,15 @@ async function setupTest() {
 
       return task.state;
     },
+    writeProposerLeft: (taskID: string, proposalID: string) =>
+      withWriteTransaction(tasks.writer, (tx) =>
+        writeThreadRecordInTransaction(tx, tasks.context, {
+          kind: 'proposals.proposer_left',
+          definitions: tasks.context.definitions(),
+          thread: taskID,
+          payload: { proposalID },
+        }),
+      ),
     writeSettlement: (taskID: string, settlement: Settlement) =>
       withWriteTransaction(tasks.writer, (tx) =>
         writeThreadRecordInTransaction(tx, tasks.context, {
@@ -161,13 +170,57 @@ test('it releases the wait of a proposal that its proposer withdrew, and wakes n
     byProposer: true,
   });
 
-  const awaited9 = await ctx.readState(taskID);
+  const awaited9 = await ctx.readWaits();
 
-  expect(awaited9).toBe('waiting');
+  expect(awaited9).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'released' }]);
 
-  const awaited10 = await ctx.readWaits();
+  const awaited10 = await ctx.readState(taskID);
 
-  expect(awaited10).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'released' }]);
+  expect(awaited10).toBe('waiting');
+});
+
+test('it opens a wait already released for a proposal that its task left before the step committed, and readies the task', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposerLeft(taskID, 'proposal-a');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  const awaited19 = await ctx.readWaits();
+
+  expect(awaited19).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'released' }]);
+
+  const awaited20 = await ctx.readState(taskID);
+
+  expect(awaited20).toBe('ready');
+});
+
+test('it keeps a task waiting while one of the proposals its step listed is still open', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposerLeft(taskID, 'proposal-a');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }, { proposalID: 'proposal-b' }],
+  });
+
+  const awaited21 = await ctx.readState(taskID);
+
+  expect(awaited21).toBe('waiting');
 });
 
 test('it releases the wait of a task that stops while it waits', async () => {
@@ -282,7 +335,7 @@ test('it rebuilds the waits table equal to the live one', async () => {
   expect(rebuilt).toStrictEqual(live);
 });
 
-test('it wakes a task that waits on a reply once, when the reply arrives', async () => {
+test('it wakes a task that no message wakes once, when the reply it waits on arrives', async () => {
   const ctx = await setupTest();
 
   const messaging = {
@@ -291,7 +344,7 @@ test('it wakes a task that waits on a reply once, when the reply arrives', async
         taskID: 'planner',
         name: 'Planner',
         brief: 'Plans the week.',
-        wakeable: true,
+        wakeable: false,
         speaker: 'plain_task' as const,
       },
       {
@@ -334,7 +387,7 @@ test('it wakes a task that waits on a reply once, when the reply arrives', async
 
   invariant(conversation);
 
-  await writeTestTaskMessage(ctx.context, messaging, {
+  const reply = await writeTestTaskMessage(ctx.context, messaging, {
     from: 'conversation',
     to: 'planner',
     kind: 'reply',
@@ -344,9 +397,33 @@ test('it wakes a task that waits on a reply once, when the reply arrives', async
     wake: true,
   });
 
+  expect(reply).toStrictEqual(
+    expect.objectContaining({ status: 'sent', woke: true, hold: 'none' }),
+  );
+
   const after = await ctx.readState('planner');
 
   expect(after).toBe('ready');
+
+  const woken = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(woken);
+
+  const inbox = await readInbox(ctx.context, 'planner');
+
+  await writeStepCommit(ctx.context, woken, {
+    next: 'wait',
+    records: [],
+    acknowledged: inbox.map((record) => record.sequence),
+  });
+
+  const settled = await ctx.readState('planner');
+
+  expect(settled).toBe('waiting');
+
+  const again = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  expect(again).toBeNull();
 });
 
 test('it counts a proposal wait and a question wait as open waits, and neither once answered', async () => {

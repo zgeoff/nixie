@@ -157,14 +157,19 @@ with a reply wait or a proposal wait as having an open wait.
 
 - **Replies.** A question or a request that opens a message wait is the open wait, and the
   `task_message` record that sent it is its record. A reply that names the question answers it, as
-  [task messages](./task-messages.md#message-waits) describes.
+  [task messages](./task-messages.md#message-waits) describes. That reply wakes its asker even when
+  no message wakes that task otherwise, because the asker waits for it inside its open task run.
 - **Proposals.** A step that raised a proposal opens a wait on it in its commit. The commit writes
   one `task.wait_opened` record per proposal on the task's thread, before the commit record, and a
   proposal that the step lists twice gets one. The runner takes the proposals from the log: each
-  `proposals.proposed` record on the task's thread after the step started. A step result can also
-  list them in `waits`. A proposal commits in its own transaction, so it can settle before the step
-  commits. The wait then opens already answered, because the fold of `task.wait_opened` looks for an
-  earlier settlement.
+  `proposals.proposed` record on the task's thread after the step started, except an action's and
+  any the conversation raised. A settlement of those reaches no inbox: the action's own outcome
+  tells the task, and the conversation reads a settlement in the note of its next turn. A step
+  result can also list proposals in `waits`. A proposal commits in its own transaction, so it can
+  settle, or lose the task as a proposer, before the step commits. The wait then opens already
+  answered or released, because the fold of `task.wait_opened` looks for an earlier
+  `proposals.settled` or `proposals.proposer_left` record. A step that lists waits, finds every one
+  closed and has nothing unread leaves its task `ready`, so the task runs again.
 - **Answers.** The `proposals.settled` record of an approval, a decline or a lapse answers the wait
   and wakes the task through the inbox, as any waking record does, so the answer wakes it once. The
   wait names no wake source of its own. A withdrawal releases the wait, and so does a proposer that

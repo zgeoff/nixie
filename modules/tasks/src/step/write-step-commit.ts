@@ -19,6 +19,7 @@ import { writeTaskMessageInTransaction } from '../task/projection/write-task-mes
 import { readTaskMark } from '../task/read-task-mark';
 import { buildPausedRecord } from '../task/record/build-paused-record';
 import { probeOpenWait } from '../task/wait/probe-open-wait';
+import { readOpeningWaitState } from '../task/wait/read-opening-wait-state';
 import { writeTaskCloseInTransaction } from '../task/write-task-close-in-transaction';
 import type {
   ResumeState,
@@ -90,6 +91,7 @@ async function commitStep(
     const nextState = pickNextState(reportedNext, {
       hasUnread: cursor.hasUnread,
       isDefinitionTask,
+      isWaitMoot: await probeWaitsMoot(tx, taskID, result),
     });
 
     const isPauseRequested = await probePauseRequested(tx, taskID);
@@ -231,13 +233,17 @@ interface NextStateFacts {
 
   // a definition's task never ends: it waits where a started task is done
   readonly isDefinitionTask: boolean;
+
+  // true when the step listed waits and each opens already answered or released, so nothing is left
+  // for the task to wait on
+  readonly isWaitMoot: boolean;
 }
 
 function pickNextState(next: StepResult['next'], facts: NextStateFacts): TaskState {
   return match(next)
     .with('continue', () => 'ready' as const)
     .with('hold', () => 'waiting' as const)
-    .with('wait', () => (facts.hasUnread ? 'ready' : 'waiting'))
+    .with('wait', () => (facts.hasUnread || facts.isWaitMoot ? 'ready' : 'waiting'))
     .with('done', () => {
       if (facts.hasUnread) {
         return 'ready' as const;
@@ -246,6 +252,24 @@ function pickNextState(next: StepResult['next'], facts: NextStateFacts): TaskSta
       return facts.isDefinitionTask ? ('waiting' as const) : ('done' as const);
     })
     .exhaustive();
+}
+
+async function probeWaitsMoot(
+  tx: Transaction<unknown>,
+  taskID: string,
+  result: StepResult,
+): Promise<boolean> {
+  const proposalIDs = collectWaitProposalIDs(result);
+
+  const states = await Promise.all(
+    proposalIDs.map((proposalID) => readOpeningWaitState(tx, { taskID, proposalID })),
+  );
+
+  return states.length > 0 && states.every((state) => state !== 'open');
+}
+
+function collectWaitProposalIDs(result: StepResult): readonly string[] {
+  return [...new Set((result.waits ?? []).map((wait) => wait.proposalID))];
 }
 
 function pickPausedResume(nextState: TaskState, isPauseRequested: boolean): ResumeState | null {
@@ -316,9 +340,7 @@ function buildStepWaits(
   taskID: string,
   result: StepResult,
 ): readonly RecordInput[] {
-  const proposalIDs = [...new Set((result.waits ?? []).map((wait) => wait.proposalID))];
-
-  return proposalIDs.map((proposalID) => ({
+  return collectWaitProposalIDs(result).map((proposalID) => ({
     kind: taskWaitOpenedCodec.kind,
     definitions: context.definitions(),
     thread: taskID,

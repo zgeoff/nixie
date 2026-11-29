@@ -1,10 +1,11 @@
 import type { EnvelopeRecord, Projection } from '@heynixie/log';
-import { sql } from 'kysely';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { TasksTables } from '../../types';
 import { taskWaitOpenedCodec } from '../codec/task-wait-opened-codec';
 import { parseTaskRecord } from '../record/parse-task-record';
+import { readOpeningWaitState } from './read-opening-wait-state';
+import { toSettledWaitState } from './to-settled-wait-state';
 
 const settledSchema = z.object({
   proposalID: z.string(),
@@ -28,7 +29,11 @@ export const taskWaitsProjection: Projection = {
     if (record.kind === 'proposals.settled') {
       const settled = settledSchema.parse(record.payload);
 
-      return moveOpenWaits(db, { proposalID: settled.proposalID }, toSettledState(settled.outcome));
+      return moveOpenWaits(
+        db,
+        { proposalID: settled.proposalID },
+        toSettledWaitState(settled.outcome),
+      );
     }
 
     if (record.kind === 'proposals.proposer_left' && record.thread !== null) {
@@ -51,8 +56,8 @@ export const taskWaitsProjection: Projection = {
   },
 };
 
-// A proposal settles in a transaction of its own, so it can settle before the step that raised it
-// commits. The wait then opens already answered, where nothing would ever answer it.
+// A proposal settles or loses a proposer in a transaction of its own, so either can come before the
+// step that raised it commits. The wait then opens closed, where nothing would ever answer it.
 async function openWait(
   tx: Transaction<unknown>,
   record: EnvelopeRecord,
@@ -60,52 +65,26 @@ async function openWait(
   const db = tx.$extendTables<TasksTables>();
   const opened = taskWaitOpenedCodec.decode(record.payload);
 
+  const waitState = await readOpeningWaitState(tx, {
+    taskID: opened.taskID,
+    proposalID: opened.proposalID,
+    beforeSequence: record.sequence,
+  });
+
   const inserted = await db
     .insertInto('task_waits')
     .values({
       wait_id: opened.waitID,
       task_id: opened.taskID,
       proposal_id: opened.proposalID,
-      wait_state: 'open',
+      wait_state: waitState,
       opened_sequence: record.sequence,
     })
     .onConflict((conflict) => conflict.columns(['task_id', 'proposal_id']).doNothing())
     .returning('wait_id')
     .execute();
 
-  if (inserted.length === 0) {
-    return [];
-  }
-
-  const settlements = await db
-    .selectFrom('records')
-    .select('payload')
-    .where('kind', '=', 'proposals.settled')
-    .where('sequence', '<', record.sequence)
-    .where(sql`json_extract(payload, '$.proposalID')`, '=', opened.proposalID)
-    .orderBy('sequence', 'desc')
-    .limit(1)
-    .execute();
-
-  const [settlement] = settlements;
-
-  if (settlement !== undefined) {
-    const outcome = settledSchema.parse(JSON.parse(settlement.payload)).outcome;
-
-    await db
-      .updateTable('task_waits')
-      .set({ wait_state: toSettledState(outcome) })
-      .where('wait_id', '=', opened.waitID)
-      .execute();
-  }
-
-  return [opened.waitID];
-}
-
-function toSettledState(
-  outcome: z.infer<typeof settledSchema>['outcome'],
-): 'answered' | 'released' {
-  return outcome === 'withdrawn' ? 'released' : 'answered';
+  return inserted.map((row) => row.wait_id);
 }
 
 interface WaitMatch {
