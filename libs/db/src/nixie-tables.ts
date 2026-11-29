@@ -28,6 +28,7 @@ export interface NixieTables {
     readonly runs_in_step: number;
     readonly refused_count: number;
     readonly is_runner: number;
+    readonly short_id: string | null;
   };
   readonly backup_notices: {
     readonly sequence: number;

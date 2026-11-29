@@ -68,10 +68,12 @@ test('#readTurnTaskState reads the proposals and actions of the task for a rebui
     `- proposal ${rows.pending.shortID} (action): still waiting for Rowan’s answer, so do not act as if it were approved`,
     `- proposal ${rows.approved.shortID} (action): approved by Rowan`,
     'Actions:',
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.done): done',
-    '- action (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
+    expect.stringMatching(
+      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
+    ),
   ]);
 });
 
@@ -94,10 +96,12 @@ test('#readTurnTaskState reads the proposals and actions that the interrupted st
     `- proposal ${rows.pending.shortID} (action): still waiting for Rowan’s answer, so do not act as if it were approved`,
     `- proposal ${rows.approved.shortID} (action): approved by Rowan`,
     'Actions:',
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.done): done',
-    '- action (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
+    expect.stringMatching(
+      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
+    ),
   ]);
 });
 

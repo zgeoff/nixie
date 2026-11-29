@@ -101,7 +101,9 @@ test('#readTaskState reads an action with an automatic retry after an ambiguous 
 
   const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
 
-  expect(state.actions).toStrictEqual([{ tool: 'test.retry', status: 'unknown' }]);
+  expect(state.actions).toStrictEqual([
+    { id: expect.any(String), tool: 'test.retry', status: 'unknown' },
+  ]);
 });
 
 test('#readTaskState reads only the actions of the step and the proposals after its start', async () => {
@@ -128,4 +130,17 @@ test('#readTaskState reads only the actions of the step and the proposals after 
     state.actions,
     later.proposals,
   ]).toStrictEqual([[asked.shortID], [], []]);
+});
+
+test('#readTaskState names an action by a short ID, never by its UUID', async () => {
+  const ctx = await setupTest();
+  const queued = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+
+  invariant('actionID' in queued);
+
+  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+
+  expect(state.actions).toStrictEqual([
+    { id: expect.stringMatching(/^[a-z0-9]{10}$/u), tool: 'test.buy', status: 'pending' },
+  ]);
 });

@@ -3,6 +3,10 @@ import type { ActionStatus, ActionsTables } from '../types';
 import { buildCancelledCheck } from './build-cancelled-check';
 
 export interface TaskActionState {
+  // the short ID the model names the action by, or the action's own ID when it was queued before
+  // it had one
+  readonly id: string;
+
   readonly tool: string;
 
   // The stored status, which reads `unknown` for an outcome that nixie is still reconciling too.
@@ -26,6 +30,7 @@ export async function readTaskActionStates(
     .selectFrom('actions')
     .select((eb) => [
       'action_id',
+      'short_id',
       'tool',
       'status',
       'queued_sequence',
@@ -40,6 +45,7 @@ export async function readTaskActionStates(
     .execute();
 
   return rows.map((row) => ({
+    id: row.short_id ?? row.action_id,
     tool: row.tool,
     status: pickActionStatus(row),
   }));

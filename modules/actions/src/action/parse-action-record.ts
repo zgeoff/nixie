@@ -23,6 +23,7 @@ export type ActionRecord =
       readonly isApproved: boolean;
       readonly runsInStep: boolean;
       readonly isRunner: boolean;
+      readonly shortID: string | null;
     }
   | { readonly kind: 'action.attempt_started'; readonly actionID: string; readonly attempt: number }
   | {
@@ -88,6 +89,7 @@ const actionRecordParsers: ReadonlyMap<string, Parser> = new Map<string, Parser>
       isApproved: getField('isApproved') === true,
       runsInStep: getField('runsInStep') === true,
       isRunner: getField('isRunner') === true,
+      shortID: toOptionalString(getField('shortID')),
     }),
   ],
   [
@@ -169,6 +171,7 @@ const optionalFields: ReadonlySet<string> = new Set([
   'isApproved',
   'runsInStep',
   'isRunner',
+  'shortID',
   'ownerReason',
   'nextAttemptAt',
 ]);
@@ -233,6 +236,10 @@ function toEnum<Member extends string>(
   }
 
   return known;
+}
+
+function toOptionalString(value: JSONValue): string | null {
+  return value === null ? null : toString(value);
 }
 
 function toReason(value: JSONValue): OutcomeReason {

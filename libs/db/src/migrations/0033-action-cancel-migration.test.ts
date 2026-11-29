@@ -124,6 +124,10 @@ test('it keeps every action, index and foreign key of a database it upgrades, wi
       sql: 'CREATE INDEX actions_by_hash on actions (task_id, action_hash)',
     },
     {
+      name: 'actions_by_short_id',
+      sql: 'CREATE UNIQUE INDEX actions_by_short_id\n      on actions (short_id) where short_id is not null',
+    },
+    {
       name: 'actions_by_status',
       sql: 'CREATE INDEX actions_by_status on actions (status, next_attempt_at)',
     },

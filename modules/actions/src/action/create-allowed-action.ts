@@ -1,5 +1,6 @@
 import { chargeBudgetsInTransaction, formatBudgetReached } from '@heynixie/budgets';
 import type { BudgetsContext } from '@heynixie/budgets';
+import { createShortID } from '@heynixie/db';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
 import { buildActionHash as buildPolicyActionHash, writeActionProposal } from '@heynixie/policy';
 import type { ProposalConfig } from '@heynixie/proposals';
@@ -82,6 +83,7 @@ export async function createAllowedAction(
         decision: call.decision,
         payload: {
           actionID,
+          shortID: createShortID(),
           taskID,
           stepKey: call.step.stepKey,
           tool: call.tool,

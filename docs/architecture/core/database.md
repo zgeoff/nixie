@@ -130,6 +130,10 @@ length. Every kind of record that the model can see follows the same rule when i
 A tool's stored result follows the same rule: it holds the short ID, and the UUID sits under the
 result's `hidden.uuids`, keyed by short ID.
 
+An action takes a short ID in the `actions` table, which its `action.queued` record carries so that
+a rebuild of the table keeps it. The task state that a rebuilt or rerun turn reads names each action
+by it. An action queued before it had one has none, and the state names it by its UUID.
+
 A code run's file takes a short ID the same way, in the `code_files` table
 ([the files](../connectors/code-tool.md#the-files)).
 

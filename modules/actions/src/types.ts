@@ -132,6 +132,9 @@ interface ActionTable {
 
   // 1 for an action that a runner queued on its task's thread, with no model call behind it
   readonly is_runner: 0 | 1;
+
+  // what the model reads and names the action by; null for an action queued before it had one
+  readonly short_id: string | null;
 }
 
 export type ActionRow = ActionTable;

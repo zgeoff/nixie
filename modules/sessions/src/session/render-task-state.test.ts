@@ -9,8 +9,8 @@ test('#renderTaskState renders a pending proposal, an approved one, a done actio
         { shortID: 'm3q9', family: 'action', state: 'approved' },
       ],
       actions: [
-        { tool: 'mail.send', status: 'done' },
-        { tool: 'mail.archive', status: 'unknown' },
+        { id: 'p4t8', tool: 'mail.send', status: 'done' },
+        { id: 'w2n6', tool: 'mail.archive', status: 'unknown' },
       ],
     },
     'Rowan',
@@ -23,8 +23,8 @@ test('#renderTaskState renders a pending proposal, an approved one, a done actio
       '- proposal k7f2 (action): still waiting for Rowan’s answer, so do not act as if it were approved',
       '- proposal m3q9 (action): approved by Rowan',
       'Actions:',
-      '- action (mail.send): done',
-      '- action (mail.archive): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+      '- action p4t8 (mail.send): done',
+      '- action w2n6 (mail.archive): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
     ].join('\n'),
   );
 });

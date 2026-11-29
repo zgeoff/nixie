@@ -8,6 +8,7 @@ import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
 import { buildQueryRecorder } from '../test-utils/build-query-recorder';
 import { createStubToolServer } from '../test-utils/create-stub-tool-server';
+import { makeFailedQuery } from '../test-utils/make-failed-query';
 import { startStubChangingToolServer } from '../test-utils/start-stub-changing-tool-server';
 import { startStubModel } from '../test-utils/start-stub-model';
 import type { LiveMessage } from '../types';
@@ -1604,45 +1605,56 @@ test('it reports a resume at a message the session lacks as missing', async () =
 });
 
 test.each([
+  'No conversation found with session ID: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
   'No message found with message.uuid of: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
   'Resume rejected by --resume-drops-turn: the resume would drop a turn',
 ])(
-  'it reports an error_during_execution result that starts "%s" as a missing session',
+  'it ends a resumed turn whose query fails with "%s" in one session_missing frame',
   async (failure) => {
     const ctx = await setupTest();
 
     ctx.model.addReplies({ text: 'APPLE' });
 
-    await runTurn(buildMockTurnFrame({ profile: { baseURL: ctx.model.url } }), {
-      ...ctx.deps,
-      runQuery: (params) => {
-        const session = query(params);
-        const read = session[Symbol.asyncIterator].bind(session);
+    await runTurn(buildMockTurnFrame({ profile: { baseURL: ctx.model.url } }), ctx.deps);
 
-        return Object.assign(session, {
-          async *[Symbol.asyncIterator]() {
-            for await (const message of { [Symbol.asyncIterator]: read }) {
-              yield message.type === 'result' && message.subtype === 'success'
-                ? {
-                    ...message,
-                    subtype: 'error_during_execution' as const,
-                    is_error: true,
-                    errors: [failure],
-                  }
-                : message;
-            }
-          },
-        });
+    const ended = ctx.frames.find((frame) => frame.type === 'ended');
+
+    invariant(ended?.boundary);
+
+    ctx.frames.length = 0;
+
+    ctx.model.addReplies({ text: 'BANANA' });
+
+    await runTurn(
+      buildMockTurnFrame({ profile: { baseURL: ctx.model.url }, resume: ended.boundary }),
+      {
+        ...ctx.deps,
+        runQuery: makeFailedQuery(failure),
       },
-    });
+    );
 
-    expect(ctx.frames.at(-1)).toStrictEqual({
-      type: 'failed',
-      reason: 'session_missing',
-      detail: failure,
-    });
+    expect(
+      ctx.frames.filter((frame) => frame.type === 'failed' || frame.type === 'ended'),
+    ).toStrictEqual([{ type: 'failed', reason: 'session_missing', detail: failure }]);
   },
 );
+
+test('it reports an error_during_execution result of another message as an error, not a missing session', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.addReplies({ text: 'APPLE' });
+
+  await runTurn(buildMockTurnFrame({ profile: { baseURL: ctx.model.url } }), {
+    ...ctx.deps,
+    runQuery: makeFailedQuery('the tool crashed'),
+  });
+
+  expect(ctx.frames.at(-1)).toStrictEqual({
+    type: 'failed',
+    reason: 'error',
+    detail: 'the tool crashed',
+  });
+});
 
 test('it keeps only the session it resumes and the fork it writes on the guest disk', async () => {
   const ctx = await setupTest();

@@ -90,6 +90,7 @@ async function applyActionRecord(
         reconcile_at: null,
         refused_count: 0,
         is_runner: parsed.isRunner ? 1 : 0,
+        short_id: parsed.shortID,
       })
       .execute();
 

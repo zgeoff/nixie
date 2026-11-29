@@ -1321,10 +1321,12 @@ test('it carries the proposals and action outcomes of the task in the first turn
   const expectedState = [
     `- proposal ${pending.shortID} (action): still waiting for the owner’s answer, so do not act as if it were approved`,
     `- proposal ${approved.shortID} (action): approved by the owner`,
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.done): done',
-    '- action (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
+    expect.stringMatching(
+      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
+    ),
   ];
 
   expect(stateLines).toStrictEqual([[], expectedState, expectedState]);
@@ -1382,10 +1384,12 @@ test('it carries the proposals and action outcomes of the interrupted step in th
   const expectedState = [
     `- proposal ${pending.shortID} (action): still waiting for the owner’s answer, so do not act as if it were approved`,
     `- proposal ${approved.shortID} (action): approved by the owner`,
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.buy): queued, and not finished yet',
-    '- action (test.done): done',
-    '- action (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.buy\): queued, and not finished yet$/u),
+    expect.stringMatching(/^- action [a-z0-9]{10} \(test\.done\): done$/u),
+    expect.stringMatching(
+      /^- action [a-z0-9]{10} \(test\.unknown\): unknown: it may or may not have happened, so do not report it as done and do not repeat it$/u,
+    ),
   ];
 
   expect([ctx.sandboxes.turns.map((turn) => turn.resume === null), stateLines]).toStrictEqual([
@@ -1394,36 +1398,42 @@ test('it carries the proposals and action outcomes of the interrupted step in th
   ]);
 });
 
-test('it rebuilds a session the guest lost once, and fails the step when the rebuilt session is lost too', async () => {
-  const ctx = await setupTest();
+test.each([
+  'No conversation found with session ID: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+  'No message found with message.uuid of: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+  'Resume rejected by --resume-drops-turn: the resume would drop a turn',
+])(
+  'it rebuilds a session the guest lost with "%s" once, and fails the step when the rebuilt session is lost too',
+  async (detail) => {
+    const ctx = await setupTest();
 
-  await createConversationTask(ctx.context);
+    await createConversationTask(ctx.context);
 
-  const runner = await ctx.startRunner();
+    const runner = await ctx.startRunner();
 
-  ctx.sandboxes.setGuestScript((turn, guest) =>
-    turn.resume === null && ctx.sandboxes.turns.length === 1
-      ? buildStubTurnScript(() => ({
-          boundary: {
-            harness: 'agent-sdk',
-            sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
-            messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
-          },
-          reply: 'Fresh answer.',
-        }))(turn, guest)
-      : [{ type: 'failed', reason: 'session_missing', detail: 'No conversation found' }],
-  );
+    ctx.sandboxes.setGuestScript((turn, guest) =>
+      turn.resume === null && ctx.sandboxes.turns.length === 1
+        ? buildStubTurnScript(() => ({
+            boundary: {
+              harness: 'agent-sdk',
+              sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+              messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+            },
+            reply: 'Fresh answer.',
+          }))(turn, guest)
+        : [{ type: 'failed', reason: 'session_missing', detail }],
+    );
 
-  await ctx.sendMessage(runner, 'Hi.');
-  await ctx.sendMessage(runner, 'Hi again.');
+    await ctx.sendMessage(runner, 'Hi.');
+    await ctx.sendMessage(runner, 'Hi again.');
 
-  const errored = await ctx.readKinds('task.step_errored');
+    const errored = await ctx.readKinds('task.step_errored');
 
-  expect([ctx.sandboxes.turns.map((turn) => turn.resume === null), errored.length]).toStrictEqual([
-    [true, false, true],
-    1,
-  ]);
-});
+    expect([ctx.sandboxes.turns.map((turn) => turn.resume === null), errored.length]).toStrictEqual(
+      [[true, false, true], 1],
+    );
+  },
+);
 
 test('it voids a reply that no step commit kept before it takes the task, and voids none a commit kept', async () => {
   const ctx = await setupTest();

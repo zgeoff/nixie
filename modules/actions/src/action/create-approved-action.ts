@@ -1,5 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
+import { createShortID } from '@heynixie/db';
 import type { Definitions, JSONObject, Log } from '@heynixie/log';
 import { writeRecordsInTransaction } from '@heynixie/log';
 import { writeThreadRecordInTransaction } from '@heynixie/tasks';
@@ -96,6 +97,7 @@ export async function createApprovedAction(
       thread: approved.taskID,
       payload: {
         actionID: approved.proposalID,
+        shortID: createShortID(),
         taskID: approved.taskID,
         stepKey: approved.stepKey ?? approved.proposalID,
         tool: approved.tool,

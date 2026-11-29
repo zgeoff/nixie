@@ -91,6 +91,7 @@ test('it writes one action.queued per runner action on the task thread, with the
       thread: taskID,
       payload: {
         actionID: startID,
+        shortID: expect.any(String),
         taskID,
         stepKey: 'step-1',
         tool: 'coding.start',
@@ -105,6 +106,7 @@ test('it writes one action.queued per runner action on the task thread, with the
       thread: taskID,
       payload: {
         actionID: sendID,
+        shortID: expect.any(String),
         taskID,
         stepKey: 'step-1',
         tool: 'coding.send',
@@ -328,6 +330,7 @@ test('#writeStepCommit queues the actions of a step result on the task thread un
       thread: taskID,
       payload: {
         actionID: expect.toBeString(),
+        shortID: expect.toBeString(),
         taskID,
         stepKey: step.stepKey,
         tool: 'coding.start',
@@ -402,6 +405,7 @@ test('#writeTaskControl queues the actions that the ended hook of a stopped task
       thread: taskID,
       payload: {
         actionID: expect.toBeString(),
+        shortID: expect.toBeString(),
         taskID,
         stepKey: `ended:stopped:${taskID}`,
         tool: 'coding.stop',

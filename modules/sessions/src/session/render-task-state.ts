@@ -22,7 +22,7 @@ export function renderTaskState(state: TaskState, ownerName: string | null): str
   );
 
   const actions = state.actions.map(
-    (action) => `- action (${action.tool}): ${renderActionStatus(action.status)}`,
+    (action) => `- action ${action.id} (${action.tool}): ${renderActionStatus(action.status)}`,
   );
 
   return [
