@@ -128,7 +128,14 @@ test.skipIf(isModelMissing)(
     expect(result.items.map((item) => item.itemID)).toStrictEqual([boiler.itemID]);
 
     expect(recalled?.record.payload).toStrictEqual({
-      items: [{ itemID: boiler.itemID, version: 1, similarity: expect.toBeWithin(0.38, 1) }],
+      items: [
+        {
+          itemID: boiler.itemID,
+          version: 1,
+          similarity: expect.toBeWithin(0.38, 1),
+          searchMode: 'vector',
+        },
+      ],
       searchMode: 'hybrid',
     });
   },
