@@ -207,12 +207,13 @@ the same transaction, so a batch's records and its cursor commit together.
 atc-gateway and its daemons deploy apart from nixie, and either side can roll back alone. The
 adapter's client sends the major version of the contract it was built against with each call, and
 the gateway refuses a call of another major with `protocol_mismatch`. The gateway refuses a daemon
-on another major atc version itself. Every gateway of major 8 serves the fleet API, service tokens
-and every procedure the adapter calls.
+on another major atc version itself. Every gateway of major 8 or 9 serves the fleet API, service
+tokens and every procedure the adapter calls.
 
 | nixie release                          | atc-gateway | atc daemons |
 | -------------------------------------- | ----------- | ----------- |
 | the first with the typed fleet adapter | major 8     | major 8     |
+| the first that reads atc 9's states    | major 9     | major 9     |
 
 - On a gateway of another major, each call gets `protocol_mismatch`. The source reports unhealthy
   and tries again on its backoff, and each action attempt gets a refusal that may clear.
