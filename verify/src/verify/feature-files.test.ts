@@ -154,19 +154,22 @@ test.each([
   'apps/server/src/main.ts',
   'apps/server/src/part/start-part-graph.ts',
   'modules/api/src/index.ts',
-  'modules/api/src/rule/create-rule-procedures.ts',
+  'verify/src/verify/harness/run-verify-harness.ts',
+  'verify/src/verify/harness/build-scripted-replies.ts',
+  'apps/server/src/test-utils/run-stub-fetcher.ts',
+  'libs/testing/src/harness/start-harness-link.ts',
 ])('it flags every feature for a change to the shared file %s', async (path) => {
   const ctx = await setupTest();
 
   expect(ctx.isShared(path)).toBe(true);
 });
 
+// No production entry imports the verify CLI, so no feature's walk reaches these files.
 test.each([
-  'verify/src/verify/harness/run-verify-harness.ts',
-  'apps/server/src/test-utils/start-in-process-nixie.ts',
-  'apps/web/src/test-utils/render-route.tsx',
-  'libs/testing/src/index.ts',
-])('it gives the harness file %s to the sign-in feature alone', async (path) => {
+  'verify/src/verify/feature-files.ts',
+  'verify/src/verify/run-host-cli.ts',
+  'verify/src/verify/prod/read-prod-version.ts',
+])('it gives the verify CLI file %s to the sign-in feature alone', async (path) => {
   const ctx = await setupTest();
 
   const owners = ctx.collectPathOwners(path);
