@@ -462,9 +462,9 @@ the sessions of each. The forget accepts the message of a report from any one of
 finds the other two through the task run's row. It runs the session cleanup once per destroyed
 record, so the cleanup reaches the task's thread and the report target's thread. The user cannot
 forget a kept report on its own, only by forgetting its task's thread. A forget of the request
-before the end leaves the summary that nixie writes and `missing`. `log.read` shows each task
-message on the thread it reads as an entry of the role `task`, with no text once the message is
-forgotten.
+before the end leaves the summary that nixie writes and `missing`. A `log.read` with `tasks` in
+`include` shows each task message on the thread it reads as an entry of the role `task`, with no
+text once the message is forgotten.
 
 ## Limits
 
