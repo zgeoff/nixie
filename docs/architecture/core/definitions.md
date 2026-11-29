@@ -649,12 +649,18 @@ and `tasks.runs`, which [tasks](./tasks.md) describes, are conversation tools to
   approves a call that the define refuses, its card shows it as failed with the refusal code.
 - **`task.undefine`** takes a definition ID and answers the same way.
 - **`tasks.definitions`** lists every definition with its trigger in words and its next fire, and
-  marks a disabled, spent, removed or unreadable one as not in force. For a definition in force
-  whose task holds its fires, the tool gives the hold in `held`, as `stopped`, `paused` or `limit`,
-  and no next fire. The tool gives `paused` for a failed task whose step failed while the user's
-  pause request waited on it. For a failed task with no other hold, the tool gives no hold, because
-  the next fire revives the task. For a definition from the repo whose version names no tools, the
-  tool lists the default task tools.
+  marks a disabled, spent, removed or unreadable one as not in force. For a definition out of force,
+  the tool gives that reason in `outOfForce`, as `disabled`, `spent`, `unreadable` or `removed`, and
+  `null` for a definition in force. A removed definition is one from the repo whose removal by a
+  runtime change is in force: the tool lists it with the version before the removal, and with the
+  short ID of the change that removed it, so the assistant can tell that `task.undefine` has nothing
+  left to remove. When one definition has more than one reason, the tool gives the first of
+  `removed`, `unreadable`, `disabled` and `spent`. For a definition in force whose task holds its
+  fires, the tool gives the hold in `held`, as `stopped`, `paused` or `limit`, and no next fire. The
+  tool gives `paused` for a failed task whose step failed while the user's pause request waited on
+  it. For a failed task with no other hold, the tool gives no hold, because the next fire revives
+  the task. For a definition from the repo whose version names no tools, the tool lists the default
+  task tools.
 
 A define over a definition whose version has an `instructions.md` file, a step file or a file-only
 key off its default (`context`, `wakeable`, `maxCalls`, `step`, `reportShape`, `log`,

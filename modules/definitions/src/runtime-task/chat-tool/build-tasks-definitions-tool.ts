@@ -12,7 +12,10 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
       'Lists every task definition: its ID, name, trigger in words, next fire and ' +
       'tools, whether it is in force, and whether it comes from the definitions repo or from ' +
       'a change made here. A definition that the user stopped, paused or held at a limit shows ' +
-      'that hold in held, and no next fire until the user acts on it.',
+      'that hold in held, and no next fire until the user acts on it. A definition out of force ' +
+      'gives the reason in outOfForce: disabled, spent for a one-shot that already fired, ' +
+      'unreadable, or removed, with the ID of the change that removed it. A removed definition ' +
+      'is already gone, and shows the version it had before.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',
@@ -26,6 +29,19 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
               name: { type: ['string', 'null'] },
               enabled: { type: 'boolean' },
               isInForce: { type: 'boolean' },
+              outOfForce: {
+                type: ['object', 'null'],
+                description: 'why the definition is out of force, or null when it is in force',
+                properties: {
+                  reason: { type: 'string', enum: ['disabled', 'spent', 'unreadable', 'removed'] },
+                  changeID: {
+                    type: 'string',
+                    description: 'the ID of the change that removed the definition',
+                  },
+                },
+                required: ['reason'],
+                additionalProperties: false,
+              },
               held: { type: ['string', 'null'], enum: ['stopped', 'paused', 'limit', null] },
               isUnreadable: { type: 'boolean' },
               trigger: { type: ['object', 'null'] },
@@ -39,6 +55,7 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
               'name',
               'enabled',
               'isInForce',
+              'outOfForce',
               'held',
               'isUnreadable',
               'trigger',

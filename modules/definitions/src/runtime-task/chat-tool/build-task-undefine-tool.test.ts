@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseJSONObject } from '@heynixie/log';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';
+import { buildTestTaskYaml } from '../../test-utils/build-test-task-yaml';
 import { startTestDefinitions } from '../../test-utils/start-test-definitions';
 import { requestDefinitionChange } from '../request-definition-change';
 import { buildTaskUndefineTool } from './build-task-undefine-tool';
@@ -61,6 +62,22 @@ test('it returns NOT_FOUND for a definition that does not exist', async () => {
   await ctx.seed();
 
   const outcome = await ctx.undefine({ definitionID: 'feed-the-cat' });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: { refused: { code: 'NOT_FOUND' } },
+    refusalCode: 'NOT_FOUND',
+  });
+});
+
+test('it returns NOT_FOUND for a repo definition that a change already removed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoTask('water-the-tomatoes', buildTestTaskYaml());
+  await ctx.seed();
+  await ctx.undefine({ definitionID: 'water-the-tomatoes' });
+
+  const outcome = await ctx.undefine({ definitionID: 'water-the-tomatoes' });
 
   expect(outcome).toStrictEqual({
     status: 'ok',

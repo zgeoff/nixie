@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log';
 import { readDefinitionTaskInTransaction, writeTaskControl } from '@heynixie/tasks';
+import { buildSchemaParser } from '@heynixie/tools';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';
@@ -50,6 +51,7 @@ test('it lists a definition from the repo with the default task tools', async ()
           name: 'Water the tomatoes',
           enabled: true,
           isInForce: true,
+          outOfForce: null,
           held: null,
           isUnreadable: false,
           trigger: expect.any(Object),
@@ -121,7 +123,14 @@ test('it lists a disabled definition as out of force with no next fire', async (
   expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
-      definitions: [expect.objectContaining({ enabled: false, isInForce: false, next: null })],
+      definitions: [
+        expect.objectContaining({
+          enabled: false,
+          isInForce: false,
+          outOfForce: { reason: 'disabled' },
+          next: null,
+        }),
+      ],
     },
   });
 });
@@ -143,12 +152,62 @@ test('it lists a definition whose version is lost as unreadable', async () => {
         expect.objectContaining({
           isUnreadable: true,
           isInForce: false,
+          outOfForce: { reason: 'unreadable' },
           name: null,
           next: null,
         }),
       ],
     },
   });
+});
+
+test('it lists a repo definition that task.undefine removed as removed, with the short change ID', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoTask('water-the-tomatoes', buildTestTaskYaml());
+  await ctx.seed();
+
+  const removal = await requestDefinitionChange(ctx.context, {
+    kind: 'undefine',
+    definitionID: 'water-the-tomatoes',
+  });
+
+  invariant(removal.status === 'changed', 'the undefine removed the definition');
+
+  const outcome = await ctx.list();
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      definitions: [
+        expect.objectContaining({
+          definitionID: 'water-the-tomatoes',
+          isInForce: false,
+          outOfForce: { reason: 'removed', changeID: removal.shortID },
+          next: null,
+        }),
+      ],
+    },
+  });
+});
+
+test('it returns a list that matches its output schema for a removed and an in-force definition', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoTask('water-the-tomatoes', buildTestTaskYaml());
+  await ctx.writeRepoTask('feed-the-cat', buildTestTaskYaml());
+  await ctx.seed();
+
+  await requestDefinitionChange(ctx.context, {
+    kind: 'undefine',
+    definitionID: 'water-the-tomatoes',
+  });
+
+  const outcome = await ctx.list();
+
+  invariant(outcome.status === 'ok', 'the list succeeded');
+
+  expect(buildSchemaParser(ctx.tool.output)(outcome.result)).toStrictEqual({ isValid: true });
 });
 
 test('it returns an error before the definitions are started', async () => {

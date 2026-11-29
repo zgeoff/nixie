@@ -3,7 +3,11 @@ import type { DefinitionHold } from '@heynixie/tasks';
 import { readDefinitionHold } from '@heynixie/tasks';
 import { readSpentOneShots } from '@heynixie/triggers';
 import type { Kysely } from 'kysely';
+import invariant from 'tiny-invariant';
 import type { DefinitionsTables } from '../types';
+import type { OverlaidTaskDefinition } from '../utils/build-task-seed-plan';
+import type { OutOfForce } from './pick-out-of-force';
+import { pickOutOfForce } from './pick-out-of-force';
 import type { TriggerViewOptions } from './read-definition-forms';
 import { readDefinitionForms, readRenderedTrigger } from './read-definition-forms';
 import { readTaskDefinitionsOverlay } from './read-task-definitions-overlay';
@@ -17,6 +21,9 @@ export interface DefinitionListing {
 
   // false when disabled, spent, unreadable, or removed by a runtime change in force
   readonly isInForce: boolean;
+
+  // why the definition is out of force, or null when it is in force
+  readonly outOfForce: OutOfForce | null;
 
   // the key of the version is lost
   readonly isUnreadable: boolean;
@@ -43,13 +50,13 @@ export async function readDefinitionListings(
 
   const removed = overlay.filter((definition) => definition.hash === null);
 
-  const previous = await readRemovedVersions(
+  const removals = await readRemovals(
     db,
     removed.map((definition) => definition.changeID),
   );
 
   const shownHash = (definitionID: string, hash: string | null): string | null =>
-    hash ?? previous.get(definitionID) ?? null;
+    hash ?? removals.get(definitionID)?.previousHash ?? null;
 
   const forms = await readDefinitionForms(
     db,
@@ -77,12 +84,14 @@ export async function readDefinitionListings(
 
     const rendered = await readRenderedTrigger(form?.trigger ?? null, options);
 
-    const isInForce =
-      definition.hash !== null &&
-      !definition.isUnreadable &&
-      form?.enabled === true &&
-      !spent.has(definition.definitionID);
+    const outOfForce = pickOutOfForce({
+      removedBy: definition.hash === null ? getRemovalShortID(removals, definition) : null,
+      isUnreadable: definition.isUnreadable,
+      enabled: form?.enabled,
+      isSpent: spent.has(definition.definitionID),
+    });
 
+    const isInForce = outOfForce === null;
     const held = isInForce ? await readDefinitionHold(db, definition.definitionID) : null;
 
     listed.push({
@@ -90,6 +99,7 @@ export async function readDefinitionListings(
       name: form?.name ?? null,
       enabled: form?.enabled ?? false,
       isInForce,
+      outOfForce,
       held,
       isUnreadable: definition.isUnreadable,
       trigger: form?.trigger ?? null,
@@ -103,12 +113,17 @@ export async function readDefinitionListings(
   return listed;
 }
 
-// The version in force just before each removal, by definition ID, so a removed definition keeps
-// its name in the list
-async function readRemovedVersions(
+interface Removal {
+  // the version in force just before the removal, so a removed definition keeps its name in the list
+  readonly previousHash: string | null;
+  readonly shortID: string;
+}
+
+// Each removal in force, by definition ID
+async function readRemovals(
   db: Kysely<unknown>,
   changeIDs: readonly (string | null)[],
-): Promise<ReadonlyMap<string, string>> {
+): Promise<ReadonlyMap<string, Removal>> {
   const ids = changeIDs.flatMap((changeID) => (changeID === null ? [] : [changeID]));
 
   if (ids.length === 0) {
@@ -118,13 +133,25 @@ async function readRemovedVersions(
   const rows = await db
     .$extendTables<DefinitionsTables>()
     .selectFrom('runtime_task_definitions')
-    .select(['definition_id', 'previous_hash'])
+    .select(['definition_id', 'previous_hash', 'short_id'])
     .where('change_id', 'in', ids)
     .execute();
 
   return new Map(
-    rows.flatMap((row) =>
-      row.previous_hash === null ? [] : [[row.definition_id, row.previous_hash] as const],
-    ),
+    rows.map((row) => [
+      row.definition_id,
+      { previousHash: row.previous_hash, shortID: row.short_id },
+    ]),
   );
+}
+
+function getRemovalShortID(
+  removals: ReadonlyMap<string, Removal>,
+  definition: OverlaidTaskDefinition,
+): string {
+  const removal = removals.get(definition.definitionID);
+
+  invariant(removal, `the removal of ${definition.definitionID} is in force`);
+
+  return removal.shortID;
 }
