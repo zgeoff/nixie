@@ -10,8 +10,10 @@ import {
 } from '@heynixie/log';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
+import { readRestoreCheckRecord } from '../restore-check/read-restore-check-record';
 import { buildBackupSeeder, buildStubFailingStorage, writeTestBackupReceipt } from '../test-utils';
 import type { BackupPass } from './run-backup-pass';
 import { startBackupSchedule } from './start-backup-schedule';
@@ -234,6 +236,7 @@ test('it passes the health of a pass whose staging fails to onPass, and the stag
     received: [],
     noticed: [],
     staged: null,
+    checked: null,
     health: { lastUploadAt: null, newestSetAt: null, notice: null },
   });
 
@@ -272,6 +275,7 @@ test('it passes the receipts of a pass that fails after it records them to onPas
     received: [{ sequence: 1, status: 'published', failure: null }],
     noticed: [],
     staged: null,
+    checked: null,
     health: null,
   });
 
@@ -878,4 +882,77 @@ test('it rejects a request sent after the schedule stopped', async () => {
   await schedule.stop();
 
   expect(schedule.stage()).rejects.toThrow('the backup schedule stopped');
+});
+
+test('it asks for a restore check in a pass once a set is published, when the context allows one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.publishedBackupSet();
+
+  const schedule = startBackupSchedule({
+    context: {
+      writer: ctx.writer,
+      storage: localDataStorage,
+      restoreCheck: { deploymentKey: ctx.log.deploymentKey },
+    },
+    intervalMs: 3_600_000,
+    onAbandoned: ctx.onAbandoned,
+    onPass: ctx.onPass,
+    onError: ctx.onError,
+  });
+
+  onTestFinished(() => schedule.stop());
+
+  await waitForCondition(() => ctx.onPass.mock.calls.length === 1);
+
+  expect(ctx.onPass.mock.calls[0]?.[0]).toMatchObject({ checked: { state: 'requested' } });
+});
+
+test('it asks for a restore check again a day after a failed one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.publishedBackupSet();
+
+  const schedule = startBackupSchedule({
+    context: {
+      writer: ctx.writer,
+      storage: localDataStorage,
+      restoreCheck: { deploymentKey: ctx.log.deploymentKey },
+    },
+    intervalMs: 3_600_000,
+    onAbandoned: ctx.onAbandoned,
+    onPass: ctx.onPass,
+    onError: ctx.onError,
+  });
+
+  onTestFinished(() => schedule.stop());
+
+  await waitForCondition(() => ctx.onPass.mock.calls.length === 1);
+  await mkdir(join(ctx.dataDir, 'backup', 'restore-check-fetch'), { recursive: true });
+
+  const outcomeName = restoreCheckLayout.outcome(ctx.clock.now());
+
+  await writeFile(
+    join(ctx.dataDir, 'backup', 'restore-check-fetch', outcomeName),
+    formatBackupFile({
+      format: 1,
+      requestedAt: ctx.clock.now(),
+      writtenAt: ctx.clock.now(),
+      status: 'failed',
+      step: 'list',
+    }),
+  );
+
+  await schedule.stage();
+
+  ctx.clock.advance(86_400_000);
+
+  await schedule.stage();
+
+  const checked = ctx.onPass.mock.calls.map((call) => call[0].checked?.state);
+
+  const record = await readRestoreCheckRecord({ writer: ctx.writer, storage: localDataStorage });
+
+  expect(checked.slice(0, 3)).toStrictEqual(['requested', 'failed', 'requested']);
+  expect(record).toMatchObject({ state: 'requested' });
 });

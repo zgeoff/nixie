@@ -21,6 +21,8 @@ export { removeRecordKey } from './record/remove-record-key';
 export { removeRecordKeyFamily } from './record/remove-record-key-family';
 export { removeThreadKeys } from './record/remove-thread-keys';
 export { claimBackupLock } from './data/claim-backup-lock';
+export type { DatabaseCopiesCheck, DatabaseCopiesResult } from './data/check-database-copies';
+export { checkDatabaseCopies } from './data/check-database-copies';
 export { localDataStorage } from './writer/local-data-storage';
 export type { PendingRestore } from './restore/pending-restore';
 export { pendingRestoreSchema } from './restore/pending-restore';

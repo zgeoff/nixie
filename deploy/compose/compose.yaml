@@ -1,8 +1,11 @@
-# The reference Compose recipe: nixie and the web client from one release, each named by its version
-# tag and digest, and one Caddy origin in front of both. impd runs on the host as its own stack,
+# The reference Compose recipe: nixie, the web client and the backup job from one release, each named
+# by its version tag and digest, and one Caddy origin in front of the web client and nixie. impd runs on the host as its own stack,
 # outside this file, and nixie reaches it outbound by the URL in config.yaml. Run it from this
 # folder, with the paths of your sops file and your host's age key:
 #   NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose up --wait
+# The backup job reads its 2 restic repositories and their passwords from the NIXIE_BACKUP_*
+# variables of your shell, and the credentials of the repositories' backend from the variables that
+# restic reads. Name each backend variable under the job's environment before you start the recipe.
 name: nixie
 
 services:
@@ -67,6 +70,35 @@ services:
     restart: unless-stopped
     # past the claim pools' 30 s grace, so a stop lets the steps in flight commit
     stop_grace_period: 45s
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  # the backup job: it ships each set that nixie stages to 2 restic repositories, and it fetches the
+  # newest backup when nixie asks for a restore check. It mounts only the staging folder of the data
+  # volume, and holds the backup passwords and none of nixie's secrets. A variable with no value
+  # passes through from your shell, and the job names the one that is missing when it starts.
+  nixie-backup:
+    image: ghcr.io/zgeoff/nixie-backup:0.121.0@sha256:f85b26d11284634fa529bb21da6ede92c15c7c5fba93507b6d6feac4e385f490
+    command: ['loop']
+    environment:
+      HOME: /tmp
+      NIXIE_BACKUP_DATA_REPOSITORY:
+      NIXIE_BACKUP_DATA_PASSWORD:
+      NIXIE_BACKUP_KEY_REPOSITORY:
+      NIXIE_BACKUP_KEY_PASSWORD:
+    volumes:
+      - type: volume
+        source: data
+        target: /backup
+        volume:
+          subpath: backup
+    tmpfs:
+      - /tmp:size=256m
+    read_only: true
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
     depends_on:
       setup:
         condition: service_completed_successfully

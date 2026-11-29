@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { getBackupStagingDir } from '@heynixie/backup';
 import { createStubRestic } from '@heynixie/backup-job/test-utils';
 import { startE2ENixie } from '@heynixie/server/test-utils';
-import { getBackupSetDir } from '@heynixie/wire';
+import { getBackupSetDir, restoreCheckLayout } from '@heynixie/wire';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run } from '@zgeoff/testing/process';
 
@@ -59,7 +59,16 @@ test('it ships no set that nixie was killed while copying, and a restart replace
   await ctx.nixie.harness.advance(60_000);
   await restarted.waitForLogEvent('backup.set_published');
 
-  const staging = await readdir(ctx.jobEnv.NIXIE_BACKUP_STAGING_DIR);
+  // the monthly restore check is due once a set has published, and its files sit beside the sets
+  const restoreCheckEntries = new Set<string>([
+    restoreCheckLayout.directory,
+    restoreCheckLayout.record,
+  ]);
+
+  const stagingEntries = await readdir(ctx.jobEnv.NIXIE_BACKUP_STAGING_DIR);
+
+  const staging = stagingEntries.filter((name) => !restoreCheckEntries.has(name));
+
   const sets = await ctx.nixie.readBackupSets();
 
   expect(leftBehind).toIncludeSameMembers(['nixie.db', 'keys.db']);

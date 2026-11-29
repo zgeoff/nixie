@@ -1,25 +1,34 @@
 import { join } from 'node:path';
-import type { BackupReceipt } from '@heynixie/wire';
+import type { BackupReceipt, RestoreCheckOutcome } from '@heynixie/wire';
 import { backupSetFiles, backupSetLayout, formatBackupFile, readBackupSets } from '@heynixie/wire';
+import type { FetchFiles } from './fetch/run-backup-fetch';
 import type { JobFiles } from './local-job-files';
 import type { JobConfig } from './parse-job-config';
 import { probeSetBelowFloor } from './probe-set-below-floor';
 import type { BackupRepos } from './publish/publish-backup-set';
 import { publishBackupSet } from './publish/publish-backup-set';
+import { runRestoreCheckFetch } from './restore-check/run-restore-check-fetch';
 
 export type JobPass =
-  | { readonly status: 'ran'; readonly receipts: readonly BackupReceipt[] }
+  | {
+      readonly status: 'ran';
+      readonly receipts: readonly BackupReceipt[];
+
+      // null: nixie asked for no restore check
+      readonly restoreCheck: RestoreCheckOutcome | null;
+    }
   | { readonly status: 'locked' };
 
 type PassConfig = Pick<JobConfig, 'stagingDir' | 'retention'>;
 
 // Each pass keeps only its own key snapshot, so 2 passes at once could each forget the other's and
 // leave the key repo with none. A pass holds the staging lock from its listing to its last receipt,
-// and a pass that finds the lock held ships nothing.
+// and a restore check's fetch runs under that lock too.
 export async function runJobPass(
   config: PassConfig,
   repos: BackupRepos,
   files: JobFiles,
+  fetchFiles: FetchFiles | null = null,
 ): Promise<JobPass> {
   const lockPath = join(config.stagingDir, backupSetLayout.jobLock);
 
@@ -35,7 +44,7 @@ export async function runJobPass(
     });
 
   if (!isWritten) {
-    return { status: 'ran', receipts: [] };
+    return { status: 'ran', receipts: [], restoreCheck: null };
   }
 
   const lock = files.claimFileLock(lockPath, 'exclusive');
@@ -45,7 +54,20 @@ export async function runJobPass(
   }
 
   try {
-    return { status: 'ran', receipts: await publishStagedSets(config, repos, files) };
+    const receipts = await publishStagedSets(config, repos, files);
+
+    const restoreCheck =
+      fetchFiles === null
+        ? null
+        : await runRestoreCheckFetch({
+            stagingDir: config.stagingDir,
+            repos,
+            files,
+            fetchFiles,
+            now: Date.now,
+          });
+
+    return { status: 'ran', receipts, restoreCheck };
   } finally {
     lock.release();
   }

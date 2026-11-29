@@ -10,6 +10,7 @@ import { fetchRepickLimit, pickBackupPair } from './pick-backup-pair';
 
 export interface FetchFiles extends Pick<JobFiles, 'writeFile' | 'removeFile'> {
   readonly createDirectory: (path: string) => Promise<void>;
+  readonly removeDirectory: (path: string) => Promise<void>;
 
   // null: the directory does not exist
   readonly readDirectory: (path: string) => Promise<readonly string[] | null>;

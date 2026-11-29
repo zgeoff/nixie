@@ -1,4 +1,6 @@
 import type { BackupSetManifest } from '@heynixie/wire';
+import type { RestoreCheckReport } from '../restore-check/run-restore-check';
+import { runRestoreCheck } from '../restore-check/run-restore-check';
 import type { BackupContext, BackupNotice, BackupWriter } from '../types';
 import { BackupPassError } from './backup-pass-error';
 import { pickBackupSetKind } from './pick-backup-set-kind';
@@ -16,6 +18,9 @@ export interface BackupPass {
   readonly staged: BackupSetManifest | null;
   readonly noticed: readonly BackupNotice[];
   readonly health: BackupHealth | null;
+
+  // null: no restore check asked or finished in this pass
+  readonly checked: RestoreCheckReport | null;
 }
 
 // The pass removes each recorded receipt's set folder, so a failure after that throws the receipts
@@ -37,16 +42,22 @@ export async function runBackupPassWith(
 ): Promise<BackupPass> {
   const received = await writeReceivedReceipts(context);
 
-  const outputs: { noticed: readonly BackupNotice[]; staged: BackupSetManifest | null } = {
-    noticed: [],
-    staged: null,
-  };
+  const outputs: {
+    noticed: readonly BackupNotice[];
+    staged: BackupSetManifest | null;
+    checked: RestoreCheckReport | null;
+  } = { noticed: [], staged: null, checked: null };
 
   try {
     await removeStaleForgetSets(context);
 
     outputs.noticed = await writeBackupNotices(context, intervalMs);
     outputs.staged = await writeSet();
+
+    outputs.checked =
+      context.restoreCheck === undefined
+        ? null
+        : await runRestoreCheck(context, context.restoreCheck);
   } catch (error) {
     const healthAfterError = await readHealthOrError(context.writer);
 

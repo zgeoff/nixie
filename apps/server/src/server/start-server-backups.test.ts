@@ -41,7 +41,7 @@ async function setupTest() {
             return Promise.resolve();
           },
         },
-        context: { log: { writer: log.writer } },
+        context: { log: { writer: log.writer, deploymentKey: log.log.deploymentKey } },
       }),
   };
 }
@@ -167,4 +167,28 @@ test('it logs a notice for a set with no receipt an interval after it staged', a
   expect(ctx.logged.mock.calls.filter((call) => call[0] === 'backup.notice_raised')).toStrictEqual([
     ['backup.notice_raised', { sequence: 1, cause: 'missing' }, 'warn'],
   ]);
+});
+
+test('it logs a restore check request once a set is published', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startBackups({ isEnabled: true, intervalMs: 3_600_000 });
+
+  await waitForCondition(
+    () =>
+      ctx.logged.mock.calls.some((call) => call[0] === 'backup.set_staged') &&
+      ctx.clock.countPending() === 1,
+  );
+
+  await writeTestBackupReceipt(ctx.dataDir, { sequence: 1, status: 'published' });
+
+  ctx.clock.advance(60_000);
+
+  await waitForCondition(() =>
+    ctx.logged.mock.calls.some((call) => call[0] === 'backup.restore_check_requested'),
+  );
+
+  expect(
+    ctx.logged.mock.calls.filter((call) => call[0] === 'backup.restore_check_requested'),
+  ).toStrictEqual([['backup.restore_check_requested']]);
 });

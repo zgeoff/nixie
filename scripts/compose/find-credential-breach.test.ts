@@ -76,3 +76,25 @@ test('it finds a backup service with no mount', () => {
     findCredentialBreach({ services: { nixie: { environment: {} }, 'nixie-backup': {} } }),
   ).toBe('the nixie-backup service mounts more than the staging subpath of data');
 });
+
+test('it finds no breach in the reference recipe, which runs the backup job on its own', async () => {
+  const text = await Bun.file('deploy/compose/compose.yaml').text();
+
+  const recipe: unknown = Bun.YAML.parse(text);
+
+  expect(findCredentialBreach(recipe)).toBeNull();
+});
+
+test('it finds the reference recipe pinning the backup image by tag and digest', async () => {
+  const text = await Bun.file('deploy/compose/compose.yaml').text();
+
+  expect(text).toMatch(/image: ghcr\.io\/zgeoff\/nixie-backup:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}/u);
+});
+
+test('it finds the reference configuration leaving backups on', async () => {
+  const text = await Bun.file('deploy/compose/config.yaml').text();
+
+  const config: unknown = Bun.YAML.parse(text);
+
+  expect(config).not.toHaveProperty('backup.enabled', false);
+});

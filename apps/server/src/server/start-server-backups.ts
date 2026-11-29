@@ -9,7 +9,12 @@ import type { Cleanup, ServerParts } from '../types';
 export interface ServerBackupParts extends Pick<ServerParts, 'log' | 'state'> {
   readonly config: Pick<ServerParts['config'], 'backup'>;
   readonly cleanup: Pick<Cleanup, 'defer'>;
-  readonly context: { readonly log: { readonly writer: BackupContext['writer'] } };
+  readonly context: {
+    readonly log: {
+      readonly writer: BackupContext['writer'];
+      readonly deploymentKey: CryptoKey;
+    };
+  };
 }
 
 export async function startServerBackups(parts: ServerBackupParts): Promise<HostBackups> {
@@ -30,6 +35,7 @@ export async function startServerBackups(parts: ServerBackupParts): Promise<Host
       writer: parts.context.log.writer,
       storage: localDataStorage,
       legacyEnds: erasableDescriptors.flatMap((descriptor) => descriptor.legacyEnds),
+      restoreCheck: { deploymentKey: parts.context.log.deploymentKey },
     },
     intervalMs,
     onAbandoned: (sequences) => {
@@ -65,6 +71,18 @@ export async function startServerBackups(parts: ServerBackupParts): Promise<Host
         } else {
           parts.log('backup.set_published', { sequence: receipt.sequence });
         }
+      }
+
+      if (pass.checked?.state === 'requested') {
+        parts.log('backup.restore_check_requested');
+      }
+
+      if (pass.checked?.state === 'passed') {
+        parts.log('backup.restore_check_passed', { decrypted: pass.checked.decrypted });
+      }
+
+      if (pass.checked?.state === 'failed') {
+        parts.log('backup.restore_check_failed', { detail: pass.checked.detail }, 'warn');
       }
 
       if (pass.staged !== null) {

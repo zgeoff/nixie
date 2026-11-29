@@ -107,7 +107,7 @@ try {
 }
 
 async function runLoggedPass(config: JobConfig, logger: Logger): Promise<number> {
-  const pass = await runJobPass(config, buildRepos(config), localJobFiles);
+  const pass = await runJobPass(config, buildRepos(config), localJobFiles, localFetchFiles);
 
   if (pass.status === 'locked') {
     logger('backup.pass_locked', { stagingDir: config.stagingDir });
@@ -116,6 +116,14 @@ async function runLoggedPass(config: JobConfig, logger: Logger): Promise<number>
   }
 
   const receipts = pass.receipts;
+
+  if (pass.restoreCheck?.status === 'fetched') {
+    logger('backup.restore_check_fetched');
+  }
+
+  if (pass.restoreCheck?.status === 'failed') {
+    logger('backup.restore_check_fetch_failed', { step: pass.restoreCheck.step }, 'error');
+  }
 
   for (const receipt of receipts) {
     if (receipt.status === 'published') {
