@@ -1,5 +1,5 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
-import { buildStubEncoder } from '../test-utils/build-stub-encoder';
+import { expect, onTestFinished, test } from 'bun:test';
+import { buildStubSemanticSearch } from '../test-utils/build-stub-semantic-search';
 import type { SemanticSearch } from '../types';
 import { buildTriggerKey } from '../utils/build-trigger-key';
 import { startTriggerIndex } from './start-trigger-index';
@@ -125,10 +125,7 @@ test('it ignores a name word the caller excludes', async () => {
 });
 
 test('it matches a phrase by meaning through the encoder once the vectors are rebuilt', async () => {
-  const ctx = await setupTest({
-    encoder: buildStubEncoder([['sister', 'sibling']]),
-    onError: mock<(error: unknown) => void>(),
-  });
+  const ctx = await setupTest(buildStubSemanticSearch([['sister', 'sibling']]));
 
   const phrases = new Map([['item-family', ['my sister']]]);
 
@@ -153,36 +150,31 @@ test('it matches a phrase by meaning through the encoder once the vectors are re
 });
 
 test('it falls back to keywords and says so while the vectors are not rebuilt', async () => {
-  const ctx = await setupTest({
-    encoder: buildStubEncoder([['sister', 'sibling']]),
-    onError: mock<(error: unknown) => void>(),
-  });
+  const ctx = await setupTest(buildStubSemanticSearch([['sister', 'sibling']]));
 
   await ctx.triggers.set('item-family', ['my sister']);
 
   const result = await ctx.triggers.readMatches('sister', ctx.options);
 
-  expect(result).toMatchObject({
-    matches: [{ itemID: 'item-family' }],
+  expect(result).toStrictEqual({
+    matches: [
+      {
+        itemID: 'item-family',
+        score: expect.toBeNumber(),
+        triggers: [buildTriggerKey('my sister')],
+      },
+    ],
     searchMode: 'keyword-fallback',
     fallback: 'rebuilding',
   });
 });
 
 test('it falls back to keywords and says so when the encoder fails on the message', async () => {
-  const stub = buildStubEncoder([['sister', 'sibling']]);
-
   const failure = new Error('the encoder is down');
 
-  const onError = mock<(error: unknown) => void>();
+  const semantic = buildStubSemanticSearch([['sister', 'sibling']], failure);
 
-  const ctx = await setupTest({
-    encoder: {
-      encode: (texts, kind) =>
-        kind === 'query' ? Promise.reject(failure) : stub.encode(texts, kind),
-    },
-    onError,
-  });
+  const ctx = await setupTest(semantic);
 
   const phrases = new Map([['item-family', ['my sister']]]);
 
@@ -191,20 +183,23 @@ test('it falls back to keywords and says so when the encoder fails on the messag
 
   const result = await ctx.triggers.readMatches('sister', ctx.options);
 
-  expect(result).toMatchObject({
-    matches: [{ itemID: 'item-family' }],
+  expect(result).toStrictEqual({
+    matches: [
+      {
+        itemID: 'item-family',
+        score: expect.toBeNumber(),
+        triggers: [buildTriggerKey('my sister')],
+      },
+    ],
     searchMode: 'keyword-fallback',
     fallback: 'encoder-failed',
   });
 
-  expect(onError).toHaveBeenCalledWith(failure);
+  expect(semantic.onError).toHaveBeenCalledWith(failure);
 });
 
 test('it reports keyword-fallback when nothing matches while the vectors are not rebuilt', async () => {
-  const ctx = await setupTest({
-    encoder: buildStubEncoder([['sister', 'sibling']]),
-    onError: mock<(error: unknown) => void>(),
-  });
+  const ctx = await setupTest(buildStubSemanticSearch([['sister', 'sibling']]));
 
   await ctx.triggers.set('item-family', ['my sister']);
 

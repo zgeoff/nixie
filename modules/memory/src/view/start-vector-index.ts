@@ -252,7 +252,6 @@ async function readVectorMatches(
   return { kind: 'matches', matches: rankVectorMatches(state, toStoredVector(encoded), options) };
 }
 
-// Answers null for an encoder that failed on the query, when the caller asked for a fallback.
 async function encodeQuery(
   state: VectorState,
   query: string,
