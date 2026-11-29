@@ -88,6 +88,43 @@ Before you start:
    request after the call holds the cause line, which names the rule `ask-exports` and the effect
    `export`.
 
+3a. Show that a session nixie rebuilt starts with the held call's state. Forgetting a note ends the
+conversation's session, so the next turn opens a new one from the event log. Write 2 notes, and read
+the short ID of the private one:
+
+    ```bash
+    bun verify action script-reply --notebook '{"title":"Tide notes","body":"The tide table is on the fridge.","privateTitle":"Tide diary","privateBody":"Low tide at dawn."}' --text 'The tide notes are written.'
+    bun verify browser goto /
+    bun verify browser type --role textbox --name Message --value 'Write down the tide notes.'
+    bun verify browser click --role button --name Send
+    bun verify conversation turn --message 'Write down the tide notes.' --reply 'The tide notes are written.'
+    bun verify db query "select distinct n.short_id as id from notebook_notes n join notebook_links l on l.from_note_id = n.note_id where n.is_private = 1 and n.state = 'active' and l.target_kind = 'note'"
+    ```
+
+    Then forget the private note, and ask about the export in the turn after the forget:
+
+    ```bash
+    bun verify action script-reply --forget-note '<the id>' --text 'The tide diary is forgotten.'
+    bun verify browser type --role textbox --name Message --value 'Forget the tide diary.'
+    bun verify browser click --role button --name Send
+    bun verify conversation turn --message 'Forget the tide diary.' --reply 'The tide diary is forgotten.' --wait-ms 60000
+    bun verify action script-reply --text 'The export still waits for your approval.'
+    bun verify browser type --role textbox --name Message --value 'Where does the export stand?'
+    bun verify browser click --role button --name Send
+    bun verify conversation turn --message 'Where does the export stand?' --reply 'The export still waits for your approval.' --wait-ms 60000
+    bun verify model received --text 'so do not act as if it were approved'
+    bun verify db query "select json_extract(payload, '$.kind') as kind, json_extract(payload, '$.reason') as reason from records where kind = 'model.session_opened' and thread = 'conversation' order by sequence desc limit 1"
+    bun verify browser snapshot --until-text 'session rebuilt from the log'
+    bun verify proposals --tool memory.export --waiting pending
+    ```
+
+    Expect: the first query returns one row, the private note. Each `conversation turn` exits 0. The
+    last turn's request holds the proposal line of the `task-state` message, which the rebuilt
+    session's first turn carries: the held export call is still waiting for your answer. The second
+    query returns one row with `kind` `rebuild` and `reason` `forget`. The snapshot shows the marker
+    "session rebuilt from the log" in the thread, and `proposals` exits 0: the rebuild left the call
+    held.
+
 4. Script a text reply for the turn that the call's outcome starts, or that turn fails. The later
    steps never check its reply.
 
@@ -160,6 +197,9 @@ Before you start:
 
 - Step 3: nixie held one call of `memory.export`. Its result had the outcome `queued` and no action.
 - Step 3: the call's result held the cause line, and the row's first-seen time was set.
+- Step 3a: the turn after a forget opened a new session with the kind `rebuild`, whose first request
+  told the model that the export call still waits for your answer. The thread shows the rebuild
+  marker, and nixie still holds the call.
 - Step 7: no call is held. The call's row in `proposals` and its `proposals.settled` record both say
   `approved`.
 - Step 8: the turn after the approval ended in `task.step_committed`, with no `task.step_errored`.

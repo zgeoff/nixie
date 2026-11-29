@@ -92,6 +92,16 @@ on the step's record. The next step receives the boundary of the last commit, an
 [conversation turns](./conversation-turns.md#resume-and-fork) covers how a turn forks the session
 there.
 
+A rerun of an interrupted step starts a turn that reads the status of the proposals and actions the
+interrupted attempt started. The turn carries it as a `task-state` system message, with the actions
+that the step key queued and the proposals created since the interrupted attempt began. A repeat
+call still matches by action hash, so the model never queues a second action. When the session
+cannot be resumed at the boundary, the rerun rebuilds it from the log instead, and the first turn of
+the new session carries the status of every pending and approved proposal and of the newest actions,
+as [opening a new session](./conversation-turns.md#opening-a-new-session) says. The rerun rebuilds
+in 2 cases: the transcript holds a compaction after the boundary, or `query()` fails on the resume
+with a message that drops a turn.
+
 A step commit writes the step's records, the moved read cursor, any timers the step asked for, and
 the task's next state, all in one transaction that checks the step's lease first and frees it last.
 The commit record carries the step key, which the log holds unique, so a second commit for the same

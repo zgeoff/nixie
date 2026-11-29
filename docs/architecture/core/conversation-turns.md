@@ -126,6 +126,15 @@ Each fork copies the whole history, so the guest removes every session on its di
 resumes before the turn starts. The disk then holds at most the resumed session and the fork the
 turn writes, rather than a growing copy per turn.
 
+The guest checks the session's transcript before it calls `query()`. When the transcript holds a
+`compact_boundary` entry after the boundary, the guest reports the session lost with no query: a
+resume there drops the boundary or continues from a summary that the event log never holds. The
+guest reports the session lost too when `query()` ends in `error_during_execution` with a message
+that starts `No message found with message.uuid of:` or `Resume rejected by --resume-drops-turn:`,
+as it does for a session that is not on its disk. The step then runs the turn again on a new
+session, once, as [opening a new session](#opening-a-new-session) says. A second failure fails the
+step.
+
 A guest can die after one result and before the next, once a message that landed mid-turn started a
 second model call. The step then counts only the reads that came before the last result, because the
 next turn resumes at that result's boundary, and a record read after it stays unread for the next
@@ -157,7 +166,9 @@ resumes no session when a newer invalidation exists, so a step that commits afte
 never saw leaves the session invalid. A cleanup that aborts a turn keeps the reply the turn wrote,
 and the turn's rerun answers only the messages that reply had not read. A shutdown ends each wait of
 a cleanup ([voided replies](#records-of-a-turn)). When the guest instead reports the session lost,
-the step runs the turn again on a new session.
+the step runs the turn again on a new session. The cases are the session missing from the guest's
+disk, a compaction after the boundary, and a resume error that drops a turn, as
+[resume and fork](#resume-and-fork) says.
 
 A persona change invalidates the session as well, because the persona sits in the system prompt that
 a resumed session keeps. The session-opened record keeps the persona hash and the policy hash in
@@ -175,9 +186,15 @@ the resume rule has one copy.
 
 Every new session opens from one builder, with the status, the pinned memory, the newest summary and
 the recent turns before the turn's own blocks, and the step writes a session-opened record in the
-turn's commit ([session opening](./session-opening.md)). A turn that resumes its session carries no
-opening. The SDK transcript is a cache, so a rebuild restores the conversation's recent context from
-the event log, and the new session need not match the old one.
+turn's commit ([session opening](./session-opening.md)). A rebuilt session's first turn also carries
+a `task-state` system message, which lists the task's pending proposals, its approved ones and the
+status of its actions. The step reads them from the proposal and action tables, never from a
+summary, and caps each list at the newest 20. An action whose outcome is unknown reads as unknown,
+with the instruction not to report it as done and not to repeat it. The opening record has `kind`
+`rebuild`, and the web client marks it in the thread as a rebuilt session with its reason. A turn
+that resumes its session carries no opening. The SDK transcript is a cache, so a rebuild restores
+the conversation's recent context from the event log, and the new session need not match the old
+one.
 
 ## Inbox records as messages
 
