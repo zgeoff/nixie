@@ -30,8 +30,7 @@ notes, and move every pin together.
 
 1. Change the pins:
    - Compose: every `ghcr.io/zgeoff/nixie` image, in the `setup`, `nixie` and `enrol` services, the
-     `nixie-web` image, and the backup container's image when the deployment runs one. The reference
-     recipe runs no backup job, as [backups](../architecture/deployment/backups.md) says.
+     `nixie-web` image, and the `nixie-backup` image.
    - Kubernetes manifests: the image in `nixie.yaml` and the image in `web.yaml`.
    - Pulumi component: the nixie image and the web image arguments, and the `@heynixie/pulumi-k8s`
      version. The version brings the release's backup image. When `backup.image` names one, move
@@ -59,7 +58,7 @@ Run these on the host, in the deployment repo's checkout.
    NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose pull
    ```
 
-3. When the deployment runs a backup service, replace it first:
+3. Replace the backup service first:
 
    ```bash
    docker compose up -d --wait --no-deps <backup_service>

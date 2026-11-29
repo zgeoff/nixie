@@ -215,7 +215,6 @@ runner starts. Task claims, scheduled task runs and new actions wait until you r
 shows when the backup was taken and which tasks were running. **Why:** a task resumed at once would
 repeat its last uncommitted step, and only you can check the outside world.
 
-A later stage adds a monthly restore check. The backup job fetches the newest snapshot of each repo
-into a check directory. nixie opens the copies read-only, runs SQLite's integrity check, decrypts a
-sample of memory items, and sends a push notice on failure. **Why:** decrypting a sample needs the
-deployment key, which stays in nixie.
+The monthly restore check is built, as
+[the restore check](../../../architecture/deployment/backups.md#the-restore-check) describes. A push
+notice on a failed check waits for [the push notifier](https://linear.app/zgeoff/issue/GEO-1812).

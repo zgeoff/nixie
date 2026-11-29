@@ -1,11 +1,11 @@
 # Compose reference recipe
 
 The files in [`deploy/compose/`](../../deploy/compose/) run nixie on one host with Docker Compose:
-nixie and the web client from one release, each image named by its version tag and digest, and one
-Caddy origin that sends `/rpc` to nixie and every other path to the web client. impd runs on the
-same host as its own stack, outside this recipe, and nixie reaches it outbound by the URL in
-`config.yaml`. nixie decrypts its sops secrets file in its own process at start, so no decrypted
-secret reaches the container's configuration or its disk.
+nixie, the web client and the backup job from one release, each image named by its version tag and
+digest, and one Caddy origin that sends `/rpc` to nixie and every other path to the web client. impd
+runs on the same host as its own stack, outside this recipe, and nixie reaches it outbound by the
+URL in `config.yaml`. nixie decrypts its sops secrets file in its own process at start, so no
+decrypted secret reaches the container's configuration or its disk.
 [The server](../architecture/deployment/server.md) covers the process and its secrets.
 
 ## Use it
@@ -28,7 +28,14 @@ secret reaches the container's configuration or its disk.
 4. Encrypt your secrets file with sops to your host's age key and your recovery key. It holds the
    deployment key, impd's token and one credential per model profile, in the shape of
    [the Kubernetes Secret example](../../deploy/kubernetes/secret.example.yaml).
-5. Start the recipe from your copy of the folder, with the paths of the sops file and the host's age
+5. Create 2 restic repositories, one for the data and one for the keys. They must differ, because
+   the key repository keeps one snapshot. Put each repository's location and password in the shell
+   that starts the recipe: `NIXIE_BACKUP_DATA_REPOSITORY`, `NIXIE_BACKUP_DATA_PASSWORD`,
+   `NIXIE_BACKUP_KEY_REPOSITORY` and `NIXIE_BACKUP_KEY_PASSWORD`. When the repositories sit on a
+   remote backend, add each variable that restic reads for it, such as `AWS_ACCESS_KEY_ID`, to the
+   `environment` of the `nixie-backup` service, with no value, so it passes through from the shell.
+   [Backups](../architecture/deployment/backups.md) covers the job.
+6. Start the recipe from your copy of the folder, with the paths of the sops file and the host's age
    key:
 
    ```bash
@@ -39,7 +46,7 @@ secret reaches the container's configuration or its disk.
    file and the age key into a volume that only nixie's user reads, and the host's files stay
    readable by their owner alone.
 
-6. Print a sign-in code, and enter it on the sign-in page:
+7. Print a sign-in code, and enter it on the sign-in page:
 
    ```bash
    NIXIE_SECRETS_FILE=<sops_file> NIXIE_AGE_KEY_FILE=<age_key_file> docker compose run --rm enrol
@@ -60,9 +67,9 @@ own log in front, drop those parts of the address from each log line too.
 The `/rpc*` rule sends the socket to nixie, and Caddy carries WebSocket upgrades without more
 settings.
 
-To upgrade, change the tag and the digest of nixie and web together, and of the backup image when
-the deployment runs one, to the values in the release's notes. To roll back, revert that change.
-Follow the [upgrade runbook](../runbooks/upgrades.md) for the steps.
+To upgrade, change the tag and the digest of nixie, web and the backup image together to the values
+in the release's notes. To roll back, revert that change. Follow the
+[upgrade runbook](../runbooks/upgrades.md) for the steps.
 
 ## Turn on the phone
 
@@ -112,8 +119,9 @@ The workflow then starts the recipe with the overlay in `deploy/compose/ci/`, wh
 release image for the test build, because the release image leaves the test sandbox out. The test
 sandbox runs each guest as a local process with no isolation, so the overlay is never a deployment.
 The workflow checks the health URL through the recipe's origin, and that the `enrol` service prints
-a sign-in code. The overlay adds the `nixie-backup` container, built from the checkout, and the
-workflow checks that nixie records a set that the container shipped.
+a sign-in code. The overlay swaps the recipe's `nixie-backup` image for one built from the checkout,
+with local repositories and no network, and the workflow checks that nixie records a set that the
+container shipped, and that the backup passwords stay in that service.
 
 The workflow checks the `config.yaml` that the repo ships beside each recipe, Compose and
 Kubernetes, against the config schema of the release that recipe pins, because a deployment that
