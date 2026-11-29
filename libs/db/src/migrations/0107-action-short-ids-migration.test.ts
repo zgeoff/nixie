@@ -45,6 +45,13 @@ test('it leaves the short ID of an action of the release before empty', async ()
 
   await ctx.startPreviousRelease();
 
+  await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
+    values (1, 1767225600000, 'task.created', 'snapshot-a', '{}')`.execute(ctx.db);
+
+  await sql`insert into tasks (task_id, is_conversation, state, read_cursor, last_inbox_sequence,
+    committed_steps, step_errors, claimable_at, created_sequence, updated_sequence)
+    values ('t1', 0, 'waiting', 1, 1, 1, 0, 0, 1, 1)`.execute(ctx.db);
+
   await sql`insert into actions (action_id, task_id, step_key, action_hash, tool, status,
       attempt_count, attempt_open, next_attempt_at, queued_sequence, updated_sequence, risk_class,
       is_approved, unknown_streak, runs_in_step, refused_count, is_runner)
