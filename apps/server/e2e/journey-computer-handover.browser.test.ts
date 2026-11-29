@@ -137,7 +137,7 @@ test('it shows the banner for an ask after a CAPTCHA, then takes over from it an
   const ctx = await setupTest();
 
   // the decision point asks about a site on its first visit, which a known contact settles
-  await ctx.nixie.markKnownContact(new URL(ctx.siteURL).host);
+  await ctx.nixie.markKnownPlace(new URL(ctx.siteURL).host);
 
   ctx.nixie.model.addReplies(
     {

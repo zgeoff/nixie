@@ -229,7 +229,7 @@ test('it gives the unknown outcome to a start whose cursor read failed, so the n
 test('it lists only the sessions of a configured target', async () => {
   const ctx = setupTest();
 
-  ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a', name: 'Billing', state: 'needs_you' });
+  ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a', name: 'Billing', state: 'blocked' });
   ctx.gateway.addSession({ id: 'laptop.77aa00bb.b', daemon: 'laptop', targetID: 'local' });
 
   const reply = await ctx.adapter.list();
@@ -293,7 +293,7 @@ test('it reads the state, the question, the last reply and the prompt when asked
 
   ctx.gateway.addSession({
     id: 'cloud.3f9a1c2e.a',
-    state: 'needs_you',
+    state: 'blocked',
     pending: 'Claude needs your permission',
     result: 'Fixed the cookie.',
     prompt: 'Fix the login.',
@@ -363,7 +363,7 @@ test('it types a steer into a session that runs', async () => {
 test('it refuses a steer to a session that waits on a menu, and types nothing', async () => {
   const ctx = setupTest();
 
-  ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a', state: 'needs_you' });
+  ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.a', state: 'blocked' });
 
   const reply = await ctx.adapter.steer({ id: 'cloud.3f9a1c2e.a' }, 'Go on.');
 
@@ -622,7 +622,7 @@ test('it builds answers and notes from the trail, with the key of the daemon cur
       message: 'm1',
       text: 'Yes.',
     },
-    { session: 'cloud.3f9a1c2e.a', kind: 'turn-done', at: Date.UTC(2026, 10, 25), detail: null },
+    { session: 'cloud.3f9a1c2e.a', kind: 'done', at: Date.UTC(2026, 10, 25), detail: null },
   );
 
   const pages = await ctx.readPages('g0', 1, [{ id: 'cloud.3f9a1c2e.a', state: 'running' }]);
@@ -868,7 +868,7 @@ test('it reads a session that waits on a question with a long reply and a tail o
 
   ctx.gateway.addSession({
     id: 'cloud.3f9a1c2e.a',
-    state: 'needs_you',
+    state: 'blocked',
     pending: 'Which branch should I rebase on?',
     result: 'r'.repeat(3000),
     prompt: 'Refactor billing.',

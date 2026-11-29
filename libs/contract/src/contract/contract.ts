@@ -27,6 +27,7 @@ import { memoryViewContract } from './memory-view-contract';
 import { notebookContract } from './notebook-contract';
 import { passkeyContract } from './passkey-contract';
 import { pauseStateSchema } from './pause-state-schema';
+import { placesContract } from './places-contract';
 import { readPayloadContract } from './read-payload-contract';
 import {
   listedActionSchema,
@@ -373,6 +374,7 @@ export const contract = {
   rules: ruleContract,
   approvals: approvalContract,
   passkeys: passkeyContract,
+  places: placesContract,
   live: { follow: followLive },
   records: { readPayload: readPayloadContract },
   sessions: {

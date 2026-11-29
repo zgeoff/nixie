@@ -50,6 +50,7 @@ async function setupTest() {
       decide: buildAllowingDecisionPoint(),
       runInForceSeed: () => Promise.resolve(),
       readDefinitions: () => null,
+      readPlaces: () => null,
       readInForce: () => null,
       wakeExports: () => {},
       runReset: () => Promise.reject(new Error('no reset runs in this test')),

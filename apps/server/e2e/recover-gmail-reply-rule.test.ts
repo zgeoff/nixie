@@ -41,7 +41,7 @@ test('it keeps one reply rule and settles the send as done when nixie dies after
   await connectTestGoogle(api);
 
   await first.request('arm', { point: 'attempt.result.before' });
-  await ctx.nixie.markKnownContact('sam@example.org');
+  await ctx.nixie.markKnownPlace('sam@example.org');
 
   // the consent checker finds the send in the user's own words, so it needs no approval
   ctx.nixie.checkerModel.addReplies({

@@ -21,7 +21,7 @@ test('it settles a checked send from the provider when nixie dies before the res
   void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
-  await ctx.nixie.markKnownContact('team');
+  await ctx.nixie.markKnownPlace('team');
 
   ctx.nixie.model.addReplies({
     toolUse: {
@@ -118,7 +118,7 @@ test('it retries a keyed send under the same key when nixie dies before the resu
   void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
 
   await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
-  await ctx.nixie.markKnownContact('team');
+  await ctx.nixie.markKnownPlace('team');
 
   ctx.nixie.model.addReplies({
     toolUse: { name: 'mcp__nixie__test_send_keyed', input: { to: 'team', body: 'The summary.' } },

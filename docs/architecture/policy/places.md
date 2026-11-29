@@ -34,15 +34,15 @@ parsePlacePattern('*.github.io'); // null: the key would cover a whole public su
   domain with a backslash, a `?` or a `#` is no place. A name that the public-suffix list does not
   hold, such as `localhost`, is no public suffix.
 - A key is one of `site` and `mail_domain` (each with `subdomains`), `address`, `phone`, `handle` or
-  `raw`. A `raw` key is a contact's exact text, kept when `parsePlace` cannot read it or another
-  entry holds its key, and it matches the exact string. A destination that parses to `null` matches
-  only a `raw` key.
+  `raw`. A `raw` key is the exact text of a contact that an older release marked, kept when
+  `parsePlace` cannot read it or another entry holds its key, and it matches the exact string. A
+  destination that parses to `null` matches only a `raw` key.
 - A `site` or `mail_domain` key with `subdomains: true` never names a public suffix. The matcher
   reads the public-suffix list through `tldts` with `allowPrivateDomains: true`. A `mail_domain`
   entry holds `blocked`, `known` or `read`, never `act`, and a site is never `self`.
 - When several entries cover a destination, a `blocked` entry wins. Otherwise the most specific
-  entry wins: an exact or `raw` key, then the longer domain, then the higher level. A contact you
-  marked at one of your own addresses therefore leaves that address at `self`.
+  entry wins: an exact or `raw` key, then the longer domain, then the higher level. A mark of one of
+  your own addresses therefore leaves that address at `self`.
 - A rule's `destinations` keep their patterns. Both sides are put in lower case before the match,
   unless the destination parses as a `handle` or as `null`.
 
@@ -92,10 +92,10 @@ a second time.
 A forget of one record of an address, phone number or handle entry, through
 [`log.forget`](../channels/api.md#forgetting-a-record) or the conversation's forget, removes the key
 of every record of that entry: its `places.added`, `places.changed`, `places.removed` and
-`places.acted` records, and the marking record when the entry is a contact you marked. Any of those
-records is a forget target. `places.added`, `places.changed`, `places.removed` and the marking
-record carry no thread, so the forget accepts them with any conversation's thread, and
-`places.acted` takes its call's thread.
+`places.acted` records, and the marking record when the entry is a contact that an older release
+marked. Any of those records is a forget target. `places.added`, `places.changed`, `places.removed`
+and the marking record carry no thread, so the forget accepts them with any conversation's thread,
+and `places.acted` takes its call's thread.
 
 The forget's start record keeps the key of each record it found while the entry was readable. The
 cleanup reads the entry's records again, which finds an act written since the start, and removes the
@@ -105,12 +105,18 @@ key and IDs sit in the payload, where no key can erase them.
 
 - The directory holds at most one entry per key, checked inside the write transaction against the
   keys read back, and contact entries count.
-- Each contact you marked reads as an entry at `known`, with no new records. The projection folds
-  the contact records, the entry's ID is the contact ID, and the key comes from `parsePlace`. A
-  contact that is not an address, phone number or handle, or whose key another entry holds, gets a
-  `raw` key. The projection row keeps the kind `contact`, and the directory reads its key from the
-  marking record each time. The host's contact list reads every entry at `known`, whoever added it,
-  and the consent check's typed-name match compares the canonical form of both addresses.
+- Marking a destination as known, through `contacts.mark_known` or `nixie places mark-known`, adds
+  an entry at `known` for the destination's exact key, with the origin `you` for the command and
+  `proposal` for the tool. A destination that an entry holds already, at any level, changes nothing
+  and answers with that entry.
+- Each contact that an older release marked reads as an entry at `known`, with no new records. The
+  projection folds the contact records, the entry's ID is the contact ID, and the key comes from
+  `parsePlace`. A contact that is not an address, phone number or handle, or whose key another entry
+  holds, gets a `raw` key. The projection row keeps the kind `contact`, and the directory reads its
+  key from the marking record each time.
+- The consent check's typed-name match reads the directory's entries. A destination passes when it
+  lies inside the one entry whose name the user typed as a word of its own, at any level, and a name
+  that 2 entries share names no one.
 - The addresses that are you, such as each connected Google account's own, are entries at `self`
   that hold no record. The [connections module](../connectors/google-connections.md) keeps each
   address of a connection under a reference of its own, sealed under the connection's key, and never
@@ -147,6 +153,27 @@ or an always-ask call included. A `raw` key is never offered.
   `places.propose`, which takes the passkey check.
 - A raise to `act` takes the passkey check, or the browser's open
   [passkey window](./passkeys.md#the-window). A trust to `read` does not.
+
+## The places page
+
+The `places` calls of [the API](../channels/api.md#places) serve the directory to a device session,
+and the web client shows it at `/places`. The page lists each entry with its key, kind, level, name,
+who added it and when a call last used it, and adds, changes and removes entries. An entry of your
+own, at `self`, shows no controls. An Always allow rule that covers one host is no entry, so the
+page offers no conversion of it.
+
+- Adding or raising an entry to `act`, lifting a `blocked` entry by a new level or by removing it,
+  and adding a key that covers subdomains take the passkey check or the browser's open
+  [passkey window](./passkeys.md#the-window). Removing an entry at any other level, a raise to
+  `read`, a lower level, a block and a rename take none.
+- The API refuses a change while the assistant acts in a browser or on the desktop, and for 10
+  seconds after, so a page the assistant drives cannot change a place.
+- A lower level or a removal that leaves a destination higher through another entry is refused, as
+  `places.narrow` refuses it.
+
+The `nixie places` commands run over the same directory: `list` prints every entry,
+`mark-known <destination> [--name <name>]` marks one as known, and `unmark <place ID>` removes an
+entry at `known`, unless another entry then gives its destination a higher level.
 
 ## The tools
 

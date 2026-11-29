@@ -87,7 +87,10 @@ test('it places up to the cap of items whose trigger phrase matches, in one reco
 
   expect(records.map((entry) => entry.record.payload)).toStrictEqual([
     {
-      items: [expect.objectContaining({ version: 1 }), expect.objectContaining({ version: 1 })],
+      items: [
+        expect.objectContaining({ version: 1, searchMode: 'keyword' }),
+        expect.objectContaining({ version: 1, searchMode: 'keyword' }),
+      ],
       searchMode: 'keyword',
     },
   ]);
@@ -268,6 +271,71 @@ test('it records keyword-fallback when the trigger vectors are unavailable, what
 
   expect(records.map((entry) => entry.record.payload['searchMode'])).toStrictEqual([
     'keyword-fallback',
+  ]);
+});
+
+test('it records each pick as a keyword match that fell back, while the trigger vectors rebuild', async () => {
+  const ctx = await setupTest();
+
+  const stub = buildStubEncoder([['sister', 'sibling']]);
+
+  await ctx.remember('Ana is my sister', ['tractor hire']);
+
+  const next = await startNextTestMemory(ctx.memory, {
+    turn: { trigger: { items: 3, minScore: 0, minSimilarity: 1 } },
+    semanticSearch: {
+      encoder: {
+        encode: (texts, kind) =>
+          texts.includes('tractor hire')
+            ? Promise.reject(new Error('the encoder fails on this phrase'))
+            : stub.encode(texts, kind),
+      },
+      onError: mock<(error: unknown) => void>(),
+    },
+  });
+
+  await next.store.waitForSemanticIndex();
+  await next.store.readTurnMemory(ctx.buildAsk('tractor hire'));
+
+  const records = await readRecords(next.log, { afterSequence: 0, kinds: ['memory.recalled'] });
+
+  expect(records.map((entry) => entry.record.payload['items'])).toStrictEqual([
+    [expect.objectContaining({ searchMode: 'keyword', fallback: 'rebuilding' })],
+  ]);
+});
+
+test('it records each pick as a keyword match that fell back when the encoder fails on the message', async () => {
+  const ctx = await setupTest();
+
+  const stub = buildStubEncoder([['sister', 'sibling']]);
+
+  await ctx.remember('Ana is my sister', ['tractor hire']);
+
+  const next = await startNextTestMemory(ctx.memory, {
+    turn: { trigger: { items: 3, minScore: 0, minSimilarity: 1 } },
+    semanticSearch: {
+      encoder: {
+        encode: (texts, kind) =>
+          kind === 'query'
+            ? Promise.reject(new Error('the encoder is down'))
+            : stub.encode(texts, kind),
+      },
+      onError: mock<(error: unknown) => void>(),
+    },
+  });
+
+  await next.store.waitForSemanticIndex();
+
+  const result = await next.store.readTurnMemory(ctx.buildAsk('tractor hire'));
+  const records = await readRecords(next.log, { afterSequence: 0, kinds: ['memory.recalled'] });
+
+  expect(result).toMatchObject({ kind: 'placed', items: [{}] });
+
+  expect(records.map((entry) => entry.record.payload)).toStrictEqual([
+    {
+      items: [expect.objectContaining({ searchMode: 'keyword', fallback: 'encoder-failed' })],
+      searchMode: 'keyword-fallback',
+    },
   ]);
 });
 

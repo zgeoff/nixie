@@ -140,7 +140,7 @@ test("it refuses a call from runner A's guest once runner B holds the claim, and
 
   await nixie.ready;
 
-  await ctx.nixie.markKnownContact('team');
+  await ctx.nixie.markKnownPlace('team');
 
   ctx.nixie.model.addReplies(
     {

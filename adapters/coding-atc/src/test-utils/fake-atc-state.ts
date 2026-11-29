@@ -1,4 +1,4 @@
-type FakeATCSessionState = 'running' | 'needs_you' | 'done' | 'exited';
+type FakeATCSessionState = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'exited';
 
 export interface FakeATCSession {
   readonly id: string;

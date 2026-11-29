@@ -261,6 +261,10 @@ export const featureFiles = {
     // the Approvals page, which holds the link to the rules page
     'apps/web/src/routes/proposals.tsx',
   ]),
+  'places-page': readFeatureFiles('places-page', [
+    'apps/web/src/place',
+    'apps/web/src/routes/places.tsx',
+  ]),
   'task-control': readFeatureFiles('task-control', [taskPages, connectionStatus]),
   'coding-session': readFeatureFiles('coding-session', coding),
   'coding-supervision': readFeatureFiles('coding-supervision', coding),

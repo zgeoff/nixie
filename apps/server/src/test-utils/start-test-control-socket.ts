@@ -33,6 +33,7 @@ export async function startTestControlSocket(options: TestControlSocketOptions):
 
       runInForceSeed: () => Promise.resolve(),
       readDefinitions: () => null,
+      readPlaces: () => null,
       readInForce: () => null,
       wakeExports: () => {},
       runReset:

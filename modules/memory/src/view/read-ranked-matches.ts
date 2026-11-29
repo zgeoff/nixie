@@ -1,9 +1,9 @@
-import type { SearchMode, StoreParts } from '../types';
+import type { SearchFallback, SearchMode, StoreParts } from '../types';
 import { buildVectorQuery } from '../utils/build-vector-query';
 import { defaultMinSimilarity } from '../utils/default-min-similarity';
 import type { RankedMatch } from './merge-rankings';
 import { mergeRankings } from './merge-rankings';
-import type { VectorMatch } from './start-vector-index';
+import type { VectorRead } from './start-vector-index';
 
 export interface RankQuery {
   readonly query: string;
@@ -21,6 +21,9 @@ export interface RankQuery {
 export interface RankedMatches {
   readonly matches: readonly RankedMatch[];
   readonly searchMode: SearchMode;
+
+  // set when the search fell back to keywords
+  readonly fallback?: SearchFallback;
 }
 
 type RankedParts = Pick<StoreParts, 'index' | 'vectors'>;
@@ -29,44 +32,44 @@ export async function readRankedMatches(
   parts: RankedParts,
   query: RankQuery,
 ): Promise<RankedMatches> {
-  const [keywordMatches, vectorMatches] = await Promise.all([
+  const [keywordMatches, vectorRead] = await Promise.all([
     parts.index.readMatches(query.query, {
       limit: query.limit,
       excludedIDs: query.excludedIDs,
       ...(query.excludedWords === undefined ? {} : { excludedWords: query.excludedWords }),
       ...(query.minScore === undefined ? {} : { minScore: query.minScore }),
     }),
-    readVectorMatches(parts, query),
+    readVectorRead(parts, query),
   ]);
 
+  const vectorMatches = vectorRead?.kind === 'matches' ? vectorRead.matches : [];
+
   return {
-    matches: mergeRankings(keywordMatches, vectorMatches ?? []).slice(0, query.limit),
-    searchMode: pickSearchMode(parts, vectorMatches),
+    matches: mergeRankings(keywordMatches, vectorMatches).slice(0, query.limit),
+    searchMode: pickSearchMode(vectorRead),
+    ...(vectorRead?.kind === 'fallback' ? { fallback: vectorRead.fallback } : {}),
   };
 }
 
-function readVectorMatches(
-  parts: RankedParts,
-  query: RankQuery,
-): Promise<readonly VectorMatch[] | null> {
+function readVectorRead(parts: RankedParts, query: RankQuery): Promise<VectorRead | null> {
   if (parts.vectors === null) {
     return Promise.resolve(null);
   }
 
-  return parts.vectors.readMatches(buildVectorQuery(query.query, query.excludedWords ?? []), {
-    limit: query.limit,
-    minSimilarity: query.minSimilarity ?? defaultMinSimilarity,
-    excludedIDs: query.excludedIDs,
-  });
+  return parts.vectors.readMatchesOrFallback(
+    buildVectorQuery(query.query, query.excludedWords ?? []),
+    {
+      limit: query.limit,
+      minSimilarity: query.minSimilarity ?? defaultMinSimilarity,
+      excludedIDs: query.excludedIDs,
+    },
+  );
 }
 
-function pickSearchMode(
-  parts: RankedParts,
-  vectorMatches: readonly VectorMatch[] | null,
-): SearchMode {
-  if (parts.vectors === null) {
+function pickSearchMode(vectorRead: VectorRead | null): SearchMode {
+  if (vectorRead === null) {
     return 'keyword';
   }
 
-  return vectorMatches === null ? 'keyword-fallback' : 'hybrid';
+  return vectorRead.kind === 'fallback' ? 'keyword-fallback' : 'hybrid';
 }

@@ -19,18 +19,10 @@ export { readPendingActionProposals } from './action/read-pending-action-proposa
 export type { ActionProposalState } from './action/read-action-proposals';
 export { readActionProposals } from './action/read-action-proposals';
 export { contactMarkedKnownCodec } from './contact/contact-marked-known-codec';
-export { knownContactsProjection } from './contact/known-contacts-projection';
-export type { KnownContactEntry } from './contact/read-known-contacts';
-export { readKnownContactIDs, readKnownContacts } from './contact/read-known-contacts';
-
-export type {
-  ContactContext,
-  ContactMark,
-  ContactMarkResult,
-} from './contact/write-contact-marked';
-
-export { writeContactMarked } from './contact/write-contact-marked';
-export { writeContactUnmarked } from './contact/write-contact-unmarked';
+export type { PlaceMark, PlaceMarkResult } from './place/write-place-marked';
+export { writePlaceMarked } from './place/write-place-marked';
+export type { PlaceGate, PlaceWrite } from './place/pick-place-gate';
+export { pickPlaceGate } from './place/pick-place-gate';
 export { writeChatChannels } from './place/write-chat-channels';
 export { checkPlaceKey } from './place/check-place-key';
 export type { PlaceKeyFault } from './place/check-place-key';
@@ -81,7 +73,7 @@ export type {
 } from './place/types';
 
 export type { PlaceAdd, PlaceAddResult } from './place/write-place-added';
-export { writePlaceAdded } from './place/write-place-added';
+export { writePlaceAdded, writePlaceAddedInTransaction } from './place/write-place-added';
 export { writePlaceActed } from './place/write-place-acted';
 
 export {
@@ -93,8 +85,8 @@ export {
 
 export type { PlaceActed } from './place/write-place-acted';
 export type { PlaceChange, PlaceChangeResult } from './place/write-place-changed';
-export { writePlaceChanged } from './place/write-place-changed';
-export { writePlaceRemoved } from './place/write-place-removed';
+export { writePlaceChanged, writePlaceChangedInTransaction } from './place/write-place-changed';
+export { writePlaceRemoved, writePlaceRemovedInTransaction } from './place/write-place-removed';
 export { effectNames } from './utils/effect-names';
 export type { ToolShape } from './utils/tool-shapes';
 export { toolShapes } from './utils/tool-shapes';
@@ -172,7 +164,6 @@ export type {
   McpOverrides,
   McpReconcile,
   McpToolOverride,
-  KnownContact,
   PolicyPlace,
   MemoryWriteFacts,
   NamingRule,

@@ -15,7 +15,7 @@ import type {
   MomentStore,
 } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
-import type { DecisionPoint } from '@heynixie/policy';
+import type { DecisionPoint, PlaceContext } from '@heynixie/policy';
 import type { PromptsInForce } from '@heynixie/prompts';
 import type { ProposalConfig, QuietHours } from '@heynixie/proposals';
 import type { SpendContext } from '@heynixie/spend';
@@ -98,6 +98,10 @@ export interface ComputerWatchPort {
   // The hold on the desktop that a device session takes and gives back. Null before the computer
   // starts, and where the server holds none.
   readonly readTakeover: () => Pick<ComputerTakeover, 'start' | 'end'> | null;
+
+  // true while a browser or screen act of the assistant runs, or ran a moment ago. A request that a
+  // page sends then may come from the act, so the places page refuses changes.
+  readonly readIsActing: () => boolean;
 }
 
 // A forget open past the stuck threshold, as the owner and the model read it
@@ -213,6 +217,9 @@ export interface HostRouterOptions {
   readonly runConversationReset: () => Promise<HostConversationReset>;
 
   readonly runInForceSeed: () => Promise<void>;
+
+  // the directory's write context; null before the server parts start
+  readonly readPlaces: () => PlaceContext | null;
 
   // the context of a runtime change of a task definition; null before the server holds its parts
   readonly readDefinitions: () => DefinitionsContext | null;

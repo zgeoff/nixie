@@ -3,8 +3,8 @@ import type {
   ConsentAnswer,
   ConsentMessage,
   EffectDeclaration,
-  KnownContact,
   PolicyCall,
+  PolicyPlace,
   RunConsentCheck,
 } from '../types';
 import { collectConsentMessages } from './collect-consent-messages';
@@ -25,7 +25,7 @@ export interface ConsentOptions {
 
 export interface ConsentFacts {
   readonly declaration: EffectDeclaration;
-  readonly contacts: readonly KnownContact[];
+  readonly places: readonly PolicyPlace[];
 }
 
 // null when the call has no turn message and no link within the window
@@ -54,7 +54,7 @@ export async function checkConsent(
 
   const isCodePassed = isCodeCheckPassed(
     call.destinations.map((destination) => destination.value),
-    facts.contacts,
+    facts.places,
     (text) => messages.some((message) => options.isTypedText(message, text)),
     (name) => messages.some((message) => isTypedWord(message, name)),
   );

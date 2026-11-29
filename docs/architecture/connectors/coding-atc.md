@@ -63,15 +63,19 @@ The adapter maps atc's session state to the coding module's `SessionState`:
 
 | atc                                            | Session state |
 | ---------------------------------------------- | ------------- |
-| `running`                                      | `running`     |
-| `needs_you`                                    | `waiting`     |
+| `working`                                      | `running`     |
+| `blocked`, whatever its `kind`                 | `waiting`     |
+| `idle`                                         | `idle`        |
 | `done`                                         | `idle`        |
+| `error`, a failed turn of a live session       | `idle`        |
 | `exited`, with `lifecycle.harness` `suspended` | `gone`        |
 | `exited`, otherwise                            | `ended`       |
 | the answer `no_such_session`                   | `gone`        |
 
-atc may add a state value in a later release. On a value the table lacks, the adapter keeps the last
-state it mapped and logs the value.
+atc 9.0.0 named these states; the 8.x values `running` and `needs_you` are no longer valid, and the
+adapter is built against atc 9. atc may add a state value in a later release. On a value the table
+lacks, the adapter logs the value and keeps the last state it mapped. On a first read of a session,
+which has no earlier state, it reports `running`.
 
 `events` builds each session event from the trail:
 
@@ -186,11 +190,11 @@ the same transaction, so a batch's records and its cursor commit together.
 - A page that lists a daemon as unavailable keeps that daemon's place in the cursor, and the source
   reads that daemon again on the next call. A page that lists a daemon as truncated lost that
   daemon's older events, and the source logs the loss with the daemon's name.
-- An event is `wake: true` when it is `ended`, `answered` or `unanswered`, or when the session's
-  [wake set](../core/coding-tasks.md#steps) holds a `state` event's state or a `note`'s label. An
-  answer always wakes the task's step, so the step can reply to the note's sender with the answer's
-  hop. Every other event gets `wake: false`: its record wakes no step, and only the coding module's
-  fold of it updates the session's row.
+- An event is `wake: true` when it is `answered` or `unanswered`, when it is a `state` event for the
+  state `ended`, or when the session's [wake set](../core/coding-tasks.md#steps) holds a `state`
+  event's state or a `note`'s label. An answer always wakes the task's step, so the step can reply
+  to the note's sender with the answer's hop. Every other event gets `wake: false`: its record wakes
+  no step, and only the coding module's fold of it updates the session's row.
 - The source drops an event of a task that is stopped, done, failed or closed, and of a session
   whose row has `unbound_at` set, and still moves its cursor.
 - A trigger input's hop is the `hop` of the session's row. The tasks module owns the record's codec,
@@ -203,13 +207,16 @@ the same transaction, so a batch's records and its cursor commit together.
 
 atc-gateway and its daemons deploy apart from nixie, and either side can roll back alone. The
 adapter's client sends the major version of the contract it was built against with each call, and
-the gateway refuses a call of another major with `protocol_mismatch`. The gateway refuses a daemon
-on another major atc version itself. Every gateway of major 8 serves the fleet API, service tokens
-and every procedure the adapter calls.
+the gateway refuses a call of another major with `protocol_mismatch`. This adapter is built against
+major 9, so it works only with a gateway of major 9. An earlier nixie release, built against major
+8, works only with a gateway of major 8. A gateway of either major serves the fleet API, service
+tokens and every procedure the adapter calls. The gateway refuses a daemon on another major atc
+version itself.
 
 | nixie release                          | atc-gateway | atc daemons |
 | -------------------------------------- | ----------- | ----------- |
 | the first with the typed fleet adapter | major 8     | major 8     |
+| the first that reads atc 9's states    | major 9     | major 9     |
 
 - On a gateway of another major, each call gets `protocol_mismatch`. The source reports unhealthy
   and tries again on its backoff, and each action attempt gets a refusal that may clear.

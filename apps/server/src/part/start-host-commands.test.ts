@@ -35,6 +35,7 @@ async function setupTest() {
       decide: buildAllowingDecisionPoint(),
       runInForceSeed: () => Promise.resolve(),
       readDefinitions: () => null,
+      readPlaces: () => null,
       readInForce: () => null,
       wakeExports: () => {},
       runReset,

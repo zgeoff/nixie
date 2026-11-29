@@ -12,13 +12,13 @@ import { createTurnInputCommands } from '../turn/create-turn-input-commands';
 import type { CLIFlags, CLIIO, Command, HostTransport } from '../types';
 import { buildBackupCommands } from './build-backup-commands';
 import { checkEncoder } from './check-encoder';
-import { createContactCommands } from './create-contact-commands';
 import { createDefinitionCommands } from './create-definition-commands';
 import { createExportCommands } from './create-export-commands';
 import { createMandateCommands } from './create-mandate-commands';
 import { createMcpCommands } from './create-mcp-commands';
 import { createMemoryCommands } from './create-memory-commands';
 import { createPasskeyCommands } from './create-passkey-commands';
+import { createPlaceCommands } from './create-place-commands';
 import { createResetCommands } from './create-reset-commands';
 import { createRuleCommands } from './create-rule-commands';
 import { createSessionCommands } from './create-session-commands';
@@ -51,7 +51,7 @@ const commands = new Map<string, Command>([
   ...createDefinitionCommands(host),
   ...createMandateCommands(host),
   ...createMcpCommands(host),
-  ...createContactCommands(host),
+  ...createPlaceCommands(host),
   ...createTurnInputCommands(host),
   ...buildBackupCommands(),
   ...createStageBackupCommands(host),

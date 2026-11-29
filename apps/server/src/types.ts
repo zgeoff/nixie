@@ -106,7 +106,7 @@ export interface CLIFlags {
   readonly name?: string;
 
   readonly destination?: string;
-  readonly contactID?: string;
+  readonly placeID?: string;
 
   readonly files?: string;
 

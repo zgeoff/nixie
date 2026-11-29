@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { knownContactsProjection } from '../contact/known-contacts-projection';
-import { writeContactMarked } from '../contact/write-contact-marked';
+import { seedContactMarked } from '../test-utils/seed-contact-marked';
 import { findPlace } from './find-place';
 import { isPlaceAllowing } from './is-place-allowing';
 import { parsePlace } from './parse-place';
@@ -17,7 +16,7 @@ async function setupTest() {
 
   const log = {
     ...started.log,
-    projections: [...started.log.projections, knownContactsProjection, placesProjection],
+    projections: [...started.log.projections, placesProjection],
   };
 
   const seeds: string[] = [];
@@ -108,7 +107,7 @@ test('it raises an entry at read to act', async () => {
 test('it raises the entry that a marked contact holds at known', async () => {
   const ctx = await setupTest();
 
-  await writeContactMarked(ctx.context, { destination: 'sam@example.org', name: 'Sam' });
+  await seedContactMarked(ctx.context, { destination: 'sam@example.org', name: 'Sam' });
 
   const result = await ctx.trust({
     key: { kind: 'address', address: 'sam@example.org' },

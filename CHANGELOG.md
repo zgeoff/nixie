@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.131.1](https://github.com/zgeoff/nixie/compare/v0.131.0...v0.131.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **coding-atc:** read atc 9 session states ([#1601](https://github.com/zgeoff/nixie/issues/1601)) ([7ab2ac7](https://github.com/zgeoff/nixie/commit/7ab2ac7a3291c75b990578c96755d64b3e58e663))
+
+## [0.131.0](https://github.com/zgeoff/nixie/compare/v0.130.0...v0.131.0) (2026-11-29)
+
+
+### Features
+
+* **rules:** list and resolve rule conflicts in the web client ([#1591](https://github.com/zgeoff/nixie/issues/1591)) ([576cf69](https://github.com/zgeoff/nixie/commit/576cf692859af67d4b8d302af6a94efae8263cd2))
+
+
+### Bug Fixes
+
+* **policy:** bound the work one rule condition can do ([#1590](https://github.com/zgeoff/nixie/issues/1590)) ([22f565c](https://github.com/zgeoff/nixie/commit/22f565cab5a9161c0e73d2a86c20defc01e8b4f0))
+
 ## [0.130.0](https://github.com/zgeoff/nixie/compare/v0.129.0...v0.130.0) (2026-11-28)
 
 

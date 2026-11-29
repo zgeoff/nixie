@@ -92,7 +92,7 @@ test('it ends a started task run in one report when its step crashes after an ac
   await first.ready;
 
   await ctx.nixie.waitForQueueCheck();
-  await ctx.nixie.markKnownContact('team');
+  await ctx.nixie.markKnownPlace('team');
 
   ctx.nixie.model.addReplies(
     {

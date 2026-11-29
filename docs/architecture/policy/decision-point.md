@@ -78,8 +78,8 @@ proposal.
 The [directory](places.md) covers each destination with one entry, or with none. The directory holds
 one entry for each site, mail domain, address, phone number or handle, with a level: `blocked`,
 `known`, `read`, `act` or `self`. A blocked entry beats every other. Otherwise the most specific
-entry wins, so an exact key beats a wildcard one. Contacts you marked are entries at `known`, and
-each address that is you (a connected Google account's own) is an entry at `self`.
+entry wins, so an exact key beats a wildcard one. Places you marked as known are entries at `known`,
+and each address that is you (a connected Google account's own) is an entry at `self`.
 
 A blocked place denies the call at stage 3, whatever a rule, a lift or your consent says. At stage 5
 each destination gets the first permission that holds, and the decision records it:
@@ -115,10 +115,10 @@ read.
 ## Consent
 
 Consent has two parts. The code check runs first and needs no model: every destination appears word
-for word in text you typed, or belongs to the one known contact whose name you typed as a word of
-its own: "Sam" is no part of "Samson". A pasted or dropped span never counts. The checker, a model
-that sees the call and your message, then answers asserted, not asserted or unsure. A failure of the
-checker counts as unreachable.
+for word in text you typed, or lies inside the one place whose name you typed as a word of its own:
+"Sam" is no part of "Samson". A pasted or dropped span never counts. The checker, a model that sees
+the call and your message, then answers asserted, not asserted or unsure. A failure of the checker
+counts as unreachable.
 
 - The turn's message counts with no age limit. A message the task passed on counts when you typed it
   within `policy.consent.link_max_age` hours, 24 by default.
@@ -146,7 +146,7 @@ the page for actions. A task that asked hears the answer as `action.outcome`. Ap
 call once, and the call runs as [actions](../core/actions.md#approved-actions) describes. A proposal
 lapses after a fixed time without an answer. For the row and the answer path, read
 [Approvals](approvals.md). `contacts.mark_known` is a tool that declares `policy_widen`, so it
-always asks, and approving it marks the contact.
+always asks, and approving it marks the place as known.
 
 The cause line names the rule that decided the ask, and the call's effects or destination:
 

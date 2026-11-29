@@ -1,6 +1,6 @@
 import type { MemoryRef, TurnMemoryAsk } from '@heynixie/sessions';
 import type { MemoryIndex } from '../memory/start-memory-index';
-import type { SearchMode } from '../types';
+import type { SearchFallback, SearchMode } from '../types';
 import type { MatchScores } from '../view/merge-rankings';
 import type { VectorIndex } from '../view/start-vector-index';
 import type { TriggerIndex } from './start-trigger-index';
@@ -31,6 +31,9 @@ export interface PushPick extends MemoryRef, MatchScores {
 
   // the keys of the trigger phrases behind the pick
   readonly triggers: readonly string[];
+
+  // set when the search behind the pick fell back to keywords
+  readonly fallback?: SearchFallback;
 }
 
 export interface WrittenItemsQuery {

@@ -19,6 +19,14 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
     actionID: z.string().min(1).max(200),
     choice: z.literal('retry'),
   }),
+  z.object({
+    kind: z.literal('place'),
+    action: z.enum(['add', 'change', 'remove']),
+
+    // the text of the place for an add, and the place ID for a change or a removal
+    target: z.string().min(1).max(500),
+    trust: z.enum(['blocked', 'known', 'read', 'act']).optional(),
+  }),
   z.object({ kind: z.literal('register') }),
   z.object({ kind: z.literal('revoke'), passkeyID: z.string().min(1).max(200) }),
 ]);

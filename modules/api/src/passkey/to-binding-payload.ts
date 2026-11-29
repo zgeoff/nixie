@@ -20,9 +20,28 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
     return { kind: binding.kind, actionID: binding.actionID, choice: binding.choice };
   }
 
+  if (binding.kind === 'place') {
+    return {
+      kind: binding.kind,
+      action: binding.action,
+      target: binding.target,
+      trust: binding.trust ?? null,
+    };
+  }
+
   if (binding.kind === 'revoke') {
     return { kind: binding.kind, passkeyID: binding.passkeyID };
   }
 
   return { kind: binding.kind };
+}
+
+// A binding as the permanent audit payload. The text of a place that an add submits is personal data
+// that a later forget has to reach, so the audit record leaves it out.
+export function toAuditBindingPayload(binding: ChallengeFor): JSONObject {
+  if (binding.kind === 'place' && binding.action === 'add') {
+    return { kind: binding.kind, action: binding.action, trust: binding.trust ?? null };
+  }
+
+  return toBindingPayload(binding);
 }

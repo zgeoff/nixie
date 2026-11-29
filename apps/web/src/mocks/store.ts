@@ -9,6 +9,7 @@ import { mockSequence } from './mock-sequence';
 import { mockViewStore } from './mock-view-store';
 import { passkeyChecks, passkeyRows } from './passkey-rows';
 import { pauseStore } from './pause-store';
+import { placeRows } from './place-rows';
 import { spendStore } from './spend-store';
 import { taskRows } from './task-rows';
 import { unknownOutcomeRows } from './unknown-outcome-rows';
@@ -496,6 +497,7 @@ export const store = {
   moments,
   passkeyChecks,
   passkeyRows,
+  places: placeRows,
   records,
   retryActions,
   rules,
@@ -522,6 +524,7 @@ export const store = {
       unknownOutcomeRows,
       passkeyChecks,
       passkeyRows,
+      placeRows,
       rules,
       ruleConflicts,
       mandates,

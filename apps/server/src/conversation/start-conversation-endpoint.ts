@@ -70,10 +70,10 @@ import type { ConnectionChoice } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
 import { makeReadCallSession } from '../call/make-read-call-session';
-import { buildContactTool } from '../cli/build-contact-tool';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { buildForgetRetryTool } from '../forget/build-forget-retry-tool';
 import { buildForgetStuckTool } from '../forget/build-forget-stuck-tool';
+import { buildContactTool } from '../place/build-contact-tool';
 import { buildPlacesListTool } from '../place/build-places-list-tool';
 import { buildPlacesNarrowTool } from '../place/build-places-narrow-tool';
 import { buildPlacesProposeTool } from '../place/build-places-propose-tool';
@@ -438,7 +438,7 @@ export async function startConversationEndpoint(
     ...definitionTools,
     remindersList,
     ...worker,
-    buildContactTool(options.context, tools.refreshDefinitions),
+    buildContactTool(requirePlaces),
     buildPlacesProposeTool(requirePlaces),
     buildPlacesNarrowTool(requirePlaces),
     buildPlacesListTool(requirePlaces),

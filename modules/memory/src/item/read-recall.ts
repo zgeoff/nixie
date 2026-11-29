@@ -9,11 +9,13 @@ import type {
   RecallRequest,
   RecallResult,
   RecalledItem,
+  SearchFallback,
   SearchMode,
   StoreParts,
   VersionRef,
 } from '../types';
 import { subjectColumn } from '../utils/subject-column';
+import { buildItemSearch } from '../view/build-item-search';
 import type { MatchScores } from '../view/merge-rankings';
 import type { RankQuery } from '../view/read-ranked-matches';
 import { readRankedMatches } from '../view/read-ranked-matches';
@@ -55,7 +57,9 @@ export async function readRecall(parts: StoreParts, request: RecallRequest): Pro
       isAtNamedVersion(item, request) &&
       (request.subjects === undefined || request.subjects.includes(item.subject));
 
-    const items = deliverable.filter((item) => isDelivered(item));
+    const items = deliverable
+      .filter((item) => isDelivered(item))
+      .map((item) => withItemSearch(item, candidates));
 
     if (NIXIE_TEST_BUILD) {
       await waitAtFaultPoint('memory.recall.checked', { kind: 'memory', id: null });
@@ -106,6 +110,8 @@ interface Candidates {
   readonly scores?: ReadonlyMap<string, MatchScores>;
 
   readonly searchMode?: SearchMode;
+
+  readonly fallback?: SearchFallback;
 }
 
 async function readCandidates(parts: StoreParts, query: CandidateQuery): Promise<Candidates> {
@@ -178,6 +184,7 @@ async function readQueryCandidates(parts: StoreParts, query: QueryCandidates): P
     next: null,
     scores: new Map(ranked.matches.map((match) => [match.itemID, match])),
     searchMode: ranked.searchMode,
+    ...(ranked.fallback === undefined ? {} : { fallback: ranked.fallback }),
   };
 }
 
@@ -254,6 +261,12 @@ function isAtNamedVersion(item: RecalledItem, request: RecallRequest): boolean {
     request.versions === undefined ||
     request.versions.some((ref) => ref.itemID === item.itemID && ref.version === item.version)
   );
+}
+
+function withItemSearch(item: RecalledItem, candidates: Candidates): RecalledItem {
+  const search = buildItemSearch(candidates.scores?.get(item.itemID), candidates.fallback);
+
+  return search === undefined ? item : { ...item, search };
 }
 
 interface Cut {
@@ -364,7 +377,11 @@ async function writeRecallRecord(parts: StoreParts, recall: RecallRecord): Promi
             const scores = recall.candidates.scores?.get(item.itemID);
 
             return (item.history ?? [item]).map((version) =>
-              buildRecalledRef({ itemID: item.itemID, version: version.version }, scores),
+              buildRecalledRef(
+                { itemID: item.itemID, version: version.version },
+                scores,
+                recall.candidates,
+              ),
             );
           }),
           ...(recall.candidates.searchMode === undefined
@@ -379,12 +396,20 @@ async function writeRecallRecord(parts: StoreParts, recall: RecallRecord): Promi
 
 type RecalledRef = ReturnType<typeof memoryRecalledCodec.decode>['items'][number];
 
-function buildRecalledRef(ref: VersionRef, scores: MatchScores | undefined): RecalledRef {
+function buildRecalledRef(
+  ref: VersionRef,
+  scores: MatchScores | undefined,
+  candidates: Candidates,
+): RecalledRef {
+  const search = buildItemSearch(scores, candidates.fallback);
+
   return {
     itemID: ref.itemID,
     version: ref.version,
     ...(scores?.score === undefined ? {} : { score: scores.score }),
     ...(scores?.similarity === undefined ? {} : { similarity: scores.similarity }),
+    ...(search === undefined ? {} : { searchMode: search.mode }),
+    ...(search?.fallback === undefined ? {} : { fallback: search.fallback }),
   };
 }
 

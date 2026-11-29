@@ -31,6 +31,7 @@ test('it returns the answer of the procedure it calls on the running server', as
       decide: buildAllowingDecisionPoint(),
       runInForceSeed: () => Promise.resolve(),
       readDefinitions: () => null,
+      readPlaces: () => null,
       readInForce: () => null,
       wakeExports: () => {},
       runReset: () =>
@@ -67,6 +68,7 @@ test('it rejects with the status and the reason when the server refuses the requ
       decide: buildAllowingDecisionPoint(),
       runInForceSeed: () => Promise.resolve(),
       readDefinitions: () => null,
+      readPlaces: () => null,
       readInForce: () => null,
       wakeExports: () => {},
       runReset: mock(),
