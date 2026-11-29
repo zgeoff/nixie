@@ -9,7 +9,7 @@ import type { TriggerViewOptions } from './read-definition-forms';
 import { readDefinitionForms, readRenderedTrigger } from './read-definition-forms';
 import { readTaskDefinitionsOverlay } from './read-task-definitions-overlay';
 
-export type OutOfForce = 'disabled' | 'spent' | 'removed' | 'unreadable';
+type OutOfForce = 'disabled' | 'spent' | 'removed' | 'unreadable';
 
 export interface DefinitionListing {
   readonly definitionID: string;
