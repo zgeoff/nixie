@@ -242,8 +242,18 @@ const computer = [
   'apps/web/src/routes/computer.tsx',
 ] as const;
 
+// The verify CLI, its harness and the test helpers the harness starts nixie with. They drive every
+// journey but run in the CLI's own process, so a change to them changes how a journey drives nixie,
+// never what a feature does: the sign-in journey, which every other journey starts with, checks it.
+export const harnessPaths = [
+  'verify/**',
+  'apps/server/src/test-utils/**',
+  'apps/web/src/test-utils/**',
+  'libs/testing/**',
+] as const;
+
 export const featureFiles = {
-  'sign-in-enrol': readFeatureFiles('sign-in-enrol', []),
+  'sign-in-enrol': { ...readFeatureFiles('sign-in-enrol', []), paths: harnessPaths },
   'chat-turn': readFeatureFiles('chat-turn', [
     connectionStatus,
 
@@ -392,17 +402,9 @@ function buildPartGlob(names: string): string {
   return `apps/server/src/part/{${names}}.ts`;
 }
 
-// A change to one of these changes every feature: the verify CLI and its harness, the test helpers
-// the harness starts nixie with, and the preview recipe the `preview` target runs.
+// A change to one of these changes every feature: the server's wiring, the API that reaches every
+// module, and the preview recipe the `preview` target runs.
 export const sharedPaths = [
-  // the verify CLI and its harness, which run every journey
-  'verify/**',
-
-  // the test helpers that the harness starts nixie with
-  'apps/server/src/test-utils/**',
-  'apps/web/src/test-utils/**',
-  'libs/testing/**',
-
   // the preview recipe that the `preview` target runs
   'preview/**',
 

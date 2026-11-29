@@ -93,6 +93,13 @@ async function setupTest() {
           scopes.some((scope) => isGlobMatch(path, scope.globs)),
       );
     },
+
+    // The names of the features whose own paths match the path, before any walk adds the files
+    // their entries reach.
+    collectPathOwners: (path: string): readonly string[] =>
+      registry.features
+        .filter((feature) => isGlobMatch(path, feature.paths))
+        .map((feature) => feature.name),
     collectFeatureNames: () => registry.features.map((feature) => feature.name),
     collectFeatures: () => registry.features,
   };
@@ -147,10 +154,28 @@ test.each([
   'apps/server/src/main.ts',
   'apps/server/src/part/start-part-graph.ts',
   'modules/api/src/index.ts',
+  'modules/api/src/rule/create-rule-procedures.ts',
 ])('it flags every feature for a change to the shared file %s', async (path) => {
   const ctx = await setupTest();
 
   expect(ctx.isShared(path)).toBe(true);
+});
+
+test.each([
+  'verify/src/verify/harness/run-verify-harness.ts',
+  'apps/server/src/test-utils/start-in-process-nixie.ts',
+  'apps/web/src/test-utils/render-route.tsx',
+  'libs/testing/src/index.ts',
+])('it gives the harness file %s to the sign-in feature alone', async (path) => {
+  const ctx = await setupTest();
+
+  const owners = ctx.collectPathOwners(path);
+
+  expect({ isShared: ctx.isShared(path), isIgnored: ctx.isIgnored(path), owners }).toStrictEqual({
+    isShared: false,
+    isIgnored: false,
+    owners: ['sign-in-enrol'],
+  });
 });
 
 test('it flags each feature for its own journey file', async () => {
