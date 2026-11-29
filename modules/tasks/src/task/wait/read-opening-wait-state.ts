@@ -8,6 +8,7 @@ import { toSettledWaitState } from './to-settled-wait-state';
 const settledPayloadSchema = z.object({
   family: z.string(),
   outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
+  byProposer: z.boolean().default(false),
 });
 
 export interface OpeningWait {
@@ -45,7 +46,7 @@ export async function readOpeningWaitState(
     .executeTakeFirst();
 
   if (left !== undefined) {
-    return { state: 'released', wakes: true };
+    return { state: 'released', wakes: false };
   }
 
   const settlement = await tasks

@@ -24,7 +24,7 @@ stateDiagram-v2
   running --> waiting: the step commits with nothing unread, or the conversation's step throws an error that waits for the user
   running --> done: the step commits as done
   running --> failed: 3 steps in a row throw
-  failed --> ready: a restart, or a server start for the conversation
+  failed --> ready: a restart, or a server start for a conversation that an older release left failed
   waiting --> ready: a record lands in the inbox, a server start revives a started task with work left, or the user retries the conversation's failed turn
   running --> paused: the step ends after a pause
   ready --> paused: a pause
@@ -59,6 +59,9 @@ Every inbox record wakes the task, except a task message in one of these cases, 
 - its receiver runs only on its schedule;
 - its sender sent it with no wake;
 - the hop limit held it back.
+
+A reply that answers a message wait wakes its asker in each of these cases, as [waits](#waits)
+explains.
 
 The restore notice is the other exception: it is an inbox record that wakes no step. The
 conversation reads it with the user's next message.
@@ -130,8 +133,9 @@ of errors in a row, the count at which any other task would fail, and the retry 
 conversation's count reaches that limit, the server reports the conversation's turns as failing in
 its readiness report, and the web UI says that nixie is failing to answer. That part of the report
 is advisory, so a deployment never stops sending requests to nixie for it. The next turn that
-commits clears both. A server start makes a conversation in the failed state ready again with its
-errors cleared, because a failed task never wakes.
+commits clears both. A database that an older release wrote can still hold a failed conversation. A
+server start makes that conversation ready again with its errors cleared, because a failed task
+never wakes.
 
 A step can throw an error that names its reason, holds records and says whether its retry waits for
 the user. The error record keeps the reason, and the error's records commit in the same transaction,
@@ -168,21 +172,27 @@ waits on a reply or a proposal.
   its own transaction, so it can settle, or lose the task as a proposer, before the step commits.
   The wait then opens already answered or released, because the fold of `task.wait_opened` looks for
   an earlier `proposals.settled` or `proposals.proposer_left` record. A step leaves its task
-  `ready`, so the task runs again, when any wait it lists opens already answered or every wait it
-  lists opens already closed. A reply or a settlement that readied a task whose task run waited
-  keeps that task run, so a fire of another key does not replace it.
+  `ready`, so the task runs again, when a wait it lists opens already closed by a record that wakes
+  it. A reply or a settlement that readied a task whose task run waited keeps that task run, so a
+  fire of another key does not replace it.
 - **Answers.** The `proposals.settled` record of an approval, a decline or a lapse answers the wait.
-  A withdrawal releases the wait, and so does a proposer that left a shared proposal. An answer
-  always wakes the task, and a release wakes it only when the task has no other open wait. An
-  action's approval wakes nothing, because the action's outcome wakes the task once the action has
-  run. An action's lapse lands in the task's inbox, because no action may be left to tell the task.
-- **Wakes.** The fold that closes a wait also moves its task from `waiting` to `ready`, whichever
-  thread the closing record lands on, because some closing records reach no inbox of the task: a
-  settlement on the conversation's thread and a withdrawal by the proposer's own call. Such a task
-  wakes with nothing new in its inbox. A task whose closing record is also in its inbox is already
-  `ready`, so that record wakes it once. The wait's row in `task_waits` keeps the sequence of the
-  record whose close woke the task. A wait can close while its task runs a step, and then the step's
-  commit of `wait` leaves the task `ready`, unless the step read that record.
+  A withdrawal releases the wait, and so does a proposer that left a shared proposal.
+- **Wakes.** Closing a wait wakes its task, except in these cases:
+  - an action's approval, because the action's outcome wakes the task once the action has run;
+  - a withdrawal by the task's own call, or the task leaving a shared proposal, because the task
+    made that change itself, and a wake would start a model turn with nothing unread;
+  - a release at the task's end, which the ends bullet below covers.
+
+  An action's lapse lands in the task's inbox, because no action may be left to tell the task. The
+  fold that closes a wait moves its task from `waiting` to `ready`, whichever thread the closing
+  record lands on, because some closing records reach no inbox of the task, such as a settlement on
+  the conversation's thread. Such a task wakes with nothing new in its inbox. A task whose closing
+  record is also in its inbox is already `ready`, so that record wakes it once. The wait's row in
+  `task_waits` keeps the sequence of the record whose close woke the task. A wait can close while
+  its task runs a step, and then the step's commit of `wait` leaves the task `ready`, unless the
+  step read that record. A step that reads the answer and commits `wait` with no open wait leaves
+  its task `waiting` with nothing unread, the idle state, until an inbox record wakes it.
+
 - **Ends.** A stop, a close, a step that commits as done and a failure release every open wait of
   the task. Only an open wait moves, so an answered wait stays answered.
 
@@ -276,9 +286,9 @@ restart never sends it, and an action with a started attempt runs on to its outc
 ## Task messages
 
 One task reaches another with a task message on the receiver's thread. A message wakes its receiver
-except in the cases that the [inbox](#the-inbox) lists, and a question or a request can open a
-message wait on the receiver. [Task messages](./task-messages.md) covers the tools, the hop limit
-and the waits.
+except in the cases that the [inbox](#the-inbox) lists. A question or a request can open a message
+wait on the receiver, and a reply that answers that wait wakes its asker in every case.
+[Task messages](./task-messages.md) covers the tools, the hop limit and the waits.
 
 ## Started tasks
 

@@ -106,7 +106,7 @@ async function setupTest() {
   };
 }
 
-test('it wakes a task that waits on a proposal once, when the proposal is approved', async () => {
+test('it wakes a task once on the approval of its one proposal, then leaves it idle in waiting with nothing unread and no open wait', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -182,7 +182,7 @@ test('it wakes a task whose proposal lapsed, and answers its wait', async () => 
   expect(awaited8).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'answered' }]);
 });
 
-test('it releases the wait of a proposal that its proposer withdrew, and wakes the task that waited on nothing else', async () => {
+test('it releases the wait of a proposal that its task withdrew, and leaves the task idle in waiting with nothing unread and no open wait', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -207,7 +207,31 @@ test('it releases the wait of a proposal that its proposer withdrew, and wakes t
 
   const awaited10 = await ctx.readState(taskID);
 
-  expect(awaited10).toBe('ready');
+  expect(awaited10).toBe('waiting');
+});
+
+test('it wakes a task whose waited proposal another party withdrew', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeSettlement(taskID, {
+    proposalID: 'proposal-a',
+    outcome: 'withdrawn',
+    byProposer: false,
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('ready');
 });
 
 test('it keeps a task waiting when its proposer withdraws one proposal and another wait is open', async () => {
@@ -234,7 +258,7 @@ test('it keeps a task waiting when its proposer withdraws one proposal and anoth
   expect(state).toBe('waiting');
 });
 
-test('it wakes a task whose proposer left the proposal it waited on alone', async () => {
+test('it leaves a task idle in waiting when it leaves the one proposal it waited on', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -251,7 +275,7 @@ test('it wakes a task whose proposer left the proposal it waited on alone', asyn
 
   const state = await ctx.readState(taskID);
 
-  expect(state).toBe('ready');
+  expect(state).toBe('waiting');
 });
 
 test('it wakes a task that waits on its action proposal when the proposal lapses before an action is queued', async () => {
@@ -310,7 +334,7 @@ test('it wakes a task that waits on a skill proposal the conversation raised, wh
   expect(awaited25).toBe('ready');
 });
 
-test('it opens a wait already released for a proposal that its task left before the step committed, and readies the task', async () => {
+test('it opens a wait already released for a proposal that its task left before the step committed, and leaves the task idle in waiting', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -331,7 +355,7 @@ test('it opens a wait already released for a proposal that its task left before 
 
   const awaited20 = await ctx.readState(taskID);
 
-  expect(awaited20).toBe('ready');
+  expect(awaited20).toBe('waiting');
 });
 
 test('it keeps a task waiting while one of the proposals its step listed is still open', async () => {
@@ -635,7 +659,7 @@ test('it counts a proposal wait and a question wait as open waits, and neither o
   expect(awaited18).toBeFalse();
 });
 
-test('it readies a task whose proposer left the one proposal it waited on while a step ran', async () => {
+test('it leaves a task idle in waiting when it left the one proposal it waited on while a step ran', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -666,7 +690,7 @@ test('it readies a task whose proposer left the one proposal it waited on while 
 
   const state = await ctx.readState(taskID);
 
-  expect(state).toBe('ready');
+  expect(state).toBe('waiting');
 });
 
 test('it readies a task whose waited proposal a settlement on the conversation thread answered while a step ran', async () => {

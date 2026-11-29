@@ -5,7 +5,6 @@ import type { TasksTables } from '../../types';
 import { taskWaitOpenedCodec } from '../codec/task-wait-opened-codec';
 import { parseTaskRecord } from '../record/parse-task-record';
 import { isSettlementWaking } from './is-settlement-waking';
-import { probeOpenWait } from './probe-open-wait';
 import { readOpeningWaitState } from './read-opening-wait-state';
 import { toSettledWaitState } from './to-settled-wait-state';
 
@@ -13,6 +12,7 @@ const settledSchema = z.object({
   proposalID: z.string(),
   family: z.string(),
   outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
+  byProposer: z.boolean().default(false),
 });
 
 const leftSchema = z.object({ proposalID: z.string() });
@@ -41,7 +41,7 @@ export const taskWaitsProjection: Projection = {
       return closeOpenWaits(tx, {
         match: { proposalID: leftSchema.parse(record.payload).proposalID, taskID: record.thread },
         to: 'released',
-        wokeSequence: record.sequence,
+        wokeSequence: null,
       });
     }
 
@@ -105,7 +105,7 @@ interface WaitClose {
   readonly wokeSequence: number | null;
 }
 
-// A waiting task wakes on an answer, and on a release only when it waits on nothing else.
+// Closing a wait wakes its waiting task, unless the task's own call or its end closed it.
 async function closeOpenWaits(
   tx: Transaction<unknown>,
   close: WaitClose,
@@ -127,19 +127,13 @@ async function closeOpenWaits(
 
   const moved = await query.returning(['wait_id', 'task_id']).execute();
 
-  if (close.wokeSequence !== null) {
-    for (const taskID of new Set(moved.map((row) => row.task_id))) {
-      const hasOpenWait = await probeOpenWait(tx, taskID);
-
-      if (close.to === 'answered' || !hasOpenWait) {
-        await db
-          .updateTable('tasks')
-          .set({ state: 'ready', updated_sequence: close.wokeSequence })
-          .where('task_id', '=', taskID)
-          .where('state', '=', 'waiting')
-          .execute();
-      }
-    }
+  if (close.wokeSequence !== null && moved.length > 0) {
+    await db
+      .updateTable('tasks')
+      .set({ state: 'ready', updated_sequence: close.wokeSequence })
+      .where('task_id', 'in', [...new Set(moved.map((row) => row.task_id))])
+      .where('state', '=', 'waiting')
+      .execute();
   }
 
   return moved.map((row) => row.wait_id);

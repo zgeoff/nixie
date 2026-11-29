@@ -3,37 +3,31 @@ import type { WaitWakeFacts } from './has-wait-wake';
 import { hasWaitWake } from './has-wait-wake';
 
 test.each<{ title: string; facts: WaitWakeFacts; expected: boolean }>([
-  {
-    title: 'no wait at all',
-    facts: { listed: [], closedSince: [], hasOpenWait: false },
-    expected: false,
-  },
+  { title: 'no wait at all', facts: { listed: [], wokeSince: 0 }, expected: false },
   {
     title: 'a listed wait still open',
-    facts: { listed: [{ state: 'open', wakes: false }], closedSince: [], hasOpenWait: false },
+    facts: { listed: [{ state: 'open', wakes: false }], wokeSince: 0 },
     expected: false,
   },
   {
     title: 'a listed wait already answered',
-    facts: { listed: [{ state: 'answered', wakes: true }], closedSince: [], hasOpenWait: false },
+    facts: { listed: [{ state: 'answered', wakes: true }], wokeSince: 0 },
     expected: true,
   },
   {
     title: 'a listed wait answered by an approval that wakes nothing',
-    facts: { listed: [{ state: 'answered', wakes: false }], closedSince: [], hasOpenWait: false },
+    facts: { listed: [{ state: 'answered', wakes: false }], wokeSince: 0 },
     expected: false,
   },
   {
-    title: 'a listed wait released beside one still open',
-    facts: {
-      listed: [
-        { state: 'released', wakes: true },
-        { state: 'open', wakes: false },
-      ],
-      closedSince: [],
-      hasOpenWait: false,
-    },
+    title: 'a listed wait that its task released by its own withdrawal',
+    facts: { listed: [{ state: 'released', wakes: false }], wokeSince: 0 },
     expected: false,
+  },
+  {
+    title: 'a listed wait released by a withdrawal its task did not make',
+    facts: { listed: [{ state: 'released', wakes: true }], wokeSince: 0 },
+    expected: true,
   },
   {
     title: 'a listed wait answered beside one still open',
@@ -42,24 +36,13 @@ test.each<{ title: string; facts: WaitWakeFacts; expected: boolean }>([
         { state: 'answered', wakes: true },
         { state: 'open', wakes: false },
       ],
-      closedSince: [],
-      hasOpenWait: false,
+      wokeSince: 0,
     },
     expected: true,
   },
   {
-    title: 'an earlier wait released while the step ran, and no wait left open',
-    facts: { listed: [], closedSince: [{ state: 'released' }], hasOpenWait: false },
-    expected: true,
-  },
-  {
-    title: 'an earlier wait released while the step ran, and a reply wait still open',
-    facts: { listed: [], closedSince: [{ state: 'released' }], hasOpenWait: true },
-    expected: false,
-  },
-  {
-    title: 'an earlier wait answered while the step ran, and a reply wait still open',
-    facts: { listed: [], closedSince: [{ state: 'answered' }], hasOpenWait: true },
+    title: 'an earlier wait closed by a waking record while the step ran',
+    facts: { listed: [], wokeSince: 1 },
     expected: true,
   },
 ])('it wakes the task for $title: $expected', (row) => {
