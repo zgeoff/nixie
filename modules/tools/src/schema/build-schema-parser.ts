@@ -79,6 +79,8 @@ function buildAjv(): Ajv2020 {
 // An MCP server can declare a format Ajv does not know, such as `starts_with`. Ajv ignores it but
 // logs a plain-text warning that the doctor counts as an error, so register the name as one that
 // accepts every string, which is the same result, and keep each other Ajv warning.
+const dataKeywords: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'examples']);
+
 function acceptUnknownFormats(ajv: Ajv2020, node: unknown): void {
   if (Array.isArray(node)) {
     for (const item of node) {
@@ -97,7 +99,7 @@ function acceptUnknownFormats(ajv: Ajv2020, node: unknown): void {
   for (const [key, child] of entries) {
     if (key === 'format' && typeof child === 'string' && !(child in ajv.formats)) {
       ajv.addFormat(child, true);
-    } else {
+    } else if (!dataKeywords.has(key)) {
       acceptUnknownFormats(ajv, child);
     }
   }
