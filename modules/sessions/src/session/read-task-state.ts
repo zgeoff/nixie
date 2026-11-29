@@ -3,7 +3,7 @@ import { readTaskProposals } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks';
 import type { TaskState } from './render-task-state';
 
-export type TaskStateScope =
+type TaskStateScope =
   | { readonly kind: 'task' }
   | { readonly kind: 'step'; readonly stepKey: string; readonly startSequence: number };
 
