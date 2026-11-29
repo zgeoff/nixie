@@ -100,3 +100,34 @@ test('it counts a character outside the basic plane once', () => {
     errors: 'data/text is 3 characters, 1 over the 2 limit',
   });
 });
+
+test('it ignores a format that it does not know without logging a warning', () => {
+  const warnings: unknown[][] = [];
+  const original = console.warn;
+
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+
+  try {
+    const parse = buildSchemaParser({
+      type: 'object',
+      properties: {
+        path: { type: 'string', format: 'starts_with' },
+        count: { type: 'integer' },
+      },
+      required: ['path'],
+    });
+
+    expect(parse({ path: 'anything', count: 2 })).toStrictEqual({ isValid: true });
+
+    expect(parse({ path: 'anything', count: 'two' })).toStrictEqual({
+      isValid: false,
+      errors: 'data/count must be integer',
+    });
+  } finally {
+    console.warn = original;
+  }
+
+  expect(warnings).toStrictEqual([]);
+});
