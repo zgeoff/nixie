@@ -1,7 +1,7 @@
 # Trusted places
 
 - **Status:** partly built; the directory, the decision point's reads, the card's answers, the
-  places tools and the notice of an act are built
+  places tools, the notice of an act, and the places page with `nixie places` are built
 - **Work items:** [the vault](https://linear.app/zgeoff/issue/GEO-2731),
   [locked entries](https://linear.app/zgeoff/issue/GEO-2814),
   [the wallet](https://linear.app/zgeoff/issue/GEO-2757),
@@ -9,17 +9,15 @@
 
 nixie keeps one directory of the places it deals with: websites, email addresses, mail domains,
 phone numbers and chat handles. Each entry carries one trust level, and the decision point reads the
-level for every call that declares the place as a destination. Today `web_fetch` and
-`computer.browser_open` read a website without asking, and each click asks, because each tool and
-each Always allow answer has its own list. With the directory, you trust a site once, on one page,
-and every tool sees the same answer.
+level for every call that declares the place as a destination. Before the directory, each tool and
+each Always allow answer kept its own list, so a site that you trusted for one tool stayed unknown
+to the rest. With the directory, you trust a site once, on one page, and every tool sees the same
+answer.
 
 Build each work item above from this design and the [places](../../architecture/policy/places.md)
 and [decision point](../../architecture/policy/decision-point.md) docs, which describe what is
-built. The directory's own work items still to build are:
-
-1. the places page and `nixie places`, which retire the contacts code;
-2. the one evidence window, and the skill guard's move to first use.
+built. The directory's own work item still to build is the one evidence window, and the skill
+guard's move to first use.
 
 ## Shape
 
@@ -69,11 +67,11 @@ Today the consent check, the memory gate and the skill guard each check whether 
 over a window of its own. The consent check reads the turn's message, plus your linked messages
 within `policy.consent.link_max_age` hours. The memory gate and the skill guard each read your last
 20 messages. This design drops the skill guard's check, as
-[the next section](#the-skill-guard-moves-to-first-use) says. The consent check and the memory gate
-share one window, the consent check's, and one comparison: `isPlaceCovered` over `parsePlacePattern`
-of each place you typed, with `subdomains: true` on each typed domain that isn't a public suffix.
-The secret scan's exemption for a URL you typed keeps its own rule, the whole URL, because it guards
-a secret, not a place.
+[the next section](#the-skill-guard-moves-to-first-use) says, and gives the consent check and the
+memory gate one window, the consent check's, and one comparison: `isPlaceCovered` over
+`parsePlacePattern` of each place you typed, with `subdomains: true` on each typed domain that isn't
+a public suffix. The secret scan's exemption for a URL you typed keeps its own rule, the whole URL,
+because it guards a secret, not a place.
 
 ### The skill guard moves to first use
 
@@ -83,9 +81,10 @@ call to that place meets the decision point like any other call, and an acting c
 
 ### The places page
 
-The web client gets a page at `/places` that lists each entry with its kind, key, level, name, who
-added it and when a call last used it. Add, change and remove entries there. The host CLI
-`nixie contacts` becomes `nixie places`, with the same verbs.
+Built. The web client's page at `/places` lists each entry and adds, changes and removes entries,
+and `nixie places` replaced `nixie contacts` with the same verbs. The
+[places doc](../../architecture/policy/places.md#the-places-page) describes both. The page offers no
+conversion of an Always allow rule that pins only a host. Such a rule keeps working as it did.
 
 ## Constraints
 
@@ -103,19 +102,13 @@ added it and when a call last used it. Add, change and remove entries there. The
   subdomains only when its key has `subdomains: true`.
 - Nothing checks the places a skill names when the skill is written. Writing a skill reaches no one,
   and the decision point checks each place the skill's calls reach.
-- The consent check's typed-name match, `nixie contacts`, `contacts.mark_known` and the contract's
-  known-contact schema keep working over the `places` projection until the page's work item moves
-  them. Until then they write contact records and read only places at `known`. The `known_contacts`
-  table goes when they move.
+- The consent check's typed-name match, `nixie places` and `contacts.mark_known` read and write
+  entries of the `places` projection. The contract has no known-contact schema and the database has
+  no `known_contacts` table. A contact that an older release marked is an entry at `known`.
 - A raise to `act` from the page takes the passkey check, as a wider rule does. So do an unblock and
-  a `subdomains: true` key. A one-off approval, a lower level and a block never take it. The page
-  refuses a change that comes from a browser act tool.
-
-## Builder decides
-
-- Choose the page's layout and its sort order.
-- Decide what happens to the Always allow rules that pin only a host. They keep working, and you may
-  offer a one-time conversion to places on the page.
+  a `subdomains: true` key. A one-off approval, a lower level and a block never take it. The API
+  refuses a change while the assistant acts in a browser or on the desktop, and for 10 seconds
+  after.
 
 ## Out of scope
 

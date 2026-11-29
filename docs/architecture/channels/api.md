@@ -535,6 +535,22 @@ read-only token reaches none of them and gets a 403.
   forget starts, `image.name` refuses the image as forgotten, so no name is written between the
   start and the cleanup.
 
+## Places
+
+The `places` calls serve the [directory of places](../policy/places.md#the-places-page) to a device
+session. A read-only token reaches none of them and gets a 403.
+
+- `places.list` returns every entry with its short ID, kind, key, level, name, who added it and when
+  a call last used it, then the address of each live Google connection at `self`.
+- `places.add`, `places.change` and `places.remove` each take a `clientActionID`, as
+  [checked actions](#checked-actions) describe. A change that needs the passkey check answers
+  `PASSKEY_REQUIRED` until the call carries a `passkey` assertion of a
+  [`place` challenge](../policy/passkeys.md#challenges), or the session's passkey window is open.
+  The challenge binds the change, so an assertion for one change fails another.
+- A change that comes while the assistant acts in a browser or on the desktop, or just after,
+  answers `BROWSER_ACT` and stores nothing. A change the entry cannot take answers `NOT_ALLOWED`
+  with the reason, and an ID that names no entry answers `NOT_FOUND`.
+
 ## Reading a code-run file
 
 `files.read` takes a file ID and returns that file's bytes with its name, to any signed-in session,

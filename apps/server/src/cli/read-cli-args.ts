@@ -92,7 +92,7 @@ const BUDGET_ID_OPTIONS = {
   budgetID: { type: 'positional', required: true },
 } as const;
 
-const CONTACT_MARK_OPTIONS = {
+const PLACE_MARK_OPTIONS = {
   ...CLI_OPTIONS,
   destination: { type: 'positional', required: true },
 } as const;
@@ -102,9 +102,9 @@ const TURN_INPUT_OPEN_OPTIONS = {
   inputID: { type: 'positional', required: true },
 } as const;
 
-const CONTACT_UNMARK_OPTIONS = {
+const PLACE_UNMARK_OPTIONS = {
   ...CLI_OPTIONS,
-  contactID: { type: 'positional', required: true },
+  placeID: { type: 'positional', required: true },
 } as const;
 
 // A command whose name holds a space is an action under its first word, such as `rules resolve`,
@@ -117,8 +117,8 @@ type ActionOptions =
   | typeof MANDATE_ID_OPTIONS
   | typeof MCP_TOOL_OPTIONS
   | typeof BUDGET_ID_OPTIONS
-  | typeof CONTACT_MARK_OPTIONS
-  | typeof CONTACT_UNMARK_OPTIONS
+  | typeof PLACE_MARK_OPTIONS
+  | typeof PLACE_UNMARK_OPTIONS
   | typeof TURN_INPUT_OPEN_OPTIONS;
 
 const ACTION_OPTIONS: Readonly<Record<string, ActionOptions>> = {
@@ -129,8 +129,8 @@ const ACTION_OPTIONS: Readonly<Record<string, ActionOptions>> = {
   'mandates end': MANDATE_ID_OPTIONS,
   'mcp allow': MCP_TOOL_OPTIONS,
   'budgets ledger': BUDGET_ID_OPTIONS,
-  'contacts mark-known': CONTACT_MARK_OPTIONS,
-  'contacts unmark': CONTACT_UNMARK_OPTIONS,
+  'places mark-known': PLACE_MARK_OPTIONS,
+  'places unmark': PLACE_UNMARK_OPTIONS,
   'turn-input open': TURN_INPUT_OPEN_OPTIONS,
 };
 

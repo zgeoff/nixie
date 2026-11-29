@@ -276,11 +276,6 @@ export interface NixieTables {
     readonly key_id: string;
     readonly marked_at: number;
   };
-  readonly known_contacts: {
-    readonly contact_id: string;
-    readonly marked_sequence: number;
-    readonly unmarked_sequence: number | null;
-  };
   readonly leases: {
     readonly kind: string;
     readonly work_id: string;

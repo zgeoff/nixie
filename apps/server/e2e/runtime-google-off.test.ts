@@ -145,7 +145,7 @@ test('it leaves a queued Gmail send pending while google is off', async () => {
   await connectTestGoogle(api);
 
   await first.request('arm', { point: 'claim.before', kind: 'action', times: 1000 });
-  await nixie.markKnownContact('sam@example.org');
+  await nixie.markKnownPlace('sam@example.org');
 
   nixie.checkerModel.addReplies({
     toolUse: { name: 'StructuredOutput', input: { verdict: 'asserted', reason: 'Stated.' } },

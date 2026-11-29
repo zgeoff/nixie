@@ -19,6 +19,11 @@ export const pageFeatures = [
     ...featureFiles['images-page'],
   },
   {
+    name: 'places-page',
+    summary: 'Manage places',
+    ...featureFiles['places-page'],
+  },
+  {
     name: 'notebook-pages',
     summary: 'Browse notes, open a private one, forget one',
     ...featureFiles['notebook-pages'],

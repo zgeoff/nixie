@@ -101,6 +101,10 @@ export interface Computer {
   // true while a watch is open
   readonly isWatched: () => boolean;
 
+  // true while a browser or screen act or a download click runs, and for `actSettleMs` after the last one ends, because
+  // a page sends the request that a click started a moment after the click returns
+  readonly isActing: () => boolean;
+
   // destroys the computer and any sandbox of an earlier release, so the next call makes an empty one
   readonly reset: () => Promise<void>;
 
@@ -140,6 +144,7 @@ export function startComputer(options: ComputerOptions): Computer {
     tabCount: 0,
     idleClosed: new Set(),
     watches: { count: 0 },
+    acts: { running: 0, endedAtMs: null },
     running: new Set(),
     admitted: new Set(),
     scope: new AsyncLocalStorage(),
@@ -210,6 +215,7 @@ export function startComputer(options: ComputerOptions): Computer {
     },
     handover,
     isWatched: () => state.watches.count > 0,
+    isActing: () => isActing(context),
     reset: () => resetComputer(context),
     tabs: buildTabs(state),
     idleMs: options.idleMs ?? defaultIdleMs,
@@ -506,11 +512,33 @@ function runCall(context: ComputerContext, call: ComputerCall): Promise<CallResu
   const endsAtMs = context.clock.now() + (context.options.turnWaitMs ?? defaultTurnWaitMs);
   const calls = { running: state.running, admission: findAdmission(state) };
 
-  return trackRunningCall(calls, endsAtMs, (moveLimit) =>
+  const running = trackRunningCall(calls, endsAtMs, (moveLimit) =>
     runInTurnOrBusy(context, call, () => {
       moveLimit(context.clock.now() + call.timeoutMs);
     }),
   );
+
+  return isActRequest(call.request) ? trackAct(context, running) : running;
+}
+
+function isActRequest(request: ComputerCall['request']): boolean {
+  return request.op === 'act' || request.op === 'screenAct' || request.op === 'download';
+}
+
+async function trackAct<Result>(
+  context: ComputerContext,
+  running: Promise<Result>,
+): Promise<Result> {
+  const acts = context.state.acts;
+
+  acts.running += 1;
+
+  try {
+    return await running;
+  } finally {
+    acts.running -= 1;
+    acts.endedAtMs = context.clock.now();
+  }
 }
 
 async function settleMove(context: ComputerContext): Promise<MoveGate> {
@@ -548,6 +576,17 @@ async function settleMove(context: ComputerContext): Promise<MoveGate> {
     release();
     scheduleSleep(context);
   }
+}
+
+export const actSettleMs = 10_000;
+
+function isActing(context: ComputerContext): boolean {
+  const acts = context.state.acts;
+
+  return (
+    acts.running > 0 ||
+    (acts.endedAtMs !== null && context.clock.now() - acts.endedAtMs < actSettleMs)
+  );
 }
 
 async function resetComputer(context: ComputerContext): Promise<void> {

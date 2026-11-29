@@ -27,6 +27,9 @@ export interface ComputerTools {
   // the hold that a device session takes on the desktop and gives back
   readonly takeover: Computer['takeover'];
 
+  // whether a browser or screen act of the assistant runs, or ran a moment ago
+  readonly isActing: Computer['isActing'];
+
   // the assistant's ask for a take-over, which a restart reopens
   readonly handover: Computer['handover'];
 }
@@ -42,6 +45,7 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
   return {
     watch: options.computer.watch,
     takeover: options.computer.takeover,
+    isActing: options.computer.isActing,
     handover: options.computer.handover,
     tools: [
       ...buildBrowserReadTools(options, state),

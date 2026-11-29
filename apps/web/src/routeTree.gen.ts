@@ -23,6 +23,7 @@ import { Route as MemoryRouteImport } from './routes/memory'
 import { Route as MomentsRouteImport } from './routes/moments'
 import { Route as NotebookRouteImport } from './routes/notebook'
 import { Route as PasskeysRouteImport } from './routes/passkeys'
+import { Route as PlacesRouteImport } from './routes/places'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as RulesRouteImport } from './routes/rules'
@@ -106,6 +107,11 @@ const NotebookRoute = NotebookRouteImport.update({
 const PasskeysRoute = PasskeysRouteImport.update({
   id: '/passkeys',
   path: '/passkeys',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlacesRoute = PlacesRouteImport.update({
+  id: '/places',
+  path: '/places',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProposalsRoute = ProposalsRouteImport.update({
@@ -196,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/moments': typeof MomentsRoute
   '/notebook': typeof NotebookRouteWithChildren
   '/passkeys': typeof PasskeysRoute
+  '/places': typeof PlacesRoute
   '/proposals': typeof ProposalsRoute
   '/reminders': typeof RemindersRoute
   '/rules': typeof RulesRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/memory': typeof MemoryRoute
   '/moments': typeof MomentsRoute
   '/passkeys': typeof PasskeysRoute
+  '/places': typeof PlacesRoute
   '/proposals': typeof ProposalsRoute
   '/reminders': typeof RemindersRoute
   '/rules': typeof RulesRoute
@@ -256,6 +264,7 @@ export interface FileRoutesById {
   '/moments': typeof MomentsRoute
   '/notebook': typeof NotebookRouteWithChildren
   '/passkeys': typeof PasskeysRoute
+  '/places': typeof PlacesRoute
   '/proposals': typeof ProposalsRoute
   '/reminders': typeof RemindersRoute
   '/rules': typeof RulesRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/moments'
     | '/notebook'
     | '/passkeys'
+    | '/places'
     | '/proposals'
     | '/reminders'
     | '/rules'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/memory'
     | '/moments'
     | '/passkeys'
+    | '/places'
     | '/proposals'
     | '/reminders'
     | '/rules'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/moments'
     | '/notebook'
     | '/passkeys'
+    | '/places'
     | '/proposals'
     | '/reminders'
     | '/rules'
@@ -378,6 +390,7 @@ export interface RootRouteChildren {
   MomentsRoute: typeof MomentsRoute
   NotebookRoute: typeof NotebookRouteWithChildren
   PasskeysRoute: typeof PasskeysRoute
+  PlacesRoute: typeof PlacesRoute
   ProposalsRoute: typeof ProposalsRoute
   RemindersRoute: typeof RemindersRoute
   RulesRoute: typeof RulesRoute
@@ -489,6 +502,13 @@ declare module '@tanstack/react-router' {
       path: '/passkeys'
       fullPath: '/passkeys'
       preLoaderRoute: typeof PasskeysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/places': {
+      id: '/places'
+      path: '/places'
+      fullPath: '/places'
+      preLoaderRoute: typeof PlacesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/proposals': {
@@ -623,6 +643,7 @@ const rootRouteChildren: RootRouteChildren = {
   MomentsRoute: MomentsRoute,
   NotebookRoute: NotebookRouteWithChildren,
   PasskeysRoute: PasskeysRoute,
+  PlacesRoute: PlacesRoute,
   ProposalsRoute: ProposalsRoute,
   RemindersRoute: RemindersRoute,
   RulesRoute: RulesRoute,

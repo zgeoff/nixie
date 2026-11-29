@@ -10,8 +10,8 @@ import { hostMandatesContract } from './host-mandates-contract';
 import { hostMcpContract } from './host-mcp-contract';
 import { hostPasskeyContract } from './host-passkey-contract';
 import { hostSessionSchema } from './host-session-schema';
-import { knownContactSchema } from './known-contact-schema';
 import { pauseStateSchema } from './pause-state-schema';
+import { placeEntrySchema } from './place-entry-schema';
 import { recoverySchema } from './recovery-schema';
 import { ruleConflictSchema } from './rule-conflict-schema';
 import { ruleInForceSchema } from './rule-in-force-schema';
@@ -264,8 +264,15 @@ const definitions = oc.errors({
   DEFINITIONS_NOT_STARTED: { message: 'nixie has not started its definitions yet', status: 503 },
 });
 
-const contacts = oc.errors({
-  NOT_FOUND: { message: 'no known contact has that ID', status: 404 },
+const places = oc.errors({
+  NOT_FOUND: { message: 'no place at known has that ID', status: 404 },
+  PLACES_NOT_STARTED: { message: 'nixie has not started its places yet', status: 503 },
+  INVALID_PLACE: { message: 'the text names no place nixie can hold', status: 400 },
+  KEY_REFUSED: { message: 'the place key is refused', status: 409 },
+  RAISES_DESTINATION: {
+    message: 'another place gives that destination a higher level, so removing this one raises it',
+    status: 409,
+  },
 });
 
 const hostTaskStateSchema = z.enum([
@@ -507,21 +514,21 @@ export const hostContract = {
   mandates: hostMandatesContract,
   mcp: hostMcpContract,
   budgets: hostBudgetsContract,
-  contacts: {
-    list: contacts.output(z.array(knownContactSchema)),
+  places: {
+    list: places.output(z.array(placeEntrySchema)),
 
-    markKnown: contacts
+    markKnown: places
       .input(
         z.strictObject({
           destination: z.string().min(1).max(500),
           name: z.string().min(1).max(200).optional(),
         }),
       )
-      .output(z.object({ contact: knownContactSchema, isNew: z.boolean() })),
+      .output(z.object({ place: placeEntrySchema, isNew: z.boolean() })),
 
-    unmark: contacts
-      .input(z.strictObject({ contactID: z.string().min(1) }))
-      .output(z.object({ contactID: z.string() })),
+    unmark: places
+      .input(z.strictObject({ placeID: z.string().min(1) }))
+      .output(z.object({ placeID: z.string() })),
   },
   turnInputs: turnInputsContract,
   prompts: {

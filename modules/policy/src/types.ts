@@ -217,13 +217,6 @@ export interface RuleEntry {
   readonly rule: Rule;
 }
 
-// A contact the owner marked as known. A record forget erases the details, which leaves both null.
-export interface KnownContact {
-  readonly contactID: string;
-  readonly name: string | null;
-  readonly destination: string | null;
-}
-
 // An entry of the directory as a call reads it: the name serves the consent check's typed-name match.
 export interface PolicyPlace extends PlaceEntry {
   readonly name: string | null;

@@ -9,7 +9,6 @@ import { alwaysAskEffects } from '../effect/always-ask-effects';
 import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
 import { pickEntriesOfCall } from '../memory/pick-entries-of-call';
 import { findPlace } from '../place/find-place';
-import { formatPlaceKey } from '../place/format-place-key';
 import { isPlaceAllowing } from '../place/is-place-allowing';
 import { isReadingCall } from '../place/is-reading-call';
 import { parsePlace } from '../place/parse-place';
@@ -321,13 +320,7 @@ function makeConsentReader(run: StageRun): ConsentReader {
 
   const facts: ConsentFacts = {
     declaration: run.declaration,
-    contacts: run.inputs.places
-      .filter((place) => place.trust === 'known')
-      .map((place) => ({
-        contactID: place.placeID,
-        name: place.name,
-        destination: formatPlaceKey(place.key),
-      })),
+    places: run.inputs.places,
   };
 
   return {

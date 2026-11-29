@@ -140,6 +140,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             logger: options.log,
             readWatch: () => parts.find('computer')?.watch ?? null,
             readTakeover: () => parts.find('computer')?.takeover ?? null,
+            readIsActing: () => parts.find('computer')?.isActing() ?? false,
           },
         },
       };
@@ -287,6 +288,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
           readDefinitions: () =>
             readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
+          readPlaces: () =>
+            readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           readInForce: parts.get('context').inForce.read,
           wakeExports: () => parts.find('definitions_exports')?.wake(),
           runReset: parts.get('reset').run,

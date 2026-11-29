@@ -18,6 +18,7 @@ import { mockMcpProcedures } from './mock-mcp-procedures';
 import { mockMemoryRouter } from './mock-memory-router';
 import { mockNotebookProcedures } from './mock-notebook-procedures';
 import { mockPasskeyProcedures } from './mock-passkey-procedures';
+import { mockPlaceProcedures } from './mock-place-procedures';
 import { mockReadPayloadProcedure } from './mock-read-payload-procedure';
 import { mockReminderProcedures } from './mock-reminder-procedures';
 import { mockRuleProcedures } from './mock-rule-procedures';
@@ -214,6 +215,7 @@ export const mockAPIRouter = os.router({
     }),
   },
   passkeys: mockPasskeyProcedures,
+  places: mockPlaceProcedures,
   spend: mockSpendProcedures,
   records: { readPayload: mockReadPayloadProcedure },
   rules: { ...mockRuleProcedures, ...mockMandateProcedures },

@@ -54,6 +54,7 @@ feature with no verdict there.
 | rule-conflicts     | Resolve a rule conflict                          | [references/feature-rule-conflicts.md](references/feature-rule-conflicts.md)         |
 | drawing            | Draw a picture, edit it, and list both           | [references/feature-drawing.md](references/feature-drawing.md)                       |
 | images-page        | Browse and forget images                         | [references/feature-images-page.md](references/feature-images-page.md)               |
+| places-page        | Manage places                                    | [references/feature-places-page.md](references/feature-places-page.md)               |
 | notebook-pages     | Browse notes, open a private one, forget one     | [references/feature-notebook-pages.md](references/feature-notebook-pages.md)         |
 | google-connections | Connect a Google account and forget it           | [references/feature-google-connections.md](references/feature-google-connections.md) |
 | google-off         | Turn Google off                                  | [references/feature-google-off.md](references/feature-google-off.md)                 |
@@ -162,8 +163,7 @@ command's flags, or `<group> --help` for a group such as `action`.
 
 <!-- repo: commands -->
 
-- Pass `--role` and `--name` to `browser type` and `browser click`, or `--ref` from the last
-  snapshot.
+- `browser type` and `browser click` take `--role` with `--name`, or `--ref`.
 
 <!-- /repo -->
 
@@ -174,8 +174,7 @@ command's flags, or `<group> --help` for a group such as `action`.
 Declare the registry in
 [`create-verify-registry.ts`](../../../verify/src/verify/create-verify-registry.ts) and each
 feature's entries in [`feature-files.ts`](../../../verify/src/verify/feature-files.ts). Give a
-feature its web route files, its tool or part files under `apps/server/src/part/`, and its module's
-index file.
+feature its web route files, its part files and its module's index file.
 
 <!-- /repo -->
 
