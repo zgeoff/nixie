@@ -1548,7 +1548,7 @@ test('it reports a session whose transcript holds a compaction after its boundar
 
   const transcript = files.find((path) => path.endsWith(`${boundary.sessionID}.jsonl`));
 
-  invariant(transcript);
+  invariant(transcript !== undefined);
 
   await appendFile(
     join(ctx.home, '.claude', 'projects', transcript),
