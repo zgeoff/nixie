@@ -13,6 +13,14 @@ export interface BackupContext {
   // the end records of the forgets that predate the erasure records; the server passes the ones
   // that its erasable descriptors name, because this module imports no store
   readonly legacyEnds?: readonly LegacyEnd[];
+
+  // omitted: the schedule never asks for a restore check
+  readonly restoreCheck?: RestoreCheckOptions;
+}
+
+export interface RestoreCheckOptions {
+  // decrypts the sample of records in the fetched copies
+  readonly deploymentKey: CryptoKey;
 }
 
 export type BackupNoticeCause = 'failed' | 'missing';
@@ -29,6 +37,12 @@ export type BackupTables = CheckedTables<
       readonly sequence: number;
       readonly cause: BackupNoticeCause;
       readonly raised_at: number;
+    };
+    backup_restore_checks: {
+      readonly requested_at: number;
+      readonly state: 'requested' | 'passed' | 'failed';
+      readonly finished_at: number | null;
+      readonly detail: string | null;
     };
     backup_sets: {
       readonly sequence: number;
