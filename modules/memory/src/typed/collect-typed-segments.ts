@@ -2,7 +2,9 @@ import type { OwnerMessage } from '../gate/gate-context';
 import type { TextRange } from '../utils/collect-quoted-blocks';
 import { collectQuotedBlocks } from '../utils/collect-quoted-blocks';
 
-export function collectTypedSegments(message: OwnerMessage): readonly string[] {
+export function collectTypedSegments(
+  message: Pick<OwnerMessage, 'text' | 'spans'>,
+): readonly string[] {
   const blocks = collectQuotedBlocks(message.text);
   const runs: TextRange[] = [];
 

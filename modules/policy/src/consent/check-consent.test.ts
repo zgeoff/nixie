@@ -400,3 +400,41 @@ test('it fails the code check for a typed name of a migrated contact that holds 
 
   expect(decided.decision.consent?.codeCheck).toBe('fail');
 });
+
+test.each<[string, string, string, 'pass' | 'fail']>([
+  [
+    'a typed domain covers a subdomain',
+    'Pull the tide chart from example.org',
+    'https://api.example.org/charts',
+    'pass',
+  ],
+  [
+    'a typed domain covers a page of the domain',
+    'Pull the tide chart from example.org',
+    'https://example.org/charts',
+    'pass',
+  ],
+  [
+    'a typed public suffix covers no subdomain',
+    'Publish the notes to github.io',
+    'https://sam.github.io/notes',
+    'fail',
+  ],
+  [
+    'a typed domain covers no other domain',
+    'Pull the tide chart from example.org',
+    'https://example.net/charts',
+    'fail',
+  ],
+])('it checks the code of a call where %s', async (_name, typed, destination, expected) => {
+  const ctx = setupTest({ messages: [buildTypedMessage(3, typed, 1_794_550_000_000)] });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      turnMessageSequence: 3,
+      destinations: [{ value: destination, replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision.consent?.codeCheck).toBe(expected);
+});

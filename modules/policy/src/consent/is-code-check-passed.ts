@@ -4,8 +4,9 @@ import type { PolicyPlace } from '../types';
 
 export type IsTypedText = (text: string) => boolean;
 
-// Every destination must appear word for word in typed text, or lie inside the one place whose name
-// stands alone as a word in typed text. A name that two places share names no one.
+// Every destination must be typed: appear word for word in typed text, or lie inside a place that
+// typed text names. Otherwise it must lie inside the one place whose name stands alone as a word in
+// typed text. A name that two places share names no one.
 export function isCodeCheckPassed(
   destinations: readonly string[],
   places: readonly PolicyPlace[],

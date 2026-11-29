@@ -255,7 +255,13 @@ test('it applies a fact quoted from a message outside the window by its event ID
   const ctx = await setupTest({
     gate: {
       check: () => Promise.resolve(buildMockCheckerAnswer({ verdict: 'asserted' })),
-      limits: { evidenceWindow: 1, proposalLapseMs: 1000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 1,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -879,7 +885,13 @@ test('it retires the item its short ID names when the model read it and you aske
 test('it returns a full proposal cap to the model as an error', async () => {
   const memory = await startTestMemory({
     gate: {
-      limits: { evidenceWindow: 20, proposalLapseMs: 1000, proposalCap: 1, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 1,
+        closeMatchScore: 0.6,
+      },
     },
   });
 

@@ -13,7 +13,13 @@ test("it lapses a proposal past its lapse time and drops its new item's key", as
   const memory = await startTestMemory({
     gate: {
       clock,
-      limits: { evidenceWindow: 20, proposalLapseMs: 5000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 5000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -46,7 +52,13 @@ test('it never lapses a proposal before its lapse time', async () => {
   const memory = await startTestMemory({
     gate: {
       clock,
-      limits: { evidenceWindow: 20, proposalLapseMs: 5000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 5000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 

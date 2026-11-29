@@ -8,7 +8,7 @@ const invisible = /\p{Cf}/u;
 
 export async function runSelfNoteGate(
   context: Pick<MemoryContext, 'log' | 'gate'>,
-  request: Pick<ContentGateRequest, 'text' | 'labelTexts' | 'thread'>,
+  request: Pick<ContentGateRequest, 'text' | 'labelTexts' | 'thread' | 'typedEvidence'>,
 ): Promise<ContentGateResult> {
   const gatedText = buildGatedText(request);
 
@@ -16,7 +16,10 @@ export async function runSelfNoteGate(
     return buildGateReview('invisible_character', { checks: { tokens: 'fail' } });
   }
 
-  const tokens = await readTokenVerdict(context, { text: gatedText, thread: request.thread });
+  const tokens = await readTokenVerdict(context, {
+    text: gatedText,
+    typedEvidence: request.typedEvidence,
+  });
 
   return buildGateReview('self_note', { checks: { tokens } });
 }

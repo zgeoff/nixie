@@ -1,6 +1,6 @@
 import { conversationTaskID } from '@heynixie/tasks';
-import type { ToolContext } from '@heynixie/tools/definition';
-import type { WriteCaller } from '../gate/gate-context';
+import type { StepPolicyFrame, ToolContext } from '@heynixie/tools/definition';
+import type { TypedEvidenceFrame, WriteCaller } from '../gate/gate-context';
 
 export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: string): WriteCaller {
   const run = context.run;
@@ -12,6 +12,7 @@ export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: st
     runID: run.runID,
     model: run.model.model,
     ...(run.stepRunID === undefined ? {} : { stepRunID: run.stepRunID }),
+    ...buildTypedEvidence(run.session?.policy),
   };
 
   return run.thread === conversationTaskID
@@ -21,5 +22,18 @@ export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: st
         hasSelfNoteGrant: run.hasSelfNoteGrant === true,
         isSelfNoteOnly: run.selfNoteOnlyTools?.includes(toolName) === true,
         ...fields,
+      };
+}
+
+function buildTypedEvidence(
+  frame: StepPolicyFrame | undefined,
+): { readonly typedEvidence: TypedEvidenceFrame } | Record<never, never> {
+  return frame === undefined
+    ? {}
+    : {
+        typedEvidence: {
+          turnMessageSequence: frame.turnMessageSequence,
+          onBehalfOf: frame.onBehalfOf,
+        },
       };
 }

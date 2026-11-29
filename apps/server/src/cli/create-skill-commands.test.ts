@@ -114,7 +114,7 @@ test('it lists a skill proposal, rejects it with your reason, and the next turn 
   ]);
 });
 
-test('it lists a new version beside the version in force with the untyped token, and an approval puts it in force', async () => {
+test('it lists a new version beside the version in force with no untyped token, and an approval puts it in force', async () => {
   const ctx = await setupTest();
   const api = await createTestClient(ctx);
 
@@ -181,7 +181,7 @@ test('it lists a new version beside the version in force with the untyped token,
       name: 'tide-tables',
       files: [{ path: 'SKILL.md', text: proposedText }],
       inForce: { origin: 'definitions', files: [{ path: 'SKILL.md', text: inForceText }] },
-      untypedToken: { kind: 'url', raw: 'https://tides.example.net/today' },
+      untypedToken: null,
       isStale: false,
     },
   ]);

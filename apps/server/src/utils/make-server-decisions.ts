@@ -1,6 +1,6 @@
 import { readSnapshotPolicy } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log';
-import { getTypedQuote, readOwnerMessagesBySequence } from '@heynixie/memory';
+import { collectTypedSegments, getTypedQuote, readOwnerMessagesBySequence } from '@heynixie/memory';
 import type {
   ConsentAnswer,
   DecisionPoint,
@@ -69,6 +69,7 @@ export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPo
               readOwnerMessages: (sequences) => readOwnerMessagesBySequence(options.log, sequences),
               isTypedText: (message, text) =>
                 getTypedQuote({ ...message, timeZone: null }, text).status === 'typed',
+              collectTypedSegments: (message) => collectTypedSegments(message),
               runCheck: (request) => options.readCheck()?.(request) ?? Promise.resolve(unavailable),
               getLinkMaxAgeMs: () => options.linkMaxAgeMs,
             },

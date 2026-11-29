@@ -1,7 +1,11 @@
-import type { DestinationToken } from './collect-destination-tokens';
-import { collectDestinationTokens } from './collect-destination-tokens';
+import type { DestinationToken } from '@heynixie/policy';
+import { collectDestinationTokens } from '@heynixie/policy';
 
 export function findMissingToken(text: string, quote: string): DestinationToken | null {
+  return collectMissingTokens(text, quote)[0] ?? null;
+}
+
+export function collectMissingTokens(text: string, quote: string): readonly DestinationToken[] {
   const quoted = collectDestinationTokens(quote);
 
   const keys = new Set(quoted.map((token) => `${token.kind}:${token.key}`));
@@ -14,13 +18,11 @@ export function findMissingToken(text: string, quote: string): DestinationToken 
 
   const hosts = new Set(quoted.map((token) => getHost(token)));
 
-  return (
-    collectDestinationTokens(text).find(
-      (token) =>
-        !keys.has(`${token.kind}:${token.key}`) &&
-        !(isNumberKind(token) && numbers.has(token.key)) &&
-        !(token.kind === 'domain' && hosts.has(token.key)),
-    ) ?? null
+  return collectDestinationTokens(text).filter(
+    (token) =>
+      !keys.has(`${token.kind}:${token.key}`) &&
+      !(isNumberKind(token) && numbers.has(token.key)) &&
+      !(token.kind === 'domain' && hosts.has(token.key)),
   );
 }
 

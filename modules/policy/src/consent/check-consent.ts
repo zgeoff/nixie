@@ -1,4 +1,6 @@
 import type { CheckerResult, ConsentCheck } from '@heynixie/log';
+import { collectTypedPlaces } from '../place/collect-typed-places';
+import { isTypedPlaceCovering } from '../place/is-typed-place-covering';
 import type {
   ConsentAnswer,
   ConsentMessage,
@@ -7,17 +9,17 @@ import type {
   PolicyPlace,
   RunConsentCheck,
 } from '../types';
-import { collectConsentMessages } from './collect-consent-messages';
-import { collectConsentSequences } from './collect-consent-sequences';
 import { consentCheckerPrompt } from './consent-checker-prompt';
 import { isCodeCheckPassed } from './is-code-check-passed';
 import { isTypedWord } from './is-typed-word';
+import { readEvidenceMessages } from './read-evidence-messages';
 import { renderConsentInput } from './render-consent-input';
 
 export interface ConsentOptions {
   // owner messages only: a sequence that names any other record is left out
   readonly readOwnerMessages: (sequences: readonly number[]) => Promise<readonly ConsentMessage[]>;
   readonly isTypedText: (message: ConsentMessage, text: string) => boolean;
+  readonly collectTypedSegments: (message: ConsentMessage) => readonly string[];
   readonly runCheck: RunConsentCheck;
   readonly getLinkMaxAgeMs: () => number;
   readonly timeoutMs?: number;
@@ -34,15 +36,7 @@ export async function checkConsent(
   call: PolicyCall,
   facts: ConsentFacts,
 ): Promise<ConsentCheck | null> {
-  const sequences = collectConsentSequences(call);
-
-  if (sequences.length === 0) {
-    return null;
-  }
-
-  const read = await options.readOwnerMessages(sequences);
-
-  const messages = collectConsentMessages(call, read, {
+  const messages = await readEvidenceMessages(options.readOwnerMessages, call, {
     linkMaxAgeMs: options.getLinkMaxAgeMs(),
   });
 
@@ -52,10 +46,16 @@ export async function checkConsent(
 
   const messageSequences = messages.map((message) => message.sequence);
 
+  const typedPlaces = collectTypedPlaces(
+    messages.flatMap((message) => options.collectTypedSegments(message)),
+  );
+
   const isCodePassed = isCodeCheckPassed(
     call.destinations.map((destination) => destination.value),
     facts.places,
-    (text) => messages.some((message) => options.isTypedText(message, text)),
+    (text) =>
+      messages.some((message) => options.isTypedText(message, text)) ||
+      isTypedPlaceCovering(typedPlaces, text),
     (name) => messages.some((message) => isTypedWord(message, name)),
   );
 

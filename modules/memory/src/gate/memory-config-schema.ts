@@ -63,6 +63,7 @@ export const memoryConfigSchema = z
   .transform((config): MemoryConfig => ({
     limits: {
       evidenceWindow: config.evidence_window,
+      linkMaxAgeMs: defaultGateLimits.linkMaxAgeMs,
       proposalLapseMs: defaultGateLimits.proposalLapseMs,
       proposalCap: config.proposal_cap,
       closeMatchScore: config.close_match_score,

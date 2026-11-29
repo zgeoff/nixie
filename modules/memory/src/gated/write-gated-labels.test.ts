@@ -254,7 +254,13 @@ test('it keeps a second label-only edit with other labels as its own proposal, s
 test("it refuses a label-only edit past the turn's proposal cap", async () => {
   const memory = await startTestMemory({
     gate: {
-      limits: { evidenceWindow: 20, proposalLapseMs: 1000, proposalCap: 1, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 1,
+        closeMatchScore: 0.6,
+      },
     },
   });
 

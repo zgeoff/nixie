@@ -37,6 +37,7 @@ export async function startMemory(
       defaultZone: parts.config.time.default_zone,
       limits: {
         ...parts.config.memory.limits,
+        linkMaxAgeMs: parts.config.policy.consent.linkMaxAgeMs,
         proposalLapseMs: parts.config.approvals.lapse_days.memory * dayMs,
       },
       ownerName: parts.config.owner.name,

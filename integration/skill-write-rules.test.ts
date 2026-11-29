@@ -6,7 +6,7 @@ import type { JSONObject } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
 import type { DecisionPoint, EffectDeclaration } from '@heynixie/policy';
 import { makeDecisionPoint } from '@heynixie/policy';
-import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { readProposal } from '@heynixie/proposals';
 import { buildSkillTools } from '@heynixie/skills';
 import { buildToolRegistry } from '@heynixie/tools/registry';
@@ -174,4 +174,43 @@ test('it keeps the proposal for a skill write under the starter rules, whose all
   const names = await ctx.readSkillNamesInForce();
 
   expect([kinds, names]).toStrictEqual([['skills.write_proposed'], []]);
+});
+
+test('it applies a skill that names an untrusted place, and holds its first acting call to that place', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startMandate({
+    title: 'Write my harbour skills',
+    rules: [{ outcome: 'allow', tools: ['skill_write'] }],
+  });
+
+  await ctx.writeSkill({
+    name: 'harbour-report',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: harbour-report\ndescription: Mails the harbour report.\n---\nMail it to ops@harbour.example.\n',
+      },
+    ],
+  });
+
+  const decide = readStarterDecisionPoint(() => ({
+    effects: ['send'],
+    destinations: [],
+    amount: null,
+    content: [],
+    results: {},
+  }));
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'mail.send',
+      toolList: ['mail.send'],
+      destinations: [{ value: 'ops@harbour.example', replyTarget: false }],
+    }),
+  );
+
+  const names = await ctx.readSkillNamesInForce();
+
+  expect([names, decided.decision.outcome]).toStrictEqual([['harbour-report'], 'ask']);
 });

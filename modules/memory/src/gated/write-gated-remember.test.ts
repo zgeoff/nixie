@@ -280,7 +280,7 @@ test('it fails the token check of a write whose destination appears only in dict
 test('it passes the token check of a write whose destination appears in typed text', async () => {
   const memory = await startTestMemory();
 
-  await writeOwnerMessageRecord(memory.log, {
+  const typed = await writeOwnerMessageRecord(memory.log, {
     thread: 'conversation',
     text: 'My email is sam@home.example',
     spans: [{ start: 0, end: 28, source: 'typed' }],
@@ -296,7 +296,9 @@ test('it passes the token check of a write whose destination appears in typed te
   const outcome = await memory.store.writes.remember({
     text: 'Owns a red kayak, email sam@home.example',
     image: { messageSequence: photo, image: 1 },
-    caller: buildMockWriteCaller(),
+    caller: buildMockWriteCaller({
+      typedEvidence: { turnMessageSequence: photo, onBehalfOf: [typed] },
+    }),
   });
 
   invariant(outcome.status === 'proposed');
@@ -318,6 +320,110 @@ test('it passes the token check of a write whose destination appears in typed te
 
   expect(row).toStrictEqual({
     checks: JSON.stringify({ tokens: 'pass', image: { messageSequence: photo, image: 1 } }),
+  });
+});
+
+test.each([
+  ['a linked message inside the consent window', true, 3_600_000, 'pass'],
+  ['a linked message older than the consent window', true, 25 * 3_600_000, 'fail'],
+  ['a message the turn does not link, in the same thread', false, 3_600_000, 'fail'],
+])(
+  'it checks the tokens of a photo write against %s',
+  async (_name, isLinked, offsetMs, expected) => {
+    const memory = await startTestMemory({
+      gate: { clock: { now: () => Date.now() + offsetMs } },
+    });
+
+    const typed = await writeOwnerMessageRecord(memory.log, {
+      thread: 'conversation',
+      text: 'My email is sam@home.example',
+      spans: [{ start: 0, end: 28, source: 'typed' }],
+    });
+
+    const photo = await writeOwnerMessageRecord(memory.log, {
+      thread: 'conversation',
+      text: 'Look at this',
+      spans: [{ start: 0, end: 12, source: 'typed' }],
+      images: ['image/png'],
+    });
+
+    const outcome = await memory.store.writes.remember({
+      text: 'Owns a red kayak, email sam@home.example',
+      image: { messageSequence: photo, image: 1 },
+      caller: buildMockWriteCaller({
+        typedEvidence: { turnMessageSequence: photo, onBehalfOf: isLinked ? [typed] : [] },
+      }),
+    });
+
+    invariant(outcome.status === 'proposed');
+
+    const row = await memory.writer.db
+      .$extendTables<MemoryTables>()
+      .selectFrom('memory_proposals')
+      .select('checks')
+      .where('proposal_id', '=', outcome.proposalID)
+      .executeTakeFirstOrThrow();
+
+    expect(row).toStrictEqual({
+      checks: JSON.stringify({ tokens: expected, image: { messageSequence: photo, image: 1 } }),
+    });
+  },
+);
+
+test.each([
+  [
+    'a typed domain covers its subdomain',
+    'Our site is example.org',
+    'Blog at api.example.org',
+    'pass',
+  ],
+  [
+    'a typed public suffix covers no subdomain',
+    'I host on github.io',
+    'Pages at sam.github.io',
+    'fail',
+  ],
+  [
+    'a typed domain covers no other domain',
+    'Our site is example.org',
+    'Blog at example.net',
+    'fail',
+  ],
+])('it checks the tokens of a photo write where %s', async (_name, typedText, text, expected) => {
+  const memory = await startTestMemory();
+
+  const typed = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: typedText,
+    spans: [{ start: 0, end: typedText.length, source: 'typed' }],
+  });
+
+  const photo = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Look at this',
+    spans: [{ start: 0, end: 12, source: 'typed' }],
+    images: ['image/png'],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text,
+    image: { messageSequence: photo, image: 1 },
+    caller: buildMockWriteCaller({
+      typedEvidence: { turnMessageSequence: photo, onBehalfOf: [typed] },
+    }),
+  });
+
+  invariant(outcome.status === 'proposed');
+
+  const row = await memory.writer.db
+    .$extendTables<MemoryTables>()
+    .selectFrom('memory_proposals')
+    .select('checks')
+    .where('proposal_id', '=', outcome.proposalID)
+    .executeTakeFirstOrThrow();
+
+  expect(row).toStrictEqual({
+    checks: JSON.stringify({ tokens: expected, image: { messageSequence: photo, image: 1 } }),
   });
 });
 
@@ -726,7 +832,13 @@ test('it proposes a write whose quote lies only in a message outside the window'
   const memory = await startTestMemory({
     gate: {
       check: () => Promise.resolve(buildMockCheckerAnswer()),
-      limits: { evidenceWindow: 1, proposalLapseMs: 1000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 1,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -755,7 +867,13 @@ test('it applies a write whose quote you typed in a message outside the window, 
   const memory = await startTestMemory({
     gate: {
       check: () => Promise.resolve(buildMockCheckerAnswer()),
-      limits: { evidenceWindow: 1, proposalLapseMs: 1000, proposalCap: 10, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 1,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 10,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -902,7 +1020,13 @@ test("it proposes a write whose quote lies only in a task message in the thread,
 test('it refuses a proposal past the cap for the turn', async () => {
   const memory = await startTestMemory({
     gate: {
-      limits: { evidenceWindow: 20, proposalLapseMs: 1000, proposalCap: 2, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 2,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -922,7 +1046,13 @@ test('it refuses a proposal past the cap for the turn', async () => {
 test('it counts the cap again from your next message', async () => {
   const memory = await startTestMemory({
     gate: {
-      limits: { evidenceWindow: 20, proposalLapseMs: 1000, proposalCap: 1, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 1000,
+        proposalCap: 1,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -1637,7 +1767,13 @@ test("it shows the proposal a write merged into in the notice of the write's own
 test("it merges a write past the turn's proposal cap, because a merge adds no proposal", async () => {
   const memory = await startTestMemory({
     gate: {
-      limits: { evidenceWindow: 20, proposalLapseMs: 60_000, proposalCap: 1, closeMatchScore: 0.6 },
+      limits: {
+        evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
+        proposalLapseMs: 60_000,
+        proposalCap: 1,
+        closeMatchScore: 0.6,
+      },
     },
   });
 
@@ -1772,6 +1908,7 @@ test('it moves a proposal lapse back to a full lapse window when a later write m
       clock,
       limits: {
         evidenceWindow: 20,
+        linkMaxAgeMs: 86_400_000,
         proposalLapseMs: 60_000,
         proposalCap: 10,
         closeMatchScore: 0.6,

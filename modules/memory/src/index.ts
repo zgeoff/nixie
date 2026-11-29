@@ -127,11 +127,8 @@ export type {
 export type { IsOwnerTyped } from './typed/make-owner-typed-check';
 export { makeOwnerTypedCheck } from './typed/make-owner-typed-check';
 export { getTypedQuote } from './typed/get-typed-quote';
+export { collectTypedSegments } from './typed/collect-typed-segments';
 export { readOwnerMessagesBySequence } from './owner/read-owner-messages-by-sequence';
-export type { UntypedTokenQuery } from './gate/check-untyped-token';
-export { checkUntypedToken } from './gate/check-untyped-token';
-export type { DestinationToken } from './gate/collect-destination-tokens';
-export { collectDestinationTokens } from './gate/collect-destination-tokens';
 export { readImageOfferKeyIDs } from './image/read-image-offer-key-ids';
 export { renderCheckerInput } from './checker/render-checker-input';
 export type { MemoryRecordKind } from './record/memory-record-kind';

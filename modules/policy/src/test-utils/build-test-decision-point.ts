@@ -91,6 +91,10 @@ export function buildTestDecisionPoint(options: TestDecisionPointOptions = {}): 
               )
             );
           },
+          collectTypedSegments: (message) =>
+            message.spans
+              .filter((span) => span.source === 'typed')
+              .map((span) => message.text.slice(span.start, span.end)),
           runCheck: (request) => {
             asked.push(request.input);
 
