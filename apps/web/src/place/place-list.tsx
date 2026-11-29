@@ -103,6 +103,16 @@ interface PlaceControlsProps {
   readonly onRemove: () => void;
 }
 
+const levels = css({ display: 'flex', gap: '2' });
+const levelChoice = css({ alignItems: 'center', display: 'flex', gap: '1' });
+
+const levelChoices = [
+  { value: 'blocked', label: 'Blocked' },
+  { value: 'known', label: 'Known' },
+  { value: 'read', label: 'Read' },
+  { value: 'act', label: 'Act' },
+] as const;
+
 // One of your own addresses has no controls, because nothing here changes it.
 function PlaceControls(props: PlaceControlsProps): ReactNode {
   const place = props.place;
@@ -113,19 +123,23 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
 
   return (
     <>
-      <select
-        aria-label={`Level of ${place.key}`}
-        disabled={props.isDisabled}
-        onChange={(event) => {
-          props.onChange({ trust: readLevel(event.target.value), name: undefined });
-        }}
-        value={place.trust}
-      >
-        <option value="blocked">Blocked</option>
-        <option value="known">Known</option>
-        <option value="read">Read</option>
-        <option value="act">Act</option>
-      </select>
+      <div aria-label={`Level of ${place.key}`} className={levels} role="radiogroup">
+        {levelChoices.map((choice) => (
+          <label className={levelChoice} key={choice.value}>
+            <input
+              aria-label={`${choice.label} for ${place.key}`}
+              checked={place.trust === choice.value}
+              disabled={props.isDisabled}
+              name={`level-${place.placeID}`}
+              onChange={() => {
+                props.onChange({ trust: choice.value, name: undefined });
+              }}
+              type="radio"
+            />
+            {choice.label}
+          </label>
+        ))}
+      </div>
       <input
         aria-label={`Name of ${place.key}`}
         defaultValue={place.name ?? ''}
@@ -149,12 +163,6 @@ function PlaceControls(props: PlaceControlsProps): ReactNode {
       </button>
     </>
   );
-}
-
-function readLevel(value: string): 'blocked' | 'known' | 'read' | 'act' | undefined {
-  return value === 'blocked' || value === 'known' || value === 'read' || value === 'act'
-    ? value
-    : undefined;
 }
 
 function formatDate(date: Date | null): string {

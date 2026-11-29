@@ -15,6 +15,13 @@ export interface PlaceAddFormProps {
   readonly onAdd: (draft: PlaceDraft, onDone: () => void) => void;
 }
 
+const levelChoices = [
+  { value: 'blocked', label: 'Blocked' },
+  { value: 'known', label: 'Known' },
+  { value: 'read', label: 'Read' },
+  { value: 'act', label: 'Act' },
+] as const;
+
 const form = css({
   alignItems: 'flex-end',
   display: 'flex',
@@ -55,20 +62,28 @@ export function PlaceAddForm(props: PlaceAddFormProps): ReactNode {
           value={place}
         />
       </label>
-      <label className={field}>
+      <div aria-label="Level" className={field} role="radiogroup">
         Level
-        <select
-          onChange={(event) => {
-            setTrust(readAddLevel(event.target.value));
-          }}
-          value={trust}
-        >
-          <option value="blocked">Blocked</option>
-          <option value="known">Known</option>
-          <option value="read">Read</option>
-          <option value="act">Act</option>
-        </select>
-      </label>
+        <span className={css({ display: 'flex', gap: '2' })}>
+          {levelChoices.map((choice) => (
+            <label
+              className={css({ alignItems: 'center', display: 'flex', gap: '1' })}
+              key={choice.value}
+            >
+              <input
+                aria-label={`Add at ${choice.label}`}
+                checked={trust === choice.value}
+                name="add-level"
+                onChange={() => {
+                  setTrust(choice.value);
+                }}
+                type="radio"
+              />
+              {choice.label}
+            </label>
+          ))}
+        </span>
+      </div>
       <label className={field}>
         Name
         <input
@@ -83,8 +98,4 @@ export function PlaceAddForm(props: PlaceAddFormProps): ReactNode {
       </button>
     </form>
   );
-}
-
-function readAddLevel(value: string): AddLevel {
-  return value === 'blocked' || value === 'read' || value === 'act' ? value : 'known';
 }

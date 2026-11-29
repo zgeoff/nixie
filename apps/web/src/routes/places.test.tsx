@@ -44,15 +44,15 @@ test('it lists each place with its kind, key, level, name, who added it and when
 
   expect({
     text: entry.textContent,
-    level: within(entry).getByRole<HTMLSelectElement>('combobox', {
-      name: 'Level of library.example.org',
-    }).value,
+    level: within(entry).getByRole<HTMLInputElement>('radio', {
+      name: 'Read for library.example.org',
+    }).checked,
     name: within(entry).getByRole<HTMLInputElement>('textbox', {
       name: 'Name of library.example.org',
     }).value,
   }).toStrictEqual({
     text: expect.toInclude('website'),
-    level: 'read',
+    level: true,
     name: 'Library',
   });
 
@@ -101,7 +101,7 @@ test('it adds a place at read with a name, which the list then shows', async () 
   });
 
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Place' }), 'Library.Example.org');
-  await ctx.user.selectOptions(rendered.getByRole('combobox', { name: 'Level' }), 'read');
+  await ctx.user.click(rendered.getByRole('radio', { name: 'Add at Read' }));
   await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'Library');
   await ctx.user.click(add);
 
@@ -109,10 +109,10 @@ test('it adds a place at read with a name, which the list then shows', async () 
 
   expect({
     stored: store.places.all().map((place) => [place.key, place.trust, place.name]),
-    level: within(entry).getByRole<HTMLSelectElement>('combobox', {
-      name: 'Level of library.example.org',
-    }).value,
-  }).toStrictEqual({ stored: [['library.example.org', 'read', 'Library']], level: 'read' });
+    level: within(entry).getByRole<HTMLInputElement>('radio', {
+      name: 'Read for library.example.org',
+    }).checked,
+  }).toStrictEqual({ stored: [['library.example.org', 'read', 'Library']], level: true });
 });
 
 test('it refuses text that names no place and keeps the form text', async () => {
@@ -144,13 +144,13 @@ test('it lowers a place to blocked with no passkey', async () => {
 
   const rendered = renderRoute('/places');
 
-  const level = await rendered.findByRole('combobox', { name: 'Level of example.org' });
+  const level = await rendered.findByRole('radio', { name: 'Blocked for example.org' });
 
   await waitFor(() => {
     expect(level).toBeEnabled();
   });
 
-  await ctx.user.selectOptions(level, 'blocked');
+  await ctx.user.click(level);
 
   await waitFor(() => {
     expect(store.places.all().map((place) => place.trust)).toStrictEqual(['blocked']);
@@ -210,13 +210,13 @@ test('it raises a place to act when the passkey window is open, with no prompt',
 
   const rendered = renderRoute('/places');
 
-  const level = await rendered.findByRole('combobox', { name: 'Level of example.org' });
+  const level = await rendered.findByRole('radio', { name: 'Act for example.org' });
 
   await waitFor(() => {
     expect(level).toBeEnabled();
   });
 
-  await ctx.user.selectOptions(level, 'act');
+  await ctx.user.click(level);
 
   await waitFor(() => {
     expect(store.places.all().map((place) => place.trust)).toStrictEqual(['act']);
@@ -231,13 +231,13 @@ test('it keeps the level and says so when the passkey prompt for a raise to act 
 
   const rendered = renderRoute('/places');
 
-  const level = await rendered.findByRole('combobox', { name: 'Level of example.org' });
+  const level = await rendered.findByRole('radio', { name: 'Act for example.org' });
 
   await waitFor(() => {
     expect(level).toBeEnabled();
   });
 
-  await ctx.user.selectOptions(level, 'act');
+  await ctx.user.click(level);
 
   const alert = await rendered.findByRole('alert');
 
@@ -288,6 +288,6 @@ test('it shows no controls for one of your own addresses', async () => {
 
   expect({
     text: entry.textContent,
-    controls: within(entry).queryAllByRole('combobox').length,
+    controls: within(entry).queryAllByRole('radio').length,
   }).toStrictEqual({ text: expect.toInclude('Your own'), controls: 0 });
 });
