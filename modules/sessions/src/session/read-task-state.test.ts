@@ -5,6 +5,7 @@ import {
   buildMockLiftedCall,
   createTestStep,
   seedApprovedProposal,
+  seedDeclinedProposal,
   startTestBudgetedActions,
 } from '@heynixie/actions/test-utils';
 import invariant from 'tiny-invariant';
@@ -49,6 +50,58 @@ test('#readTaskState reads the pending and approved proposals and each action of
       ['test.unknown', 'unknown'],
     ],
   ]);
+});
+
+test('#readTaskState reads a proposal that the owner declined', async () => {
+  const ctx = await setupTest();
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+
+  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 7_000_000));
+
+  invariant('shortID' in asked);
+
+  await seedDeclinedProposal(ctx.context, asked.shortID);
+
+  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+
+  expect(state.proposals.map((proposal) => [proposal.shortID, proposal.state])).toStrictEqual([
+    [asked.shortID, 'declined'],
+  ]);
+});
+
+test('#readTaskState keeps every proposal and action of a task with dozens of them', async () => {
+  const ctx = await setupTest();
+
+  await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 6_000_000));
+
+  const asked = await createAllowedAction(ctx.context, buildMockLiftedCall(ctx.step, 7_000_000));
+
+  invariant('shortID' in asked);
+
+  await ctx.seed.unknownAction({ step: ctx.step, tool: 'test.unknown' });
+
+  for (let count = 0; count < 25; count += 1) {
+    await ctx.seed.doneAction({ step: ctx.step, tool: 'test.done' });
+  }
+
+  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+
+  expect([
+    state.proposals.map((proposal) => proposal.shortID),
+    state.actions.filter((action) => action.status === 'unknown').length,
+    state.actions.length,
+  ]).toStrictEqual([[asked.shortID], 1, 27]);
+});
+
+test('#readTaskState reads an action with an automatic retry after an ambiguous attempt as unknown', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.ambiguousRetryAction({ step: ctx.step, tool: 'test.retry' });
+
+  const state = await readTaskState(ctx.context, { taskID: ctx.taskID, scope: { kind: 'task' } });
+
+  expect(state.actions).toStrictEqual([{ tool: 'test.retry', status: 'unknown' }]);
 });
 
 test('#readTaskState reads only the actions of the step and the proposals after its start', async () => {

@@ -624,13 +624,20 @@
                             "type": "object",
                             "properties": {
                               "reason": {
-                                "enum": [
-                                  "lost",
-                                  "forget",
-                                  "persona",
-                                  "images"
-                                ],
-                                "type": "string"
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "lost",
+                                      "forget",
+                                      "persona",
+                                      "images"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -1549,13 +1556,20 @@
                               "type": "object",
                               "properties": {
                                 "reason": {
-                                  "enum": [
-                                    "lost",
-                                    "forget",
-                                    "persona",
-                                    "images"
-                                  ],
-                                  "type": "string"
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "lost",
+                                        "forget",
+                                        "persona",
+                                        "images"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -45629,13 +45643,20 @@
                                       "type": "object",
                                       "properties": {
                                         "reason": {
-                                          "enum": [
-                                            "lost",
-                                            "forget",
-                                            "persona",
-                                            "images"
-                                          ],
-                                          "type": "string"
+                                          "anyOf": [
+                                            {
+                                              "enum": [
+                                                "lost",
+                                                "forget",
+                                                "persona",
+                                                "images"
+                                              ],
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
                                         }
                                       },
                                       "required": [

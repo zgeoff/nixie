@@ -1566,7 +1566,7 @@ test('it reports a session whose transcript holds a compaction after its boundar
       {
         type: 'failed',
         reason: 'session_missing',
-        detail: 'the session was compacted after its boundary',
+        detail: 'the session transcript is compacted past its boundary or unreadable',
       },
     ],
     1,

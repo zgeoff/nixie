@@ -100,7 +100,10 @@ const summarySchema = z.object({
   trigger: z.enum(['threshold', 'overflow']).default('threshold'),
 });
 
-const rebuildSchema = z.object({ reason: z.enum(['lost', 'forget', 'persona', 'images']) });
+const rebuildSchema = z.object({
+  reason: z.enum(['lost', 'forget', 'persona', 'images']).nullable(),
+});
+
 const forgetSchema = z.object({ sequence: z.int() });
 
 const answerSchema = z.object({

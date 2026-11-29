@@ -641,12 +641,12 @@ test('it carries the reason of a session that a turn rebuilt from the log', () =
   expect(toContractRecord(record)?.rebuild).toStrictEqual({ reason: 'lost' });
 });
 
-test('it carries no rebuild for the first session of a thread', () => {
+test('it carries a rebuild with no reason for a session that the picker replaced without one', () => {
   const record = buildMockLogRecord({
     kind: 'model.session_opened',
     thread: 'conversation',
     payload: {
-      kind: 'first',
+      kind: 'rebuild',
       reason: null,
       lostSessionID: null,
       summarySequence: null,
@@ -659,7 +659,7 @@ test('it carries no rebuild for the first session of a thread', () => {
     },
   });
 
-  expect(toContractRecord(record)?.rebuild).toBeUndefined();
+  expect(toContractRecord(record)?.rebuild).toStrictEqual({ reason: null });
 });
 
 test('it carries the failures in a row of a failed compaction, and never its error', () => {

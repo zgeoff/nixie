@@ -8,13 +8,9 @@ export interface TaskProposalQuery {
 
   // only the proposals that a record after this sequence created
   readonly afterSequence?: number;
-
-  // the newest proposals to read
-  readonly limit: number;
 }
 
-// The open and approved proposals that a task asked for, oldest first. A declined, lapsed or
-// withdrawn proposal needs no state: nothing waits on it.
+// Every proposal that a task asked for, oldest first, in whatever state the owner left it.
 export async function readTaskProposals(
   db: Kysely<unknown>,
   query: TaskProposalQuery,
@@ -24,11 +20,9 @@ export async function readTaskProposals(
     .selectFrom('proposals')
     .selectAll()
     .where((eb) => eb.or([eb('task_id', '=', query.taskID), eb('thread', '=', query.taskID)]))
-    .where('state', 'in', ['pending', 'deferred', 'approved'])
     .where('created_sequence', '>', query.afterSequence ?? 0)
-    .orderBy('created_sequence', 'desc')
-    .limit(query.limit)
+    .orderBy('created_sequence')
     .execute();
 
-  return rows.toReversed().map((row) => toSharedProposal(row));
+  return rows.map((row) => toSharedProposal(row));
 }

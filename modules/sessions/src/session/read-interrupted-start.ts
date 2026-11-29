@@ -1,4 +1,5 @@
 import { readRecords } from '@heynixie/log';
+import type { RecordKind } from '@heynixie/log';
 import type { TasksContext } from '@heynixie/tasks';
 
 export interface InterruptedStartQuery {
@@ -12,29 +13,45 @@ export async function readInterruptedStart(
   context: Pick<TasksContext, 'log'>,
   query: InterruptedStartQuery,
 ): Promise<number | null> {
-  const interrupts = await readRecords(context.log, {
-    afterSequence: 0,
-    thread: query.taskID,
-    kinds: ['task.step_interrupted'],
-    order: 'newest',
-    limit: 5,
-  });
+  const interrupt = await readFirstStepRecord(context, query, 'task.step_interrupted');
 
-  if (!interrupts.some((entry) => entry.record.payload['stepKey'] === query.stepKey)) {
+  if (interrupt === null) {
     return null;
   }
 
-  const starts = await readRecords(context.log, {
-    afterSequence: 0,
-    thread: query.taskID,
-    kinds: ['task.step_started'],
-    order: 'newest',
-    limit: 10,
-  });
+  return readFirstStepRecord(context, query, 'task.step_started');
+}
 
-  const sequences = starts
-    .filter((entry) => entry.record.payload['stepKey'] === query.stepKey)
-    .map((entry) => entry.record.sequence);
+const pageSize = 100;
 
-  return sequences.length === 0 ? null : Math.min(...sequences);
+async function readFirstStepRecord(
+  context: Pick<TasksContext, 'log'>,
+  query: InterruptedStartQuery,
+  kind: RecordKind,
+): Promise<number | null> {
+  let afterSequence = 0;
+
+  for (;;) {
+    const page = await readRecords(context.log, {
+      afterSequence,
+      thread: query.taskID,
+      kinds: [kind],
+      order: 'oldest',
+      limit: pageSize,
+    });
+
+    const found = page.find((entry) => entry.record.payload['stepKey'] === query.stepKey);
+
+    if (found !== undefined) {
+      return found.record.sequence;
+    }
+
+    const last = page.at(-1);
+
+    if (last === undefined || page.length < pageSize) {
+      return null;
+    }
+
+    afterSequence = last.record.sequence;
+  }
 }

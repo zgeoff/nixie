@@ -3,8 +3,6 @@ import { readTaskProposals } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks';
 import type { TaskState } from './render-task-state';
 
-const stateLimit = 20;
-
 export type TaskStateScope =
   | { readonly kind: 'task' }
   | { readonly kind: 'step'; readonly stepKey: string; readonly startSequence: number };
@@ -24,12 +22,10 @@ export async function readTaskState(
   const [proposals, actions] = await Promise.all([
     readTaskProposals(context.log.writer.db, {
       taskID,
-      limit: stateLimit,
       ...(scope.kind === 'step' ? { afterSequence: scope.startSequence } : {}),
     }),
     readTaskActionStates(context, {
       taskID,
-      limit: stateLimit,
       ...(scope.kind === 'step' ? { stepKey: scope.stepKey } : {}),
     }),
   ]);

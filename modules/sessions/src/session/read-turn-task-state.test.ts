@@ -5,9 +5,9 @@ import {
   buildMockLiftedCall,
   createTestStep,
   seedApprovedProposal,
+  seedInterruptedStep,
   startTestBudgetedActions,
 } from '@heynixie/actions/test-utils';
-import { writeRecords } from '@heynixie/log';
 import invariant from 'tiny-invariant';
 import { readTurnTaskState } from './read-turn-task-state';
 
@@ -36,10 +36,10 @@ async function setupTest() {
 
     await seedApprovedProposal(actions.context, approved.shortID);
 
-    const done = await seed.doneAction({ step, tool: 'test.done' });
-    const unknown = await seed.unknownAction({ step, tool: 'test.unknown' });
+    await seed.doneAction({ step, tool: 'test.done' });
+    await seed.unknownAction({ step, tool: 'test.unknown' });
 
-    return { pending, approved, done, unknown };
+    return { pending, approved };
   };
 
   return {
@@ -47,19 +47,11 @@ async function setupTest() {
     step,
     taskID,
     seeded,
-    writeInterrupted: () =>
-      writeRecords(actions.context.log, [
-        {
-          kind: 'task.step_interrupted',
-          definitions: { snapshotHash: 'sha256:test' },
-          thread: taskID,
-          payload: { taskID, stepKey: step.stepKey },
-        },
-      ]),
+    interruptStep: () => seedInterruptedStep(actions, step),
   };
 }
 
-test('#readTurnTaskState reads the pending and approved proposals, the done action and the unknown one for a rebuilt session', async () => {
+test('#readTurnTaskState reads the proposals and actions of the task for a rebuilt session', async () => {
   const ctx = await setupTest();
   const rows = await ctx.seeded();
 
@@ -76,10 +68,10 @@ test('#readTurnTaskState reads the pending and approved proposals, the done acti
     `- proposal ${rows.pending.shortID} (action): still waiting for Rowan’s answer, so do not act as if it were approved`,
     `- proposal ${rows.approved.shortID} (action): approved by Rowan`,
     'Actions:',
-    expect.stringMatching(/^- action \S+ \(test\.buy\): queued, and not finished yet$/u),
-    expect.stringMatching(/^- action \S+ \(test\.buy\): queued, and not finished yet$/u),
-    `- action ${rows.done.action_id} (test.done): done`,
-    `- action ${rows.unknown.action_id} (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it`,
+    '- action (test.buy): queued, and not finished yet',
+    '- action (test.buy): queued, and not finished yet',
+    '- action (test.done): done',
+    '- action (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
   ]);
 });
 
@@ -87,17 +79,26 @@ test('#readTurnTaskState reads the proposals and actions that the interrupted st
   const ctx = await setupTest();
   const rows = await ctx.seeded();
 
-  await ctx.writeInterrupted();
+  await ctx.interruptStep();
 
   const body = await readTurnTaskState(ctx.context, {
     taskID: ctx.taskID,
     stepKey: ctx.step.stepKey,
-    ownerName: null,
+    ownerName: 'Rowan',
     start: null,
   });
 
-  expect(body).toContain(`proposal ${rows.pending.shortID} (action): still waiting for the owner`);
-  expect(body).toContain(`action ${rows.unknown.action_id} (test.unknown): unknown`);
+  expect(body?.split('\n')).toStrictEqual([
+    'This is where the task stands in nixie’s records, which a summary may have lost.',
+    'Proposals:',
+    `- proposal ${rows.pending.shortID} (action): still waiting for Rowan’s answer, so do not act as if it were approved`,
+    `- proposal ${rows.approved.shortID} (action): approved by Rowan`,
+    'Actions:',
+    '- action (test.buy): queued, and not finished yet',
+    '- action (test.buy): queued, and not finished yet',
+    '- action (test.done): done',
+    '- action (test.unknown): unknown: it may or may not have happened, so do not report it as done and do not repeat it',
+  ]);
 });
 
 test('#readTurnTaskState reads nothing for a resumed turn of a step that no restart interrupted', async () => {

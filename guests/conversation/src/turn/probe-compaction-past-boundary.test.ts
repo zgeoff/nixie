@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SessionPoint } from '@heynixie/wire';
@@ -23,6 +23,7 @@ async function setupTest() {
   return {
     configDir,
     point,
+    transcriptPath: join(projectDir, `${point.sessionID}.jsonl`),
     writeTranscript: (entries: readonly object[]) =>
       writeFile(
         join(projectDir, `${point.sessionID}.jsonl`),
@@ -65,4 +66,16 @@ test('#probeCompactionPastBoundary is false for a session with no transcript', a
   const isCompacted = await probeCompactionPastBoundary(ctx.configDir, ctx.point);
 
   expect(isCompacted).toBe(false);
+});
+
+test('#probeCompactionPastBoundary is true for a transcript that exists and cannot be read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeTranscript([{ type: 'assistant', uuid: ctx.point.messageID }]);
+
+  await chmod(ctx.transcriptPath, 0o000);
+
+  const isUnusable = await probeCompactionPastBoundary(ctx.configDir, ctx.point);
+
+  expect(isUnusable).toBe(true);
 });

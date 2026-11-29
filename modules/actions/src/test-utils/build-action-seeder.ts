@@ -1,6 +1,7 @@
 import type { TasksContext } from '@heynixie/tasks';
 import type { AllowedCallSeed } from './build-mock-allowed-call';
 import { seedAction } from './seed-action';
+import { seedAmbiguousRetryAction } from './seed-ambiguous-retry-action';
 import { seedDoneAction } from './seed-done-action';
 import { seedFailedAction } from './seed-failed-action';
 import type { InStepActionSeed } from './seed-in-step-action';
@@ -20,6 +21,7 @@ export function buildActionSeeder(deps: ActionSeederDeps) {
     failedAction: (input: AllowedCallSeed) => seedFailedAction(deps.context, input),
     pendingRetryScheduledAction: (input: AllowedCallSeed) =>
       seedPendingRetryScheduledAction(deps.context, input),
+    ambiguousRetryAction: (input: AllowedCallSeed) => seedAmbiguousRetryAction(deps.context, input),
     unknownAction: (input: AllowedCallSeed) => seedUnknownAction(deps.context, input),
   };
 }

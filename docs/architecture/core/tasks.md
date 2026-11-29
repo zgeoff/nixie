@@ -97,10 +97,10 @@ interrupted attempt started. The turn carries it as a `task-state` system messag
 that the step key queued and the proposals created since the interrupted attempt began. A repeat
 call still matches by action hash, so the model never queues a second action. When the session
 cannot be resumed at the boundary, the rerun rebuilds it from the log instead, and the first turn of
-the new session carries the status of every pending and approved proposal and of the newest actions,
-as [opening a new session](./conversation-turns.md#opening-a-new-session) says. The rerun rebuilds
-in 2 cases: the transcript holds a compaction after the boundary, or `query()` fails on the resume
-with a message that drops a turn.
+the new session carries the answer of every proposal and the status of every action, as
+[opening a new session](./conversation-turns.md#opening-a-new-session) says. The rerun rebuilds in 2
+cases: the transcript holds a compaction after the boundary, or `query()` fails on the resume with a
+message that drops a turn.
 
 A step commit writes the step's records, the moved read cursor, any timers the step asked for, and
 the task's next state, all in one transaction that checks the step's lease first and frees it last.

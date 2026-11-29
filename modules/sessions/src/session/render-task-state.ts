@@ -22,8 +22,7 @@ export function renderTaskState(state: TaskState, ownerName: string | null): str
   );
 
   const actions = state.actions.map(
-    (action) =>
-      `- action ${action.actionID} (${action.tool}): ${renderActionStatus(action.status)}`,
+    (action) => `- action (${action.tool}): ${renderActionStatus(action.status)}`,
   );
 
   return [
@@ -34,9 +33,17 @@ export function renderTaskState(state: TaskState, ownerName: string | null): str
 }
 
 function renderProposalState(state: SharedProposal['state'], owner: string): string {
-  return state === 'approved'
-    ? `approved by ${owner}`
-    : `still waiting for ${owner}’s answer, so do not act as if it were approved`;
+  return match(state)
+    .with('approved', () => `approved by ${owner}`)
+    .with('declined', () => `declined by ${owner}, so do not act on it`)
+    .with('lapsed', () => 'lapsed with no answer, so do not act on it')
+    .with('withdrawn', () => 'withdrawn, so do not act on it')
+    .with(
+      'pending',
+      'deferred',
+      () => `still waiting for ${owner}’s answer, so do not act as if it were approved`,
+    )
+    .exhaustive();
 }
 
 function renderActionStatus(status: TaskActionState['status']): string {

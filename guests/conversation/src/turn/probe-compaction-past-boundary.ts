@@ -2,9 +2,9 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionPoint } from '@heynixie/wire';
 
-// Whether the session's transcript holds a compaction after the entry the turn resumes at. A
-// resume there drops the boundary or continues from a summary that the event log never holds, so
-// the step rebuilds the session instead.
+// Whether the turn can't safely resume the session: its transcript holds a compaction after the
+// entry the turn resumes at, or is there and can't be read. A resume there drops the boundary or
+// continues from a summary that the event log never holds, so the step rebuilds the session.
 export async function probeCompactionPastBoundary(
   configDir: string,
   point: SessionPoint,
@@ -15,9 +15,11 @@ export async function probeCompactionPastBoundary(
     return false;
   }
 
-  const text = await Bun.file(path).text();
+  const text = await Bun.file(path)
+    .text()
+    .catch(() => null);
 
-  return isCompactedAfter(parseTranscript(text), point.messageID);
+  return text === null || isCompactedAfter(parseTranscript(text), point.messageID);
 }
 
 async function readTranscriptPath(configDir: string, sessionID: string): Promise<string | null> {

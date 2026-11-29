@@ -187,14 +187,15 @@ the resume rule has one copy.
 Every new session opens from one builder, with the status, the pinned memory, the newest summary and
 the recent turns before the turn's own blocks, and the step writes a session-opened record in the
 turn's commit ([session opening](./session-opening.md)). A rebuilt session's first turn also carries
-a `task-state` system message, which lists the task's pending proposals, its approved ones and the
-status of its actions. The step reads them from the proposal and action tables, never from a
-summary, and caps each list at the newest 20. An action whose outcome is unknown reads as unknown,
-with the instruction not to report it as done and not to repeat it. The opening record has `kind`
-`rebuild`, and the web client marks it in the thread as a rebuilt session with its reason. A turn
-that resumes its session carries no opening. The SDK transcript is a cache, so a rebuild restores
-the conversation's recent context from the event log, and the new session need not match the old
-one.
+a `task-state` system message, which lists every proposal of the task with the answer it holds, and
+the status of every action. The step reads them from the proposal and action tables, never from a
+summary, and name an action by its tool, never by its ID. An action whose outcome is unknown reads
+as unknown, with the instruction not to report it as done and not to repeat it. So does an action
+that waits for an automatic retry after an ambiguous attempt. The opening record has `kind`
+`rebuild`, and the web client marks it in the thread as a rebuilt session, with its reason when it
+has one. A turn that resumes its session carries no opening. The SDK transcript is a cache, so a
+rebuild restores the conversation's recent context from the event log, and the new session need not
+match the old one.
 
 ## Inbox records as messages
 
