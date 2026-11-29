@@ -4,8 +4,9 @@ Contents: [Journey](#journey), [End state](#end-state).
 
 The places page at `/places` lists the entries of the places directory, with the level of each, who
 added it and when a call last used it. The user adds an entry, raises its level and removes it. A
-raise to Act, an unblock and a key that covers subdomains take a passkey, which a journey cannot
-give, so this journey stays within the levels that take none.
+raise to Act, lifting a blocked entry and a key that covers subdomains take a passkey, which a
+journey cannot give. This journey adds, raises and removes an entry only at Known and Read, which
+take none.
 
 Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
 for the commands `up` and `done`, and for the `data` field of each command's JSON output.

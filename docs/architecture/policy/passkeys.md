@@ -57,10 +57,10 @@ A passed assertion opens a window for the session that tapped, and the window cl
 `approvals.passkey_window_minutes` of the deployment config, 10 by default. The window opens once
 the transaction that verified the assertion commits, so a transaction that rolls back, such as an
 approval whose handler fails, leaves it shut. While it is open, every passkey check of that session
-passes with no assertion. A later tap restarts the window, and a check that the window covers leaves
-its close time alone. The window belongs to one session, so another session's check still asks. The
-API keeps each window in memory beside the challenges, with the ID of the passkey that tapped, so a
-restart closes every window.
+passes with no assertion, except the two that always ask, which the list below names. A later tap
+restarts the window, and a check that the window covers leaves its close time alone. The window
+belongs to one session, so another session's check still asks. The API keeps each window in memory
+beside the challenges, with the ID of the passkey that tapped, so a restart closes every window.
 
 - Signing the session out, or revoking it, closes its window.
 - A window covers a check only while the passkey that opened it is live. Revoking that passkey, from
@@ -93,9 +93,10 @@ order as below. A retry of a routine action takes none.
 The passkey step is step 5 of the [answer checks](approvals.md#the-answer), after the choice check
 and before the kind's handler, in the transaction that applies the answer. Every path that takes a
 passkey reaches `checkPasskey` in `modules/api/src/passkey/`: the answers, the retry of an unknown
-outcome, the registration options while a passkey is live, and the revoke. The answers reach it
-through the `checkPasskey` in `modules/proposals/src/answer/`, which passes a choice that takes no
-passkey untouched. The `checkPasskey` in `modules/api` refuses in this order:
+outcome, a change of the places page that takes the passkey, the registration options while a
+passkey is live, and the revoke. The answers reach it through the `checkPasskey` in
+`modules/proposals/src/answer/`, which passes a choice that takes no passkey untouched. The
+`checkPasskey` in `modules/api` refuses in this order:
 
 1. No passkey is live: `NO_PASSKEY`.
 2. The answer carries no assertion and no [window](#the-window) covers it: `PASSKEY_REQUIRED`. A
@@ -119,8 +120,9 @@ takes the passkey.
 
 `passkeys.challenge` takes the check it is for: an answer with its proposal ID, action hash, choice
 and, for Always allow, rule hash; an `unknown_outcome` check with an action ID and the choice
-`retry`; a `register` check; or a `revoke` check for one passkey. It refuses with `NO_PASSKEY` when
-no passkey is live. Otherwise it returns options with the RP ID of the live passkeys, an empty
+`retry`; a `place` check with the action (`add`, `change` or `remove`), its target and the level it
+sets; a `register` check; or a `revoke` check for one passkey. It refuses with `NO_PASSKEY` when no
+passkey is live. Otherwise it returns options with the RP ID of the live passkeys, an empty
 `allowCredentials`, `userVerification: 'required'` and a timeout.
 
 - A challenge is the SHA-256 of 32 random bytes, the session's identity ID and the canonical form of

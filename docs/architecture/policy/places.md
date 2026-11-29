@@ -106,8 +106,9 @@ key and IDs sit in the payload, where no key can erase them.
 - The directory holds at most one entry per key, checked inside the write transaction against the
   keys read back, and contact entries count.
 - Marking a destination as known, through `contacts.mark_known` or `nixie places mark-known`, adds
-  an entry at `known` for the destination's exact key, with the origin `added`. A destination that
-  an entry holds already, at any level, changes nothing and answers with that entry.
+  an entry at `known` for the destination's exact key, with the origin `you` for the command and
+  `proposal` for the tool. A destination that an entry holds already, at any level, changes nothing
+  and answers with that entry.
 - Each contact that an older release marked reads as an entry at `known`, with no new records. The
   projection folds the contact records, the entry's ID is the contact ID, and the key comes from
   `parsePlace`. A contact that is not an address, phone number or handle, or whose key another entry
@@ -161,10 +162,10 @@ who added it and when a call last used it, and adds, changes and removes entries
 own, at `self`, shows no controls. An Always allow rule that covers one host is no entry, so the
 page offers no conversion of it.
 
-- Raising an entry to `act`, lifting a `blocked` entry or removing it, and adding a key that covers
-  subdomains, take the passkey check or the browser's open
-  [passkey window](./passkeys.md#the-window). A one-off approval, a lower level and a block take
-  none.
+- Adding or raising an entry to `act`, lifting a `blocked` entry by a new level or by removing it,
+  and adding a key that covers subdomains take the passkey check or the browser's open
+  [passkey window](./passkeys.md#the-window). Removing an entry at any other level, a raise to
+  `read`, a lower level, a block and a rename take none.
 - The API refuses a change while the assistant acts in a browser or on the desktop, and for 10
   seconds after, so a page the assistant drives cannot change a place.
 - A lower level or a removal that leaves a destination higher through another entry is refused, as
