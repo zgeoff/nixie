@@ -7,7 +7,7 @@ import type { DataFile } from './data-files';
 // An empty or truncated file passes the integrity check as an empty database, and a server that
 // starts on an empty keys.db creates its table again, which loses the key of every restored record.
 const requiredTables: Readonly<Record<DataFile, readonly string[]>> = {
-  'nixie.db': ['schema_version', 'records'],
+  'nixie.db': ['schema_version', 'records', 'memory_versions', 'memory_item_keys'],
   'keys.db': ['record_keys'],
 };
 

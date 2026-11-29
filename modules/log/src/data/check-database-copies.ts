@@ -5,16 +5,18 @@ import type { KeyStoreTables, LogTables } from '../types';
 import type { DataStorage } from '../utils/data-storage';
 import type { DataFile } from './data-files';
 import { dataFiles } from './data-files';
+import { decryptMemorySample } from './decrypt-memory-sample';
 import { getDataFilePath } from './get-data-file-path';
 import { readIntegrityProblems } from './read-integrity-problems';
 import { readMissingTables } from './read-missing-tables';
+import { unwrapCopyKey } from './unwrap-copy-key';
 
 export interface DatabaseCopiesCheck {
   readonly storage: DataStorage;
   readonly directory: string;
   readonly deploymentKey: CryptoKey;
 
-  // how many records with sealed text the check decrypts
+  // how many records with sealed text, and how many memory versions, the check decrypts each
   readonly sampleSize: number;
 }
 
@@ -81,6 +83,32 @@ async function decryptSample(
   log: Kysely<unknown>,
   keys: Kysely<unknown>,
 ): Promise<DatabaseCopiesResult> {
+  const records = await decryptRecordSample(check, log, keys);
+  const memory = await decryptMemorySample(check, log, keys);
+
+  const problems = [...records.problems, ...memory.problems];
+
+  if (memory.sampled > 0 && memory.decrypted === 0 && memory.problems.length === 0) {
+    problems.push(
+      `none of the ${String(memory.sampled)} sampled memory versions has its key in the copy`,
+    );
+  }
+
+  return problems.length === 0
+    ? { status: 'passed', decrypted: records.decrypted + memory.decrypted }
+    : { status: 'failed', problems };
+}
+
+interface RecordSampleResult {
+  readonly decrypted: number;
+  readonly problems: readonly string[];
+}
+
+async function decryptRecordSample(
+  check: DatabaseCopiesCheck,
+  log: Kysely<unknown>,
+  keys: Kysely<unknown>,
+): Promise<RecordSampleResult> {
   const sealed = await log
     .$extendTables<LogTables>()
     .selectFrom('records')
@@ -128,7 +156,7 @@ async function decryptSample(
     problems.push(`none of the ${String(sealed.length)} sampled records has its key in the copy`);
   }
 
-  return problems.length === 0 ? { status: 'passed', decrypted } : { status: 'failed', problems };
+  return { decrypted, problems };
 }
 
 interface SealedRecord {
@@ -142,15 +170,7 @@ async function probeRecordDecrypts(
   record: SealedRecord,
 ): Promise<boolean> {
   try {
-    const key = await crypto.subtle.unwrapKey(
-      'raw',
-      record.wrapped,
-      deploymentKey,
-      'AES-KW',
-      { name: 'AES-GCM' },
-      false,
-      ['decrypt'],
-    );
+    const key = await unwrapCopyKey(deploymentKey, record.wrapped);
 
     await decodeErasable(key, keyID, record.sealed);
 

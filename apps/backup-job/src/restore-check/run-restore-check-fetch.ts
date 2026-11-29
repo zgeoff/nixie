@@ -1,6 +1,12 @@
 import { join } from 'node:path';
 import type { RestoreCheckOutcome } from '@heynixie/wire';
-import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire';
+import {
+  formatBackupFile,
+  parseBackupFile,
+  restoreCheckLayout,
+  restoreCheckOutcomeSchema,
+  restoreCheckRequestSchema,
+} from '@heynixie/wire';
 import type { FetchFiles } from '../fetch/run-backup-fetch';
 import { runBackupFetch } from '../fetch/run-backup-fetch';
 import type { JobFiles } from '../local-job-files';
@@ -14,17 +20,18 @@ export interface RestoreCheckFetchRequest {
   readonly now: () => number;
 }
 
-// null: nixie asked for no check, or the job answered the request already
+// null: nixie asked for no check, the job answered the request already, or nixie withdrew the
+// request while the job fetched
 export async function runRestoreCheckFetch(
   request: RestoreCheckFetchRequest,
 ): Promise<RestoreCheckOutcome | null> {
   const directory = join(request.stagingDir, restoreCheckLayout.directory);
   const copies = join(directory, restoreCheckLayout.copies);
 
-  const isRequested = await request.files.probeFile(join(directory, restoreCheckLayout.request));
-  const isAnswered = await request.files.probeFile(join(directory, restoreCheckLayout.outcome));
+  const requestedAt = await readRequestedAt(request.files, directory);
+  const answeredAt = await readAnsweredAt(request.files, directory);
 
-  if (!isRequested || isAnswered) {
+  if (requestedAt === null || answeredAt === requestedAt) {
     return null;
   }
 
@@ -39,14 +46,64 @@ export async function runRestoreCheckFetch(
     now: request.now,
   });
 
+  // nixie removes the folder of a request that went unanswered for a day, and the fetch above
+  // recreates it, so the job answers only a request that still stands
+  const stillRequestedAt = await readRequestedAt(request.files, directory);
+
+  if (stillRequestedAt !== requestedAt) {
+    await request.fetchFiles.removeDirectory(copies);
+
+    return null;
+  }
+
   const outcome: RestoreCheckOutcome =
     fetched.status === 'fetched'
-      ? { format: 1, writtenAt: request.now(), status: 'fetched', step: null }
-      : { format: 1, writtenAt: request.now(), status: 'failed', step: fetched.step };
+      ? { format: 1, requestedAt, writtenAt: request.now(), status: 'fetched', step: null }
+      : { format: 1, requestedAt, writtenAt: request.now(), status: 'failed', step: fetched.step };
 
   await writeOutcome(request.files, directory, outcome);
 
   return outcome;
+}
+
+// null: no request, or one that nixie removed while the job read it
+async function readRequestedAt(files: JobFiles, directory: string): Promise<number | null> {
+  const path = join(directory, restoreCheckLayout.request);
+
+  if (!(await files.probeFile(path))) {
+    return null;
+  }
+
+  try {
+    const text = await files.readText(path);
+
+    const parsed = parseBackupFile(text, restoreCheckRequestSchema);
+
+    return 'refused' in parsed ? null : parsed.value.requestedAt;
+  } catch (error) {
+    const isPresent = await files.probeFile(path);
+
+    if (isPresent) {
+      throw error;
+    }
+
+    return null;
+  }
+}
+
+// null: no outcome, or one that does not parse
+async function readAnsweredAt(files: JobFiles, directory: string): Promise<number | null> {
+  const path = join(directory, restoreCheckLayout.outcome);
+
+  if (!(await files.probeFile(path))) {
+    return null;
+  }
+
+  const text = await files.readText(path);
+
+  const parsed = parseBackupFile(text, restoreCheckOutcomeSchema);
+
+  return 'refused' in parsed ? null : parsed.value.requestedAt;
 }
 
 // The rename leaves nixie a whole outcome or none.

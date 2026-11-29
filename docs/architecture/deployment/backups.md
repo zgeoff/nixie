@@ -200,14 +200,17 @@ the [Compose guide](../../guides/compose.md) describes.
 
 ## The restore check
 
-nixie checks each month that a restore from the repositories works. The check never touches the live
-databases. The backup job fetches the newest backup into a scratch folder inside staging, and nixie
+nixie checks each month that a restore from the repositories works. The check never reads or
+restores into the live databases, and writes to them only the row that records its request and its
+result. The backup job fetches the newest backup into a scratch folder inside staging, and nixie
 opens the copies read-only. nixie does the opening because only nixie holds the deployment key that
 decrypts the sample.
 
 The 2 programs exchange 3 files in `restore-check/` in the staging folder. nixie writes
 `request.json`, the job writes `outcome.json` and the copies in `copies/`, and the wire library owns
-the formats. The check steps:
+the formats. The outcome names the `requestedAt` of the request it answers: the job answers a
+request only while it still stands, and nixie ignores an outcome that answers an earlier one. The
+check steps:
 
 1. A pass of nixie's schedule asks for a check once a set has published and the newest check is 30
    days old. After a failed check it asks again a day later. The pass writes `request.json` and a
@@ -220,7 +223,7 @@ the formats. The check steps:
    `backup.restore_check_fetched` or `backup.restore_check_fetch_failed`.
 3. nixie's next pass reads the outcome. For `fetched`, it opens both copies read-only, runs SQLite's
    integrity check on each, and confirms each holds its own tables. It then decrypts a random sample
-   of 20 log records that have sealed text, under the deployment key.
+   of 20 log records that have sealed text, and of 20 memory versions, under the deployment key.
 4. nixie records the result in the row: the state `passed` or `failed`, the finish time and, for a
    failure, the reason. It logs `backup.restore_check_passed`, or `backup.restore_check_failed` as a
    warning, and removes the `restore-check` folder.
@@ -228,8 +231,12 @@ the formats. The check steps:
 The check fails when a copy is missing, fails the integrity check or lacks a table, when a key in
 the copy does not unwrap or a ciphertext does not decrypt, and when no sampled record has its key in
 the copy. A record whose key is gone counts as forgotten, because a backup holds such records
-legitimately. The sample covers the erasable fields of log records. A memory version's text sits
-under its item's key, which the sample leaves out.
+legitimately. The sample covers the erasable fields of log records and the text of memory versions.
+A version whose key a purge removed counts as forgotten too.
+
+The pins in the reference Compose recipe name a release, and the check runs only once both the nixie
+and the backup image come from a release that holds it. The release notes of the first such release
+give the pins to move to, and CI checks the check against images built from the checkout.
 
 A request that the job leaves unanswered for a day records a failed check, so a stopped job shows up
 as a failure and a new request follows a day later. nixie sends no push notice on a failed check

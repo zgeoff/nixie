@@ -17,8 +17,8 @@ export type RestoreCheckReport =
   | { readonly state: 'failed'; readonly detail: string };
 
 // Asks the backup job for a fetch of the newest copies when a check is due, and checks the copies
-// once the job has put them in the staging folder. Nothing here opens the live databases: the check
-// opens the fetched copies read-only, and removes them once the result is recorded.
+// once the job has put them in the staging folder. The check opens only the fetched copies, read-only.
+// It writes to the live database only the rows that record each request and its result.
 export async function runRestoreCheck(
   context: BackupContext,
   options: RestoreCheckOptions,
@@ -47,7 +47,9 @@ export async function runRestoreCheck(
     .executeTakeFirst();
 
   const outcome: RestoreCheckOutcomeRead =
-    latest?.state === 'requested' ? await readOutcome(context, directory) : { status: 'none' };
+    latest?.state === 'requested'
+      ? await readOutcome(context, directory, latest.requested_at)
+      : { status: 'none' };
 
   const pick = pickRestoreCheckStep({
     latest:
@@ -105,9 +107,12 @@ export async function runRestoreCheck(
   return report;
 }
 
+// A read that fails, or an outcome that answers another request, never leaves the check pending: a
+// failed outcome records the failure and lets the pass remove the folder.
 async function readOutcome(
   context: BackupContext,
   directory: string,
+  requestedAt: number,
 ): Promise<RestoreCheckOutcomeRead> {
   const path = join(directory, restoreCheckLayout.outcome);
   const files = context.storage.files;
@@ -118,7 +123,11 @@ async function readOutcome(
     return { status: 'none' };
   }
 
-  const text = await files.readText(path);
+  const text = await readOutcomeText(context, path);
+
+  if (text === null) {
+    return { status: 'failed', step: 'outcome' };
+  }
 
   const parsed = parseBackupFile(text, restoreCheckOutcomeSchema);
 
@@ -126,9 +135,21 @@ async function readOutcome(
     return { status: 'failed', step: 'outcome' };
   }
 
+  if (parsed.value.requestedAt !== requestedAt) {
+    return { status: 'none' };
+  }
+
   return parsed.value.status === 'fetched'
     ? { status: 'fetched' }
     : { status: 'failed', step: parsed.value.step ?? 'unknown' };
+}
+
+async function readOutcomeText(context: BackupContext, path: string): Promise<string | null> {
+  try {
+    return await context.storage.files.readText(path);
+  } catch {
+    return null;
+  }
 }
 
 // How many records with sealed text each check decrypts.

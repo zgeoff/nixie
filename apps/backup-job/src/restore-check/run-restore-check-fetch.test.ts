@@ -82,6 +82,7 @@ test('it fetches the newest pair into the copies folder and writes a fetched out
 
   expect(outcome).toStrictEqual({
     format: 1,
+    requestedAt: 1_798_761_600_000,
     writtenAt: 1_798_761_660_000,
     status: 'fetched',
     step: null,
@@ -91,7 +92,13 @@ test('it fetches the newest pair into the copies folder and writes a fetched out
   expect(keys).toStrictEqual(new Uint8Array([0x00, 0xff, 2]));
 
   expect(parseBackupFile(text, restoreCheckOutcomeSchema)).toStrictEqual({
-    value: { format: 1, writtenAt: 1_798_761_660_000, status: 'fetched', step: null },
+    value: {
+      format: 1,
+      requestedAt: 1_798_761_600_000,
+      writtenAt: 1_798_761_660_000,
+      status: 'fetched',
+      step: null,
+    },
   });
 });
 
@@ -104,6 +111,7 @@ test('it writes a failed outcome that names the step when the repositories hold 
 
   expect(outcome).toStrictEqual({
     format: 1,
+    requestedAt: 1_798_761_600_000,
     writtenAt: 1_798_761_660_000,
     status: 'failed',
     step: 'pick',
@@ -147,4 +155,44 @@ test('it answers a request once', async () => {
   const second = await runRestoreCheckFetch(ctx.request);
 
   expect(second).toBeNull();
+});
+
+test('it answers again a request that follows an answered one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  await runRestoreCheckFetch(ctx.request);
+
+  await writeFile(
+    join(ctx.checkDir, restoreCheckLayout.request),
+    formatBackupFile({ format: 1, requestedAt: 1_798_761_700_000 }),
+  );
+
+  const second = await runRestoreCheckFetch(ctx.request);
+
+  expect(second?.requestedAt).toBe(1_798_761_700_000);
+});
+
+test('it writes no outcome and leaves no copies when nixie removes the request during the fetch', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  const fetchFiles = {
+    ...localFetchFiles,
+    createDirectory: async (path: string) => {
+      await localFetchFiles.createDirectory(path);
+
+      await rm(join(ctx.checkDir, restoreCheckLayout.request));
+    },
+  };
+
+  const outcome = await runRestoreCheckFetch({ ...ctx.request, fetchFiles });
+  const names = await readdir(ctx.checkDir);
+
+  expect(outcome).toBeNull();
+  expect(names).toStrictEqual([]);
 });

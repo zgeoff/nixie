@@ -3,6 +3,9 @@ import { z } from 'zod';
 export const restoreCheckOutcomeSchema = z
   .strictObject({
     format: z.literal(1),
+
+    // the `requestedAt` of the request that this outcome answers
+    requestedAt: z.int().nonnegative(),
     writtenAt: z.int().nonnegative(),
     status: z.enum(['fetched', 'failed']),
 

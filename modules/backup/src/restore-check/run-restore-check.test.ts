@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { localDataStorage, writeDataBackup, writeRecords } from '@heynixie/log';
 import { startTestLog } from '@heynixie/log/test-utils';
@@ -26,6 +26,8 @@ async function setupTest() {
       })),
     );
 
+  const requestedAtMs = log.clock.now();
+
   // what the backup job leaves in the folder once it has fetched the newest pair
   const answerWithCopies = async () => {
     await writeDataBackup({
@@ -37,7 +39,13 @@ async function setupTest() {
 
     await writeFile(
       join(checkDir, 'outcome.json'),
-      formatBackupFile({ format: 1, writtenAt: log.clock.now(), status: 'fetched', step: null }),
+      formatBackupFile({
+        format: 1,
+        requestedAt: requestedAtMs,
+        writtenAt: log.clock.now(),
+        status: 'fetched',
+        step: null,
+      }),
     );
   };
 
@@ -52,6 +60,7 @@ async function setupTest() {
     context,
     options,
     checkDir,
+    requestedAtMs,
     writeTexts,
     answerWithCopies,
     readChecks,
@@ -160,7 +169,13 @@ test('it records a failed check when the job could not fetch the copies', async 
 
   await writeFile(
     join(ctx.checkDir, 'outcome.json'),
-    formatBackupFile({ format: 1, writtenAt: ctx.clock.now(), status: 'failed', step: 'list' }),
+    formatBackupFile({
+      format: 1,
+      requestedAt: ctx.requestedAtMs,
+      writtenAt: ctx.clock.now(),
+      status: 'failed',
+      step: 'list',
+    }),
   );
 
   const report = await ctx.run();
@@ -193,14 +208,17 @@ test('it asks again 30 days after a passed check', async () => {
   const ctx = await setupTest();
 
   await ctx.publishSet();
+  await ctx.writeTexts(['first']);
   await ctx.run();
   await ctx.answerWithCopies();
-  await ctx.run();
+
+  const first = await ctx.run();
 
   ctx.clock.advance(2_592_000_000);
 
   const report = await ctx.run();
 
+  expect(first).toStrictEqual({ state: 'passed', decrypted: 1 });
   expect(report).toStrictEqual({ state: 'requested' });
 });
 
@@ -213,4 +231,50 @@ test('it removes a leftover folder that no request row owns', async () => {
   await ctx.run();
 
   expect(existsSync(ctx.checkDir)).toBeFalse();
+});
+
+test('it records a failed check and removes the folder when the outcome cannot be read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.publishSet();
+  await ctx.run();
+
+  // a file nobody may read makes the read fail with a real error
+  await writeFile(join(ctx.checkDir, 'outcome.json'), '{}');
+  await chmod(join(ctx.checkDir, 'outcome.json'), 0);
+
+  const report = await ctx.run();
+  const checks = await ctx.readChecks();
+
+  expect(report).toStrictEqual({
+    state: 'failed',
+    detail: 'the backup job could not fetch the newest copies, at step outcome',
+  });
+
+  expect(existsSync(ctx.checkDir)).toBeFalse();
+  expect(checks).toMatchObject([{ state: 'failed' }]);
+});
+
+test('it ignores an outcome that answers an earlier request', async () => {
+  const ctx = await setupTest();
+
+  await ctx.publishSet();
+  await ctx.run();
+
+  await writeFile(
+    join(ctx.checkDir, 'outcome.json'),
+    formatBackupFile({
+      format: 1,
+      requestedAt: ctx.requestedAtMs - 1,
+      writtenAt: ctx.clock.now(),
+      status: 'fetched',
+      step: null,
+    }),
+  );
+
+  const report = await ctx.run();
+  const checks = await ctx.readChecks();
+
+  expect(report).toBeNull();
+  expect(checks).toMatchObject([{ state: 'requested' }]);
 });
