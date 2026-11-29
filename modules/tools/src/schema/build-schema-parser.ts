@@ -15,7 +15,12 @@ export function buildSchemaParser(schema: JsonSchema): (value: unknown) => Schem
 
   return (value) => {
     compiler.ajv ??= buildAjv();
-    parser.validate ??= compiler.ajv.compile(schema);
+
+    if (parser.validate === null) {
+      acceptUnknownFormats(compiler.ajv, schema);
+
+      parser.validate = compiler.ajv.compile(schema);
+    }
 
     return parser.validate(value)
       ? { isValid: true }
@@ -69,6 +74,47 @@ function buildAjv(): Ajv2020 {
   addFormats(ajv);
 
   return ajv;
+}
+
+// An MCP server can declare a format Ajv does not know, such as `starts_with`. Ajv ignores it but
+// logs a plain-text warning that the doctor counts as an error, so register the name as one that
+// accepts every string, which is the same result, and keep each other Ajv warning.
+const dataKeywords: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'examples']);
+
+const schemaMapKeywords: ReadonlySet<string> = new Set([
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'patternProperties',
+  'properties',
+]);
+
+function acceptUnknownFormats(ajv: Ajv2020, node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      acceptUnknownFormats(ajv, item);
+    }
+
+    return;
+  }
+
+  if (typeof node !== 'object' || node === null) {
+    return;
+  }
+
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(node);
+
+  for (const [key, child] of entries) {
+    if (key === 'format' && typeof child === 'string' && !(child in ajv.formats)) {
+      ajv.addFormat(child, true);
+    } else if (schemaMapKeywords.has(key) && typeof child === 'object' && child !== null) {
+      for (const schema of Object.values(child)) {
+        acceptUnknownFormats(ajv, schema);
+      }
+    } else if (!dataKeywords.has(key)) {
+      acceptUnknownFormats(ajv, child);
+    }
+  }
 }
 
 // A path can hold a key that the call sent, so a name that the schema declares and an array index
