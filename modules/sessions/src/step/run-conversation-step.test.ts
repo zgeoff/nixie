@@ -11,6 +11,7 @@ import {
 import type { Harness } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
+import { actionProposedCodec } from '@heynixie/policy';
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { startTestSpend } from '@heynixie/spend/test-utils';
@@ -60,7 +61,7 @@ interface RunnerExtra {
 }
 
 async function setupTest() {
-  const tasks = await startTestTasks();
+  const tasks = await startTestTasks({ withProposals: true });
 
   const sandboxes = buildStubSandboxes();
 
@@ -1259,6 +1260,58 @@ test('it voids the replies of a session the guest lost, and keeps the replies of
   expect(
     voids.map((record) => [record.payload['replySequence'], record.payload['reason']]),
   ).toStrictEqual([[stale.sequence, 'turn_dropped']]);
+});
+
+test('it carries the state of the task’s pending proposal in the first turn of a session it rebuilt', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  ctx.sandboxes.setGuestScript((turn, guest) =>
+    turn.resume === null
+      ? buildStubTurnScript(() => ({
+          boundary: {
+            harness: 'agent-sdk',
+            sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+            messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+          },
+          reply: 'Fresh answer.',
+        }))(turn, guest)
+      : [{ type: 'failed', reason: 'session_missing', detail: 'No conversation found' }],
+  );
+
+  await ctx.sendMessage(runner, 'Hi.');
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: actionProposedCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: actionProposedCodec.encode({
+        proposalID: crypto.randomUUID(),
+        shortID: 'k7f2',
+        callSequence: 1,
+        tool: 'mail.send',
+        effects: ['send'],
+        actionHash: 'sha256:send-1',
+        cause: 'no_rule',
+        taskID: 'conversation',
+      }),
+    },
+  ]);
+
+  await ctx.sendMessage(runner, 'Hi again.');
+
+  const [first, rebuilt] = ctx.sandboxes.turns.map((turn) => turn.input.at(0)?.text ?? '');
+  const last = ctx.sandboxes.turns.at(-1)?.input.at(0)?.text ?? '';
+
+  expect([
+    first?.includes('type="task-state"'),
+    rebuilt?.includes('type="task-state"'),
+    last.includes('- proposal k7f2 (action): still waiting for the owner’s answer'),
+  ]).toStrictEqual([false, false, true]);
 });
 
 test('it voids a reply that no step commit kept before it takes the task, and voids none a commit kept', async () => {

@@ -81,3 +81,5 @@ export { probeInStepActionPending, runInStepActions } from './action/run-in-step
 export { actionsRecordTopics } from './action/actions-record-topics';
 export { buildAttemptKey } from './action/build-attempt-key';
 export { buildRunnerActionHash, makeQueueRunnerActions } from './action/make-queue-runner-actions';
+export type { TaskActionState, TaskActionStateQuery } from './action/read-task-action-states';
+export { readTaskActionStates } from './action/read-task-action-states';

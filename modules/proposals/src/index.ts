@@ -99,3 +99,5 @@ export type { ProposeDepsBase } from './propose/build-propose-deps';
 export { buildProposeDeps, defaultProposalConfig } from './propose/build-propose-deps';
 export { buildDiscardedOutcome } from './propose/build-discarded-outcome';
 export { readProposalStates } from './rows/read-proposal-states';
+export type { TaskProposalQuery } from './rows/read-task-proposals';
+export { readTaskProposals } from './rows/read-task-proposals';
