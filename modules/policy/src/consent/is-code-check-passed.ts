@@ -16,10 +16,7 @@ export function isCodeCheckPassed(
 
   return destinations.every(
     (destination) =>
-      isTyped(destination) ||
-      named.some((place) =>
-        isPlaceCovered(place.key, { parsed: parsePlace(destination), raw: destination }),
-      ),
+      isTyped(destination) || named.some((place) => isNamedPlaceCovering(place, destination)),
   );
 }
 
@@ -35,4 +32,28 @@ function collectTypedNames(
   return [...byName.entries()].flatMap(([name, held]) =>
     name !== null && held.length === 1 && isTyped(name) ? held : [],
   );
+}
+
+// A migrated contact holds its destination as a raw key, so a typed name also reaches the place that
+// the raw text names: a site without its port, any leading www, or a subdomain.
+function isNamedPlaceCovering(place: PolicyPlace, destination: string): boolean {
+  const text = { parsed: parsePlace(destination), raw: destination };
+
+  if (isPlaceCovered(place.key, text)) {
+    return true;
+  }
+
+  if (place.key.kind !== 'raw') {
+    return false;
+  }
+
+  const held = parsePlace(place.key.value);
+
+  if (held === null) {
+    return false;
+  }
+
+  const heldKey = held.kind === 'site' ? { ...held, subdomains: false } : held;
+
+  return isPlaceCovered(heldKey, text);
 }

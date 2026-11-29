@@ -213,4 +213,7 @@ the page's hostname.
 | `passkey.used`        | `passkeyID`, `binding`                             | a check passes, in the answer's transaction |
 | `passkey_code.issued` | `expiresAt`                                        | `nixie passkey-code` issues a code          |
 
+The `binding` of a `passkey.used` record for adding a place leaves out the submitted text, because
+the record is permanent and a forget of the place has to leave no copy of it.
+
 These records belong to no conversation or task thread, so no client view shows them.

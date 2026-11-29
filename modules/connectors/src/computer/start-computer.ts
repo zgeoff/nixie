@@ -101,7 +101,7 @@ export interface Computer {
   // true while a watch is open
   readonly isWatched: () => boolean;
 
-  // true while a browser or screen act runs, and for `actSettleMs` after the last one ends, because
+  // true while a browser or screen act or a download click runs, and for `actSettleMs` after the last one ends, because
   // a page sends the request that a click started a moment after the click returns
   readonly isActing: () => boolean;
 
@@ -522,7 +522,7 @@ function runCall(context: ComputerContext, call: ComputerCall): Promise<CallResu
 }
 
 function isActRequest(request: ComputerCall['request']): boolean {
-  return request.op === 'act' || request.op === 'screenAct';
+  return request.op === 'act' || request.op === 'screenAct' || request.op === 'download';
 }
 
 async function trackAct<Result>(

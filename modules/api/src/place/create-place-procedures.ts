@@ -6,6 +6,7 @@ import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { toPlaceEntry } from '../utils/to-place-entry';
+import { readOwnPlaceEntries } from './read-own-place-entries';
 import type { PlaceChange, PlaceChangeRun } from './run-place-change';
 import { runPlaceChange } from './run-place-change';
 
@@ -46,8 +47,9 @@ export function createPlaceProcedures(
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const stored = await readPlaces(context.log);
+      const own = await readOwnPlaceEntries(context.log, stored);
 
-      return { places: stored.map((place) => toPlaceEntry(place)) };
+      return { places: [...stored.map((place) => toPlaceEntry(place)), ...own] };
     }),
 
     add: places.add.handler(async (options) => {

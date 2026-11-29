@@ -12,7 +12,7 @@ import { parseClientData } from './parse-client-data';
 import type { PendingChallenge } from './passkey-state';
 import { challengeLifetimeMs } from './passkey-state';
 import { toAuthenticationResponse } from './to-authentication-response';
-import { toBindingPayload } from './to-binding-payload';
+import { toAuditBindingPayload } from './to-binding-payload';
 
 export type PasskeyVerdict =
   | { readonly passkeyID: string }
@@ -82,7 +82,7 @@ export function createPasskeyCheck(context: APIContext): PasskeyCheck {
         {
           kind: 'passkey.used',
           definitions: context.definitions(),
-          payload: { passkeyID: row.passkey_id, binding: toBindingPayload(binding) },
+          payload: { passkeyID: row.passkey_id, binding: toAuditBindingPayload(binding) },
         },
       ]);
 

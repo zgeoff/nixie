@@ -98,6 +98,11 @@ function setupTest() {
           submit: false,
         },
       }),
+    runDownload: () =>
+      computer.call({
+        ...openCall,
+        request: { op: 'download' as const, tab: 'g1', element: 'E1' },
+      }),
     waitForStartedWrite: () => startedWriteEntered.promise,
     finishStartedWrite: () => {
       startedWrite.resolve();
@@ -141,6 +146,18 @@ test('it reports an act from a click until the settle time has passed', async ()
   const ctx = setupTest();
 
   await ctx.runClick();
+
+  const during = ctx.computer.isActing();
+
+  ctx.clock.advance(actSettleMs + 1);
+
+  expect([during, ctx.computer.isActing()]).toStrictEqual([true, false]);
+});
+
+test('it reports an act from a download click until the settle time has passed', async () => {
+  const ctx = setupTest();
+
+  await ctx.runDownload();
 
   const during = ctx.computer.isActing();
 

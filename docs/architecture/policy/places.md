@@ -172,7 +172,7 @@ page offers no conversion of it.
 
 The `nixie places` commands run over the same directory: `list` prints every entry,
 `mark-known <destination> [--name <name>]` marks one as known, and `unmark <place ID>` removes an
-entry at `known`.
+entry at `known`, unless another entry then gives its destination a higher level.
 
 ## The tools
 

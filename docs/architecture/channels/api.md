@@ -541,7 +541,7 @@ The `places` calls serve the [directory of places](../policy/places.md#the-place
 session. A read-only token reaches none of them and gets a 403.
 
 - `places.list` returns every entry with its short ID, kind, key, level, name, who added it and when
-  a call last used it.
+  a call last used it, then the address of each live Google connection at `self`.
 - `places.add`, `places.change` and `places.remove` each take a `clientActionID`, as
   [checked actions](#checked-actions) describe. A change that needs the passkey check answers
   `PASSKEY_REQUIRED` until the call carries a `passkey` assertion of the challenge of kind `place`,

@@ -35,7 +35,7 @@ Before you start:
    bun verify browser type --role textbox --name Place --value library.example.org
    bun verify browser type --role textbox --name Name --value Library
    bun verify browser check --role radio --name 'Add at Known'
-   bun verify browser click --role button --name Add
+   bun verify browser click --role button --name 'Add place'
    bun verify browser snapshot --until-text 'Level of library.example.org'
    bun verify db query "select trust, name from places where domain = 'library.example.org' and removed_sequence is null"
    ```

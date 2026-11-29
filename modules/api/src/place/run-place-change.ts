@@ -1,6 +1,12 @@
 import { withWriteTransaction } from '@heynixie/log';
 import type { Log } from '@heynixie/log';
-import type { PlaceContext, PlaceKeyFault, PlaceWrite, StoredPlace } from '@heynixie/policy';
+import type {
+  PlaceContext,
+  PlaceKey,
+  PlaceKeyFault,
+  PlaceWrite,
+  StoredPlace,
+} from '@heynixie/policy';
 import {
   parsePlacePattern,
   pickPlaceGate,
@@ -78,11 +84,20 @@ export function runPlaceChange(
     const earlier = await readClientAction(tx, change.clientActionID);
 
     if (earlier !== null) {
-      return earlier.procedure === change.procedure &&
+      const placeID = String(earlier.result['placeID']);
+
+      const isSameAction =
+        earlier.procedure === change.procedure &&
         earlier.identityID === caller.identityID &&
-        earlier.inputHash === inputHash
-        ? { status: 'done', placeID: String(earlier.result['placeID']) }
-        : { status: 'reused' };
+        earlier.inputHash === inputHash;
+
+      if (!isSameAction) {
+        return { status: 'reused' };
+      }
+
+      const isReplay = await probeReplayMatches(tx, places, change.request, placeID);
+
+      return isReplay ? { status: 'done', placeID } : { status: 'reused' };
     }
 
     const refusal = await checkChange({ context, places, tx, caller, change });
@@ -111,6 +126,7 @@ export function runPlaceChange(
 }
 
 // The text of an add and a name never join the hash, because a hash of free text confirms a guess.
+// A replay checks them against the place the first request wrote.
 function toHashedInput(request: PlaceRequest) {
   if (request.action === 'add') {
     return { action: request.action, trust: request.trust };
@@ -126,6 +142,44 @@ function toHashedInput(request: PlaceRequest) {
     trust: request.trust ?? null,
     isRenamed: request.name !== undefined,
   };
+}
+
+// Whether the place that the first request wrote still holds the destination and the name that this
+// request sends. A place whose key a forget removed matches nothing.
+async function probeReplayMatches(
+  tx: Transaction<unknown>,
+  places: PlaceContext,
+  request: PlaceRequest,
+  placeID: string,
+): Promise<boolean> {
+  if (request.action === 'remove' || (request.action === 'change' && request.name === undefined)) {
+    return true;
+  }
+
+  const [held] = await readPlaces(toTransactionLog(places, tx), {
+    placeIDs: [placeID],
+    isRemovedIncluded: true,
+  });
+
+  if (held === undefined) {
+    return false;
+  }
+
+  if (request.action === 'change') {
+    return held.name === request.name;
+  }
+
+  const key = parsePlacePattern(request.place);
+
+  return key !== null && isSameKey(held.key, key) && held.name === (request.name ?? null);
+}
+
+function toTransactionLog(places: PlaceContext, tx: Transaction<unknown>): Log {
+  return { ...places.log, writer: { ...places.log.writer, db: tx } };
+}
+
+function isSameKey(left: PlaceKey, right: PlaceKey): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 type Refusal = Exclude<PlaceChangeRun, { readonly status: 'done' }>;
@@ -146,12 +200,7 @@ async function checkChange(check: PlaceCheck): Promise<Refusal | null> {
     return { status: 'invalid_place' };
   }
 
-  const inTransaction: Log = {
-    ...check.places.log,
-    writer: { ...check.places.log.writer, db: check.tx },
-  };
-
-  const stored = await readPlaces(inTransaction);
+  const stored = await readPlaces(toTransactionLog(check.places, check.tx));
 
   const live = stored.filter((place: StoredPlace) => !place.isRemoved);
   const gate = pickPlaceGate(live, write);

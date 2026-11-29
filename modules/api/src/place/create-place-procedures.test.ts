@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { startGoogleConnections } from '@heynixie/connections/test-utils';
+import { readRecords } from '@heynixie/log';
 import { readPlaces } from '@heynixie/policy';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -27,6 +29,7 @@ async function setupTest() {
       return passkey.authenticator.assert(issued.options, { origin });
     },
     readPlaces: () => readPlaces(api.context.log),
+    readUsed: () => readRecords(api.context.log, { afterSequence: 0, kinds: ['passkey.used'] }),
     readTrusts: async () => {
       const stored = await readPlaces(api.context.log);
 
@@ -516,5 +519,89 @@ test('#places.change lets one tap cover a second check of the same session', asy
   expect({ first: first.placeID.length > 0, second: second.placeID.length > 0 }).toStrictEqual({
     first: true,
     second: true,
+  });
+});
+
+test('#places.add refuses a client action ID that another add used for another destination at the same level', async () => {
+  const ctx = await setupTest();
+
+  const clientActionID = crypto.randomUUID();
+
+  await ctx.client.places.add({ clientActionID, place: 'example.org', trust: 'known' });
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.places.add({ clientActionID, place: 'example.net', trust: 'known' }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+});
+
+test('#places.add refuses a client action ID that another add used for the same destination under another name', async () => {
+  const ctx = await setupTest();
+
+  const clientActionID = crypto.randomUUID();
+
+  await ctx.client.places.add({
+    clientActionID,
+    place: 'example.org',
+    trust: 'known',
+    name: 'Ann',
+  });
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.places.add({ clientActionID, place: 'example.org', trust: 'known', name: 'Bea' }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'CLIENT_ACTION_ID_REUSED' });
+});
+
+test('#places.add keeps the submitted text out of the record that a passkey use leaves', async () => {
+  const ctx = await setupTest();
+  const passkey = await ctx.registerPasskey();
+
+  await ctx.client.places.add({
+    clientActionID: crypto.randomUUID(),
+    place: '*.example.org',
+    trust: 'act',
+    passkey: await ctx.sign(passkey, {
+      kind: 'place',
+      action: 'add',
+      target: '*.example.org',
+      trust: 'act',
+    }),
+  });
+
+  const used = await ctx.readUsed();
+
+  expect(used.map((read) => read.record.payload)).toStrictEqual([
+    { passkeyID: passkey.passkeyID, binding: { kind: 'place', action: 'add', trust: 'act' } },
+  ]);
+});
+
+test('#places.list lists the address of a connected Google account at self', async () => {
+  const ctx = await setupTest();
+
+  const google = await startGoogleConnections({
+    sharedLog: { log: ctx.api.context.log, dataDir: ctx.api.dataDir },
+  });
+
+  await google.connect('code-work');
+
+  const listed = await ctx.client.places.list();
+
+  expect(listed).toStrictEqual({
+    places: [
+      {
+        placeID: expect.toBeString(),
+        shortID: 'self',
+        kind: 'address',
+        key: 'work@example.test',
+        subdomains: false,
+        trust: 'self',
+        name: null,
+        addedBy: 'nixie_own',
+        lastUsedAt: null,
+      },
+    ],
   });
 });

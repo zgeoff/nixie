@@ -1,6 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import type { PlaceContext } from '@heynixie/policy';
-import { readPlaces, writePlaceMarked, writePlaceRemoved } from '@heynixie/policy';
+import { pickPlaceGate, readPlaces, writePlaceMarked, writePlaceRemoved } from '@heynixie/policy';
 import invariant from 'tiny-invariant';
 import { toPlaceEntry } from '../utils/to-place-entry';
 import { hostImplementer } from './host-implementer';
@@ -58,10 +58,17 @@ export function createHostPlaceProcedures(readContext: () => PlaceContext | null
 
       const placeID = options.input.placeID;
 
-      const [place] = await readPlaces(context.log, { placeIDs: [placeID] });
+      const stored = await readPlaces(context.log);
 
-      if (place === undefined || place.isRemoved || place.trust !== 'known') {
+      const live = stored.filter((entry) => !entry.isRemoved);
+      const place = live.find((entry) => entry.placeID === placeID);
+
+      if (place === undefined || place.trust !== 'known') {
         throw options.errors.NOT_FOUND({ message: 'no place at known has that ID' });
+      }
+
+      if (pickPlaceGate(live, { kind: 'remove', placeID }).status === 'refused') {
+        throw options.errors.RAISES_DESTINATION();
       }
 
       const isRemoved = await writePlaceRemoved(context, placeID);
