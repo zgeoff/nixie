@@ -1,4 +1,4 @@
-import { featureFiles } from './feature-files';
+import { buildFeatureFiles } from './build-feature-files';
 
 // The features that run a call on the fake speech layer, which the registry lists after the coding
 // session.
@@ -6,17 +6,17 @@ export const callFeatures = [
   {
     name: 'call-hand-off',
     summary: 'Hand a question off in a call',
-    ...featureFiles['call-hand-off'],
+    ...buildFeatureFiles('call-hand-off'),
   },
   {
     name: 'call-screen',
     summary: 'Start a call, see its proposal card, and hang up',
-    ...featureFiles['call-screen'],
+    ...buildFeatureFiles('call-screen'),
   },
   {
     name: 'call-device-show',
     summary: "Show an answer on the call's device",
-    ...featureFiles['call-device-show'],
+    ...buildFeatureFiles('call-device-show'),
   },
 ];
 
