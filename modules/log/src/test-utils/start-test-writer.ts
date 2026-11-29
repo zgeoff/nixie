@@ -3,7 +3,11 @@ import { readTestTemplate } from '@heynixie/testing';
 import type { Writer } from '../types';
 import type { StartWriterOptions } from '../writer/start-writer';
 import { startWriter } from '../writer/start-writer';
-import { writeMigratedData } from './write-migrated-data';
+import { createMigratedTemplate } from './write-migrated-data';
+
+// The template's key hashes every input file, about 50 ms a lookup, and no input changes during a
+// run, so each worker looks the template up once.
+let template: Promise<string> | undefined;
 
 // Migrating an empty data directory costs each start about 250 ms, so a start on a missing or empty
 // folder copies the migrated template first. A folder that holds any file, or a start with a schema
@@ -12,11 +16,11 @@ export async function startTestWriter(options: StartWriterOptions): Promise<Writ
   const isEmpty = await probeEmptyFolder(options.dataDir);
 
   if (isEmpty && options.schema === undefined) {
-    await writeMigratedData(options.dataDir, {
-      createTemplate: readTestTemplate,
-      startWriter,
-      copyDirectory: (from, to) => cp(from, to, { recursive: true }),
-    });
+    template ??= createMigratedTemplate({ createTemplate: readTestTemplate, startWriter });
+
+    const templateDir = await template;
+
+    await cp(templateDir, options.dataDir, { recursive: true });
   }
 
   return startWriter(options);
