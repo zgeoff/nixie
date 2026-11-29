@@ -33,6 +33,7 @@ import { resetLease } from '../utils/reset-lease';
 import { taskStepCommittedCodec } from '../utils/task-step-committed-codec';
 import { readStepCursor } from './read-step-cursor';
 import { readStepMessaging } from './read-step-messaging';
+import { readWaitProposalIDs } from './read-wait-proposal-ids';
 import { StepAlreadyCommittedError } from './step-already-committed-error';
 
 // A commit that ends the task run waits for the gateway's answer to the end read of each of its
@@ -87,11 +88,12 @@ async function commitStep(
       hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;
 
     const isDefinitionTask = await probeDefinitionTask(tx, taskID);
+    const waitProposalIDs = await readWaitProposalIDs(tx, taskID, result);
 
     const nextState = pickNextState(reportedNext, {
       hasUnread: cursor.hasUnread,
       isDefinitionTask,
-      isWaitMoot: await probeWaitsMoot(tx, taskID, result),
+      isWaitMoot: await probeWaitsMoot(tx, taskID, waitProposalIDs),
     });
 
     const isPauseRequested = await probePauseRequested(tx, taskID);
@@ -103,7 +105,7 @@ async function commitStep(
     await writeRecordsInTransaction(tx, context.log, [
       ...result.records.map((record) => ({ ...record, thread: taskID })),
       ...buildReportRequest(context, claim, run, result),
-      ...buildStepWaits(context, taskID, result),
+      ...buildStepWaits(context, taskID, waitProposalIDs),
       {
         kind: 'task.step_committed',
         definitions: context.definitions(),
@@ -257,19 +259,13 @@ function pickNextState(next: StepResult['next'], facts: NextStateFacts): TaskSta
 async function probeWaitsMoot(
   tx: Transaction<unknown>,
   taskID: string,
-  result: StepResult,
+  proposalIDs: readonly string[],
 ): Promise<boolean> {
-  const proposalIDs = collectWaitProposalIDs(result);
-
   const states = await Promise.all(
     proposalIDs.map((proposalID) => readOpeningWaitState(tx, { taskID, proposalID })),
   );
 
   return states.length > 0 && states.every((state) => state !== 'open');
-}
-
-function collectWaitProposalIDs(result: StepResult): readonly string[] {
-  return [...new Set((result.waits ?? []).map((wait) => wait.proposalID))];
 }
 
 function pickPausedResume(nextState: TaskState, isPauseRequested: boolean): ResumeState | null {
@@ -338,9 +334,9 @@ function buildReportRequest(
 function buildStepWaits(
   context: TasksContext,
   taskID: string,
-  result: StepResult,
+  proposalIDs: readonly string[],
 ): readonly RecordInput[] {
-  return collectWaitProposalIDs(result).map((proposalID) => ({
+  return proposalIDs.map((proposalID) => ({
     kind: taskWaitOpenedCodec.kind,
     definitions: context.definitions(),
     thread: taskID,

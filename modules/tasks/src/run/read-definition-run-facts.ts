@@ -1,3 +1,4 @@
+import type { JSONValue } from '@heynixie/log';
 import { parseJSONObject } from '@heynixie/log';
 import type { Kysely } from 'kysely';
 import { readLimitRecords } from '../limit/read-limit-records';
@@ -6,6 +7,7 @@ import { parseTriggerFired } from '../task/codec/parse-trigger-fired';
 import { probeOpenWait } from '../task/wait/probe-open-wait';
 import type { TaskState, TasksTables } from '../types';
 import { isWakingRecord } from '../utils/is-waking-record';
+import { taskMessageCodec } from '../utils/task-message-codec';
 import type { RunDefinitionFacts, UnreadFire } from './pick-run-definition';
 import { pickRunOrigin } from './pick-run-origin';
 import { readCarryingControl } from './read-carrying-control';
@@ -80,9 +82,12 @@ export async function readDefinitionRunFacts(
     }
   }
 
-  const waking = pickWakeSource(
-    unread.filter((record) => record.kind !== 'trigger.fired' && isWakingRecord(record)),
+  const wakingRecords = unread.filter(
+    (record) => record.kind !== 'trigger.fired' && isWakingRecord(record),
   );
+
+  const waking = pickWakeSource(wakingRecords);
+  const isAnswered = wakingRecords.some((record) => isWaitAnswer(record));
 
   return {
     definitionID: task.definition_id,
@@ -90,7 +95,10 @@ export async function readDefinitionRunFacts(
     unknownFires,
     runs,
     facts: {
-      open: open === null ? null : { phase: await readPhase(db, taskID, open, task.state) },
+      open:
+        open === null
+          ? null
+          : { phase: await readPhase(db, taskID, open, { state: task.state, isAnswered }) },
       isLimitHeld: limitRecords.heldAt !== null,
       control: await readCarryingControl(db, taskID, newest),
       newest,
@@ -102,13 +110,35 @@ export async function readDefinitionRunFacts(
   };
 }
 
+// A reply or a settlement is the answer that a waiting task run reads, so it stays that run's.
+interface WakingRecord {
+  readonly kind: string;
+  readonly payload: Readonly<Record<string, JSONValue>>;
+}
+
+function isWaitAnswer(record: WakingRecord): boolean {
+  if (record.kind === 'task_message') {
+    return taskMessageCodec.decode(record.payload).replyTo !== null;
+  }
+
+  return record.kind === 'proposals.settled';
+}
+
+interface PhaseFacts {
+  readonly state: TaskState;
+
+  // true when an unread waking record answers a wait of the task
+  readonly isAnswered: boolean;
+}
+
 // A task run that waits for a reply is waiting_reply, and one whose last step left the task waiting
-// is idle, even when an unread fire has since moved the task to ready.
+// is idle, even when an unread fire has since moved the task to ready. An answer that readied the
+// task keeps the run active, so the run that waited reads the answer and no fire replaces it.
 async function readPhase(
   db: Kysely<unknown>,
   taskID: string,
   open: TaskRun,
-  state: TaskState,
+  facts: PhaseFacts,
 ): Promise<RunPhase> {
   const hasWait = await probeOpenWait(db, taskID);
 
@@ -118,11 +148,11 @@ async function readPhase(
 
   const tasks = db.$extendTables<TasksTables>();
 
-  if (state === 'waiting') {
+  if (facts.state === 'waiting') {
     return 'idle';
   }
 
-  if (state !== 'ready') {
+  if (facts.state !== 'ready') {
     return 'active';
   }
 
@@ -138,5 +168,5 @@ async function readPhase(
 
   const next = commit === undefined ? null : parseJSONObject(commit.payload)['nextState'];
 
-  return next === 'waiting' ? 'idle' : 'active';
+  return next === 'waiting' && !facts.isAnswered ? 'idle' : 'active';
 }
