@@ -31,6 +31,7 @@ export const leakExceptions: LeakExceptions = {
       'libs/contract/src/contract/live-topic-schema.ts',
       'modules/api/src/computer',
       'modules/api/src/index.ts',
+      'modules/api/src/place/create-place-procedures.ts',
       'modules/api/src/types.ts',
       'modules/sandbox/src/sandbox/sandbox-image-keys.ts',
       'modules/sandbox/src/sandbox/sandbox-spec-schema.ts',
@@ -119,6 +120,13 @@ export const leakExceptions: LeakExceptions = {
       names: ['code'],
       removedBy: 'never',
       reason: 'the host sign-in code, a one-time code and no sandbox',
+    },
+    {
+      where: 'libs/contract/src/contract/place-entry-schema.ts',
+      names: ['phone'],
+      removedBy: 'never',
+      reason:
+        'the phone kind of a place key, a phone number of any channel and not the phone feature',
     },
     {
       where: 'libs/contract/src/contract/memory-view-contract.ts',
