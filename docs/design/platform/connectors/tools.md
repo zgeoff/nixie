@@ -160,7 +160,7 @@ ahead.
 
 A `failing` connection keeps its tools listed, so a call can succeed once the connection recovers. A
 call that a status stops returns [`connection_unavailable`](#a-failed-direct-call). A job run starts
-whatever the status of its pinned connections, and its result says what it skipped, as
+whatever the status of its pinned connections, and nixie records each connection it ran without, as
 [status events](../../../architecture/connectors/google-connections.md#status-events) sets out.
 
 ## Starting a model loop

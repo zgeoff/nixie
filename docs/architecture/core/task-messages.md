@@ -23,6 +23,10 @@ The conversation alone decides which task gets a message of the user's, and nixi
 where each message went. When the conversation needs to know whether a task already covers some
 work, it asks the list tool.
 
+A message's `onBehalfOf` lists the event IDs of the user's messages that it passes on. The message
+tool refuses an ID that is not a message the user typed, and the receiver's consent check reads the
+listed messages as the user's evidence.
+
 The conversation and every started task are wakeable. A definition's task is wakeable when its
 version declares it. A task that is not wakeable is asleep while it waits, and a message to it waits
 unread until its next task run reads it. A message to a running task that is not wakeable wakes it
@@ -58,10 +62,10 @@ Each step carries a hop count and the cause that woke it, which the claim works 
 waking records and stores on the step's start. A step woken by the user, a timer or an outside event
 is hop 0, a step woken by task messages takes the lowest hop among them, and a step with no new
 input carries the hop of the step before. A message is its step's hop plus 1. A message past the hop
-limit, a setting of the tasks config, still lands in the receiver's inbox but wakes nobody, and the
-tool tells the sender so in a note. The first such message in a step also writes an exchange notice
-on the sender's thread for the user to see. The notice names both tasks, the count, and which of
-them waits on the other.
+limit, `tasks.messaging.hopLimit` in the tasks config, still lands in the receiver's inbox but wakes
+nobody, and the tool tells the sender so in a note. The first such message in a step also writes an
+exchange notice on the sender's thread for the user to see. The notice names both tasks, the count,
+and which of them waits on the other.
 
 A message that wakes nobody starts no step, and a step never counts it as unread work that makes the
 task ready, so such messages never loop the receiver through empty steps. The receiver reads them in

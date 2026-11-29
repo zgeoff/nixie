@@ -97,9 +97,8 @@ A message to a running task reaches its model at the next tool boundary, through
 priority, and an interrupt control ends the current turn so your message starts the next one. nixie
 passes the record's ID as the SDK message `uuid`, and the SDK stamps it on the assistant message
 that reads it, so the step's commit marks exactly those records read. A crash before the commit
-leaves them unread, and
-[the restart sweep](../../../architecture/core/leases-and-restart-sweep.md#the-restart-sweep)
-delivers them again, once. The
+leaves them unread, and the task's next step reads them again, as
+[the inbox](../../../architecture/core/tasks.md#the-inbox) covers. The
 [SDK contract suite](../../../architecture/core/sdk-contract-suite.md#the-probes) checks the `next`
 delivery, the interrupt and the stamped `uuid` on every SDK bump.
 

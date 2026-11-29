@@ -180,8 +180,8 @@ stages such as taint per job run:
   source. In the first build, endorsement changes no decision.
 - **Job definitions.** Each job keeps its schedule, instructions, tool list and allowed destinations
   as separate fields, which
-  [the task of a definition](../../../architecture/core/definitions.md#the-task-of-a-definition)
-  uses for a job run.
+  [task definitions](../../../architecture/core/definitions.md#task-definitions) describes for a job
+  run.
 
 ## auto-mode
 
