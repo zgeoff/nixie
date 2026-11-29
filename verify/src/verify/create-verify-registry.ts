@@ -193,7 +193,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'set-session-state',
       summary:
-        "Set the state of every session on the coding gateway double to --state: running, needs_you (the session waits on you) or done (the agent finished its turn). nixie reads the state within a second or two, and the task's session state moves. Needs a start with NIXIE_VERIFY_CODING=1",
+        "Set the state of every session on the coding gateway double to --state: working, blocked (the session waits on you) or done (the agent finished its turn). nixie reads the state within a second or two, and the task's session state moves. Needs a start with NIXIE_VERIFY_CODING=1",
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.setSessionState.input,

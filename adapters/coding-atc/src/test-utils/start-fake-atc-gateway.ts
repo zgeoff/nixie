@@ -133,7 +133,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
         cwd: `/work/${seed.id}`,
         daemon: 'cloud',
         targetID: 'cloud',
-        state: 'running',
+        state: 'working',
         harness: 'running',
         createdAt: state.now(),
         prompt: null,

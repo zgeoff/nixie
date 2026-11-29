@@ -311,9 +311,9 @@ export const controlRoutes = {
     method: 'POST',
     path: '/control/set-session-state',
 
-    // the coding gateway's own states: running, needs_you (the session waits on you) and done (the
+    // the coding gateway's own states: working, blocked (the session waits on you) and done (the
     // agent finished its turn, so the session is idle)
-    input: z.strictObject({ state: z.enum(['running', 'needs_you', 'done']) }),
+    input: z.strictObject({ state: z.enum(['working', 'blocked', 'done']) }),
 
     // how many sessions of the gateway took the state
     output: z.strictObject({ sessions: z.int().nonnegative() }),

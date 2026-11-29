@@ -119,7 +119,7 @@ test('#coding.read gives a result that matches its output schema, for a session 
   ctx.gateway.addSession({
     id: 'cloud.3f9a1c2e.7c1d0e55',
     name: 'billing refactor',
-    state: 'needs_you',
+    state: 'blocked',
     pending: 'Which branch should I rebase on?',
     result: 'c'.repeat(3000),
     prompt: 'Refactor the billing module.',
@@ -241,7 +241,7 @@ test('#coding.read reads a session with no tail argument', async () => {
 
   ctx.gateway.addSession({
     id: 'cloud.3f9a1c2e.7c1d0e55',
-    state: 'needs_you',
+    state: 'blocked',
     pending: 'Which branch?',
   });
 
