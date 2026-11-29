@@ -11,10 +11,10 @@ test('it enrols the browser with the code nixie issued, and keeps it signed in o
 
   await ctx.view.navigate(`${ctx.appURL}/`);
 
-  // React marks the document as it hydrates it, and a submit before that posts the bare form
+  // The form's controls stay disabled until React hydrates the page, and text typed before that is lost
   await waitForPage(
     ctx.view,
-    "Object.keys(document).some((key) => key.startsWith('_reactListening'))",
+    "document.querySelectorAll('form input:enabled').length === 2 && document.querySelector('button[type=submit]:enabled') !== null",
   );
 
   await ctx.view.click('input[autocomplete="one-time-code"]');

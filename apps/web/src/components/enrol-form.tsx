@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { css } from '../styled-system/css';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { ThemePicker } from './theme-picker';
@@ -42,6 +43,7 @@ const fields = css({
 
 export function EnrolForm(props: EnrolFormProps): ReactNode {
   const nixie = useNixieClient();
+  const hydrated = useIsHydrated();
   const [code, setCode] = useState('');
   const [deviceName, setDeviceName] = useState('Browser');
   const lastAttempt = useRef<Attempt | undefined>(undefined);
@@ -68,6 +70,7 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
           Enrolment code
           <input
             autoComplete="one-time-code"
+            disabled={!hydrated}
             onChange={(event) => {
               setCode(event.target.value);
             }}
@@ -78,6 +81,7 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
         <label>
           Device name
           <input
+            disabled={!hydrated}
             onChange={(event) => {
               setDeviceName(event.target.value);
             }}
@@ -85,7 +89,7 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
             value={deviceName}
           />
         </label>
-        <button disabled={enrol.isPending} type="submit">
+        <button disabled={!hydrated || enrol.isPending} type="submit">
           Enrol
         </button>
       </form>

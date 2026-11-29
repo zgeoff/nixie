@@ -1,10 +1,14 @@
 import { expect, mock, test } from 'bun:test';
-import { sessionCookieName } from '@heynixie/contract';
+import { buildQueryUtils, sessionCookieName } from '@heynixie/contract';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
+import { buildBrowserClient } from '../client/build-browser-client';
 import { browserCookies } from '../mocks/browser-cookies';
 import { store } from '../mocks/store';
 import { render } from '../test-utils/render';
+import { NixieClientContext } from '../utils/nixie-client-context';
 import { EnrolForm } from './enrol-form';
 
 test('it enrols the browser with a code and the device name', async () => {
@@ -60,4 +64,22 @@ test('it explains a code the API refuses', async () => {
 
   expect(alert).toHaveTextContent('That code is unknown, used or lapsed. Ask nixie for a new one.');
   expect(onEnrolled).not.toHaveBeenCalled();
+});
+
+test('it renders every control disabled on the server, before React can take the text', () => {
+  const client = buildBrowserClient();
+  const nixie = { client, queryUtils: buildQueryUtils(client) };
+
+  const markup = renderToString(
+    <NixieClientContext value={nixie}>
+      <QueryClientProvider client={new QueryClient()}>
+        <EnrolForm onEnrolled={() => {}} />
+      </QueryClientProvider>
+    </NixieClientContext>,
+  );
+
+  expect([
+    (markup.match(/<input[^>]*disabled=""/gu) ?? []).length,
+    /<button[^>]*disabled=""[^>]*>Enrol<\/button>/u.test(markup),
+  ]).toStrictEqual([2, true]);
 });
