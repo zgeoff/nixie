@@ -8,6 +8,7 @@ import { stream } from '@wringer/stream';
 import { terminal } from '@wringer/terminal';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { buildFeatureFiles, ignoredPaths } from './build-feature-files';
 import { buildHostCLIArgv } from './build-host-cli-argv';
 import { calendarWrittenCommand } from './calendar-written-command';
 import { callFeatures, callStepSummary } from './call-features';
@@ -17,7 +18,6 @@ import { conversationRecordSchema } from './collect-conversation-records';
 import { computerFeatures } from './computer-features';
 import { prodReadPaths, refusalHint, taskListSchema } from './constants';
 import { driveFilesCommand } from './drive-files-command';
-import { featureFiles, ignoredPaths, sharedPaths } from './feature-files';
 import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
@@ -481,12 +481,12 @@ export function createVerifyRegistry(): Wringer {
       {
         name: 'task-control',
         summary: 'Pause and resume a task',
-        ...featureFiles['task-control'],
+        ...buildFeatureFiles('task-control'),
       },
       {
         name: 'coding-session',
         summary: 'Start a coding session from chat',
-        ...featureFiles['coding-session'],
+        ...buildFeatureFiles('coding-session'),
       },
       ...codingFeatures,
       ...callFeatures,
@@ -494,7 +494,6 @@ export function createVerifyRegistry(): Wringer {
       ...computerFeatures,
       ...lastFeatures,
     )
-    .shared(...sharedPaths)
     .ignore(...ignoredPaths)
     .build();
 }

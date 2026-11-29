@@ -173,8 +173,8 @@ command's flags, or `<group> --help` for a group such as `action`.
 
 Declare the registry in
 [`create-verify-registry.ts`](../../../verify/src/verify/create-verify-registry.ts) and each
-feature's entries in [`feature-files.ts`](../../../verify/src/verify/feature-files.ts). Give a
-feature its web route files, its part files and its module's index file.
+feature's paths in [`build-feature-files.ts`](../../../verify/src/verify/build-feature-files.ts).
+Put code that every turn runs in its core paths.
 
 <!-- /repo -->
 
