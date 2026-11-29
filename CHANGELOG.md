@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.132.0](https://github.com/zgeoff/nixie/compare/v0.131.1...v0.132.0) (2026-11-29)
+
+
+### Features
+
+* **backup:** check a restore each month and back up from compose ([#1603](https://github.com/zgeoff/nixie/issues/1603)) ([a92ab27](https://github.com/zgeoff/nixie/commit/a92ab27ab604f9dac85c6523230278534cd0f9e2))
+* **memory:** fall back to keywords when the encoder fails on a query ([#1597](https://github.com/zgeoff/nixie/issues/1597)) ([4cc993d](https://github.com/zgeoff/nixie/commit/4cc993da8eefaef092e20a3fb39edf6531beec9b))
+* **places:** add a places page and fold known contacts into places ([#1602](https://github.com/zgeoff/nixie/issues/1602)) ([9b7d269](https://github.com/zgeoff/nixie/commit/9b7d2692e2149b1d56fe967a8e119898d266efdf))
+* **tasks:** wait on a proposal or a reply ([#1607](https://github.com/zgeoff/nixie/issues/1607)) ([7af52ad](https://github.com/zgeoff/nixie/commit/7af52ad9b420254ae37f1c438eed20292241a49b))
+
+
+### Bug Fixes
+
+* **tools:** stop logging unknown schema formats at startup ([#1611](https://github.com/zgeoff/nixie/issues/1611)) ([5231ad3](https://github.com/zgeoff/nixie/commit/5231ad302bdbbb8c3faafa28ca1dcea68106fee2))
+
 ## [0.131.1](https://github.com/zgeoff/nixie/compare/v0.131.0...v0.131.1) (2026-11-29)
 
 
