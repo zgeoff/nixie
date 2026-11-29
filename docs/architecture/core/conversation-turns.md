@@ -124,7 +124,7 @@ therefore starts from the same point as the first try, and the model never sees 
 
 Each fork copies the whole history, so the guest removes every session on its disk but the one it
 resumes before the turn starts. The disk then holds at most the resumed session and the fork the
-turn writes, rather than a growing copy per turn.
+turn writes.
 
 The guest checks the session's transcript before it calls `query()`. When the transcript holds a
 `compact_boundary` entry after the boundary, the guest reports the session lost with no query: a
@@ -175,9 +175,9 @@ a resumed session keeps. The session-opened record keeps the persona hash and th
 force at the opening, and the step resumes the session only while its persona hash matches the
 persona in force. A change to the policy alone keeps the session and its cached prompt, because each
 tool call reads the policy in force at the call. The policy hash on the record is for audit. A
-session opened before openings kept the persona hash resumes, since nothing shows that its persona
-changed. The step opens a new session for a session from before opening records, which holds the
-pinned core only in its old system prompt, and for a session whose transcript lost its opening to an
+session whose opening record has no persona hash resumes, because nothing shows that its persona
+changed. The step opens a new session when the session has no opening record, because it holds the
+pinned core only in its old system prompt, and when the session's transcript lost its opening to an
 older guest's CLI compaction.
 
 Each step reads the session's state from the log once, before it acts, and looks up the events that
@@ -189,13 +189,13 @@ the recent turns before the turn's own blocks, and the step writes a session-ope
 turn's commit ([session opening](./session-opening.md)). A rebuilt session's first turn also carries
 a `task-state` system message, which lists every proposal of the task with the answer it holds, and
 the status of every action. The step reads them from the proposal and action tables, never from a
-summary, and name an action by its tool, never by its ID. An action whose outcome is unknown reads
-as unknown, with the instruction not to report it as done and not to repeat it. So does an action
-that waits for an automatic retry after an ambiguous attempt. The opening record has `kind`
-`rebuild`, and the web client marks it in the thread as a rebuilt session, with its reason when it
-has one. A turn that resumes its session carries no opening. The SDK transcript is a cache, so a
-rebuild restores the conversation's recent context from the event log, and the new session need not
-match the old one.
+summary. Each action appears with its short ID and its tool, or with its UUID when it was queued
+before actions had short IDs. An action whose outcome is unknown reads as unknown, with the
+instruction not to report it as done and not to repeat it. So does an action that waits for an
+automatic retry after an ambiguous attempt. The opening record has `kind` `rebuild`, and the web
+client marks it in the thread as a rebuilt session, with its reason when it has one. A turn that
+resumes its session carries no opening. The SDK transcript is a cache, so a rebuild restores the
+conversation's recent context from the event log, and the new session need not match the old one.
 
 ## Inbox records as messages
 

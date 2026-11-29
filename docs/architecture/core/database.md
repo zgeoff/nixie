@@ -153,8 +153,9 @@ record ([pages and parts](../connectors/web-fetch.md#pages-and-parts)). The page
 UUID, because no record in the log carries a page.
 
 The record that creates a row carries the row's short ID, so a rebuild from the log gives the same
-ID. A row from before short IDs takes one derived from its UUID, and the migration that adds the
-short ID backfills the same derived value, so the fold and the backfill agree. A memory proposal
+ID. Except for an action, a row from before short IDs takes one derived from its UUID, and the
+migration that adds the short ID backfills the same derived value, so the fold and the backfill
+agree. An action from before short IDs keeps none and the model reads its UUID. A memory proposal
 takes its ID derived from its UUID on each read with no column, because its `memory.proposed` record
 keeps the shape that the release before reads. That release rejects an unknown key in the record, so
 a rollback could not rebuild its tables from a record that carried the short ID.
