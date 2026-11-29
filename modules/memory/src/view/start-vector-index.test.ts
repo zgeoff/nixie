@@ -230,6 +230,24 @@ test('it reports a failed rebuild and stays on keywords', async () => {
   expect(ctx.onError).toHaveBeenCalledExactlyOnceWith(failure);
 });
 
+test('it answers null and reports the error when the encoder fails on the query', async () => {
+  const failure = new Error('the encoder is down');
+
+  const stub = buildStubEncoder([['sister', 'sibling']]);
+
+  const ctx = setupTest({
+    encode: (texts, kind) =>
+      kind === 'query' ? Promise.reject(failure) : stub.encode(texts, kind),
+  });
+
+  await ctx.index.rebuild([{ itemID: 'item-1', text: 'Ana is my sister' }]);
+
+  const matches = await ctx.index.readMatches('my sister', { limit: 5, minSimilarity: 0 });
+
+  expect(matches).toBeNull();
+  expect(ctx.onError).toHaveBeenCalledExactlyOnceWith(failure);
+});
+
 test('it reports a failed update and leaves the item out', async () => {
   const failure = new Error('the model file is unreadable');
 

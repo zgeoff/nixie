@@ -897,6 +897,33 @@ test('it recalls the keyword matches alone while the vector index rebuilds', asy
   expect(result.searchMode).toBe('keyword-fallback');
 });
 
+test('it recalls the keyword matches and records keyword-fallback when the encoder fails on the query', async () => {
+  const stub = buildStubEncoder([['sister', 'sibling']]);
+  const onError = mock<(error: unknown) => void>();
+
+  const failure = new Error('the encoder is down');
+
+  const memory = await startTestMemory({
+    semanticSearch: {
+      encoder: {
+        encode: (texts, kind) =>
+          kind === 'query' ? Promise.reject(failure) : stub.encode(texts, kind),
+      },
+      onError,
+    },
+  });
+
+  const sister = await createMemoryItem(memory.store, { text: 'Ana is my sister' });
+
+  await memory.store.waitForSemanticIndex();
+
+  const result = await memory.store.recall({ query: 'sister' });
+
+  expect(result.items.map((recalled) => recalled.itemID)).toStrictEqual([sister.itemID]);
+  expect(result.searchMode).toBe('keyword-fallback');
+  expect(onError).toHaveBeenCalledWith(failure);
+});
+
 test('it records each item keyword score and similarity, and how the query searched', async () => {
   const memory = await startTestMemory({
     semanticSearch: {

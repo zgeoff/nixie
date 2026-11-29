@@ -219,7 +219,12 @@ async function readVectorMatches(
     return [];
   }
 
-  const [encoded] = await state.encoder.encode([query], 'query');
+  const encoded = await encodeQuery(state, query);
+
+  // An encoder that fails on the query leaves the search to keywords, as a rebuild does.
+  if (encoded === null) {
+    return null;
+  }
 
   if (encoded === undefined) {
     return [];
@@ -238,6 +243,21 @@ async function readVectorMatches(
     .filter((match) => match.similarity >= options.minSimilarity)
     .toSorted((first, second) => second.similarity - first.similarity)
     .slice(0, options.limit);
+}
+
+async function encodeQuery(
+  state: VectorState,
+  query: string,
+): Promise<Float32Array | undefined | null> {
+  try {
+    const [encoded] = await state.encoder.encode([query], 'query');
+
+    return encoded;
+  } catch (error) {
+    state.onError(error);
+
+    return null;
+  }
 }
 
 function buildSimilarity(first: Int8Array, second: Int8Array): number {

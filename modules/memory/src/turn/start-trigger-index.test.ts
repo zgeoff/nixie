@@ -168,6 +168,36 @@ test('it falls back to keywords and says so while the vectors are not rebuilt', 
   });
 });
 
+test('it falls back to keywords and says so when the encoder fails on the message', async () => {
+  const stub = buildStubEncoder([['sister', 'sibling']]);
+
+  const failure = new Error('the encoder is down');
+
+  const onError = mock<(error: unknown) => void>();
+
+  const ctx = await setupTest({
+    encoder: {
+      encode: (texts, kind) =>
+        kind === 'query' ? Promise.reject(failure) : stub.encode(texts, kind),
+    },
+    onError,
+  });
+
+  const phrases = new Map([['item-family', ['my sister']]]);
+
+  await ctx.triggers.updateAll(phrases);
+  await ctx.triggers.rebuildVectors(phrases);
+
+  const result = await ctx.triggers.readMatches('sister', ctx.options);
+
+  expect(result).toMatchObject({
+    matches: [{ itemID: 'item-family' }],
+    searchMode: 'keyword-fallback',
+  });
+
+  expect(onError).toHaveBeenCalledWith(failure);
+});
+
 test('it reports keyword-fallback when nothing matches while the vectors are not rebuilt', async () => {
   const ctx = await setupTest({
     encoder: buildStubEncoder([['sister', 'sibling']]),

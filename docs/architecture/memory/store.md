@@ -328,7 +328,11 @@ A query searches both indexes, each above its own floor, and reciprocal rank fus
 rankings, because a BM25 score and a similarity share no scale. A query can also cap self-notes on
 their own: it then ranks them apart, so the user's and the shared items never crowd self-notes out,
 and its one recall record lists both. The record's search mode is hybrid, keyword with no encoder,
-or keyword fallback while the vector index rebuilds.
+or keyword fallback while the vector index rebuilds or after the encoder fails on the query, when
+the store reports the error and ranks by keywords alone. An item in a hybrid record that holds only
+a keyword score matched by keyword alone, and one that holds only a similarity matched by meaning
+alone. The trigger push records the same modes in its `memory.recalled` record, and the model never
+sees the mode.
 
 ### The page limit
 
