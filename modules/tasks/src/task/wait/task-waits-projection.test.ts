@@ -669,7 +669,7 @@ test('it readies a task whose proposer left the one proposal it waited on while 
   expect(state).toBe('ready');
 });
 
-test("it readies a task whose waited proposal a settlement on the conversation thread answered while a step ran", async () => {
+test('it readies a task whose waited proposal a settlement on the conversation thread answered while a step ran', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 

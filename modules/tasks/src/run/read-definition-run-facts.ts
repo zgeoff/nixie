@@ -87,7 +87,17 @@ export async function readDefinitionRunFacts(
   );
 
   const waking = pickWakeSource(wakingRecords);
-  const isAnswered = wakingRecords.some((record) => isWaitAnswer(record));
+
+  // a wait can close by a record that reaches no inbox of the task, and its row keeps that record
+  const woken = await tasks
+    .selectFrom('task_waits')
+    .select('wait_id')
+    .where('task_id', '=', taskID)
+    .where('woke_sequence', '>', task.read_cursor)
+    .limit(1)
+    .executeTakeFirst();
+
+  const isAnswered = woken !== undefined || wakingRecords.some((record) => isWaitAnswer(record));
 
   return {
     definitionID: task.definition_id,

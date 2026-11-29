@@ -167,19 +167,22 @@ with a reply wait or a proposal wait as having an open wait.
   proposal wait, because it reads a settlement in the note of its next turn. A proposal commits in
   its own transaction, so it can settle, or lose the task as a proposer, before the step commits.
   The wait then opens already answered or released, because the fold of `task.wait_opened` looks for
-  an earlier `proposals.settled` or `proposals.proposer_left` record. A step that lists waits, finds
-  every one closed and has nothing unread leaves its task `ready`, so the task runs again. A reply
-  or a settlement that readied a task whose run waited keeps that run, so a fire of another key does
-  not replace it.
+  an earlier `proposals.settled` or `proposals.proposer_left` record. A step that lists a wait that
+  opens already answered, or lists waits that all open closed, leaves its task `ready`, so the task
+  runs again. A reply or a settlement that readied a task whose run waited keeps that run, so a fire
+  of another key does not replace it.
 - **Answers.** The `proposals.settled` record of an approval, a decline or a lapse answers the wait.
-  A withdrawal releases the wait, and so does a proposer that left a shared proposal. The fold that
-  closes the wait also moves its task from `waiting` to `ready`, whichever thread the record lands
-  on, because some closing records reach no inbox of the task: a settlement on the conversation's
-  thread, an action's lapse with no action behind it, and a withdrawal by the proposer's own call. A
-  task whose closing record is also in its inbox is already `ready`, so the answer wakes it once. An
-  answer always wakes the task. A release wakes it only when the task has no other open wait. An
+  A withdrawal releases the wait, and so does a proposer that left a shared proposal. An answer
+  always wakes the task, and a release wakes it only when the task has no other open wait. An
   action's approval wakes nothing, because the action's outcome wakes the task once the action has
-  run.
+  run. An action's lapse lands in the task's inbox, because no action may be left to tell the task.
+- **Wakes.** The fold that closes a wait also moves its task from `waiting` to `ready`, whichever
+  thread the closing record lands on, because some closing records reach no inbox of the task: a
+  settlement on the conversation's thread and a withdrawal by the proposer's own call. Such a task
+  wakes with nothing new in its inbox. A task whose closing record is also in its inbox is already
+  `ready`, so the answer wakes it once. The row keeps the sequence of the record whose close woke
+  the task. A wait can close while its task runs a step, and then the step's commit of `wait` leaves
+  the task `ready`, unless the step read that record.
 - **Ends.** A stop, a close, a step that commits as done and a failure release every open wait of
   the task. Only an open wait moves, so an answered wait stays answered.
 

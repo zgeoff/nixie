@@ -19,7 +19,6 @@ import { writeTaskMessageInTransaction } from '../task/projection/write-task-mes
 import { readTaskMark } from '../task/read-task-mark';
 import { buildPausedRecord } from '../task/record/build-paused-record';
 import { probeOpenWait } from '../task/wait/probe-open-wait';
-import { readOpeningWaitState } from '../task/wait/read-opening-wait-state';
 import { writeTaskCloseInTransaction } from '../task/write-task-close-in-transaction';
 import type {
   ResumeState,
@@ -32,6 +31,7 @@ import type {
 import { resetLease } from '../utils/reset-lease';
 import { taskStepCommittedCodec } from '../utils/task-step-committed-codec';
 import { collectWaitProposalIDs } from './collect-wait-proposal-ids';
+import { probeWaitWake } from './probe-wait-wake';
 import { readStepCursor } from './read-step-cursor';
 import { readStepMessaging } from './read-step-messaging';
 import { StepAlreadyCommittedError } from './step-already-committed-error';
@@ -94,7 +94,12 @@ async function commitStep(
     const nextState = pickNextState(reportedNext, {
       hasUnread: cursor.hasUnread,
       isDefinitionTask,
-      isWaitMoot: await probeWaitsMoot(tx, taskID, waitProposalIDs),
+      isWaitWaking: await probeWaitWake(tx, {
+        taskID,
+        proposalIDs: waitProposalIDs,
+        stepKey: claim.stepKey,
+        acknowledged: result.acknowledged,
+      }),
     });
 
     const isPauseRequested = await probePauseRequested(tx, taskID);
@@ -237,16 +242,15 @@ interface NextStateFacts {
   // a definition's task never ends: it waits where a started task is done
   readonly isDefinitionTask: boolean;
 
-  // true when the step listed waits and each opens already answered or released, so nothing is left
-  // for the task to wait on
-  readonly isWaitMoot: boolean;
+  // true when a wait closed in a way that wakes the task, and no read of the step took it in
+  readonly isWaitWaking: boolean;
 }
 
 function pickNextState(next: StepResult['next'], facts: NextStateFacts): TaskState {
   return match(next)
     .with('continue', () => 'ready' as const)
     .with('hold', () => 'waiting' as const)
-    .with('wait', () => (facts.hasUnread || facts.isWaitMoot ? 'ready' : 'waiting'))
+    .with('wait', () => (facts.hasUnread || facts.isWaitWaking ? 'ready' : 'waiting'))
     .with('done', () => {
       if (facts.hasUnread) {
         return 'ready' as const;
@@ -255,18 +259,6 @@ function pickNextState(next: StepResult['next'], facts: NextStateFacts): TaskSta
       return facts.isDefinitionTask ? ('waiting' as const) : ('done' as const);
     })
     .exhaustive();
-}
-
-async function probeWaitsMoot(
-  tx: Transaction<unknown>,
-  taskID: string,
-  proposalIDs: readonly string[],
-): Promise<boolean> {
-  const states = await Promise.all(
-    proposalIDs.map((proposalID) => readOpeningWaitState(tx, { taskID, proposalID })),
-  );
-
-  return states.length > 0 && states.every((state) => state !== 'open');
 }
 
 function pickPausedResume(nextState: TaskState, isPauseRequested: boolean): ResumeState | null {

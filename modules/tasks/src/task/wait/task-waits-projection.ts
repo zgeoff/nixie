@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { TasksTables } from '../../types';
 import { taskWaitOpenedCodec } from '../codec/task-wait-opened-codec';
 import { parseTaskRecord } from '../record/parse-task-record';
+import { isSettlementWaking } from './is-settlement-waking';
 import { probeOpenWait } from './probe-open-wait';
 import { readOpeningWaitState } from './read-opening-wait-state';
 import { toSettledWaitState } from './to-settled-wait-state';
@@ -21,45 +22,27 @@ const leftSchema = z.object({ proposalID: z.string() });
 export const taskWaitsProjection: Projection = {
   table: 'task_waits',
   keyColumn: 'wait_id',
-  fold: async (tx, record) => {
-    const db = tx.$extendTables<TasksTables>();
-
+  fold: (tx, record) => {
     if (record.kind === 'task.wait_opened') {
       return openWait(tx, record);
     }
 
     if (record.kind === 'proposals.settled') {
       const settled = settledSchema.parse(record.payload);
-      const to = toSettledWaitState(settled.outcome);
 
-      const moved = await moveOpenWaits(db, { proposalID: settled.proposalID }, to);
-
-      if (shouldSettlementWake(settled)) {
-        await writeWaitWakes(tx, moved, {
-          sequence: record.sequence,
-          onlyWhenLast: to === 'released',
-        });
-      }
-
-      return moved.map((wait) => wait.waitID);
+      return closeOpenWaits(tx, {
+        match: { proposalID: settled.proposalID },
+        to: toSettledWaitState(settled.outcome),
+        wokeSequence: isSettlementWaking(settled) ? record.sequence : null,
+      });
     }
 
     if (record.kind === 'proposals.proposer_left' && record.thread !== null) {
-      const moved = await moveOpenWaits(
-        db,
-        {
-          proposalID: leftSchema.parse(record.payload).proposalID,
-          taskID: record.thread,
-        },
-        'released',
-      );
-
-      await writeWaitWakes(tx, moved, {
-        sequence: record.sequence,
-        onlyWhenLast: true,
+      return closeOpenWaits(tx, {
+        match: { proposalID: leftSchema.parse(record.payload).proposalID, taskID: record.thread },
+        to: 'released',
+        wokeSequence: record.sequence,
       });
-
-      return moved.map((wait) => wait.waitID);
     }
 
     const parsed = parseTaskRecord(record);
@@ -71,12 +54,14 @@ export const taskWaitsProjection: Projection = {
       (parsed?.kind === 'task.step_errored' && parsed.nextState === 'failed');
 
     if (!isEnd) {
-      return [];
+      return Promise.resolve([]);
     }
 
-    const moved = await moveOpenWaits(db, { taskID: parsed.taskID }, 'released');
-
-    return moved.map((wait) => wait.waitID);
+    return closeOpenWaits(tx, {
+      match: { taskID: parsed.taskID },
+      to: 'released',
+      wokeSequence: null,
+    });
   },
 };
 
@@ -89,7 +74,7 @@ async function openWait(
   const db = tx.$extendTables<TasksTables>();
   const opened = taskWaitOpenedCodec.decode(record.payload);
 
-  const waitState = await readOpeningWaitState(tx, {
+  const opening = await readOpeningWaitState(tx, {
     taskID: opened.taskID,
     proposalID: opened.proposalID,
     beforeSequence: record.sequence,
@@ -101,8 +86,9 @@ async function openWait(
       wait_id: opened.waitID,
       task_id: opened.taskID,
       proposal_id: opened.proposalID,
-      wait_state: waitState,
+      wait_state: opening.state,
       opened_sequence: record.sequence,
+      woke_sequence: opening.state !== 'open' && opening.wakes ? record.sequence : null,
     })
     .onConflict((conflict) => conflict.columns(['task_id', 'proposal_id']).doNothing())
     .returning('wait_id')
@@ -111,69 +97,50 @@ async function openWait(
   return inserted.map((row) => row.wait_id);
 }
 
-interface WaitMatch {
-  readonly proposalID?: string;
-  readonly taskID?: string;
+interface WaitClose {
+  readonly match: { readonly proposalID?: string; readonly taskID?: string };
+  readonly to: 'answered' | 'released';
+
+  // the closing record when the close wakes the task, else null
+  readonly wokeSequence: number | null;
 }
 
-interface MovedWait {
-  readonly waitID: string;
-  readonly taskID: string;
-}
+// A waiting task wakes on an answer, and on a release only when it waits on nothing else.
+async function closeOpenWaits(
+  tx: Transaction<unknown>,
+  close: WaitClose,
+): Promise<readonly string[]> {
+  const db = tx.$extendTables<TasksTables>();
 
-async function moveOpenWaits(
-  db: Transaction<TasksTables>,
-  match: WaitMatch,
-  to: 'answered' | 'released',
-): Promise<readonly MovedWait[]> {
-  let query = db.updateTable('task_waits').set({ wait_state: to }).where('wait_state', '=', 'open');
+  let query = db
+    .updateTable('task_waits')
+    .set({ wait_state: close.to, woke_sequence: close.wokeSequence })
+    .where('wait_state', '=', 'open');
 
-  if (match.proposalID !== undefined) {
-    query = query.where('proposal_id', '=', match.proposalID);
+  if (close.match.proposalID !== undefined) {
+    query = query.where('proposal_id', '=', close.match.proposalID);
   }
 
-  if (match.taskID !== undefined) {
-    query = query.where('task_id', '=', match.taskID);
+  if (close.match.taskID !== undefined) {
+    query = query.where('task_id', '=', close.match.taskID);
   }
 
   const moved = await query.returning(['wait_id', 'task_id']).execute();
 
-  return moved.map((row) => ({ waitID: row.wait_id, taskID: row.task_id }));
-}
+  if (close.wokeSequence !== null) {
+    for (const taskID of new Set(moved.map((row) => row.task_id))) {
+      const hasOpenWait = await probeOpenWait(tx, taskID);
 
-// An approved action's own outcome wakes the task once the action has run, so its approval wakes
-// nothing, as the approval record itself does not.
-function shouldSettlementWake(settled: z.infer<typeof settledSchema>): boolean {
-  return settled.family !== 'action' || settled.outcome !== 'approved';
-}
-
-interface WaitWake {
-  readonly sequence: number;
-
-  // a released wait wakes its task only when the task waits on nothing else
-  readonly onlyWhenLast: boolean;
-}
-
-async function writeWaitWakes(
-  tx: Transaction<unknown>,
-  moved: readonly MovedWait[],
-  wake: WaitWake,
-): Promise<void> {
-  const db = tx.$extendTables<TasksTables>();
-  const taskIDs = [...new Set(moved.map((wait) => wait.taskID))];
-
-  for (const taskID of taskIDs) {
-    const hasOpenWait = await probeOpenWait(tx, taskID);
-
-    if (wake.onlyWhenLast && hasOpenWait) {
-      continue;
+      if (close.to === 'answered' || !hasOpenWait) {
+        await db
+          .updateTable('tasks')
+          .set({ state: 'ready', updated_sequence: close.wokeSequence })
+          .where('task_id', '=', taskID)
+          .where('state', '=', 'waiting')
+          .execute();
+      }
     }
-
-    await db
-      .updateTable('tasks')
-      .set({ state: 'ready', updated_sequence: wake.sequence })
-      .where('task_id', '=', taskID)
-      .where('state', '=', 'waiting')
-      .execute();
   }
+
+  return moved.map((row) => row.wait_id);
 }

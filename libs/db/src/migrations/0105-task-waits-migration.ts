@@ -10,6 +10,7 @@ export const taskWaitsMigration: Migration = {
       proposal_id text not null,
       wait_state text not null check (wait_state in ('open', 'answered', 'released')),
       opened_sequence integer not null references records (sequence),
+      woke_sequence integer references records (sequence),
       unique (task_id, proposal_id)
     ) strict`.execute(tx);
 

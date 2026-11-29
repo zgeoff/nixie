@@ -2,9 +2,11 @@ import { sql } from 'kysely';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { TasksTables } from '../../types';
+import { isSettlementWaking } from './is-settlement-waking';
 import { toSettledWaitState } from './to-settled-wait-state';
 
 const settledPayloadSchema = z.object({
+  family: z.string(),
   outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
 });
 
@@ -16,12 +18,19 @@ export interface OpeningWait {
   readonly beforeSequence?: number;
 }
 
+export interface OpeningWaitState {
+  readonly state: 'open' | 'answered' | 'released';
+
+  // true when the record that closed the wait first wakes its task
+  readonly wakes: boolean;
+}
+
 // The state that a wait on a proposal takes when it opens: released when its task already left the
 // proposal, answered or released as its settlement says when that came first, and open otherwise.
 export async function readOpeningWaitState(
   db: Kysely<unknown>,
   wait: OpeningWait,
-): Promise<'open' | 'answered' | 'released'> {
+): Promise<OpeningWaitState> {
   const tasks = db.$extendTables<TasksTables>();
   const beforeSequence = wait.beforeSequence ?? Number.MAX_SAFE_INTEGER;
 
@@ -36,7 +45,7 @@ export async function readOpeningWaitState(
     .executeTakeFirst();
 
   if (left !== undefined) {
-    return 'released';
+    return { state: 'released', wakes: true };
   }
 
   const settlement = await tasks
@@ -50,8 +59,10 @@ export async function readOpeningWaitState(
     .executeTakeFirst();
 
   if (settlement === undefined) {
-    return 'open';
+    return { state: 'open', wakes: false };
   }
 
-  return toSettledWaitState(settledPayloadSchema.parse(JSON.parse(settlement.payload)).outcome);
+  const settled = settledPayloadSchema.parse(JSON.parse(settlement.payload));
+
+  return { state: toSettledWaitState(settled.outcome), wakes: isSettlementWaking(settled) };
 }

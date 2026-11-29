@@ -519,6 +519,7 @@ interface TaskWaitTable {
   readonly proposal_id: string;
   readonly wait_state: 'open' | 'answered' | 'released';
   readonly opened_sequence: number;
+  readonly woke_sequence: number | null;
 }
 
 interface TaskRunTable {

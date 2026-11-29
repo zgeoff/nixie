@@ -88,7 +88,24 @@ test.each([
     payload: { family: 'skill' },
     expected: true,
   },
-  { title: 'of an action', thread: 'task-1', payload: { family: 'action' }, expected: false },
+  {
+    title: 'of an approved action',
+    thread: 'task-1',
+    payload: { family: 'action', outcome: 'approved' },
+    expected: false,
+  },
+  {
+    title: 'of a declined action',
+    thread: 'task-1',
+    payload: { family: 'action', outcome: 'declined' },
+    expected: false,
+  },
+  {
+    title: 'of a lapsed action',
+    thread: 'task-1',
+    payload: { family: 'action', outcome: 'lapsed' },
+    expected: true,
+  },
   {
     title: 'the proposer already read in its call result',
     thread: 'task-1',

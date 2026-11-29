@@ -24,12 +24,13 @@ export function isInboxRecord(
   record: Pick<EnvelopeRecord, 'kind' | 'thread'> & Partial<Pick<EnvelopeRecord, 'payload'>>,
 ): boolean {
   // The conversation reads a settlement in the note of its next turn, so as an inbox record it
-  // would reach it twice. A task hears an action's own outcome in place of a settlement.
+  // would reach it twice. A task hears an approved or declined action's own records in place of a
+  // settlement, and a lapse may leave no action to tell it.
   if (record.kind === 'proposals.settled') {
     return (
       record.thread !== null &&
       record.thread !== conversationTaskID &&
-      record.payload?.['family'] !== 'action' &&
+      (record.payload?.['family'] !== 'action' || record.payload['outcome'] === 'lapsed') &&
       record.payload?.['byProposer'] !== true
     );
   }
