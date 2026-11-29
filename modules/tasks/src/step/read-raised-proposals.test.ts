@@ -65,7 +65,7 @@ test('it leaves out a proposal that the task raised before its step started', as
   expect(awaited2).toStrictEqual([]);
 });
 
-test('it leaves out an action proposal, which the action outcome answers in place of a settlement', async () => {
+test('it reads an action proposal beside a skill proposal', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -76,7 +76,7 @@ test('it leaves out an action proposal, which the action outcome answers in plac
 
   const awaited3 = await readRaisedProposals(ctx.context, taskID, claim.startSequence);
 
-  expect(awaited3).toStrictEqual(['proposal-b']);
+  expect(awaited3).toStrictEqual(['proposal-a', 'proposal-b']);
 });
 
 test('it reads no proposal of the conversation, which reads a settlement in its next turn', async () => {

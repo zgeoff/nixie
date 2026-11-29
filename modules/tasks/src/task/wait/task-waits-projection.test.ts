@@ -9,6 +9,7 @@ import { createTestClaim } from '../../test-utils/create-test-claim';
 import { startTestTasks } from '../../test-utils/start-test-tasks';
 import { writeTestTaskMessage } from '../../test-utils/write-test-task-message';
 import type { TasksTables } from '../../types';
+import { conversationTaskID } from '../../utils/conversation-task-id';
 import { createSystemTask } from '../create-system-task';
 import { claimTask } from '../projection/claim-task';
 import { writeTaskControl } from '../write-task-control';
@@ -18,6 +19,7 @@ interface Settlement {
   readonly proposalID: string;
   readonly outcome: string;
   readonly byProposer?: boolean;
+  readonly family?: 'skill' | 'action';
 }
 
 async function setupTest() {
@@ -52,16 +54,40 @@ async function setupTest() {
           payload: { proposalID },
         }),
       ),
-    writeSettlement: (taskID: string, settlement: Settlement) =>
+    writeProposed: (thread: string, proposalID: string, family: 'skill' | 'action') =>
+      withWriteTransaction(tasks.writer, (tx) =>
+        writeThreadRecordInTransaction(tx, tasks.context, {
+          kind: 'proposals.proposed',
+          definitions: tasks.context.definitions(),
+          thread,
+          payload: {
+            proposalID,
+            shortID: proposalID,
+            family,
+            kind: 'internal_change',
+            cause: 'skill_write',
+            riskClass: 'routine',
+            actionHash: 'hash',
+            ruleHash: null,
+            thread,
+            taskID: thread,
+            lapsesAt: 1000,
+            deadlineAt: null,
+            sameThing: null,
+            replaces: null,
+          },
+        }),
+      ),
+    writeSettlement: (thread: string, settlement: Settlement) =>
       withWriteTransaction(tasks.writer, (tx) =>
         writeThreadRecordInTransaction(tx, tasks.context, {
           kind: 'proposals.settled',
           definitions: tasks.context.definitions(),
-          thread: taskID,
+          thread,
           payload: {
             proposalID: settlement.proposalID,
             shortID: settlement.proposalID,
-            family: 'skill',
+            family: settlement.family ?? 'skill',
             outcome: settlement.outcome,
             answeredBy: null,
             usedBy: null,
@@ -151,7 +177,7 @@ test('it wakes a task whose proposal lapsed, and answers its wait', async () => 
   expect(awaited8).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'answered' }]);
 });
 
-test('it releases the wait of a proposal that its proposer withdrew, and wakes nothing', async () => {
+test('it releases the wait of a proposal that its proposer withdrew, and wakes the task that waited on nothing else', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'tidy the notes');
 
@@ -176,7 +202,107 @@ test('it releases the wait of a proposal that its proposer withdrew, and wakes n
 
   const awaited10 = await ctx.readState(taskID);
 
-  expect(awaited10).toBe('waiting');
+  expect(awaited10).toBe('ready');
+});
+
+test('it keeps a task waiting when its proposer withdraws one proposal and another wait is open', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }, { proposalID: 'proposal-b' }],
+  });
+
+  await ctx.writeSettlement(taskID, {
+    proposalID: 'proposal-a',
+    outcome: 'withdrawn',
+    byProposer: true,
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('waiting');
+});
+
+test('it wakes a task whose proposer left the proposal it waited on alone', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeProposerLeft(taskID, 'proposal-a');
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('ready');
+});
+
+test('it wakes a task that waits on its action proposal when the proposal lapses before an action is queued', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'send the invoice');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(taskID, 'proposal-a', 'action');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeSettlement(taskID, {
+    proposalID: 'proposal-a',
+    outcome: 'lapsed',
+    family: 'action',
+  });
+
+  const awaited22 = await ctx.readWaits();
+
+  expect(awaited22).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'answered' }]);
+
+  const awaited23 = await ctx.readState(taskID);
+
+  expect(awaited23).toBe('ready');
+});
+
+test('it wakes a task that waits on a skill proposal the conversation raised, when the proposal is approved', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(conversationTaskID, 'proposal-a', 'skill');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeSettlement(conversationTaskID, { proposalID: 'proposal-a', outcome: 'approved' });
+
+  const awaited24 = await ctx.readWaits();
+
+  expect(awaited24).toStrictEqual([{ proposal_id: 'proposal-a', wait_state: 'answered' }]);
+
+  const awaited25 = await ctx.readState(taskID);
+
+  expect(awaited25).toBe('ready');
 });
 
 test('it opens a wait already released for a proposal that its task left before the step committed, and readies the task', async () => {

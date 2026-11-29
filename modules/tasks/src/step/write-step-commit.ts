@@ -31,9 +31,9 @@ import type {
 } from '../types';
 import { resetLease } from '../utils/reset-lease';
 import { taskStepCommittedCodec } from '../utils/task-step-committed-codec';
+import { collectWaitProposalIDs } from './collect-wait-proposal-ids';
 import { readStepCursor } from './read-step-cursor';
 import { readStepMessaging } from './read-step-messaging';
-import { readWaitProposalIDs } from './read-wait-proposal-ids';
 import { StepAlreadyCommittedError } from './step-already-committed-error';
 
 // A commit that ends the task run waits for the gateway's answer to the end read of each of its
@@ -88,7 +88,8 @@ async function commitStep(
       hasReport && result.next === 'done' && result.isFinal !== true ? 'wait' : result.next;
 
     const isDefinitionTask = await probeDefinitionTask(tx, taskID);
-    const waitProposalIDs = await readWaitProposalIDs(tx, taskID, result);
+
+    const waitProposalIDs = collectWaitProposalIDs(taskID, result);
 
     const nextState = pickNextState(reportedNext, {
       hasUnread: cursor.hasUnread,

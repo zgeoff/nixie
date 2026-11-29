@@ -5,9 +5,9 @@ import { conversationTaskID } from '../utils/conversation-task-id';
 
 const proposalIDSchema = z.string();
 
-// The proposals that the task raised while the step ran and whose settlement wakes it, each of
-// which the proposals module committed in a transaction of its own, on the task's thread. An
-// action's outcome and the conversation's next-turn note stand in for a settlement.
+// The proposals that the task raised while the step ran, each of which the proposals module
+// committed in a transaction of its own, on the task's thread. The conversation reads a settlement in
+// the note of its next turn, so it waits on none.
 export async function readRaisedProposals(
   context: Pick<TasksContext, 'log'>,
   taskID: string,
@@ -23,7 +23,6 @@ export async function readRaisedProposals(
     .select(sql`json_extract(payload, '$.proposalID')`.as('proposalID'))
     .where('thread', '=', taskID)
     .where('kind', '=', 'proposals.proposed')
-    .where(sql`json_extract(payload, '$.family')`, '!=', 'action')
     .where('sequence', '>', startSequence)
     .orderBy('sequence')
     .execute();

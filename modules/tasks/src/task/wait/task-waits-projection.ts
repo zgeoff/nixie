@@ -4,22 +4,24 @@ import { z } from 'zod';
 import type { TasksTables } from '../../types';
 import { taskWaitOpenedCodec } from '../codec/task-wait-opened-codec';
 import { parseTaskRecord } from '../record/parse-task-record';
+import { probeOpenWait } from './probe-open-wait';
 import { readOpeningWaitState } from './read-opening-wait-state';
 import { toSettledWaitState } from './to-settled-wait-state';
 
 const settledSchema = z.object({
   proposalID: z.string(),
+  family: z.string(),
   outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
 });
 
 const leftSchema = z.object({ proposalID: z.string() });
 
-// One row per wait that a step opened on a proposal its task raised. A settlement answers the wait,
-// and a withdrawal releases it, as a stop, an end of the task and a proposer that left do.
+// A closing record can land on another thread or outside the inbox, so closing a wait wakes its task
+// here rather than through the inbox.
 export const taskWaitsProjection: Projection = {
   table: 'task_waits',
   keyColumn: 'wait_id',
-  fold: (tx, record) => {
+  fold: async (tx, record) => {
     const db = tx.$extendTables<TasksTables>();
 
     if (record.kind === 'task.wait_opened') {
@@ -28,20 +30,36 @@ export const taskWaitsProjection: Projection = {
 
     if (record.kind === 'proposals.settled') {
       const settled = settledSchema.parse(record.payload);
+      const to = toSettledWaitState(settled.outcome);
 
-      return moveOpenWaits(
-        db,
-        { proposalID: settled.proposalID },
-        toSettledWaitState(settled.outcome),
-      );
+      const moved = await moveOpenWaits(db, { proposalID: settled.proposalID }, to);
+
+      if (shouldSettlementWake(settled)) {
+        await writeWaitWakes(tx, moved, {
+          sequence: record.sequence,
+          onlyWhenLast: to === 'released',
+        });
+      }
+
+      return moved.map((wait) => wait.waitID);
     }
 
     if (record.kind === 'proposals.proposer_left' && record.thread !== null) {
-      return moveOpenWaits(
+      const moved = await moveOpenWaits(
         db,
-        { proposalID: leftSchema.parse(record.payload).proposalID, taskID: record.thread },
+        {
+          proposalID: leftSchema.parse(record.payload).proposalID,
+          taskID: record.thread,
+        },
         'released',
       );
+
+      await writeWaitWakes(tx, moved, {
+        sequence: record.sequence,
+        onlyWhenLast: true,
+      });
+
+      return moved.map((wait) => wait.waitID);
     }
 
     const parsed = parseTaskRecord(record);
@@ -52,7 +70,13 @@ export const taskWaitsProjection: Projection = {
       (parsed?.kind === 'task.step_committed' && parsed.nextState === 'done') ||
       (parsed?.kind === 'task.step_errored' && parsed.nextState === 'failed');
 
-    return isEnd ? moveOpenWaits(db, { taskID: parsed.taskID }, 'released') : Promise.resolve([]);
+    if (!isEnd) {
+      return [];
+    }
+
+    const moved = await moveOpenWaits(db, { taskID: parsed.taskID }, 'released');
+
+    return moved.map((wait) => wait.waitID);
   },
 };
 
@@ -92,11 +116,16 @@ interface WaitMatch {
   readonly taskID?: string;
 }
 
+interface MovedWait {
+  readonly waitID: string;
+  readonly taskID: string;
+}
+
 async function moveOpenWaits(
   db: Transaction<TasksTables>,
   match: WaitMatch,
   to: 'answered' | 'released',
-): Promise<readonly string[]> {
+): Promise<readonly MovedWait[]> {
   let query = db.updateTable('task_waits').set({ wait_state: to }).where('wait_state', '=', 'open');
 
   if (match.proposalID !== undefined) {
@@ -107,7 +136,44 @@ async function moveOpenWaits(
     query = query.where('task_id', '=', match.taskID);
   }
 
-  const moved = await query.returning('wait_id').execute();
+  const moved = await query.returning(['wait_id', 'task_id']).execute();
 
-  return moved.map((row) => row.wait_id);
+  return moved.map((row) => ({ waitID: row.wait_id, taskID: row.task_id }));
+}
+
+// An approved action's own outcome wakes the task once the action has run, so its approval wakes
+// nothing, as the approval record itself does not.
+function shouldSettlementWake(settled: z.infer<typeof settledSchema>): boolean {
+  return settled.family !== 'action' || settled.outcome !== 'approved';
+}
+
+interface WaitWake {
+  readonly sequence: number;
+
+  // a released wait wakes its task only when the task waits on nothing else
+  readonly onlyWhenLast: boolean;
+}
+
+async function writeWaitWakes(
+  tx: Transaction<unknown>,
+  moved: readonly MovedWait[],
+  wake: WaitWake,
+): Promise<void> {
+  const db = tx.$extendTables<TasksTables>();
+  const taskIDs = [...new Set(moved.map((wait) => wait.taskID))];
+
+  for (const taskID of taskIDs) {
+    const hasOpenWait = await probeOpenWait(tx, taskID);
+
+    if (wake.onlyWhenLast && hasOpenWait) {
+      continue;
+    }
+
+    await db
+      .updateTable('tasks')
+      .set({ state: 'ready', updated_sequence: wake.sequence })
+      .where('task_id', '=', taskID)
+      .where('state', '=', 'waiting')
+      .execute();
+  }
 }

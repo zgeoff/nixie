@@ -360,7 +360,7 @@ export interface StepResult {
   readonly resolveInCommit?: (tx: Transaction<unknown>) => Promise<StepResult | null>;
 }
 
-export interface StepWait {
+interface StepWait {
   readonly proposalID: string;
 }
 
