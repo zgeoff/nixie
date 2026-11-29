@@ -28,6 +28,9 @@ export interface DesktopState {
   // the watches open now, which hold no turn
   readonly watches: { count: number };
 
+  // the browser and screen acts that run now, and when the last one ended
+  readonly acts: { running: number; endedAtMs: number | null };
+
   // the calls from the tools, which a take-over waits for
   readonly running: Set<RunningCall>;
 

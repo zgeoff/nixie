@@ -3,7 +3,7 @@ import { runComputerGuest } from '@heynixie/wire';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
-import { startComputer } from './start-computer';
+import { actSettleMs, startComputer } from './start-computer';
 
 function setupTest() {
   const clock = createFakeClock({ startMs: 1_000_000 });
@@ -70,10 +70,34 @@ function setupTest() {
     await computer.stop();
   });
 
+  const openCall = {
+    request: {
+      op: 'open' as const,
+      url: 'https://site.test/',
+      limits: { bodyBytes: 1000, timeoutMs: 1000, redirects: 1, textBytes: 1000, imageBytes: 1000 },
+      deniedRanges: [],
+    },
+    timeoutMs: 10_000,
+    scan: () => Promise.resolve({ kind: 'pass' as const }),
+    scanText: () => Promise.resolve({ kind: 'pass' as const }),
+  };
+
   return {
     clock,
     closes,
     computer,
+    runOpen: () => computer.call(openCall),
+    runClick: () =>
+      computer.call({
+        ...openCall,
+        request: {
+          op: 'act' as const,
+          tab: 'g1',
+          expectURL: 'https://site.test/',
+          acts: [{ kind: 'click' as const, element: 'E1' }],
+          submit: false,
+        },
+      }),
     waitForStartedWrite: () => startedWriteEntered.promise,
     finishStartedWrite: () => {
       startedWrite.resolve();
@@ -103,4 +127,24 @@ test('it writes no expiry for an ask that a take-over answers while its start re
   const cancelled = await ctx.computer.handover.cancel();
 
   expect([ctx.closes, cancelled]).toStrictEqual([[], { kind: 'not_asked' }]);
+});
+
+test('it reports no act while only a page open has run', async () => {
+  const ctx = setupTest();
+
+  await ctx.runOpen();
+
+  expect(ctx.computer.isActing()).toBe(false);
+});
+
+test('it reports an act from a click until the settle time has passed', async () => {
+  const ctx = setupTest();
+
+  await ctx.runClick();
+
+  const during = ctx.computer.isActing();
+
+  ctx.clock.advance(actSettleMs + 1);
+
+  expect([during, ctx.computer.isActing()]).toStrictEqual([true, false]);
 });

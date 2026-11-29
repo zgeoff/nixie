@@ -6,8 +6,7 @@ import {
   startTestLog,
 } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
-import { knownContactsProjection } from '../contact/known-contacts-projection';
-import { writeContactMarked } from '../contact/write-contact-marked';
+import { seedContactMarked } from '../test-utils/seed-contact-marked';
 import { placesProjection } from './places-projection';
 import { writePlaceAdded } from './write-place-added';
 import { writePlaceRemoved } from './write-place-removed';
@@ -17,7 +16,7 @@ async function setupTest() {
 
   const log = {
     ...started.log,
-    projections: [...started.log.projections, knownContactsProjection, placesProjection],
+    projections: [...started.log.projections, placesProjection],
   };
 
   return {
@@ -34,7 +33,7 @@ async function setupTest() {
 test('it gives the same rows and changes after a rebuild when a call uses a known contact', async () => {
   const ctx = await setupTest();
 
-  const marked = await writeContactMarked(ctx.context, {
+  const marked = await seedContactMarked(ctx.context, {
     destination: 'robin@example.org',
     name: 'Robin',
   });
@@ -48,7 +47,7 @@ test('it gives the same rows and changes after a rebuild when a call uses a know
         outcome: 'allow',
         stage: 5,
         rule: null,
-        permissions: [{ by: 'place', placeID: marked.contact.contactID, trust: 'known' }],
+        permissions: [{ by: 'place', placeID: marked, trust: 'known' }],
       },
       payload: { tool: 'gmail.send' },
     },

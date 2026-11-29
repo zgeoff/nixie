@@ -3,9 +3,7 @@ import { buildShortIDFromUUID } from '@heynixie/db';
 import { readRecords, runProjectionRebuild } from '@heynixie/log';
 import { removeTestRecordKey, startTestLog } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
-import { knownContactsProjection } from '../contact/known-contacts-projection';
-import { writeContactMarked } from '../contact/write-contact-marked';
-import { writeContactUnmarked } from '../contact/write-contact-unmarked';
+import { seedContactMarked, seedContactUnmarked } from '../test-utils/seed-contact-marked';
 import { placesProjection } from './places-projection';
 import { readPlaceRefs } from './read-place-refs';
 import { readPlaces } from './read-places';
@@ -18,7 +16,7 @@ async function setupTest() {
 
   const log = {
     ...started.log,
-    projections: [...started.log.projections, knownContactsProjection, placesProjection],
+    projections: [...started.log.projections, placesProjection],
   };
 
   const published = { count: 0 };
@@ -124,7 +122,7 @@ test('it refuses a second entry for a key that an entry already holds', async ()
 test('it refuses a key that a known contact already holds', async () => {
   const ctx = await setupTest();
 
-  await writeContactMarked(ctx.context, { destination: 'sam@example.org', name: 'Sam' });
+  await seedContactMarked(ctx.context, { destination: 'sam@example.org', name: 'Sam' });
 
   const added = await writePlaceAdded(ctx.context, {
     key: { kind: 'address', address: 'sam@example.org' },
@@ -372,7 +370,7 @@ test('it covers nothing once the key of an address place is gone', async () => {
 test('it folds a known contact into a place at known with the short ID its contact ID gives', async () => {
   const ctx = await setupTest();
 
-  const marked = await writeContactMarked(ctx.context, {
+  const marked = await seedContactMarked(ctx.context, {
     destination: 'Sam@Example.org',
     name: 'Sam',
   });
@@ -381,8 +379,8 @@ test('it folds a known contact into a place at known with the short ID its conta
 
   expect(places).toStrictEqual([
     {
-      placeID: marked.contact.contactID,
-      shortID: buildShortIDFromUUID(marked.contact.contactID),
+      placeID: marked,
+      shortID: buildShortIDFromUUID(marked),
       key: { kind: 'address', address: 'sam@example.org' },
       trust: 'known',
       name: 'Sam',
@@ -397,8 +395,8 @@ test('it folds a known contact into a place at known with the short ID its conta
 test('it gives a contact that is no address, number or handle a raw key of its exact string', async () => {
   const ctx = await setupTest();
 
-  await writeContactMarked(ctx.context, { destination: 'owner/skills', name: null });
-  await writeContactMarked(ctx.context, { destination: 'example.org', name: null });
+  await seedContactMarked(ctx.context, { destination: 'owner/skills', name: null });
+  await seedContactMarked(ctx.context, { destination: 'example.org', name: null });
 
   const listedKeys = await readPlaces(ctx.log);
 
@@ -418,7 +416,7 @@ test('it gives a contact a raw key when a place already holds its key', async ()
     addedBy: 'you',
   });
 
-  await writeContactMarked(ctx.context, { destination: 'sam@example.org', name: null });
+  await seedContactMarked(ctx.context, { destination: 'sam@example.org', name: null });
 
   const listedPairs = await readPlaces(ctx.log);
 
@@ -431,12 +429,12 @@ test('it gives a contact a raw key when a place already holds its key', async ()
 test('it lists the new name of a contact you renamed', async () => {
   const ctx = await setupTest();
 
-  const marked = await writeContactMarked(ctx.context, {
+  const marked = await seedContactMarked(ctx.context, {
     destination: 'sam@example.org',
     name: 'Sam',
   });
 
-  await writePlaceChanged(ctx.context, { placeID: marked.contact.contactID, name: 'Sam at work' });
+  await writePlaceChanged(ctx.context, { placeID: marked, name: 'Sam at work' });
 
   const listedNames = await readPlaces(ctx.log);
 
@@ -446,17 +444,17 @@ test('it lists the new name of a contact you renamed', async () => {
 test('it keeps the new name of a contact with a raw key in the erasable fields only', async () => {
   const ctx = await setupTest();
 
-  const marked = await writeContactMarked(ctx.context, {
+  const marked = await seedContactMarked(ctx.context, {
     destination: 'owner/skills',
     name: 'Sam',
   });
 
-  await writePlaceChanged(ctx.context, { placeID: marked.contact.contactID, name: 'Sam at work' });
+  await writePlaceChanged(ctx.context, { placeID: marked, name: 'Sam at work' });
 
   const [changed] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['places.changed'] });
 
   expect([changed?.record.payload, changed?.record.erasable]).toStrictEqual([
-    { placeID: marked.contact.contactID },
+    { placeID: marked },
     { status: 'readable', fields: { name: 'Sam at work' } },
   ]);
 });
@@ -464,12 +462,12 @@ test('it keeps the new name of a contact with a raw key in the erasable fields o
 test('it removes the place of a contact that is unmarked', async () => {
   const ctx = await setupTest();
 
-  const marked = await writeContactMarked(ctx.context, {
+  const marked = await seedContactMarked(ctx.context, {
     destination: 'sam@example.org',
     name: null,
   });
 
-  await writeContactUnmarked(ctx.context, marked.contact.contactID);
+  await seedContactUnmarked(ctx.context, marked);
 
   const refs = await readPlaceRefs(ctx.log.writer.db);
 

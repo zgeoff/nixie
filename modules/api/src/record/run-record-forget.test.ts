@@ -5,12 +5,12 @@ import { buildMockWriteCaller, readPurgeRows } from '@heynixie/memory/test-utils
 import {
   placesActedCodec,
   readPlaces,
-  writeContactMarked,
   writePlaceActed,
   writePlaceAdded,
   writePlaceChanged,
   writePlaceRemoved,
 } from '@heynixie/policy';
+import { seedContactMarked } from '@heynixie/policy/test-utils';
 import {
   reminderCancelledCodec,
   reminderSetCodec,
@@ -361,7 +361,7 @@ test('it forgets a personal place by its add record and erases its later name ch
 test('it forgets a contact you marked by a later change of its entry and shreds its marking record', async () => {
   const ctx = await setupTest();
 
-  const marked = await writeContactMarked(ctx.context, {
+  const marked = await seedContactMarked(ctx.context, {
     destination: 'sam@example.org',
     name: 'Sam',
   });
@@ -372,7 +372,7 @@ test('it forgets a contact you marked by a later change of its entry and shreds 
       definitions: ctx.context.definitions,
       runInForce: () => Promise.resolve(),
     },
-    { placeID: marked.contact.contactID, name: 'Sam at work' },
+    { placeID: marked, name: 'Sam at work' },
   );
 
   invariant(changed.status === 'changed');
@@ -404,7 +404,7 @@ test('it forgets a contact you marked by a later change of its entry and shreds 
 test('it forgets a contact you marked by its marking record', async () => {
   const ctx = await setupTest();
 
-  await writeContactMarked(ctx.context, { destination: 'sam@example.org', name: 'Sam' });
+  await seedContactMarked(ctx.context, { destination: 'sam@example.org', name: 'Sam' });
 
   const [marking] = await readRecords(ctx.context.log, {
     afterSequence: 0,

@@ -20,6 +20,15 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
     return { kind: binding.kind, actionID: binding.actionID, choice: binding.choice };
   }
 
+  if (binding.kind === 'place') {
+    return {
+      kind: binding.kind,
+      action: binding.action,
+      target: binding.target,
+      trust: binding.trust ?? null,
+    };
+  }
+
   if (binding.kind === 'revoke') {
     return { kind: binding.kind, passkeyID: binding.passkeyID };
   }

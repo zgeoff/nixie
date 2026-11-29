@@ -296,3 +296,55 @@ test('it fails the code check for a contact name that is only the start of a lon
 
   expect(decided.decision.consent?.codeCheck).toBe('fail');
 });
+
+test('it passes the code check for a typed name that matches a place at read, over its whole domain', async () => {
+  const ctx = setupTest({
+    messages: [buildTypedMessage(3, 'Check the Library for the book', 1_794_550_000_000)],
+    inputs: {
+      places: [
+        {
+          placeID: 'p1',
+          shortID: 'p1',
+          key: { kind: 'site', domain: 'library.example.org', subdomains: true },
+          trust: 'read',
+          name: 'Library',
+        },
+      ],
+    },
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      turnMessageSequence: 3,
+      destinations: [{ value: 'https://catalog.library.example.org/find', replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision.consent?.codeCheck).toBe('pass');
+});
+
+test('it fails the code check for a typed name that matches a place whose domain the destination is outside of', async () => {
+  const ctx = setupTest({
+    messages: [buildTypedMessage(3, 'Check the Library for the book', 1_794_550_000_000)],
+    inputs: {
+      places: [
+        {
+          placeID: 'p1',
+          shortID: 'p1',
+          key: { kind: 'site', domain: 'library.example.org', subdomains: false },
+          trust: 'read',
+          name: 'Library',
+        },
+      ],
+    },
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      turnMessageSequence: 3,
+      destinations: [{ value: 'https://catalog.library.example.org/find', replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision.consent?.codeCheck).toBe('fail');
+});

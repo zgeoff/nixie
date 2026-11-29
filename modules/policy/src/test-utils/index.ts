@@ -6,3 +6,5 @@ export { readStarterDecisionPoint } from './read-starter-decision-point';
 export { readStarterRules, readStarterRulesText } from './read-starter-rules';
 export { useChatChannels } from './use-chat-channels';
 export { buildRuleEntry } from './build-rule-entry';
+export type { ContactSeed, ContactSeedContext } from './seed-contact-marked';
+export { seedContactMarked, seedContactUnmarked } from './seed-contact-marked';

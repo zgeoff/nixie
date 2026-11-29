@@ -125,7 +125,7 @@ export interface SpawnedNixie extends BootFiles {
   readonly readWriterEpoch: () => Promise<number | null>;
 
   // Marks a destination as a known contact, which lets a send to it pass the destination limits.
-  readonly markKnownContact: (destination: string) => Promise<void>;
+  readonly markKnownPlace: (destination: string) => Promise<void>;
 
   readonly waitForQueueCheck: () => Promise<void>;
 
@@ -301,8 +301,8 @@ export async function createSpawnedNixie(
     ...reader,
     readSweptStates: sweep.readSweptStates,
     waitForRecord: (matches) => waitForMatch(reader.readRecords, matches, recordTimeoutMs),
-    markKnownContact: async (destination) => {
-      await runHostCommand(files.configPath, ['contacts', 'mark-known', destination]);
+    markKnownPlace: async (destination) => {
+      await runHostCommand(files.configPath, ['places', 'mark-known', destination]);
     },
     waitForQueueCheck: () => waitForQueueCheck(reader.readRecords, recordTimeoutMs),
     waitForModelCalls: (count) => waitForModelCalls(doubles.model, count),

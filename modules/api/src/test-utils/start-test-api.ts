@@ -111,6 +111,9 @@ interface TestAPI {
   // handler
   readonly readTakeoverCount: () => number;
 
+  // whether the assistant's browser act runs, which the places page refuses changes during
+  readonly setActing: (isActing: boolean) => void;
+
   // every line the watch route and its relay logged
   readonly logged: readonly string[];
 
@@ -206,7 +209,8 @@ export async function startTestAPI(
     open: ReturnType<ComputerWatchPort['readWatch']>;
     takeover: ReturnType<ComputerWatchPort['readTakeover']>;
     takeoverReads: number;
-  } = { open: null, takeover: null, takeoverReads: 0 };
+    isActing: boolean;
+  } = { open: null, takeover: null, takeoverReads: 0, isActing: false };
 
   const logged: string[] = [];
 
@@ -224,6 +228,7 @@ export async function startTestAPI(
 
       return watching.takeover;
     },
+    readIsActing: () => watching.isActing,
     logger: (event, fields) => {
       logged.push(JSON.stringify({ event, fields }));
     },
@@ -310,6 +315,9 @@ export async function startTestAPI(
       watching.takeover = takeover;
     },
     readTakeoverCount: () => watching.takeoverReads,
+    setActing: (isActing) => {
+      watching.isActing = isActing;
+    },
     logged,
   };
 }
@@ -323,6 +331,7 @@ interface TestContextDeps {
   readonly readMcp: NonNullable<APIContext['readMcp']>;
   readonly readWatch: ComputerWatchPort['readWatch'];
   readonly readTakeover: ComputerWatchPort['readTakeover'];
+  readonly readIsActing: ComputerWatchPort['readIsActing'];
   readonly logger: ComputerWatchPort['logger'];
   readonly spendGateway: ReturnType<typeof buildStubSpendGateway> | null;
   readonly isGatewayMetered: boolean;
@@ -383,6 +392,7 @@ async function createTestContext(
       logger: deps.logger,
       readWatch: deps.readWatch,
       readTakeover: deps.readTakeover,
+      readIsActing: deps.readIsActing,
     },
     definitions: readTestDefinitions,
     ...(deps.spendGateway === null
@@ -466,6 +476,11 @@ function startTestApp(
         },
       }),
       runInForceSeed: () => Promise.resolve(),
+      readPlaces: () => ({
+        log: context.log,
+        definitions: context.definitions,
+        runInForce: () => Promise.resolve(),
+      }),
     },
     () => null,
   );

@@ -4,7 +4,6 @@ import type { HostRouterOptions } from '../types';
 import { createHostActionProcedures } from './create-host-action-procedures';
 import { createHostBackupProcedures } from './create-host-backup-procedures';
 import { createHostBudgetProcedures } from './create-host-budget-procedures';
-import { createHostContactProcedures } from './create-host-contact-procedures';
 import { createHostDefinitionProcedures } from './create-host-definition-procedures';
 import { createHostItemProcedures } from './create-host-item-procedures';
 import { createHostLogProcedures } from './create-host-log-procedures';
@@ -12,6 +11,7 @@ import { createHostMandateProcedures } from './create-host-mandate-procedures';
 import { createHostMcpProcedures } from './create-host-mcp-procedures';
 import { createHostNixieProcedures } from './create-host-nixie-procedures';
 import { createHostPasskeyProcedures } from './create-host-passkey-procedures';
+import { createHostPlaceProcedures } from './create-host-place-procedures';
 import { createHostPromptProposalProcedures } from './create-host-prompt-proposal-procedures';
 import { createHostProposalProcedures } from './create-host-proposal-procedures';
 import { createHostRecoveryProcedures } from './create-host-recovery-procedures';
@@ -93,11 +93,7 @@ export function createHostRouter(options: HostRouterOptions) {
       .use(gated)
       .router(createHostDefinitionProcedures(options.readDefinitions)),
     actions: hostImplementer.actions.use(gated).router(createHostActionProcedures(options.context)),
-    contacts: hostImplementer.contacts
-      .use(gated)
-      .router(
-        createHostContactProcedures({ ...options.context, runInForceSeed: options.runInForceSeed }),
-      ),
+    places: hostImplementer.places.use(gated).router(createHostPlaceProcedures(options.readPlaces)),
     turnInputs: hostImplementer.turnInputs
       .use(gated)
       .router(createHostTurnInputProcedures(options.turnInputs)),
