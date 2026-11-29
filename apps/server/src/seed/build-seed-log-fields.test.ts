@@ -9,7 +9,7 @@ import {
   runSeed,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { buildSeedLogFields } from './build-seed-log-fields';
 
 async function setupTest() {
@@ -23,7 +23,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

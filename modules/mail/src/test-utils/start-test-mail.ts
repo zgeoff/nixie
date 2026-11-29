@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
 import type { Definitions, Log, Writer } from '@heynixie/log';
-import { logProjections, parseJSONObject, startWriter } from '@heynixie/log';
+import { logProjections, parseJSONObject } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import type { TasksContext } from '@heynixie/tasks';
 import { tasksProjections } from '@heynixie/tasks';
 import {
@@ -88,7 +89,7 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
 
   const clock = createFakeClock({ startMs: Date.parse('2027-03-09T00:00:00Z') });
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

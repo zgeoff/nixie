@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import type { LogFields } from '@heynixie/logger';
 import { buildImpSandboxAdapter } from '@heynixie/sandbox-imp';
 import { startFakeImp, startSharedImpd } from '@heynixie/sandbox-imp/test-utils';
@@ -43,7 +43,7 @@ async function setupTest() {
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   stack.defer(() => writer.stop());
 

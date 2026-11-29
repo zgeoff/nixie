@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log, Writer } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 
 // The log of a writer that the test can stop, as a restart does.
 export type StoppableLog = Log & { readonly writer: Writer };
@@ -18,7 +19,7 @@ export async function startTestLog(clock: Clock): Promise<StoppableLog> {
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

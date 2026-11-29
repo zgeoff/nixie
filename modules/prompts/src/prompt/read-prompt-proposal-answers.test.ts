@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RecordInput } from '@heynixie/log';
-import { startWriter, writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { promptsOverrideProposedCodec } from '../override/prompts-override-proposed-codec';
 import { mapPromptProposalRecord } from './map-prompt-proposal-record';
@@ -18,7 +19,7 @@ async function setupTest() {
 
   stack.defer(() => rm(directory, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Projection } from '@heynixie/log';
-import { readRecords, startWriter, withWriteTransaction, writeRecords } from '@heynixie/log';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { placesProjection, readPlaceRefs } from '@heynixie/policy';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { tasksProjections } from '@heynixie/tasks';
@@ -49,7 +50,7 @@ async function setupTest(config: { readonly projections?: readonly Projection[] 
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir: directory,
 
     clock: { now: () => Date.parse('2026-10-16T09:00:00Z'), sleep: () => Promise.resolve() },

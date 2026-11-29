@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { tasksProjections, writeInboxRecords } from '@heynixie/tasks';
 import {
@@ -27,7 +28,7 @@ async function setupTest() {
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   stack.defer(() => writer.stop());
 

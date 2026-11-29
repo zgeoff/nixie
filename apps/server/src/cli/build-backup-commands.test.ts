@@ -2,7 +2,8 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBackupLock, localDataStorage, startWriter } from '@heynixie/log';
+import { claimBackupLock, localDataStorage } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import invariant from 'tiny-invariant';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { runCLI } from './run-cli';
@@ -30,7 +31,7 @@ test('it backs up the data of a running server into the directory it names, and 
     secrets: [],
   });
 
-  const writer = await startWriter({ dataDir: files.dataDir });
+  const writer = await startTestWriter({ dataDir: files.dataDir });
 
   onTestFinished(() => writer.stop());
 
@@ -58,7 +59,7 @@ test('it refuses a backup while a restore holds the data directory, and exits 1'
     secrets: [],
   });
 
-  const writer = await startWriter({ dataDir: files.dataDir });
+  const writer = await startTestWriter({ dataDir: files.dataDir });
 
   onTestFinished(() => writer.stop());
 
@@ -121,7 +122,7 @@ test('it refuses a restore while a server runs on the data directory', async () 
     secrets: [],
   });
 
-  const writer = await startWriter({ dataDir: files.dataDir });
+  const writer = await startTestWriter({ dataDir: files.dataDir });
 
   onTestFinished(() => writer.stop());
 

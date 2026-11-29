@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildStubDefinitionsRepo, buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { buildMockCheckerAnswer } from '@heynixie/memory/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { PageReply } from '@heynixie/wire';
@@ -26,7 +26,7 @@ async function setupTest() {
 
   await mkdir(root);
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { loadSkillPin } from './load-skill-pin';
 import { recordSkillPin } from './record-skill-pin';
 import { recordSkillReload } from './record-skill-reload';
@@ -16,7 +16,7 @@ async function setupTest() {
 
   stack.defer(() => rm(directory, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

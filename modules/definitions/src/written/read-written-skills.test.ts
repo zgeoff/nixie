@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startWriter, withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import invariant from 'tiny-invariant';
 import { checkSkillFiles } from '../skill/check-skill-files';
 import { readWrittenSkills } from './read-written-skills';
@@ -18,7 +19,7 @@ async function setupTest() {
 
   stack.defer(() => rm(directory, { recursive: true, force: true }));
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir: directory,
     clock: { now: () => Date.parse('2026-10-16T09:00:00Z'), sleep: () => Promise.resolve() },
   });

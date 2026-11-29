@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords, runLogReset, startWriter, withWriteTransaction } from '@heynixie/log';
+import { readRecords, runLogReset, withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import invariant from 'tiny-invariant';
 import { createPathSource } from '../definition/create-path-source';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
@@ -31,7 +32,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

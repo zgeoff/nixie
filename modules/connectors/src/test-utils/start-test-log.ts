@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 
 export async function startTestLog(clock?: Clock): Promise<Log> {
   const stack = new AsyncDisposableStack();
@@ -17,7 +18,7 @@ export async function startTestLog(clock?: Clock): Promise<Log> {
 
   const writerOptions = clock === undefined ? { dataDir } : { dataDir, clock };
 
-  const writer = await startWriter(writerOptions);
+  const writer = await startTestWriter(writerOptions);
 
   stack.defer(() => writer.stop());
 

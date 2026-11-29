@@ -1,11 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getDataFilePath, startWriter } from '@heynixie/log';
 import type { TestTemplateOptions } from '@heynixie/testing';
 import { readTestTemplate } from '@heynixie/testing';
-import { readDataFiles } from './read-data-files';
+import { getDataFilePath } from '../data/get-data-file-path';
+import { startWriter } from '../writer/start-writer';
 import { createMigratedTemplate, writeMigratedData } from './write-migrated-data';
 
 async function setupTest() {
@@ -54,19 +54,34 @@ test('it writes a data directory that a writer opens with no migration left to r
   expect(writer.migration.from).toBe(writer.migration.to);
 });
 
+test('it writes a data directory whose first writer starts at the first epoch', async () => {
+  const ctx = await setupTest();
+
+  await writeMigratedData(ctx.dataDir, ctx.io);
+
+  const writer = await startWriter({ dataDir: ctx.dataDir });
+
+  onTestFinished(() => writer.stop());
+
+  expect(writer.epoch).toBe(1);
+});
+
 test('it gives each data directory files of its own that a change to the other leaves alone', async () => {
   const ctx = await setupTest();
 
   await writeMigratedData(ctx.dataDir, ctx.io);
   await writeMigratedData(ctx.otherDir, ctx.io);
 
-  const before = await readDataFiles(ctx.otherDir);
+  const otherDatabase = getDataFilePath(ctx.otherDir, 'nixie.db');
+
+  const before = await readFile(otherDatabase);
 
   await writeFile(getDataFilePath(ctx.dataDir, 'nixie.db'), 'a changed database');
 
-  const after = await readDataFiles(ctx.otherDir);
+  const files = await readdir(ctx.otherDir);
+  const after = await readFile(otherDatabase);
 
-  expect(before.map((file) => file.name)).toIncludeSameMembers(['nixie.db', 'keys.db']);
+  expect(files).toIncludeSameMembers(['nixie.db', 'keys.db']);
   expect(after).toStrictEqual(before);
 });
 

@@ -5,7 +5,7 @@ import { readQueryRows } from '@heynixie/db';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { startTestLog } from '../test-utils/start-test-log';
-import { startWriter } from '../writer/start-writer';
+import { startTestWriter } from '../test-utils/start-test-writer';
 import { readRecords } from './read-records';
 import { runLogReset } from './run-log-reset';
 import { writeRecords } from './write-records';
@@ -314,7 +314,7 @@ test('it finishes a reset that a crash cut short after the keys were gone', asyn
 
   await ctx.writer.stop();
 
-  const writer = await startWriter({ dataDir: ctx.dataDir });
+  const writer = await startTestWriter({ dataDir: ctx.dataDir });
 
   onTestFinished(() => writer.stop());
 

@@ -1,4 +1,4 @@
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import type { TestTasks } from './start-test-tasks';
 
 export async function startNextTestWriter<Started extends TestTasks>(
@@ -6,7 +6,7 @@ export async function startNextTestWriter<Started extends TestTasks>(
 ): Promise<Started> {
   await tasks.writer.stop();
 
-  const writer = await startWriter({ dataDir: tasks.dataDir });
+  const writer = await startTestWriter({ dataDir: tasks.dataDir });
 
   tasks.defer(() => writer.stop());
 

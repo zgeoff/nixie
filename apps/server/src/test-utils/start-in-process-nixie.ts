@@ -6,6 +6,7 @@ import type { SpeechLayer } from '@heynixie/calls';
 import { countTextTokens } from '@heynixie/compaction';
 import type { LogRecord } from '@heynixie/log';
 import { startWriter } from '@heynixie/log';
+import { writeMigratedData } from '@heynixie/log/test-utils';
 import type { LogFields, LogLevel, Logger } from '@heynixie/logger';
 import type { SandboxRecorder, ToolTargetResolver } from '@heynixie/sandbox';
 import type { ReceivedFrame, StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
@@ -29,7 +30,6 @@ import { readDataFiles } from './read-data-files';
 import { readTestRecords } from './read-test-records';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
-import { writeMigratedData } from './write-migrated-data';
 
 export interface InProcessNixieOptions {
   readonly extraConfig?: readonly string[];

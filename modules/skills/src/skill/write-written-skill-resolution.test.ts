@@ -11,7 +11,8 @@ import {
   writeWrittenSkill,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords, startWriter, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { writeWrittenSkillResolution } from './write-written-skill-resolution';
@@ -29,7 +30,7 @@ async function setupTest() {
 
   await mkdir(root);
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

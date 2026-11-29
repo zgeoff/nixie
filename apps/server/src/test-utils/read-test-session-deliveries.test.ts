@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { logProjections, startWriter, writeRecords } from '@heynixie/log';
+import { logProjections, writeRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { readTestSessionDeliveries } from './read-test-session-deliveries';
 
 async function setupTest() {
@@ -22,7 +23,7 @@ async function setupTest() {
 
 test('it lists the versions of a recall that a turn end covers', async () => {
   const ctx = await setupTest();
-  const writer = await startWriter({ dataDir: ctx.dataDir });
+  const writer = await startTestWriter({ dataDir: ctx.dataDir });
 
   onTestFinished(() => writer.stop());
 

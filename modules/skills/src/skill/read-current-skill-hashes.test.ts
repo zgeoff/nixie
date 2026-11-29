@@ -11,7 +11,8 @@ import {
   writeWrittenSkillState,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startWriter, withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import invariant from 'tiny-invariant';
 import { readCurrentSkillHashes } from './read-current-skill-hashes';
 
@@ -26,7 +27,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

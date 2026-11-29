@@ -16,8 +16,9 @@ import type { BackupPass } from '@heynixie/backup';
 import { getBackupStagingDir, startBackupSchedule } from '@heynixie/backup';
 import { writeTestBackupReceipt } from '@heynixie/backup/test-utils';
 import type { HostContractClient } from '@heynixie/contract';
-import { localDataStorage, logProjections, makeErasureRunner, startWriter } from '@heynixie/log';
+import { localDataStorage, logProjections, makeErasureRunner } from '@heynixie/log';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import {
   defaultGateLimits,
   defaultOwnerPronouns,
@@ -51,7 +52,7 @@ async function setupTest() {
 
   const clock = createFakeClock({ startMs: Date.parse('2026-11-02T09:00:00Z') });
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

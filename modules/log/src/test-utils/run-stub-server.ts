@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import { startWriter } from '../writer/start-writer';
+import { startTestWriter } from './start-test-writer';
 
 const dataDir = process.argv.at(2);
 
@@ -7,7 +7,7 @@ if (dataDir === undefined) {
   throw new Error('usage: run-stub-server.ts <data directory>');
 }
 
-const writer = await startWriter({ dataDir });
+const writer = await startTestWriter({ dataDir });
 
 console.log(`writer epoch ${writer.epoch}`);
 

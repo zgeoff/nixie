@@ -17,7 +17,8 @@ import {
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import type { JSONObject, Log } from '@heynixie/log';
-import { logProjections, removeRecordKey, startWriter, withWriteTransaction } from '@heynixie/log';
+import { logProjections, removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { memoryProjections } from '@heynixie/memory';
 import type { PolicyCall } from '@heynixie/policy';
 import {
@@ -70,7 +71,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
 
   const clock = createFakeClock({ startMs: Date.parse('2026-11-02T09:00:00Z') });
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

@@ -6,7 +6,8 @@ import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
 import type { Log, Projection } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxRecorder, sandboxesProjection } from '@heynixie/sandbox';
@@ -78,7 +79,7 @@ export async function startTestSessionHost(
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir,
     ...(options.clock === undefined ? {} : { clock: options.clock }),
   });

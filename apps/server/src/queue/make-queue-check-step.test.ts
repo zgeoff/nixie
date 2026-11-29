@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { actionsProjection, writeUnknownOutcomes } from '@heynixie/actions';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { logProjections, readRecords, startWriter } from '@heynixie/log';
+import { logProjections, readRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { TasksContext } from '@heynixie/tasks';
 import {
@@ -28,7 +29,7 @@ import { makeQueueCheckStep } from './make-queue-check-step';
 
 async function setupTest() {
   const dataDir = await mkdtemp(`${tmpdir()}/nixie-queue-check-`);
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   onTestFinished(async () => {
     await writer.stop();

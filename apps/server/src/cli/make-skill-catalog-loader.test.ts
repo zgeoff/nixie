@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { DefinitionsInForce } from '@heynixie/definitions';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { bindHarness } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { loadSkillPin } from '@heynixie/skills';
@@ -23,7 +23,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

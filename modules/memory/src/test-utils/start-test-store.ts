@@ -1,6 +1,7 @@
 import type { Log } from '@heynixie/log';
-import { logProjections, makeErasureRunner, startWriter } from '@heynixie/log';
+import { logProjections, makeErasureRunner } from '@heynixie/log';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { waitAtFaultPoint } from '@heynixie/tasks';
 import { buildExpiryErasable } from '../expiry/build-expiry-erasable';
@@ -25,7 +26,7 @@ export async function startTestStore(
     'writer' | 'log' | 'store' | 'runner' | 'expiry' | 'destroyMoment' | 'effectCalls'
   >
 > {
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir: wiring.dataDir,
     keyStoreBusyTimeoutMs: options.keyStoreBusyTimeoutMs,
     ...(options.logClock === undefined ? {} : { clock: options.logClock }),

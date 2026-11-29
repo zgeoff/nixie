@@ -15,3 +15,5 @@ export type { TestErasureEffects } from './build-test-erasure-effects';
 export { buildTestErasureEffects } from './build-test-erasure-effects';
 export type { TestErasureRequest, TestErasureTarget } from './build-test-erasable';
 export { buildTestErasable } from './build-test-erasable';
+export type { MigratedDataIO, MigratedTemplateIO } from './write-migrated-data';
+export { createMigratedTemplate, writeMigratedData } from './write-migrated-data';

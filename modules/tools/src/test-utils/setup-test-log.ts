@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-writer';
 import { placesProjection } from '@heynixie/policy';
 
 interface TestLog {
@@ -27,7 +28,7 @@ export async function setupTestLog(options: TestLogOptions = {}): Promise<TestLo
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir,
     ...(options.clock === undefined ? {} : { clock: options.clock }),
   });
