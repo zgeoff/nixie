@@ -4,21 +4,14 @@ import { z } from 'zod';
 import type { TasksTables } from '../../types';
 import { taskWaitOpenedCodec } from '../codec/task-wait-opened-codec';
 import { parseTaskRecord } from '../record/parse-task-record';
-import { isSettlementWaking } from './is-settlement-waking';
 import { readOpeningWaitState } from './read-opening-wait-state';
+import { readSettlementWaits } from './read-settlement-waits';
 import { toSettledWaitState } from './to-settled-wait-state';
-
-const settledSchema = z.object({
-  proposalID: z.string(),
-  family: z.string(),
-  outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
-  byProposer: z.boolean().default(false),
-});
 
 const leftSchema = z.object({ proposalID: z.string() });
 
-// A closing record can land on another thread or outside the inbox, so closing a wait wakes its task
-// here rather than through the inbox.
+// The tasks projection wakes the task of a closed wait, so the log records that change on the
+// tasks table. This projection keeps each wait's state and the record that woke its task.
 export const taskWaitsProjection: Projection = {
   table: 'task_waits',
   keyColumn: 'wait_id',
@@ -28,20 +21,13 @@ export const taskWaitsProjection: Projection = {
     }
 
     if (record.kind === 'proposals.settled') {
-      const settled = settledSchema.parse(record.payload);
-
-      return closeOpenWaits(tx, {
-        match: { proposalID: settled.proposalID },
-        to: toSettledWaitState(settled.outcome),
-        wokeSequence: isSettlementWaking(settled) ? record.sequence : null,
-      });
+      return settleWaits(tx, record);
     }
 
     if (record.kind === 'proposals.proposer_left' && record.thread !== null) {
-      return closeOpenWaits(tx, {
-        match: { proposalID: leftSchema.parse(record.payload).proposalID, taskID: record.thread },
-        to: 'released',
-        wokeSequence: null,
+      return releaseWaits(tx, {
+        proposalID: leftSchema.parse(record.payload).proposalID,
+        taskID: record.thread,
       });
     }
 
@@ -57,11 +43,7 @@ export const taskWaitsProjection: Projection = {
       return Promise.resolve([]);
     }
 
-    return closeOpenWaits(tx, {
-      match: { taskID: parsed.taskID },
-      to: 'released',
-      wokeSequence: null,
-    });
+    return releaseWaits(tx, { taskID: parsed.taskID });
   },
 };
 
@@ -97,44 +79,53 @@ async function openWait(
   return inserted.map((row) => row.wait_id);
 }
 
-interface WaitClose {
-  readonly match: { readonly proposalID?: string; readonly taskID?: string };
-  readonly to: 'answered' | 'released';
+const outcomeSchema = z.object({
+  outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
+});
 
-  // the closing record when the close wakes the task, else null
-  readonly wokeSequence: number | null;
-}
-
-// Closing a wait wakes its waiting task, unless the task's own call or its end closed it.
-async function closeOpenWaits(
+async function settleWaits(
   tx: Transaction<unknown>,
-  close: WaitClose,
+  record: EnvelopeRecord,
 ): Promise<readonly string[]> {
   const db = tx.$extendTables<TasksTables>();
 
-  let query = db
-    .updateTable('task_waits')
-    .set({ wait_state: close.to, woke_sequence: close.wokeSequence })
-    .where('wait_state', '=', 'open');
+  const waits = await readSettlementWaits(tx, record);
 
-  if (close.match.proposalID !== undefined) {
-    query = query.where('proposal_id', '=', close.match.proposalID);
-  }
+  const state = toSettledWaitState(outcomeSchema.parse(record.payload).outcome);
 
-  if (close.match.taskID !== undefined) {
-    query = query.where('task_id', '=', close.match.taskID);
-  }
-
-  const moved = await query.returning(['wait_id', 'task_id']).execute();
-
-  if (close.wokeSequence !== null && moved.length > 0) {
+  for (const wait of waits) {
     await db
-      .updateTable('tasks')
-      .set({ state: 'ready', updated_sequence: close.wokeSequence })
-      .where('task_id', 'in', [...new Set(moved.map((row) => row.task_id))])
-      .where('state', '=', 'waiting')
+      .updateTable('task_waits')
+      .set({ wait_state: state, woke_sequence: wait.wakes ? record.sequence : null })
+      .where('wait_id', '=', wait.waitID)
       .execute();
   }
+
+  return waits.map((wait) => wait.waitID);
+}
+
+interface WaitRelease {
+  readonly proposalID?: string;
+  readonly taskID: string;
+}
+
+// A task that left a proposal, or ended, already knows, so its released waits wake nothing.
+async function releaseWaits(
+  tx: Transaction<unknown>,
+  release: WaitRelease,
+): Promise<readonly string[]> {
+  let query = tx
+    .$extendTables<TasksTables>()
+    .updateTable('task_waits')
+    .set({ wait_state: 'released', woke_sequence: null })
+    .where('wait_state', '=', 'open')
+    .where('task_id', '=', release.taskID);
+
+  if (release.proposalID !== undefined) {
+    query = query.where('proposal_id', '=', release.proposalID);
+  }
+
+  const moved = await query.returning('wait_id').execute();
 
   return moved.map((row) => row.wait_id);
 }

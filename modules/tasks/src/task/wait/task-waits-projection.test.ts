@@ -729,6 +729,82 @@ test('it readies a task whose waited proposal a settlement on the conversation t
   expect(state).toBe('ready');
 });
 
+test('it leaves a task idle in waiting when its step read the settlement of a proposal it lists as a wait', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeSettlement(taskID, { proposalID: 'proposal-a', outcome: 'approved' });
+
+  const inbox = await readInbox(ctx.context, taskID);
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: inbox.map((record) => record.sequence),
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('waiting');
+});
+
+test('it wakes a task whose waited proposal the conversation that raised it withdrew', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(conversationTaskID, 'proposal-a', 'skill');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeSettlement(conversationTaskID, {
+    proposalID: 'proposal-a',
+    outcome: 'withdrawn',
+    byProposer: true,
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('ready');
+});
+
+test('it records the wake of a task on the tasks table among the changes of a settlement on the conversation thread', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(conversationTaskID, 'proposal-a', 'skill');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeSettlement(conversationTaskID, { proposalID: 'proposal-a', outcome: 'approved' });
+
+  const records = await readRecords(ctx.context.log, { afterSequence: 0 });
+
+  const settlement = records.findLast((entry) => entry.record.kind === 'proposals.settled');
+
+  invariant(settlement);
+
+  expect(settlement.changes).toContainEqual(
+    expect.objectContaining({ projection: 'tasks', key: taskID }),
+  );
+});
+
 test('it keeps a task waiting on its approved action proposal until the action has run', async () => {
   const ctx = await setupTest();
   const claim = await createTestClaim(ctx.context, 'send the invoice');

@@ -25,7 +25,7 @@ stateDiagram-v2
   running --> done: the step commits as done
   running --> failed: 3 steps in a row throw
   failed --> ready: a restart, or a server start for a conversation that an older release left failed
-  waiting --> ready: a record lands in the inbox, a server start revives a started task with work left, or the user retries the conversation's failed turn
+  waiting --> ready: a record lands in the inbox, a settlement closes a wait, a server start revives a started task with work left, or the user retries the conversation's failed turn
   running --> paused: the step ends after a pause
   ready --> paused: a pause
   waiting --> paused: a pause
@@ -41,8 +41,9 @@ stateDiagram-v2
 ```
 
 A task's row in the tasks [projection](../../glossary.md) holds its state, and every change of state
-is a record on the task's thread, so a rebuild of the projection gives the live rows. Every state
-but closed can move to closed, which the diagram leaves out, as
+is a record in the log, so a rebuild of the projection gives the live rows. Most such records sit on
+the task's thread, and a settlement that closes a [wait](#waits) can sit on another. Every state but
+closed can move to closed, which the diagram leaves out, as
 [pause, stop and close](#pause-stop-and-close) describes. A running task whose runner died stays
 running until a claim or the restart sweep takes it back
 ([leases and the restart sweep](./leases-and-restart-sweep.md)).
@@ -184,14 +185,15 @@ waits on a reply or a proposal.
   - a release at the task's end, which the ends bullet below covers.
 
   An action's lapse lands in the task's inbox, because no action may be left to tell the task. The
-  fold that closes a wait moves its task from `waiting` to `ready`, whichever thread the closing
-  record lands on, because some closing records reach no inbox of the task, such as a settlement on
-  the conversation's thread. Such a task wakes with nothing new in its inbox. A task whose closing
-  record is also in its inbox is already `ready`, so that record wakes it once. The wait's row in
-  `task_waits` keeps the sequence of the record whose close woke the task. A wait can close while
-  its task runs a step, and then the step's commit of `wait` leaves the task `ready`, unless the
-  step read that record. A step that reads the answer and commits `wait` with no open wait leaves
-  its task `waiting` with nothing unread, the idle state, until an inbox record wakes it.
+  tasks projection moves the task of a wait that a settlement closes from `waiting` to `ready`,
+  whichever thread the settlement lands on, because some settlements reach no inbox of the task,
+  such as one on the conversation's thread. Such a task wakes with nothing new in its inbox. A task
+  whose closing record is also in its inbox is already `ready`, so that record wakes it once. The
+  wait's row in `task_waits` keeps the sequence of the record whose close woke the task. A wait can
+  close while its task runs a step, or before the step lists it, and then the step's commit of
+  `wait` leaves the task `ready`, unless the step read that record. A step that reads the answer and
+  commits `wait` with no open wait leaves its task `waiting` with nothing unread, the idle state,
+  until an inbox record wakes it.
 
 - **Ends.** A stop, a close, a step that commits as done and a failure release every open wait of
   the task. Only an open wait moves, so an answered wait stays answered.

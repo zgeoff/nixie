@@ -8,6 +8,7 @@ import { isInboxRecord } from '../../utils/is-inbox-record';
 import { isWakingRecord } from '../../utils/is-waking-record';
 import type { TaskRecord } from '../record/parse-task-record';
 import { parseTaskRecord } from '../record/parse-task-record';
+import { readSettlementWaits } from '../wait/read-settlement-waits';
 
 export const tasksProjection: Projection = {
   table: 'tasks',
@@ -19,8 +20,16 @@ export const tasksProjection: Projection = {
       return updateResetCursor(db, record.thread, record.sequence);
     }
 
+    const woken = record.kind === 'proposals.settled' ? await updateWaitWakes(tx, record) : [];
+
     if (isInboxRecord(record) && record.thread !== null) {
-      return isWakingRecord(record) ? updateInbox(db, record.thread, record.sequence) : [];
+      return isWakingRecord(record)
+        ? [...woken, ...(await updateInbox(db, record.thread, record.sequence))]
+        : woken;
+    }
+
+    if (woken.length > 0) {
+      return woken;
     }
 
     const parsed = parseTaskRecord(record);
@@ -48,6 +57,32 @@ async function updateResetCursor(
     .executeTakeFirst();
 
   return row === undefined ? [] : [taskID];
+}
+
+// A settlement can land on another thread or outside the inbox, so the close of a wait wakes its
+// task here, through the open waits it closes.
+async function updateWaitWakes(
+  tx: Transaction<unknown>,
+  record: EnvelopeRecord,
+): Promise<readonly string[]> {
+  const waits = await readSettlementWaits(tx, record);
+
+  const taskIDs = [...new Set(waits.filter((wait) => wait.wakes).map((wait) => wait.taskID))];
+
+  if (taskIDs.length === 0) {
+    return [];
+  }
+
+  const woken = await tx
+    .$extendTables<TasksTables>()
+    .updateTable('tasks')
+    .set({ state: 'ready', updated_sequence: record.sequence })
+    .where('task_id', 'in', taskIDs)
+    .where('state', '=', 'waiting')
+    .returning('task_id')
+    .execute();
+
+  return woken.map((row) => row.task_id);
 }
 
 async function updateInbox(

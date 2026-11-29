@@ -24,6 +24,9 @@ export interface OpeningWaitState {
 
   // true when the record that closed the wait first wakes its task
   readonly wakes: boolean;
+
+  // the record that closed the wait, or null for an open wait
+  readonly closedSequence: number | null;
 }
 
 // The state that a wait on a proposal takes when it opens: released when its task already left the
@@ -46,12 +49,12 @@ export async function readOpeningWaitState(
     .executeTakeFirst();
 
   if (left !== undefined) {
-    return { state: 'released', wakes: false };
+    return { state: 'released', wakes: false, closedSequence: left.sequence };
   }
 
   const settlement = await tasks
     .selectFrom('records')
-    .select('payload')
+    .select(['sequence', 'thread', 'payload'])
     .where('kind', '=', 'proposals.settled')
     .where('sequence', '<', beforeSequence)
     .where(sql`json_extract(payload, '$.proposalID')`, '=', wait.proposalID)
@@ -60,10 +63,14 @@ export async function readOpeningWaitState(
     .executeTakeFirst();
 
   if (settlement === undefined) {
-    return { state: 'open', wakes: false };
+    return { state: 'open', wakes: false, closedSequence: null };
   }
 
   const settled = settledPayloadSchema.parse(JSON.parse(settlement.payload));
 
-  return { state: toSettledWaitState(settled.outcome), wakes: isSettlementWaking(settled) };
+  return {
+    state: toSettledWaitState(settled.outcome),
+    wakes: isSettlementWaking({ ...settled, thread: settlement.thread }, wait.taskID),
+    closedSequence: settlement.sequence,
+  };
 }

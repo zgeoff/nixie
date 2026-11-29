@@ -799,6 +799,115 @@ test('it keeps the run that waited on a proposal when a settlement on the conver
   expect(runs.map((run) => run.opened.triggerKey)).toStrictEqual(['key-1']);
 });
 
+test('it opens the run of a fire of another key once the run that a settlement on the conversation thread woke has read it and gone idle', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await seedDefinitionTask(ctx, {
+    definitionID: 'water-the-tomatoes',
+    definitionHash: 'hash-1',
+    policy: { wakeable: true },
+  });
+
+  await writeTestTriggerFire(ctx.context, taskID, {
+    definitionHash: 'hash-1',
+    dedupeKey: 'key-1',
+  });
+
+  const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(claim);
+
+  const inbox = await readInbox(ctx.context, taskID);
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: inbox.map((record) => record.sequence),
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await withWriteTransaction(ctx.writer, (tx) =>
+    writeThreadRecordInTransaction(tx, ctx.context, {
+      kind: 'proposals.settled',
+      definitions: ctx.definitions,
+      thread: 'conversation',
+      payload: {
+        proposalID: 'proposal-a',
+        shortID: 'proposal-a',
+        family: 'skill',
+        outcome: 'approved',
+        answeredBy: null,
+        usedBy: null,
+        detail: null,
+        task: null,
+        replaced: null,
+        byProposer: false,
+      },
+    }),
+  );
+
+  await ctx.claimAndRun();
+
+  await writeTestTriggerFire(ctx.context, taskID, {
+    definitionHash: 'hash-1',
+    dedupeKey: 'key-2',
+  });
+
+  await ctx.claimAndRun();
+
+  const runs = await ctx.readRuns(taskID);
+
+  expect(runs.map((run) => run.opened.triggerKey)).toStrictEqual(['key-1', 'key-2']);
+});
+
+test('it opens the run of a fire of another key beside an unread settlement of a proposal that no wait names', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await seedDefinitionTask(ctx, {
+    definitionID: 'water-the-tomatoes',
+    definitionHash: 'hash-1',
+    policy: { wakeable: true },
+  });
+
+  await writeTestTriggerFire(ctx.context, taskID, {
+    definitionHash: 'hash-1',
+    dedupeKey: 'key-1',
+  });
+
+  await ctx.claimAndRun();
+
+  await withWriteTransaction(ctx.writer, (tx) =>
+    writeThreadRecordInTransaction(tx, ctx.context, {
+      kind: 'proposals.settled',
+      definitions: ctx.definitions,
+      thread: taskID,
+      payload: {
+        proposalID: 'proposal-z',
+        shortID: 'proposal-z',
+        family: 'skill',
+        outcome: 'approved',
+        answeredBy: null,
+        usedBy: null,
+        detail: null,
+        task: null,
+        replaced: null,
+        byProposer: false,
+      },
+    }),
+  );
+
+  await writeTestTriggerFire(ctx.context, taskID, {
+    definitionHash: 'hash-1',
+    dedupeKey: 'key-2',
+  });
+
+  await ctx.claimAndRun();
+
+  const runs = await ctx.readRuns(taskID);
+
+  expect(runs.map((run) => run.opened.triggerKey)).toStrictEqual(['key-1', 'key-2']);
+});
+
 test('it claims a fire whose version is not stored and opens no task run', async () => {
   const ctx = await setupTest();
 

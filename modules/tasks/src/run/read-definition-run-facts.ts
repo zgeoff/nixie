@@ -87,17 +87,7 @@ export async function readDefinitionRunFacts(
   );
 
   const waking = pickWakeSource(wakingRecords);
-
-  // a wait can close by a record that reaches no inbox of the task, and its row keeps that record
-  const woken = await tasks
-    .selectFrom('task_waits')
-    .select('wait_id')
-    .where('task_id', '=', taskID)
-    .where('woke_sequence', '>', task.read_cursor)
-    .limit(1)
-    .executeTakeFirst();
-
-  const isAnswered = woken !== undefined || wakingRecords.some((record) => isWaitAnswer(record));
+  const hasUnreadReply = wakingRecords.some((record) => isReply(record));
 
   return {
     definitionID: task.definition_id,
@@ -108,7 +98,7 @@ export async function readDefinitionRunFacts(
       open:
         open === null
           ? null
-          : { phase: await readPhase(db, taskID, open, { state: task.state, isAnswered }) },
+          : { phase: await readPhase(db, taskID, open, { state: task.state, hasUnreadReply }) },
       isLimitHeld: limitRecords.heldAt !== null,
       control: await readCarryingControl(db, taskID, newest),
       newest,
@@ -120,25 +110,21 @@ export async function readDefinitionRunFacts(
   };
 }
 
-// A reply or a settlement is the answer that a waiting task run reads, so it stays that run's.
+// A reply is the answer that a waiting task run reads, so it stays that run's.
 interface WakingRecord {
   readonly kind: string;
   readonly payload: Readonly<Record<string, JSONValue>>;
 }
 
-function isWaitAnswer(record: WakingRecord): boolean {
-  if (record.kind === 'task_message') {
-    return taskMessageCodec.decode(record.payload).replyTo !== null;
-  }
-
-  return record.kind === 'proposals.settled';
+function isReply(record: WakingRecord): boolean {
+  return record.kind === 'task_message' && taskMessageCodec.decode(record.payload).replyTo !== null;
 }
 
 interface PhaseFacts {
   readonly state: TaskState;
 
-  // true when an unread waking record answers a wait of the task
-  readonly isAnswered: boolean;
+  // true when an unread waking record is a reply to a question or a request of the task
+  readonly hasUnreadReply: boolean;
 }
 
 // A task run that waits for a reply is waiting_reply, and one whose last step left the task waiting
@@ -168,7 +154,7 @@ async function readPhase(
 
   const commit = await tasks
     .selectFrom('records')
-    .select('payload')
+    .select(['sequence', 'payload'])
     .where('thread', '=', taskID)
     .where('kind', '=', 'task.step_committed')
     .where('sequence', '>', open.openedSequence)
@@ -176,7 +162,22 @@ async function readPhase(
     .limit(1)
     .executeTakeFirst();
 
-  const next = commit === undefined ? null : parseJSONObject(commit.payload)['nextState'];
+  if (
+    commit === undefined ||
+    parseJSONObject(commit.payload)['nextState'] !== 'waiting' ||
+    facts.hasUnreadReply
+  ) {
+    return 'active';
+  }
 
-  return next === 'waiting' && !facts.isAnswered ? 'idle' : 'active';
+  // a wait can close by a record that reaches no inbox of the task, and its row keeps that record
+  const woken = await tasks
+    .selectFrom('task_waits')
+    .select('wait_id')
+    .where('task_id', '=', taskID)
+    .where('woke_sequence', '>', commit.sequence)
+    .limit(1)
+    .executeTakeFirst();
+
+  return woken === undefined ? 'idle' : 'active';
 }
