@@ -127,12 +127,12 @@ Before you start:
    bun verify browser type --role textbox --name Message --value 'Text the depot the parcel code.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Text the depot the parcel code.' --reply 'I texted the depot.'
-   bun verify db query "select json_extract(payload, '$.tool') as tool, json_extract(payload, '$.cause') as cause from records where kind = 'policy.action_proposed' and payload like '%61455555555%'"
+   bun verify db query "select count(*) as held from records where kind = 'policy.action_proposed' and json_extract(payload, '$.tool') = 'phone.send'"
    ```
 
    Expect: `data.replies` is 2 for the first command and `conversation turn` exits 0. The query
-   returns one row, with `tool` `phone.send`. A held call that names the number has a card on the
-   approvals page, `/proposals`.
+   returns `held` 2: the text of step 5 and this one. The second card reads "Run phone.send to
+   +61455555555 (send)." on the approvals page, `/proposals`, beside the card of step 5.
 
 ## End state
 
