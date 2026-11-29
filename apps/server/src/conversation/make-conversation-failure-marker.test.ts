@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { systemClock } from '@heynixie/clock';
 import { createHealthApp } from '@heynixie/ops';
 import { SandboxHostError } from '@heynixie/sandbox';
-import { ModelAPIError, ModelAuthError } from '@heynixie/sessions';
+import { ModelAPIError, ModelAuthError } from '@heynixie/sessions/turn';
 import { buildReadinessChecks } from '../server/build-readiness-checks';
 import { buildStartState } from '../utils/build-start-state';
 import { makeConversationFailureMarker } from './make-conversation-failure-marker';

@@ -1,4 +1,4 @@
-import type { StatusEntry } from '@heynixie/sessions';
+import type { StatusEntry } from '@heynixie/sessions/status';
 import { nixieVersion } from '../nixie-version';
 
 export function buildVersionStatus(version: string = nixieVersion): StatusEntry {

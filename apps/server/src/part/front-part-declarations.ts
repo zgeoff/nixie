@@ -9,7 +9,7 @@ import {
   makeFaultSafeDecisionPoint,
   writeChatChannels,
 } from '@heynixie/policy';
-import { buildRunSettings } from '@heynixie/sessions';
+import { buildRunSettings } from '@heynixie/sessions/runner';
 import invariant from 'tiny-invariant';
 import { buildServerCoding } from '../coding/build-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';

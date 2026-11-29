@@ -4,13 +4,13 @@ import type { ModelCredentials, ModelsConfig } from '@heynixie/models';
 import { bindHarness, resolveModelCredentials, resolveRoleProfile } from '@heynixie/models';
 import type { SandboxAdapter, SandboxImageKey } from '@heynixie/sandbox';
 import { sandboxSizes } from '@heynixie/sandbox';
-import type {
-  ConversationMemory,
-  ConversationMemorySettings,
-  ConversationRunner,
-  ConversationRunnerOptions,
-} from '@heynixie/sessions';
-import { buildGuestCommand, getHarnessImage, startConversationRunner } from '@heynixie/sessions';
+import type { ConversationMemory, ConversationMemorySettings } from '@heynixie/sessions/memory';
+import type { ConversationRunner, ConversationRunnerOptions } from '@heynixie/sessions/runner';
+import {
+  buildGuestCommand,
+  getHarnessImage,
+  startConversationRunner,
+} from '@heynixie/sessions/runner';
 import type { TaskMessaging, TasksContext } from '@heynixie/tasks';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';

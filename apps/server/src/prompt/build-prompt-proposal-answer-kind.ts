@@ -1,7 +1,7 @@
 import type { Log } from '@heynixie/log';
 import type { PromptProposalAnswerEvent } from '@heynixie/prompts';
 import { readPromptProposalAnswers, renderPromptProposalAnswer } from '@heynixie/prompts';
-import type { EventKind } from '@heynixie/sessions';
+import type { EventKind } from '@heynixie/sessions/events';
 
 // modules/sessions imports modules/prompts, so the event kind that joins them lives here.
 export function buildPromptProposalAnswerKind(

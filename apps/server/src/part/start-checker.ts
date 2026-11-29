@@ -1,5 +1,5 @@
-import type { CheckerTask } from '@heynixie/sessions';
-import { startCheckerTask } from '@heynixie/sessions';
+import type { CheckerTask } from '@heynixie/sessions/checker';
+import { startCheckerTask } from '@heynixie/sessions/checker';
 import { toImageNames } from '../sandbox/to-image-names';
 import type { ServerParts } from '../types';
 

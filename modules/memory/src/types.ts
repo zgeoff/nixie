@@ -3,10 +3,10 @@ import type { ContentSource, Definitions, ErasureRegistry, JSONObject, Log } fro
 import type {
   MemoryApproval,
   PinnedCoreUse,
-  SessionIndex,
   TurnMemory,
   TurnMemoryAsk,
-} from '@heynixie/sessions';
+} from '@heynixie/sessions/memory';
+import type { SessionIndex } from '@heynixie/sessions/runner';
 import type { Selectable, Transaction } from 'kysely';
 import type {
   GateContext,

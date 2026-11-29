@@ -8,7 +8,7 @@ import type {
 } from '@heynixie/log';
 import { readExpiredSequences, readRecords } from '@heynixie/log';
 import { readVoidedReplies } from '@heynixie/models';
-import { renderImageMarkers, renderOwnerText } from '@heynixie/sessions';
+import { renderImageMarkers, renderOwnerText } from '@heynixie/sessions/memory';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { formatToolEntry } from '../tool/format-tool-entry';

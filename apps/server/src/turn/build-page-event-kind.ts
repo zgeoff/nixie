@@ -2,7 +2,7 @@ import type { RenderedPageEvent } from '@heynixie/devices';
 import { devicePageEventCodec, renderPageEvent, toRenderedPageEvent } from '@heynixie/devices';
 import type { Log } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { EventKind } from '@heynixie/sessions';
+import type { EventKind } from '@heynixie/sessions/events';
 
 const readLimit = 1000;
 

@@ -13,7 +13,7 @@ import {
 import { writeRecords } from '@heynixie/log';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
-import { checkerOwner } from '@heynixie/sessions';
+import { checkerOwner } from '@heynixie/sessions/checker';
 import { conversationTaskID, taskCreatedCodec } from '@heynixie/tasks';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';

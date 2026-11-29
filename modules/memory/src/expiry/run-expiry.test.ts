@@ -9,7 +9,7 @@ import {
   runProjectionRebuild,
 } from '@heynixie/log';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
-import { writeWorkerTurnEnded } from '@heynixie/sessions';
+import { writeWorkerTurnEnded } from '@heynixie/sessions/worker';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';

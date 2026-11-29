@@ -1,4 +1,4 @@
-import type { CheckerAnswer } from '@heynixie/sessions';
+import type { CheckerAnswer } from '@heynixie/sessions/checker';
 import type { ReviewReason } from '../gate/gate-context';
 
 export function pickCheckerReviewReason(answer: CheckerAnswer): ReviewReason {

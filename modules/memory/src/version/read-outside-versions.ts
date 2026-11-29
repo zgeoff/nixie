@@ -1,5 +1,5 @@
 import type { Log } from '@heynixie/log';
-import type { TurnNoteRange } from '@heynixie/sessions';
+import type { TurnNoteRange } from '@heynixie/sessions/turn';
 import type { MemoryChange, MemoryOrigin, MemoryTables } from '../types';
 
 export interface OutsideVersion {

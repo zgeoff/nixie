@@ -1,4 +1,4 @@
-import type { PinnedCoreUse } from '@heynixie/sessions';
+import type { PinnedCoreUse } from '@heynixie/sessions/memory';
 import type { StoreParts } from '../types';
 import { countPinnedCoreTokens } from '../utils/count-pinned-core-tokens';
 import { getPinnedCoreBudget } from './get-pinned-core-budget';

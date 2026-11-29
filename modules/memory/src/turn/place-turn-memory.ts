@@ -1,6 +1,6 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { TurnMemory } from '@heynixie/sessions';
-import { memoryRecalledCodec } from '@heynixie/sessions';
+import type { TurnMemory } from '@heynixie/sessions/memory';
+import { memoryRecalledCodec } from '@heynixie/sessions/records';
 import { readDeliverableItems } from '../item/read-deliverable-items';
 import type { ItemSearch, RecalledItem, SearchFallback, SearchMode, StoreParts } from '../types';
 import { buildItemSearch } from '../view/build-item-search';

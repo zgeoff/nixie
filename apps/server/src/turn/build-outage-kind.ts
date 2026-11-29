@@ -1,7 +1,7 @@
 import type { Log } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { EventKind } from '@heynixie/sessions';
-import { formatEventTime } from '@heynixie/sessions';
+import type { EventKind } from '@heynixie/sessions/events';
+import { formatEventTime } from '@heynixie/sessions/events';
 import { z } from 'zod';
 import type { StartOutage } from '../types';
 

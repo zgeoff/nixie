@@ -1,5 +1,5 @@
 import type { StatusEvent, StatusEventRange } from '@heynixie/connections';
-import type { EventKind } from '@heynixie/sessions';
+import type { EventKind } from '@heynixie/sessions/events';
 import { renderConnectionEvent } from './render-connection-event';
 
 // The events block's entry for connections: a line for each change into a status the model hears

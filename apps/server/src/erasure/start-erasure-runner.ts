@@ -13,7 +13,7 @@ import { localDataStorage, makeErasureRunner } from '@heynixie/log';
 import { buildExpiryErasable, expiryErasableDescriptor } from '@heynixie/memory';
 import type { ExpiryRequest } from '@heynixie/memory';
 import { buildTextErasable, phoneTextErasableDescriptor } from '@heynixie/phone';
-import { readCleanedTaskIDs } from '@heynixie/sessions';
+import { readCleanedTaskIDs } from '@heynixie/sessions/runner';
 import { waitAtFaultPoint } from '@heynixie/tasks';
 import invariant from 'tiny-invariant';
 import type { ServerPartValues } from '../part/server-part-values';

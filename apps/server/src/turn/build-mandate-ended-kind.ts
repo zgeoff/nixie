@@ -1,7 +1,7 @@
 import { mandateEndedCodec, readMandateTitles } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { EventKind } from '@heynixie/sessions';
+import type { EventKind } from '@heynixie/sessions/events';
 
 export interface MandateEndedEvent {
   readonly mandateID: string;

@@ -10,13 +10,9 @@ import {
   buildProposalMergeKind,
 } from '@heynixie/memory';
 import { buildNoteForgottenKind } from '@heynixie/notebook';
-import type { TurnNote, TurnNoteRequest } from '@heynixie/sessions';
-import {
-  buildCompactionHeadsUpKind,
-  buildEventRegistry,
-  buildProposalSettledKind,
-  buildRetriedTurnKind,
-} from '@heynixie/sessions';
+import { buildEventRegistry, buildProposalSettledKind } from '@heynixie/sessions/events';
+import type { TurnNote, TurnNoteRequest } from '@heynixie/sessions/turn';
+import { buildCompactionHeadsUpKind, buildRetriedTurnKind } from '@heynixie/sessions/turn';
 import { buildSkillReloadKind } from '@heynixie/skills';
 import { conversationTaskID } from '@heynixie/tasks';
 import type { ForgetNoticesConfig } from '../config/forget-notices-config-schema';

@@ -4,7 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./checker": "./src/entries/checker/index.ts",
+    "./events": "./src/entries/events/index.ts",
+    "./memory": "./src/entries/memory/index.ts",
+    "./records": "./src/entries/records/index.ts",
+    "./runner": "./src/entries/runner/index.ts",
+    "./status": "./src/entries/status/index.ts",
+    "./turn": "./src/entries/turn/index.ts",
+    "./worker": "./src/entries/worker/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {

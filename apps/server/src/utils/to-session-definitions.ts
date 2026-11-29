@@ -1,5 +1,5 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import type { SessionDefinitions } from '@heynixie/sessions';
+import type { SessionDefinitions } from '@heynixie/sessions/runner';
 
 export function toSessionDefinitions(inForce: DefinitionsInForce | null): SessionDefinitions {
   return {

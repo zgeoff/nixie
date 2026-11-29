@@ -1,6 +1,6 @@
 import type { Log } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { EventKind } from '@heynixie/sessions';
+import type { EventKind } from '@heynixie/sessions/events';
 import { skillsReloadedCodec } from './skills-reloaded-codec';
 
 export interface SkillReloadChange {

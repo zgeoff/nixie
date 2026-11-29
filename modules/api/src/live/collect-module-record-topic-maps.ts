@@ -15,7 +15,7 @@ import { policyRecordTopics } from '@heynixie/policy';
 import { promptsRecordTopics } from '@heynixie/prompts';
 import { proposalRecordTopics } from '@heynixie/proposals';
 import { remindersRecordTopics } from '@heynixie/reminders';
-import { sessionsRecordTopics, workerRecordTopics } from '@heynixie/sessions';
+import { sessionsRecordTopics, workerRecordTopics } from '@heynixie/sessions/records';
 import { skillsRecordTopics } from '@heynixie/skills';
 import { spendRecordTopics } from '@heynixie/spend';
 import { tasksRecordTopics } from '@heynixie/tasks';

@@ -2,7 +2,7 @@ import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log';
 import { buildMemoryChangeKind } from '@heynixie/memory';
 import { startTestMemoryStore } from '@heynixie/memory/test-utils';
-import { buildEventRegistry } from '@heynixie/sessions';
+import { buildEventRegistry } from '@heynixie/sessions/events';
 import invariant from 'tiny-invariant';
 import { startTestServer } from '../test-utils/start-test-server';
 import { writeStartRecord } from '../utils/write-start-record';

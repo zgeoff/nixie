@@ -1,6 +1,6 @@
 import type { Log } from '@heynixie/log';
-import type { EventKind, NotedEvent } from '@heynixie/sessions';
-import { formatEventTime } from '@heynixie/sessions';
+import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
+import { formatEventTime } from '@heynixie/sessions/events';
 import { conversationTaskID } from '@heynixie/tasks';
 import invariant from 'tiny-invariant';
 import type { MemoryOrigin, MemoryStore } from '../types';

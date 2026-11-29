@@ -1,6 +1,6 @@
 import type { LogFields, Logger } from '@heynixie/logger';
 import { SandboxHostError } from '@heynixie/sandbox';
-import { ModelAPIError } from '@heynixie/sessions';
+import { ModelAPIError } from '@heynixie/sessions/turn';
 import type { StepErrored } from '@heynixie/tasks';
 
 export function makeStepErrorLogger(log: Logger): (errored: StepErrored) => void {

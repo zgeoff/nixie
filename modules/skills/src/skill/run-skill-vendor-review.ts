@@ -1,4 +1,4 @@
-import type { CheckerAnswer, RunCheck } from '@heynixie/sessions';
+import type { CheckerAnswer, RunCheck } from '@heynixie/sessions/checker';
 
 // The checker's model reads a bounded input, and a skill may hold up to the snapshot's size limit.
 const maxInputCharacters = 100_000;

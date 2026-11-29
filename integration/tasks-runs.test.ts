@@ -7,7 +7,7 @@ import {
 } from '@heynixie/definitions';
 import { startTestDefinitions } from '@heynixie/definitions/test-utils';
 import { parseJSONObject, readRecords } from '@heynixie/log';
-import { renderSessionMessages } from '@heynixie/sessions';
+import { renderSessionMessages } from '@heynixie/sessions/turn';
 import {
   buildTasksRunsTool,
   claimTask,

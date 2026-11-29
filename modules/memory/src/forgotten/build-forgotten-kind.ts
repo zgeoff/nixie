@@ -1,6 +1,6 @@
 import type { EnvelopeRecord, ErasableKind, Log, RecordKind } from '@heynixie/log';
 import { erasureFinishedCodec, readErasureParentIDs, readRecords } from '@heynixie/log';
-import type { EventKind, NotedEvent } from '@heynixie/sessions';
+import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
 
 export type ForgottenKind = 'memory' | 'moment' | 'message';
 

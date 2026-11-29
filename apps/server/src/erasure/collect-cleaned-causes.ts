@@ -1,5 +1,5 @@
 import type { ErasureSessionCause } from '@heynixie/log';
-import type { SessionCleanupCause } from '@heynixie/sessions';
+import type { SessionCleanupCause } from '@heynixie/sessions/runner';
 
 // The causes whose sessions an erasure cleans. A record forget cleans the session of each start
 // call that holds a removed brief, and a cause with no sessions has none to clean.

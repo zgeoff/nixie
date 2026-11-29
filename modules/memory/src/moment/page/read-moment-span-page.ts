@@ -9,7 +9,7 @@ import type {
 } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
 import { readVoidedReplies } from '@heynixie/models';
-import { renderOwnerText } from '@heynixie/sessions';
+import { renderOwnerText } from '@heynixie/sessions/memory';
 import type { OwnerImageMediaType } from '@heynixie/tasks';
 import { ownerMessageCodec } from '@heynixie/tasks';
 import { readRemovedSequences } from '../../record/read-removed-sequences';

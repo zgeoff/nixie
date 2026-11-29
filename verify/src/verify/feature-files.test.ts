@@ -133,7 +133,7 @@ test('it reaches the core files from the entries of the first feature', async ()
   const reached = await ctx.readReached(featureNames);
 
   expect([...reached]).toIncludeAllMembers([
-    'modules/sessions/src/index.ts',
+    'modules/sessions/src/entries/runner/index.ts',
     'modules/policy/src/index.ts',
     'modules/log/src/index.ts',
     'guests/conversation/src/main.ts',

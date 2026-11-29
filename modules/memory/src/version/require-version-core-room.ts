@@ -1,4 +1,4 @@
-import type { MemoryApproval } from '@heynixie/sessions';
+import type { MemoryApproval } from '@heynixie/sessions/memory';
 import type { Kysely } from 'kysely';
 import { toReviewReason } from '../gate/to-review-reason';
 import { readPinnedItems } from '../pinned/read-pinned-items';

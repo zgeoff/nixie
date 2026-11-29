@@ -120,8 +120,9 @@ const entryFileCache = new Map<string, readonly string[]>();
 // conversation page it opens. When you can't tell whether a file reaches a feature, add its folder
 // here: a missed feature costs more than a journey.
 const turnEntries = [
-  // the turn path: each turn's session, its sandbox runner, and the tools and records it uses
-  'modules/sessions/src/index.ts',
+  // the turn path: each turn's session and its sandbox runner, its status lines and events block,
+  // the memory it renders, and the records it writes
+  'modules/sessions/src/entries/{runner,turn,status,events,memory,records}/index.ts',
 
   // the input each turn starts from
   'modules/turn-inputs/src/index.ts',
@@ -243,10 +244,15 @@ export const featureFiles = {
   'chat-turn': readFeatureFiles('chat-turn', [
     connectionStatus,
 
+    // the worker tool, which every turn lists among its tools
+    'modules/sessions/src/entries/worker/index.ts',
+
     // the pages that the conversation page's navigation links, which no journey opens
     'apps/web/src/routes/{definitions,files,passkeys,reminders}.tsx',
   ]),
   'memory-approval': readFeatureFiles('memory-approval', [
+    // the checker that judges each memory the assistant proposes
+    'modules/sessions/src/entries/checker/index.ts',
     'apps/web/src/routes/{memory,moments,moments_.$momentID}.tsx',
   ]),
   'policy-proposal': readFeatureFiles('policy-proposal', ['apps/web/src/routes/proposals.tsx']),

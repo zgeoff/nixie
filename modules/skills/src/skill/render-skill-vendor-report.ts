@@ -1,7 +1,7 @@
 import type { SkillFrontmatter } from '@heynixie/definitions';
 import type { DestinationToken } from '@heynixie/memory';
 import { collectDestinationTokens } from '@heynixie/memory';
-import type { CheckerAnswer } from '@heynixie/sessions';
+import type { CheckerAnswer } from '@heynixie/sessions/checker';
 import { match } from 'ts-pattern';
 import type { ScriptCommand } from './collect-script-commands';
 import { collectScriptCommands } from './collect-script-commands';

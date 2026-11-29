@@ -1,5 +1,5 @@
 import type { AttentionConnection } from '@heynixie/connections';
-import { formatEventTime } from '@heynixie/sessions';
+import { formatEventTime } from '@heynixie/sessions/events';
 import { connectionStatusText } from './connection-status-text';
 import { fillStatusText } from './fill-status-text';
 import { renderConnectionAccount } from './render-connection-account';

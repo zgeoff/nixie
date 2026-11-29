@@ -1,4 +1,4 @@
-import type { MemoryRef, TurnMemoryAsk } from '@heynixie/sessions';
+import type { MemoryRef, TurnMemoryAsk } from '@heynixie/sessions/memory';
 import type { MemoryIndex } from '../memory/start-memory-index';
 import type { SearchFallback, SearchMode } from '../types';
 import type { MatchScores } from '../view/merge-rankings';

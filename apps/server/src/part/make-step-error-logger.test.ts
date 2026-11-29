@@ -3,7 +3,7 @@ import type { Logger } from '@heynixie/logger';
 import { makeLogger, startLineLog } from '@heynixie/logger';
 import { SandboxHostError } from '@heynixie/sandbox';
 import { buildImpPort } from '@heynixie/sandbox-imp';
-import { ModelAPIError } from '@heynixie/sessions';
+import { ModelAPIError } from '@heynixie/sessions/turn';
 import { createConversationTask } from '@heynixie/tasks';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import invariant from 'tiny-invariant';

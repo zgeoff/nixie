@@ -1,4 +1,4 @@
-import type { CallStepHooks } from '@heynixie/sessions';
+import type { CallStepHooks } from '@heynixie/sessions/runner';
 import { closeCutHandOffs } from '../hand-off/close-cut-hand-offs';
 import { sendTurnAnswer } from '../hand-off/send-turn-answer';
 import { endAskedCall } from '../hang-up/end-asked-call';

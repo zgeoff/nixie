@@ -1,5 +1,5 @@
 import { countTextTokens } from '@heynixie/compaction';
-import type { SessionIndex } from '@heynixie/sessions';
+import type { SessionIndex } from '@heynixie/sessions/runner';
 import { readFoldOrders } from '../fold/read-fold-orders';
 import type { StoreParts } from '../types';
 import { collectTopicRows } from './collect-topic-rows';

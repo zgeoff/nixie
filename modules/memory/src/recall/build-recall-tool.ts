@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { JSONObject } from '@heynixie/log';
-import type { MemoryLineOptions, NextVersion } from '@heynixie/sessions';
-import { renderMemoryLine } from '@heynixie/sessions';
+import type { MemoryLineOptions, NextVersion } from '@heynixie/sessions/memory';
+import { renderMemoryLine } from '@heynixie/sessions/memory';
 import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire';
 import { z } from 'zod';

@@ -1,7 +1,7 @@
 import { countTextTokens } from '@heynixie/compaction';
 import type { ContentSource } from '@heynixie/log';
-import type { MemoryApproval } from '@heynixie/sessions';
-import { renderSubjectGroups } from '@heynixie/sessions';
+import type { MemoryApproval } from '@heynixie/sessions/memory';
+import { renderSubjectGroups } from '@heynixie/sessions/memory';
 import { mintBlockID } from '@heynixie/wire';
 import type { MemoryOrigin, MemorySubject } from '../types';
 

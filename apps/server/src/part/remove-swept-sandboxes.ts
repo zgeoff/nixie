@@ -1,7 +1,7 @@
 import { computerOwner, legacyComputerOwners } from '@heynixie/connectors';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
 import { removeStaleSandboxes } from '@heynixie/sandbox';
-import { checkerOwner } from '@heynixie/sessions';
+import { checkerOwner } from '@heynixie/sessions/checker';
 import type { TasksContext } from '@heynixie/tasks';
 
 type SweptSandboxesOptions = Omit<StaleSandboxesOptions, 'log' | 'keptOwners'>;

@@ -1,4 +1,4 @@
-import { formatMemoryDay } from '@heynixie/sessions';
+import { formatMemoryDay } from '@heynixie/sessions/memory';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { StartedMemoryStore } from '../memory/start-memory-store';

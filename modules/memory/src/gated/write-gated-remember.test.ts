@@ -6,7 +6,7 @@ import {
 } from '@heynixie/contract/test-utils';
 import { writeRecords } from '@heynixie/log';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
-import { makeChecker } from '@heynixie/sessions';
+import { makeChecker } from '@heynixie/sessions/checker';
 import { makeGatedCall, waitForCondition } from '@heynixie/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
