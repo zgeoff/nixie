@@ -1,8 +1,8 @@
 import { collectTypedPlaces, isTypedPlaceCovering, readEvidenceMessages } from '@heynixie/policy';
 import { readOwnerMessagesBySequence } from '../owner/read-owner-messages-by-sequence';
-import { collectTypedSegments } from '../typed/collect-typed-segments';
+import { collectTypedWordSegments } from '../typed/collect-typed-word-segments';
 import type { MemoryContext } from '../types';
-import { collectMissingTokens } from './find-missing-token';
+import { collectUnkeyedTokens } from './find-missing-token';
 import type { ContentGateRequest } from './gate-context';
 
 // Passes when each destination in the text lies in a place that the user typed within the consent
@@ -22,10 +22,10 @@ export async function readTokenVerdict(
     { linkMaxAgeMs: context.gate.limits.linkMaxAgeMs },
   );
 
-  const segments = messages.flatMap((message) => collectTypedSegments(message));
+  const segments = messages.flatMap((message) => collectTypedWordSegments(message));
   const places = collectTypedPlaces(segments);
 
-  const missing = collectMissingTokens(request.text, segments.join('\n')).filter(
+  const missing = collectUnkeyedTokens(request.text, segments.join('\n')).filter(
     (token) => !isTypedPlaceCovering(places, token.raw),
   );
 

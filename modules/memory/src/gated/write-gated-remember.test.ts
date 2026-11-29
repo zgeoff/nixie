@@ -331,7 +331,16 @@ test.each([
   'it checks the tokens of a photo write against %s',
   async (_name, isLinked, offsetMs, expected) => {
     const memory = await startTestMemory({
-      gate: { clock: { now: () => Date.now() + offsetMs } },
+      gate: {
+        clock: { now: () => Date.now() + offsetMs },
+        limits: {
+          evidenceWindow: 1,
+          linkMaxAgeMs: 86_400_000,
+          proposalLapseMs: 1000,
+          proposalCap: 10,
+          closeMatchScore: 0.6,
+        },
+      },
     });
 
     const typed = await writeOwnerMessageRecord(memory.log, {
@@ -425,6 +434,69 @@ test.each([
   expect(row).toStrictEqual({
     checks: JSON.stringify({ tokens: expected, image: { messageSequence: photo, image: 1 } }),
   });
+});
+
+test.each<[string, string, string, 'applied' | 'proposed']>([
+  [
+    'a typed domain covers the subdomain that the write names',
+    'Use example.org',
+    'Reads the tide chart at api.example.org',
+    'applied',
+  ],
+  [
+    'a typed email address covers no bare domain of its host',
+    'Mail person@example.org',
+    'Reads the tide chart at example.org',
+    'proposed',
+  ],
+])('it checks the tokens of a quoted write where %s', async (_name, typedText, text, expected) => {
+  const memory = await startTestMemory({
+    gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
+  });
+
+  const typed = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: typedText,
+    spans: [{ start: 0, end: typedText.length, source: 'typed' }],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text,
+    quote: typedText,
+    caller: buildMockWriteCaller({
+      typedEvidence: { turnMessageSequence: typed, onBehalfOf: [] },
+    }),
+  });
+
+  expect(outcome.status).toBe(expected);
+});
+
+test('it proposes a quoted write whose destination you typed only in an older message that the turn does not link', async () => {
+  const memory = await startTestMemory({
+    gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
+  });
+
+  await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Our site is example.org',
+    spans: [{ start: 0, end: 23, source: 'typed' }],
+  });
+
+  const turn = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Remember the site',
+    spans: [{ start: 0, end: 17, source: 'typed' }],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'The site is example.org',
+    quote: 'Remember the site',
+    caller: buildMockWriteCaller({
+      typedEvidence: { turnMessageSequence: turn, onBehalfOf: [] },
+    }),
+  });
+
+  expect(outcome).toMatchObject({ status: 'proposed', reason: 'token_missing' });
 });
 
 test('it applies a write that quotes words typed on Gboard, a run-together word it split included', async () => {
@@ -664,7 +736,7 @@ test('it gives the checker your one message with when and where you sent it, and
     spans: [{ start: 0, end: 30, source: 'typed' }],
   });
 
-  await writeOwnerMessageRecord(memory.log, {
+  const turn = await writeOwnerMessageRecord(memory.log, {
     thread: 'conversation',
     text: 'My new number is 0400 000 002, the old one is gone: see screenshot',
     spans: [
@@ -677,7 +749,9 @@ test('it gives the checker your one message with when and where you sent it, and
   await memory.store.writes.remember({
     text: 'Phone number is 0400 000 002',
     quote: 'My new number is 0400 000 002',
-    caller: buildMockWriteCaller(),
+    caller: buildMockWriteCaller({
+      typedEvidence: { turnMessageSequence: turn, onBehalfOf: [] },
+    }),
   });
 
   expect(check).toHaveBeenCalledExactlyOnceWith({

@@ -5,7 +5,17 @@ export function findMissingToken(text: string, quote: string): DestinationToken 
   return collectMissingTokens(text, quote)[0] ?? null;
 }
 
-export function collectMissingTokens(text: string, quote: string): readonly DestinationToken[] {
+function collectMissingTokens(text: string, quote: string): readonly DestinationToken[] {
+  const hosts = new Set(collectDestinationTokens(quote).map((token) => getHost(token)));
+
+  return collectUnkeyedTokens(text, quote).filter(
+    (token) => !(token.kind === 'domain' && hosts.has(token.key)),
+  );
+}
+
+// The tokens of the text that the quote does not hold under the same kind and key, with no leniency
+// for the host of a quoted URL or email address.
+export function collectUnkeyedTokens(text: string, quote: string): readonly DestinationToken[] {
   const quoted = collectDestinationTokens(quote);
 
   const keys = new Set(quoted.map((token) => `${token.kind}:${token.key}`));
@@ -16,13 +26,9 @@ export function collectMissingTokens(text: string, quote: string): readonly Dest
       .flatMap((token) => (token.part === undefined ? [token.key] : [token.key, token.part])),
   );
 
-  const hosts = new Set(quoted.map((token) => getHost(token)));
-
   return collectDestinationTokens(text).filter(
     (token) =>
-      !keys.has(`${token.kind}:${token.key}`) &&
-      !(isNumberKind(token) && numbers.has(token.key)) &&
-      !(token.kind === 'domain' && hosts.has(token.key)),
+      !keys.has(`${token.kind}:${token.key}`) && !(isNumberKind(token) && numbers.has(token.key)),
   );
 }
 

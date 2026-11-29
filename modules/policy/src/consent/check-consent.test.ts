@@ -415,6 +415,12 @@ test.each<[string, string, string, 'pass' | 'fail']>([
     'pass',
   ],
   [
+    'a typed public suffix covers its own name',
+    'Publish the notes to github.io',
+    'https://github.io/notes',
+    'pass',
+  ],
+  [
     'a typed public suffix covers no subdomain',
     'Publish the notes to github.io',
     'https://sam.github.io/notes',

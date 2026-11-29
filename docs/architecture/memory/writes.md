@@ -145,8 +145,8 @@ proposal.
 
 ### The token check
 
-Code finds each destination-like token in the memory text and its labels, and requires it in the
-quote. Each kind compares in its own normal form:
+Code finds each destination-like token in the memory text and its labels, and requires that the user
+typed it. Each kind compares in its own normal form:
 
 - email addresses;
 - URLs and bare domains;
@@ -160,13 +160,15 @@ A lookalike letter from another script fails every comparison. The token check s
 harmful poisoned memory, one that points nixie at an attacker's destination, whatever the checker
 answers.
 
-The token check of a self-note and of a write from a photo asks whether the user typed each
-destination. It reads the window of the [consent check](../policy/decision-point.md#consent): the
-message that started the turn, and the user's typed messages that the turn carries, within
-`policy.consent.link_max_age` hours. A typed domain, or the host of a typed URL, covers its
-subdomains, unless it is a public suffix. A turn with no message of the user's has no typed place,
-so every destination fails. The quote check keeps its own window of the newest messages, which
-`evidence_window` sets.
+Every write's token check, a quoted write's, a self-note's and a photo write's, asks whether the
+user typed each destination, and a quote typed outside the window proves none. It reads the window
+of the [consent check](../policy/decision-point.md#consent): the message that started the turn, and
+the user's typed messages that the turn carries, within `policy.consent.link_max_age` hours. A typed
+domain, or the host of a typed URL, covers its subdomains, unless it is a public suffix. A typed
+email address names that address only, not its host as a bare domain. A word that typed text only
+starts or ends, such as a typed `example.org` that a pasted `.au` follows, names no place. A turn
+with no message of the user's has no typed place, so every destination fails. The quote check keeps
+its own window of the newest messages, which `evidence_window` sets.
 
 ### The checker
 

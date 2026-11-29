@@ -127,7 +127,7 @@ export type {
 export type { IsOwnerTyped } from './typed/make-owner-typed-check';
 export { makeOwnerTypedCheck } from './typed/make-owner-typed-check';
 export { getTypedQuote } from './typed/get-typed-quote';
-export { collectTypedSegments } from './typed/collect-typed-segments';
+export { collectTypedWordSegments } from './typed/collect-typed-word-segments';
 export { readOwnerMessagesBySequence } from './owner/read-owner-messages-by-sequence';
 export { readImageOfferKeyIDs } from './image/read-image-offer-key-ids';
 export { renderCheckerInput } from './checker/render-checker-input';

@@ -123,19 +123,3 @@ test('it does not count a message of another thread', async () => {
 
   expect(isTyped).toBe(false);
 });
-
-test('it does not count a URL that a typed domain of its host covers, because it keeps its whole-URL rule', async () => {
-  const ctx = await setupTest();
-
-  const text = 'please read docs.example.test for me';
-
-  await writeOwnerMessageRecord(ctx.memory.log, {
-    thread: 'conversation',
-    text,
-    spans: [{ start: 0, end: text.length, source: 'typed' }],
-  });
-
-  const isTyped = await ctx.isOwnerTyped(ctx.run, ctx.url);
-
-  expect(isTyped).toBe(false);
-});

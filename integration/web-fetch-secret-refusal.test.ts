@@ -147,6 +147,19 @@ test('it refuses a URL with a key that sits in a pasted span', async () => {
   });
 });
 
+test('it refuses a URL with a key when you typed only the domain of its host', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeMessage('please read example.test for me', true);
+
+  const fetched = await ctx.runFetch(ctx.publicKeyURL);
+
+  expect(fetched.outcome).toStrictEqual({
+    status: 'error',
+    message: 'the URL holds a secret (rule github-pat), so it was not fetched',
+  });
+});
+
 test('it reads no owner message for a fetch that matches no rule', async () => {
   const ctx = await setupTest();
 
