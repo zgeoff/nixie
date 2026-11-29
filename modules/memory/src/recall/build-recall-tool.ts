@@ -335,6 +335,12 @@ function toItemJSON(item: RecalledItem, lines: MemoryLineOptions, extras: ItemEx
     usage: extras.usage,
     isPinned: item.isPinned,
     subject: item.subject,
+    ...(item.search === undefined
+      ? {}
+      : {
+          searchMode: item.search.mode,
+          ...(item.search.fallback === undefined ? {} : { fallback: item.search.fallback }),
+        }),
     ...(item.disputedBy === undefined ? {} : { disputedBy: item.disputedBy }),
     ...(item.supersededBy === undefined ? {} : { supersededBy: item.supersededBy }),
     ...(item.history === undefined

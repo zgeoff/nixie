@@ -1,5 +1,5 @@
 import type { IndexEntry } from '../memory/start-memory-index';
-import type { Encoder } from '../types';
+import type { Encoder, SearchFallback } from '../types';
 
 export interface VectorMatch {
   readonly itemID: string;
@@ -14,6 +14,10 @@ interface VectorMatchOptions {
   readonly excludedIDs?: readonly string[];
 }
 
+export type VectorRead =
+  | { readonly kind: 'matches'; readonly matches: readonly VectorMatch[] }
+  | { readonly kind: 'fallback'; readonly fallback: SearchFallback };
+
 export interface VectorIndex {
   readonly rebuild: (entries: readonly IndexEntry[]) => Promise<boolean>;
 
@@ -25,6 +29,13 @@ export interface VectorIndex {
     query: string,
     options: VectorMatchOptions,
   ) => Promise<readonly VectorMatch[] | null>;
+
+  // Reads as readMatches does, except that an encoder that fails on the query reports its error and
+  // answers a fallback in place of a rejection, so the search can run on keywords.
+  readonly readMatchesOrFallback: (
+    query: string,
+    options: VectorMatchOptions,
+  ) => Promise<VectorRead>;
 
   readonly isReady: () => boolean;
 
@@ -66,7 +77,13 @@ export function startVectorIndex(encoder: Encoder, onError: (error: unknown) => 
     remove: (itemID) => {
       updateGeneration(state, itemID);
     },
-    readMatches: (query, options) => readVectorMatches(state, query, options),
+    readMatches: async (query, options) => {
+      const read = await readVectorMatches(state, query, options, 'reject');
+
+      return read.kind === 'matches' ? read.matches : null;
+    },
+    readMatchesOrFallback: (query, options) =>
+      readVectorMatches(state, query, options, 'fall-back'),
     isReady: () => state.isReady,
     waitForIdle: async () => {
       await state.tail;
@@ -206,27 +223,60 @@ function toStoredVector(vector: Float32Array): Int8Array {
   );
 }
 
+type OnEncoderError = 'reject' | 'fall-back';
+
 async function readVectorMatches(
   state: VectorState,
   query: string,
   options: VectorMatchOptions,
-): Promise<readonly VectorMatch[] | null> {
+  onEncoderError: OnEncoderError,
+): Promise<VectorRead> {
   if (!state.isReady) {
-    return null;
+    return { kind: 'fallback', fallback: 'rebuilding' };
   }
 
   if (query.trim() === '') {
-    return [];
+    return { kind: 'matches', matches: [] };
   }
 
-  const [encoded] = await state.encoder.encode([query], 'query');
+  const encoded = await encodeQuery(state, query, onEncoderError);
+
+  if (encoded === null) {
+    return { kind: 'fallback', fallback: 'encoder-failed' };
+  }
 
   if (encoded === undefined) {
-    return [];
+    return { kind: 'matches', matches: [] };
   }
 
-  const target = toStoredVector(encoded);
+  return { kind: 'matches', matches: rankVectorMatches(state, toStoredVector(encoded), options) };
+}
 
+async function encodeQuery(
+  state: VectorState,
+  query: string,
+  onEncoderError: OnEncoderError,
+): Promise<Float32Array | undefined | null> {
+  try {
+    const [encoded] = await state.encoder.encode([query], 'query');
+
+    return encoded;
+  } catch (error) {
+    if (onEncoderError === 'reject') {
+      throw error;
+    }
+
+    state.onError(error);
+
+    return null;
+  }
+}
+
+function rankVectorMatches(
+  state: VectorState,
+  target: Int8Array,
+  options: VectorMatchOptions,
+): readonly VectorMatch[] {
   const excluded = new Set(options.excludedIDs);
 
   return [...state.vectors]

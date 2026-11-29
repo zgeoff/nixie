@@ -267,6 +267,9 @@ export interface RecalledItem extends RecalledVersion {
   readonly history?: readonly RecalledVersion[];
 
   readonly labelHistory?: readonly LabelRevision[];
+
+  // how a query recall found the item, which no other read sets
+  readonly search?: ItemSearch;
 }
 
 export interface LabelRevision extends Labels {
@@ -274,6 +277,17 @@ export interface LabelRevision extends Labels {
 }
 
 export type SearchMode = 'hybrid' | 'keyword' | 'keyword-fallback';
+
+// Why a search by meaning gave way to keywords: the vector index was rebuilding, or the encoder
+// failed on the query.
+export type SearchFallback = 'rebuilding' | 'encoder-failed';
+
+// How one result was found: by keyword alone, by meaning alone, or by both. A fallback names why a
+// keyword result was not searched by meaning too.
+export interface ItemSearch {
+  readonly mode: 'keyword' | 'vector' | 'hybrid';
+  readonly fallback?: SearchFallback;
+}
 
 interface OmittedItem {
   readonly itemID: string;

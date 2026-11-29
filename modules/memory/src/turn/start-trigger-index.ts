@@ -1,12 +1,12 @@
 import type { IndexEntry, MemoryIndex } from '../memory/start-memory-index';
 import { startMemoryIndex } from '../memory/start-memory-index';
-import type { SearchMode, SemanticSearch } from '../types';
+import type { SearchFallback, SearchMode, SemanticSearch } from '../types';
 import { buildTriggerKey } from '../utils/build-trigger-key';
 import { buildVectorQuery } from '../utils/build-vector-query';
 import { defaultMinSimilarity } from '../utils/default-min-similarity';
 import type { MatchScores, RankedMatch } from '../view/merge-rankings';
 import { mergeRankings } from '../view/merge-rankings';
-import type { VectorIndex } from '../view/start-vector-index';
+import type { VectorIndex, VectorRead } from '../view/start-vector-index';
 import { startVectorIndex } from '../view/start-vector-index';
 
 interface TriggerMatch extends MatchScores {
@@ -22,6 +22,9 @@ interface TriggerMatches {
 
   // how the search ran, which holds when it found nothing
   readonly searchMode: SearchMode;
+
+  // set when the search fell back to keywords
+  readonly fallback?: SearchFallback;
 }
 
 interface TriggerMatchOptions {
@@ -100,31 +103,34 @@ async function readTriggerMatches(
   // Every phrase must fit under the limit, so that one item's phrases never fill it.
   const phraseLimit = Math.max(1, state.itemByKey.size);
 
-  const [keywordMatches, vectorMatches] = await Promise.all([
+  const [keywordMatches, vectorRead] = await Promise.all([
     state.index.readMatches(text, {
       limit: phraseLimit,
       minScore: options.minScore,
       excludedIDs: excludedKeys,
       excludedWords: options.excludedWords,
     }),
-    state.vectors?.readMatches(buildVectorQuery(text, options.excludedWords), {
+    state.vectors?.readMatchesOrFallback(buildVectorQuery(text, options.excludedWords), {
       limit: phraseLimit,
       minSimilarity: options.minSimilarity ?? defaultMinSimilarity,
       excludedIDs: excludedKeys,
     }) ?? null,
   ]);
 
+  const vectorMatches = vectorRead?.kind === 'matches' ? vectorRead.matches : [];
+
   // Each list arrives best first, so the first phrase of an item is its best.
   const keywordItems = pickBestPerItem(state, keywordMatches);
-  const vectorItems = pickBestPerItem(state, vectorMatches ?? []);
-  const searchMode = pickSearchMode(state, vectorMatches);
-  const triggers = collectBestTriggers(state, [keywordMatches, vectorMatches ?? []]);
+  const vectorItems = pickBestPerItem(state, vectorMatches);
+  const searchMode = pickSearchMode(vectorRead);
+  const triggers = collectBestTriggers(state, [keywordMatches, vectorMatches]);
 
   return {
     matches: mergeRankings(keywordItems, vectorItems)
       .slice(0, options.limit)
       .map((match) => toTriggerMatch(match, triggers.get(match.itemID) ?? [])),
     searchMode,
+    ...(vectorRead?.kind === 'fallback' ? { fallback: vectorRead.fallback } : {}),
   };
 }
 
@@ -145,12 +151,12 @@ function pickBestPerItem<Match extends { readonly itemID: string }>(
   return [...best.values()];
 }
 
-function pickSearchMode(state: TriggerState, vectorMatches: readonly unknown[] | null): SearchMode {
-  if (state.vectors === null) {
+function pickSearchMode(vectorRead: VectorRead | null): SearchMode {
+  if (vectorRead === null) {
     return 'keyword';
   }
 
-  return vectorMatches === null ? 'keyword-fallback' : 'hybrid';
+  return vectorRead.kind === 'fallback' ? 'keyword-fallback' : 'hybrid';
 }
 
 function collectBestTriggers(

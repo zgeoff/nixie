@@ -26,3 +26,39 @@ test('it reads the items of a recall recorded before it kept its search mode', (
     memoryRecalledCodec.tryDecodePartial({ items: [{ itemID: 'item-1', version: 1 }] }),
   ).toStrictEqual({ items: [{ itemID: 'item-1', version: 1 }] });
 });
+
+test('it keeps the search mode and fallback of each item', () => {
+  const payload = memoryRecalledCodec.encode({
+    items: [
+      { itemID: 'item-1', version: 1, similarity: 0.8, searchMode: 'vector' },
+      {
+        itemID: 'item-2',
+        version: 1,
+        score: 0.5,
+        searchMode: 'keyword',
+        fallback: 'encoder-failed',
+      },
+    ],
+    searchMode: 'keyword-fallback',
+  });
+
+  expect(memoryRecalledCodec.decode(payload)).toStrictEqual({
+    items: [
+      { itemID: 'item-1', version: 1, similarity: 0.8, searchMode: 'vector' },
+      {
+        itemID: 'item-2',
+        version: 1,
+        score: 0.5,
+        searchMode: 'keyword',
+        fallback: 'encoder-failed',
+      },
+    ],
+    searchMode: 'keyword-fallback',
+  });
+});
+
+test('it refuses an item fallback that is not a known reason', () => {
+  expect(() =>
+    memoryRecalledCodec.decode({ items: [{ itemID: 'item-1', version: 1, fallback: 'timeout' }] }),
+  ).toThrow(/"fallback"/u);
+});
