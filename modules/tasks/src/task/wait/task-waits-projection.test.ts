@@ -12,6 +12,7 @@ import type { TasksTables } from '../../types';
 import { conversationTaskID } from '../../utils/conversation-task-id';
 import { createSystemTask } from '../create-system-task';
 import { claimTask } from '../projection/claim-task';
+import { writeInboxRecords } from '../projection/write-inbox-records';
 import { writeTaskControl } from '../write-task-control';
 import { probeOpenWait } from './probe-open-wait';
 
@@ -54,6 +55,10 @@ async function setupTest() {
           payload: { proposalID },
         }),
       ),
+    writeOwnerMessage: (taskID: string) =>
+      writeInboxRecords(tasks.context, [
+        { kind: 'owner_message', definitions: tasks.context.definitions(), thread: taskID },
+      ]),
     writeProposed: (thread: string, proposalID: string, family: 'skill' | 'action') =>
       withWriteTransaction(tasks.writer, (tx) =>
         writeThreadRecordInTransaction(tx, tasks.context, {
@@ -628,4 +633,131 @@ test('it counts a proposal wait and a question wait as open waits, and neither o
   const awaited18 = await probeOpenWait(ctx.writer.db, 'planner');
 
   expect(awaited18).toBeFalse();
+});
+
+test('it readies a task whose proposer left the one proposal it waited on while a step ran', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeOwnerMessage(taskID);
+
+  const woken = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(woken);
+
+  const inbox = await readInbox(ctx.context, taskID);
+
+  await ctx.writeProposerLeft(taskID, 'proposal-a');
+
+  await writeStepCommit(ctx.context, woken, {
+    next: 'wait',
+    records: [],
+    acknowledged: inbox.map((record) => record.sequence),
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('ready');
+});
+
+test("it readies a task whose waited proposal a settlement on the conversation thread answered while a step ran", async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'tidy the notes');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(conversationTaskID, 'proposal-a', 'skill');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeOwnerMessage(taskID);
+
+  const woken = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  invariant(woken);
+
+  const inbox = await readInbox(ctx.context, taskID);
+
+  await ctx.writeSettlement(conversationTaskID, { proposalID: 'proposal-a', outcome: 'approved' });
+
+  await writeStepCommit(ctx.context, woken, {
+    next: 'wait',
+    records: [],
+    acknowledged: inbox.map((record) => record.sequence),
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('ready');
+});
+
+test('it keeps a task waiting on its approved action proposal until the action has run', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'send the invoice');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(taskID, 'proposal-a', 'action');
+
+  await ctx.writeSettlement(taskID, {
+    proposalID: 'proposal-a',
+    outcome: 'approved',
+    family: 'action',
+  });
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  const state = await ctx.readState(taskID);
+
+  expect(state).toBe('waiting');
+});
+
+test('it puts the lapse of an action proposal in the inbox of the task that waits on it', async () => {
+  const ctx = await setupTest();
+  const claim = await createTestClaim(ctx.context, 'send the invoice');
+
+  const taskID = claim.lease.workID;
+
+  await ctx.writeProposed(taskID, 'proposal-a', 'action');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    waits: [{ proposalID: 'proposal-a' }],
+  });
+
+  await ctx.writeSettlement(taskID, {
+    proposalID: 'proposal-a',
+    outcome: 'lapsed',
+    family: 'action',
+  });
+
+  const inbox = await readInbox(ctx.context, taskID);
+
+  expect(inbox).toStrictEqual([
+    expect.objectContaining({
+      kind: 'proposals.settled',
+      payload: expect.objectContaining({ proposalID: 'proposal-a', outcome: 'lapsed' }),
+    }),
+  ]);
 });
