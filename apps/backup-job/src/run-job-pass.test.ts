@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { appendFile, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimFileLock } from '@heynixie/async';
@@ -8,8 +8,10 @@ import {
   formatBackupFile,
   getBackupSetDir,
   parseBackupFile,
+  restoreCheckLayout,
 } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
+import { localFetchFiles } from './fetch/local-fetch-files';
 import { localJobFiles } from './local-job-files';
 import { buildResticClient } from './restic/build-restic-client';
 import { runJobPass } from './run-job-pass';
@@ -400,7 +402,7 @@ test('it ships nothing when the staging folder does not exist yet', async () => 
   const ctx = await setupTest();
   const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles);
 
-  expect(pass).toStrictEqual({ status: 'ran', receipts: [] });
+  expect(pass).toStrictEqual({ status: 'ran', receipts: [], restoreCheck: null });
 });
 
 test('it leaves a set that holds its receipt alone', async () => {
@@ -493,4 +495,62 @@ test('it publishes nothing of a set that a finished erasure withdraws while its 
   expect(keySnapshots).toStrictEqual([]);
   expect(dataSnapshots).toStrictEqual([]);
   expect(setNames).toIncludeSameMembers(['nixie.db', 'keys.db', 'manifest.json', 'complete']);
+});
+
+test('it publishes a staged set, then fetches the copies that a restore check asked for', async () => {
+  const ctx = await setupTest();
+
+  await createStagedSet({
+    stagingDir: ctx.config.stagingDir,
+    sequence: 1,
+    kind: 'scheduled',
+    isComplete: true,
+  });
+
+  const checkDir = join(ctx.config.stagingDir, restoreCheckLayout.directory);
+
+  await mkdir(checkDir, { recursive: true });
+
+  await writeFile(
+    join(checkDir, restoreCheckLayout.request),
+    formatBackupFile({ format: 1, requestedAt: 1_798_761_600_000 }),
+  );
+
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, localFetchFiles);
+  const copies = await readdir(join(checkDir, restoreCheckLayout.copies));
+
+  expect(pass).toMatchObject({
+    status: 'ran',
+    receipts: [{ sequence: 1, status: 'published' }],
+    restoreCheck: { status: 'fetched', step: null },
+  });
+
+  expect(copies.toSorted()).toStrictEqual(['fetched-pair.json', 'keys.db', 'nixie.db']);
+});
+
+test('it fetches no copies for a restore check while another pass holds the lock', async () => {
+  const ctx = await setupTest();
+
+  const checkDir = join(ctx.config.stagingDir, restoreCheckLayout.directory);
+
+  await mkdir(checkDir, { recursive: true });
+
+  await writeFile(
+    join(checkDir, restoreCheckLayout.request),
+    formatBackupFile({ format: 1, requestedAt: 1_798_761_600_000 }),
+  );
+
+  const lockPath = join(ctx.config.stagingDir, 'job.lock');
+
+  await writeFile(lockPath, '');
+
+  const lock = claimFileLock(lockPath, 'exclusive');
+
+  onTestFinished(() => lock?.release());
+
+  const pass = await runJobPass(ctx.config, ctx.repos, localJobFiles, localFetchFiles);
+  const names = await readdir(checkDir);
+
+  expect(pass).toStrictEqual({ status: 'locked' });
+  expect(names).toStrictEqual([restoreCheckLayout.request]);
 });

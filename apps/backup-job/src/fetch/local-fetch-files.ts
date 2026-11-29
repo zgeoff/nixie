@@ -1,4 +1,4 @@
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { removeFile } from '@heynixie/async';
 import { localJobFiles } from '../local-job-files';
 import type { FetchFiles } from './run-backup-fetch';
@@ -8,6 +8,9 @@ export const localFetchFiles: FetchFiles = {
   removeFile,
   createDirectory: async (path) => {
     await mkdir(path, { recursive: true });
+  },
+  removeDirectory: async (path) => {
+    await rm(path, { recursive: true, force: true });
   },
   readDirectory: async (path) => {
     try {

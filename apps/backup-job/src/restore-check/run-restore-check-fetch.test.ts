@@ -1,0 +1,150 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  formatBackupFile,
+  parseBackupFile,
+  restoreCheckLayout,
+  restoreCheckOutcomeSchema,
+} from '@heynixie/wire';
+import { localFetchFiles } from '../fetch/local-fetch-files';
+import { localJobFiles } from '../local-job-files';
+import { buildResticClient } from '../restic/build-restic-client';
+import { createStubRestic } from '../test-utils/create-stub-restic';
+import { runRestoreCheckFetch } from './run-restore-check-fetch';
+
+async function setupTest() {
+  const directory = await mkdtemp(join(tmpdir(), 'nixie-restore-check-fetch-'));
+
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+
+  const restic = await createStubRestic(directory);
+
+  const dataRepository = { repository: join(directory, 'repos', 'data'), password: 'data-pass' };
+  const keyRepository = { repository: join(directory, 'repos', 'keys'), password: 'key-pass' };
+
+  const repos = {
+    data: buildResticClient({ restic, backendEnv: {} }, dataRepository, 'data'),
+    keys: buildResticClient({ restic, backendEnv: {} }, keyRepository, 'key'),
+  };
+
+  await repos.data.createRepository();
+  await repos.keys.createRepository();
+
+  const stagingDir = join(directory, 'backup');
+  const checkDir = join(stagingDir, restoreCheckLayout.directory);
+
+  const writePublish = async (publish: number) => {
+    const keyFile = join(directory, `keys-${String(publish)}.bin`);
+    const dataFile = join(directory, `data-${String(publish)}.bin`);
+
+    await writeFile(keyFile, new Uint8Array([0x00, 0xff, publish]));
+    await writeFile(dataFile, new Uint8Array([0xfe, 0x01, publish]));
+
+    const tags = [`set-${String(publish)}`, 'kind-scheduled', `publish-${String(publish)}`];
+
+    await repos.keys.writeSnapshot(keyFile, 'keys.db', tags);
+    await repos.data.writeSnapshot(dataFile, 'nixie.db', tags);
+  };
+
+  const writeRequest = async () => {
+    await mkdir(checkDir, { recursive: true });
+
+    await writeFile(
+      join(checkDir, restoreCheckLayout.request),
+      formatBackupFile({ format: 1, requestedAt: 1_798_761_600_000 }),
+    );
+  };
+
+  const request = {
+    stagingDir,
+    repos,
+    files: localJobFiles,
+    fetchFiles: localFetchFiles,
+    now: () => 1_798_761_660_000,
+  };
+
+  return { checkDir, writePublish, writeRequest, request };
+}
+
+test('it fetches the newest pair into the copies folder and writes a fetched outcome', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writePublish(2);
+  await ctx.writeRequest();
+
+  const outcome = await runRestoreCheckFetch(ctx.request);
+  const copies = await readdir(join(ctx.checkDir, restoreCheckLayout.copies));
+  const keys = await Bun.file(join(ctx.checkDir, 'copies', 'keys.db')).bytes();
+  const text = await Bun.file(join(ctx.checkDir, restoreCheckLayout.outcome)).text();
+
+  expect(outcome).toStrictEqual({
+    format: 1,
+    writtenAt: 1_798_761_660_000,
+    status: 'fetched',
+    step: null,
+  });
+
+  expect(copies.toSorted()).toStrictEqual(['fetched-pair.json', 'keys.db', 'nixie.db']);
+  expect(keys).toStrictEqual(new Uint8Array([0x00, 0xff, 2]));
+
+  expect(parseBackupFile(text, restoreCheckOutcomeSchema)).toStrictEqual({
+    value: { format: 1, writtenAt: 1_798_761_660_000, status: 'fetched', step: null },
+  });
+});
+
+test('it writes a failed outcome that names the step when the repositories hold no snapshot', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRequest();
+
+  const outcome = await runRestoreCheckFetch(ctx.request);
+
+  expect(outcome).toStrictEqual({
+    format: 1,
+    writtenAt: 1_798_761_660_000,
+    status: 'failed',
+    step: 'pick',
+  });
+});
+
+test('it fetches again over the leftovers of a crashed fetch', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  await mkdir(join(ctx.checkDir, restoreCheckLayout.copies));
+  await writeFile(join(ctx.checkDir, restoreCheckLayout.copies, 'keys.db'), 'half a copy');
+
+  const outcome = await runRestoreCheckFetch(ctx.request);
+
+  expect(outcome?.status).toBe('fetched');
+});
+
+test('it fetches nothing when nixie asked for no check', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+
+  const outcome = await runRestoreCheckFetch(ctx.request);
+  const exists = await Bun.file(join(ctx.checkDir, restoreCheckLayout.outcome)).exists();
+
+  expect(outcome).toBeNull();
+  expect(exists).toBeFalse();
+});
+
+test('it answers a request once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writePublish(1);
+  await ctx.writeRequest();
+
+  await runRestoreCheckFetch(ctx.request);
+
+  const second = await runRestoreCheckFetch(ctx.request);
+
+  expect(second).toBeNull();
+});

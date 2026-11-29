@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
-import { DatabaseError, readQueryRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db';
 import type { FetchedPair } from '@heynixie/wire';
 import { fetchedPairFile, fetchedPairSchema, parseBackupFile } from '@heynixie/wire';
 import { sql } from 'kysely';
@@ -11,6 +11,8 @@ import { dataFiles } from '../data/data-files';
 import type { DataRefusal } from '../data/data-refusal';
 import { getBackupMarkerPath } from '../data/get-backup-marker-path';
 import { getDataFilePath } from '../data/get-data-file-path';
+import { readIntegrityProblems } from '../data/read-integrity-problems';
+import { readMissingTables } from '../data/read-missing-tables';
 import { requireDataFiles } from '../data/require-data-files';
 import { resetBackupStaging } from '../data/reset-backup-staging';
 import { writeRestoreState } from '../restore/write-restore-state';
@@ -152,60 +154,6 @@ async function requireIntactDatabase(options: DataRestoreOptions, file: DataFile
     throw new Error(
       `the ${file} in ${options.directory} holds no ${missing.join(' or ')} table, so it is not a nixie backup`,
     );
-  }
-}
-
-const integritySchema = z.object({ integrity_check: z.string() });
-
-async function readIntegrityProblems(
-  storage: DataStorage,
-  path: string,
-): Promise<readonly string[]> {
-  const db = storage.startDatabase(path, { readonly: true });
-
-  try {
-    const rows = await readQueryRows(sql`pragma integrity_check`, db, integritySchema);
-
-    return rows.map((row) => row.integrity_check).filter((line) => line !== 'ok');
-  } catch (error) {
-    if (!(error instanceof DatabaseError)) {
-      throw error;
-    }
-
-    return [error.message];
-  } finally {
-    await db.destroy();
-  }
-}
-
-// An empty or truncated file passes the integrity check as an empty database, and a server that
-// starts on an empty keys.db creates its table again, which loses the key of every restored record.
-const requiredTables: Readonly<Record<DataFile, readonly string[]>> = {
-  'nixie.db': ['schema_version', 'records'],
-  'keys.db': ['record_keys'],
-};
-
-const tableSchema = z.object({ name: z.string() });
-
-async function readMissingTables(
-  storage: DataStorage,
-  path: string,
-  file: DataFile,
-): Promise<readonly string[]> {
-  const db = storage.startDatabase(path, { readonly: true });
-
-  try {
-    const rows = await readQueryRows(
-      sql`select name from sqlite_schema where type = 'table'`,
-      db,
-      tableSchema,
-    );
-
-    const tables = new Set(rows.map((row) => row.name));
-
-    return requiredTables[file].filter((table) => !tables.has(table));
-  } finally {
-    await db.destroy();
   }
 }
 
