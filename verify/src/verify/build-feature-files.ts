@@ -85,7 +85,7 @@ export const ignoredPaths = [
   //    journey drives. A new package's test helpers stay unmapped until you choose.
   'modules/{api,budgets,compaction,connections,devices,models,notebook,ops,phone,prompts,proposals,reminders,sessions,skills,spend,tools,triggers,turn-inputs}/src/test-utils/**',
   'adapters/{connector-google,definitions-repo-github,encoder-onnx,image-gemini,image-openai,phone-twilio,rates-frankfurter,sandbox-imp,search-kagi,speech-gpt-live,spend-model-gateway}/src/test-utils/**',
-  'guests/*/src/test-utils/**',
+  'guests/{codex,conversation}/src/test-utils/**',
   'libs/{async,clock,contract,db,logger,periods,retry,secret-scan,task-control,wire}/src/test-utils/**',
   '{modules,adapters}/*/src/mocks/**',
   'modules/*/src/*-test-record-kind.d.ts',
@@ -129,20 +129,43 @@ const corePaths = [
   'guests/{conversation,codex}/**',
 ] as const;
 
-const taskPages = 'apps/web/src/routes/{tasks.$taskID,tasks.ended,tasks.index}.tsx';
-
 // The conversation's status line and its events block, and a job run's blocks, render through these
 // files, so the chat turn and the task pages that show a run read them too.
 const connectionStatus = 'apps/server/src/connection/**';
-const policy = ['modules/policy/**'] as const;
-const memory = ['modules/memory/**', 'adapters/encoder-onnx/**'] as const;
+
+// Each group names a feature's own folders inside the core paths too, such as its web components
+// and its API routes: a change there runs that feature's journeys as well as the smoke journeys.
+const policy = [
+  'modules/policy/**',
+  'modules/api/src/{approval,proposal}/**',
+  'apps/server/src/proposal/**',
+] as const;
+
+const rules = ['modules/api/src/rule/**', 'apps/server/src/rule/**'] as const;
+
+const memory = [
+  'modules/memory/**',
+  'adapters/encoder-onnx/**',
+  'modules/api/src/{kept,memory,moment}/**',
+  'apps/web/src/memory/**',
+  'apps/web/src/components/{make-memory-item-renderer,memory-*,moment-*,pinned-core-panel}.tsx',
+] as const;
+
 const definitions = ['modules/definitions/**', 'adapters/definitions-repo-github/**'] as const;
+
+const tasks = [
+  'apps/server/src/task/**',
+  'apps/web/src/task/**',
+  'apps/web/src/components/{ended-tasks,task-*,worker-line}.tsx',
+  'apps/web/src/routes/{tasks.$taskID,tasks.ended,tasks.index}.tsx',
+] as const;
 
 const coding = [
   'modules/coding/**',
   'adapters/coding-atc/**',
   'apps/server/src/coding/**',
-  taskPages,
+  'apps/web/src/coding/**',
+  ...tasks,
 ] as const;
 
 const calls = [
@@ -150,35 +173,48 @@ const calls = [
   'adapters/speech-gpt-live/**',
   'apps/server/src/call/**',
   buildPartGlob('calls-part-declarations,start-calls-part,harness-speech'),
+  'apps/web/src/{call,microphone}/**',
   'apps/web/src/routes/call.tsx',
 
   // the call screen's journey checks that the call bar stays on the tasks page
-  taskPages,
+  ...tasks,
 ] as const;
 
 const devices = [
   'modules/devices/**',
+  'modules/api/src/device/**',
+  'modules/connectors/src/render/**',
   'guests/render/**',
   buildPartGlob('build-device-fetch,devices-part-declarations,start-render-part'),
+  'apps/web/src/device/**',
   'apps/web/src/routes/{add-device,device,device-view}.tsx',
 ] as const;
 
 const images = [
   'adapters/image-gemini/**',
   'adapters/image-openai/**',
+  'modules/api/src/image/**',
+  'modules/connectors/src/image/**',
   buildPartGlob('build-image-providers,image-provider-api,start-images-part'),
+  'apps/web/src/image/**',
+  'apps/web/src/components/{attached-images,image-*,message-image,message-images}.tsx',
   'apps/web/src/routes/images.tsx',
 ] as const;
 
-const search = ['adapters/search-kagi/**', buildPartGlob('start-search-part')] as const;
+const search = [
+  'adapters/search-kagi/**',
+  'modules/connectors/src/search/**',
+  buildPartGlob('start-search-part'),
+] as const;
 
 const google = [
   'modules/{google,connections}/**',
   'adapters/connector-google/**',
+  'modules/api/src/connection/**',
   connectionStatus,
   'apps/server/src/google/**',
   buildPartGlob(
-    'collect-owner-addresses,pick-watch-interval-ms,read-mail-html,start-connections-part,start-google-tools-part',
+    'pick-watch-interval-ms,read-mail-html,start-connections-part,start-google-tools-part',
   ),
   'apps/web/src/connection/**',
   'apps/web/src/routes/settings.connections.*.tsx',
@@ -186,13 +222,31 @@ const google = [
 
 const computer = [
   'guests/computer/**',
+  'modules/api/src/computer/**',
+  'modules/connectors/src/computer/**',
   'apps/server/src/computer/**',
   buildPartGlob('start-computer-part'),
+  'apps/web/src/computer/**',
+  'apps/web/src/components/computer-view.tsx',
   'apps/web/src/routes/computer.tsx',
 ] as const;
 
-// the guest that fetches each page the assistant opens, and the trust it checks first
-const fetch = ['guests/fetch/**'] as const;
+// the guest that fetches each page the assistant opens and each package a device loads, the tools
+// that call it, and the trust it checks first
+const fetch = [
+  'guests/fetch/**',
+  'modules/connectors/src/{fetch,page,web}/**',
+  buildPartGlob('start-web-fetch,start-web-fetch-part'),
+  'apps/server/src/place/**',
+  'modules/api/src/place/**',
+] as const;
+
+const pause = [
+  'apps/server/src/pause/**',
+  'modules/api/src/{live,pause}/**',
+  'apps/web/src/{live,pause}/**',
+  'apps/web/src/components/pause-*.tsx',
+] as const;
 
 // The verify CLI's commands, its registry and its attach targets, which drive or read a running nixie
 // and never shape it: the sign-in journey, which every other journey starts with, checks a change to
@@ -209,16 +263,25 @@ const ownPaths = {
     // the pages that the conversation page's navigation links, which no journey opens
     'apps/web/src/routes/{definitions,files,passkeys,reminders}.tsx',
   ],
-  'memory-approval': [...memory, 'apps/web/src/routes/{memory,moments,moments_.$momentID}.tsx'],
+  'memory-approval': [
+    ...memory,
+
+    // the checker that judges each memory the assistant proposes, and the card that shows it
+    'modules/sessions/src/{checker,entries/checker}/**',
+    'apps/web/src/approval/**',
+    'apps/web/src/routes/{memory,moments,moments_.$momentID}.tsx',
+  ],
   'policy-proposal': [...policy, 'apps/web/src/approval/**', 'apps/web/src/routes/proposals.tsx'],
   'rule-condition': [
     ...policy,
+    ...rules,
     ...definitions,
     'apps/web/src/mandate/**',
     'apps/web/src/routes/mandates.tsx',
   ],
   'rule-conflicts': [
     ...policy,
+    ...rules,
     'apps/web/src/rule/**',
     'apps/web/src/routes/rules.tsx',
 
@@ -227,10 +290,11 @@ const ownPaths = {
   ],
   'places-page': [
     'apps/server/src/place/**',
+    'modules/api/src/place/**',
     'apps/web/src/place/**',
     'apps/web/src/routes/places.tsx',
   ],
-  'task-control': ['libs/task-control/**', taskPages, connectionStatus],
+  'task-control': ['libs/task-control/**', ...tasks, connectionStatus],
   'coding-session': coding,
   'coding-supervision': coding,
   'call-hand-off': calls,
@@ -244,8 +308,10 @@ const ownPaths = {
   'notebook-pages': [
     ...memory,
     'modules/notebook/**',
+    'modules/api/src/notebook/**',
     buildPartGlob('start-notebook-part'),
     'apps/web/src/notebook/**',
+    'apps/web/src/components/{note-*,notebook-*}.tsx',
     'apps/web/src/routes/notebook{,.$note,.index,.check}.tsx',
   ],
   'google-connections': google,
@@ -264,17 +330,22 @@ const ownPaths = {
   ],
   'device-in-browser': devices,
   'device-screen': devices,
-  'device-layout': devices,
+  'device-layout': [...devices, ...fetch],
   'mcp-servers': [
     'modules/mcp/**',
+    'modules/api/src/mcp/**',
     buildPartGlob('start-mcp-part'),
     'apps/web/src/mcp/**',
     'apps/web/src/routes/settings.mcp.tsx',
   ],
-  'live-updates': ['apps/server/src/pause/**'],
-  'job-skills': ['modules/skills/**', ...definitions],
+  'live-updates': pause,
+  'job-skills': ['modules/skills/**', 'apps/server/src/skill/**', ...definitions],
   'spend-routes': [
     'modules/spend/**',
+    'modules/api/src/spend/**',
+    'apps/server/src/spend/**',
+    'apps/web/src/spend/**',
+    'apps/web/src/components/spend-*.tsx',
     'apps/model-gateway/**',
     'adapters/spend-model-gateway/**',
     'adapters/rates-frankfurter/**',

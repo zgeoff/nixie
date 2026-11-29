@@ -26,6 +26,15 @@ async function setupTest() {
 
   const isIgnored = (path: string) => ignoreGlobs.some((glob) => glob.match(path));
 
+  const spellBraces = (glob: string): readonly string[] => {
+    const match = /\{(?<choices>[^{}]*)\}/u.exec(glob);
+    const choices = match?.groups?.['choices'];
+
+    return match === null || choices === undefined
+      ? [glob]
+      : choices.split(',').flatMap((choice) => spellBraces(glob.replace(match[0], choice)));
+  };
+
   return {
     rules,
     trackedPaths: trackedText.trim().split('\n'),
@@ -39,6 +48,12 @@ async function setupTest() {
             .filter((feature) => feature.globs.some((glob) => glob.match(path)))
             .map((feature) => feature.name),
     collectFeatures: () => registry.features,
+
+    // Each glob that a feature's paths hold, with each brace alternative spelt out on its own.
+    collectSpeltGlobs: (): readonly string[] =>
+      [...new Set(registry.features.flatMap((feature) => feature.paths))].flatMap((glob) =>
+        spellBraces(glob),
+      ),
   };
 }
 
@@ -59,7 +74,14 @@ test.each([
   ],
   [
     'guests/fetch/src/main.ts',
-    ['sign-in-enrol', 'chat-turn', 'policy-proposal', 'trusted-places', 'place-trust-card'],
+    [
+      'sign-in-enrol',
+      'chat-turn',
+      'policy-proposal',
+      'trusted-places',
+      'place-trust-card',
+      'device-layout',
+    ],
   ],
   [
     'modules/memory/src/approved/build-approval-extras.ts',
@@ -85,6 +107,33 @@ test.each([
   const ctx = await setupTest();
 
   expect(ctx.collectFlagged(path)).toIncludeSameMembers(expected);
+});
+
+test.each([
+  ['apps/web/src/call/call-screen.tsx', 'call-screen'],
+  ['apps/web/src/components/task-controls.tsx', 'task-control'],
+  ['apps/web/src/components/pause-banner.tsx', 'live-updates'],
+  ['apps/web/src/approval/approval-memory-body.tsx', 'memory-approval'],
+  ['modules/connectors/src/computer/build-shell-tools.ts', 'computer-shell'],
+  ['modules/connectors/src/image/build-image-draw-tool.ts', 'drawing'],
+  ['apps/server/src/skill/read-run-skill-list.ts', 'job-skills'],
+  ['apps/server/src/rule/build-mandate-tool.ts', 'rule-condition'],
+  ['apps/server/src/place/make-blocked-place-finder.ts', 'trusted-places'],
+  ['guests/fetch/src/test-utils/run-site-fetcher.ts', 'device-layout'],
+])('it flags %s, a file inside a core folder, for %s', async (path, feature) => {
+  const ctx = await setupTest();
+
+  expect(ctx.collectFlagged(path)).toContain(feature);
+});
+
+test('it names only files and folders that git tracks in each glob of a feature', async () => {
+  const ctx = await setupTest();
+
+  const unmatched = ctx
+    .collectSpeltGlobs()
+    .filter((glob) => !ctx.trackedPaths.some((path) => new Bun.Glob(glob).match(path)));
+
+  expect(unmatched).toStrictEqual([]);
 });
 
 test('it flags the Google journeys and the smoke journeys alone for a change to the Google module', async () => {
