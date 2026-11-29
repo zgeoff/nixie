@@ -487,9 +487,9 @@ It replaces these parts of
 - In place of job filters in `deliver`, the core matches the `poll` filters of definitions and the
   event waits.
 
-It also replaces one line of [the tasks design](../platform/core/tasks.md#the-pause): "No trigger
-fires" while paused holds for schedules. A poll fire lands while paused, and its task run opens
-after the resume.
+A pause holds schedule fires, as
+[what a pause stops](../../architecture/core/pause.md#what-a-pause-stops) covers. A poll fire lands
+while paused, and its task run opens after the resume.
 
 ## Decisions
 

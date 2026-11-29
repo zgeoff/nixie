@@ -28,8 +28,8 @@ committed rolls back. Other failures reduce to it or belong to a later slice:
   action queue keeps the rerun from repeating an action.
 
 The tests never kill SQLite mid-transaction to test SQLite. They kill nixie between its own
-transactions and check that each commit group in the [tasks](tasks.md) and
-[actions](../../../architecture/core/actions.md) designs applied whole or not at all.
+transactions and check that each commit group of [tasks](../../../architecture/core/tasks.md) and
+[actions](../../../architecture/core/actions.md) applied whole or not at all.
 
 ## The harness
 
@@ -78,28 +78,28 @@ Every test ends with the same checks:
 These are the transitions the tests stop at. Each ID belongs to the code, and the list grows with
 each slice.
 
-| Fault point              | Transition it interrupts                               |
-| ------------------------ | ------------------------------------------------------ |
-| `claim.after`            | A runner holds a new lease                             |
-| `renew.before`           | A lease renewal is due                                 |
-| `renew.after`            | A lease renewal committed                              |
-| `step.commit.before`     | A step's result, records, state and cursor             |
-| `step.commit.after`      | The same, committed                                    |
-| `queue.commit.before`    | An allowed call's action queued                        |
-| `queue.commit.after`     | The same, committed                                    |
-| `attempt.record.after`   | An attempt record, before the provider call            |
-| `attempt.result.before`  | A provider response, before its result commits         |
-| `attempt.result.after`   | The result and outcome, committed                      |
-| `timer.fire.before`      | A due timer, before its record and inbox entry commit  |
-| `inbox.write.after`      | A message or event in a task's inbox                   |
-| `trigger.deliver.before` | A trigger batch, its cursor and its wake-ups           |
-| `control.commit.before`  | A pause, stop, restart or close record and its effects |
-| `proposal.commit.after`  | A proposal in its own transaction                      |
-| `consume.commit.before`  | An approval consumed and its action queued             |
-| `policy.recheck.after`   | A queued action failed or returned to a proposal       |
-| `defer.commit.after`     | A defer with its new return time and defer generation  |
-| `restart_sweep.step.<n>` | Each of the 5 restart sweep steps in [tasks](tasks.md) |
-| `sigterm.grace`          | A step in flight during the graceful stop              |
+| Fault point              | Transition it interrupts                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `claim.after`            | A runner holds a new lease                                                                                           |
+| `renew.before`           | A lease renewal is due                                                                                               |
+| `renew.after`            | A lease renewal committed                                                                                            |
+| `step.commit.before`     | A step's result, records, state and cursor                                                                           |
+| `step.commit.after`      | The same, committed                                                                                                  |
+| `queue.commit.before`    | An allowed call's action queued                                                                                      |
+| `queue.commit.after`     | The same, committed                                                                                                  |
+| `attempt.record.after`   | An attempt record, before the provider call                                                                          |
+| `attempt.result.before`  | A provider response, before its result commits                                                                       |
+| `attempt.result.after`   | The result and outcome, committed                                                                                    |
+| `timer.fire.before`      | A due timer, before its record and inbox entry commit                                                                |
+| `inbox.write.after`      | A message or event in a task's inbox                                                                                 |
+| `trigger.deliver.before` | A trigger batch, its cursor and its wake-ups                                                                         |
+| `control.commit.before`  | A pause, stop, restart or close record and its effects                                                               |
+| `proposal.commit.after`  | A proposal in its own transaction                                                                                    |
+| `consume.commit.before`  | An approval consumed and its action queued                                                                           |
+| `policy.recheck.after`   | A queued action failed or returned to a proposal                                                                     |
+| `defer.commit.after`     | A defer with its new return time and defer generation                                                                |
+| `restart_sweep.step.<n>` | Each of the 5 steps of [the restart sweep](../../../architecture/core/leases-and-restart-sweep.md#the-restart-sweep) |
+| `sigterm.grace`          | A step in flight during the graceful stop                                                                            |
 
 ## Slice 1 tests
 
@@ -155,7 +155,7 @@ test kills nixie at each of `queue.commit.after`, `attempt.record.after`, `attem
 and `step.commit.before`, restarts, and lets the step rerun with the same script.
 
 - The rerun's call matches by action hash and returns the existing action's status, under
-  [tasks](tasks.md#crash-recovery).
+  [actions](../../../architecture/core/actions.md).
 - The provider double records at most one call without an idempotency key.
 - A kill after the attempt record and before the result leaves the action unknown, and the provider
   double records no second call.

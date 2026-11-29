@@ -10,8 +10,7 @@ user might want to talk to, or that waits for something, is a task, and any othe
 timers.
 
 [Leases and the restart sweep](./leases-and-restart-sweep.md) covers how a claim takes a step and
-what a restart does, and the [tasks design](../../design/platform/core/tasks.md) covers the states
-that are not built. The [glossary](../../glossary.md) defines a task run and a lease.
+what a restart does. The [glossary](../../glossary.md) defines a task run and a lease.
 
 ## States
 

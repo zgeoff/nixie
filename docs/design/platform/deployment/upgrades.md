@@ -50,7 +50,7 @@ image other than its pin would break the commit as the record of what ran.
 1. **Stop.** On `SIGTERM`, nixie stops claiming steps and gives steps in flight up to 30 s to
    commit. The Compose file sets `stop_grace_period` to match, because Docker's default 10 s would
    kill nixie first. The next start recovers an interrupted step as after a crash, under
-   [tasks](../core/tasks.md).
+   [the restart sweep](../../../architecture/core/leases-and-restart-sweep.md#the-restart-sweep).
 2. **Lock.** nixie takes the writer lock and a new writer epoch, under
    [the single writer](../../../architecture/core/database.md#the-single-writer).
 3. **Copy.** When the release migrates the schema, nixie copies the database with `VACUUM INTO`

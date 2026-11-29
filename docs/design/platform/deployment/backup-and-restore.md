@@ -214,10 +214,11 @@ job's fetch and then nixie's restore. The backup job only fetches and checks. ni
 the database, under the writer lock, while no other nixie runs.
 
 A restored database is up to one interval older than the lost host, so an action may have run after
-the backup. The next start after a restore [pauses nixie](../core/tasks.md#the-pause) before any
-runner starts. Task claims, scheduled task runs and new actions wait until you resume. The client
-shows when the backup was taken and which tasks were running. **Why:** a task resumed at once would
-repeat its last uncommitted step, and only you can check the outside world.
+the backup. The next start after a restore
+[pauses nixie](../../../architecture/core/pause.md#the-pause-after-a-restore) before any runner
+starts. Task claims, scheduled task runs and new actions wait until you resume. The client shows
+when the backup was taken and which tasks were running. **Why:** a task resumed at once would repeat
+its last uncommitted step, and only you can check the outside world.
 
 The monthly restore check is built, as
 [the restore check](../../../architecture/deployment/backups.md#the-restore-check) describes. A push

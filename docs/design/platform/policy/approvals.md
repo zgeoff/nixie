@@ -71,11 +71,11 @@ client shows the fields beside it. The model writes none of it. **Why:** a promp
 from untrusted content could steer your answer, and you judge the action, not the model's account of
 it.
 
-A proposal lapses after 72 hours by default, which the lapse timer in [tasks](../core/tasks.md)
-enforces. A memory proposal takes the longer lapse that the
-[memory write contract](../../../architecture/memory/writes.md) sets. The model can withdraw a
-proposal and post a new one, such as after you say "make it 8:30", because the conversation never
-waits on a proposal.
+A proposal lapses after `approvals.lapse_days`, 3 days for an action by default, as
+[one lifecycle](../../../architecture/policy/approvals.md#one-lifecycle) covers. A memory proposal
+takes the longer lapse that the [memory write contract](../../../architecture/memory/writes.md)
+sets. The model can withdraw a proposal and post a new one, such as after you say "make it 8:30",
+because the conversation never waits on a proposal.
 
 ### Risk class
 

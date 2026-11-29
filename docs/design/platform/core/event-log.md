@@ -89,7 +89,7 @@ wait on a proposal". nixie writes each record and every projection row it change
 transaction, so a projection never disagrees with the log at a commit. The core projections:
 
 - **Task state:** one row per task, with its state, its lease, its open waits and its pinned
-  definition versions, covered in [tasks](tasks.md).
+  definition versions, covered in [tasks](../../../architecture/core/tasks.md).
 - **Proposals and approvals:** each proposal's action hash, status, lapse time, optional
   `deadlineAt`, deferred-until time and defer generation.
 - **Actions:** each queued action and its outcome, covered in

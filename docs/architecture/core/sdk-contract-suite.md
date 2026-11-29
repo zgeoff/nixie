@@ -28,8 +28,8 @@ watchdog to fire.
   every entry. A resume at a boundary that a compaction left out fails with
   `No message found with message.uuid of:`, and a resume of a session that the config directory does
   not hold fails with `No conversation found with session ID:`, which the guest reports as
-  `session_missing`. [Crash recovery](../../design/platform/core/tasks.md#crash-recovery) resumes at
-  the step boundary and matches that message.
+  `session_missing`. A rerun [resumes at the step boundary](./conversation-turns.md#resume-and-fork)
+  and matches that message.
 - `pinned-core`: a resume with `snapshot: false` sends a changed system prompt, and a resume with
   the default snapshot keeps the recorded one, so
   [the guest's query](./conversation-turns.md#what-a-query-holds) sets the snapshot off on every

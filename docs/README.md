@@ -239,8 +239,6 @@ rests on.
 - [Core design index](design/platform/core/README.md) — the core docs
 - [The event log and records](design/platform/core/event-log.md) — what a record holds, append-only
   semantics, projections, the data behind the dashboard and the live view, export and retention
-- [Tasks](design/platform/core/tasks.md) — tasks as state machines with leases and an inbox, waits,
-  the conversation's task tools, task runs of a definition, workers in imps, and crash recovery
 - [Model profiles](design/platform/core/models.md) — the profile, model roles and their defaults,
   and how nixie computes model cost
 
