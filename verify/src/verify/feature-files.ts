@@ -242,8 +242,13 @@ const computer = [
   'apps/web/src/routes/computer.tsx',
 ] as const;
 
+// The verify CLI's commands, its registry and its attach targets, which drive or read a running nixie
+// and never shape it: the sign-in journey, which every other journey starts with, checks a change to
+// them. The harness, which builds each journey's config and scripted replies, is a shared path.
+const driverPaths = ['verify/**'] as const;
+
 export const featureFiles = {
-  'sign-in-enrol': readFeatureFiles('sign-in-enrol', []),
+  'sign-in-enrol': { ...readFeatureFiles('sign-in-enrol', []), paths: driverPaths },
   'chat-turn': readFeatureFiles('chat-turn', [
     connectionStatus,
 
@@ -392,13 +397,15 @@ function buildPartGlob(names: string): string {
   return `apps/server/src/part/{${names}}.ts`;
 }
 
-// A change to one of these changes every feature: the verify CLI and its harness, the test helpers
-// the harness starts nixie with, and the preview recipe the `preview` target runs.
+// A change to one of these changes every feature: the harness and the test helpers it starts nixie
+// with, the server's wiring, the API that reaches every module, and the preview recipe the `preview`
+// target runs.
 export const sharedPaths = [
-  // the verify CLI and its harness, which run every journey
-  'verify/**',
+  // the harness, which writes each journey's config and scripted replies
+  'verify/src/verify/harness/**',
 
-  // the test helpers that the harness starts nixie with
+  // the test helpers that the harness starts nixie with, including the stand-ins nixie calls and the
+  // harness link that runs inside the server
   'apps/server/src/test-utils/**',
   'apps/web/src/test-utils/**',
   'libs/testing/**',
