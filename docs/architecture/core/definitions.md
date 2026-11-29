@@ -601,16 +601,16 @@ and deletes each path that the folder holds at the pinned commit and the version
 deletes every file that the folder holds. The export writes and deletes only paths under
 `tasks/<id>/` of its own definitions, and it throws on a version that holds any other path.
 
-When the repo's manifest reads a readable format below the current one, the export sets the
-manifest's `format` line to the current format in the same commit that writes the task folders. It
-edits only that line, so the trailing comment, the line endings and every other key stay. The pull
-request body says that the format was raised.
+Format 4 is the first format with task definitions. When the repo's manifest holds a readable format
+below 4, the export sets the manifest's `format` line to 4 in the same commit that writes the task
+folders. It edits only that line, so the trailing comment, the line endings and every other key
+stay. The export notes the raise in the pull request body.
 
-A raise must never apply a file nobody reviewed, because an `effects/` file can change which rules
-match. Before it raises, the export parses the repo under the old and the current format, leaving
-out the task folders it rewrites. Each file that the old format leaves unapplied and the current
-format applies blocks the raise, and so does a `prompts:` map that format 2 ignores. An `effects/`
-file and a task folder written by hand both block it.
+Raising the format must never start applying a file that nobody reviewed, because an `effects/` file
+can change which rules match. Before it raises, the export parses the repo under the old format and
+under format 4, leaving out the task folders it rewrites. Each file that the old format leaves
+unapplied and format 4 applies blocks the raise, and so does a `prompts:` map that format 2 ignores.
+So every `effects/` file blocks it, and so does every task folder written by hand.
 
 The export fails, calls `onError` and opens no pull request when:
 
