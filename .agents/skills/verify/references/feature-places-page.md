@@ -46,7 +46,7 @@ Before you start:
 3. Raise the entry to Read:
 
    ```bash
-   bun verify browser check --role radio --name 'Read for library.example.org'
+   bun verify browser click --role radio --name 'Read for library.example.org'
    bun verify browser snapshot
    bun verify db query "select trust from places where domain = 'library.example.org' and removed_sequence is null"
    ```
