@@ -9,7 +9,11 @@ import { buildReminderSetTool, remindersProjections } from '@heynixie/reminders'
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
 import { buildStubGuestSandboxes, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { buildRunSettings, startConversationRunner, startSandboxRunner } from '@heynixie/sessions';
+import {
+  buildRunSettings,
+  startConversationRunner,
+  startSandboxRunner,
+} from '@heynixie/sessions/runner';
 import {
   buildStubMemory,
   buildStubToolEndpoint,

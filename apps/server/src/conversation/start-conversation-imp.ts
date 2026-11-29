@@ -2,13 +2,13 @@ import type { Connections } from '@heynixie/connections';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import { buildMomentStatus, buildPinnedCoreStatus } from '@heynixie/memory';
 import { bindHarness, resolveRoleProfile } from '@heynixie/models';
+import type { SessionCleanupCause } from '@heynixie/sessions/runner';
 import {
   buildModelStatus,
   buildStartStatus,
   buildStartTimeStatus,
   buildStatusRegistry,
-} from '@heynixie/sessions';
-import type { SessionCleanupCause } from '@heynixie/sessions';
+} from '@heynixie/sessions/status';
 import type { RunStep } from '@heynixie/tasks';
 import { getTaskName } from '@heynixie/tasks';
 import { makeInStepActions } from '../action/make-in-step-actions';

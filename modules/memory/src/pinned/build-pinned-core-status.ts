@@ -1,4 +1,5 @@
-import type { PinnedCoreUse, StatusEntry } from '@heynixie/sessions';
+import type { PinnedCoreUse } from '@heynixie/sessions/memory';
+import type { StatusEntry } from '@heynixie/sessions/status';
 
 export function buildPinnedCoreStatus(
   readUse: () => Promise<PinnedCoreUse>,

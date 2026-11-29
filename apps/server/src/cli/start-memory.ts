@@ -3,7 +3,7 @@ import { toErrorFields } from '@heynixie/logger';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import { startLapseSweep, startMemoryStore } from '@heynixie/memory';
 import { buildItemLinkCounts } from '@heynixie/notebook';
-import type { RunCheck } from '@heynixie/sessions';
+import type { RunCheck } from '@heynixie/sessions/checker-types';
 import type { ServerParts } from '../types';
 
 const dayMs = 24 * 60 * 60 * 1000;

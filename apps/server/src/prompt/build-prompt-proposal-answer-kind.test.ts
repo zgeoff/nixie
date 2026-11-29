@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeRecords } from '@heynixie/log';
 import { promptsOverrideProposedCodec } from '@heynixie/prompts';
-import { buildEventRegistry, readEventsNote } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildPromptProposalAnswerKind } from './build-prompt-proposal-answer-kind';
 

@@ -1,6 +1,7 @@
 import type { Log, LogRecord } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import type { EventKind, NotedEvent, TurnNoteRange } from '@heynixie/sessions';
+import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
+import type { TurnNoteRange } from '@heynixie/sessions/turn';
 import { conversationTaskID } from '@heynixie/tasks';
 import type { MomentTables } from '../../utils/moment-context';
 import { momentKeptCodec } from '../codec/moment-kept-codec';

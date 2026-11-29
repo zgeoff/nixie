@@ -1,6 +1,6 @@
 import { probeInStepActionPending, runInStepActions } from '@heynixie/actions';
 import { codingActionDeclarations } from '@heynixie/coding';
-import type { InStepActions } from '@heynixie/sessions';
+import type { InStepActions } from '@heynixie/sessions/turn';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import type { ServerParts } from '../types';

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import { buildEventRegistry, readEventsNote } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { buildProposalMergeKind } from './build-proposal-merge-kind';

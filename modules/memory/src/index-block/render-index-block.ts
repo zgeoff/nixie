@@ -1,5 +1,5 @@
 import { countTextTokens } from '@heynixie/compaction';
-import { renderSubjectHeading } from '@heynixie/sessions';
+import { renderSubjectHeading } from '@heynixie/sessions/memory';
 import type { TopicRow } from './collect-topic-rows';
 import { subjectOrder } from './collect-topic-rows';
 import { flattenText } from './flatten-text';

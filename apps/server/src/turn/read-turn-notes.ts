@@ -1,8 +1,10 @@
 import type { Clock } from '@heynixie/clock';
 import { readMessageTimeZone } from '@heynixie/connectors';
 import type { Log } from '@heynixie/log';
-import type { EventRegistry, TurnNote, TurnNoteRange, TurnNoteRequest } from '@heynixie/sessions';
-import { formatMessageTime, readEventsBlock, readTurnNoteRange } from '@heynixie/sessions';
+import type { EventRegistry } from '@heynixie/sessions/events';
+import { readEventsBlock } from '@heynixie/sessions/events';
+import type { TurnNote, TurnNoteRange, TurnNoteRequest } from '@heynixie/sessions/turn';
+import { formatMessageTime, readTurnNoteRange } from '@heynixie/sessions/turn';
 import { renderSystemMessage } from '@heynixie/wire';
 
 export interface TurnNotesOptions {

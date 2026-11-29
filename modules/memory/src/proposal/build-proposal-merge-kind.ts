@@ -1,6 +1,7 @@
 import type { Log } from '@heynixie/log';
 import type { ProposalTables } from '@heynixie/proposals';
-import type { EventKind, NotedEvent, TurnNoteRange } from '@heynixie/sessions';
+import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
+import type { TurnNoteRange } from '@heynixie/sessions/turn';
 import type { MemoryTables, ProposalOrigin } from '../types';
 
 export interface ProposalMergeEvent {

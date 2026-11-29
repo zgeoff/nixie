@@ -1,5 +1,5 @@
 import { readRecords } from '@heynixie/log';
-import { memoryRecalledCodec } from '@heynixie/sessions';
+import { memoryRecalledCodec } from '@heynixie/sessions/records';
 import type { StoreParts } from '../types';
 import { collectMemoryUsage } from './collect-memory-usage';
 import { readRecallCalls } from './read-recall-calls';

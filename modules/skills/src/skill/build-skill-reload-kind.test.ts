@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startWriter } from '@heynixie/log';
-import { buildEventRegistry, readEventsNote } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import { buildSkillReloadKind } from './build-skill-reload-kind';
 import { recordSkillPin } from './record-skill-pin';
 import { recordSkillReload } from './record-skill-reload';

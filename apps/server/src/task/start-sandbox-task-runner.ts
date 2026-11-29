@@ -1,8 +1,8 @@
 import { buildCallStepHooks } from '@heynixie/calls';
 import type { Connections } from '@heynixie/connections';
 import type { StartedMemoryStore } from '@heynixie/memory';
-import type { SandboxRunner } from '@heynixie/sessions';
-import { startSandboxRunner } from '@heynixie/sessions';
+import type { SandboxRunner } from '@heynixie/sessions/runner';
+import { startSandboxRunner } from '@heynixie/sessions/runner';
 import { joinListedSkills } from '@heynixie/skills';
 import { makeInStepActions } from '../action/make-in-step-actions';
 import { runJobConnectionStatus } from '../connection/run-job-connection-status';

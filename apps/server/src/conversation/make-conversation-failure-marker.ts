@@ -1,5 +1,5 @@
 import { SandboxHostError } from '@heynixie/sandbox';
-import { ModelAPIError, ModelAuthError } from '@heynixie/sessions';
+import { ModelAPIError, ModelAuthError } from '@heynixie/sessions/turn';
 import type { StepErrored } from '@heynixie/tasks';
 import { conversationTaskID } from '@heynixie/tasks';
 import type { StartState } from '../utils/build-start-state';

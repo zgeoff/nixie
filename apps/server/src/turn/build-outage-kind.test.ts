@@ -2,7 +2,7 @@ import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildEventRegistry, readEventsBlock, readEventsNote } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsBlock, readEventsNote } from '@heynixie/sessions/events';
 import { startTestLog } from '../test-utils/start-test-log';
 import { writeStartRecord } from '../utils/write-start-record';
 import { buildOutageKind } from './build-outage-kind';

@@ -6,7 +6,7 @@ import { startGmailTools } from '@heynixie/google/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { runJobConnectionStatus } from '@heynixie/server';
-import { buildRunSettings, startSandboxRunner } from '@heynixie/sessions';
+import { buildRunSettings, startSandboxRunner } from '@heynixie/sessions/runner';
 import {
   buildStubMemory,
   buildStubToolEndpoint,

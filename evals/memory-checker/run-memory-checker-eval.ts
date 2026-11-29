@@ -6,7 +6,7 @@ import { runCheckQuery } from '@heynixie/conversation';
 import type { CheckerCall, CheckerReport, CheckerSample } from '@heynixie/memory/evals';
 import { buildCheckerEvalInput, loadCheckerCorpus } from '@heynixie/memory/evals';
 import { renderPrompt } from '@heynixie/prompts';
-import { makeChecker } from '@heynixie/sessions';
+import { makeChecker } from '@heynixie/sessions/checker';
 
 const model = 'claude-sonnet-5-5';
 const effort = 'low';

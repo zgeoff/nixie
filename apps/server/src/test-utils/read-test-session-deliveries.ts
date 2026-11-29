@@ -1,6 +1,6 @@
 import { logProjections, startWriter } from '@heynixie/log';
-import type { SessionDeliveries } from '@heynixie/sessions';
-import { readSessionDeliveries } from '@heynixie/sessions';
+import type { SessionDeliveries } from '@heynixie/sessions/turn';
+import { readSessionDeliveries } from '@heynixie/sessions/turn';
 
 export async function readTestSessionDeliveries(
   dataDir: string,

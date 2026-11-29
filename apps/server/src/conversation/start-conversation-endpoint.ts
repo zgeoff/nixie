@@ -44,8 +44,8 @@ import {
   buildReminderUpdateTool,
   buildRemindersListTool,
 } from '@heynixie/reminders';
-import { buildSilentEndTool } from '@heynixie/sessions';
-import type { WorkerTool } from '@heynixie/sessions';
+import { buildSilentEndTool } from '@heynixie/sessions/turn';
+import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { SkillVendorContext } from '@heynixie/skills';
 import type { TaskStartBounds } from '@heynixie/tasks';
 import {

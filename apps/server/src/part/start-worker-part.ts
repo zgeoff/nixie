@@ -1,8 +1,8 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
 import type { Definitions, Log } from '@heynixie/log';
 import type { SandboxAdapter } from '@heynixie/sandbox';
-import type { WorkerTool } from '@heynixie/sessions';
-import { startWorkerTool } from '@heynixie/sessions';
+import type { WorkerTool } from '@heynixie/sessions/worker';
+import { startWorkerTool } from '@heynixie/sessions/worker';
 import type { SpendContext } from '@heynixie/spend';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { toImageNames } from '../sandbox/to-image-names';

@@ -1,4 +1,4 @@
-import type { TurnMemoryAsk } from '@heynixie/sessions';
+import type { TurnMemoryAsk } from '@heynixie/sessions/memory';
 import type { SearchMode } from '../types';
 import { buildPushExclusions } from './build-push-exclusions';
 import { pickTurnPushes } from './pick-turn-pushes';

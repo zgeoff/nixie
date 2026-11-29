@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords, writeRecords } from '@heynixie/log';
-import { buildEventRegistry, readEventsNote } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { readItemShortID } from '../test-utils/read-item-short-id';

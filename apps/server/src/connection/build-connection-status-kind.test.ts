@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { StatusEvent } from '@heynixie/connections';
-import { buildEventRegistry, readEventsBlock } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsBlock } from '@heynixie/sessions/events';
 import { buildConnectionStatusKind } from './build-connection-status-kind';
 
 function setupTest(events: readonly StatusEvent[]) {

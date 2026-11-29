@@ -12,7 +12,7 @@ import { actionProposedCodec } from '@heynixie/policy';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildReminderSetTool } from '@heynixie/reminders';
 import { buildReminderToolCall, startTestReminders } from '@heynixie/reminders/test-utils';
-import { renderActionResult } from '@heynixie/sessions';
+import { renderActionResult } from '@heynixie/sessions/turn';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';

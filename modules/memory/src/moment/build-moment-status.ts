@@ -1,4 +1,4 @@
-import type { StatusEntry } from '@heynixie/sessions';
+import type { StatusEntry } from '@heynixie/sessions/status';
 import type { MomentWeekCount } from './read-week-count';
 import { renderWeekCount } from './render-week-count';
 

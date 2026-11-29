@@ -1,4 +1,4 @@
-import { formatMemoryDay } from '@heynixie/sessions';
+import { formatMemoryDay } from '@heynixie/sessions/memory';
 import type { ItemUsageReport } from './types';
 
 export interface UsageLineOptions {

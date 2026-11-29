@@ -1,4 +1,4 @@
-import type { MemoryApproval } from '@heynixie/sessions';
+import type { MemoryApproval } from '@heynixie/sessions/memory';
 import type { ReviewReason } from '../gate/gate-context';
 import type { ProposalOperationKind } from '../types';
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startTestRules } from '@heynixie/api/test-utils';
 import { runMandateExpiry } from '@heynixie/definitions';
-import { buildEventRegistry, readEventsNote } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import invariant from 'tiny-invariant';
 import { buildMandateEndedKind } from './build-mandate-ended-kind';
 import { buildMandateStartedKind } from './build-mandate-started-kind';

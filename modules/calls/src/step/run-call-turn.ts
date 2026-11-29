@@ -1,7 +1,7 @@
 import type { LogRecord } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
 import { probeOpenProposalSince } from '@heynixie/proposals';
-import type { CallStep } from '@heynixie/sessions';
+import type { CallStep } from '@heynixie/sessions/runner';
 import type { StepInput, StepResult, TasksContext } from '@heynixie/tasks';
 import { buildStepRunID, conversationTaskID, readCallTask } from '@heynixie/tasks';
 import invariant from 'tiny-invariant';

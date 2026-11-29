@@ -133,7 +133,7 @@ test('it reaches the core files from the entries of the first feature', async ()
   const reached = await ctx.readReached(featureNames);
 
   expect([...reached]).toIncludeAllMembers([
-    'modules/sessions/src/index.ts',
+    'modules/sessions/src/entries/runner/index.ts',
     'modules/policy/src/index.ts',
     'modules/log/src/index.ts',
     'guests/conversation/src/main.ts',
@@ -224,4 +224,26 @@ test('it starts no walk from a file that an ignore glob matches', async () => {
   );
 
   expect(ignoredEntries).toStrictEqual([]);
+});
+
+test.each([
+  ['modules/sessions/src/worker/build-worker-run-tool.ts', 'memory-approval'],
+  ['modules/sessions/src/checker/parse-checker-answer.ts', 'memory-approval'],
+  ['modules/sessions/src/worker/worker-run-started-codec.ts', 'chat-turn'],
+])('it flags a change to %s for %s', async (path, feature) => {
+  const ctx = await setupTest();
+  const flagged = await ctx.probeFlagged(path, feature);
+
+  expect(flagged).toBe(true);
+});
+
+test.each([
+  'modules/sessions/src/worker/build-worker-run-tool.ts',
+  'modules/sessions/src/checker/parse-checker-answer.ts',
+  'modules/sessions/src/worker/worker-run-started-codec.ts',
+])('it leaves sign-in-enrol unflagged for a change to %s', async (path) => {
+  const ctx = await setupTest();
+  const flagged = await ctx.probeFlagged(path, 'sign-in-enrol');
+
+  expect(flagged).toBe(false);
 });

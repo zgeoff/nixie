@@ -8,7 +8,7 @@ import {
   defaultNotebookSettings,
   startNotebook,
 } from '@heynixie/notebook';
-import { readTurnNoteRange } from '@heynixie/sessions';
+import { readTurnNoteRange } from '@heynixie/sessions/turn';
 import { recordSkillPin, recordSkillReload } from '@heynixie/skills';
 import {
   conversationTaskID,

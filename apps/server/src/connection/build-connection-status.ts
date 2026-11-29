@@ -1,5 +1,5 @@
 import type { AttentionConnection } from '@heynixie/connections';
-import type { StatusEntry } from '@heynixie/sessions';
+import type { StatusEntry } from '@heynixie/sessions/status';
 import type { ModelCredentialExpiry } from './render-connection-status';
 import { renderConnectionStatus } from './render-connection-status';
 

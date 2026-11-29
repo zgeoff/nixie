@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { devicePageEventCodec } from '@heynixie/devices';
 import { writeRecords } from '@heynixie/log';
-import { buildEventRegistry, readEventsBlock } from '@heynixie/sessions';
+import { buildEventRegistry, readEventsBlock } from '@heynixie/sessions/events';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildPageEventKind } from './build-page-event-kind';
 

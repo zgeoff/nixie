@@ -1,4 +1,4 @@
-import type { MemoryRef } from '@heynixie/sessions';
+import type { MemoryRef } from '@heynixie/sessions/memory';
 import type { ItemState } from './types';
 
 // The only place that decides which items no push picks: a lapsed item, a pinned item, an item

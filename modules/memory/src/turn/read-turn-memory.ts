@@ -1,4 +1,4 @@
-import type { TurnMemory, TurnMemoryAsk } from '@heynixie/sessions';
+import type { TurnMemory, TurnMemoryAsk } from '@heynixie/sessions/memory';
 import type { StoreParts } from '../types';
 import { buildTurnSources } from './build-turn-sources';
 import { defaultTurnSettings } from './default-turn-settings';

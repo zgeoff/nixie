@@ -13,7 +13,7 @@ import {
   modelTurnEndedCodec,
 } from '@heynixie/models';
 import type { ReplyVoidReason } from '@heynixie/models';
-import { memoryRecalledCodec } from '@heynixie/sessions';
+import { memoryRecalledCodec } from '@heynixie/sessions/records';
 import { skillsWriteAppliedCodec } from '@heynixie/skills';
 import type { TaskProfile } from '@heynixie/tasks';
 import {
