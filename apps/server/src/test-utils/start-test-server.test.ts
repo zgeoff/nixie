@@ -25,6 +25,7 @@ test('it starts a log with the tasks, sandboxes and memory projections, an endpo
     'tasks',
     'timers',
     'task_messages',
+    'task_waits',
     'task_runs',
     'trigger_keys',
     'trigger_sources',

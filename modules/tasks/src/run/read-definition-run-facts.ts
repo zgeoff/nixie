@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import { readLimitRecords } from '../limit/read-limit-records';
 import { pickWakeSource } from '../step/pick-wake-source';
 import { parseTriggerFired } from '../task/codec/parse-trigger-fired';
+import { probeOpenWait } from '../task/wait/probe-open-wait';
 import type { TaskState, TasksTables } from '../types';
 import { isWakingRecord } from '../utils/is-waking-record';
 import type { RunDefinitionFacts, UnreadFire } from './pick-run-definition';
@@ -109,19 +110,13 @@ async function readPhase(
   open: TaskRun,
   state: TaskState,
 ): Promise<RunPhase> {
-  const tasks = db.$extendTables<TasksTables>();
+  const hasWait = await probeOpenWait(db, taskID);
 
-  const wait = await tasks
-    .selectFrom('task_messages')
-    .select('message_id')
-    .where('from_task', '=', taskID)
-    .where('wait_state', '=', 'open')
-    .limit(1)
-    .executeTakeFirst();
-
-  if (wait !== undefined) {
+  if (hasWait) {
     return 'waiting_reply';
   }
+
+  const tasks = db.$extendTables<TasksTables>();
 
   if (state === 'waiting') {
     return 'idle';

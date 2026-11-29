@@ -14,9 +14,11 @@ import type { TaskRun } from '../run/types';
 import { withRunEndSettled } from '../run/with-run-end-settled';
 import { writeRunEndInTransaction } from '../run/write-run-end-in-transaction';
 import { taskMessageRefusedCodec } from '../task/codec/task-message-refused-codec';
+import { taskWaitOpenedCodec } from '../task/codec/task-wait-opened-codec';
 import { writeTaskMessageInTransaction } from '../task/projection/write-task-message';
 import { readTaskMark } from '../task/read-task-mark';
 import { buildPausedRecord } from '../task/record/build-paused-record';
+import { probeOpenWait } from '../task/wait/probe-open-wait';
 import { writeTaskCloseInTransaction } from '../task/write-task-close-in-transaction';
 import type {
   ResumeState,
@@ -99,6 +101,7 @@ async function commitStep(
     await writeRecordsInTransaction(tx, context.log, [
       ...result.records.map((record) => ({ ...record, thread: taskID })),
       ...buildReportRequest(context, claim, run, result),
+      ...buildStepWaits(context, taskID, result),
       {
         kind: 'task.step_committed',
         definitions: context.definitions(),
@@ -306,17 +309,21 @@ function buildReportRequest(
   ];
 }
 
-async function probeOpenWait(tx: Transaction<unknown>, taskID: string): Promise<boolean> {
-  const wait = await tx
-    .$extendTables<TasksTables>()
-    .selectFrom('task_messages')
-    .select('message_id')
-    .where('from_task', '=', taskID)
-    .where('wait_state', '=', 'open')
-    .limit(1)
-    .executeTakeFirst();
+// One wait per proposal that the step lists, and none for a proposal it lists again. They come
+// before the commit record, so a step that ends the task releases them in the same commit.
+function buildStepWaits(
+  context: TasksContext,
+  taskID: string,
+  result: StepResult,
+): readonly RecordInput[] {
+  const proposalIDs = [...new Set((result.waits ?? []).map((wait) => wait.proposalID))];
 
-  return wait !== undefined;
+  return proposalIDs.map((proposalID) => ({
+    kind: taskWaitOpenedCodec.kind,
+    definitions: context.definitions(),
+    thread: taskID,
+    payload: taskWaitOpenedCodec.encode({ waitID: crypto.randomUUID(), taskID, proposalID }),
+  }));
 }
 
 async function probeRunWakeable(

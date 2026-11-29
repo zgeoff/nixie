@@ -33,6 +33,7 @@ export type TasksRecordKind =
   | 'task_message'
   | 'task.exchange_limited'
   | 'task.message_refused'
+  | 'task.wait_opened'
   | 'timer.fired'
   | 'owner_message'
   | 'action.outcome';

@@ -21,6 +21,7 @@ test('it starts a writer whose log folds the tasks, actions and proposals projec
     'tasks',
     'timers',
     'task_messages',
+    'task_waits',
     'task_runs',
     'actions',
     'proposals',

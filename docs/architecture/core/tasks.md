@@ -11,7 +11,7 @@ timers.
 
 [Leases and the restart sweep](./leases-and-restart-sweep.md) covers how a claim takes a step and
 what a restart does, and the [tasks design](../../design/platform/core/tasks.md) covers the states
-and waits that are not built. The [glossary](../../glossary.md) defines a task run and a lease.
+that are not built. The [glossary](../../glossary.md) defines a task run and a lease.
 
 ## States
 
@@ -149,6 +149,37 @@ the conversation ready with its errors cleared, so its next step runs at once, w
 step waited for the user or for its backoff. The commit wakes the runners, as an inbox record does.
 nixie refuses a retry unless the conversation's last step failed and no step of it runs, so a retry
 never runs a turn twice.
+
+## Waits
+
+A task waits on a timer, a reply, a proposal or a trigger event, and the tasks module counts a task
+with a reply wait or a proposal wait as having an open wait.
+
+- **Replies.** A question or a request that opens a message wait is the open wait, and the
+  `task_message` record that sent it is its record. A reply that names the question answers it, as
+  [task messages](./task-messages.md#message-waits) describes.
+- **Proposals.** A step that raised a proposal opens a wait on it in its commit. The commit writes
+  one `task.wait_opened` record per proposal on the task's thread, before the commit record, and a
+  proposal that the step lists twice gets one. The runner takes the proposals from the log: each
+  `proposals.proposed` record on the task's thread after the step started. A step result can also
+  list them in `waits`. A proposal commits in its own transaction, so it can settle before the step
+  commits. The wait then opens already answered, because the fold of `task.wait_opened` looks for an
+  earlier settlement.
+- **Answers.** The `proposals.settled` record of an approval, a decline or a lapse answers the wait
+  and wakes the task through the inbox, as any waking record does, so the answer wakes it once. The
+  wait names no wake source of its own. A withdrawal releases the wait, and so does a proposer that
+  left a shared proposal. A withdrawal by the proposer's own call lands in no inbox, so it wakes
+  nothing.
+- **Ends.** A stop, a close, a step that commits as done and a failure release every open wait of
+  the task. Only an open wait moves, so an answered wait stays answered.
+
+The `task_waits` projection holds one row per proposal wait, with the state `open`, `answered` or
+`released`, and a rebuild of the log gives the same rows. A task has an open wait while it has a row
+in `task_waits` in the state `open` or a message wait in the state `open`. That one fact decides
+whether a step leaves the task run open, whether a task run of a definition is `waiting_reply`, and
+whether a disposable task closes after its report. A step that commits with nothing unread and no
+open wait ends the task run of a task that no message wakes, as [started tasks](./started-tasks.md)
+describes.
 
 ## Pause, stop and close
 

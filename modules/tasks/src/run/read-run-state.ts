@@ -1,4 +1,5 @@
 import { parseJSONObject } from '@heynixie/log';
+import { probeOpenWait } from '../task/wait/probe-open-wait';
 import type { TaskState, TasksContext, TasksTables } from '../types';
 import { isWakingRecord } from '../utils/is-waking-record';
 import { probeDefinitionRunPending } from './probe-definition-run-pending';
@@ -28,15 +29,9 @@ export async function readRunState(
   }
 
   if (run !== null) {
-    const wait = await tasks
-      .selectFrom('task_messages')
-      .select('message_id')
-      .where('from_task', '=', taskID)
-      .where('wait_state', '=', 'open')
-      .limit(1)
-      .executeTakeFirst();
+    const hasWait = await probeOpenWait(db, taskID);
 
-    return { kind: 'open', run, phase: pickRunPhase(wait !== undefined, task.state) };
+    return { kind: 'open', run, phase: pickRunPhase(hasWait, task.state) };
   }
 
   if (task.definition_id !== null) {

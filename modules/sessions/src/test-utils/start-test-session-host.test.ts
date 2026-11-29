@@ -33,6 +33,7 @@ test('it starts a log with the tasks and sandboxes projections, and the stub gue
     'tasks',
     'timers',
     'task_messages',
+    'task_waits',
     'task_runs',
     'sandboxes',
   ]);
@@ -61,6 +62,7 @@ test('it folds the projections it is given after its own', async () => {
     'tasks',
     'timers',
     'task_messages',
+    'task_waits',
     'task_runs',
     'sandboxes',
     'notes',
