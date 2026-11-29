@@ -471,7 +471,7 @@ test.each<[string, string, string, 'applied' | 'proposed']>([
   expect(outcome.status).toBe(expected);
 });
 
-test('it proposes a quoted write whose destination you typed only in an older message that the turn does not link', async () => {
+test('it proposes a write that quotes an older message the turn does not link, though the quote holds the destination', async () => {
   const memory = await startTestMemory({
     gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
   });
@@ -490,13 +490,41 @@ test('it proposes a quoted write whose destination you typed only in an older me
 
   const outcome = await memory.store.writes.remember({
     text: 'The site is example.org',
-    quote: 'Remember the site',
+    quote: 'Our site is example.org',
     caller: buildMockWriteCaller({
       typedEvidence: { turnMessageSequence: turn, onBehalfOf: [] },
     }),
   });
 
   expect(outcome).toMatchObject({ status: 'proposed', reason: 'token_missing' });
+});
+
+test('it applies a write whose destination you typed in a message that the turn links, though its quote lacks it', async () => {
+  const memory = await startTestMemory({
+    gate: { check: () => Promise.resolve(buildMockCheckerAnswer()) },
+  });
+
+  const linked = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Our site is example.org',
+    spans: [{ start: 0, end: 23, source: 'typed' }],
+  });
+
+  const turn = await writeOwnerMessageRecord(memory.log, {
+    thread: 'conversation',
+    text: 'Remember the site',
+    spans: [{ start: 0, end: 17, source: 'typed' }],
+  });
+
+  const outcome = await memory.store.writes.remember({
+    text: 'The site is example.org',
+    quote: 'Remember the site',
+    caller: buildMockWriteCaller({
+      typedEvidence: { turnMessageSequence: turn, onBehalfOf: [linked] },
+    }),
+  });
+
+  expect(outcome.status).toBe('applied');
 });
 
 test('it applies a write that quotes words typed on Gboard, a run-together word it split included', async () => {

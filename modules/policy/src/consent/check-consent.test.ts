@@ -444,3 +444,30 @@ test.each<[string, string, string, 'pass' | 'fail']>([
 
   expect(decided.decision.consent?.codeCheck).toBe(expected);
 });
+
+test('it fails the code check for a typed domain that a pasted continuation makes longer', async () => {
+  const text = 'example.org.au';
+
+  const ctx = setupTest({
+    messages: [
+      {
+        sequence: 3,
+        text,
+        spans: [
+          { start: 0, end: 11, source: 'typed' },
+          { start: 11, end: text.length, source: 'pasted' },
+        ],
+        sentAt: 1_794_550_000_000,
+      },
+    ],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      turnMessageSequence: 3,
+      destinations: [{ value: 'https://api.example.org/', replyTarget: false }],
+    }),
+  );
+
+  expect(decided.decision.consent?.codeCheck).toBe('fail');
+});

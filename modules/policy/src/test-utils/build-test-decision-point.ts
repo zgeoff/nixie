@@ -11,6 +11,7 @@ import type {
   PolicyInputs,
   RuleEntry,
 } from '../types';
+import { collectTestTypedWords } from './collect-test-typed-words';
 
 // An entry of the directory, with a short ID derived from its ID.
 interface TestPlace {
@@ -91,10 +92,7 @@ export function buildTestDecisionPoint(options: TestDecisionPointOptions = {}): 
               )
             );
           },
-          collectTypedSegments: (message) =>
-            message.spans
-              .filter((span) => span.source === 'typed')
-              .map((span) => message.text.slice(span.start, span.end)),
+          collectTypedSegments: (message) => collectTestTypedWords(message),
           runCheck: (request) => {
             asked.push(request.input);
 
