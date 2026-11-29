@@ -7,7 +7,7 @@ nixie's data. The image puts a `nixie` command on the PATH, so a script runs `ni
 never names the bundle's file or any other path in the image. The commands are the whole interface a
 deployment has into the container, so nixie may move its files, its database and its data directory
 between releases without breaking a deployment that calls only the commands. `run-cli.ts` in
-`apps/server/src/cli/` registers every command, such as `contacts mark-known`, `prompt-approve`,
+`apps/server/src/cli/` registers every command, such as `places mark-known`, `prompt-approve`,
 `spend raise` and `mcp allow`, and each area's doc covers that area's commands.
 
 [The server](server.md) covers the process the commands talk to, [Kubernetes](kubernetes.md) covers

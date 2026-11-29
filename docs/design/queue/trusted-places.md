@@ -1,7 +1,7 @@
 # Trusted places
 
 - **Status:** partly built; the directory, the decision point's reads, the card's answers, the
-  places tools and the notice of an act are built
+  places tools, the notice of an act, and the places page with `nixie places` are built
 - **Work items:** [the vault](https://linear.app/zgeoff/issue/GEO-2731),
   [locked entries](https://linear.app/zgeoff/issue/GEO-2814),
   [the wallet](https://linear.app/zgeoff/issue/GEO-2757),
@@ -16,10 +16,8 @@ and every tool sees the same answer.
 
 Build each work item above from this design and the [places](../../architecture/policy/places.md)
 and [decision point](../../architecture/policy/decision-point.md) docs, which describe what is
-built. The directory's own work items still to build are:
-
-1. the places page and `nixie places`, which retire the contacts code;
-2. the one evidence window, and the skill guard's move to first use.
+built. The directory's own work item still to build is the one evidence window, and the skill
+guard's move to first use.
 
 ## Shape
 

@@ -11,13 +11,13 @@ in your definitions allow anything, and a call that no rule covers asks.
    `nixie rules list` shows each one. Without them, the start log holds `policy.no_rules_in_force`
    and every call that you did not ask for in typed words waits for approval.
 
-3. Mark each destination that nixie may send to without asking as a known contact.
+3. Mark each destination that nixie may send to without asking as a known place.
 
    ```bash
-   nixie contacts mark-known <destination> --name <name>
+   nixie places mark-known <destination> --name <name>
    ```
 
-   Expect: `nixie contacts list` shows the contact. A destination you typed in your message needs no
+   Expect: `nixie places list` shows the place. A destination you typed in your message needs no
    mark.
 
 An approved action does not run in this release. `nixie proposals approve` for an action records
