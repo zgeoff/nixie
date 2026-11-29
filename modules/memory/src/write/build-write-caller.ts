@@ -25,9 +25,9 @@ export function buildWriteCaller(context: Pick<ToolContext, 'run'>, toolName: st
       };
 }
 
-function buildTypedEvidence(
-  frame: StepPolicyFrame | undefined,
-): { readonly typedEvidence: TypedEvidenceFrame } | Record<never, never> {
+function buildTypedEvidence(frame: StepPolicyFrame | undefined): {
+  readonly typedEvidence?: TypedEvidenceFrame;
+} {
   return frame === undefined
     ? {}
     : {
