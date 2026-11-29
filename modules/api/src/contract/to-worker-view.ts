@@ -4,7 +4,7 @@ import {
   workerRunEndedCodec,
   workerRunStartedCodec,
   workerTurnEndedCodec,
-} from '@heynixie/sessions/records';
+} from '@heynixie/sessions/worker-records';
 
 type WorkerView = NonNullable<ContractRecord['worker']>;
 

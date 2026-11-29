@@ -1,3 +1,4 @@
+export type { WorkerRecordKind } from '../../worker/worker-record-kind';
 export type { SandboxRunnerOptions } from '../../task/sandbox-runner-options';
 export type { CallStep, CallStepHooks, RunSkills } from '../../task/sandbox-runner-options';
 export type { SandboxRunner } from '../../task/start-sandbox-runner';

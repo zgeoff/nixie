@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import type { CheckerAnswer } from '@heynixie/sessions/checker';
+import type { CheckerAnswer } from '@heynixie/sessions/checker-types';
 
 export function buildMockCheckerAnswer(overrides: Partial<CheckerAnswer> = {}): CheckerAnswer {
   return {

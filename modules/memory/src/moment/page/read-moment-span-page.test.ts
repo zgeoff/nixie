@@ -7,7 +7,7 @@ import {
   workerRunEndedCodec,
   workerRunStartedCodec,
   workerTurnEndedCodec,
-} from '@heynixie/sessions/records';
+} from '@heynixie/sessions/worker-records';
 import { taskMessageCodec } from '@heynixie/tasks';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';

@@ -170,6 +170,9 @@ const turnEntries = [
   'apps/web/src/client',
 ] as const;
 
+// The worker tool, which each turn of a conversation builds and lists among its tools. Every
+// feature whose journey sends a message to the assistant reaches it.
+const workerTool = 'modules/sessions/src/entries/worker/index.ts';
 const taskPages = 'apps/web/src/routes/{tasks.$taskID,tasks.ended,tasks.index}.tsx';
 
 // The conversation's status line and its events block, and a job run's blocks, render through these
@@ -244,8 +247,7 @@ export const featureFiles = {
   'chat-turn': readFeatureFiles('chat-turn', [
     connectionStatus,
 
-    // the worker tool, which every turn lists among its tools
-    'modules/sessions/src/entries/worker/index.ts',
+    workerTool,
 
     // the pages that the conversation page's navigation links, which no journey opens
     'apps/web/src/routes/{definitions,files,passkeys,reminders}.tsx',
@@ -253,10 +255,15 @@ export const featureFiles = {
   'memory-approval': readFeatureFiles('memory-approval', [
     // the checker that judges each memory the assistant proposes
     'modules/sessions/src/entries/checker/index.ts',
+    workerTool,
     'apps/web/src/routes/{memory,moments,moments_.$momentID}.tsx',
   ]),
-  'policy-proposal': readFeatureFiles('policy-proposal', ['apps/web/src/routes/proposals.tsx']),
+  'policy-proposal': readFeatureFiles('policy-proposal', [
+    workerTool,
+    'apps/web/src/routes/proposals.tsx',
+  ]),
   'rule-condition': readFeatureFiles('rule-condition', [
+    workerTool,
     'apps/web/src/mandate',
     'apps/web/src/routes/mandates.tsx',
   ]),
@@ -271,22 +278,28 @@ export const featureFiles = {
     'apps/web/src/place',
     'apps/web/src/routes/places.tsx',
   ]),
-  'task-control': readFeatureFiles('task-control', [taskPages, connectionStatus]),
-  'coding-session': readFeatureFiles('coding-session', coding),
+  'task-control': readFeatureFiles('task-control', [workerTool, taskPages, connectionStatus]),
+  'coding-session': readFeatureFiles('coding-session', [workerTool, ...coding]),
   'coding-supervision': readFeatureFiles('coding-supervision', coding),
   'call-hand-off': readFeatureFiles('call-hand-off', calls),
   'call-screen': readFeatureFiles('call-screen', calls),
   'call-device-show': readFeatureFiles('call-device-show', [...calls, ...devices]),
   'device-view': readFeatureFiles('device-view', devices),
-  'mail-wake': readFeatureFiles('mail-wake', ['modules/mail/src/index.ts', 'apps/server/src/mail']),
+  'mail-wake': readFeatureFiles('mail-wake', [
+    workerTool,
+    'modules/mail/src/index.ts',
+    'apps/server/src/mail',
+  ]),
   'phone-text': readFeatureFiles('phone-text', [
+    workerTool,
     'modules/phone/src/index.ts',
     'adapters/phone-twilio/src/index.ts',
     'apps/server/src/phone',
   ]),
-  drawing: readFeatureFiles('drawing', images),
-  'images-page': readFeatureFiles('images-page', images),
+  drawing: readFeatureFiles('drawing', [workerTool, ...images]),
+  'images-page': readFeatureFiles('images-page', [workerTool, ...images]),
   'notebook-pages': readFeatureFiles('notebook-pages', [
+    workerTool,
     'modules/notebook/src/index.ts',
     buildPartGlob('start-notebook-part'),
     'apps/web/src/notebook',
@@ -319,6 +332,7 @@ export const featureFiles = {
   'live-updates': readFeatureFiles('live-updates', []),
   'job-skills': readFeatureFiles('job-skills', []),
   'spend-routes': readFeatureFiles('spend-routes', [
+    workerTool,
     'apps/model-gateway',
     'adapters/spend-model-gateway/src/index.ts',
     'adapters/rates-frankfurter/src/index.ts',
