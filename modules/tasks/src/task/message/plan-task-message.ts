@@ -20,6 +20,9 @@ export interface TaskMessageFacts {
   readonly senderHop: number;
   readonly receiverState: TaskState | null;
   readonly isReplyToKnown: boolean;
+
+  // true when the message is a reply to a question or request of the receiver that is still open
+  readonly isAnswerToOpenWait: boolean;
   readonly ownerMessageIDs: ReadonlySet<string>;
 }
 
@@ -67,7 +70,13 @@ export function planTaskMessage(
 
   const hop = facts.senderHop + 1;
   const isRunning = facts.receiverState === 'running';
-  const hold = pickHold(request.wake, hop > messaging.hopLimit, receiver?.wakeable, isRunning);
+
+  const hold = pickHold(request.wake, hop > messaging.hopLimit, {
+    isWakeable: receiver?.wakeable,
+    isRunning,
+    isAnswerToOpenWait: facts.isAnswerToOpenWait,
+  });
+
   const opensWait = isWaitingKind(request.kind) && (receiver?.wakeable === true || isRunning);
 
   return {
@@ -113,19 +122,20 @@ function pickRefusal(request: TaskMessageRequest, facts: RefusalFacts): TaskMess
     : null;
 }
 
-function pickHold(
-  wake: boolean,
-  isOverLimit: boolean,
-  wakeable: boolean | undefined,
-  isRunning: boolean,
-): TaskMessageHold {
+interface HoldFacts {
+  readonly isWakeable: boolean | undefined;
+  readonly isRunning: boolean;
+  readonly isAnswerToOpenWait: boolean;
+}
+
+function pickHold(wake: boolean, isOverLimit: boolean, facts: HoldFacts): TaskMessageHold {
   if (!wake) {
     return 'none';
   }
 
-  // A running task reads the message inside its open task run, so an asleep one is the only
-  // receiver that waits for its next run.
-  if (wakeable === false && !isRunning) {
+  // A running task reads the message inside its open task run, and so does a task that waits in
+  // that run for this very reply. An asleep one is the only receiver that waits for its next run.
+  if (facts.isWakeable === false && !facts.isRunning && !facts.isAnswerToOpenWait) {
     return 'next_run';
   }
 

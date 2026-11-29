@@ -11,6 +11,7 @@ import type { TaskRun } from '../run/types';
 import type { StepErrorOptions } from '../step/build-step-failure-plan';
 import { isBeforeTurnFailure } from '../step/is-before-turn-failure';
 import { isSpendRefusal } from '../step/is-spend-refusal';
+import { readRaisedProposals } from '../step/read-raised-proposals';
 import { startStepControlWatch } from '../step/start-step-control-watch';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeStepError } from '../step/write-step-error';
@@ -98,7 +99,17 @@ async function tryCommitStep(
       return null;
     }
 
-    await writeStepCommit(context, claim, result, options.signal);
+    const raised = await readRaisedProposals(context, claim.lease.workID, claim.startSequence);
+
+    const committed =
+      raised.length === 0
+        ? result
+        : {
+            ...result,
+            waits: [...(result.waits ?? []), ...raised.map((proposalID) => ({ proposalID }))],
+          };
+
+    await writeStepCommit(context, claim, committed, options.signal);
 
     return null;
   } catch (error) {

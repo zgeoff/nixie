@@ -14,9 +14,11 @@ import type { TaskRun } from '../run/types';
 import { withRunEndSettled } from '../run/with-run-end-settled';
 import { writeRunEndInTransaction } from '../run/write-run-end-in-transaction';
 import { taskMessageRefusedCodec } from '../task/codec/task-message-refused-codec';
+import { taskWaitOpenedCodec } from '../task/codec/task-wait-opened-codec';
 import { writeTaskMessageInTransaction } from '../task/projection/write-task-message';
 import { readTaskMark } from '../task/read-task-mark';
 import { buildPausedRecord } from '../task/record/build-paused-record';
+import { probeOpenWait } from '../task/wait/probe-open-wait';
 import { writeTaskCloseInTransaction } from '../task/write-task-close-in-transaction';
 import type {
   ResumeState,
@@ -28,6 +30,8 @@ import type {
 } from '../types';
 import { resetLease } from '../utils/reset-lease';
 import { taskStepCommittedCodec } from '../utils/task-step-committed-codec';
+import { collectWaitProposalIDs } from './collect-wait-proposal-ids';
+import { probeWaitWake } from './probe-wait-wake';
 import { readStepCursor } from './read-step-cursor';
 import { readStepMessaging } from './read-step-messaging';
 import { StepAlreadyCommittedError } from './step-already-committed-error';
@@ -85,9 +89,17 @@ async function commitStep(
 
     const isDefinitionTask = await probeDefinitionTask(tx, taskID);
 
+    const waitProposalIDs = collectWaitProposalIDs(taskID, result);
+
     const nextState = pickNextState(reportedNext, {
       hasUnread: cursor.hasUnread,
       isDefinitionTask,
+      isWaitWaking: await probeWaitWake(tx, {
+        taskID,
+        proposalIDs: waitProposalIDs,
+        stepKey: claim.stepKey,
+        acknowledged: result.acknowledged,
+      }),
     });
 
     const isPauseRequested = await probePauseRequested(tx, taskID);
@@ -99,6 +111,7 @@ async function commitStep(
     await writeRecordsInTransaction(tx, context.log, [
       ...result.records.map((record) => ({ ...record, thread: taskID })),
       ...buildReportRequest(context, claim, run, result),
+      ...buildStepWaits(context, taskID, waitProposalIDs),
       {
         kind: 'task.step_committed',
         definitions: context.definitions(),
@@ -228,13 +241,16 @@ interface NextStateFacts {
 
   // a definition's task never ends: it waits where a started task is done
   readonly isDefinitionTask: boolean;
+
+  // true when a wait closed in a way that wakes the task, and no read of the step took it in
+  readonly isWaitWaking: boolean;
 }
 
 function pickNextState(next: StepResult['next'], facts: NextStateFacts): TaskState {
   return match(next)
     .with('continue', () => 'ready' as const)
     .with('hold', () => 'waiting' as const)
-    .with('wait', () => (facts.hasUnread ? 'ready' : 'waiting'))
+    .with('wait', () => (facts.hasUnread || facts.isWaitWaking ? 'ready' : 'waiting'))
     .with('done', () => {
       if (facts.hasUnread) {
         return 'ready' as const;
@@ -306,17 +322,19 @@ function buildReportRequest(
   ];
 }
 
-async function probeOpenWait(tx: Transaction<unknown>, taskID: string): Promise<boolean> {
-  const wait = await tx
-    .$extendTables<TasksTables>()
-    .selectFrom('task_messages')
-    .select('message_id')
-    .where('from_task', '=', taskID)
-    .where('wait_state', '=', 'open')
-    .limit(1)
-    .executeTakeFirst();
-
-  return wait !== undefined;
+// One wait per proposal that the step lists, and none for a proposal it lists again. They come
+// before the commit record, so a step that ends the task releases them in the same commit.
+function buildStepWaits(
+  context: TasksContext,
+  taskID: string,
+  proposalIDs: readonly string[],
+): readonly RecordInput[] {
+  return proposalIDs.map((proposalID) => ({
+    kind: taskWaitOpenedCodec.kind,
+    definitions: context.definitions(),
+    thread: taskID,
+    payload: taskWaitOpenedCodec.encode({ waitID: crypto.randomUUID(), taskID, proposalID }),
+  }));
 }
 
 async function probeRunWakeable(

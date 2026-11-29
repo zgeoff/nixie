@@ -345,6 +345,10 @@ export interface StepResult {
   // is the hop the message counts from, and defaults to the step's own.
   readonly messages?: readonly StepMessage[];
 
+  // the proposals that the step raised and its task now waits on: the commit opens one wait for
+  // each, however many times the list names it
+  readonly waits?: readonly StepWait[];
+
   readonly sessionBoundary?: string | null;
 
   // set by a step that the gate held for the spending stop before its turn: the step commits
@@ -354,6 +358,10 @@ export interface StepResult {
   // runs in the commit's transaction after its lease check: a result it returns commits in place of
   // this one, and null keeps this one. Its result sends messages only when this one does.
   readonly resolveInCommit?: (tx: Transaction<unknown>) => Promise<StepResult | null>;
+}
+
+interface StepWait {
+  readonly proposalID: string;
 }
 
 export type StepMessage = Omit<TaskMessageRequest, 'from'> & { readonly senderHop?: number };
@@ -505,6 +513,18 @@ interface TaskMessageTable {
   readonly sent_sequence: number;
 }
 
+interface TaskWaitTable {
+  readonly wait_id: string;
+  readonly task_id: string;
+  readonly proposal_id: string;
+  readonly wait_state: 'open' | 'answered' | 'released';
+  readonly opened_sequence: number;
+
+  // the record whose close of the wait wakes its task; null while the wait is open, and for a close
+  // that wakes nothing
+  readonly woke_sequence: number | null;
+}
+
 interface TaskRunTable {
   readonly run_id: string;
   readonly task_id: string;
@@ -545,6 +565,7 @@ export type TasksTables = CheckedTables<
     leases: LeaseTable;
     records: InboxRecordTable;
     task_messages: TaskMessageTable;
+    task_waits: TaskWaitTable;
     task_runs: TaskRunTable;
     nixie_pause: PauseTable;
     pause_exemptions: PauseExemptionTable;

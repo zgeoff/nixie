@@ -149,7 +149,7 @@ async function readFacts(
       ? undefined
       : await db
           .selectFrom('task_messages')
-          .select('message_id')
+          .select(['message_id', 'from_task', 'wait_state'])
           .where('message_id', '=', request.replyTo)
           .where('to_task', '=', request.from)
           .executeTakeFirst();
@@ -177,6 +177,8 @@ async function readFacts(
     senderHop,
     receiverState: receiver?.state ?? null,
     isReplyToKnown: reply !== undefined || isCreatedBriefReply,
+    isAnswerToOpenWait:
+      request.kind === 'reply' && reply?.from_task === request.to && reply.wait_state === 'open',
     ownerMessageIDs: new Set(owned.map((row) => String(row.sequence))),
   };
 }

@@ -1,10 +1,13 @@
+import type { JSONValue } from '@heynixie/log';
 import { parseJSONObject } from '@heynixie/log';
 import type { Kysely } from 'kysely';
 import { readLimitRecords } from '../limit/read-limit-records';
 import { pickWakeSource } from '../step/pick-wake-source';
 import { parseTriggerFired } from '../task/codec/parse-trigger-fired';
+import { probeOpenWait } from '../task/wait/probe-open-wait';
 import type { TaskState, TasksTables } from '../types';
 import { isWakingRecord } from '../utils/is-waking-record';
+import { taskMessageCodec } from '../utils/task-message-codec';
 import type { RunDefinitionFacts, UnreadFire } from './pick-run-definition';
 import { pickRunOrigin } from './pick-run-origin';
 import { readCarryingControl } from './read-carrying-control';
@@ -79,9 +82,12 @@ export async function readDefinitionRunFacts(
     }
   }
 
-  const waking = pickWakeSource(
-    unread.filter((record) => record.kind !== 'trigger.fired' && isWakingRecord(record)),
+  const wakingRecords = unread.filter(
+    (record) => record.kind !== 'trigger.fired' && isWakingRecord(record),
   );
+
+  const waking = pickWakeSource(wakingRecords);
+  const hasUnreadReply = wakingRecords.some((record) => isReply(record));
 
   return {
     definitionID: task.definition_id,
@@ -89,7 +95,10 @@ export async function readDefinitionRunFacts(
     unknownFires,
     runs,
     facts: {
-      open: open === null ? null : { phase: await readPhase(db, taskID, open, task.state) },
+      open:
+        open === null
+          ? null
+          : { phase: await readPhase(db, taskID, open, { state: task.state, hasUnreadReply }) },
       isLimitHeld: limitRecords.heldAt !== null,
       control: await readCarryingControl(db, taskID, newest),
       newest,
@@ -101,39 +110,51 @@ export async function readDefinitionRunFacts(
   };
 }
 
+// A reply is the answer that a waiting task run reads, so it stays that run's.
+interface WakingRecord {
+  readonly kind: string;
+  readonly payload: Readonly<Record<string, JSONValue>>;
+}
+
+function isReply(record: WakingRecord): boolean {
+  return record.kind === 'task_message' && taskMessageCodec.decode(record.payload).replyTo !== null;
+}
+
+interface PhaseFacts {
+  readonly state: TaskState;
+
+  // true when an unread waking record is a reply to a question or a request of the task
+  readonly hasUnreadReply: boolean;
+}
+
 // A task run that waits for a reply is waiting_reply, and one whose last step left the task waiting
-// is idle, even when an unread fire has since moved the task to ready.
+// is idle, even when an unread fire has since moved the task to ready. An answer that readied the
+// task keeps the run active, so the run that waited reads the answer and no fire replaces it.
 async function readPhase(
   db: Kysely<unknown>,
   taskID: string,
   open: TaskRun,
-  state: TaskState,
+  facts: PhaseFacts,
 ): Promise<RunPhase> {
-  const tasks = db.$extendTables<TasksTables>();
+  const hasWait = await probeOpenWait(db, taskID);
 
-  const wait = await tasks
-    .selectFrom('task_messages')
-    .select('message_id')
-    .where('from_task', '=', taskID)
-    .where('wait_state', '=', 'open')
-    .limit(1)
-    .executeTakeFirst();
-
-  if (wait !== undefined) {
+  if (hasWait) {
     return 'waiting_reply';
   }
 
-  if (state === 'waiting') {
+  const tasks = db.$extendTables<TasksTables>();
+
+  if (facts.state === 'waiting') {
     return 'idle';
   }
 
-  if (state !== 'ready') {
+  if (facts.state !== 'ready') {
     return 'active';
   }
 
   const commit = await tasks
     .selectFrom('records')
-    .select('payload')
+    .select(['sequence', 'payload'])
     .where('thread', '=', taskID)
     .where('kind', '=', 'task.step_committed')
     .where('sequence', '>', open.openedSequence)
@@ -141,7 +162,22 @@ async function readPhase(
     .limit(1)
     .executeTakeFirst();
 
-  const next = commit === undefined ? null : parseJSONObject(commit.payload)['nextState'];
+  if (
+    commit === undefined ||
+    parseJSONObject(commit.payload)['nextState'] !== 'waiting' ||
+    facts.hasUnreadReply
+  ) {
+    return 'active';
+  }
 
-  return next === 'waiting' ? 'idle' : 'active';
+  // a wait can close by a record that reaches no inbox of the task, and its row keeps that record
+  const woken = await tasks
+    .selectFrom('task_waits')
+    .select('wait_id')
+    .where('task_id', '=', taskID)
+    .where('woke_sequence', '>', commit.sequence)
+    .limit(1)
+    .executeTakeFirst();
+
+  return woken === undefined ? 'idle' : 'active';
 }

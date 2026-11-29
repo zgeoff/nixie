@@ -965,6 +965,14 @@ export interface NixieTables {
     readonly ended_at: number | null;
     readonly ended: string | null;
   };
+  readonly task_waits: {
+    readonly wait_id: string;
+    readonly task_id: string;
+    readonly proposal_id: string;
+    readonly wait_state: string;
+    readonly opened_sequence: number;
+    readonly woke_sequence: number | null;
+  };
   readonly tasks: {
     readonly task_id: string;
     readonly is_conversation: number;

@@ -37,6 +37,7 @@ export const tasksRecordTopics = {
   task_message: ['tasks'],
   'task.exchange_limited': ['tasks'],
   'task.message_refused': ['tasks'],
+  'task.wait_opened': ['tasks'],
   'timer.fired': ['tasks'],
   owner_message: ['tasks'],
   'action.outcome': ['tasks', 'approvals'],

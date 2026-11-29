@@ -94,7 +94,8 @@ a step makes checks the generation, so a runner whose lease expired cannot commi
 - **Proposals.** A tool that needs approval commits the proposal in its own transaction, so you see
   it at once, and returns "Waiting for approval as `<shortID>`" to the model under
   [0002](../../../decisions/0002-approvals.md). An approval that arrives before the step commits is
-  already in the inbox, so the commit leaves the task `ready`.
+  already in the inbox, so the commit leaves the task `ready`. The open wait on a proposal is built,
+  as [waits](../../../architecture/core/tasks.md#waits) covers.
 - **Lapses.** A proposal lapses after 72 hours by default, settable per effect, and the lapse record
   joins the task's inbox. **Why:** 72 hours spans a weekend away, and an older approval is likely
   stale. A defer extends the lapse as [channels approvals](../channels/approvals.md) defines, never
