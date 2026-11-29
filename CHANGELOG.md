@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.131.1](https://github.com/zgeoff/nixie/compare/v0.131.0...v0.131.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **coding-atc:** read atc 9 session states ([#1601](https://github.com/zgeoff/nixie/issues/1601)) ([7ab2ac7](https://github.com/zgeoff/nixie/commit/7ab2ac7a3291c75b990578c96755d64b3e58e663))
+
 ## [0.131.0](https://github.com/zgeoff/nixie/compare/v0.130.0...v0.131.0) (2026-11-29)
 
 
