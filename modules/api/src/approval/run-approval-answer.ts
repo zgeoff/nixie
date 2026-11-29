@@ -78,6 +78,15 @@ async function runCheckedAnswer(
           throw new SettledError(settled);
         }
 
+        await writeClientAction(tx, {
+          clientActionID: answer.clientActionID,
+          procedure,
+          identityID: caller.identityID,
+          inputHash,
+          result: z.record(z.string(), z.json()).parse(settlement),
+          recordedAt: context.clock.now(),
+        });
+
         if (
           NIXIE_TEST_BUILD &&
           settlement.status === 'answered' &&
@@ -88,15 +97,6 @@ async function runCheckedAnswer(
             id: answer.proposalID,
           });
         }
-
-        await writeClientAction(tx, {
-          clientActionID: answer.clientActionID,
-          procedure,
-          identityID: caller.identityID,
-          inputHash,
-          result: z.record(z.string(), z.json()).parse(settlement),
-          recordedAt: context.clock.now(),
-        });
       },
     });
 

@@ -205,6 +205,9 @@ test('it wakes a task that waits between runs for a trigger event that committed
   );
 
   await ctx.nixie.waitForRecord((record) => record.kind === 'task_message');
+
+  // the pool may not claim the woken task before the kill, so the restart does the wake-up's work
+  await first.request('arm', { point: 'claim.before', kind: 'task', times: 1000 });
   await first.request('arm', { point: 'trigger.batch.after', kind: 'trigger' });
 
   await ctx.nixie.advanceUntilArrival(first, 'trigger.batch.after', {
@@ -213,6 +216,7 @@ test('it wakes a task that waits between runs for a trigger event that committed
   });
 
   const beforeKill = await ctx.nixie.readRecords();
+  const tasksBeforeKill = await ctx.nixie.readTasks();
 
   const lastSequence = Math.max(...beforeKill.map((record) => record.sequence));
 
@@ -244,6 +248,11 @@ test('it wakes a task that waits between runs for a trigger event that committed
   const records = await ctx.nixie.readRecords();
   const oracle = await runOracle(ctx.nixie);
 
+  // the second run had not started when nixie died, so the restart wakes the task and starts it
+  expect(beforeKill.filter((record) => record.kind === 'trigger.fired')).toHaveLength(2);
+  expect(beforeKill.filter((record) => record.kind === 'task_message')).toHaveLength(1);
+  expect(beforeKill.filter((record) => record.kind === 'task.run_opened')).toHaveLength(1);
+  expect(tasksBeforeKill).not.toPartiallyContain({ id: fired.thread, state: 'running' });
   expect(tasksAfterSweep).toPartiallyContain({ id: fired.thread, state: 'ready' });
 
   expect(

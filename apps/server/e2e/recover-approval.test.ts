@@ -80,11 +80,19 @@ test('it asks once when nixie dies after the ask commits and the rerun makes the
   const records = await ctx.nixie.readRecords();
   const oracle = await runOracle(ctx.nixie);
 
-  expect(
-    records.filter(
-      (record) => record.kind === 'proposals.proposed' && record.thread === 'conversation',
-    ),
-  ).toHaveLength(1);
+  const proposed = records.filter(
+    (record) => record.kind === 'proposals.proposed' && record.thread === 'conversation',
+  );
+
+  const shortID = proposed[0]?.payload['shortID'];
+
+  expect(proposed).toHaveLength(1);
+  expect(typeof shortID).toBe('string');
+
+  // the model's reply after the repeated call holds the original ask's short ID in its result
+  expect(JSON.stringify(ctx.nixie.model.requests.at(-1)?.body)).toContain(
+    `Waiting for approval as \`${String(shortID)}\``,
+  );
 
   expect(ctx.nixie.provider.calls).toStrictEqual([]);
 
@@ -110,11 +118,13 @@ test('it leaves an approval unconsumed when nixie dies before the answer commits
     workID: asked.proposal.proposalID,
   });
 
+  const clientActionID = crypto.randomUUID();
+
   const answering = asked.api.client.approvals.answerProposal({
     proposalID: asked.proposal.proposalID,
     actionHash: asked.proposal.actionHash,
     choice: 'approve',
-    clientActionID: crypto.randomUUID(),
+    clientActionID,
   });
 
   void Promise.allSettled([answering]);
@@ -137,7 +147,7 @@ test('it leaves an approval unconsumed when nixie dies before the answer commits
     proposalID: asked.proposal.proposalID,
     actionHash: asked.proposal.actionHash,
     choice: 'approve',
-    clientActionID: crypto.randomUUID(),
+    clientActionID,
   });
 
   await ctx.nixie.waitForRecord(
