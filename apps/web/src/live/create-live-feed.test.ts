@@ -96,6 +96,7 @@ test('it reads every topic again when its first stream opens', async () => {
     'memory',
     'nixie',
     'notebook',
+    'rules',
     'spend',
     'tasks',
     'triggers',

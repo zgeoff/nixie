@@ -4,6 +4,11 @@ import { featureFiles } from './feature-files';
 // calls.
 export const pageFeatures = [
   {
+    name: 'rule-conflicts',
+    summary: 'Resolve a rule conflict',
+    ...featureFiles['rule-conflicts'],
+  },
+  {
     name: 'drawing',
     summary: 'Draw a picture, edit it, and list both',
     ...featureFiles.drawing,

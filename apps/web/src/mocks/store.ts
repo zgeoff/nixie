@@ -372,13 +372,35 @@ const momentNoteSchema = z.object({ text: z.string(), writtenAt: z.date() });
 const itemIDsSchema = z.array(z.string());
 const destinationsSchema = z.array(z.string());
 
+const ruleConditionSchema = z.object({
+  note: z.string(),
+  noteBy: z.enum(['you', 'nixie']),
+  words: z.string(),
+  source: z.string(),
+});
+
 const rules = new Collection({
   schema: z.object({
+    condition: ruleConditionSchema.optional(),
     destinations: destinationsSchema.default(() => []),
     outcome: z.enum(['allow', 'ask', 'deny']).default('allow'),
     revision: z.int().positive().default(1),
     ruleID: z.string().default(() => faker.string.alphanumeric({ length: 10, casing: 'lower' })),
     sentence: z.string().default('Allow mail.send.'),
+  }),
+});
+
+const ruleConflicts = new Collection({
+  schema: z.object({
+    baseCondition: ruleConditionSchema.optional(),
+    baseSentence: z.string().nullable().default('Allow mail.send.'),
+    nixieCondition: ruleConditionSchema.optional(),
+    nixieOutcome: z.enum(['allow', 'ask', 'deny']).default('allow'),
+    nixieSentence: z.string().nullable().default('Allow mail.send and mail.reply.'),
+    repoCondition: ruleConditionSchema.optional(),
+    repoOutcome: z.enum(['allow', 'ask', 'deny']).default('ask'),
+    repoSentence: z.string().nullable().default('Ask before mail.send.'),
+    ruleID: z.string().default(() => faker.string.alphanumeric({ length: 10, casing: 'lower' })),
   }),
 });
 
@@ -477,6 +499,7 @@ export const store = {
   records,
   retryActions,
   rules,
+  ruleConflicts,
   approvalRows,
   unknownOutcomeRows,
 
@@ -500,6 +523,7 @@ export const store = {
       passkeyChecks,
       passkeyRows,
       rules,
+      ruleConflicts,
       mandates,
       backupNotices,
       memoryVersions,

@@ -186,9 +186,7 @@ moved since:
   and the rule's origin becomes the definitions.
 - **The definitions still hold the base.** The runtime change stays in force.
 - **The definitions hold another version.** The runtime change stays in force, and the seed record
-  lists the conflict. Keeping nixie's version makes the definitions' version its base. Keeping the
-  repo's version retires the runtime change and applies the definitions' version as seeded, with no
-  widening check, because the user chose it. The rule store writes a record of each choice.
+  lists the conflict. [Resolving a conflict](#resolving-a-conflict) covers the 2 choices.
 
 A seed of the definitions in force skips the repo and reads the snapshot already in force. A runtime
 change, an approved proposal and a resolved conflict each take effect at once through one, as
@@ -279,7 +277,8 @@ and, for a rule that reaches memory, the memory writes it will not cover
   one `rules.mandate_ended` with the reason `ended` or `expired`, and run a seed. Neither writes a
   runtime removal, so the export never offers to remove a rule of the user's. At start, the timer
   ends each mandate whose expiry passed while nixie was down.
-- The export filters out each change whose rule holds `mandate`.
+- The export filters out each change whose rule holds `mandate`, because a mandate ends within a day
+  while the repo holds rules that last.
 - The server adds a line to the [events block](../core/conversation-turns.md#the-events-block) when
   a mandate starts and when it ends.
 
@@ -313,14 +312,14 @@ sweep that closes it runs.
 
 nixie exports the runtime changes in force to the definitions repo through the
 [definitions export](../core/definitions.md#the-export-to-the-definitions-repo), as one rolling pull
-request on the `nixie/rules` branch. A runtime change in a mandate never exports. The export's ID is
-a hash of the exported changes, each with its base, the definitions' version and the file that holds
-it, the count of runtime changes that left force, and the record of the seed in force. Any change to
-those, such as a new runtime change, a choice on a conflict or a new seed, makes a new export, even
-when the set or the repo returns to one an earlier export held. The export builds the branch again
-on the newest commit of the base branch, which updates the open pull request, and marks each earlier
-export closed without closing that pull request. When the set empties, the export closes a pull
-request still open on the branch, and leaves a merged one as it is.
+request on the `nixie/rules` branch. The export's ID is a hash of the exported changes, each with
+its base, the definitions' version and the file that holds it, the count of runtime changes that
+left force, and the record of the seed in force. Any change to those, such as a new runtime change,
+a choice on a conflict or a new seed, makes a new export, even when the set or the repo returns to
+one an earlier export held. The export builds the branch again on the newest commit of the base
+branch, which updates the open pull request, and marks each earlier export closed without closing
+that pull request. When the set empties, the export closes a pull request still open on the branch,
+and leaves a merged one as it is.
 
 The export edits the rules files in place: it replaces or removes the top-level block of each
 changed rule, and appends a new rule to `rules/nixie.yaml`. Every other line, comments included,
@@ -329,6 +328,13 @@ body lists each change as its sentence, who made it and why. An export to defini
 fails and opens no pull request, because those formats apply no rule file. An export that would edit
 a prompt part under `rules/`, such as a `rules/nixie.yaml` that the `prompts:` map names, fails the
 same way.
+
+The pull request opens for "always allow", for an accepted proposed rule, and for a runtime edit or
+delete. It never opens for a one-off approval, a reject or a defer. Nothing waits on the merge: each
+runtime change is in force when the user makes it, and the merge only makes the definitions hold it.
+The next seed after the merge finds the repo and nixie agree, and marks each rule as seeded.
+**Why:** one branch keeps one review open however many changes the user makes, and an in-place edit
+keeps the diff to the rules that changed.
 
 ## Narrowing a rule from the client
 
@@ -344,6 +350,38 @@ moved. Both run as checked actions with a client action ID, write a runtime chan
 transaction, and run the seed of the definitions in force after it commits. The client uses them to
 undo an Always allow and to drop destinations from the rule it added. `rules.readRule` reads a rule
 in force with its sentence, outcome, destinations and revision.
+
+## Resolving a conflict
+
+A conflict means the definitions and nixie disagree about a rule, and only the user knows which one
+is right, so nixie never picks one. The host commands `nixie rules conflicts` and
+`nixie rules resolve`, and the rules page of the web client at `/rules`, list each conflict with
+nixie's version, the repo's version and the base, and resolve it in one of 2 ways:
+
+| Choice               | Effect                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| Keep nixie's rule    | The repo's version becomes the base of the runtime change, which stays in force and goes to the export |
+| Keep the repo's rule | The runtime change retires and the repo's version applies as seeded, with no widening check            |
+
+Each choice writes one `rules.conflict_resolved` record that names the rule and the choice, then
+runs a seed of the definitions in force, all in one transaction. When the seed fails, the choice and
+its record roll back, and the conflict stays. A rule with no conflict refuses the choice as not
+found.
+
+The web client calls `rules.listConflicts` and `rules.resolveConflict`, which share their reads and
+writes with the host procedures. `rules.resolveConflict` carries the change ID and the repo's
+version hash that the page showed, and refuses with `CONFLICT` when either has moved, so a choice
+never applies a version you did not see. It checks that the device is still signed in inside the
+transaction that writes the choice.
+
+The rules page shows each conflict with nixie's version and the repo's version side by side, each
+with its condition when the rule has one, and the buttons "Keep nixie's rule" and "Keep the repo's
+rule". After a choice, the conflict leaves the list and a list of resolved rules shows the rule that
+now applies, with its sentence and its condition, or says the rule is gone when the kept version is
+a removal. A resolved rule leaves that list when another session changes the rule, removes it or
+brings it back. The page shows nothing extra while no rule is in conflict and none was resolved. A
+seed, a runtime change or a choice made elsewhere, such as through the CLI, moves the `rules` live
+topic, so the conflict leaves the list at the next live update or refresh.
 
 ## Commands and the proposals screen
 

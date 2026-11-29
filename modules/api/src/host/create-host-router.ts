@@ -77,7 +77,10 @@ export function createHostRouter(options: HostRouterOptions) {
     rules: hostImplementer.rules
       .use(gated)
       .router(
-        createHostRuleProcedures({ ...options.context, runInForceSeed: options.runInForceSeed }),
+        createHostRuleProcedures(
+          { ...options.context, runInForceSeed: options.runInForceSeed },
+          options.readDefinitions,
+        ),
       ),
     mandates: hostImplementer.mandates
       .use(gated)

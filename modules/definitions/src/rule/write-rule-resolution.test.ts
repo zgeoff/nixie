@@ -54,6 +54,9 @@ async function setupTest() {
       clock,
       definitions: () => ({ snapshotHash: 'snapshot-a' }),
       runInForceSeed: () => runInForceSeed({ log, buildPolicy: () => ({ rules: [], tools: [] }) }),
+      inForceSeed: { log, buildPolicy: () => ({ rules: [], tools: [] }) },
+      onSeeded: () => {},
+      wakeExport: () => {},
     },
   };
 }

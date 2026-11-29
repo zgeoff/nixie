@@ -66,7 +66,10 @@ export function createAPIRouter(
     recovery: createRecoveryProcedures(context),
     reminders: createReminderProcedures(context),
     rules: {
-      ...createRuleProcedures({ ...context, runInForceSeed: parts.runInForceSeed }),
+      ...createRuleProcedures(
+        { ...context, runInForceSeed: parts.runInForceSeed },
+        readDefinitions,
+      ),
       ...createMandateProcedures({ ...context, runInForceSeed: parts.runInForceSeed }),
     },
     sessions: {

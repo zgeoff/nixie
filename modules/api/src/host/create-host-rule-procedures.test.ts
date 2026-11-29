@@ -50,6 +50,24 @@ async function setupTest() {
     projections: [buildProposalsProjection([mapRuleProposalRecord])],
   };
 
+  const tasks = buildTestTaskSeed();
+
+  const definitions = {
+    log,
+    checkTaskStart: tasks.checkTaskStart,
+    toolNames: tasks.toolNames,
+    runSeed: () =>
+      runSeed({
+        tasks,
+        log,
+        source: createPathSource({ directory: root }),
+        buildPolicy: () => ({ rules: [], tools: [] }),
+      }),
+    inForceSeed: { log, buildPolicy: () => ({ rules: [], tools: [] }) },
+    onSeeded: () => {},
+    wakeExport: () => {},
+  };
+
   const context = {
     log,
     clock,
@@ -60,7 +78,8 @@ async function setupTest() {
   return {
     root,
     context,
-    client: createRouterClient(createHostRuleProcedures(context)),
+    client: createRouterClient(createHostRuleProcedures(context, () => definitions)),
+    unstartedClient: createRouterClient(createHostRuleProcedures(context, () => null)),
     runSeed: () =>
       runSeed({
         tasks: buildTestTaskSeed(),
@@ -192,6 +211,16 @@ test('#resolve refuses a rule with no conflict as not found', async () => {
   await Promise.allSettled([resolved]);
 
   expect(resolved).rejects.toMatchObject({ code: 'NOT_FOUND' });
+});
+
+test('#resolve refuses with DEFINITIONS_NOT_STARTED before the definitions start', async () => {
+  const ctx = await setupTest();
+
+  const resolved = ctx.unstartedClient.resolve({ ruleID: 'ask-mail', keep: 'nixie' });
+
+  await Promise.allSettled([resolved]);
+
+  expect(resolved).rejects.toMatchObject({ code: 'DEFINITIONS_NOT_STARTED' });
 });
 
 test('#proposals.list shows a pending rule change proposal with the sentence of each version', async () => {

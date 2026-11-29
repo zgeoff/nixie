@@ -165,3 +165,5 @@ GEO-2883: POST /live/follow added the new `phone` enum value to the `oneOf[subsc
 GEO-2883: POST /sessions/issueCode added the new `phone` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
 # GEO-2881: a client of the last release still works, because images.forget answers FEATURE_OFF only on a nixie whose config has no images section, and the web client, which comes from the same build as the API, hides the images page there. The 409 answer only gains the FEATURE_OFF error.
 GEO-2881: POST /images/forget added `subschema #1` to the response body `oneOf` list for the response status `409`
+# GEO-2776: a client of the last release still works, because the stream sends the rules topic only after a rule conflict opens or settles, and no release before this one lists rule conflicts. The web client comes from the same build as the API, so it never follows a stream that is newer than itself. The new topic only adds to the enum.
+GEO-2776: POST /live/follow added the new `rules` enum value to the `oneOf[subschema #1]/data/anyOf[subschema #3]/topics/items/` response property for the response status `200`
