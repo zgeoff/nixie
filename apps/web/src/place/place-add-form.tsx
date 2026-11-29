@@ -4,7 +4,7 @@ import { css } from '../styled-system/css';
 
 type AddLevel = 'blocked' | 'known' | 'read' | 'act';
 
-export interface PlaceDraft {
+interface PlaceDraft {
   readonly place: string;
   readonly trust: AddLevel;
   readonly name: string | undefined;

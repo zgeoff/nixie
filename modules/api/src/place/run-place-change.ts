@@ -27,7 +27,7 @@ import { writeClientAction } from '../utils/write-client-action';
 
 type SettableTrust = 'blocked' | 'known' | 'read' | 'act';
 
-export type PlaceRequest =
+type PlaceRequest =
   | {
       readonly action: 'add';
       readonly place: string;

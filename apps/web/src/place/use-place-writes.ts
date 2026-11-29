@@ -7,7 +7,7 @@ import { writeAfterPasskey } from './write-after-passkey';
 
 type Trust = 'blocked' | 'known' | 'read' | 'act';
 
-export type PlaceRequest =
+type PlaceRequest =
   | {
       readonly action: 'add';
       readonly place: string;
