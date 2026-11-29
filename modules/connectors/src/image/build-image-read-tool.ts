@@ -55,7 +55,7 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
       if (entry.kind === 'forgotten') {
         return {
           status: 'ok',
-          ...refuseImage('IMAGE_FORGOTTEN', `The image ${input.image} was forgotten.`),
+          ...refuseImage('IMAGE_FORGOTTEN', `The image ${entry.row.image_id} was forgotten.`),
         };
       }
 

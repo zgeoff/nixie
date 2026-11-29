@@ -128,7 +128,7 @@ async function sendImage(log: FileSendToolOptions['log'], id: string): Promise<T
   }
 
   if (image.kind === 'forgotten') {
-    return { status: 'error', message: `The image ${id} was forgotten.` };
+    return { status: 'error', message: `The image ${image.row.image_id} was forgotten.` };
   }
 
   return {

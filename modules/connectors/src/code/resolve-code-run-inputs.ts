@@ -106,7 +106,7 @@ export async function resolveCodeRunInputs(
       }
 
       if (image.kind === 'forgotten') {
-        return { kind: 'refused', message: `The image ${entry.image} was forgotten.` };
+        return { kind: 'refused', message: `The image ${image.row.image_id} was forgotten.` };
       }
 
       files.push({ path: `${workDirectory}/${entry.path}`, content: image.bytes });
