@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, readdir, readlink, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, readdir, readlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
@@ -1529,6 +1529,120 @@ test('it reports a session to resume that is not on the guest disk as missing', 
     },
   ]);
 });
+
+test('it reports a session whose transcript holds a compaction after its boundary as missing, with no query', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.addReplies({ text: 'APPLE' });
+
+  await runTurn(buildMockTurnFrame({ profile: { baseURL: ctx.model.url } }), ctx.deps);
+
+  const ended = ctx.frames.find((frame) => frame.type === 'ended');
+
+  invariant(ended?.boundary);
+
+  const boundary = ended.boundary;
+
+  const files = await readdir(join(ctx.home, '.claude', 'projects'), { recursive: true });
+
+  const transcript = files.find((path) => path.endsWith(`${boundary.sessionID}.jsonl`));
+
+  invariant(transcript);
+
+  await appendFile(
+    join(ctx.home, '.claude', 'projects', transcript),
+    `${JSON.stringify({ type: 'system', subtype: 'compact_boundary', uuid: crypto.randomUUID() })}\n`,
+  );
+
+  ctx.frames.length = 0;
+
+  await runTurn(
+    buildMockTurnFrame({ profile: { baseURL: ctx.model.url }, resume: ended.boundary }),
+    ctx.deps,
+  );
+
+  expect([ctx.frames, ctx.recorder.options.length]).toStrictEqual([
+    [
+      {
+        type: 'failed',
+        reason: 'session_missing',
+        detail: 'the session was compacted after its boundary',
+      },
+    ],
+    1,
+  ]);
+});
+
+test('it reports a resume at a message the session lacks as missing', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.addReplies({ text: 'APPLE' });
+
+  await runTurn(buildMockTurnFrame({ profile: { baseURL: ctx.model.url } }), ctx.deps);
+
+  const ended = ctx.frames.find((frame) => frame.type === 'ended');
+
+  invariant(ended?.boundary);
+
+  ctx.frames.length = 0;
+
+  await runTurn(
+    buildMockTurnFrame({
+      profile: { baseURL: ctx.model.url },
+      resume: { ...ended.boundary, messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002' },
+    }),
+    ctx.deps,
+  );
+
+  expect(ctx.frames).toStrictEqual([
+    {
+      type: 'failed',
+      reason: 'session_missing',
+      detail: expect.stringMatching(/^No message found with message\.uuid of: /u),
+    },
+  ]);
+});
+
+test.each([
+  'No message found with message.uuid of: 7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+  'Resume rejected by --resume-drops-turn: the resume would drop a turn',
+])(
+  'it reports an error_during_execution result that starts "%s" as a missing session',
+  async (failure) => {
+    const ctx = await setupTest();
+
+    ctx.model.addReplies({ text: 'APPLE' });
+
+    await runTurn(buildMockTurnFrame({ profile: { baseURL: ctx.model.url } }), {
+      ...ctx.deps,
+      runQuery: (params) => {
+        const session = query(params);
+        const read = session[Symbol.asyncIterator].bind(session);
+
+        return Object.assign(session, {
+          async *[Symbol.asyncIterator]() {
+            for await (const message of { [Symbol.asyncIterator]: read }) {
+              yield message.type === 'result' && message.subtype === 'success'
+                ? {
+                    ...message,
+                    subtype: 'error_during_execution' as const,
+                    is_error: true,
+                    errors: [failure],
+                  }
+                : message;
+            }
+          },
+        });
+      },
+    });
+
+    expect(ctx.frames.at(-1)).toStrictEqual({
+      type: 'failed',
+      reason: 'session_missing',
+      detail: failure,
+    });
+  },
+);
 
 test('it keeps only the session it resumes and the fork it writes on the guest disk', async () => {
   const ctx = await setupTest();
