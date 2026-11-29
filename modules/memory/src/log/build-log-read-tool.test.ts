@@ -616,9 +616,9 @@ test('it reads a forgotten entry whole with no text', async () => {
 });
 
 test('it finds a phrase that sits past the first page decrypt bound in one call', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
 
-  await ctx.writeFillerReplies(650);
+  await ctx.writeFillerReplies(13);
 
   const match = await writeReplyRecord(ctx.log, 'The cobalt kettle needs descaling');
 
