@@ -520,14 +520,14 @@ describes.
 
 The sandbox runner reads the version that the open task run pins, else the newest task run, else the
 hash in force. It takes the persona, the memory, the log, the tools and the model from that version.
-A version with memory `read` also gets each memory tool that only reads, as a `task.start` with
-memory `read` gives it. The runner adds those tools without writing them into the version's form. A
-version that names no model runs on the profile of the model role `task`, and a version that names a
+A version with memory `read` also gets each read-only memory tool, as a `task.start` with memory
+`read` does. The runner adds those tools without writing them into the version's form. A version
+that names no model runs on the profile of the model role `task`, and a version that names a
 selectable model runs on that model's profile. A task's
 [tool endpoint](../connectors/tool-calls.md#one-endpoint-per-run), through which its model loop
 calls tools, keeps the tool list of the version it started with and can serve several task runs. A
-task run that pins another hash than the task's endpoint started with therefore gets a new endpoint,
-so the tool list of a version applies from its first task run.
+task run that pins a hash other than the one the task's endpoint started with therefore gets a new
+endpoint, so the tool list of a version applies from its first task run.
 
 Under `context: fresh`, each piece of work opens a session of its own: a carried task run resumes
 the session of the task run it carries, and any other task run starts one. Under `continuing`, each
@@ -571,7 +571,7 @@ At each seed, for each runtime change in force:
   the base and the repo's version in the row show it, and the change stays in force.
 - A change whose version has no readable body leaves the definition out of force, and the row stays.
 
-A change with a null hash, an undefine, takes the definition out of force even when the repo holds
+An undefine, a change with a null hash, takes the definition out of force even when the repo holds
 it.
 
 `requestDefinitionChange` and `undoDefinitionChange` make a change. One pure decision,
@@ -658,18 +658,17 @@ and `tasks.runs`, which [tasks](./tasks.md) describes, are conversation tools to
   approves a call that the define refuses, its card shows it as failed with the refusal code.
 - **`task.undefine`** takes a definition ID and answers the same way.
 - **`tasks.definitions`** lists every definition with its trigger in words and its next fire, and
-  marks a disabled, spent, removed or unreadable one as not in force. The tool gives that reason in
-  `outOfForce`, as `disabled`, `spent`, `removed` or `unreadable`. A removal outranks the other
-  reasons, and an unreadable version outranks a disabled or spent one. A definition from the repo
-  stays listed after a runtime change removes it, with the form of the version in force before the
-  removal and the short ID of that change in `removedBy`. A `task.undefine` of it refuses with
-  `NOT_FOUND`, because the removal is already in force. A definition that only a runtime change
-  added leaves the list when a change removes it. For a definition in force whose task holds its
-  fires, the tool gives the hold in `held`, as `stopped`, `paused` or `limit`, and no next fire. The
-  tool gives `paused` for a failed task whose step failed while the user's pause request waited on
-  it. For a failed task with no other hold, the tool gives no hold, because the next fire revives
-  the task. For a definition from the repo whose version names no tools, the tool lists the default
-  task tools.
+  gives each definition out of force its reason in `outOfForce`, as `disabled`, `spent`, `removed`
+  or `unreadable`. When several reasons hold, the tool gives `removed` over the others, and
+  `unreadable` over `disabled` or `spent`. A definition from the repo stays listed after a runtime
+  change removes it, with the form of the version in force before the removal and the short ID of
+  that change in `removedBy`. A `task.undefine` of it refuses with `NOT_FOUND`, because the removal
+  is already in force. A definition that only a runtime change added leaves the list when a change
+  removes it. For a definition in force whose task holds its fires, the tool gives the hold in
+  `held`, as `stopped`, `paused` or `limit`, and no next fire. The tool gives `paused` for a failed
+  task whose step failed while the user's pause request waited on it. For a failed task with no
+  other hold, the tool gives no hold, because the next fire revives the task. For a definition from
+  the repo whose version names no tools, the tool lists the default task tools.
 
 A define over a definition whose version has an `instructions.md` file, a step file or a file-only
 key off its default (`context`, `wakeable`, `maxCalls`, `step`, `reportShape`, `log`,
