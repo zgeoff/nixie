@@ -114,6 +114,7 @@ test('it ignores a format that it does not know without logging a warning', () =
       type: 'object',
       properties: {
         path: { type: 'string', format: 'starts_with' },
+        examples: { type: 'string', format: 'ends_with' },
         count: { type: 'integer' },
       },
       required: ['path'],

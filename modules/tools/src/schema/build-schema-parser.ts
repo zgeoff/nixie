@@ -81,6 +81,14 @@ function buildAjv(): Ajv2020 {
 // accepts every string, which is the same result, and keep each other Ajv warning.
 const dataKeywords: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'examples']);
 
+const schemaMapKeywords: ReadonlySet<string> = new Set([
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'patternProperties',
+  'properties',
+]);
+
 function acceptUnknownFormats(ajv: Ajv2020, node: unknown): void {
   if (Array.isArray(node)) {
     for (const item of node) {
@@ -99,6 +107,10 @@ function acceptUnknownFormats(ajv: Ajv2020, node: unknown): void {
   for (const [key, child] of entries) {
     if (key === 'format' && typeof child === 'string' && !(child in ajv.formats)) {
       ajv.addFormat(child, true);
+    } else if (schemaMapKeywords.has(key) && typeof child === 'object' && child !== null) {
+      for (const schema of Object.values(child)) {
+        acceptUnknownFormats(ajv, schema);
+      }
     } else if (!dataKeywords.has(key)) {
       acceptUnknownFormats(ajv, child);
     }
