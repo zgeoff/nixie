@@ -139,10 +139,10 @@ record that names the memory item and its new version, and the record, the histo
 approval commit in one transaction. The log holds why a memory changed, and the history table holds
 what it changed to.
 
-Retrieval over past conversation searches the log, and [memory context](../memory/context.md) owns
-the retrieval design. nixie builds the free-text search index in memory at start, from the payloads
-it can still decrypt, and updates it on each append. Forgetting a record removes its entries.
-**Why:** the index never reaches a backup.
+Retrieval over past conversation searches the log, as
+[reading the log](../../../architecture/memory/context.md#reading-the-log) covers. nixie builds the
+free-text search index in memory at start, from the payloads it can still decrypt, and updates it on
+each append. Forgetting a record removes its entries. **Why:** the index never reaches a backup.
 
 ## Retention
 
@@ -160,4 +160,6 @@ is mostly tool results, so the expiry age would empty the moment. A forget still
 forgetting a record inside it deletes the record's key, and the moment shows a gap there.
 
 An expired payload reads as expired in the live view and in an export, next to its envelope. The SDK
-transcript is a live cache, not part of the log, under [memory context](../memory/context.md).
+transcript is a live cache, not part of the log, as
+[forgetting and the live session](../../../architecture/memory/context.md#forgetting-and-the-live-session)
+covers.

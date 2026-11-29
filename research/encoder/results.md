@@ -1,7 +1,7 @@
 # Spike results: the local encoder
 
-This spike compares small local embedding models, each run by one library under Bun, for the
-retrieval service in [context](../../docs/design/platform/memory/context.md#retrieval). It measures
+This spike compares small local embedding models, each run by one library under Bun, for the memory
+search in [the memory store](../../docs/architecture/memory/store.md#the-indexes). It measures
 retrieval quality, CPU time, peak memory and what each one takes to ship in the nixie image. It is
 the evidence for [GEO-303](https://linear.app/zgeoff/issue/GEO-303).
 

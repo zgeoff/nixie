@@ -260,8 +260,6 @@ rests on.
 
 ### Memory
 
-- [Memory in context](design/platform/memory/context.md) — past messages in retrieval, the recall
-  tools, compaction summaries, and the SDK transcript as a cache
 - [Moments](design/platform/memory/moments.md) — kept spans of the event log, their records and
   tools, links from memory items, reading back, and destroying a moment
 

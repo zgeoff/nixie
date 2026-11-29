@@ -172,11 +172,12 @@ Each step reads the session's state from the log once, before it acts, and looks
 state allows in one transition table: open, resume or compact. Both step paths read the table, so
 the resume rule has one copy.
 
-Every new session opens from one builder, with the status, the pinned memory, the newest summary and
-the recent turns before the turn's own blocks, and the step writes a session-opened record in the
-turn's commit ([session opening](./session-opening.md)). A turn that resumes its session carries no
-opening. The SDK transcript is a cache, so a rebuild restores the conversation's recent context from
-the event log, and the new session need not match the old one.
+Every new session opens from one builder, with the status, the pinned memory, the task's brief when
+it has one, the newest summary and the recent turns before the turn's own blocks, and the step
+writes a session-opened record in the turn's commit ([session opening](./session-opening.md)). A
+turn that resumes its session carries no opening. The SDK transcript is a cache, so a rebuild
+restores the conversation's recent context from the event log, and the new session need not match
+the old one.
 
 ## Inbox records as messages
 

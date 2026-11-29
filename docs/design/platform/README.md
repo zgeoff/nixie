@@ -5,7 +5,7 @@ folder for the area you are changing or checking.
 
 - [Core](core/README.md) — the event log, tasks, the action queue and model profiles
 - [Policy](policy/README.md) — the decision point, rules, proposals and approvals, and budgets
-- Memory — [memory in context](memory/context.md) and [moments](memory/moments.md)
+- Memory — [moments](memory/moments.md)
 - [Channels](channels/README.md) — the client, the channel adapter, approvals, the live view and the
   trigger source
 - [Connectors](connectors/README.md) — connectors, tools and the MCP endpoint, the sandbox and

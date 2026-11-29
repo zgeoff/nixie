@@ -22,7 +22,8 @@ The first build implements every part of this design with keyword search:
 Each extension below keeps the same contract:
 
 - **Semantic search:** titles, notes and reflections in the local encoder index from
-  [memory in context](context.md#retrieval), for `moment.find` and the timeline only.
+  [the memory store](../../../architecture/memory/store.md#the-indexes), for `moment.find` and the
+  timeline only.
 - **Redaction:** removing one part of a span, such as a pasted secret, with a mark in its place.
 
 ## What a moment holds
@@ -155,8 +156,8 @@ sequences. The title, the note and each reflection live only in the moment recor
 keys. **Why:** a destroy then leaves no readable copy in the tool-call records, as the recall record
 does for memory in [the store](../../../architecture/memory/store.md#recall). A destroy also
 rebuilds live sessions and deletes compaction summaries as a memory forget does under
-[memory in context](context.md#compaction). Your messages and the replies that quote a moment stay
-under their own record keys, and the destroy preview shows that scope.
+[compaction](../../../architecture/core/compaction.md#forgetting). Your messages and the replies
+that quote a moment stay under their own record keys, and the destroy preview shows that scope.
 
 A kept span blocks any automatic pruning of its records. A forget always wins over a span, and a
 record inside a span that becomes unreadable shows as a gap in the moment.
