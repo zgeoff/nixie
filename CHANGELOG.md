@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.133.0](https://github.com/zgeoff/nixie/compare/v0.132.0...v0.133.0) (2026-11-29)
+
+
+### Features
+
+* **policy:** share one evidence window for typed places ([#1616](https://github.com/zgeoff/nixie/issues/1616)) ([f1bc053](https://github.com/zgeoff/nixie/commit/f1bc053e855b96fc1f5af97a0c2eacca81d5fd92))
+
+
+### Bug Fixes
+
+* **sessions:** tell a rebuilt or rerun turn where proposals stand ([#1619](https://github.com/zgeoff/nixie/issues/1619)) ([7b07918](https://github.com/zgeoff/nixie/commit/7b0791837df0a066cb7e0ced662b58594728f126))
+* **verify:** check a verify command change with the sign-in journey ([#1613](https://github.com/zgeoff/nixie/issues/1613)) ([0887d9b](https://github.com/zgeoff/nixie/commit/0887d9b54136f43a47ee839fe9ef875dc8c7b945))
+* **verify:** map each feature to the files it owns, with smoke journeys ([#1618](https://github.com/zgeoff/nixie/issues/1618)) ([eb78c94](https://github.com/zgeoff/nixie/commit/eb78c9449f50169257bff779bc4b11836b6e2cbb))
+
+
+### Performance Improvements
+
+* **test:** start each test writer on a copy of the migrated template ([#1614](https://github.com/zgeoff/nixie/issues/1614)) ([9a411fe](https://github.com/zgeoff/nixie/commit/9a411fe9086740709b9a394b147aa62c04e7d618))
+
 ## [0.132.0](https://github.com/zgeoff/nixie/compare/v0.131.1...v0.132.0) (2026-11-29)
 
 
