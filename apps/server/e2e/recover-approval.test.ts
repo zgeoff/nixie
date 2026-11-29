@@ -5,6 +5,7 @@ import {
   runOracle,
   startE2ENixie,
 } from '@heynixie/server/test-utils';
+import { z } from 'zod';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -90,9 +91,15 @@ test('it asks once when nixie dies after the ask commits and the rerun makes the
   expect(typeof shortID).toBe('string');
 
   // the model's reply after the repeated call holds the original ask's short ID in its result
-  const results = (ctx.nixie.model.requests.at(-1)?.body?.messages ?? [])
-    .flatMap((message) => (Array.isArray(message.content) ? message.content : []))
-    .filter((block) => block.type === 'tool_result');
+  const blocks = (ctx.nixie.model.requests.at(-1)?.body?.messages ?? []).flatMap((message) =>
+    Array.isArray(message.content)
+      ? z
+          .array(z.looseObject({ type: z.string(), is_error: z.boolean().optional() }))
+          .parse(message.content)
+      : [],
+  );
+
+  const results = blocks.filter((block) => block.type === 'tool_result');
 
   expect(results).toHaveLength(1);
   expect(JSON.stringify(results[0])).toContain(`Waiting for approval as \`${String(shortID)}\``);
@@ -263,7 +270,7 @@ test('it holds a retried action once when nixie dies after the policy recheck as
 
   const marked = await runHostCommand(ctx.nixie.configPath, ['places', 'mark-known', 'team']);
 
-  const placeID = String(JSON.parse(marked.stdout).placeID);
+  const placeID = z.object({ placeID: z.coerce.string() }).parse(JSON.parse(marked.stdout)).placeID;
 
   ctx.nixie.model.addReplies(
     { toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } } },
