@@ -12,6 +12,7 @@ import { ClippedText } from './clipped-text';
 import { CompactionMarker } from './compaction-marker';
 import { ForgetBackupLine } from './forget-backup-line';
 import { ForgetControl } from './forget-control';
+import { RebuildMarker } from './rebuild-marker';
 import { StepContext } from './step-context';
 import { StepMemories } from './step-memories';
 import { StepSection } from './step-section';
@@ -70,6 +71,9 @@ export function StepGroup(props: StepGroupProps): ReactNode {
       ))}
       {step.compactions?.map((compaction) => (
         <CompactionMarker compaction={compaction} key={compaction.sequence} />
+      ))}
+      {step.rebuilds?.map((rebuild) => (
+        <RebuildMarker key={rebuild.sequence} rebuild={rebuild} />
       ))}
       {step.summaries?.map((summary) => (
         <SummaryMarker key={summary.sequence} summary={summary} />

@@ -620,6 +620,23 @@
                               "cancelledActions"
                             ]
                           },
+                          "rebuild": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "enum": [
+                                  "lost",
+                                  "forget",
+                                  "persona",
+                                  "images"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reason"
+                            ]
+                          },
                           "summary": {
                             "type": "object",
                             "properties": {
@@ -1526,6 +1543,23 @@
                               },
                               "required": [
                                 "cancelledActions"
+                              ]
+                            },
+                            "rebuild": {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "enum": [
+                                    "lost",
+                                    "forget",
+                                    "persona",
+                                    "images"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "reason"
                               ]
                             },
                             "summary": {
@@ -45589,6 +45623,23 @@
                                       },
                                       "required": [
                                         "cancelledActions"
+                                      ]
+                                    },
+                                    "rebuild": {
+                                      "type": "object",
+                                      "properties": {
+                                        "reason": {
+                                          "enum": [
+                                            "lost",
+                                            "forget",
+                                            "persona",
+                                            "images"
+                                          ],
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "reason"
                                       ]
                                     },
                                     "summary": {
