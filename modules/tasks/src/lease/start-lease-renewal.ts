@@ -49,7 +49,7 @@ async function runRenewals(
   const renewal = { held: true };
 
   while (renewal.held) {
-    // A renewal at each third of the lease survives 1 missed renewal, and a dead runner still frees
+    // A renewal at each third of the lease survives 2 missed renewals, and a dead runner still frees
     // its work within one lease length.
     await context.clock.sleep(loop.durationMs / 3, loop.stopping);
 
