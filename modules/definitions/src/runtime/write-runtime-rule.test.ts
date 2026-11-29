@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { createPathSource } from '../definition/create-path-source';
 import { readRulesInForce } from '../rule/read-rules-in-force';

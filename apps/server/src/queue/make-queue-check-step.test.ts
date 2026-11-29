@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { actionsProjection, writeUnknownOutcomes } from '@heynixie/actions';
 import { readTestActions } from '@heynixie/actions/test-utils';
 import { logProjections, readRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { TasksContext } from '@heynixie/tasks';
 import {

@@ -13,7 +13,7 @@ import {
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { withWriteTransaction } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { createRouterClient } from '@orpc/server';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

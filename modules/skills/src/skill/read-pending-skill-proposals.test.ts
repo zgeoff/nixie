@@ -10,7 +10,7 @@ import {
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { withWriteTransaction, writeRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

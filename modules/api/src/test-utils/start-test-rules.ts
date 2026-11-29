@@ -18,7 +18,7 @@ import {
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import type { JSONObject, Log } from '@heynixie/log';
 import { logProjections, removeRecordKey, withWriteTransaction } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { memoryProjections } from '@heynixie/memory';
 import type { PolicyCall } from '@heynixie/policy';
 import {

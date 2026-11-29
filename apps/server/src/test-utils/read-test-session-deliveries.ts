@@ -1,5 +1,5 @@
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { SessionDeliveries } from '@heynixie/sessions/turn';
 import { readSessionDeliveries } from '@heynixie/sessions/turn';
 

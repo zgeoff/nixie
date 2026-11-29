@@ -17,8 +17,7 @@ import { getBackupStagingDir, startBackupSchedule } from '@heynixie/backup';
 import { writeTestBackupReceipt } from '@heynixie/backup/test-utils';
 import type { HostContractClient } from '@heynixie/contract';
 import { localDataStorage, logProjections, makeErasureRunner } from '@heynixie/log';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import {
   defaultGateLimits,
   defaultOwnerPronouns,

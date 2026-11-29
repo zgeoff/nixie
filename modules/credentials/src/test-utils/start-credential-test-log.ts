@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 
 export interface CredentialTestLog {
   readonly dataDir: string;

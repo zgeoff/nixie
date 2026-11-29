@@ -9,7 +9,7 @@ import {
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import {
   buildProposalsProjection,
   buildProposeDeps,

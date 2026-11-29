@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { readRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
 
 async function setupTest() {

@@ -12,7 +12,7 @@ import {
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { withWriteTransaction } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { readCurrentSkillHashes } from './read-current-skill-hashes';
 

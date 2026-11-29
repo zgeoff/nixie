@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { JSONObject } from '@heynixie/log';
 import { withWriteTransaction } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { makeReadDefinitionRunPolicy } from './make-read-definition-run-policy';
 import { writeTaskVersions } from './write-task-versions';
 

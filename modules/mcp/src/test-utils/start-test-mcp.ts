@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log } from '@heynixie/log';
 import { logProjections, readRecords, writeRecordsInTransaction } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { McpToolOverride } from '@heynixie/policy';
 import type { AnswerOutcome, ProposalCoreDeps, ProposalKindHandler } from '@heynixie/proposals';
 import { answerProposal, buildProposalsProjection, readProposal } from '@heynixie/proposals';

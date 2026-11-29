@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { promptsOverrideProposedCodec } from '../override/prompts-override-proposed-codec';
 import { readPromptApproval } from './read-prompt-approval';

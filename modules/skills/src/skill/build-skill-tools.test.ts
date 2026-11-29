@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildSkillTools } from './build-skill-tools';

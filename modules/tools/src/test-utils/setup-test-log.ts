@@ -6,7 +6,7 @@ import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { placesProjection } from '@heynixie/policy';
 
 interface TestLog {

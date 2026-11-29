@@ -2,7 +2,7 @@ import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import { buildSkillReloadKind } from './build-skill-reload-kind';
 import { recordSkillPin } from './record-skill-pin';

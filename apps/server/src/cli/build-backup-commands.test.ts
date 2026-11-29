@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimBackupLock, localDataStorage } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import { runCLI } from './run-cli';

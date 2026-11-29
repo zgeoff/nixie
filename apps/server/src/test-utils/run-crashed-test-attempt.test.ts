@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
 import { readTestActions } from '@heynixie/actions/test-utils';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { tasksProjections, writeInboxRecords } from '@heynixie/tasks';
 import {

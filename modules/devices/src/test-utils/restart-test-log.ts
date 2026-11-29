@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import type { Clock } from '@heynixie/clock';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { StoppableLog } from './start-test-log';
 
 // Stops the log's writer and starts a new one over the same data directory, the way a restart of

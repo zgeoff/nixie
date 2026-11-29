@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { createPathSource } from '../definition/create-path-source';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
 import { readRulesInForce } from './read-rules-in-force';

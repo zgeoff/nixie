@@ -5,8 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts",
-    "./test-writer": "./src/test-utils/start-test-writer.ts"
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit"

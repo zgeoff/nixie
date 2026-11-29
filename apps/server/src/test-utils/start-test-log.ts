@@ -2,7 +2,7 @@ import { proposalsProjection } from '@heynixie/api';
 import type { Clock } from '@heynixie/clock';
 import type { Log, Writer } from '@heynixie/log';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy';

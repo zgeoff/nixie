@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ErasureSessionCause, Log } from '@heynixie/log';
 import { logProjections, makeErasureRunner, readRecords } from '@heynixie/log';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { MomentTarget } from '@heynixie/memory';
 import {
   defaultGateLimits,

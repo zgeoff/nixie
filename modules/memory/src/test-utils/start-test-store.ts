@@ -1,7 +1,6 @@
 import type { Log } from '@heynixie/log';
 import { logProjections, makeErasureRunner } from '@heynixie/log';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { waitAtFaultPoint } from '@heynixie/tasks';
 import { buildExpiryErasable } from '../expiry/build-expiry-erasable';

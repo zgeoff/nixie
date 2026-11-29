@@ -1,4 +1,4 @@
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { TestTasks } from './start-test-tasks';
 
 export async function startNextTestWriter<Started extends TestTasks>(

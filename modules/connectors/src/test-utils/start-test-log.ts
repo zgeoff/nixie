@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 
 export async function startTestLog(clock?: Clock): Promise<Log> {
   const stack = new AsyncDisposableStack();

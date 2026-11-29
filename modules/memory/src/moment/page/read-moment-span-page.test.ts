@@ -351,7 +351,12 @@ test('it lists no image of an owner message that was forgotten', async () => {
 
 test('it lists the images of a readable owner message whose attachments are unreadable', async () => {
   const ctx = await setupTest();
-  const message = await ctx.seed.unreadableAttachmentRecord({ kind: 'owner_message' });
+
+  const message = await ctx.seed.unreadableAttachmentRecord({
+    kind: 'owner_message',
+    erasable: { text: 'one shelf photo', spans: [] },
+  });
+
   const attachments = await readRecordAttachments(ctx.memory.log, [message.sequence]);
   const entry = await ctx.readOnlyEntry(message.sequence, ctx.memory.deploymentKey);
 

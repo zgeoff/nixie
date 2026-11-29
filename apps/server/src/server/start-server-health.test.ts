@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { Logger } from '@heynixie/logger';
 import type { RuntimeReport } from '@heynixie/sandbox';
 import { buildStubCheck, waitForCondition } from '@heynixie/testing';

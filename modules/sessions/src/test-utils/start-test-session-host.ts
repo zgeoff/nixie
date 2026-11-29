@@ -7,7 +7,7 @@ import type { Clock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
 import type { Log, Projection } from '@heynixie/log';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxRecorder, sandboxesProjection } from '@heynixie/sandbox';

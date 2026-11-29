@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { EnvelopeRecord } from '@heynixie/log';
 import { logProjections, writeRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { z } from 'zod';
 import { buildProposalsProjection } from './build-proposals-projection';
 import { probeOpenProposalSince } from './probe-open-proposal-since';

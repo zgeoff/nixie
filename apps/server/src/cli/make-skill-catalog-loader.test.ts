@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { DefinitionsInForce } from '@heynixie/definitions';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { bindHarness } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { loadSkillPin } from '@heynixie/skills';

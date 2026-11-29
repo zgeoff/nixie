@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RecordInput } from '@heynixie/log';
 import { writeRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { promptsOverrideProposedCodec } from '../override/prompts-override-proposed-codec';
 import { mapPromptProposalRecord } from './map-prompt-proposal-record';

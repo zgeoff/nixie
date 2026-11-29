@@ -1,6 +1,6 @@
 import type { LogRecord } from '@heynixie/log';
 import { readRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 
 export async function readTestRecords(
   dataDir: string,

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log, Writer } from '@heynixie/log';
 import { logProjections } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 
 // The log of a writer that the test can stop, as a restart does.
 export type StoppableLog = Log & { readonly writer: Writer };

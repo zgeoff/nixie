@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@heynixie/clock';
 import { getDataFilePath } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { StepFailedError, createConversationTask } from '@heynixie/tasks';
 import {
   buildTestDefinitionReaders,

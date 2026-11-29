@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log, LogRecord } from '@heynixie/log';
 import { logProjections, readRecords } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildSandboxRecorder } from '../sandbox/build-sandbox-recorder';
 import { sandboxesProjection } from '../sandbox/sandboxes-projection';
 import type { SandboxEvent, SandboxRecorder } from '../types';

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log } from '@heynixie/log';
 import { logProjections, writeRecordsInTransaction } from '@heynixie/log';
-import { startTestWriter } from '@heynixie/log/test-writer';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { DoneOutcome, ProposalKindHandler } from '../answer/proposal-kind-handler';
 import type { ProposalCoreDeps } from '../answer/types';

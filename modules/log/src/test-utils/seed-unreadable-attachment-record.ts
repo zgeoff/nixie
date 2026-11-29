@@ -1,18 +1,19 @@
 import { sql } from 'kysely';
 import { withWriteTransaction } from '../record/with-write-transaction';
-import type { ErasableRecordKind, LogRecord, RecordInput } from '../types';
+import type { LogRecord, RecordInput } from '../types';
 import type { LogSeederDeps } from './log-seeder-deps';
 import { seedRecord } from './seed-record';
 
+// The caller passes the erasable fields: a package that registers no erasable kind types them as
+// never, so a default here would fail its type check through the test-utils index.
 export async function seedUnreadableAttachmentRecord(
   deps: LogSeederDeps,
-  input: { readonly kind: ErasableRecordKind } & Partial<Omit<RecordInput, 'kind' | 'erasable'>>,
+  input: Pick<RecordInput, 'kind' | 'erasable'> & Partial<RecordInput>,
 ): Promise<LogRecord> {
   const record = await seedRecord(deps, {
     thread: 'conversation',
     contentSource: 'owner',
     payload: { images: [{ mediaType: 'image/png' }] },
-    erasable: { text: 'one shelf photo', spans: [] },
     attachments: [new TextEncoder().encode('shelf-photo')],
     ...input,
   });
