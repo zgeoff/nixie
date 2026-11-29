@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { Logger } from '@heynixie/logger';
 import type { RuntimeReport } from '@heynixie/sandbox';
 import { buildStubCheck, waitForCondition } from '@heynixie/testing';
@@ -16,7 +16,7 @@ async function setupTest() {
 
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   onTestFinished(() => writer.stop());
 

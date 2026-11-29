@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords, startWriter } from '@heynixie/log';
+import { readRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { writePinRecord } from './write-pin-record';
 
 async function setupTest() {
@@ -14,7 +15,7 @@ async function setupTest() {
 
   stack.defer(() => rm(directory, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

@@ -6,7 +6,12 @@ import { startTestLog } from './start-test-log';
 
 test('it leaves an owner message whose attachment cannot be decrypted', async () => {
   const ctx = await startTestLog();
-  const record = await seedUnreadableAttachmentRecord(ctx, { kind: 'owner_message' });
+
+  const record = await seedUnreadableAttachmentRecord(ctx, {
+    kind: 'owner_message',
+    erasable: { text: 'one shelf photo', spans: [] },
+  });
+
   const attachments = await readRecordAttachments(ctx.log, [record.sequence]);
 
   expect(record.kind).toBe('owner_message');
@@ -25,7 +30,10 @@ test('it leaves the attachment of another record readable', async () => {
     attachments: [new TextEncoder().encode('harbour-photo')],
   });
 
-  const unreadable = await seedUnreadableAttachmentRecord(ctx, { kind: 'owner_message' });
+  const unreadable = await seedUnreadableAttachmentRecord(ctx, {
+    kind: 'owner_message',
+    erasable: { text: 'one shelf photo', spans: [] },
+  });
 
   const attachments = await readRecordAttachments(ctx.log, [
     readable.sequence,
@@ -49,8 +57,17 @@ test('it leaves the attachment of another record readable', async () => {
 
 test('it seeds a second unreadable record after a first', async () => {
   const ctx = await startTestLog();
-  const first = await seedUnreadableAttachmentRecord(ctx, { kind: 'owner_message' });
-  const second = await seedUnreadableAttachmentRecord(ctx, { kind: 'owner_message' });
+
+  const first = await seedUnreadableAttachmentRecord(ctx, {
+    kind: 'owner_message',
+    erasable: { text: 'one shelf photo', spans: [] },
+  });
+
+  const second = await seedUnreadableAttachmentRecord(ctx, {
+    kind: 'owner_message',
+    erasable: { text: 'one shelf photo', spans: [] },
+  });
+
   const attachments = await readRecordAttachments(ctx.log, [first.sequence, second.sequence]);
 
   expect(attachments.get(first.sequence)).toStrictEqual({ status: 'unreadable' });

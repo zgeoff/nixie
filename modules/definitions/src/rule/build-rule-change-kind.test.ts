@@ -2,7 +2,8 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startWriter, withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { createPathSource } from '../definition/create-path-source';
 import { writeMandateEnd } from '../mandate/write-mandate-end';
 import { writeRuntimeRule } from '../runtime/write-runtime-rule';
@@ -29,7 +30,7 @@ async function setupTest() {
 
   const clock = { now: () => Date.parse('2026-10-20T08:00:00Z'), sleep: () => Promise.resolve() };
 
-  const writer = await startWriter({ dataDir: directory, clock });
+  const writer = await startTestWriter({ dataDir: directory, clock });
 
   stack.defer(() => writer.stop());
 

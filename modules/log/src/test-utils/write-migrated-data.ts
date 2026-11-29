@@ -1,11 +1,13 @@
 import { join } from 'node:path';
-import type { StartWriterOptions, Writer } from '@heynixie/log';
 import type { TestTemplateOptions } from '@heynixie/testing';
+import { sql } from 'kysely';
+import type { Writer } from '../types';
+import type { StartWriterOptions } from '../writer/start-writer';
 
 export interface MigratedDataIO {
   readonly createTemplate: (options: TestTemplateOptions) => Promise<string>;
 
-  readonly startWriter: (options: StartWriterOptions) => Promise<Pick<Writer, 'stop'>>;
+  readonly startWriter: (options: StartWriterOptions) => Promise<Pick<Writer, 'db' | 'stop'>>;
 
   readonly copyDirectory: (from: string, to: string) => Promise<void>;
 }
@@ -26,6 +28,9 @@ export function createMigratedTemplate(io: MigratedTemplateIO): Promise<string> 
     write: async (building) => {
       const writer = await io.startWriter({ dataDir: building });
 
+      // The writer that migrates the template claims an epoch, and a copy must start at the epoch
+      // that an empty data directory starts at.
+      await sql`drop table writer_epoch`.execute(writer.db);
       await writer.stop();
     },
   });

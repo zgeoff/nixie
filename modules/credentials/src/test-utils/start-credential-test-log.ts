@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import type { Log } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 
 export interface CredentialTestLog {
   readonly dataDir: string;
@@ -38,7 +39,7 @@ export async function startCredentialTestLog(
     stack.defer(() => rm(made, { recursive: true, force: true }));
   }
 
-  const writer = await startWriter({ dataDir, clock: options.clock });
+  const writer = await startTestWriter({ dataDir, clock: options.clock });
 
   stack.defer(() => writer.stop());
 

@@ -10,7 +10,7 @@ import {
   writeRuntimeRule,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed, seedLegacyRuleProposal } from '@heynixie/definitions/test-utils';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { createRouterClient } from '@orpc/server';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -32,7 +32,7 @@ async function setupTest() {
 
   const clock = createFakeClock({ startMs: Date.UTC(2026, 9, 16, 9, 0) });
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir: directory,
     clock: { ...clock, sleep: () => Promise.resolve() },
   });

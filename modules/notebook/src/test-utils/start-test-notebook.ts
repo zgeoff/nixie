@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ErasureSessionCause, Log } from '@heynixie/log';
-import { logProjections, makeErasureRunner, readRecords, startWriter } from '@heynixie/log';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
+import { logProjections, makeErasureRunner, readRecords } from '@heynixie/log';
+import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { MomentTarget } from '@heynixie/memory';
 import {
   defaultGateLimits,
@@ -57,7 +57,7 @@ export async function startTestNotebook(options: TestNotebookOptions = {}) {
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

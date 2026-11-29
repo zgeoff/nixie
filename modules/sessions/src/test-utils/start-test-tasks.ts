@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log, Writer } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { mapActionProposalRecord } from '@heynixie/policy';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { tasksProjections } from '@heynixie/tasks';
@@ -46,7 +47,7 @@ export async function startTestTasks(options: TestTasksOptions = {}): Promise<Te
 
   const clock = createFakeClock({ startMs: options.recordsAtMs ?? 1_000_000 });
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir,
     ...(options.recordsAtMs === undefined ? {} : { clock }),
   });

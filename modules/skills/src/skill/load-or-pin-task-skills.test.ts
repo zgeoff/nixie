@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords, startWriter } from '@heynixie/log';
+import { readRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
 
 async function setupTest() {
@@ -18,7 +19,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

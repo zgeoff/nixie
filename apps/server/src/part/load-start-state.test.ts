@@ -3,7 +3,8 @@ import { mkdtemp, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@heynixie/clock';
-import { getDataFilePath, startWriter } from '@heynixie/log';
+import { getDataFilePath } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { StepFailedError, createConversationTask } from '@heynixie/tasks';
 import {
   buildTestDefinitionReaders,
@@ -44,7 +45,7 @@ async function setupTest() {
     restart: async () => {
       await log.writer.stop();
 
-      const restarted = await startWriter({ dataDir });
+      const restarted = await startTestWriter({ dataDir });
 
       stack.defer(() => restarted.stop());
 

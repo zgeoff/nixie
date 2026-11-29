@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
 import type { Definitions, Log, Writer } from '@heynixie/log';
-import { logProjections, makeErasureRunner, parseJSONObject, startWriter } from '@heynixie/log';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
+import { logProjections, makeErasureRunner, parseJSONObject } from '@heynixie/log';
+import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { TasksContext } from '@heynixie/tasks';
 import { tasksProjections } from '@heynixie/tasks';
 import {
@@ -71,7 +71,7 @@ export async function startTestPhone(): Promise<TestPhone> {
 
   const clock = createFakeClock({ startMs: Date.parse('2027-03-09T00:00:00Z') });
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

@@ -9,7 +9,8 @@ import {
   writeWrittenSkill,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { startWriter, withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -28,7 +29,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

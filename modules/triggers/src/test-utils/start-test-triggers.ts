@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log, Writer } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { TasksContext } from '@heynixie/tasks';
 import { tasksProjections } from '@heynixie/tasks';
 import {
@@ -43,7 +44,7 @@ export async function startTestTriggers(): Promise<TestTriggers> {
 
   const clock = createFakeClock({ startMs: Date.parse('2027-03-09T00:00:00Z') });
 
-  const writer = await startWriter({ dataDir, clock });
+  const writer = await startTestWriter({ dataDir, clock });
 
   stack.defer(() => writer.stop());
 

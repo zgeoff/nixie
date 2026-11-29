@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log } from '@heynixie/log';
-import { logProjections, startWriter, writeRecordsInTransaction } from '@heynixie/log';
+import { logProjections, writeRecordsInTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { DoneOutcome, ProposalKindHandler } from '../answer/proposal-kind-handler';
 import type { ProposalCoreDeps } from '../answer/types';
@@ -33,7 +34,7 @@ export async function startTestProposals(options: TestProposalsOptions = {}) {
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   stack.defer(() => writer.stop());
 

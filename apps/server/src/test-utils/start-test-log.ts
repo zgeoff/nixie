@@ -1,7 +1,8 @@
 import { proposalsProjection } from '@heynixie/api';
 import type { Clock } from '@heynixie/clock';
 import type { Log, Writer } from '@heynixie/log';
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy';
@@ -16,7 +17,7 @@ export async function startTestLog(
 ): Promise<Log & { readonly writer: Writer }> {
   const options = clock === undefined ? { dataDir } : { dataDir, clock };
 
-  const writer = await startWriter(options);
+  const writer = await startTestWriter(options);
 
   const deploymentKey = await crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, [
     'wrapKey',

@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log } from '@heynixie/log';
-import { logProjections, readRecords, startWriter, writeRecordsInTransaction } from '@heynixie/log';
+import { logProjections, readRecords, writeRecordsInTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { McpToolOverride } from '@heynixie/policy';
 import type { AnswerOutcome, ProposalCoreDeps, ProposalKindHandler } from '@heynixie/proposals';
 import { answerProposal, buildProposalsProjection, readProposal } from '@heynixie/proposals';
@@ -81,7 +82,7 @@ export async function startTestMcp(options: TestMcpOptions = {}): Promise<TestMc
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   stack.defer(() => writer.stop());
 

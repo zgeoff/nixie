@@ -6,7 +6,7 @@ import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { logProjections } from '../record/log-projections';
 import type { Log, Writer } from '../types';
-import { startWriter } from '../writer/start-writer';
+import { startTestWriter } from './start-test-writer';
 
 interface TestLog {
   readonly dataDir: string;
@@ -30,7 +30,7 @@ export async function startTestLog(options: TestLogOptions = {}): Promise<TestLo
 
   const clock = createFakeClock({ startMs: Date.parse('2026-10-16T09:00:00Z') });
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir,
     clock,
     keyStoreBusyTimeoutMs: options.keyStoreBusyTimeoutMs,

@@ -1,4 +1,5 @@
-import { logProjections, startWriter } from '@heynixie/log';
+import { logProjections } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { SessionDeliveries } from '@heynixie/sessions/turn';
 import { readSessionDeliveries } from '@heynixie/sessions/turn';
 
@@ -15,7 +16,7 @@ export async function readTestSessionDeliveries(
     ['wrapKey', 'unwrapKey'],
   );
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   try {
     return await readSessionDeliveries(

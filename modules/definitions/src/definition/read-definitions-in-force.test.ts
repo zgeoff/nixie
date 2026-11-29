@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { runSeed } from '../rule/run-seed';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
 import { createPathSource } from './create-path-source';
@@ -19,7 +19,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

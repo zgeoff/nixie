@@ -1,5 +1,6 @@
 import type { LogRecord } from '@heynixie/log';
-import { readRecords, startWriter } from '@heynixie/log';
+import { readRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 
 export async function readTestRecords(
   dataDir: string,
@@ -13,7 +14,7 @@ export async function readTestRecords(
     ['wrapKey', 'unwrapKey'],
   );
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   try {
     const entries = await readRecords({ writer, deploymentKey: key }, { afterSequence: 0 });

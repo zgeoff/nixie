@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Log, LogRecord } from '@heynixie/log';
-import { logProjections, readRecords, startWriter } from '@heynixie/log';
+import { logProjections, readRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildSandboxRecorder } from '../sandbox/build-sandbox-recorder';
 import { sandboxesProjection } from '../sandbox/sandboxes-projection';
 import type { SandboxEvent, SandboxRecorder } from '../types';
@@ -24,7 +25,7 @@ export async function setupTestRecorder(): Promise<TestRecorder> {
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir });
+  const writer = await startTestWriter({ dataDir });
 
   stack.defer(() => writer.stop());
 

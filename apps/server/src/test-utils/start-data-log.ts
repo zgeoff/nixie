@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import { startWriter } from '@heynixie/log';
 import type { Writer } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { TasksContext } from '@heynixie/tasks';
 import {
   buildTestDefinitionReaders,
@@ -22,7 +22,7 @@ export interface DataLog {
 }
 
 export async function startDataLog(options: DataLogOptions): Promise<DataLog> {
-  const writer = await startWriter({ dataDir: options.dataDir, clock: options.clock });
+  const writer = await startTestWriter({ dataDir: options.dataDir, clock: options.clock });
 
   const deploymentKey = await crypto.subtle.importKey(
     'raw',

@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import type { Clock } from '@heynixie/clock';
-import { startWriter } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import type { StoppableLog } from './start-test-log';
 
 // Stops the log's writer and starts a new one over the same data directory, the way a restart of
@@ -8,7 +8,7 @@ import type { StoppableLog } from './start-test-log';
 export async function restartTestLog(log: StoppableLog, clock: Clock): Promise<StoppableLog> {
   await log.writer.stop();
 
-  const writer = await startWriter({ dataDir: log.writer.dataDir, clock });
+  const writer = await startTestWriter({ dataDir: log.writer.dataDir, clock });
 
   onTestFinished(() => writer.stop());
 

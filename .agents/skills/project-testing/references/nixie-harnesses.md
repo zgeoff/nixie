@@ -31,8 +31,11 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
   - After any change under `libs/db/src/` or `modules/log/src/`, run `bun run test:templates` again.
     The template's name holds a hash of those folders, so the first start after such a change finds
     no template, builds one itself, and can run past the unit lane's 5 s limit.
-  - [`writeMigratedData`](../../../../apps/server/src/test-utils/write-migrated-data.ts) holds the
-    template's inputs, and builds the template on a start that finds none.
+  - Read [`writeMigratedData`](../../../../modules/log/src/test-utils/write-migrated-data.ts) for
+    the template's inputs. It also builds the template on a start that finds none.
+- Start a writer that a test needs with
+  [`startTestWriter`](../../../../modules/log/src/test-utils/start-test-writer.ts), from
+  `@heynixie/log/test-utils`. On an empty data directory, it copies the same template first.
 - To test a migration, leave the harness out. Open an empty data directory of your own with
   [`startWriter`](../../../../modules/log/src/writer/start-writer.ts), which runs every migration.
 

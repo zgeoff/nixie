@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords, startWriter, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildCheckerRules } from '@heynixie/memory';
 import { tasksProjections } from '@heynixie/tasks';
 import { writeTestTriggerFire } from '@heynixie/tasks/test-utils';
@@ -31,7 +32,7 @@ async function setupTest() {
 
   const root = join(directory, 'definitions');
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir: directory,
     clock: { now: () => Date.parse('2026-10-16T09:00:00Z'), sleep: () => Promise.resolve() },
   });

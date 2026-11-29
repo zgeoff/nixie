@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { EnvelopeRecord } from '@heynixie/log';
-import { logProjections, startWriter, writeRecords } from '@heynixie/log';
+import { logProjections, writeRecords } from '@heynixie/log';
+import { startTestWriter } from '@heynixie/log/test-utils';
 import { z } from 'zod';
 import { buildProposalsProjection } from './build-proposals-projection';
 import { probeOpenProposalSince } from './probe-open-proposal-since';
@@ -24,7 +25,7 @@ async function setupTest() {
 
   stack.defer(() => rm(directory, { recursive: true, force: true }));
 
-  const writer = await startWriter({ dataDir: directory });
+  const writer = await startTestWriter({ dataDir: directory });
 
   stack.defer(() => writer.stop());
 

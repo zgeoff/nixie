@@ -1,10 +1,22 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getDataFilePath } from '../data/get-data-file-path';
-import { startTestLog } from '../test-utils/start-test-log';
+import { startWriter } from '../writer/start-writer';
 import { getWALPath } from './get-wal-path';
 
-function setupTest() {
-  return startTestLog();
+// A start on an empty folder writes both databases, so each holds frames in its WAL file.
+async function setupTest() {
+  const dataDir = await mkdtemp(join(tmpdir(), 'nixie-wal-'));
+
+  onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
+
+  const writer = await startWriter({ dataDir });
+
+  onTestFinished(() => writer.stop());
+
+  return { dataDir };
 }
 
 test.each(['nixie.db', 'keys.db'] as const)(

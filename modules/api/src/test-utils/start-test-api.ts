@@ -16,14 +16,9 @@ import {
 } from '@heynixie/definitions';
 import { definitionTaskProjections } from '@heynixie/definitions/test-utils';
 import type { ErasureRunnerControl, Writer } from '@heynixie/log';
-import {
-  logProjections,
-  makeErasureRunner,
-  registerRecordTopics,
-  startWriter,
-} from '@heynixie/log';
+import { logProjections, makeErasureRunner, registerRecordTopics } from '@heynixie/log';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
-import { buildTestErasureEffects } from '@heynixie/log/test-utils';
+import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { McpPort } from '@heynixie/mcp';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
@@ -179,7 +174,7 @@ export async function startTestAPI(
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startWriter({
+  const writer = await startTestWriter({
     dataDir,
     ...(options.writerClock === undefined ? {} : { clock: options.writerClock }),
   });
