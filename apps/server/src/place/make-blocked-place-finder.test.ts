@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import {
   readPlaces,
   writePlaceAdded,
   writePlaceChanged,
   writePlaceRemoved,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import { buildPolicyCall } from '@heynixie/policy/test-utils';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import { toolCalledCodec } from '@heynixie/tools/records';

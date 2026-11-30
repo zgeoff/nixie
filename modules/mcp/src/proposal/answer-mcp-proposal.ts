@@ -1,6 +1,6 @@
-import type { RecordInput } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
-import { findMcpToolOverride } from '@heynixie/policy';
+import type { RecordInput } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { findMcpToolOverride } from '@heynixie/policy/mcp';
 import type { ApplyOutcome, ProposalAnswerInput, SharedProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import { pickFitFault } from '../declaration/pick-fit-fault';

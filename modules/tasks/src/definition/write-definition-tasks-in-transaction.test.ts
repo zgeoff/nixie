@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { taskCreatedCodec } from '../task/codec/task-created-codec';
 import { taskDefinitionSetCodec } from '../task/codec/task-definition-set-codec';

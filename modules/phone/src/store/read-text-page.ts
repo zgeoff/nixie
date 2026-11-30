@@ -1,5 +1,5 @@
-import { isWakeMatch } from '@heynixie/triggers';
-import type { WakeMatch } from '@heynixie/triggers';
+import { isWakeMatch } from '@heynixie/triggers/wake';
+import type { WakeMatch } from '@heynixie/triggers/wake';
 import type { PhoneContext, PhoneTables } from '../types';
 import type { StoredTextFields } from './read-text-fields';
 import { readTextFields } from './read-text-fields';

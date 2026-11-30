@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecordAttachments } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecordAttachments } from '@heynixie/log/records';
 import type { CodeFilesTables } from './code-files-tables';
 
 export type CodeFileRead =

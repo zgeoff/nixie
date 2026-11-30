@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { readImageEntry, readImageForgetTargets } from '@heynixie/connectors';
+import { readImageEntry, readImageForgetTargets } from '@heynixie/connectors/image';
 import {
   buildStubImageProvider,
   readImageID,
   startTestImages,
 } from '@heynixie/connectors/test-utils';
-import type { ErasureFaultPoint } from '@heynixie/log';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
+import type { ErasureFaultPoint } from '@heynixie/log/erasure';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { recordForgetStartedCodec, recordForgottenCodec } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';

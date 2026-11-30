@@ -1,4 +1,4 @@
-import { CredentialRefusalError, buildValueForms, planHop } from '@heynixie/egress';
+import { CredentialRefusalError, buildValueForms, planHop } from '@heynixie/egress/credential';
 import { cleanError } from '../fetch/clean-error';
 import type { FetcherChecks, FetcherTarget } from '../fetch/create-credential-fetcher';
 import { placeCredential } from '../fetch/place-credential';

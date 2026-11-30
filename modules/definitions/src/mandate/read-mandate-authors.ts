@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { mandateProposedCodec } from './mandate-proposed-codec';
 
 const recordLimit = 500;

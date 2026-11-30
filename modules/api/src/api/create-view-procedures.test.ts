@@ -6,7 +6,8 @@ import type { ContractClient } from '@heynixie/contract';
 import { skipReasonSchema } from '@heynixie/contract';
 import { createPathSource, readListedDefinitions, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed, seedTaskVersions } from '@heynixie/definitions/test-utils';
-import { claimTask, skipReasons, writeStepCommit } from '@heynixie/tasks';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { claimTask, skipReasons } from '@heynixie/tasks/task';
 import {
   buildTaskSeeder,
   seedDefinitionTask,

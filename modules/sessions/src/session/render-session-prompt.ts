@@ -1,6 +1,7 @@
 import type { PromptOverrides } from '@heynixie/prompts';
 import { renderPrompt } from '@heynixie/prompts';
-import type { TaskMessaging, TaskRunOpened } from '@heynixie/tasks';
+import type { TaskRunOpened } from '@heynixie/tasks/runs';
+import type { TaskMessaging } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import type { SessionFrame } from '../types';
 import { pickEnvelopeLabel } from './pick-envelope-label';

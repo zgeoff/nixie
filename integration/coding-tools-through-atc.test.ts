@@ -3,7 +3,7 @@ import { readTestActions } from '@heynixie/actions/test-utils';
 import { buildATCAdapter } from '@heynixie/coding-atc';
 import { buildMemoryCursorStore, startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
 import { startTestCodingOn } from '@heynixie/coding/test-utils';
-import { writeTaskControl } from '@heynixie/tasks';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildSchemaParser } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 

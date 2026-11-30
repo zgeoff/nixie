@@ -6,7 +6,7 @@ export type BackupTestRecordKind =
   | 'notebook.note_forgotten'
   | 'record.forgotten';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<BackupTestRecordKind, true> {}
 }

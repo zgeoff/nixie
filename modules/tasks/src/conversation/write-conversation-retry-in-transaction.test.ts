@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { StepFailedError } from '../step/step-failed-error';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeStepError } from '../step/write-step-error';

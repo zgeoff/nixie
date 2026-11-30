@@ -1,12 +1,12 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { withWriteTransaction } from '@heynixie/log';
-import type { PlaceContext } from '@heynixie/policy';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { PlaceContext } from '@heynixie/policy/place';
 import {
   pickPlaceGate,
   readPlaces,
   writePlaceMarked,
   writePlaceRemovedInTransaction,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import invariant from 'tiny-invariant';
 import { toPlaceEntry } from '../utils/to-place-entry';
 import { hostImplementer } from './host-implementer';

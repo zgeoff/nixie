@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildCallCost } from '@heynixie/models/prices';
-import type { ModelAPI } from '@heynixie/wire';
+import type { ModelAPI } from '@heynixie/wire/gateway';
 import invariant from 'tiny-invariant';
 import claudeCLIMessages from '../fixtures/claude-cli-messages.json';
 import claudeCLIPinnedProvider from '../fixtures/claude-cli-pinned-provider.json';

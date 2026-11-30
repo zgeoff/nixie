@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ConnectorAction } from '@heynixie/connections';
+import type { ConnectorAction } from '@heynixie/connections/connector';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { collectHeldBackTools, pickAvailableActions } from './pick-available-actions';
 

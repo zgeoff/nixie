@@ -1,4 +1,4 @@
-import type { ScreenBinding } from '@heynixie/wire';
+import type { ScreenBinding } from '@heynixie/wire/computer';
 import { findURLHost } from './find-url-host';
 
 // A browser tab's host is the destination, and any other window has none.

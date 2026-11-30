@@ -1,5 +1,5 @@
-import { readRecords } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { sessionResetKinds } from './session-reset-kinds';
 
 // The sequence after which the thread's writes belong to the session, or 0 with no turn ended

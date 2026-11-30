@@ -4,8 +4,8 @@ import {
   readPause,
   readPauseSince,
   resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { writeHostSpendRaise } from '../raise/write-host-spend-raise';
 import { writeSpendRaiseRecord } from '../raise/write-spend-raise-record';

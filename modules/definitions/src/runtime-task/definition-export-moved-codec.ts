@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 const pullRequestSchema = z.object({ number: z.int(), url: z.string() });

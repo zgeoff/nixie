@@ -1,5 +1,5 @@
-import type { ModelAPIEndpointName } from '@heynixie/wire';
-import { findModelAPIEndpoint, modelAPIs } from '@heynixie/wire';
+import type { ModelAPIEndpointName } from '@heynixie/wire/gateway';
+import { findModelAPIEndpoint, modelAPIs } from '@heynixie/wire/gateway';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 

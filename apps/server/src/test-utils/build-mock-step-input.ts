@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import type { StepInput } from '@heynixie/tasks';
+import type { StepInput } from '@heynixie/tasks/task';
 
 export function buildMockStepInput(overrides: Partial<StepInput> = {}): StepInput {
   return {

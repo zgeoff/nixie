@@ -1,7 +1,7 @@
 import type { Trigger } from '@heynixie/contract';
 import { triggerSchema } from '@heynixie/contract';
-import { buildOffsetAt, checkSchedule } from '@heynixie/triggers';
-import type { ScheduleRefusal } from '@heynixie/triggers';
+import { buildOffsetAt, checkSchedule } from '@heynixie/triggers/schedule';
+import type { ScheduleRefusal } from '@heynixie/triggers/schedule';
 import type { z } from 'zod';
 import type { reminderTriggerSchema } from '../tool/reminder-trigger-schema';
 

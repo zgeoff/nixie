@@ -1,7 +1,7 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import { buildShortIDFromUUID } from '@heynixie/db';
-import type { JSONObject } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
+import type { JSONObject } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils';

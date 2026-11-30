@@ -1,4 +1,4 @@
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 import type { MemoryItem } from '../types';
 import { renderLinkCounts } from './render-link-counts';
 

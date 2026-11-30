@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startFetchSandbox } from '@heynixie/connectors';
 import { buildStubSandboxAdapter, makeStubFetcher } from '@heynixie/connectors/test-utils';
+import { startFetchSandbox } from '@heynixie/connectors/web';
 import { timeHopExchange } from './time-hop-exchange';
 
 function setupTest() {

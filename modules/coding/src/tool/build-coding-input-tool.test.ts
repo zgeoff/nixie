@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { parseJSONObject, readRecords } from '@heynixie/log';
-import { buildStepRunID } from '@heynixie/tasks';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
+import { buildStepRunID } from '@heynixie/tasks/runner';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readBinding } from '../session/read-binding';
 import { startTestCoding } from '../test-utils/start-test-coding';

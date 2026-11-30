@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { triggerWakeRuleEndedCodec } from '../record/trigger-wake-rule-ended-codec';
 import { triggerWakeRuleSetCodec } from '../record/trigger-wake-rule-set-codec';
 import type { TriggersTables } from '../types';

@@ -1,11 +1,11 @@
 import { buildProposalCoreDeps } from '@heynixie/api';
 import { systemClock } from '@heynixie/clock';
 import { runInForceSeed } from '@heynixie/definitions';
-import { withWriteTransaction } from '@heynixie/log';
-import { writeActionProposal } from '@heynixie/policy';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { writeActionProposal } from '@heynixie/policy/action';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
 import { answerProposal, readProposal } from '@heynixie/proposals';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';

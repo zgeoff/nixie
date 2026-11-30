@@ -1,4 +1,4 @@
-import { readThreadNewestFirst } from '@heynixie/log';
+import { readThreadNewestFirst } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { LogContext } from '../types';
 

@@ -1,4 +1,4 @@
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import type { APIContext } from '../types';

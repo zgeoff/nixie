@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
 import { claimAction, runActionAttempt } from '@heynixie/actions';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { registerFaultPointAction } from '@heynixie/memory/test-utils';
+import { writeStepCommit } from '@heynixie/tasks/runner';
 import {
   claimTask,
   createConversationTask,
   runTaskStep,
-  writeStepCommit,
   writeTaskControl,
   writeTaskLimitRaise,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { seedDefinitionTask, writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';

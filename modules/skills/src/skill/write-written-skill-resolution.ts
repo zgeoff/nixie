@@ -1,5 +1,5 @@
 import { writeWrittenSkillBase, writeWrittenSkillState } from '@heynixie/definitions';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import type { SkillAnswerContext } from '../types';
 import { skillsWrittenResolvedCodec } from './skills-written-resolved-codec';

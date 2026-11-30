@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 // One proposer of a shared proposal took its stake back. The envelope's thread names the proposer.

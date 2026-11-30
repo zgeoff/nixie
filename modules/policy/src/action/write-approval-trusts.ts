@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ProposalAnswerInput, ProposalRefusal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';

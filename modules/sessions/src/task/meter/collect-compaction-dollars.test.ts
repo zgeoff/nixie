@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import { collectCompactionDollars } from './collect-compaction-dollars';
 
 test('it sums the dollars of the session summaries in a result', () => {

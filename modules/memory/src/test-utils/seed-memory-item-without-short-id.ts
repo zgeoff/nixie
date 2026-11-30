@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { MemoryTables, VersionRef } from '../types';
 import type { MemoryItemRequest } from './create-memory-item';
 import type { MemorySeederDeps } from './memory-seeder-deps';

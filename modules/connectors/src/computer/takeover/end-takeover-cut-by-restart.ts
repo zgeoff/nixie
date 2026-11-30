@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readOpenTakeover } from './read-open-takeover';
 import type { TakeoverRecords } from './types';
 

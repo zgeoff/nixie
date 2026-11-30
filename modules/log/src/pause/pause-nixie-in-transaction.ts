@@ -1,4 +1,8 @@
-import { closeToOlderReaders, pauseMigrationVersion, spendMigrationVersion } from '@heynixie/db';
+import {
+  closeToOlderReaders,
+  pauseMigrationVersion,
+  spendMigrationVersion,
+} from '@heynixie/db/migration';
 import type { Transaction } from 'kysely';
 import { writeRecordsInTransaction } from '../record/write-records-in-transaction';
 import type { Definitions, PauseCause, PauseLog } from '../types';

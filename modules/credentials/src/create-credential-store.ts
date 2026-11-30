@@ -1,5 +1,5 @@
-import type { AddressCheck } from '@heynixie/egress';
-import { makeAddressCheck } from '@heynixie/egress';
+import type { AddressCheck } from '@heynixie/egress/address';
+import { makeAddressCheck } from '@heynixie/egress/address';
 import type { SecretSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 import { createCredentialFetcher } from './fetch/create-credential-fetcher';

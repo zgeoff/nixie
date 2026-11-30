@@ -1,7 +1,7 @@
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
 import { readTaskDirectory } from '../task/read-task-directory';
 import { readUnlistedProfiles } from '../task/read-unlisted-profiles';

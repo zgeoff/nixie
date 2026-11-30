@@ -1,6 +1,6 @@
-import { withWriteTransaction } from '@heynixie/log';
-import type { TriggersTables } from '@heynixie/triggers';
-import { writeTriggerArming } from '@heynixie/triggers';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { TriggersTables } from '@heynixie/triggers/source';
+import { writeTriggerArming } from '@heynixie/triggers/source';
 import type { Transaction } from 'kysely';
 import { writeReminderSet } from '../reminder/write-reminder-set';
 import type { RemindersContext, RemindersTables } from '../types';

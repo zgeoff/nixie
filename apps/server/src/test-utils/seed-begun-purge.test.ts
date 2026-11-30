@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import type { PurgeRow } from '@heynixie/memory/test-utils';
 import { readPurgeState } from './read-purge-state';
 import { readTestRecords } from './read-test-records';

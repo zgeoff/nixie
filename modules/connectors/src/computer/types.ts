@@ -1,8 +1,8 @@
 import type { AsyncLocalStorage } from 'node:async_hooks';
 import type { Clock } from '@heynixie/clock';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { Sandbox } from '@heynixie/sandbox';
-import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import type { GuestSession } from './make-guest-session';
 import type { ComputerOptions } from './start-computer';
 import type { Takeover } from './takeover/types';

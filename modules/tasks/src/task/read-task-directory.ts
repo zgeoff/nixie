@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { TaskMessaging, TaskProfile, TasksContext, TasksTables } from '../types';
 import { taskCreatedCodec } from './codec/task-created-codec';
 import { readDefinitionTaskVersions } from './read-definition-task-versions';

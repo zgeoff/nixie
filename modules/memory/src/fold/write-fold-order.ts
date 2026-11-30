@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { WriteCaller } from '../gate/gate-context';
 import type { FoldOrder } from '../index-block/collect-topic-rows';
 import { readIndexRows } from '../index-block/read-index-rows';

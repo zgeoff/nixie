@@ -1,5 +1,5 @@
 import type { ModelPrices } from '@heynixie/models/prices';
-import type { ModelAPI } from '@heynixie/wire';
+import type { ModelAPI } from '@heynixie/wire/gateway';
 
 // the files of a plan route, whose requests the gateway signs with a ChatGPT plan login
 export interface PlanLoginConfig {

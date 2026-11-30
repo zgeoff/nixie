@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { Call, CallsContext } from '../types';
 import { buildSpokeRecord } from './build-spoke-record';
 

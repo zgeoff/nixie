@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import { request as requestHTTP } from 'node:http';
 import { request as requestHTTPS } from 'node:https';
 import { isIP } from 'node:net';
-import { toBareHost } from '@heynixie/egress';
+import { toBareHost } from '@heynixie/egress/address';
 import { makePinnedLookup } from './make-pinned-lookup';
 import { pickPinnedPort } from './pick-pinned-port';
 

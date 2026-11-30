@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimFileLock } from '@heynixie/async';
 import { createStagedSet, createStubRestic } from '@heynixie/backup-job/test-utils';
-import { backupSetLayout, getBackupSetDir } from '@heynixie/wire';
+import { backupSetLayout, getBackupSetDir } from '@heynixie/wire/backup';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run } from '@zgeoff/testing/process';
 import invariant from 'tiny-invariant';

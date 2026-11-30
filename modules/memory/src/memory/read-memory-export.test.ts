@@ -1,5 +1,5 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 /* oxlint-disable id-length -- the image pointer's field is n, as the number input of log.read_image names it */
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

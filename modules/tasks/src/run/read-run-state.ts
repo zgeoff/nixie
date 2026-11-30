@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import { probeOpenWait } from '../task/wait/probe-open-wait';
 import type { TaskState, TasksContext, TasksTables } from '../types';
 import { isWakingRecord } from '../utils/is-waking-record';

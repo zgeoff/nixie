@@ -1,4 +1,4 @@
-import { startDatabase } from '@heynixie/db';
+import { startDatabase } from '@heynixie/db/database';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { getDataFilePath } from '../data/get-data-file-path';

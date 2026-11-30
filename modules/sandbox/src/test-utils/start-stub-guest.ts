@@ -1,5 +1,5 @@
-import type { GuestFrame, HostFrame, InboxMessage } from '@heynixie/wire';
-import { decodeTurnFrame, encodeTurnFrame, hostFrameSchema } from '@heynixie/wire';
+import type { GuestFrame, HostFrame, InboxMessage } from '@heynixie/wire/guest';
+import { decodeTurnFrame, encodeTurnFrame, hostFrameSchema } from '@heynixie/wire/guest';
 import type { ExecStream, StreamExit } from '../types';
 
 type TurnFrame = Extract<HostFrame, { type: 'turn' }>;

@@ -8,7 +8,7 @@ import {
   backupSetLayout,
   getBackupSetDir,
   parseBackupFile,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run } from '@zgeoff/testing/process';
 import { $ } from 'bun';

@@ -1,12 +1,12 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import {
   findPlaceLink,
   openPlaceKinds,
   placeIDOfOpenRecord,
   placesActedCodec,
   placesRemovedCodec,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import { sql } from 'kysely';
 import type { APITables } from '../types';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { createConversationTask } from '../conversation/create-conversation-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { conversationTaskID } from '../utils/conversation-task-id';

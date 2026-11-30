@@ -1,5 +1,6 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { ReportedUsage, SessionPoint } from '@heynixie/wire';
+import type { SessionPoint } from '@heynixie/wire/guest';
+import type { ReportedUsage } from '@heynixie/wire/text';
 import type { Refusal } from '../rewrite/wait-for-refusal';
 import type { TurnInputState } from './read-turn-input';
 

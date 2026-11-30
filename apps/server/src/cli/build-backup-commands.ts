@@ -5,7 +5,7 @@ import {
   localDataStorage,
   restoreDataBackup,
   writeDataBackup,
-} from '@heynixie/log';
+} from '@heynixie/log/storage';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
 import type { CLIFlags, CLIIO, Command } from '../types';
 

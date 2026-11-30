@@ -1,5 +1,5 @@
-import type { Definitions, Log, RecordInput, WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { Definitions, Log, RecordInput, WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readDeviceWake } from '../device/read-device-wake';
 import { deviceStatusChangedCodec } from '../record/device-status-changed-codec';

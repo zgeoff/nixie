@@ -1,5 +1,5 @@
-import { parseCIDR } from '@heynixie/egress';
-import type { CIDRRange } from '@heynixie/egress';
+import { parseCIDR } from '@heynixie/egress/address';
+import type { CIDRRange } from '@heynixie/egress/address';
 
 const refusedRanges = [
   '127.0.0.0/8',

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import type { ProposalAnswerInput } from '@heynixie/proposals';
 import { buildMockSharedProposal } from '@heynixie/proposals/test-utils';

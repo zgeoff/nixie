@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 
 export interface TimeToolOptions {

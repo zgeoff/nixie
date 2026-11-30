@@ -1,4 +1,4 @@
-import type { TaskState } from '@heynixie/tasks';
+import type { TaskState } from '@heynixie/tasks/task';
 import type { ExpressionBuilder, ExpressionWrapper, SqlBool } from 'kysely';
 import { sql } from 'kysely';
 

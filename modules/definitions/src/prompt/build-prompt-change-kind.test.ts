@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import {
   promptsOverrideProposedCodec,

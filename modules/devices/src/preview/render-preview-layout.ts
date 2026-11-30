@@ -1,4 +1,4 @@
-import type { RenderFile } from '@heynixie/wire';
+import type { RenderFile } from '@heynixie/wire/render';
 import type { LayoutView } from '../types';
 import { pickTextColour } from './pick-text-colour';
 import { renderPreviewRegion } from './render-preview-region';

@@ -1,4 +1,5 @@
-import { parseStepRunID, readLeasedStepHop } from '@heynixie/tasks';
+import { readLeasedStepHop } from '@heynixie/tasks/runner';
+import { parseStepRunID } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import type { WriteCaller } from '../gate/gate-context';
 import { StepEndedError } from '../utils/error/step-ended-error';

@@ -1,14 +1,12 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
 import { createCallsProcedures } from '@heynixie/calls';
-import { readOwnerAddress } from '@heynixie/connections';
+import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
 import { buildDevicesFeatureProcedures } from '@heynixie/devices';
 import { buildTaskRunLimits } from '@heynixie/models';
-import {
-  findLogExportDeclaration,
-  makeFaultSafeDecisionPoint,
-  writeChatChannels,
-} from '@heynixie/policy';
+import { findLogExportDeclaration } from '@heynixie/policy/action';
+import { writeChatChannels } from '@heynixie/policy/place';
+import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
 import invariant from 'tiny-invariant';
 import { buildServerCoding } from '../coding/build-server-coding';

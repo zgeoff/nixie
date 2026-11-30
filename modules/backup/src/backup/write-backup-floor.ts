@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { WriteTransaction } from '@heynixie/log';
-import { backupSetLayout, formatBackupFile } from '@heynixie/wire';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { backupSetLayout, formatBackupFile } from '@heynixie/wire/backup';
 import type { BackupContext, BackupTables } from '../types';
 import { getBackupStagingDir } from './get-backup-staging-dir';
 

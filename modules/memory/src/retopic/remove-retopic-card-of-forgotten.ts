@@ -1,4 +1,4 @@
-import { removeRecordKey } from '@heynixie/log';
+import { removeRecordKey } from '@heynixie/log/records';
 import type { MemoryTables, StoreParts } from '../types';
 import { readRecordKeyID } from '../utils/read-record-key-id';
 

@@ -1,5 +1,6 @@
-import type { CheckReply, CheckRequest } from '@heynixie/wire';
-import { checkRequestSchema, decodeTurnFrame } from '@heynixie/wire';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
+import { checkRequestSchema } from '@heynixie/wire/fetch';
+import { decodeTurnFrame } from '@heynixie/wire/guest';
 import type { ExecStream, StreamExit } from '../types';
 
 const noStderr = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };

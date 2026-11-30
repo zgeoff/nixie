@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { RenderSandbox } from '@heynixie/connectors';
-import { startRenderSandbox } from '@heynixie/connectors';
+import type { RenderSandbox } from '@heynixie/connectors/web';
+import { startRenderSandbox } from '@heynixie/connectors/web';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox, sandboxSizes } from '@heynixie/sandbox';
 import { getSandboxImage } from '../sandbox/get-sandbox-image';

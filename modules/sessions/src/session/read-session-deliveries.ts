@@ -1,12 +1,12 @@
-import type { LogRecord, RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord, RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import {
   modelCompactedCodec,
   modelSessionOpenedCodec,
   modelSessionRebuiltCodec,
   modelTurnEndedCodec,
 } from '@heynixie/models';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { MemoryRef } from '../types';
 import { memoryRecalledCodec } from '../utils/memory-recalled-codec';
 import { sessionResetKinds as resetKinds } from './session-reset-kinds';

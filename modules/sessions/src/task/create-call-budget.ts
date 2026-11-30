@@ -1,7 +1,7 @@
 import type { ModelPrices } from '@heynixie/models';
 import { buildCallCost } from '@heynixie/models';
 import type { ToolStepHold } from '@heynixie/tools/definition';
-import type { ModelCallUsage } from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 
 export interface CallBudget {
   readonly onCall: (usage: ModelCallUsage) => Promise<void>;

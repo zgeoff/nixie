@@ -1,7 +1,7 @@
-import { readImageState } from '@heynixie/connectors';
+import { readImageState } from '@heynixie/connectors/image';
 import { regionContentSchema } from '@heynixie/contract';
 import type { RegionContent } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { deviceRegionShownCodec } from '../record/device-region-shown-codec';
 import { readScreenRecord } from '../screen/read-screen-record';
 import type { ShownRegion } from '../types';

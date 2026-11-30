@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import { makeTakeoverRecords } from '@heynixie/connectors';
+import { makeTakeoverRecords } from '@heynixie/connectors/computer';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';
 

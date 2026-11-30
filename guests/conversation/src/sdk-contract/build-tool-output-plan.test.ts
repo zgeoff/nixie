@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire';
+import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire/text';
 import { z } from 'zod';
 import { buildToolOutputPlan } from './build-tool-output-plan';
 

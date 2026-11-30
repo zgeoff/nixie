@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { TurnInputsContext } from '../types';
 import { getTurnInputsDB } from '../utils/get-turn-inputs-db';
 import type { TurnInputsTables } from '../utils/turn-inputs-tables';

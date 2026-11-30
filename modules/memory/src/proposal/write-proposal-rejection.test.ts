@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecordKeys, readRecords } from '@heynixie/log';
+import { readRecordKeys, readRecords } from '@heynixie/log/records';
 import { readProposal } from '@heynixie/proposals';
 import invariant from 'tiny-invariant';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';

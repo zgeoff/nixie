@@ -1,4 +1,4 @@
-import { renderSystemMessage } from '@heynixie/wire';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { countSummaryWords } from '../utils/count-summary-words';
 
 export interface SummaryCut {

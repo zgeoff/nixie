@@ -1,4 +1,4 @@
-import { toRuleForm } from '@heynixie/policy';
+import { toRuleForm } from '@heynixie/policy/rules';
 import type { Transaction } from 'kysely';
 import { writeRuntimeRuleState } from '../runtime/write-runtime-rule-state';
 import type { DefinitionRule, DefinitionsTables, RuleInForce, StoredRule } from '../types';

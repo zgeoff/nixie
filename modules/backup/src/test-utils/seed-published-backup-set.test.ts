@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { seedPublishedBackupSet } from './seed-published-backup-set';

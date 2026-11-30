@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { placesProjection, readPlaces, writePlaceAdded } from '@heynixie/policy';
-import type { PlaceKey } from '@heynixie/policy';
+import { placesProjection, readPlaces, writePlaceAdded } from '@heynixie/policy/place';
+import type { PlaceKey } from '@heynixie/policy/place';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildPlacesNarrowTool } from './build-places-narrow-tool';
 

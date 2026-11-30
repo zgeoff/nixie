@@ -1,7 +1,7 @@
-import type { Log } from '@heynixie/log';
-import { conversationTaskID, isFinishedState } from '@heynixie/tasks';
-import type { TasksTables } from '@heynixie/tasks';
-import type { WakeTarget } from '@heynixie/triggers';
+import type { Log } from '@heynixie/log/records';
+import { conversationTaskID, isFinishedState } from '@heynixie/tasks/task';
+import type { TasksTables } from '@heynixie/tasks/task';
+import type { WakeTarget } from '@heynixie/triggers/wake';
 
 export type WakeTargetResolution =
   | { readonly status: 'resolved'; readonly target: WakeTarget }

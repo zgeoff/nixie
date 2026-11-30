@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import type { DefinitionsTables } from '../types';
 import { definitionChangedCodec } from './definition-changed-codec';

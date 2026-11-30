@@ -1,4 +1,4 @@
-import type { ListedTaskState, TaskState } from '@heynixie/tasks';
+import type { ListedTaskState, TaskState } from '@heynixie/tasks/task';
 
 const pausableStates = new Set<TaskState>(['ready', 'running', 'waiting', 'paused']);
 

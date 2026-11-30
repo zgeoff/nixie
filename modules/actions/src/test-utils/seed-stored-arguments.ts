@@ -1,4 +1,4 @@
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import { sql } from 'kysely';
 import { readTestAction } from './read-test-action';
 

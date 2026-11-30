@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { VNCFrame } from '@heynixie/wire';
-import { vncChunkLimitBytes } from '@heynixie/wire';
+import type { VNCFrame } from '@heynixie/wire/computer';
+import { vncChunkLimitBytes } from '@heynixie/wire/computer';
 import { makeVNCRelay } from './make-vnc-relay';
 import type { VNCLinkEvents } from './types';
 

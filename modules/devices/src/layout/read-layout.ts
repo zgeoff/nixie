@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { deviceLayoutSetCodec } from '../record/device-layout-set-codec';
 import { readScreenRecord } from '../screen/read-screen-record';
 import type { DeviceTables, LayoutView, RegionView } from '../types';

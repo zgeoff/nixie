@@ -1,6 +1,6 @@
 import { isCompactionDue } from '@heynixie/compaction';
 import type { HarnessSession } from '@heynixie/models';
-import type { HarnessCapability, SessionPoint } from '@heynixie/wire';
+import type { HarnessCapability, SessionPoint } from '@heynixie/wire/guest';
 import type { SessionPosition } from '../types';
 import type { SessionMarks } from '../utils/read-session-marks';
 

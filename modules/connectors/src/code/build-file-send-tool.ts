@@ -1,6 +1,6 @@
 import { fileSendInputSchema } from '@heynixie/contract';
 import type { fileSendResultSchema } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import type { z } from 'zod';
 import { readImageEntry } from '../image/read-image-entry';

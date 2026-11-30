@@ -1,5 +1,5 @@
 import type { ToolOutcome } from '@heynixie/tools/definition';
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import type { PageFetch } from '../page/page-fetch';
 import { pickPageView } from '../page/pick-page-view';
 import type { PassOutcome } from '../page/read-fetch-pass';

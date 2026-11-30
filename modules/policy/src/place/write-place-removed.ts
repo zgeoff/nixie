@@ -1,5 +1,5 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { Log, WriteTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import type { Log, WriteTransaction } from '@heynixie/log/records';
 import type { PlaceContext } from './place-context';
 import { placesRemovedCodec } from './places-removed-codec';
 import { readPlaces } from './read-places';

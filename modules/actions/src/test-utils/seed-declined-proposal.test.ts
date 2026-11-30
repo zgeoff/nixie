@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { readActionProposals } from '@heynixie/policy';
+import { readRecords } from '@heynixie/log/records';
+import { readActionProposals } from '@heynixie/policy/action';
 import invariant from 'tiny-invariant';
 import { createAllowedAction } from '../action/create-allowed-action';
 import { buildMockLiftedCall } from './build-mock-lifted-call';

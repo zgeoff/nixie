@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONValue } from '@heynixie/log';
+import type { JSONValue } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { pickText, startTestNotebook } from '../test-utils';
 

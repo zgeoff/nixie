@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { budgetChargedCodec } from '../record/budget-charged-codec';

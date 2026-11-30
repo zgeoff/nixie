@@ -1,8 +1,9 @@
 import { statfsSync } from 'node:fs';
 import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
-import type { BuildSchema } from '@heynixie/db';
-import { nixieSchema, runMigrations, startDatabase, syncPauseGate } from '@heynixie/db';
+import type { BuildSchema } from '@heynixie/db/database';
+import { startDatabase } from '@heynixie/db/database';
+import { nixieSchema, runMigrations, syncPauseGate } from '@heynixie/db/migration';
 import { getDataFilePath } from '../data/get-data-file-path';
 import { startKeyStore } from '../key/start-key-store';
 import { claimWriterEpoch } from '../record/claim-writer-epoch';

@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 // An event of a source that names its task, written by the trigger core. The event itself sits in

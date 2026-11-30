@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { noteForgottenCodec } from '../record/note-forgotten-codec';
 import { pickText, startTestNotebook } from '../test-utils';

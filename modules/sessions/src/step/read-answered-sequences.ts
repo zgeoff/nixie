@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { readThreadNewestFirst } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readThreadNewestFirst } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { collectAnsweredSequences } from './collect-answered-sequences';
 import { keptReplyKinds } from './kept-reply-kinds';
 

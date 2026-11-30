@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
+import { startDatabase } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { claimBackupLock } from '../data/claim-backup-lock';

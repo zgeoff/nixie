@@ -1,5 +1,5 @@
-import type { RecordInput } from '@heynixie/log';
-import { parseJSONObject, writeRecordsInTransaction } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
+import { parseJSONObject, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';

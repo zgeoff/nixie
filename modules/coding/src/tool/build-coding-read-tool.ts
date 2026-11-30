@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { codingDeclarations } from '../connector/coding-declarations';

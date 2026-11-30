@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxRenderContext } from '@heynixie/tasks';
-import { capitalizeFirst, renderSystemMessage, renderUntrustedText } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxRenderContext } from '@heynixie/tasks/inbox';
+import { capitalizeFirst, renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { takeoverEndedCodec, takeoverEndedFieldsSchema } from './takeover-ended-codec';
 
 // What the assistant reads when the desktop comes back, in the owner's name, or "the user" when none

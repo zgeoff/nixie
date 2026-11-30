@@ -1,12 +1,12 @@
-import { withWriteTransaction } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import {
   formatDurationText,
   pickWakeTiming,
   resolveWakeTarget,
   setWakeRuleInTransaction,
-} from '@heynixie/triggers';
+} from '@heynixie/triggers/wake';
 import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';
 import { phoneToolNames } from '../connector/phone-tool-names';

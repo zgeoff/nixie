@@ -1,6 +1,6 @@
 import type { Trigger } from '@heynixie/contract';
-import { buildReminderTriggerID } from '@heynixie/triggers';
-import type { ArmedDefinition } from '@heynixie/triggers';
+import { buildReminderTriggerID } from '@heynixie/triggers/source';
+import type { ArmedDefinition } from '@heynixie/triggers/source';
 
 export function buildArmedReminder(
   reminderID: string,

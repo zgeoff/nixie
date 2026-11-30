@@ -1,4 +1,4 @@
-import type { GalleryImage } from '@heynixie/connectors';
+import type { GalleryImage } from '@heynixie/connectors/image';
 import type { galleryImageSchema } from '@heynixie/contract';
 import type { z } from 'zod';
 

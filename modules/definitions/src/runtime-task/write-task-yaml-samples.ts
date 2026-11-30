@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { buildTaskExportChange } from './build-task-export-change';
 import { renderTaskYAML } from './render-task-yaml';
 

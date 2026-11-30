@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { DeviceStreams } from '../stream/create-device-streams';
 
 export interface PageRequestSource {

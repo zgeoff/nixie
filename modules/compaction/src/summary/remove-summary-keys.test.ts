@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { removeSummaryKeys } from './remove-summary-keys';
 

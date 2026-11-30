@@ -1,4 +1,4 @@
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { RecoveryStarted } from './read-recovery-started';
 import { readRecoveryStarted } from './read-recovery-started';

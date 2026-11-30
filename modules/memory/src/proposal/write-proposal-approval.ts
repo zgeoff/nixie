@@ -1,4 +1,4 @@
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { match } from 'ts-pattern';
 import { readApprovalTarget } from '../approved/read-approval-target';
 import { writeApprovedLabels } from '../approved/write-approved-labels';

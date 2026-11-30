@@ -1,6 +1,6 @@
 import type { SizeLimits } from '@heynixie/definitions';
-import type { PageReply } from '@heynixie/wire';
-import { parseJSONOrNull } from '@heynixie/wire';
+import type { PageReply } from '@heynixie/wire/fetch';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import type { SkillVendorSource } from './parse-skill-vendor-input';
 

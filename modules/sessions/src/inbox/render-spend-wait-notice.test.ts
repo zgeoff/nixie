@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords, spendWaitNoticeCodec } from '@heynixie/log';
+import { spendWaitNoticeCodec } from '@heynixie/log/pause';
+import { readRecords } from '@heynixie/log/records';
 import { holdTaskOnRoute, readSpendFacts, settleRouteStops } from '@heynixie/spend';
 import {
   buildMockGatewayStatus,

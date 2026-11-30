@@ -1,4 +1,4 @@
-import { toCanonicalJSON } from '@heynixie/triggers';
+import { toCanonicalJSON } from '@heynixie/triggers/schedule';
 import type { Transaction } from 'kysely';
 import type { RemindersTables } from '../types';
 import type { ReminderVersion } from './build-reminder-hash';

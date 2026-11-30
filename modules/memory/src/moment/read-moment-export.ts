@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import type { MomentTables } from '../utils/moment-context';
 import { readPages } from '../utils/read-pages';

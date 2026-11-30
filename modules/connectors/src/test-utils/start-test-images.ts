@@ -1,7 +1,7 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import { budgetProjections, buildBuiltInBudgets } from '@heynixie/budgets';
-import type { JSONObject, Log } from '@heynixie/log';
-import type { DecisionPoint, RuleEntry } from '@heynixie/policy';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import type { DecisionPoint, RuleEntry } from '@heynixie/policy/rules';
 import { buildAllowingDecisionPoint, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';

@@ -1,5 +1,5 @@
 import type { LogRecord as ContractRecord } from '@heynixie/contract';
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import type { RecordLookups } from './to-contract-record';
 
 // A shredded record shows why its text is gone: a forget removed it, or it grew old and expired.

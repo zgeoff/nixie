@@ -1,4 +1,4 @@
-import type { ComputerReply } from '@heynixie/wire';
+import type { ComputerReply } from '@heynixie/wire/computer';
 import { readCappedOutput } from './read-capped-output';
 
 export interface ShellRun {

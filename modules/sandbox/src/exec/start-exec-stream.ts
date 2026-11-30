@@ -1,5 +1,5 @@
 import { waitForSettled } from '@heynixie/async';
-import { encodeFrame, makeFrameDecoder } from '@heynixie/wire';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import type { ExecExit, ExecStream, StreamExit } from '../types';
 import { execOutputLimitBytes } from './exec-output-limit-bytes';
 import { readStreamOutput } from './read-stream-output';

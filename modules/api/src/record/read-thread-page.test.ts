@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecords, writeRecordsInTransaction } from '@heynixie/log';
-import { createConversationTask, writeTaskControl } from '@heynixie/tasks';
+import {
+  withWriteTransaction,
+  writeRecords,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
+import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { writeOwnerMessage } from '../kept/write-owner-message';
 import { buildSeeder } from '../test-utils/build-seeder';

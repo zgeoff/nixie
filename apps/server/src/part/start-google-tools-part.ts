@@ -1,5 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import type { ConnectionContext, ConnectionState, ConnectorAction } from '@heynixie/connections';
+import type { ConnectorAction } from '@heynixie/connections/connector';
+import type { ConnectionContext, ConnectionState } from '@heynixie/connections/runtime';
 import { googleHosts } from '@heynixie/connector-google';
 import type { GoogleHosts, PickedFile } from '@heynixie/google';
 import {
@@ -8,8 +9,8 @@ import {
   isGmailPolled,
   readPickedFiles,
 } from '@heynixie/google';
-import type { Definitions, Log, WriteTransaction } from '@heynixie/log';
-import type { FetchReply } from '@heynixie/wire';
+import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import invariant from 'tiny-invariant';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
 import { buildTestGoogleHosts } from '../test/build-test-google-hosts';

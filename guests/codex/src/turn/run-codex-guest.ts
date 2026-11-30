@@ -1,4 +1,4 @@
-import type { GuestFrame, HostFrame } from '@heynixie/wire';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
   encodeFrame,
@@ -6,7 +6,7 @@ import {
   hostFrameLimitBytes,
   hostFrameSchema,
   makeFrameDecoder,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import type { AppServerProcess } from '../app-server/start-app-server';
 import { getHome } from './get-home';
 import { readCodexVersion } from './read-codex-version';

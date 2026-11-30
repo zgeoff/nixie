@@ -1,5 +1,5 @@
-import type { Log, LogTables, RecordInput } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { Log, LogTables, RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { SkillsRecordKind } from './skills-record-kind';
 

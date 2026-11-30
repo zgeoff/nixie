@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { PasskeyFailure } from '@heynixie/proposals';
 import { verifyAuthenticationResponse } from '@simplewebauthn/server';
 import type { Transaction } from 'kysely';

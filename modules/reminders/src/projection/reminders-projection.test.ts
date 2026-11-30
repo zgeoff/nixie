@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
-import { buildReminderTriggerID } from '@heynixie/triggers';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { buildReminderTriggerID } from '@heynixie/triggers/source';
 import { writeReminderCancel } from '../reminder/write-reminder-cancel';
 import { writeReminderSet } from '../reminder/write-reminder-set';
 import { writeReminderUpdate } from '../reminder/write-reminder-update';

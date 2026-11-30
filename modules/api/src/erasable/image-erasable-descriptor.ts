@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 
 // An image forget ends with the record forgotten of the record that holds the image, so its end
 // record is the record erasable's.

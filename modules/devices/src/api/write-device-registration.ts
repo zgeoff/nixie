@@ -5,7 +5,7 @@ import {
   readClientAction,
   writeClientAction,
 } from '@heynixie/api';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeSessionDevice } from '../device/write-session-device';
 
 interface RegistrationInput {

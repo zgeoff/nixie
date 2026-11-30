@@ -1,5 +1,5 @@
-import type { JSONValue } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
+import type { JSONValue } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readLimitRecords } from '../limit/read-limit-records';
 import { pickWakeSource } from '../step/pick-wake-source';

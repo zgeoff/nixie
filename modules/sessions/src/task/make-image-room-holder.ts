@@ -1,4 +1,4 @@
-import { largestImageBytes } from '@heynixie/connectors';
+import { largestImageBytes } from '@heynixie/connectors/image';
 import type { ToolSession } from '@heynixie/tools/definition';
 import type { LiveImages } from '../inbox/read-live-inbox';
 import { isPastImageBudget } from '../utils/is-past-image-budget';

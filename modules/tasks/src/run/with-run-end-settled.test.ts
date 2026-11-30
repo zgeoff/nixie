@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import type { RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { writeStepCommit } from '../step/write-step-commit';

@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { basename } from 'node:path';
-import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { resolveFilesPath } from './resolve-files-path';
 import { runShellCommand } from './run-shell-command';
 import type { TerminalAccount } from './terminal-account';

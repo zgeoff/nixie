@@ -6,7 +6,7 @@ import {
   startMemoryStore,
 } from '@heynixie/memory';
 import { seedSharedKeyVersion } from '@heynixie/memory/test-utils';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';
 import { createDeviceSession } from '../test-utils/create-device-session';

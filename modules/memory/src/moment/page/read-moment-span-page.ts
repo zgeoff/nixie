@@ -6,12 +6,12 @@ import type {
   LogRecord,
   RecordKind,
   RecordWithChanges,
-} from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+} from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { readVoidedReplies } from '@heynixie/models';
 import { renderOwnerText } from '@heynixie/sessions/memory';
-import type { OwnerImageMediaType } from '@heynixie/tasks';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import type { OwnerImageMediaType } from '@heynixie/tasks/inbox';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import { readRemovedSequences } from '../../record/read-removed-sequences';
 import { formatToolEntry } from '../../tool/format-tool-entry';
 import { readToolShortIDs } from '../../tool/read-tool-short-ids';

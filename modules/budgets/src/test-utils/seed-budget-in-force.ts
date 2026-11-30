@@ -1,5 +1,5 @@
-import type { Writer } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import type { BudgetLimit, BudgetsTables } from '../types';
 
 // Puts a budget in force as the seed does: a row of budgets_in_force.

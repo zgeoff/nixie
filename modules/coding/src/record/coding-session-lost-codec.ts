@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 // Written once by the sweep, on the thread of an ended coding task whose spawn started a session

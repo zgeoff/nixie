@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { spendCountSetCodec, spendLimitRaisedCodec } from '@heynixie/spend';
 import {
   buildMockGatewayStatus,

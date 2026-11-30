@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxRenderContext } from '@heynixie/tasks';
-import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxRenderContext } from '@heynixie/tasks/inbox';
+import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire/text';
 import { match } from 'ts-pattern';
 import { callAnsweredCodec } from '../record/call-answered-codec';
 import { callStartedCodec } from '../record/call-started-codec';

@@ -9,18 +9,17 @@ import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
 import { buildImpPort, buildImpSandboxAdapter, parseImpConfig } from '@heynixie/sandbox-imp';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { startScriptedModel, waitForCondition } from '@heynixie/testing';
-import type { GuestFrame } from '@heynixie/wire';
+import { encodeCaptureTag } from '@heynixie/wire/fetch';
+import { openSpoolFile, parseSpoolFileName } from '@heynixie/wire/gateway';
+import type { GuestFrame } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
-  encodeCaptureTag,
   encodeHostFrame,
   guestFrameSchema,
-  openSpoolFile,
-  parseSpoolFileName,
-  recallPageLimitBytes,
   turnFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { createSpoolRecipient } from '@heynixie/wire/test-utils';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { Server, createMcpHandler } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

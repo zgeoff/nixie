@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import type { InboxContext, InboxRead } from '../inbox/read-inbox-messages';
 import { readInboxMessages } from '../inbox/read-inbox-messages';
 import { pickTurnInbox } from './pick-turn-inbox';

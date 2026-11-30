@@ -1,4 +1,4 @@
-import { ruleObjectSchema } from '@heynixie/policy';
+import { ruleObjectSchema } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
 const mandateRuleSchema = ruleObjectSchema

@@ -1,9 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  exemptTaskInTransaction,
-  pauseNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+import { exemptTaskInTransaction, pauseNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { taskLimitReachedCodec } from '../limit/task-limit-reached-codec';

@@ -1,5 +1,5 @@
-import { readRecords } from '@heynixie/log';
-import type { Log, LogRecord, RecordKind } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import type { Log, LogRecord, RecordKind } from '@heynixie/log/records';
 
 const pageSize = 1000;
 

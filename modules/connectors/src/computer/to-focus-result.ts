@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import type { ComputerFocus } from '@heynixie/wire';
+import type { JSONObject } from '@heynixie/log/records';
+import type { ComputerFocus } from '@heynixie/wire/computer';
 import type { ComputerToolOptions } from './computer-tool-options';
 
 // The focus as the model reads it: a browser tab carries the model's own tab ID. A tab the model

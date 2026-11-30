@@ -1,9 +1,10 @@
 import type { Clock } from '@heynixie/clock';
-import type { ConnectorContext } from '@heynixie/connections';
-import type { Log } from '@heynixie/log';
+import type { ConnectorContext } from '@heynixie/connections/connector';
+import type { Log } from '@heynixie/log/records';
 import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
-import type { WakeRuleContext } from '@heynixie/triggers';
-import type { FetchReply, MarkedTextPart } from '@heynixie/wire';
+import type { WakeRuleContext } from '@heynixie/triggers/wake';
+import type { FetchReply } from '@heynixie/wire/fetch';
+import type { MarkedTextPart } from '@heynixie/wire/text';
 import type { Transaction } from 'kysely';
 import type { GoogleHosts } from '../types';
 

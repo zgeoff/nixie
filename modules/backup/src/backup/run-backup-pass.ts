@@ -1,4 +1,4 @@
-import type { BackupSetManifest } from '@heynixie/wire';
+import type { BackupSetManifest } from '@heynixie/wire/backup';
 import type { RestoreCheckReport } from '../restore-check/run-restore-check';
 import { runRestoreCheck } from '../restore-check/run-restore-check';
 import type { BackupContext, BackupNotice, BackupWriter } from '../types';

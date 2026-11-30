@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readQueryRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

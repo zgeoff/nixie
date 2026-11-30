@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ImageState } from '@heynixie/connectors';
+import type { ImageState } from '@heynixie/connectors/image';
 import type { Device } from '../types';
 import { pickRegionRefusal } from './pick-region-refusal';
 import type { PageFault, RegionRefusal } from './pick-region-refusal';

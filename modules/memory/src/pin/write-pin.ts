@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Kysely, Transaction } from 'kysely';
 import { readDeliverableItems } from '../item/read-deliverable-items';
 import type { VersionExtras } from '../memory/write-memory-version';

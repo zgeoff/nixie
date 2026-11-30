@@ -1,4 +1,4 @@
-import type { TurnOutcome } from '@heynixie/wire';
+import type { TurnOutcome } from '@heynixie/wire/guest';
 import { isOverflowReason } from './is-overflow-reason';
 
 export interface TurnOutcomeInput {

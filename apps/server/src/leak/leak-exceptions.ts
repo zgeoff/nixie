@@ -51,7 +51,7 @@ export const leakExceptions: LeakExceptions = {
   },
   names: [
     {
-      where: 'modules/tasks/src/index.ts',
+      where: 'modules/tasks/src/entries/runs/index.ts',
       names: ['code'],
       removedBy: 'never',
       reason: 'the code-made summary of a run end, text that code wrote and no sandbox',

@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { mcpToolListedCodec } from '../record/mcp-tool-listed-codec';
 import type { McpTables } from './mcp-tables';
 

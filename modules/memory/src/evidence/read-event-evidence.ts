@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import { z } from 'zod';
 import type { ReviewReason } from '../gate/gate-context';
 import type { QuoteEvidenceResult } from './read-quote-evidence';

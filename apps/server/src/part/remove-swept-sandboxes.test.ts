@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startComputer } from '@heynixie/connectors';
+import { startComputer } from '@heynixie/connectors/computer';
 import type { DesktopDiskSeed } from '@heynixie/connectors/test-utils';
 import {
   buildStubSandboxAdapter,
@@ -10,11 +10,11 @@ import {
   readDiskFiles,
   seedDesktopDisk,
 } from '@heynixie/connectors/test-utils';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { checkerOwner } from '@heynixie/sessions/checker';
-import { conversationTaskID, taskCreatedCodec } from '@heynixie/tasks';
+import { conversationTaskID, taskCreatedCodec } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

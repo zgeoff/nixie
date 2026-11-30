@@ -1,7 +1,7 @@
 import type { APIContext, ProposalParts, ReadViewMemory, WatchSocketData } from '@heynixie/api';
 import { createAPIApp, createWatchRoute } from '@heynixie/api';
 import type { DefinitionsContext } from '@heynixie/definitions';
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
 import { Elysia } from 'elysia';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';

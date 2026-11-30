@@ -1,5 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { readImageEntry } from '@heynixie/connectors';
+import { readImageEntry } from '@heynixie/connectors/image';
 import type { AnswerSettlement } from '@heynixie/proposals';
 import { writeProposalSeen } from '@heynixie/proposals';
 import { requireCaller } from '../memory/require-caller';

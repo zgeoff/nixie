@@ -1,4 +1,5 @@
-import { removeRecordKey, writeKeyStoreCheckpoint } from '@heynixie/log';
+import { removeRecordKey } from '@heynixie/log/records';
+import { writeKeyStoreCheckpoint } from '@heynixie/log/storage';
 import type { MemoryTables, StoreParts } from '../../types';
 import { buildProposalStateFilter } from '../build-proposal-state-filter';
 import { readHeldRecordKeys } from '../record/read-held-record-keys';

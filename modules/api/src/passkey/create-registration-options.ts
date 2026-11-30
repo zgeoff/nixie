@@ -1,5 +1,5 @@
 import type { ContractOutputs } from '@heynixie/contract';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { PasskeyFailure } from '@heynixie/proposals';
 import { generateRegistrationOptions } from '@simplewebauthn/server';
 import invariant from 'tiny-invariant';

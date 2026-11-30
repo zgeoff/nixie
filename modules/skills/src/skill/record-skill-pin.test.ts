@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { recordSkillPin } from './record-skill-pin';
 

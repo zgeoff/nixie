@@ -184,6 +184,7 @@ const devices = [
   'modules/devices/**',
   'modules/api/src/device/**',
   'modules/connectors/src/render/**',
+  'modules/connectors/src/entries/web/**',
   'guests/render/**',
   buildPartGlob('build-device-fetch,devices-part-declarations,start-render-part'),
   'apps/web/src/device/**',
@@ -194,7 +195,7 @@ const images = [
   'adapters/image-gemini/**',
   'adapters/image-openai/**',
   'modules/api/src/image/**',
-  'modules/connectors/src/image/**',
+  'modules/connectors/src/{entries/image,image}/**',
   buildPartGlob('build-image-providers,image-provider-api,start-images-part'),
   'apps/web/src/image/**',
   'apps/web/src/components/{attached-images,image-*,message-image,message-images}.tsx',
@@ -203,7 +204,7 @@ const images = [
 
 const search = [
   'adapters/search-kagi/**',
-  'modules/connectors/src/search/**',
+  'modules/connectors/src/{entries/search,search}/**',
   buildPartGlob('start-search-part'),
 ] as const;
 
@@ -223,7 +224,7 @@ const google = [
 const computer = [
   'guests/computer/**',
   'modules/api/src/computer/**',
-  'modules/connectors/src/computer/**',
+  'modules/connectors/src/{entries/computer,computer}/**',
   'apps/server/src/computer/**',
   buildPartGlob('start-computer-part'),
   'apps/web/src/computer/**',
@@ -235,7 +236,7 @@ const computer = [
 // that call it, and the trust it checks first
 const fetch = [
   'guests/fetch/**',
-  'modules/connectors/src/{fetch,page,web}/**',
+  'modules/connectors/src/{entries/web,fetch,page,web}/**',
   buildPartGlob('start-web-fetch,start-web-fetch-part'),
   'apps/server/src/place/**',
   'modules/api/src/place/**',
@@ -289,6 +290,7 @@ const ownPaths = {
     'apps/web/src/routes/proposals.tsx',
   ],
   'places-page': [
+    'modules/policy/src/entries/place/**',
     'apps/server/src/place/**',
     'modules/api/src/place/**',
     'apps/web/src/place/**',

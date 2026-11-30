@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createRecordKey, removeRecordKey } from '@heynixie/log';
+import { createRecordKey, removeRecordKey } from '@heynixie/log/records';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { createTurnInputs } from '../create-turn-inputs';
 import { startTestTurnInputs } from '../test-utils';

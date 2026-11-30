@@ -1,5 +1,5 @@
-import type { Writer } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { sql } from 'kysely';
 
 export interface PublishedBackupSet {

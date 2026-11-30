@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { mailWokeFieldsSchema, triggerMailWokeCodec } from '@heynixie/tasks';
-import { mintBlockID, renderSystemMessage, renderUntrustedText } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { mailWokeFieldsSchema, triggerMailWokeCodec } from '@heynixie/tasks/task';
+import { mintBlockID, renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 

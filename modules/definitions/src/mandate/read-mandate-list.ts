@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { proposalsSettledCodec } from '@heynixie/proposals';
 import { collectMandateList } from './collect-mandate-list';
 import type { ListedMandate, MandateEvent } from './collect-mandate-list';

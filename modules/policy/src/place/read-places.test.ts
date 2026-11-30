@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildShortIDFromUUID } from '@heynixie/db';
-import { readRecords, runProjectionRebuild } from '@heynixie/log';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
+import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
 import { removeTestRecordKey, startTestLog } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { seedContactMarked, seedContactUnmarked } from '../test-utils/seed-contact-marked';

@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { normalizeInstructions } from '../definition/normalize-instructions';
 import { buildSHA256 } from '../utils/build-sha256';
 import { toCanonicalJSON } from '../utils/to-canonical-json';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startTestLog } from '../test-utils/start-test-log';
 import { readMessageTimeZone } from './read-message-time-zone';

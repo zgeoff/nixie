@@ -1,4 +1,5 @@
-import type { ErasureHandle, LogTables } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import type { LogTables } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';

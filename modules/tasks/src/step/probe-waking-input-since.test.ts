@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeInboxRecords } from '../task/projection/write-inbox-records';
 import { createTestClaim } from '../test-utils/create-test-claim';
 import { startTestTasks } from '../test-utils/start-test-tasks';

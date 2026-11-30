@@ -1,7 +1,7 @@
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
-import type { ReadZone } from '@heynixie/triggers';
+import type { ReadZone } from '@heynixie/triggers/source';
 
 export type ReminderState = 'active' | 'fired' | 'cancelled';
 

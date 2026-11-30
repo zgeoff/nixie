@@ -1,4 +1,4 @@
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { TaskState, TasksTables } from '../types';
 
 export interface TestTask {

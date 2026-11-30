@@ -1,9 +1,10 @@
 import type { APIContext } from '@heynixie/api';
-import { readCodeRunSequences } from '@heynixie/connectors';
-import type { ErasureStart, LogTables, WriteTransaction } from '@heynixie/log';
-import { ErasureRefusedError, readErasures } from '@heynixie/log';
+import { readCodeRunSequences } from '@heynixie/connectors/code';
+import type { ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError, readErasures } from '@heynixie/log/erasure';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 import { writeThreadPurgeSets } from '@heynixie/memory';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 
 // The start transaction of a reset of the conversations. It refuses a reset that is open, and
 // captures the conversation's whole thread, each code sandbox that a call on it started, and the

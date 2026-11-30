@@ -1,4 +1,4 @@
-import type { ImageProvider } from '@heynixie/connectors';
+import type { ImageProvider } from '@heynixie/connectors/image';
 import invariant from 'tiny-invariant';
 import type { ImageSettings } from '../server/create-image-settings';
 import { imageProviderAPI, isImageProviderID } from './image-provider-api';

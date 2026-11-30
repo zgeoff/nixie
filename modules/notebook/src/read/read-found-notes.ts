@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { splitContentWords } from '@heynixie/memory';
 import type { NoteIndex, NoteMeta, SearchMode } from '../index/start-note-index';
 import { hasEveryTag } from '../note/merge-tags';

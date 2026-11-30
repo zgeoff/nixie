@@ -1,4 +1,4 @@
-import type { HarnessCapability } from '@heynixie/wire';
+import type { HarnessCapability } from '@heynixie/wire/guest';
 import type { ModelRole } from '../types';
 
 export const roleNeeds: Readonly<Record<ModelRole, ReadonlySet<HarnessCapability>>> = {

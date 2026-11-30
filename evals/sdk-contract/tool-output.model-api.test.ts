@@ -7,7 +7,7 @@ import {
   collectToolCalls,
   runToolOutputProbe,
 } from '@heynixie/conversation/sdk-contract';
-import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire';
+import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 
 // The probes call the model on the subscription, so only a contract run enables them. Bun 1.4.2's

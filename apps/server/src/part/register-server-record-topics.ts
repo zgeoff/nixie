@@ -1,12 +1,13 @@
 import { collectModuleRecordTopicMaps } from '@heynixie/api';
 import { callRecordTopics } from '@heynixie/calls';
-import { connectionRecordTopics } from '@heynixie/connections';
-import { computerTakeoverRecordTopics, imagesRecordTopics } from '@heynixie/connectors';
+import { connectionRecordTopics } from '@heynixie/connections/runtime';
+import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
+import { imagesRecordTopics } from '@heynixie/connectors/image';
 import type { FeatureID } from '@heynixie/contract';
 import { credentialRecordTopics } from '@heynixie/credentials';
 import { devicesRecordTopics } from '@heynixie/devices';
-import type { Writer } from '@heynixie/log';
-import { registerRecordTopics } from '@heynixie/log';
+import { registerRecordTopics } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
 import { serverRecordTopics } from './server-record-topics';

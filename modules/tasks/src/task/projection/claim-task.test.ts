@@ -2,11 +2,9 @@ import { expect, test } from 'bun:test';
 import {
   exemptTaskInTransaction,
   pauseNixieInTransaction,
-  readRecords,
   resumeNixieInTransaction,
-  withWriteTransaction,
-  writeRecords,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeCallTask } from '../../call/write-call-task';
 import { createConversationTask } from '../../conversation/create-conversation-task';

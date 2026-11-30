@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 import { z } from 'zod';
 
 const messageSpans = z.array(z.object({ start: z.number(), end: z.number(), source: z.string() }));

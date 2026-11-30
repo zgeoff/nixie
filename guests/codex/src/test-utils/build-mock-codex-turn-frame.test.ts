@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { hostFrameSchema } from '@heynixie/wire';
+import { hostFrameSchema } from '@heynixie/wire/guest';
 import { buildMockCodexTurnFrame } from './build-mock-codex-turn-frame';
 
 test('it builds a turn frame that the host frame schema accepts', () => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ImageState } from '@heynixie/connectors';
+import type { ImageState } from '@heynixie/connectors/image';
 import type { Device } from '../types';
 import { pickShowRefusal } from './pick-show-refusal';
 import type { ShowRefusal } from './pick-show-refusal';

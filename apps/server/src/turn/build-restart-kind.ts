@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { EventKind } from '@heynixie/sessions/events';
 import { z } from 'zod';
 import type { StartChanges } from '../utils/write-start-record';

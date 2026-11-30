@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxRenderContext } from '@heynixie/tasks';
-import { renderSystemMessage, renderUntrustedText } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxRenderContext } from '@heynixie/tasks/inbox';
+import { renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { handoverAskedFieldsSchema } from './handover-asked-codec';
 
 // What the assistant reads of its own ask, with the ID that names it and the reason it gave inside

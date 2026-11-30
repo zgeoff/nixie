@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { TurnMemory } from '@heynixie/sessions/memory';
 import { memoryRecalledCodec } from '@heynixie/sessions/records';
 import { readDeliverableItems } from '../item/read-deliverable-items';

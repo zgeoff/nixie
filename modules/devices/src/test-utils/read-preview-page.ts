@@ -1,4 +1,4 @@
-import type { RenderFile } from '@heynixie/wire';
+import type { RenderFile } from '@heynixie/wire/render';
 
 // The markup of the page in the files that the preview sends to the render sandbox.
 export function readPreviewPage(files: readonly RenderFile[]): string {

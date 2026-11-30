@@ -1,5 +1,5 @@
 import type { PageData } from '@heynixie/contract';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 export interface RenderedPageEvent {
   readonly deviceName: string;

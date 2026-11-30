@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { seedSharedKeyVersion } from './seed-shared-key-version';
 import { startTestMemory } from './start-test-memory';
 

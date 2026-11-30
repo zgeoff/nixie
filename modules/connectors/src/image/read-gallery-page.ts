@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { readRecordKeys } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { readRecordKeys } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { ImageRow, ImageTables } from './image-tables';

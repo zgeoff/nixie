@@ -1,7 +1,7 @@
 import type { HostBackups } from '@heynixie/api';
 import type { BackupContext } from '@heynixie/backup';
 import { startBackupSchedule } from '@heynixie/backup';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { toErrorFields } from '@heynixie/logger';
 import { erasableDescriptors } from '../erasure/erasable-descriptors';
 import type { Cleanup, ServerParts } from '../types';

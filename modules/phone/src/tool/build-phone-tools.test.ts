@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { parseJSONObject } from '@heynixie/log';
-import { buildAlwaysAllowRule } from '@heynixie/policy';
+import { parseJSONObject } from '@heynixie/log/records';
+import { buildAlwaysAllowRule } from '@heynixie/policy/rules';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
-import { readWakeRules } from '@heynixie/triggers';
+import { readWakeRules } from '@heynixie/triggers/wake';
 import { phoneDeclarations } from '../connector/phone-declarations';
 import { writeReceivedText } from '../store/write-received-text';
 import { startTestPhone } from '../test-utils';

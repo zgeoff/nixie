@@ -1,5 +1,5 @@
 import type { DefinitionNotice } from '@heynixie/contract';
-import { readSpentOneShots } from '@heynixie/triggers';
+import { readSpentOneShots } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables } from '../types';
 import type { TriggerViewOptions } from './read-definition-forms';

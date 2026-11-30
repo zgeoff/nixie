@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
-import type { RecordInput, WriteTransaction } from '@heynixie/log';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { RecordInput, WriteTransaction } from '@heynixie/log/records';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeScreenSwitch } from '../device/write-screen-switch';
 import { startTestDevices } from '../test-utils';

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildRecordingHostTransport } from '../test-utils/build-recording-host-transport';
 import { startTestControlSocket } from '../test-utils/start-test-control-socket';

@@ -1,5 +1,5 @@
-import type { LogTables } from '@heynixie/log';
-import { removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import { triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
 import type { TriggerCoreContext, TriggersTables } from '../types';
 

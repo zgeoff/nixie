@@ -1,4 +1,4 @@
-import type { TaskMessaging } from '@heynixie/tasks';
+import type { TaskMessaging } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 

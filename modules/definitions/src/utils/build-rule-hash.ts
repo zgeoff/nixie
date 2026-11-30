@@ -1,5 +1,5 @@
-import type { RuleForm } from '@heynixie/policy';
-import { toRuleForm } from '@heynixie/policy';
+import type { RuleForm } from '@heynixie/policy/rules';
+import { toRuleForm } from '@heynixie/policy/rules';
 import { buildSHA256 } from './build-sha256';
 import { toCanonicalJSON } from './to-canonical-json';
 

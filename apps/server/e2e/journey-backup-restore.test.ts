@@ -3,7 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ContractClient } from '@heynixie/contract';
 import { clientHeaderName } from '@heynixie/contract';
-import { pendingRestoreSchema } from '@heynixie/log';
+import { pendingRestoreSchema } from '@heynixie/log/storage';
 import {
   createTestClient,
   runHostCommand,

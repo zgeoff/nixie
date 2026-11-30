@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { toolOutputLimitTokens } from '@heynixie/wire';
+import { toolOutputLimitTokens } from '@heynixie/wire/text';
 import { webFetchDefaults } from './web-fetch-defaults';
 
 // impd gives every built image a 4096 MiB filesystem and starts no sandbox on a smaller disk.

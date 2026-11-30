@@ -1,4 +1,4 @@
-import type { JSONObject, JSONValue } from '@heynixie/log';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import { definitionOnlySchema, maxCallsSchema } from '../task/definition-only-schema';
 import { toCanonicalJSON } from '../utils/to-canonical-json';
 

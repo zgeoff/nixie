@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { toolShapes } from '@heynixie/policy';
-import { inboxKinds } from '@heynixie/tasks';
+import { toolShapes } from '@heynixie/policy/rules';
+import { inboxKinds } from '@heynixie/tasks/inbox';
 import { startTestComputer } from './start-test-computer';
 
 test('it fills the core lists of the computer when the API starts', async () => {

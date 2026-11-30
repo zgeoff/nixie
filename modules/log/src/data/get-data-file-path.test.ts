@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import { readQueryRows, startDatabase } from '@heynixie/db';
+import { readQueryRows, startDatabase } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { startTestLog } from '../test-utils/start-test-log';

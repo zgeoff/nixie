@@ -1,5 +1,5 @@
 import { deploymentReference } from '@heynixie/credentials';
-import { codexEfforts } from '@heynixie/wire';
+import { codexEfforts } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import { modelPricesSchema } from '../agent/model-prices-schema';
 import type { CodexProfile } from './codex-harness-definition';

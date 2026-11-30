@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import type { SpendTurnKind } from '../record/spend-record-kind';
 import { writeTurnBucket } from './write-turn-bucket';
 

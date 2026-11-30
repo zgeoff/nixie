@@ -1,6 +1,6 @@
 import { readUnknownWaiting, writeUnknownAnswer } from '@heynixie/actions';
 import type { UnknownChoice } from '@heynixie/actions';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { PasskeyRefusal } from '@heynixie/proposals';
 import { z } from 'zod';
 import type { Assertion } from '../passkey/challenge-for';

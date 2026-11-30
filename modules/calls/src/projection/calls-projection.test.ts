@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { readTestProjectionDrift } from '@heynixie/log/test-utils';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { connectCall } from '../connect/connect-call';
 import { hangUpCall } from '../hang-up/hang-up-call';

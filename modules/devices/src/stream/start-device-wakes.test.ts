@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecordsInTransaction } from '@heynixie/log';
+import { readRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
 import { startTestDevices } from '../test-utils';
 import { startDeviceWakes } from './start-device-wakes';

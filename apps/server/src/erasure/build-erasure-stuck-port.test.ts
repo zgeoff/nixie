@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { makeErasureRunner } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
 import { buildTestErasable, buildTestErasureEffects, startTestLog } from '@heynixie/log/test-utils';
 import { buildErasureStuckPort } from './build-erasure-stuck-port';
 

@@ -1,7 +1,8 @@
-import type { ActionConnector, CheckResponse } from '@heynixie/connectors';
-import type { RecordInput } from '@heynixie/log';
-import type { Lease, TasksContext } from '@heynixie/tasks';
-import { startLeaseRenewal } from '@heynixie/tasks';
+import type { ActionConnector, CheckResponse } from '@heynixie/connectors/connector';
+import type { RecordInput } from '@heynixie/log/records';
+import type { Lease } from '@heynixie/tasks/runner';
+import { startLeaseRenewal } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionRow } from '../types';
 import type { ActionAttemptOptions } from './action-attempt-options';
 import { buildAttemptKey } from './build-attempt-key';

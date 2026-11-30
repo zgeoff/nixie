@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { toolOutputLimitTokens } from '@heynixie/wire';
+import { toolOutputLimitTokens } from '@heynixie/wire/text';
 import { buildCodexConfig } from './build-codex-config';
 
 function setupTest() {

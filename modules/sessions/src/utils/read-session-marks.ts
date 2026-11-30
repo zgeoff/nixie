@@ -1,12 +1,12 @@
 import type { ContextSize } from '@heynixie/compaction';
-import type { LogRecord, ReadRecordsOptions } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord, ReadRecordsOptions } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import {
   modelCompactionFailedCodec,
   modelSessionOpenedCodec,
   modelTurnEndedCodec,
 } from '@heynixie/models';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ImageTally, MemoryRef } from '../types';
 import { sessionImageBudget } from './session-image-budget';
 

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { updatePasskeyRevoked } from '../passkey/update-passkey-revoked';
 import type { APIContext } from '../types';
 import type { PasskeySeed, SeededPasskey } from './seed-passkey';

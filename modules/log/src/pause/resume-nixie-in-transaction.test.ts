@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { nixieSchema, readQueryRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db/database';
+import { nixieSchema } from '@heynixie/db/migration';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { withWriteTransaction } from '../record/with-write-transaction';

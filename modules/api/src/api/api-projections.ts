@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { mcpProjections } from '@heynixie/mcp';
 import { refusalsProjection } from '../refusal/refusals-projection';
 

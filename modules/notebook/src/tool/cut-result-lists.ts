@@ -1,5 +1,5 @@
-import type { JSONObject, JSONValue } from '@heynixie/log';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 
 // Cuts a result to fit the tool output limit by dropping entries from the end of its longest list,
 // one at a time. The totals the result carries beside each list still give what was there.

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { publishChanged, readRecords, writeRecords } from '@heynixie/log';
+import { publishChanged, readRecords, writeRecords } from '@heynixie/log/records';
 import { buildExpiryErasable, expiryErasableDescriptor, runExpiry } from '@heynixie/memory';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';

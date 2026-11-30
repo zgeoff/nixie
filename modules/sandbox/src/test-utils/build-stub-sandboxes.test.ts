@@ -5,7 +5,7 @@ import {
   encodeHostFrame,
   guestFrameSchema,
   harnessCapabilities,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { buildMockSummarizeFrame } from '@heynixie/wire/test-utils';
 import { buildStubSandboxes } from './build-stub-sandboxes';
 

@@ -16,9 +16,9 @@ import {
   makeDeviceToolCaller,
   seedDevicePackage,
 } from '@heynixie/devices/test-utils';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
-import { createConversationTask } from '@heynixie/tasks';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { readDeviceByIdentity } from '../device/read-device-by-identity';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { proposalsProjection } from '@heynixie/api';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import {
   defaultGateLimits,
   defaultOwnerPronouns,
@@ -17,8 +17,8 @@ import {
   withdrawStakeInTransaction,
 } from '@heynixie/proposals';
 import { buildMockSettlementDeps } from '@heynixie/proposals/test-utils';
-import type { TasksTables } from '@heynixie/tasks';
-import { writeStepCommit } from '@heynixie/tasks';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import type { TasksTables } from '@heynixie/tasks/task';
 import {
   seedDefinitionTask,
   seedOpenDefinitionRun,

@@ -1,4 +1,4 @@
-import type { DecisionLift } from '@heynixie/log';
+import type { DecisionLift } from '@heynixie/log/records';
 import { toMicros } from '../budget/to-micros';
 import type { EffectDeclaration, RuleCall, RuleEntry } from '../types';
 import { findArgument } from './find-argument';

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
-import type { GuestFrame, ModelAPIErrorKind, SessionPoint } from '@heynixie/wire';
+import type { GuestFrame, ModelAPIErrorKind, SessionPoint } from '@heynixie/wire/guest';
 
 export type StubSessionOutcome =
   | { readonly refusal: ModelAPIErrorKind; readonly detail: string }

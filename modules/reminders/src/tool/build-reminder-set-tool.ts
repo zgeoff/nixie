@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import { z } from 'zod';

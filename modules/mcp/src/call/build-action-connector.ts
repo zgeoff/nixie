@@ -3,9 +3,9 @@ import type {
   ActionConnector,
   ProviderResponse,
   Reconcile,
-} from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
-import type { McpReconcile } from '@heynixie/policy';
+} from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
+import type { McpReconcile } from '@heynixie/policy/mcp';
 import { pickCheckResponse } from './pick-check-response';
 import type { ProxiedCallResult } from './run-proxied-call';
 

@@ -1,5 +1,5 @@
-import { createRecordKey, removeRecordKey, withWriteTransaction } from '@heynixie/log';
-import { encodeCaptureTag } from '@heynixie/wire';
+import { createRecordKey, removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
+import { encodeCaptureTag } from '@heynixie/wire/fetch';
 import { readInputLogState } from '../state/read-input-log-state';
 import type { Capture, OpenCapture, OpenCaptureInput, TurnInputsContext } from '../types';
 import type { TurnInputsTables } from '../utils/turn-inputs-tables';

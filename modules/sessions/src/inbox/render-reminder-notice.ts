@@ -1,7 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import { missingReminderBrief } from '@heynixie/tasks';
-import type { TriggerFired } from '@heynixie/tasks';
-import { mintBlockID, renderFenced, renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { missingReminderBrief } from '@heynixie/tasks/task';
+import type { TriggerFired } from '@heynixie/tasks/task';
+import { mintBlockID, renderFenced, renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 import { formatReminderLateness } from './format-reminder-lateness';

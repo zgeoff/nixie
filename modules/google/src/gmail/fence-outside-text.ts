@@ -1,4 +1,4 @@
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 // A text that came from outside nixie, sealed the way the model reads any outside text: inside a
 // tool-result element marked untrusted, written as a JSON string so no text can write the closing

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { PromptProposalAnswerEvent } from '@heynixie/prompts';
 import { readPromptProposalAnswers, renderPromptProposalAnswer } from '@heynixie/prompts';
 import type { EventKind } from '@heynixie/sessions/events';

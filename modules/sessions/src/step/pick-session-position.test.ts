@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
-import { sessionPointSchema } from '@heynixie/wire';
+import { sessionPointSchema } from '@heynixie/wire/guest';
 import { buildCapabilitiesWithout } from '@heynixie/wire/test-utils';
 import { pickSessionPosition } from './pick-session-position';
 

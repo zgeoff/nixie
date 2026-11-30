@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import type { McpOverrides } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import type { McpOverrides } from '@heynixie/policy/mcp';
 import type { PromptOverrides } from '@heynixie/prompts';
 import { definitionSections } from '../section/definition-sections';
 import type {

@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import type { StoreParts } from '../types';
 import type { PendingProposal } from './write-proposal-record';
 

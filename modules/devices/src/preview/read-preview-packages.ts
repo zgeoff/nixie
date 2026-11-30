@@ -1,6 +1,6 @@
 import { parsePackageSpec } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
-import type { RenderFile } from '@heynixie/wire';
+import type { Log } from '@heynixie/log/records';
+import type { RenderFile } from '@heynixie/wire/render';
 import { getPackageDir } from '../package/get-package-dir';
 import { pickMediaType } from '../package/pick-media-type';
 import { readDevicePackage } from '../package/read-device-packages';

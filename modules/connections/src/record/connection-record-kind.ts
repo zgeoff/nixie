@@ -10,7 +10,7 @@ export type ConnectionRecordKind =
   | 'connection.break_lasted'
   | 'connection.run_without';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<ConnectionRecordKind, true> {}
 }

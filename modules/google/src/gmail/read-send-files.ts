@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { maxAttachmentBytes } from '../call/read-attachment-content';
 import type { GoogleToolkit } from './types';
 

@@ -1,33 +1,34 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import {
-  buildWebFetchTool,
-  makeFetchBackoff,
-  readLinkTarget,
-  startFetchSandbox,
-} from '@heynixie/connectors';
-import {
   buildMockPageReply,
   buildStubSandboxAdapter,
   makeStubFetcher,
 } from '@heynixie/connectors/test-utils';
+import {
+  buildWebFetchTool,
+  makeFetchBackoff,
+  readLinkTarget,
+  startFetchSandbox,
+} from '@heynixie/connectors/web';
 import type { FileCredentialRef } from '@heynixie/credentials';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import type { RecordInput } from '@heynixie/log';
-import { spendWaitNoticeCodec, withWriteTransaction } from '@heynixie/log';
+import { spendWaitNoticeCodec } from '@heynixie/log/pause';
+import type { RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec, resolveRoleProfile } from '@heynixie/models';
 import { buildMockModelsConfig } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
   createConversationTask,
   createSystemTask,
   writeConversationRetryInTransaction,
-  writeInboxRecords,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { readTestTaskProgress, writeTestTaskMessage } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';

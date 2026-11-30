@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { withWriteTransaction } from '@heynixie/log';
-import { backupSetLayout, getBackupSetDir } from '@heynixie/wire';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { backupSetLayout, getBackupSetDir } from '@heynixie/wire/backup';
 import type { BackupContext, BackupTables } from '../types';
 import { getBackupStagingDir } from './get-backup-staging-dir';
 import { removeRecordedSet } from './remove-recorded-set';

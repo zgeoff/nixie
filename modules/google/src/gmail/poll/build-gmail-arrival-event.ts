@@ -1,4 +1,4 @@
-import type { ConnectionArrivalEvent } from '@heynixie/triggers';
+import type { ConnectionArrivalEvent } from '@heynixie/triggers/source';
 import { buildGmailMailbox } from '../build-gmail-mailbox';
 import { buildItemID } from '../build-item-id';
 import { collectAddresses } from '../collect-addresses';

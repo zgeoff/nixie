@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startGoogleConnections } from '@heynixie/connections/test-utils';
-import { readRecords } from '@heynixie/log';
-import { readPlaces } from '@heynixie/policy';
+import { readRecords } from '@heynixie/log/records';
+import { readPlaces } from '@heynixie/policy/place';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import type { SeededPasskey } from '../test-utils/seed-passkey';

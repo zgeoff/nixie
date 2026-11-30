@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { googleScopes, startGoogleConnections } from '../test-utils/start-google-connections';
 import type { ConnectionTables } from '../types';
 import { readLiveAddressRefs } from './read-live-address-refs';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestDefinitions } from '../test-utils/start-test-definitions';
 import { readArmedDefinitionsInForce } from './read-armed-definitions-in-force';
 

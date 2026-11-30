@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readMomentEntries } from './read-moment-entries';
 import type { MomentIndexes } from './store/start-store-indexes';
 

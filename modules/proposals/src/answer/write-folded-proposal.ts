@@ -1,5 +1,5 @@
-import type { LogTables, Projection } from '@heynixie/log';
-import { buildEnvelopeRecord } from '@heynixie/log';
+import type { LogTables, Projection } from '@heynixie/log/records';
+import { buildEnvelopeRecord } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
 import type { ProposalTables } from '../rows/proposal-tables';

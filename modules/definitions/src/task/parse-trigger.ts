@@ -1,6 +1,6 @@
 import type { Trigger } from '@heynixie/contract';
 import { triggerAtSchema, triggerSchema } from '@heynixie/contract';
-import { checkSchedule } from '@heynixie/triggers';
+import { checkSchedule } from '@heynixie/triggers/schedule';
 import { z } from 'zod';
 import { taskMinGapMinutes } from './constants';
 import { formatIssue } from './format-issue';

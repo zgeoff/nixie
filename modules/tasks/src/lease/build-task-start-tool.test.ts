@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { placesProjection, readPlaces } from '@heynixie/policy';
+import { placesProjection, readPlaces } from '@heynixie/policy/place';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildContactTool } from './build-contact-tool';
 

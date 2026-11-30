@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CodexTurnProfile, GuestFrame, HostFrame } from '@heynixie/wire';
+import type { CodexTurnProfile, GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type {

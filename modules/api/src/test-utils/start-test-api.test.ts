@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { queueTestAction } from '@heynixie/actions/test-utils';
 import { clientHeaderName } from '@heynixie/contract';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { runRecordForget } from '../record/run-record-forget';

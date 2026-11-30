@@ -1,12 +1,11 @@
-import type { AskHop, FetchReply, FetchRequest } from '@heynixie/wire';
+import type { AskHop, FetchReply, FetchRequest } from '@heynixie/wire/fetch';
 import {
   decodeFetchRequest,
   encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
   makeHopAsker,
   maxFetchRequestBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 
 export interface FetcherIO {
   readonly input: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array> | Iterable<Uint8Array>;

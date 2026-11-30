@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { triggerSchema } from '@heynixie/contract';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildTestArmedDefinition, readTestTriggerRows, startTestTriggers } from '../test-utils';
 import type { ArmedDefinition } from '../types';
 import { writeArmedDefinitions } from './write-armed-definitions';

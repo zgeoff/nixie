@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { ownerMessageCodec, taskMessageCodec } from '@heynixie/tasks';
-import { mintBlockID } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { ownerMessageCodec, taskMessageCodec } from '@heynixie/tasks/inbox';
+import { mintBlockID } from '@heynixie/wire/text';
 import { formatMessageStamp } from '../message/format-message-stamp';
 import { formatMessageTime } from '../message/format-message-time';
 import { renderTaskMessage } from '../task/render-task-message';

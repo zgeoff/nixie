@@ -1,8 +1,8 @@
 import { mkdir, open, rename } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createRecordKey, withWriteTransaction } from '@heynixie/log';
-import type { LogTables } from '@heynixie/log';
-import type { SpoolHeader } from '@heynixie/wire';
+import { createRecordKey, withWriteTransaction } from '@heynixie/log/records';
+import type { LogTables } from '@heynixie/log/records';
+import type { SpoolHeader } from '@heynixie/wire/gateway';
 import { sql } from 'kysely';
 import type { CaptureRow } from '../capture/read-capture-row';
 import { removeTurnInput } from '../removal/remove-turn-input';

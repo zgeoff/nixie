@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readItemDetail } from '../item/read-item-detail';
 import type { MemoryTables, VersionRef } from '../types';

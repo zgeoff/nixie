@@ -1,4 +1,4 @@
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { verifySessionToken } from '../session/verify-session-token';
 import type { APIContext, Identity } from '../types';
 

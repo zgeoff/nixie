@@ -1,7 +1,7 @@
-import { startFetchSandbox } from '@heynixie/connectors';
 import { buildStubSandboxAdapter, makeStubFetcher } from '@heynixie/connectors/test-utils';
+import { startFetchSandbox } from '@heynixie/connectors/web';
 import type { MailHTMLReader } from '@heynixie/mail';
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 
 export interface SandboxHTMLReader extends MailHTMLReader {
   // answers the HTML that a test names with the page the fetcher would read from it

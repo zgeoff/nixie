@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { defaultMinSimilarity } from '../utils/default-min-similarity';
 import type { MomentTables } from '../utils/moment-context';

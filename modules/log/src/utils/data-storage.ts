@@ -1,6 +1,6 @@
 import type { ClaimFileLock } from '@heynixie/async';
-import type { DatabaseOptions } from '@heynixie/db';
-import type { BackupFileReads } from '@heynixie/wire';
+import type { DatabaseOptions } from '@heynixie/db/database';
+import type { BackupFileReads } from '@heynixie/wire/backup';
 import type { Kysely } from 'kysely';
 
 export interface DataStorage {

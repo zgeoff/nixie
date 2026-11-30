@@ -1,5 +1,5 @@
-import { readErasureFinishedSequence } from '@heynixie/log';
-import type { Log } from '@heynixie/log';
+import { readErasureFinishedSequence } from '@heynixie/log/erasure';
+import type { Log } from '@heynixie/log/records';
 import type { RecordedOutcome } from '../revocation/read-revocation-outcomes';
 import type { ForgetState } from '../types';
 

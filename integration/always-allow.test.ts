@@ -10,10 +10,11 @@ import {
   runSeed,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { writeRecords } from '@heynixie/log';
-import type { PolicyCall } from '@heynixie/policy';
-import { buildActionProposalInput, makeDecisionPoint } from '@heynixie/policy';
-import { createConversationTask } from '@heynixie/tasks';
+import { writeRecords } from '@heynixie/log/records';
+import { buildActionProposalInput } from '@heynixie/policy/action';
+import type { PolicyCall } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from './test-utils/build-seeder';
 

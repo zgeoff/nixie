@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { buildSeeder, startTestAPI } from '@heynixie/api/test-utils';
-import { readRecords, writeRecords } from '@heynixie/log';
-import type { RuleEntry } from '@heynixie/policy';
-import { makeDecisionPoint } from '@heynixie/policy';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import type { RuleEntry } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import {
   buildPolicyCall,
   readStarterDecisionPoint,

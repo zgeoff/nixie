@@ -1,6 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
-import { describeCondition, parseRule, renderRule } from '@heynixie/policy';
-import type { RuleCondition } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import { describeCondition, parseRule, renderRule } from '@heynixie/policy/rules';
+import type { RuleCondition } from '@heynixie/policy/rules';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 

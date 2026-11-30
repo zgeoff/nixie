@@ -1,12 +1,13 @@
 import type { Harness } from '@heynixie/models';
 import type { ExecStream, GuestCommand, Sandbox, StreamExit } from '@heynixie/sandbox';
-import type { GuestFrame, HostFrame, ModelCallUsage } from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
   encodeHostFrame,
   guestFrameSchema,
   turnFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import type { LiveInboxMessage } from '../types';
 
 type TurnFrame = Extract<HostFrame, { type: 'turn' }>;

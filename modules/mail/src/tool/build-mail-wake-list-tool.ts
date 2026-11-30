@@ -1,5 +1,5 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import { formatDurationText, readWakeRules } from '@heynixie/triggers';
+import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
 import { mailDeclarations } from '../connector/mail-declarations';
 import { mailToolNames } from '../connector/mail-tool-names';
 import type { MailContext } from '../types';

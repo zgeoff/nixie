@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readRetopicItems } from '../retopic/read-retopic-items';
 import type { StoreParts } from '../types';
 import { readRecordKeyID } from '../utils/read-record-key-id';

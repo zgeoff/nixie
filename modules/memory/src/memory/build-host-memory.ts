@@ -1,4 +1,4 @@
-import type { MemorySubjectCounts } from '@heynixie/db';
+import type { MemorySubjectCounts } from '@heynixie/db/migration';
 import type { ApprovalResult, MemoryProposal, MemoryProposals } from '../gate/gate-context';
 import type { ForgetStatus, MemoryStore, Provenance, VersionRef } from '../types';
 import { TextLimitError } from '../utils/error/text-limit-error';

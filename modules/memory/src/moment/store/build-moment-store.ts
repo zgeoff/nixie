@@ -1,5 +1,5 @@
-import type { ErasureHandle } from '@heynixie/log';
-import { readErasureFinishedSequence } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import { readErasureFinishedSequence } from '@heynixie/log/erasure';
 import invariant from 'tiny-invariant';
 import type { WriteInTransaction } from '../../types';
 import type {

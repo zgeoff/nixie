@@ -1,5 +1,5 @@
 import { startSweep } from '@heynixie/clock';
-import type { ErasureRunnerControl } from '@heynixie/log';
+import type { ErasureRunnerControl } from '@heynixie/log/erasure';
 import { toErrorFields } from '@heynixie/logger';
 import type { ServerParts } from '../types';
 import { runErasureWatchPass } from './run-erasure-watch-pass';

@@ -1,5 +1,5 @@
-import type { Projection } from '@heynixie/log';
-import { triggerMailWokeCodec } from '@heynixie/tasks';
+import type { Projection } from '@heynixie/log/records';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import type { TriggersTables } from '../types';
 
 // One row per rule that woke: the recorded time of its last wake starts its window.

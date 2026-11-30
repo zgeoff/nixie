@@ -1,6 +1,6 @@
 import type { ResolvedProfile } from '@heynixie/models';
 import { buildGatewayBaseURL } from '@heynixie/spend';
-import type { TurnProfile } from '@heynixie/wire';
+import type { TurnProfile } from '@heynixie/wire/guest';
 
 export interface RoutedModelInput {
   // whether the gateway counts every model request

@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { TranscriptTurn } from '../types';
 
 // The newest turns, up to `count`, that fit together in `limit` characters, oldest first. The tail

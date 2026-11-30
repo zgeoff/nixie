@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 
 // One image that a tool stored. Its bytes sit in the attachments of the tool_result record that the
 // row names.

@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import type { Effect } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import type { Effect } from '@heynixie/policy/rules';
 
 // The effects a tool's MCP annotations declare, with the standard's defaults for a missing hint: a
 // tool that is not read-only, is destructive and talks to an open world. A hint that is present and

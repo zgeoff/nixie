@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 

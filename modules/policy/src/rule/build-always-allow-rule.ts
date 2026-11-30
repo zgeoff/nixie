@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';
 import type { Rule, RuleCheck, RuleForm } from '../types';
 import { toCanonicalText } from '../utils/to-canonical-text';

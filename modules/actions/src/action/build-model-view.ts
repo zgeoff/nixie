@@ -1,4 +1,4 @@
-import type { JSONObject, LogRecord } from '@heynixie/log';
+import type { JSONObject, LogRecord } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ActionRow, ModelView } from '../types';
 import { isJSONObject } from './is-json-object';

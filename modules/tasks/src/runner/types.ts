@@ -1,4 +1,4 @@
-import type { JSONObject, RecordInput } from '@heynixie/log';
+import type { JSONObject, RecordInput } from '@heynixie/log/records';
 import type { TaskControl } from '@heynixie/task-control';
 import type { JsonSchema, ToolDefinition } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';

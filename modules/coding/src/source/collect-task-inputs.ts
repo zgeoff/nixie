@@ -1,4 +1,4 @@
-import type { TaskInputEvent } from '@heynixie/triggers';
+import type { TaskInputEvent } from '@heynixie/triggers/source';
 import type { Binding, SessionEvent, WakeEvent } from '../types';
 
 // The events of the bound sessions, for each task's thread; the adapter reaches sessions nixie does

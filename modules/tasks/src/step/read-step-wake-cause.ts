@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { TasksContext, WakeCause } from '../types';
 import { taskStepStartedCodec } from './task-step-started-codec';
 

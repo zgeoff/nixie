@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ComputerReply } from '@heynixie/wire';
+import type { ComputerReply } from '@heynixie/wire/computer';
 import { buildTabs } from '../build-tabs';
 import type { CallResult } from '../types';
 import { makeGuestHooks } from './make-guest-hooks';

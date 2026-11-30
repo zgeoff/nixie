@@ -1,6 +1,6 @@
 import type { CredentialRecorder } from '@heynixie/credentials';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, Log, WriteTransaction } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { Generated, Selectable } from 'kysely';
 
 interface OAuthClientRow {

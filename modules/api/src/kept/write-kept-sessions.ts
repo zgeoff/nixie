@@ -1,5 +1,5 @@
-import type { Definitions, Log } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import type { APITables } from '../types';

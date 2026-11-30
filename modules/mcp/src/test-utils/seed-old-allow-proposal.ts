@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { hashToolForm } from '../pin/hash-tool-form';
 import { writeMcpProposal } from '../proposal/write-mcp-proposal';
 import { mcpToolChangedCodec } from '../record/mcp-tool-changed-codec';

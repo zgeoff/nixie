@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { buildMockSharedProposal } from '@heynixie/proposals/test-utils';
 import { buildActionHash } from './build-action-hash';

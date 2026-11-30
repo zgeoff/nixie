@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { DirectResult } from '@heynixie/tools/definition';
 
 // A refusal that changed nothing: the code, and a sentence that says what to change. A provider's

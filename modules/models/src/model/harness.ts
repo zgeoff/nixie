@@ -1,12 +1,12 @@
 import type { GrantSpec, SandboxImageKey, SandboxSizeRow, SecretSpec } from '@heynixie/sandbox';
+import type { ModelAPI } from '@heynixie/wire/gateway';
 import type {
   HarnessCapability,
   HarnessID,
   HasSession,
-  ModelAPI,
   SessionPoint,
   TurnProfile,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import type { ModelProfile } from '../types';
 import type { HarnessProfileSchema } from './build-models-config-schema';
 import type { ModelGrantSecret } from './grant-model-secret';

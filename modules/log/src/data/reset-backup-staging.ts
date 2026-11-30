@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { RestoreNote } from '@heynixie/wire';
-import { backupSetLayout, formatBackupFile, readBackupSets } from '@heynixie/wire';
+import type { RestoreNote } from '@heynixie/wire/backup';
+import { backupSetLayout, formatBackupFile, readBackupSets } from '@heynixie/wire/backup';
 import type { DataStorage } from '../utils/data-storage';
 
 export interface BackupStagingReset {

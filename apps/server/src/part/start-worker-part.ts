@@ -1,5 +1,5 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { WorkerTool } from '@heynixie/sessions/worker';
 import { startWorkerTool } from '@heynixie/sessions/worker';

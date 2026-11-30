@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 import type { MemoryErasableRecordKind } from './memory-record-kind';
 
 // The records of the memory store that hold label or item text. The memory item's own forget takes

@@ -2,8 +2,12 @@ import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
 import type { ExecStream, Sandbox, SandboxAdapter, SandboxLimits } from '@heynixie/sandbox';
 import { buildSandboxSpec } from '@heynixie/sandbox';
-import type { RenderRequest } from '@heynixie/wire';
-import { decodeRenderReply, encodeRenderMessage, renderFrameLimitBytes } from '@heynixie/wire';
+import type { RenderRequest } from '@heynixie/wire/render';
+import {
+  decodeRenderReply,
+  encodeRenderMessage,
+  renderFrameLimitBytes,
+} from '@heynixie/wire/render';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 

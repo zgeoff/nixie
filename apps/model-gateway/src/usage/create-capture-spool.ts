@@ -2,8 +2,9 @@ import { constants } from 'node:fs';
 import { access, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Logger } from '@heynixie/logger';
-import type { CaptureTag, ModelAPI, SpoolHeader, SpoolMiss } from '@heynixie/wire';
-import { formatSpoolFileName, parseSpoolFileName, sealSpoolBody } from '@heynixie/wire';
+import type { CaptureTag } from '@heynixie/wire/fetch';
+import type { ModelAPI, SpoolHeader, SpoolMiss } from '@heynixie/wire/gateway';
+import { formatSpoolFileName, parseSpoolFileName, sealSpoolBody } from '@heynixie/wire/gateway';
 import type { CaptureConfig } from '../types';
 import { isRecord } from '../utils/is-record';
 

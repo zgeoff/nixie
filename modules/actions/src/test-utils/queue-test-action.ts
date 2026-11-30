@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { createAllowedAction } from '../action/create-allowed-action';
 import type { QueuedAction } from '../action/create-allowed-action';

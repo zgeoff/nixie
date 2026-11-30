@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { ActionAttempt } from '@heynixie/connections';
+import type { ActionAttempt } from '@heynixie/connections/connector';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { eraseConnectionMailbox, readWakeRules } from '@heynixie/triggers';
 import { startTestTriggers } from '@heynixie/triggers/test-utils';
+import { eraseConnectionMailbox, readWakeRules } from '@heynixie/triggers/wake';
 import invariant from 'tiny-invariant';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 import { buildGmailMailbox } from './build-gmail-mailbox';

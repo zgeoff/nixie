@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { inboxKinds, isInboxRecord, isWakingRecord } from '@heynixie/tasks';
+import { inboxKinds, isInboxRecord, isWakingRecord } from '@heynixie/tasks/inbox';
 import { fillInboxKinds } from './fill-inbox-kinds';
 
 function setupTest() {

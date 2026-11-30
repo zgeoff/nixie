@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { logProjections } from '@heynixie/log';
+import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { tasksProjections } from '@heynixie/tasks';
+import { tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

@@ -1,5 +1,5 @@
-import { readMemorySubjectCounts } from '@heynixie/db';
-import type { ErasureHandle } from '@heynixie/log';
+import { readMemorySubjectCounts } from '@heynixie/db/migration';
+import type { ErasureHandle } from '@heynixie/log/erasure';
 import { buildForgetStore } from '../forget/build-forget-store';
 import { readIndex } from '../index-block/read-index';
 import { readTopicCounts } from '../index-block/read-topic-counts';

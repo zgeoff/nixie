@@ -1,4 +1,5 @@
-import { contactMarkedKnownCodec, placesRemovedCodec } from '@heynixie/policy';
+import { contactMarkedKnownCodec } from '@heynixie/policy/action';
+import { placesRemovedCodec } from '@heynixie/policy/place';
 import { placeErasableKinds } from './place-erasable-kinds';
 
 // The records of a place that carry no thread, because the directory belongs to no conversation, so

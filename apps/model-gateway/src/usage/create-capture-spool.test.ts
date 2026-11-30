@@ -9,7 +9,7 @@ import {
   parseSpoolFileName,
   sealSpoolBody,
   spoolMissSchema,
-} from '@heynixie/wire';
+} from '@heynixie/wire/gateway';
 import { createSpoolRecipient } from '@heynixie/wire/test-utils';
 import { createCaptureSpool } from './create-capture-spool';
 

@@ -1,8 +1,8 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
-import type { InboxImage } from '@heynixie/wire';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import type { InboxImage } from '@heynixie/wire/guest';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 // The result of a call that ran inside the turn, as the inbox shows it beside the action's outcome.
 export interface ActionResultBlock {

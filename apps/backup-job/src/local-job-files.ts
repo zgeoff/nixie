@@ -1,8 +1,8 @@
 import { open, rename, writeFile } from 'node:fs/promises';
 import type { ClaimFileLock } from '@heynixie/async';
 import { claimFileLock, removeFile } from '@heynixie/async';
-import type { BackupFileReads } from '@heynixie/wire';
-import { localBackupFileReads } from '@heynixie/wire';
+import type { BackupFileReads } from '@heynixie/wire/backup';
+import { localBackupFileReads } from '@heynixie/wire/backup';
 
 export interface JobFiles extends BackupFileReads {
   readonly writeFile: (path: string, text: string) => Promise<void>;

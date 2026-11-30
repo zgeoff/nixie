@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { taskLimitsSchema } from '../../limit/task-limits-schema';
 import { taskRunOptionsSchema } from '../../limit/task-run-options-schema';

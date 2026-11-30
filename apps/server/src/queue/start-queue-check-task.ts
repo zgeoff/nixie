@@ -1,5 +1,6 @@
-import type { RunStep } from '@heynixie/tasks';
-import { createSystemTask, writeInboxRecords } from '@heynixie/tasks';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import type { RunStep } from '@heynixie/tasks/task';
+import { createSystemTask } from '@heynixie/tasks/task';
 import type { ServerParts } from '../types';
 import { runWithRetry } from '../utils/run-with-retry';
 import { makeQueueCheckStep } from './make-queue-check-step';

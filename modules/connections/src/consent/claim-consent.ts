@@ -1,4 +1,4 @@
-import { readRecordKeys, withWriteTransaction } from '@heynixie/log';
+import { readRecordKeys, withWriteTransaction } from '@heynixie/log/records';
 import { removeKey } from '../backend/mint-key';
 import { openValue } from '../backend/seal-value';
 import type { ServiceContext } from '../service-context';

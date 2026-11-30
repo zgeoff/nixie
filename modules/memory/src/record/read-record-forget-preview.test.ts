@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { removeRecordKeyFamily } from '@heynixie/log';
+import { removeRecordKeyFamily } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';

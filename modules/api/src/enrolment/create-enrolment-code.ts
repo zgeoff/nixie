@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { APIContext, SessionScope } from '../types';
 import { writeEnrolmentCode } from './write-enrolment-code';
 

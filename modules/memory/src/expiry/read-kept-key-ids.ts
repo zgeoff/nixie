@@ -1,4 +1,5 @@
-import type { ErasureCapture, LogTables, WriteTransaction } from '@heynixie/log';
+import type { ErasureCapture } from '@heynixie/log/erasure';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 import type { MomentTables } from '../utils/moment-context';
 
 const chunkSize = 500;

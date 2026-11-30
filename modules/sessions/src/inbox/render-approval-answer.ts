@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { actionAnsweredCodec } from '@heynixie/policy';
-import { renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { actionAnsweredCodec } from '@heynixie/policy/action';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 

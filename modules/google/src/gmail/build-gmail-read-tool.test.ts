@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
 async function setupTest(options: Parameters<typeof startGmailTools>[0] = {}) {

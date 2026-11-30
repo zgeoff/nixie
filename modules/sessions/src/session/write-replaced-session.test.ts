@@ -5,7 +5,7 @@ import {
   buildStubGuestSandboxes,
   setupTestRecorder,
 } from '@heynixie/sandbox/test-utils';
-import { runTaskStep } from '@heynixie/tasks';
+import { runTaskStep } from '@heynixie/tasks/task';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { writeReplacedSession } from './write-replaced-session';

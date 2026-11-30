@@ -1,7 +1,7 @@
-import type { ImageState } from '@heynixie/connectors';
-import { readImageState } from '@heynixie/connectors';
+import type { ImageState } from '@heynixie/connectors/image';
+import { readImageState } from '@heynixie/connectors/image';
 import type { ScreenContent } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 
 export interface ResolvedScreenImages {
   // the blocks with each image named by its short ID

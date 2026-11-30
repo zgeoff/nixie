@@ -1,6 +1,6 @@
 import type { LogRecord as ContractRecord } from '@heynixie/contract';
 import { clipRecordPayloads } from '@heynixie/contract';
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { readAllRemovedSequences } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
 import { toContractRecord } from '../contract/to-contract-record';

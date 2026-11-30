@@ -1,4 +1,4 @@
-import type { ActionAttempt, ProviderResponse } from '@heynixie/connections';
+import type { ActionAttempt, ProviderResponse } from '@heynixie/connections/connector';
 import { callGoogle } from '../call/call-google';
 import { pickGoogleErrorResponse } from '../call/pick-google-error-response';
 import type { GoogleDeps } from '../types';

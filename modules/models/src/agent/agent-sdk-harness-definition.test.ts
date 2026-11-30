@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { harnessCapabilities } from '@heynixie/wire';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import { bindHarness } from '../model/bind-harness';
 import { buildMockModelProfile } from '../test-utils/build-mock-model-profile';
 

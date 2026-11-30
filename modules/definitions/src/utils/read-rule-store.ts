@@ -1,4 +1,4 @@
-import { parseRule } from '@heynixie/policy';
+import { parseRule } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import type {

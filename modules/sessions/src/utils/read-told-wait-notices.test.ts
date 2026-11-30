@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { spendWaitNoticeCodec, writeRecords } from '@heynixie/log';
+import { spendWaitNoticeCodec } from '@heynixie/log/pause';
+import { writeRecords } from '@heynixie/log/records';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readToldWaitNotices } from './read-told-wait-notices';
 

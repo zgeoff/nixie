@@ -1,8 +1,8 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, JSONObject, Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { WakeRulesConfig } from '@heynixie/triggers';
+import type { WakeRulesConfig } from '@heynixie/triggers/wake';
 
 // One text that the provider holds for the assistant's number.
 export interface ProviderText {

@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { CodeFilesTables } from './code-files-tables';
 import type { CodeRunResult } from './parse-code-run-result';
 import { parseCodeRunResult } from './parse-code-run-result';

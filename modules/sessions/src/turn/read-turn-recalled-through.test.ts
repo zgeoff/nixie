@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readTurnRecalledThrough } from './read-turn-recalled-through';

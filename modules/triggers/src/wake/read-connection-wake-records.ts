@@ -1,4 +1,4 @@
-import { triggerMailWokeCodec } from '@heynixie/tasks';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import type { QueryExecutorProvider } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';

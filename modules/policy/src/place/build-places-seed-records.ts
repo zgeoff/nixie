@@ -1,4 +1,4 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
 import { placesAddedCodec } from './places-added-codec';
 import { placesRemovedCodec } from './places-removed-codec';
 import type { PlacesSeedPlan } from './types';

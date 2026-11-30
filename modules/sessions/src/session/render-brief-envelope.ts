@@ -1,5 +1,5 @@
-import type { TaskBrief, TaskMessaging } from '@heynixie/tasks';
-import { mintBlockID } from '@heynixie/wire';
+import type { TaskBrief, TaskMessaging } from '@heynixie/tasks/task';
+import { mintBlockID } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 import { renderTaskEnvelope } from '../utils/render-task-envelope';

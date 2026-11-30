@@ -9,9 +9,9 @@ import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @boundaries-ignore a spike imports the code it measures
-import type { LogRecord } from '../../modules/log/src/index';
+import type { LogRecord } from '../../modules/log/src/entries/records/index';
 // @boundaries-ignore a spike imports the code it measures
-import type { GuestFrame, InboxMessage } from '../../libs/wire/src/index';
+import type { GuestFrame, InboxMessage } from '../../libs/wire/src/entries/guest/index';
 // @boundaries-ignore a spike imports the code it measures
 import { runCheckQuery } from '../../guests/conversation/src/check/run-check-query';
 // @boundaries-ignore a spike imports the code it measures
@@ -33,7 +33,7 @@ import { formatMessageTime } from '../../modules/sessions/src/message/format-mes
 // @boundaries-ignore a spike imports the code it measures
 import { renderPinnedMemory } from '../../modules/sessions/src/memory/render-pinned-memory';
 // @boundaries-ignore a spike imports the code it measures
-import { renderSystemMessage } from '../../libs/wire/src/index';
+import { renderSystemMessage } from '../../libs/wire/src/entries/text/index';
 // @boundaries-ignore a spike imports the code it measures
 import { buildVersionStatus } from '../../apps/server/src/conversation/build-version-status';
 // @boundaries-ignore a spike imports the code it measures

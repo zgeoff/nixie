@@ -1,6 +1,6 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 import type { Logger } from '@heynixie/logger';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 // A coding adapter reaches one system that runs coding sessions. The coding runner drives one, and
 // its key is the adapter's ID.

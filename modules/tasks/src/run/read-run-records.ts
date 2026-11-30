@@ -1,5 +1,5 @@
-import type { LogRecord, RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord, RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { TasksContext } from '../types';
 import { pickRecordRun } from './pick-record-run';
 import { readRunRows } from './read-run-rows';

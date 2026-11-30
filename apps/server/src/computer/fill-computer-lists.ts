@@ -1,5 +1,5 @@
-import type { ToolShape } from '@heynixie/policy';
-import { toolShapes } from '@heynixie/policy';
+import type { ToolShape } from '@heynixie/policy/rules';
+import { toolShapes } from '@heynixie/policy/rules';
 
 // A command that a rule reads as a syntax tree, and the screen acts, which share one rule so that an
 // answer on a site covers a click and a type there. The rule pins nothing but the host.

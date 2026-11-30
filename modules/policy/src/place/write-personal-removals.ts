@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { findPlaceLink } from './find-place-link';
 import { placesRemovedCodec } from './places-removed-codec';
 import type { PlaceRemoval } from './write-removed-sequence';

@@ -1,5 +1,5 @@
-import type { codexEfforts } from '@heynixie/wire';
-import { toolOutputLimitTokens } from '@heynixie/wire';
+import type { codexEfforts } from '@heynixie/wire/guest';
+import { toolOutputLimitTokens } from '@heynixie/wire/text';
 
 export interface CodexConfigInput {
   readonly model: string;

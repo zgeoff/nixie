@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ProposalChange } from '@heynixie/proposals';
 import { mandateDeclinedCodec } from './mandate-declined-codec';
 import { mandateLapsedCodec } from './mandate-lapsed-codec';

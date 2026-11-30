@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { sessionStateSchema } from './session-state-schema';
 import { wakeEventSchema } from './wake-event-schema';

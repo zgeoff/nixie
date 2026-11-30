@@ -1,4 +1,4 @@
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { ConnectorFailure } from '../types';
 
 // A tool that reaches a provider throws when no answer came back. The fetcher's own refusal never

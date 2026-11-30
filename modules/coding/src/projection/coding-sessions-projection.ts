@@ -1,5 +1,5 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
-import { triggerTaskInputCodec } from '@heynixie/tasks';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
+import { triggerTaskInputCodec } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { z } from 'zod';

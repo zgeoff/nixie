@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 
 // An approval that queued or released an action. The action's outcome tells the task about it, with
 // the approval's time, so the approval itself wakes nothing and shows no message.

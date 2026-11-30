@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';
 import { buildTestMailEvent, seedWakeRule, startTestTriggers } from '../test-utils';

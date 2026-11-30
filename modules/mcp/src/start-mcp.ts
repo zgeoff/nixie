@@ -1,7 +1,7 @@
-import type { ActionConnector } from '@heynixie/connectors';
+import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { CredentialStore, HeldBackend } from '@heynixie/credentials';
-import type { Definitions, JSONObject, Log } from '@heynixie/log';
-import { publishChanged, subscribeToChanged } from '@heynixie/log';
+import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
+import { publishChanged, subscribeToChanged } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { ProposalConfig, ProposalKindHandler } from '@heynixie/proposals';
 import { renderChangedSentence } from '@heynixie/tools/run';

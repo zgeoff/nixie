@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import type { JSONObject } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import type { JSONObject } from '@heynixie/log/records';
 import { createMemoryItem, startNextTestMemory, startTestMemory } from '../test-utils';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import { buildFoldTool } from './build-fold-tool';

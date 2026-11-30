@@ -1,4 +1,4 @@
-import type { RuleNeed } from '@heynixie/policy';
+import type { RuleNeed } from '@heynixie/policy/rules';
 import { requireLiveEvidence } from '../evidence/require-live-evidence';
 import { requireUnforgottenQuote } from '../evidence/require-unforgotten-quote';
 import { buildAskReview } from '../gate/build-ask-review';

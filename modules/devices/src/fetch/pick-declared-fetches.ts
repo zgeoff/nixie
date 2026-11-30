@@ -1,5 +1,5 @@
-import type { AddressCheck } from '@heynixie/egress';
-import { parseIPAddress, toBareHost } from '@heynixie/egress';
+import type { AddressCheck } from '@heynixie/egress/address';
+import { parseIPAddress, toBareHost } from '@heynixie/egress/address';
 import type { DeclaredFetch } from '../stream/create-page-fetches';
 
 export type PickedFetches =

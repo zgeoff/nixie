@@ -1,5 +1,5 @@
 import type { HeldClient } from '@heynixie/credentials';
-import { readRecordKeys } from '@heynixie/log';
+import { readRecordKeys } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 import type { BackendContext } from './backend-context';
 import { openValue } from './seal-value';

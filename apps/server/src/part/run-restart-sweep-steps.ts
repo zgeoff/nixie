@@ -1,6 +1,7 @@
 import { writeUnknownOutcomes } from '@heynixie/actions';
 import { removeUnheldSecrets } from '@heynixie/sandbox';
-import { conversationTaskID, runRestartSweep } from '@heynixie/tasks';
+import { runRestartSweep } from '@heynixie/tasks/runner';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ServerParts } from '../types';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { removeSweptSandboxes } from './remove-swept-sandboxes';

@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { buildTaskDefineTool } from '@heynixie/definitions';
 import { buildTestDefineInput, startTestDefinitions } from '@heynixie/definitions/test-utils';
-import { parseJSONObject } from '@heynixie/log';
-import type { Effect, PolicyCall, Rule } from '@heynixie/policy';
-import { makeDecisionPoint } from '@heynixie/policy';
+import { parseJSONObject } from '@heynixie/log/records';
+import type { Effect, PolicyCall, Rule } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 

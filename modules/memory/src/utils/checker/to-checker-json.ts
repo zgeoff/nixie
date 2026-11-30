@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { CheckerAnswer } from '@heynixie/sessions/checker-types';
 
 export function toCheckerJSON(answer: CheckerAnswer, snapshotHash: string): JSONObject {

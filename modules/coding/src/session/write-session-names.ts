@@ -1,6 +1,6 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { Definitions, Log } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import type { Definitions, Log } from '@heynixie/log/records';
 import { codingSessionNamedCodec } from '../record/coding-session-named-codec';
 import type { CodingTables } from '../types';
 

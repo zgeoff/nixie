@@ -3,12 +3,13 @@ import { readKeptSessions, removeRevokedPasskeys, writeKeptSessions } from '@hey
 import type { ResetSeed } from '@heynixie/definitions';
 import { readResetSeed, ruleStoreTables, writeResetSeed } from '@heynixie/definitions';
 import { removeDevicePointers } from '@heynixie/devices';
-import type { LogReset, LogResetOptions } from '@heynixie/log';
-import { runLogReset, writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import type { LogReset, LogResetOptions } from '@heynixie/log/storage';
+import { runLogReset } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
 import { removeStaleSandboxes } from '@heynixie/sandbox';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 
 export interface ServerResetOptions {

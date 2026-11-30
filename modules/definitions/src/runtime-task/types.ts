@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { SeedResult } from '../rule/run-seed';
 import type { InForceSeedOptions } from '../seed/run-in-force-seed';
 import type { CheckTaskStart } from '../task/types';

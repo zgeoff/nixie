@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import { startTestSite } from '@heynixie/egress/test-utils';
 import type { GmailAccess, GmailDeps } from '../../gmail/types';
 import { createFakeCalendar } from '../fake-calendar/create-fake-calendar';

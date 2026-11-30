@@ -1,4 +1,4 @@
-import { logProjections } from '@heynixie/log';
+import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import type { SessionDeliveries } from '@heynixie/sessions/turn';
 import { readSessionDeliveries } from '@heynixie/sessions/turn';

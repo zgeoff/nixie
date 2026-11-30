@@ -4,9 +4,11 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 // @boundaries-ignore a spike imports the code it measures
-import { decodeFetchReply, encodeFetchMessage, encodeFrame } from '../../libs/wire/src';
+import { decodeFetchReply, encodeFetchMessage } from '../../libs/wire/src/entries/fetch/index';
 // @boundaries-ignore a spike imports the code it measures
-import type { FetchRequest } from '../../libs/wire/src';
+import { encodeFrame } from '../../libs/wire/src/entries/guest/index';
+// @boundaries-ignore a spike imports the code it measures
+import type { FetchRequest } from '../../libs/wire/src/entries/fetch/index';
 
 // oxlint-disable no-await-in-loop -- samples run one at a time, in timed order
 

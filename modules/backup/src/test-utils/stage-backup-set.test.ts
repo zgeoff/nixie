@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
 import { stageBackupSet } from './stage-backup-set';

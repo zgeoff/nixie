@@ -1,8 +1,9 @@
-import type { Log } from '@heynixie/log';
-import { logProjections, makeErasureRunner } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import { buildProposalsProjection } from '@heynixie/proposals';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { buildExpiryErasable } from '../expiry/build-expiry-erasable';
 import { expiryErasableDescriptor } from '../expiry/expiry-erasable-descriptor';
 import { defaultGateLimits } from '../gate/default-gate-limits';

@@ -9,7 +9,7 @@ import {
   getBackupSetDir,
   parseBackupFile,
   restoreCheckLayout,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import { localFetchFiles } from './fetch/local-fetch-files';
 import { localJobFiles } from './local-job-files';

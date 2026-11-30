@@ -1,6 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import type { Definitions, Log } from '@heynixie/log';
-import type { DecisionPoint } from '@heynixie/policy';
+import type { Definitions, Log } from '@heynixie/log/records';
+import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { ActionQueue, ToolRegistry } from '../types';
 

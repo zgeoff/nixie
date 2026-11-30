@@ -1,10 +1,10 @@
-import type { GuestFrame, HostFrame, SessionPoint } from '@heynixie/wire';
+import type { GuestFrame, HostFrame, SessionPoint } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
   encodeHostFrame,
   guestFrameSchema,
   harnessCapabilities,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import type { Sandbox } from '../types';
 
 // The stub guest runs the Agent SDK's loop, so its turn end always carries a session point.

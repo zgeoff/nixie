@@ -1,5 +1,5 @@
-import type { Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { MomentTables } from '../utils/moment-context';
 import { momentEditedCodec } from './codec/moment-edited-codec';

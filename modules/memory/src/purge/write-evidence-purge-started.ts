@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { memoryEvidencePurgeStartedCodec } from '../record/memory-evidence-purge-started-codec';
 import type { MemoryContext } from '../types';

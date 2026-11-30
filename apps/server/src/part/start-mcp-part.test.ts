@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readListedTools, startStandInMcp } from '@heynixie/mcp/test-utils';
 import { defaultProposalConfig, readProposal } from '@heynixie/proposals';
-import type { TasksContext } from '@heynixie/tasks';
-import { tasksProjections } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionStore,
   buildTestRunSettings,

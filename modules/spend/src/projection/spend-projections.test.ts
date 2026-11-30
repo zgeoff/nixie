@@ -1,9 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  spendStopClearedCodec,
-  withWriteTransaction,
-  writeRecordsInTransaction,
-} from '@heynixie/log';
+import { spendStopClearedCodec } from '@heynixie/log/pause';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { spendLimitRaisedCodec } from '../record/spend-limit-raised-codec';
 import { startTestSpend } from '../test-utils';

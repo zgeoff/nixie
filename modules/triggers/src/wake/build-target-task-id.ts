@@ -1,4 +1,4 @@
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { WakeTarget } from '../types';
 
 // The task whose thread a wake of the target lands on.

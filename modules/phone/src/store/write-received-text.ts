@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { phoneTextFieldsSchema, phoneTextReceivedCodec } from '../record/phone-text-received-codec';
 import type { PhoneContext, PhoneTables, ProviderText } from '../types';
 

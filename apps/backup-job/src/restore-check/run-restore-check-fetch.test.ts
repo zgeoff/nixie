@@ -8,7 +8,7 @@ import {
   parseBackupFile,
   restoreCheckLayout,
   restoreCheckOutcomeSchema,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import { localFetchFiles } from '../fetch/local-fetch-files';
 import { localJobFiles } from '../local-job-files';
 import { buildResticClient } from '../restic/build-restic-client';

@@ -5,7 +5,7 @@ import {
   defaultAPISettings,
   proposalsProjection,
 } from '@heynixie/api';
-import { logProjections } from '@heynixie/log';
+import { logProjections } from '@heynixie/log/records';
 import { memoryProjections } from '@heynixie/memory';
 import {
   buildMockProvenance,
@@ -13,7 +13,7 @@ import {
   startTestMemoryStore,
   writeOwnerMessageRecord,
 } from '@heynixie/memory/test-utils';
-import { conversationTaskID, tasksProjections } from '@heynixie/tasks';
+import { conversationTaskID, tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTaskSeeder,
   buildTestDefinitionReaders,

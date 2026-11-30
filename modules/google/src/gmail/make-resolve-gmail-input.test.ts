@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
 
 function setupTest(live: readonly string[]) {

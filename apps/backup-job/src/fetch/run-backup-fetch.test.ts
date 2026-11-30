@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fetchedPairSchema, parseBackupFile, unfinishedBackupMarker } from '@heynixie/wire';
+import { fetchedPairSchema, parseBackupFile, unfinishedBackupMarker } from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import { buildResticClient } from '../restic/build-restic-client';
 import { createStubRestic } from '../test-utils/create-stub-restic';

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { CodingTables } from '../types';
 
 // The adapter's session ID that a short ID names, or null when no session has it.

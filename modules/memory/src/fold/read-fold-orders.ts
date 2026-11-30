@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { TopicFoldOrder } from '../index-block/collect-topic-rows';
 import type { StoreParts } from '../types';
 import { parseFoldOrderRecord } from './parse-fold-order-record';

@@ -1,11 +1,11 @@
 import type { Clock } from '@heynixie/clock';
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixie/models';
 import { sandboxSizes } from '@heynixie/sandbox';
 import type { SpendContext } from '@heynixie/spend';
-import type { TaskStartBounds, WorkerRunsConfig } from '@heynixie/tasks';
+import type { TaskStartBounds, WorkerRunsConfig } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { buildGuestCommand } from '../task/build-guest-command';

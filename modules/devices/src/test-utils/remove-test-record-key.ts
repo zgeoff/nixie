@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { removeRecordKey } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { removeRecordKey } from '@heynixie/log/records';
 
 // What a forget does to a record's text: the key goes, and the record stays.
 export async function removeTestRecordKey(log: Log, sequence: number): Promise<void> {

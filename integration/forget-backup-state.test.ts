@@ -16,7 +16,9 @@ import type { BackupPass } from '@heynixie/backup';
 import { getBackupStagingDir, startBackupSchedule } from '@heynixie/backup';
 import { writeTestBackupReceipt } from '@heynixie/backup/test-utils';
 import type { HostContractClient } from '@heynixie/contract';
-import { localDataStorage, logProjections, makeErasureRunner } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import { logProjections } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import {
   defaultGateLimits,
@@ -27,7 +29,7 @@ import {
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { erasableDescriptors } from '@heynixie/server';
 import { startTestConversationReset } from '@heynixie/server/test-utils';
-import { tasksProjections } from '@heynixie/tasks';
+import { tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

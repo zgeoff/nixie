@@ -1,10 +1,11 @@
-import type { LogTables, PendingRestore, TaskToCheck } from '@heynixie/log';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import type { LogTables, TaskToCheck } from '@heynixie/log/records';
 import {
-  pauseNixieInTransaction,
   recoveryStartedCodec,
   withWriteTransaction,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
+import type { PendingRestore } from '@heynixie/log/storage';
 import { isFinishedState } from '@heynixie/task-control';
 import type { Transaction } from 'kysely';
 import { writeInboxRecordsInTransaction } from '../inbox/write-inbox-records-in-transaction';

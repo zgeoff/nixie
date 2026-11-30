@@ -1,4 +1,4 @@
-import type { BackupSetManifest } from '@heynixie/wire';
+import type { BackupSetManifest } from '@heynixie/wire/backup';
 import type { BackupContext } from '../types';
 import { pickBackupStage } from './pick-backup-stage';
 import { readBackupDue } from './read-backup-due';

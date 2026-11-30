@@ -1,4 +1,4 @@
-import type { TaskMessaging } from '@heynixie/tasks';
+import type { TaskMessaging } from '@heynixie/tasks/task';
 
 // Fills one pass over the template, so a task name that holds a slot such as {owner} stays text.
 // The id fills the {id} slot of a template that holds one.

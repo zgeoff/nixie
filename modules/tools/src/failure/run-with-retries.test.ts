@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

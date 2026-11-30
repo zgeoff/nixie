@@ -1,26 +1,24 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { readSpendLedger } from '@heynixie/budgets';
-import { readLinkTarget } from '@heynixie/connectors';
+import { readLinkTarget } from '@heynixie/connectors/web';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
-import type { Definitions, JSONObject, RecordInput } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { buildTaskRunLimits, modelsConfigSchema } from '@heynixie/models';
 import type { SpendGateway } from '@heynixie/spend';
 import { withSandboxCounts } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { buildStepRunID, buildTaskStartTool, writeStepCommit } from '@heynixie/tasks/runner';
+import { readOpenRun } from '@heynixie/tasks/runs';
 import {
-  buildStepRunID,
-  buildTaskStartTool,
   claimTask,
   createConversationTask,
-  readOpenRun,
   runTaskStep,
   taskLimitNoticeCodec,
-  writeInboxRecords,
-  writeStepCommit,
   writeTaskControl,
   writeTaskLimitRaise,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import {
   buildMockTaskStartBounds,
   readTestTaskProgress,

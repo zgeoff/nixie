@@ -1,8 +1,8 @@
 import { removeSummaryKeys } from '@heynixie/compaction';
-import { removeWebFetchThread } from '@heynixie/connectors';
-import { writeRecords } from '@heynixie/log';
+import { removeWebFetchThread } from '@heynixie/connectors/web';
+import { writeRecords } from '@heynixie/log/records';
 import { modelSessionCleanupCompletedCodec } from '@heynixie/models';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ConversationRun, SessionCleanupCause } from '../types';
 import { runGuestPurge } from '../utils/run-guest-purge';
 import { waitForStepEnd } from '../utils/wait-for-step-end';

@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { readEvidenceMessage } from '../evidence/read-evidence-message';
 import { findImageSource } from '../image/find-image-source';
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';

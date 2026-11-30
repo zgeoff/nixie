@@ -1,13 +1,13 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { toErrorFields } from '@heynixie/logger';
 import { patchLimitUntilSet, pickSandboxLimit } from '@heynixie/spend';
-import type { RaisedSandboxLimit, TaskControl } from '@heynixie/tasks';
+import type { RaisedSandboxLimit, TaskControl } from '@heynixie/tasks/task';
 import {
   readRaisedSandboxLimit,
   writeTaskControl,
   writeTaskLimitRaise,
   writeTaskResume,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import { readResumeRefusal } from '../spend/read-resume-refusal';
 import type { APIContext } from '../types';

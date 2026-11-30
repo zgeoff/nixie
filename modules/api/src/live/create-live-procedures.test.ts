@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { registerFaultPointAction } from '@heynixie/memory/test-utils';
-import { claimTask, createConversationTask, createTask } from '@heynixie/tasks';
+import { claimTask, createConversationTask, createTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildTestClient } from '../test-utils/build-test-client';

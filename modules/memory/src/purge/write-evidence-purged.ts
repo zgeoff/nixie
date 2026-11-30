@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildPurgeKey } from '../item-key/build-purge-key';
 import { memoryEvidencePurgedCodec } from '../record/memory-evidence-purged-codec';
 import type { MemoryTables, PurgeRequest, StoreParts } from '../types';

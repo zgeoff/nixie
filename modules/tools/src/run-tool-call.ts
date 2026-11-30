@@ -1,6 +1,7 @@
-import type { Decision, JSONObject } from '@heynixie/log';
-import type { CallDestination, NamingRule, PolicyDecision } from '@heynixie/policy';
-import { buildActionHash, makeFaultSafeDecisionPoint, toStoredDecision } from '@heynixie/policy';
+import type { Decision, JSONObject } from '@heynixie/log/records';
+import { buildActionHash } from '@heynixie/policy/action';
+import type { CallDestination, NamingRule, PolicyDecision } from '@heynixie/policy/rules';
+import { makeFaultSafeDecisionPoint, toStoredDecision } from '@heynixie/policy/rules';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 import { isDefinitionMoved } from './call-record/is-definition-moved';

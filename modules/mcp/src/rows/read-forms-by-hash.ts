@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { parseToolForm } from '../pin/parse-tool-form';
 import type { ToolForm } from '../types';
 import type { McpTables } from './mcp-tables';

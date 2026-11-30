@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { triggerDeferredCodec } from '../record/trigger-deferred-codec';
 import type { ArmedContext } from './write-armed-definitions';

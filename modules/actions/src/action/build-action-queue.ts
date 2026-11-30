@@ -1,7 +1,7 @@
 import type { ProposalConfig } from '@heynixie/proposals';
 import { readOpenProposals } from '@heynixie/proposals';
-import type { RunStep, TaskClaim, TasksContext } from '@heynixie/tasks';
-import { buildStepRunID } from '@heynixie/tasks';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { RunStep, TaskClaim, TasksContext } from '@heynixie/tasks/task';
 import type { ActionOutcome, ActionQueue } from '@heynixie/tools/definition';
 import type { ModelView } from '../types';
 import { createAllowedAction } from './create-allowed-action';

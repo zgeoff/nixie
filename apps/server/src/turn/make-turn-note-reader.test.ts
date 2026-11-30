@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, setSystemTime, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { createMemoryItem, startTestMemoryStore } from '@heynixie/memory/test-utils';
 import {
   buildItemLinkCounts,
@@ -15,7 +15,7 @@ import {
   createConversationTask,
   getTaskName,
   readRunningStep,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { ForgetNoticesConfig } from '../config/forget-notices-config-schema';
 import { startConversation } from '../conversation/start-conversation';

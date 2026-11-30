@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { seedDefinitionTask } from '../test-utils/seed-definition-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import type { TasksTables } from '../types';

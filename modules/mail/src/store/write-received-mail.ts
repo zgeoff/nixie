@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { hashMessageID } from '../parse/hash-message-id';
 import { mailReceivedCodec, mailReceivedFieldsSchema } from '../record/mail-received-codec';
 import type { HostMail, MailContext, MailTables, ParsedMail } from '../types';

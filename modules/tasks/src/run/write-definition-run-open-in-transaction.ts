@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { DefinitionRunPolicy, TasksContext } from '../types';
 import { conversationTaskID } from '../utils/conversation-task-id';

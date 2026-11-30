@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { FetchedCopy, FetchedPair, PairRelation } from '@heynixie/wire';
-import { fetchedPairFile, formatBackupFile, unfinishedBackupMarker } from '@heynixie/wire';
+import type { FetchedCopy, FetchedPair, PairRelation } from '@heynixie/wire/backup';
+import { fetchedPairFile, formatBackupFile, unfinishedBackupMarker } from '@heynixie/wire/backup';
 import type { JobFiles } from '../local-job-files';
 import type { PublishedSnapshot } from '../publish/backup-repository';
 import { pickNewestKey } from '../publish/pick-newest-key';

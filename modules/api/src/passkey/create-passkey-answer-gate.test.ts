@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { ContractInputs } from '@heynixie/contract';
-import type { RecordInput } from '@heynixie/log';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
-import { buildActionProposalInput } from '@heynixie/policy';
+import type { RecordInput } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { buildActionProposalInput } from '@heynixie/policy/action';
 import type { ProposalKindHandler } from '@heynixie/proposals';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { runApprovalAnswer } from '../approval/run-approval-answer';
 import { buildProposalCoreDeps } from '../proposal/build-proposal-core-deps';

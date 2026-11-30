@@ -1,5 +1,7 @@
-import type { Lease, TasksContext } from '@heynixie/tasks';
-import { buildGateFilter, claimLease } from '@heynixie/tasks';
+import type { Lease } from '@heynixie/tasks/runner';
+import { claimLease } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { buildGateFilter } from '@heynixie/tasks/task';
 import { sql } from 'kysely';
 import type { ActionsTables } from '../types';
 import { buildCancelledCheck } from './build-cancelled-check';

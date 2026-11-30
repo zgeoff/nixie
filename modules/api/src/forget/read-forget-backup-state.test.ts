@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readRecordForgetProgress } from '../record/read-record-forget-progress';
 import { runRecordForget } from '../record/run-record-forget';

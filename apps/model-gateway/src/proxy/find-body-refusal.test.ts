@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildProviderOrder } from '@heynixie/wire';
+import { buildProviderOrder } from '@heynixie/wire/gateway';
 import type { ProxyRoute } from '../types';
 import { findBodyRefusal } from './find-body-refusal';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild, writeRecords } from '@heynixie/log';
+import { runProjectionRebuild, writeRecords } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { buildTestDefineInput } from '../test-utils/build-test-define-input';

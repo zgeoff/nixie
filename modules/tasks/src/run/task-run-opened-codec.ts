@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { reportShapeSchema } from '../report/report-shape-schema';
 import { runLimitsSchema } from './run-limits-schema';

@@ -1,4 +1,4 @@
-import { parseRule } from '@heynixie/policy';
+import { parseRule } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type { DefinitionsTables, RuleInForce } from '../types';

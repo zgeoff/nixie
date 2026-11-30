@@ -1,5 +1,5 @@
-import type { Approval, ContentSource, JSONObject, RecordInput } from '@heynixie/log';
-import { createRecordKey, writeRecordsInTransaction } from '@heynixie/log';
+import type { Approval, ContentSource, JSONObject, RecordInput } from '@heynixie/log/records';
+import { createRecordKey, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Kysely, Transaction } from 'kysely';
 import { writeLabelsInTransaction } from '../label/write-labels-in-transaction';
 import type {

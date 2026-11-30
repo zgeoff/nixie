@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBackupLock, localDataStorage } from '@heynixie/log';
+import { claimBackupLock, localDataStorage } from '@heynixie/log/storage';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { writeBootFiles } from '../test-utils/write-boot-files';

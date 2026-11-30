@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { ActionRow } from '../types';
 import type { AllowedCallSeed } from './build-mock-allowed-call';

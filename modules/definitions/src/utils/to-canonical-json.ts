@@ -1,4 +1,4 @@
-import type { JSONValue } from '@heynixie/log';
+import type { JSONValue } from '@heynixie/log/records';
 
 export function toCanonicalJSON(value: JSONValue): string {
   if (isJSONArray(value)) {

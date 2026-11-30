@@ -1,5 +1,6 @@
-import type { ErasureCleanupCause, ErasureRunnerControl, Log } from '@heynixie/log';
-import { makeErasureRunner } from '@heynixie/log';
+import type { ErasureCleanupCause, ErasureRunnerControl } from '@heynixie/log/erasure';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import type { Log } from '@heynixie/log/records';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
 
 // A runner whose effects touch nothing, so a route test forgets for real over the log and the

@@ -1,5 +1,5 @@
-import type { Log, RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { promptsOverrideApprovedCodec } from '../override/prompts-override-approved-codec';

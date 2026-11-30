@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import { z } from 'zod';
 import type { GoogleHosts } from '../types';
 import { callGmail } from './call-gmail';

@@ -1,4 +1,4 @@
-import { destinationPatternSchema } from '@heynixie/policy';
+import { destinationPatternSchema } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
 export const definitionOnlyKeys = [

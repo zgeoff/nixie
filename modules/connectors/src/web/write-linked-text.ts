@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ToolRun } from '@heynixie/tools/definition';
-import { parseLinkMarks } from '@heynixie/wire';
+import { parseLinkMarks } from '@heynixie/wire/text';
 import { getPageSession } from '../utils/get-page-session';
 import { renderLinkedText } from '../utils/render-linked-text';
 import { writeHitLinks } from './write-hit-links';

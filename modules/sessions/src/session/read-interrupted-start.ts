@@ -1,6 +1,6 @@
-import { readRecords } from '@heynixie/log';
-import type { RecordKind } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import type { RecordKind } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 export interface InterruptedStartQuery {
   readonly taskID: string;

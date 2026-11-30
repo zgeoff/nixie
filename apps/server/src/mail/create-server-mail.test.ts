@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { webFetchConfigSchema } from '@heynixie/connectors';
+import { webFetchConfigSchema } from '@heynixie/connectors/web';
 import { mailConfigSchema } from '@heynixie/mail';
-import { wakeRulesConfigSchema } from '@heynixie/triggers';
+import { wakeRulesConfigSchema } from '@heynixie/triggers/wake';
 import { createServerMail } from './create-server-mail';
 
 async function setupTest() {

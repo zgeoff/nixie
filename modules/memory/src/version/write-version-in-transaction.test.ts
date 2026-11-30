@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { LogTables } from '@heynixie/log';
-import { removeRecordKey } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { removeRecordKey } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { seedBegunPurge } from '../test-utils/seed-begun-purge';

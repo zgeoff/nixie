@@ -1,4 +1,4 @@
-import type { BudgetDefinition } from '@heynixie/policy';
+import type { BudgetDefinition } from '@heynixie/policy/budget';
 import { buildSHA256 } from './build-sha256';
 import { toCanonicalJSON } from './to-canonical-json';
 

@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
-import type { Log } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 
 export interface CredentialTestLog {

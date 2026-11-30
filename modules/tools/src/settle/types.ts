@@ -1,4 +1,4 @@
-import type { JSONObject, WriteTransaction } from '@heynixie/log';
+import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
 import type { ResultSources, ToolImage } from '../types';
 
 export type SettledOutcome =

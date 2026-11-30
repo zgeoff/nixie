@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { placesProjection } from '../place/places-projection';
 import { readPlaces } from '../place/read-places';

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ItemLinkCount, ItemLinkCounts } from '@heynixie/memory';
 import type { NotebookTables } from '../types';
 

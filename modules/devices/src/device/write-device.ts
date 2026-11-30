@@ -1,4 +1,4 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import type { Transaction } from 'kysely';
 import type { DeviceKind, DeviceTables } from '../types';
 

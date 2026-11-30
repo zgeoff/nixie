@@ -1,4 +1,4 @@
-import type { ConnectorContext, ProviderResponse } from '@heynixie/connections';
+import type { ConnectorContext, ProviderResponse } from '@heynixie/connections/connector';
 import type { GoogleDeps } from '../types';
 import { collectEventDestinations } from './collect-event-destinations';
 import { isSameAddresses } from './is-same-addresses';

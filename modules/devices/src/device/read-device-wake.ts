@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { deviceWatchSetCodec } from '../record/device-watch-set-codec';
 

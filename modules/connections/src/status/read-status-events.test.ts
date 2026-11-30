@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { seedConnectionStatus } from '../test-utils/seed-connection-status';
 import { seedGrantEnd } from '../test-utils/seed-grant-end';

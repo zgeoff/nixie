@@ -1,5 +1,5 @@
-import type { StepResult } from '@heynixie/tasks';
-import type { SessionPoint } from '@heynixie/wire';
+import type { StepResult } from '@heynixie/tasks/task';
+import type { SessionPoint } from '@heynixie/wire/guest';
 import { runOverflowCompaction } from '../compaction/run-overflow-compaction';
 import { probeSessionImagesFull } from '../session/probe-session-images-full';
 import { readSessionTurn } from '../session/read-session-turn';

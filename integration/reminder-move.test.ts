@@ -1,15 +1,16 @@
 import { expect, test } from 'bun:test';
-import { nixieSchema, readQueryRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db/database';
+import { nixieSchema } from '@heynixie/db/migration';
 import { readListedDefinitions, writeReminderMoveSettle } from '@heynixie/definitions';
 import {
   buildTestTaskYaml,
   readTestRuntimeTasks,
   startTestDefinitions,
 } from '@heynixie/definitions/test-utils';
-import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log';
+import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
 import { readArmedReminders, remindersProjections, runReminderMoves } from '@heynixie/reminders';
-import { createConversationTask } from '@heynixie/tasks';
-import { deliverTriggerBatch } from '@heynixie/triggers';
+import { createConversationTask } from '@heynixie/tasks/task';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

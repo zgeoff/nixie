@@ -1,4 +1,8 @@
-import type { ActionAttempt, ConnectorContext, ProviderResponse } from '@heynixie/connections';
+import type {
+  ActionAttempt,
+  ConnectorContext,
+  ProviderResponse,
+} from '@heynixie/connections/connector';
 import { buildDraftDigest } from './build-draft-digest';
 import { buildRawMail } from './build-raw-mail';
 import type { RawMailFile } from './build-raw-mail';

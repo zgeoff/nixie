@@ -1,4 +1,4 @@
-import type { GuestFrame, SessionPoint } from '@heynixie/wire';
+import type { GuestFrame, SessionPoint } from '@heynixie/wire/guest';
 import type { GuestHome } from '../types';
 import type { StubGuestDisk, StubSessionEntry } from './build-stub-guest-disk';
 

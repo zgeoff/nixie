@@ -1,4 +1,4 @@
-import type { StepInput } from '@heynixie/tasks';
+import type { StepInput } from '@heynixie/tasks/task';
 import type { InboxContext, InboxRead } from '../inbox/read-inbox-messages';
 import type { LiveImages } from '../inbox/read-live-inbox';
 import type { TaskMessageView } from '../task/render-task-message';

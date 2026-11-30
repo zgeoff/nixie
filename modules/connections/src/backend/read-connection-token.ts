@@ -1,5 +1,5 @@
 import type { HeldState, HeldToken, RevocableToken } from '@heynixie/credentials';
-import { readRecordKeys } from '@heynixie/log';
+import { readRecordKeys } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { ConnectionRow, ConnectionTables } from '../types';
 import type { BackendContext } from './backend-context';

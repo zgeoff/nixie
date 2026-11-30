@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { pickCheckResponse } from './pick-check-response';
 
 test.each<[string, JSONObject, 'found' | 'not_found']>([

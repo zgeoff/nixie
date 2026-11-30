@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
-import type { FetchBackoff, FetchSandbox, RenderSandbox } from '@heynixie/connectors';
-import type { AddressCheck } from '@heynixie/egress';
-import type { Definitions, Log } from '@heynixie/log';
+import type { FetchBackoff, FetchSandbox, RenderSandbox } from '@heynixie/connectors/web';
+import type { AddressCheck } from '@heynixie/egress/address';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { DeviceStreams } from '../stream/create-device-streams';
 
 // The server wires it from the calls module, so neither module imports the other.

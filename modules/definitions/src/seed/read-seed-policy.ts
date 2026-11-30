@@ -1,5 +1,6 @@
-import type { EffectOverride, PlacesSeedPlan } from '@heynixie/policy';
-import { applyPlacesSeedPlan, readPlaceRefs } from '@heynixie/policy';
+import type { PlacesSeedPlan } from '@heynixie/policy/place';
+import { applyPlacesSeedPlan, readPlaceRefs } from '@heynixie/policy/place';
+import type { EffectOverride } from '@heynixie/policy/rules';
 import type { Transaction } from 'kysely';
 import { addSeededRules } from '../rule/add-seeded-rules';
 import type { RuleInForce, SnapshotPolicy } from '../types';

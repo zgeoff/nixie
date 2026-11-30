@@ -1,5 +1,5 @@
-import type { WakeRule } from '@heynixie/triggers';
-import { readWakeRules } from '@heynixie/triggers';
+import type { WakeRule } from '@heynixie/triggers/wake';
+import { readWakeRules } from '@heynixie/triggers/wake';
 import type { Kysely } from 'kysely';
 import { buildGmailMailbox } from '../build-gmail-mailbox';
 

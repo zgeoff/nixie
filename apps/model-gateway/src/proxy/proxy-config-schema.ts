@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { modelPricesSchema } from '@heynixie/models/prices';
-import { modelAPIs } from '@heynixie/wire';
+import { modelAPIs } from '@heynixie/wire/gateway';
 import { z } from 'zod';
 import type { ProxyConfig, RouteLimits } from '../types';
 

@@ -1,5 +1,5 @@
-import type { JSONObject, Log, RecordWithChanges } from '@heynixie/log';
-import { JSON_OBJECT_SCHEMA, readRecords } from '@heynixie/log';
+import type { JSONObject, Log, RecordWithChanges } from '@heynixie/log/records';
+import { JSON_OBJECT_SCHEMA, readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { MemoryProposal } from '../gate/gate-context';
 

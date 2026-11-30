@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import { modelTurnEndedCodec } from '@heynixie/models';
 import { hasFinishedTurn } from '../turn/has-finished-turn';
 

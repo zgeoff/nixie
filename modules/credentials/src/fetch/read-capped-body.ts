@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { ZlibOptions } from 'node:zlib';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import invariant from 'tiny-invariant';
 
 // The fetcher buffers a body to remove a value from it, so a larger body is refused.

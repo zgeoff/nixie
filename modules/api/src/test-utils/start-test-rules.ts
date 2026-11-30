@@ -16,20 +16,16 @@ import {
   writeProposedRuleEdit,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import type { JSONObject, Log } from '@heynixie/log';
-import { logProjections, removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import { logProjections, removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { memoryProjections } from '@heynixie/memory';
-import type { PolicyCall } from '@heynixie/policy';
-import {
-  makeDecisionPoint,
-  replayDecision,
-  toStoredDecision,
-  writeActionProposal,
-} from '@heynixie/policy';
+import { writeActionProposal } from '@heynixie/policy/action';
+import type { PolicyCall } from '@heynixie/policy/rules';
+import { makeDecisionPoint, replayDecision, toStoredDecision } from '@heynixie/policy/rules';
 import type { ProposalAnswerInput } from '@heynixie/proposals';
 import { answerProposal, readProposal } from '@heynixie/proposals';
-import { createConversationTask, tasksProjections } from '@heynixie/tasks';
+import { createConversationTask, tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

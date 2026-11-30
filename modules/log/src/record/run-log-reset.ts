@@ -1,6 +1,7 @@
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { removeTableRows, withTriggersDropped } from '@heynixie/db';
+import { withTriggersDropped } from '@heynixie/db/database';
+import { removeTableRows } from '@heynixie/db/migration';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
 import { writeKeyStoreCheckpoint } from '../key/write-key-store-checkpoint';

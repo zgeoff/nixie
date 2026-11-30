@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readRuleConflicts } from '@heynixie/definitions';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { seedRevokedIdentity } from '../test-utils/seed-revoked-identity';
 import { seedRuleConflict } from '../test-utils/seed-rule-conflict';
 import { startTestAPI } from '../test-utils/start-test-api';

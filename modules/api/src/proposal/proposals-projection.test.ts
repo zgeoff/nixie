@@ -1,12 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { nixieSchema, readQueryRows, removeTableRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db/database';
+import { nixieSchema, removeTableRows } from '@heynixie/db/migration';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed, seedLegacyRuleProposal } from '@heynixie/definitions/test-utils';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
-import { buildActionProposalInput } from '@heynixie/policy';
+import { buildActionProposalInput } from '@heynixie/policy/action';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { buildTestClient } from '../test-utils/build-test-client';

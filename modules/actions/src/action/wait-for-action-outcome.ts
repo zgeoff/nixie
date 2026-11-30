@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
-import type { RecordWake } from '@heynixie/log';
-import { readRecords, startRecordWake, subscribeToCommits } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { RecordWake } from '@heynixie/log/records';
+import { readRecords, startRecordWake, subscribeToCommits } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionRow, ActionsTables, ModelView } from '../types';
 import { buildCancelledCheck } from './build-cancelled-check';
 import { buildModelView } from './build-model-view';

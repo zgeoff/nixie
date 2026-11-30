@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { TurnNoteRange } from '@heynixie/sessions/turn';
 import type { MemoryChange, MemoryOrigin, MemoryTables } from '../types';
 

@@ -6,7 +6,7 @@ export type WorkerRecordKind =
 
 type WorkerErasableRecordKind = 'worker.turn_ended' | 'worker.run_ended';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<WorkerRecordKind, true> {}
 

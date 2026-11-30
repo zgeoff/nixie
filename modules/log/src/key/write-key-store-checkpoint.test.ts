@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
+import { startDatabase } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import { writeRecords } from '../record/write-records';
 import { startTestLog } from '../test-utils/start-test-log';

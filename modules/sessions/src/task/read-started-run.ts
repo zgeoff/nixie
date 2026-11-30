@@ -1,23 +1,22 @@
-import { codeRunToolName } from '@heynixie/connectors';
+import { codeRunToolName } from '@heynixie/connectors/code';
 import type { Harness, ResolvedProfile } from '@heynixie/models';
 import { bindHarness, buildTaskRunLimits } from '@heynixie/models';
 import type { GuestCommand } from '@heynixie/sandbox';
+import type { CallTaskOptions } from '@heynixie/tasks/runner';
+import { callRunnerKey, readCallTask } from '@heynixie/tasks/runner';
 import type {
-  CallTaskOptions,
   DefinitionRunContext,
   DefinitionVersion,
   StartedTaskSetup,
   TaskRunOptions,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import {
-  callRunnerKey,
   jobSkillToolNames,
-  readCallTask,
   readDefinitionRunContext,
   readTaskSetup,
   selfNoteToolNames,
   startedTaskDefaultTools,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import type { ToolRun, ToolRunModel } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';

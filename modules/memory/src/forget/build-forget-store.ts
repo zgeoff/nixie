@@ -1,4 +1,4 @@
-import type { ErasureHandle } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
 import invariant from 'tiny-invariant';
 import { runEvidencePurges } from '../purge/run-evidence-purges';
 import { runItemPurge } from '../purge/run-item-purge';

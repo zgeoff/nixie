@@ -5,22 +5,22 @@ import type { ApprovedCall } from '@heynixie/actions';
 import { claimAction, runActionAttempt } from '@heynixie/actions';
 import { writeTaskSessionNames } from '@heynixie/coding';
 import { seedJoinedSession } from '@heynixie/coding/test-utils';
-import type { ProviderResponse } from '@heynixie/connectors';
+import type { ProviderResponse } from '@heynixie/connectors/connector';
 import { encodeTestImage, seedImage } from '@heynixie/connectors/test-utils';
 import { checkPromptProposal, createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed, seedLegacyRuleProposal } from '@heynixie/definitions/test-utils';
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import {
   readRecords,
   removeRecordKey,
   withWriteTransaction,
   writeRecords,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
-import type { Effect } from '@heynixie/policy';
-import { buildActionProposalInput, writeActionProposal } from '@heynixie/policy';
+import { buildActionProposalInput, writeActionProposal } from '@heynixie/policy/action';
+import type { Effect } from '@heynixie/policy/rules';
 import { promptsOverrideProposedCodec } from '@heynixie/prompts';
 import {
   buildProposeDeps,
@@ -29,14 +29,13 @@ import {
   runProposalLapses,
   runProposalReturns,
 } from '@heynixie/proposals';
+import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
   createConversationTask,
-  readInbox,
   triggerTaskInputCodec,
-  writeInboxRecords,
   writeTaskControl,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { buildTaskSeeder, seedDefinitionTask } from '@heynixie/tasks/test-utils';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';

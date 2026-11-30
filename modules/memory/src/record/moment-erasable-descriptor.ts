@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 import type { MemoryErasableRecordKind } from './memory-record-kind';
 
 // The records that hold a moment's own title, note or reflection. The moment's own forget takes

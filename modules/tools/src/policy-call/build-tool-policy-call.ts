@@ -1,5 +1,5 @@
-import type { Definitions, JSONObject } from '@heynixie/log';
-import type { CallDestination, Effect, PolicyCall, RuleSource } from '@heynixie/policy';
+import type { Definitions, JSONObject } from '@heynixie/log/records';
+import type { CallDestination, Effect, PolicyCall, RuleSource } from '@heynixie/policy/rules';
 import type { StepPolicyFrame, ToolRun } from '../types';
 
 const defaultFrame: StepPolicyFrame = {

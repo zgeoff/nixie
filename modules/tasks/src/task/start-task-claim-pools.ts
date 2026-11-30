@@ -1,4 +1,4 @@
-import { subscribeToRecordCommits } from '@heynixie/log';
+import { subscribeToRecordCommits } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { DEFAULT_MAX_STEP_ERRORS } from '../step/default-max-step-errors';
 import type { RunStep, StepErrored, TasksContext } from '../types';

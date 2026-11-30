@@ -5,7 +5,7 @@ import type {
   RecordCodec,
   RecordInput,
   RecordKind,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import type { ToolRunModel } from '@heynixie/tools/definition';
 
 export interface ModelRecordSource {

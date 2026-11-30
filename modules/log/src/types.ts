@@ -1,7 +1,8 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables, MigrationReport } from '@heynixie/db';
+import type { CheckedTables, MigrationReport } from '@heynixie/db/migration';
 import type { TaskState } from '@heynixie/task-control';
 import type { Generated, Kysely, Selectable, Transaction } from 'kysely';
+import type { ErasableRecordKinds, RecordKinds } from './record-kinds';
 import type { PendingRestore } from './restore/pending-restore';
 
 export interface Writer {
@@ -170,32 +171,7 @@ export interface Approval {
   readonly actionHash: string;
 }
 
-export interface RecordKinds {
-  'erasure.finished': true;
-  'erasure.started': true;
-  log_reset: true;
-  'nixie.paused': true;
-  'nixie.resumed': true;
-  'nixie.task_exempted': true;
-  'recovery.started': true;
-  'spend.stop_tripped': true;
-  'spend.stop_cleared': true;
-  'spend.route_stopped': true;
-  'spend.route_restated': true;
-  'spend.route_cleared': true;
-  'spend.route_held': true;
-  'spend.provider_stopped': true;
-  'spend.provider_restated': true;
-  'spend.provider_cleared': true;
-  'spend.provider_held': true;
-  'spend.wait_notice': true;
-}
-
 export type RecordKind = keyof RecordKinds;
-
-// A module adds each kind whose records carry erasable fields. A kind outside it takes none.
-// oxlint-disable-next-line typescript/no-empty-interface -- modules merge their kinds in
-export interface ErasableRecordKinds {}
 
 export type ErasableRecordKind = Extract<RecordKind, keyof ErasableRecordKinds>;
 

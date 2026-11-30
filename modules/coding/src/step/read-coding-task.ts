@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { TaskState, TasksTables } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { TaskState, TasksTables } from '@heynixie/tasks/task';
 import type { CodingOptions } from '../start/coding-options-schema';
 import { codingOptionsSchema } from '../start/coding-options-schema';
 

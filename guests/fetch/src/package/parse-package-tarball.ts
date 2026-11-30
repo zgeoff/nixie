@@ -1,5 +1,5 @@
 import { gunzipSync } from 'node:zlib';
-import { maxPackageFiles } from '@heynixie/wire';
+import { maxPackageFiles } from '@heynixie/wire/fetch';
 
 interface PackageFile {
   readonly path: string;

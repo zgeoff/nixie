@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { JSONObject, JSONValue } from '@heynixie/log';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import { toCanonicalText } from '../utils/to-canonical-text';
 
 // The SHA-256 of the canonical operation: the tool, its input and its resolved destinations.

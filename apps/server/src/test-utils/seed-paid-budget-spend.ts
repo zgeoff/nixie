@@ -1,6 +1,6 @@
 import { buildBuiltInBudgets, chargeBudgetsInTransaction } from '@heynixie/budgets';
 import { systemClock } from '@heynixie/clock';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readDeploymentConfig } from '../deployment/read-deployment-config';
 import { startDataLog } from './start-data-log';

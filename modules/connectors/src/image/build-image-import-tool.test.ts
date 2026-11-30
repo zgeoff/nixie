@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { removeRecordKey } from '@heynixie/log';
+import { removeRecordKey } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildStubImageProvider } from '../test-utils/build-stub-image-provider';
 import { readImageID, readToolResult } from '../test-utils/read-tool-result';

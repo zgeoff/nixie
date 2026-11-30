@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { ActionAttempt } from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { buildActionHash } from '@heynixie/policy';
+import type { ActionAttempt } from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { buildActionHash } from '@heynixie/policy/action';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';

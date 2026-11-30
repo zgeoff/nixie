@@ -1,6 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolOutcome } from '@heynixie/tools/definition';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import type { EntryPage } from '../index-block/types';
 import { buildHiddenUUIDs } from '../utils/build-hidden-uuids';
 

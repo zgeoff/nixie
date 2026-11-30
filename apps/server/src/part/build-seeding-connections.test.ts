@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Connections, FinishConsentResult } from '@heynixie/connections';
+import type { Connections, FinishConsentResult } from '@heynixie/connections/runtime';
 import { buildSeedingConnections } from './build-seeding-connections';
 
 function setupTest() {

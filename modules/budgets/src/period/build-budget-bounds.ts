@@ -1,6 +1,6 @@
 import type { Period } from '@heynixie/periods';
 import { periodOf } from '@heynixie/periods';
-import type { BudgetPeriod } from '@heynixie/policy';
+import type { BudgetPeriod } from '@heynixie/policy/budget';
 import invariant from 'tiny-invariant';
 
 export interface BudgetBounds {

@@ -7,7 +7,7 @@ import { buildStubDefinitionsRepo, buildTestTaskSeed } from '@heynixie/definitio
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildMockCheckerAnswer } from '@heynixie/memory/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { PageReply } from '@heynixie/wire';
+import type { PageReply } from '@heynixie/wire/fetch';
 import { $ } from 'bun';
 import invariant from 'tiny-invariant';
 import { createStubGitHubRepo } from '../test-utils/create-stub-github-repo';

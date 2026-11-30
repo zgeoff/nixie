@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { TasksContext, TasksTables } from '../types';
 import type { CallTaskOptions } from './call-task-options';
 import { callRunnerKey, callTaskOptionsSchema } from './call-task-options';

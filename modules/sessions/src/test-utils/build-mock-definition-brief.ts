@@ -1,4 +1,4 @@
-import type { TaskBrief } from '@heynixie/tasks';
+import type { TaskBrief } from '@heynixie/tasks/task';
 
 export function buildMockDefinitionBrief(): TaskBrief {
   return {

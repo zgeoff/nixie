@@ -1,6 +1,6 @@
 import { mock, onTestFinished } from 'bun:test';
-import type { ErasureRegistry } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { defaultGateLimits } from '../gate/default-gate-limits';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 import { startMemoryStore } from '../memory/start-memory-store';

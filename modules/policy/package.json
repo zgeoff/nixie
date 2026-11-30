@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./action": "./src/entries/action/index.ts",
+    "./budget": "./src/entries/budget/index.ts",
+    "./mcp": "./src/entries/mcp/index.ts",
+    "./place": "./src/entries/place/index.ts",
+    "./rules": "./src/entries/rules/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {

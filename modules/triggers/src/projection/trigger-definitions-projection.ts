@@ -1,5 +1,5 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
-import { triggerFiredCodec, triggerSkippedCodec } from '@heynixie/tasks';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
+import { triggerFiredCodec, triggerSkippedCodec } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import { triggerArmedCodec } from '../record/trigger-armed-codec';
 import { triggerDeferredCodec } from '../record/trigger-deferred-codec';

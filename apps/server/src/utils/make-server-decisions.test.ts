@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readLiveAddressRefs, readOwnerAddress } from '@heynixie/connections';
+import { readLiveAddressRefs, readOwnerAddress } from '@heynixie/connections/runtime';
 import { googleScopes, startGoogleConnections } from '@heynixie/connections/test-utils';
 import type { SelfPlacesReader } from '@heynixie/definitions';
 import { createPathSource, runSeed } from '@heynixie/definitions';

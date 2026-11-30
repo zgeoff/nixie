@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition, ToolOutcome, ToolResolveContext } from '@heynixie/tools/definition';
 import { addRelatedMemory, relatedMemoryOutput } from '@heynixie/tools/related';
 import invariant from 'tiny-invariant';

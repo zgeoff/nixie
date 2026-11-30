@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
-import { readRecords, subscribeToChanged } from '@heynixie/log';
+import { readRecords, subscribeToChanged } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { sendTurnAnswer } from '../hand-off/send-turn-answer';

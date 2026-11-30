@@ -1,4 +1,4 @@
-import { taskReportToolName } from '@heynixie/tasks';
+import { taskReportToolName } from '@heynixie/tasks/runs';
 import { silentEndToolName } from '../turn/build-silent-end-tool';
 import type { StartedRun } from './read-started-run';
 

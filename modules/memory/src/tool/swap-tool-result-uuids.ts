@@ -1,4 +1,4 @@
-import { buildShortIDFromUUID } from '@heynixie/db';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
 import { isRecordObject } from '../record/is-record-object';
 import type { ShortIDKind, ShortIDLookup } from '../utils/key/swapped-keys';
 import { swappedKeys } from '../utils/key/swapped-keys';

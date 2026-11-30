@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';

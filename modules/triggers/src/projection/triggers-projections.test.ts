@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { triggerSchema } from '@heynixie/contract';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { seedDefinitionTask, writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import { writeTriggerDeferral } from '../arm/write-trigger-deferral';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';

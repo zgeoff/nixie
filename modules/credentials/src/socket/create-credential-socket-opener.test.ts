@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createServer } from 'node:net';
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { startTestSite } from '@heynixie/egress/test-utils';
 import invariant from 'tiny-invariant';
 import type { CredentialSpec } from '../types';

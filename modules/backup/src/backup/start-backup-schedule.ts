@@ -1,4 +1,4 @@
-import { subscribeToRecordCommits } from '@heynixie/log';
+import { subscribeToRecordCommits } from '@heynixie/log/records';
 import { createActor, toPromise } from 'xstate';
 import type { BackupContext } from '../types';
 import { BackupPassError } from './backup-pass-error';

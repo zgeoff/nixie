@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeTaskLimitHoldInTransaction } from '../task/limit/write-task-limit-hold-in-transaction';
 import type { TasksContext } from '../types';
 

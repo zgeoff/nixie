@@ -6,17 +6,17 @@ import type {
   FetchSandbox,
   IsOwnerTyped,
   WebFetchConfig,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/web';
 import {
   buildWebFetchTool,
   makeFetchBackoff,
   startFetchSandbox,
   webFetchDefaults,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/web';
 import { defaultSizeLimits } from '@heynixie/definitions';
-import type { AddressCheck } from '@heynixie/egress';
-import { makeAddressCheck } from '@heynixie/egress';
-import type { Log } from '@heynixie/log';
+import type { AddressCheck } from '@heynixie/egress/address';
+import { makeAddressCheck } from '@heynixie/egress/address';
+import type { Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox } from '@heynixie/sandbox';

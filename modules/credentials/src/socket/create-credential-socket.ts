@@ -1,5 +1,5 @@
-import type { ValueForm } from '@heynixie/egress';
-import { scrubText } from '@heynixie/egress';
+import type { ValueForm } from '@heynixie/egress/credential';
+import { scrubText } from '@heynixie/egress/credential';
 import type { CredentialSocket } from '../types';
 import type { FrameOpcode } from './encode-client-frame';
 import { encodeClientFrame } from './encode-client-frame';

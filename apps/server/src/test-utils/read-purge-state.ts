@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import type { KeyStoreTables } from '@heynixie/log';
+import type { KeyStoreTables } from '@heynixie/log/records';
 import type { PurgeRow } from '@heynixie/memory/test-utils';
 import { readPurgeRows } from '@heynixie/memory/test-utils';
 import { startDataLog } from './start-data-log';

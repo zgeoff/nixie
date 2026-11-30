@@ -1,5 +1,5 @@
-import type { ErasureHandle } from '@heynixie/log';
-import { readRunningStep } from '@heynixie/tasks';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import { readRunningStep } from '@heynixie/tasks/task';
 import type { PhoneContext, TextForgetter } from '../types';
 import type { TextErasureRequest } from './start-text-erasure';
 

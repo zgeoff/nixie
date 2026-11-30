@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 
 // One file a code run wrote, kept beside the result record that holds its bytes as an attachment.
 interface CodeFileRow {

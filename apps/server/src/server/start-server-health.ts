@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
 import { checkDatabase, createHealthApp } from '@heynixie/ops';
 import type { SandboxAdapter } from '@heynixie/sandbox';

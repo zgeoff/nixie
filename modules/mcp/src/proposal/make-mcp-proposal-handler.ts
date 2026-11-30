@@ -1,4 +1,4 @@
-import { findMcpToolOverride } from '@heynixie/policy';
+import { findMcpToolOverride } from '@heynixie/policy/mcp';
 import type { ProposalBody, ProposalKindHandler } from '@heynixie/proposals';
 import { buildDiscardedOutcome } from '@heynixie/proposals';
 import invariant from 'tiny-invariant';

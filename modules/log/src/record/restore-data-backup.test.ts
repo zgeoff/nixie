@@ -3,8 +3,8 @@ import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimFileLock } from '@heynixie/async';
-import { startDatabase } from '@heynixie/db';
-import { formatBackupFile, getBackupSetDir, restoreNoteSchema } from '@heynixie/wire';
+import { startDatabase } from '@heynixie/db/database';
+import { formatBackupFile, getBackupSetDir, restoreNoteSchema } from '@heynixie/wire/backup';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

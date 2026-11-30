@@ -1,4 +1,4 @@
-import { mintBlockID } from '@heynixie/wire';
+import { mintBlockID } from '@heynixie/wire/text';
 import { renderMemoryItem } from '../memory/render-memory-item';
 import type { MemoryItem, MemoryLineOptions, MemoryRef, PinnedCoreUse } from '../types';
 

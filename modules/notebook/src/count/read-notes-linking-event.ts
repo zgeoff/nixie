@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readNoteText } from '../note/read-note-text';
 import type { NotebookTables } from '../types';
 

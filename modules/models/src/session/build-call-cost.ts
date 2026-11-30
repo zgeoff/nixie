@@ -1,4 +1,4 @@
-import type { ModelCallUsage } from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { ModelPrices, PriceRates } from '../types';
 
 export function buildCallCost(usage: ModelCallUsage, prices: ModelPrices): number {

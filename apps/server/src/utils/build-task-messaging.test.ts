@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { buildTaskMessaging } from './build-task-messaging';
 
 test('it lists the conversation with the owner and agent names', () => {

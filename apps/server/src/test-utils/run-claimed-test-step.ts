@@ -1,5 +1,5 @@
-import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks';
-import { claimTask, runTaskStep } from '@heynixie/tasks';
+import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks/task';
+import { claimTask, runTaskStep } from '@heynixie/tasks/task';
 
 export async function runClaimedTestStep(
   context: TasksContext,

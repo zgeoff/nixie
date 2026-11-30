@@ -1,4 +1,4 @@
-import type { Definitions, Log, WriteTransaction } from '@heynixie/log';
+import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 
 export interface PlaceContext {
   readonly log: Log;

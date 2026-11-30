@@ -1,6 +1,11 @@
 import { join } from 'node:path';
-import type { BackupReceipt, RestoreCheckOutcome } from '@heynixie/wire';
-import { backupSetFiles, backupSetLayout, formatBackupFile, readBackupSets } from '@heynixie/wire';
+import type { BackupReceipt, RestoreCheckOutcome } from '@heynixie/wire/backup';
+import {
+  backupSetFiles,
+  backupSetLayout,
+  formatBackupFile,
+  readBackupSets,
+} from '@heynixie/wire/backup';
 import type { FetchFiles } from './fetch/run-backup-fetch';
 import type { JobFiles } from './local-job-files';
 import type { JobConfig } from './parse-job-config';

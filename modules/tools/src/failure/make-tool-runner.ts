@@ -1,4 +1,4 @@
-import type { NamingRule } from '@heynixie/policy';
+import type { NamingRule } from '@heynixie/policy/rules';
 import type { ToolCallOptions } from '../call-record/tool-call-options';
 import type { MemoryWriteVerdict, RegisteredTool, ToolCall, ToolOutcome, ToolRun } from '../types';
 import { buildRetryDependencies } from './build-retry-dependencies';

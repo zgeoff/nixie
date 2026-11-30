@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { withdrawDefinitionTaskInTransaction } from '../definition/withdraw-definition-task-in-transaction';
 import { writeDefinitionTasksInTransaction } from '../definition/write-definition-tasks-in-transaction';
 import type { DefinitionRunPolicy, DefinitionVersion, TasksTables } from '../types';

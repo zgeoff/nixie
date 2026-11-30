@@ -1,5 +1,5 @@
 import type { DefinitionsExportSweep } from '@heynixie/definitions';
-import type { PlaceContext } from '@heynixie/policy';
+import type { PlaceContext } from '@heynixie/policy/place';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { makePlaceSeed } from './make-place-seed';
 

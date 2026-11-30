@@ -1,5 +1,5 @@
 import type { CredentialFetch } from '@heynixie/credentials';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { buildClient } from '../listing/build-client';
 

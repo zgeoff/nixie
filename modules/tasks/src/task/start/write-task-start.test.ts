@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecordsInTransaction } from '@heynixie/log';
+import { readRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readInbox } from '../../inbox/read-inbox';
 import { taskRunOptionsSchema } from '../../limit/task-run-options-schema';

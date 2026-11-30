@@ -1,5 +1,5 @@
-import { buildShortIDFromUUID } from '@heynixie/db';
-import type { EnvelopeRecord } from '@heynixie/log';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ProposalChange } from '@heynixie/proposals';
 import { parseProposalRecord } from '../utils/record/parse-proposal-record';
 

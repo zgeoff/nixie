@@ -1,5 +1,7 @@
-import type { ModelAPI, ModelCallUsage, ReportedUsage } from '@heynixie/wire';
-import { foldAnthropicUsageEvent, parseAnthropicCallUsage } from '@heynixie/wire';
+import type { ModelAPI, ModelCallUsage } from '@heynixie/wire/gateway';
+import { parseAnthropicCallUsage } from '@heynixie/wire/gateway';
+import type { ReportedUsage } from '@heynixie/wire/text';
+import { foldAnthropicUsageEvent } from '@heynixie/wire/text';
 import { foldOpenAIResponseEvent } from './fold-openai-response-event';
 import { parseOpenAICallUsage } from './parse-openai-call-usage';
 

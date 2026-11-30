@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { SpendContext } from '../types';
 import type { ClearReason } from './pick-spend-move';
 import { writeSpendClearInTransaction } from './write-spend-clear-in-transaction';

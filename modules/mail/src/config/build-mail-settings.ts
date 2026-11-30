@@ -1,4 +1,4 @@
-import type { WakeRulesConfig } from '@heynixie/triggers';
+import type { WakeRulesConfig } from '@heynixie/triggers/wake';
 import type { MailSettings } from '../types';
 import type { MailConfig } from './mail-config-schema';
 

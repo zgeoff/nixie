@@ -1,5 +1,5 @@
 import type { ErasureStuckPort, StuckForget } from '@heynixie/api';
-import type { ErasureRunnerControl, StuckErasure } from '@heynixie/log';
+import type { ErasureRunnerControl, StuckErasure } from '@heynixie/log/erasure';
 
 export interface ErasureStuckPortOptions {
   readonly nowMs: () => number;

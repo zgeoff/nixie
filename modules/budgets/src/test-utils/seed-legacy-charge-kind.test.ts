@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readChargeLedgerKey } from '../ledger/read-charge-ledger-key';
 import { startTestBudgets } from './start-test-budgets';
 

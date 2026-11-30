@@ -1,4 +1,4 @@
-import type { FetchLimits, FetchReply } from '@heynixie/wire';
+import type { FetchLimits, FetchReply } from '@heynixie/wire/fetch';
 import { buildReadableText } from '../utils/build-readable-text';
 import { buildTextWithinLimit } from './build-text-within-limit';
 

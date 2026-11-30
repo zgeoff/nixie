@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./connector": "./src/entries/connector/index.ts",
+    "./runtime": "./src/entries/runtime/index.ts",
     "./test-build": "./src/test-build/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },

@@ -1,5 +1,5 @@
-import { readImageEntry } from '@heynixie/connectors';
-import type { Log } from '@heynixie/log';
+import { readImageEntry } from '@heynixie/connectors/image';
+import type { Log } from '@heynixie/log/records';
 import { collectLayoutImages } from '../layout/collect-layout-images';
 import { readLayout } from '../layout/read-layout';
 import type { Device } from '../types';

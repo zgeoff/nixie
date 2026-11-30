@@ -7,7 +7,7 @@ import {
   readRulesInForce,
   writeRuleResolution,
 } from '@heynixie/definitions';
-import { describeCondition, renderRule } from '@heynixie/policy';
+import { describeCondition, renderRule } from '@heynixie/policy/rules';
 import { runRuleProposalAnswer } from '../proposal/run-rule-proposal-answer';
 import { buildRuleProposalEntry } from '../utils/build-rule-proposal-entry';
 import { readRuleConflictEntries } from '../utils/read-rule-conflict-entries';

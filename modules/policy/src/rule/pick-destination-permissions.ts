@@ -1,4 +1,4 @@
-import type { DestinationPermission } from '@heynixie/log';
+import type { DestinationPermission } from '@heynixie/log/records';
 import type { PlaceEntry } from '../place/types';
 import type { CallDestination, RuleEntry } from '../types';
 import { isDestinationPatternMatch } from './is-destination-pattern-match';

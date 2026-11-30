@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
-import { parsePlacePattern, writePlaceAddedInTransaction } from '@heynixie/policy';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { parsePlacePattern, writePlaceAddedInTransaction } from '@heynixie/policy/place';
 import { createRouterClient } from '@orpc/server';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';

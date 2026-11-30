@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { KeyStoreTables } from '../types';

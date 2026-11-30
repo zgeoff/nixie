@@ -1,4 +1,5 @@
-import { CredentialRefusalError, isLoopbackHost, toBareHost } from '@heynixie/egress';
+import { isLoopbackHost, toBareHost } from '@heynixie/egress/address';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { FetcherTarget } from './create-credential-fetcher';
 import { isRefusedOAuthURL } from './is-refused-oauth-url';
 

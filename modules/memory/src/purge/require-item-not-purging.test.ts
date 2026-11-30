@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { makeGatedCall } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';

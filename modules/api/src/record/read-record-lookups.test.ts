@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
-import { writePlaceActed, writePlaceAdded } from '@heynixie/policy';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { writePlaceActed, writePlaceAdded } from '@heynixie/policy/place';
 import { writeReminderVersion } from '@heynixie/reminders';
-import { createConversationTask, writeTaskControl } from '@heynixie/tasks';
+import { createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask, seedEndedDefinitionRun } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';

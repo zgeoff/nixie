@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { callFailedCodec } from '../record/call-failed-codec';
 import type { ServiceContext } from '../service-context';
 

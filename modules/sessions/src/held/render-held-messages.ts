@@ -1,6 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import { renderLimitedSummary, taskMessageCodec } from '@heynixie/tasks';
-import { renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { taskMessageCodec } from '@heynixie/tasks/inbox';
+import { renderLimitedSummary } from '@heynixie/tasks/task';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { MessageTimeOptions } from '../types';

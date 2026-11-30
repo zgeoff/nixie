@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readPause, withWriteTransaction } from '@heynixie/log';
+import { readPause } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { readSpendFacts } from '../stop/read-spend-facts';

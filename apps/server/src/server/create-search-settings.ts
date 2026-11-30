@@ -1,4 +1,5 @@
-import type { ProviderFetch, SearchConfig } from '@heynixie/connectors';
+import type { ProviderFetch } from '@heynixie/connectors/connector';
+import type { SearchConfig } from '@heynixie/connectors/search';
 import type { CredentialAccess } from '@heynixie/credentials';
 import { kagiSearchAPI } from '@heynixie/search-kagi';
 import invariant from 'tiny-invariant';

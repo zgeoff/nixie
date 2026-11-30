@@ -1,5 +1,5 @@
-import type { StartedClaim } from '@heynixie/tasks';
-import { claimTask } from '@heynixie/tasks';
+import type { StartedClaim } from '@heynixie/tasks/task';
+import { claimTask } from '@heynixie/tasks/task';
 import type { TestTasks } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 

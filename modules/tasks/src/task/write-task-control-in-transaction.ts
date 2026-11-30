@@ -1,6 +1,6 @@
 import { creditCancelledActionChargesInTransaction } from '@heynixie/budgets';
-import type { JSONObject } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { TaskControlPlan } from '@heynixie/task-control';
 import { planTaskControl } from '@heynixie/task-control';
 import type { Transaction } from 'kysely';

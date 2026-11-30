@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { exists } from 'node:fs/promises';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { sandboxesProjection } from '../sandbox/sandboxes-projection';
 import { setupTestRecorder } from './setup-test-recorder';
 

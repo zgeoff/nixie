@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildLinkTarget } from '../link/build-link-target';
 import { isPartOfCycle } from '../link/is-part-of-cycle';
 import type { ParsedTarget } from '../link/parse-link-target';

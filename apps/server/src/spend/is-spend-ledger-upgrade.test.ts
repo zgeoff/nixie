@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { spendLedgerMigrationVersion } from '@heynixie/db';
+import { spendLedgerMigrationVersion } from '@heynixie/db/migration';
 import { isSpendLedgerUpgrade } from './is-spend-ledger-upgrade';
 
 test.each([

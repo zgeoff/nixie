@@ -8,7 +8,7 @@ import type {
   ProposalRefusal,
 } from '@heynixie/proposals';
 import { answerProposal } from '@heynixie/proposals';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { APIContext, Identity } from '../types';

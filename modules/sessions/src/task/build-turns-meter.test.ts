@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
-import { claimTask, readOpenRun } from '@heynixie/tasks';
+import { writeRecords } from '@heynixie/log/records';
+import { readOpenRun } from '@heynixie/tasks/runs';
+import { claimTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';

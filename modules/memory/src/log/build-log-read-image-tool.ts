@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readOwnerImage } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { readOwnerImage } from '@heynixie/tasks/inbox';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 

@@ -1,9 +1,9 @@
 import { countTextTokens } from '@heynixie/compaction';
-import type { LogRecord } from '@heynixie/log';
-import { readThreadNewestFirst } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readThreadNewestFirst } from '@heynixie/log/records';
 import { readVoidedReplies } from '@heynixie/models';
-import type { TaskMessaging, TasksContext } from '@heynixie/tasks';
-import { readSentTaskMessages } from '@heynixie/tasks';
+import type { TaskMessaging, TasksContext } from '@heynixie/tasks/task';
+import { readSentTaskMessages } from '@heynixie/tasks/task';
 import type { MessageTimeOptions } from '../types';
 import { heardCutFieldsSchema } from './heard-cut-fields-schema';
 import { renderHistoryLine } from './render-history-line';

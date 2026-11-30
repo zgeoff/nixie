@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey, startTestLog } from '@heynixie/log/test-utils';
 import { modelReplyCodec } from '../session/model-reply-codec';
 import { buildModelRecord } from './build-model-record';

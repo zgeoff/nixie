@@ -1,9 +1,10 @@
 import { expect, mock, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { modelTurnEndedCodec } from '@heynixie/models';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
-import { claimTask, readMeterReads, readOpenRun } from '@heynixie/tasks';
+import { readMeterReads, readOpenRun } from '@heynixie/tasks/runs';
+import { claimTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildCountAnswer } from '../../test-utils/build-count-answer';
 import { buildSeeder } from '../../test-utils/build-seeder';

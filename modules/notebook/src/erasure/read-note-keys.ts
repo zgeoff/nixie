@@ -1,4 +1,4 @@
-import type { LogTables, WriteTransaction } from '@heynixie/log';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import type { NotebookTables } from '../types';
 

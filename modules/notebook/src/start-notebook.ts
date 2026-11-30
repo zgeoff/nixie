@@ -1,5 +1,6 @@
-import type { ErasureRegistry, WriteTransaction } from '@heynixie/log';
-import { readErasureFinishedSequence } from '@heynixie/log';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
+import { readErasureFinishedSequence } from '@heynixie/log/erasure';
+import type { WriteTransaction } from '@heynixie/log/records';
 import type { SemanticSearch } from '@heynixie/memory';
 import type { NotebookCheck } from './check/build-check';
 import { readCheck } from './check/read-check';

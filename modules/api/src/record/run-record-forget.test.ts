@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import { erasureStartedCodec, readRecords, removeRecordKey, writeRecords } from '@heynixie/log';
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import { readRecords, removeRecordKey, writeRecords } from '@heynixie/log/records';
 import { readRecordForgetPreview } from '@heynixie/memory';
 import { buildMockWriteCaller, readPurgeRows } from '@heynixie/memory/test-utils';
 import {
@@ -9,14 +10,14 @@ import {
   writePlaceAdded,
   writePlaceChanged,
   writePlaceRemoved,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import { seedContactMarked } from '@heynixie/policy/test-utils';
 import {
   reminderCancelledCodec,
   reminderSetCodec,
   reminderUpdatedCodec,
 } from '@heynixie/reminders';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { seedQuotedMemoryItems } from '../test-utils/seed-quoted-memory-items';

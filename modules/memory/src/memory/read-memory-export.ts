@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { isBridgeLabels, isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
 import type { BridgeMarks } from '../item-key/read-bridge-marks';
 import { readItemKeys } from '../item-key/read-item-keys';

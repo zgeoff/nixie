@@ -1,5 +1,5 @@
-import { readRecords } from '@heynixie/log';
-import type { Log, StoredDestinationPermission } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import type { Log, StoredDestinationPermission } from '@heynixie/log/records';
 import { z } from 'zod';
 
 const erasableSchema = z.object({

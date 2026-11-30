@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildMemoryTools } from '@heynixie/memory';
 import type { TestMemoryOptions } from '@heynixie/memory/test-utils';
 import {
@@ -10,7 +10,7 @@ import {
   startTestMemory,
   writeOwnerMessageRecord,
 } from '@heynixie/memory/test-utils';
-import type { EffectDeclaration, Rule } from '@heynixie/policy';
+import type { EffectDeclaration, Rule } from '@heynixie/policy/rules';
 import { readStarterDecisionPoint, readStarterRules } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';

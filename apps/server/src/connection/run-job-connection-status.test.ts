@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { AttentionConnection } from '@heynixie/connections';
+import type { AttentionConnection } from '@heynixie/connections/runtime';
 import { runJobConnectionStatus } from './run-job-connection-status';
 
 function setupTest() {

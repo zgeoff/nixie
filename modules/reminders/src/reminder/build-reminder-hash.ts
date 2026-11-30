@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Trigger } from '@heynixie/contract';
-import { toCanonicalJSON } from '@heynixie/triggers';
+import { toCanonicalJSON } from '@heynixie/triggers/schedule';
 
 export interface ReminderVersion {
   readonly name: string;

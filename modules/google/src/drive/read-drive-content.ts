@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import type { ConnectorFailure } from '@heynixie/tools/definition';
 import { buildGoogleFailure } from '../call/build-google-failure';
 import { callGoogle } from '../call/call-google';

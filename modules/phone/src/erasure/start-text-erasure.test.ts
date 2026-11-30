@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { makeErasureRunner, readRecords, withWriteTransaction } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { deliverTriggerBatch } from '@heynixie/triggers';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';

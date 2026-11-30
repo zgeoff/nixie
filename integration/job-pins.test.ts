@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { buildTaskDefineTool, readDefinitionVersion } from '@heynixie/definitions';
 import { buildTestDefineInput, startTestDefinitions } from '@heynixie/definitions/test-utils';
 import { startGmailTools } from '@heynixie/google/test-utils';
-import { parseJSONObject, readRecords } from '@heynixie/log';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { createConversationTask, planSandboxStart } from '@heynixie/tasks';
+import { planSandboxStart } from '@heynixie/tasks/runner';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { buildMockTaskStartBounds } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolDefinition } from '@heynixie/tools/definition';
@@ -18,7 +19,8 @@ import {
   buildMockToolDefinition,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
-import { buildScheduleSource, deliverTriggerBatch } from '@heynixie/triggers';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 

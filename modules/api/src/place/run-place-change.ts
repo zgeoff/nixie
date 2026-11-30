@@ -1,12 +1,12 @@
-import { withWriteTransaction } from '@heynixie/log';
-import type { Log } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Log } from '@heynixie/log/records';
 import type {
   PlaceContext,
   PlaceKey,
   PlaceKeyFault,
   PlaceWrite,
   StoredPlace,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import {
   parsePlacePattern,
   pickPlaceGate,
@@ -14,7 +14,7 @@ import {
   writePlaceAddedInTransaction,
   writePlaceChangedInTransaction,
   writePlaceRemovedInTransaction,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import type { PasskeyFailure } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { Assertion, ChallengeFor } from '../passkey/challenge-for';

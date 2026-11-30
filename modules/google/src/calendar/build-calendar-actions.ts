@@ -1,4 +1,4 @@
-import type { ConnectorAction, Reconcile } from '@heynixie/connections';
+import type { ConnectorAction, Reconcile } from '@heynixie/connections/connector';
 import type { GoogleDeps } from '../types';
 import { buildCalendarCancelTool } from './build-calendar-cancel-tool';
 import { buildCalendarChangeTool } from './build-calendar-change-tool';

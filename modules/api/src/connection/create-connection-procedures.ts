@@ -4,8 +4,8 @@ import type {
   RemoveClientResult,
   SetPickerResult,
   StartConsentResult,
-} from '@heynixie/connections';
-import type { JSONObject } from '@heynixie/log';
+} from '@heynixie/connections/runtime';
+import type { JSONObject } from '@heynixie/log/records';
 import { ORPCError } from '@orpc/server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';

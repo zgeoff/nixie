@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 
 // One link target a session's fetched pages showed, under the number the session gave it.
 interface WebFetchLinkRow {

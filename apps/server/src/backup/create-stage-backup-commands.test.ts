@@ -6,7 +6,7 @@ import type { HostBackups } from '@heynixie/api';
 import { makeHostResponder } from '@heynixie/api';
 import { seedPublishedBackupSet, startTestAPI } from '@heynixie/api/test-utils';
 import { startBackupSchedule } from '@heynixie/backup';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { runCLI } from '../cli/run-cli';

@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import type { RuleSource } from '@heynixie/policy';
+import type { LogRecord } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
 
 // Where the content of these records came from, sorted and with no repeat.
 export function collectRecordSources(records: readonly LogRecord[]): RuleSource[] {

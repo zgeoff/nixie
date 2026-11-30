@@ -1,4 +1,4 @@
-import type { JSONObject, JSONValue } from '@heynixie/log';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
 
 // The input schema without one top-level argument: the property and the entry in `required`, at the
 // root and in each member of its anyOf, oneOf and allOf. The model never supplies that argument, so

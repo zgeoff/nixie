@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { StepInput, StepResult } from '@heynixie/tasks';
+import type { StepInput, StepResult } from '@heynixie/tasks/task';
 
 // How long a step that the gateway did not answer waits before its task is claimed again.
 const gatewayRetryMs = 5000;

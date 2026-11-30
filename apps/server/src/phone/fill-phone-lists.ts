@@ -1,5 +1,5 @@
 import { phoneTextSource } from '@heynixie/phone';
-import { textSources } from '@heynixie/triggers';
+import { textSources } from '@heynixie/triggers/wake';
 
 interface PhoneListsConfig {
   readonly phone?: unknown;

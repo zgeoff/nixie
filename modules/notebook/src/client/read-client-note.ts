@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readMomentLabels } from '@heynixie/memory';
 import type { NoteIndex } from '../index/start-note-index';
 import { readNoteLinks } from '../link/read-note-links';

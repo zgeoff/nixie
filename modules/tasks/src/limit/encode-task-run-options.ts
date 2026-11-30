@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import { JSON_OBJECT_SCHEMA } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { TaskRunOptions } from '../types';
 import { taskRunOptionsSchema } from './task-run-options-schema';

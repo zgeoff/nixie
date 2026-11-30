@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { StatusEvent } from '@heynixie/connections';
+import type { StatusEvent } from '@heynixie/connections/runtime';
 import { renderConnectionEvent } from './render-connection-event';
 
 function setupTest() {

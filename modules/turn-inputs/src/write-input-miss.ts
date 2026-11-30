@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import type { TurnInputsContext } from './types';
 import type { InputMissReason, TurnInputsTables } from './utils/turn-inputs-tables';

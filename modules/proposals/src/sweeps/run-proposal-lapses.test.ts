@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import type { ProposeInput } from '../propose/propose-in-transaction';
 import { proposeInTransaction } from '../propose/propose-in-transaction';
 import { withdrawInTransaction } from '../propose/withdraw-in-transaction';

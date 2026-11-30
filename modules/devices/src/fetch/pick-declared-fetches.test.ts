@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { makeAddressCheck } from '@heynixie/egress';
+import { makeAddressCheck } from '@heynixie/egress/address';
 import { pickDeclaredFetches } from './pick-declared-fetches';
 
 function setupTest() {

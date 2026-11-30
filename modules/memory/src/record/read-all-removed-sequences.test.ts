@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { erasureStartedCodec, writeRecords } from '@heynixie/log';
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import { writeRecords } from '@heynixie/log/records';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import { readAllRemovedSequences } from './read-all-removed-sequences';
 import { recordForgetStartedCodec } from './record-forget-started-codec';

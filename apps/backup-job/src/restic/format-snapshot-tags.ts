@@ -1,4 +1,4 @@
-import type { BackupSetKind } from '@heynixie/wire';
+import type { BackupSetKind } from '@heynixie/wire/backup';
 
 export interface SnapshotTagValues {
   readonly set: number;

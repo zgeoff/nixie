@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { taskRunsProjection } from '../../run/task-runs-projection';
 import { taskMessagesProjection } from '../message/task-messages-projection';
 import { taskWaitsProjection } from '../wait/task-waits-projection';

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readMergedStakes } from '@heynixie/memory';
 import { readProposal, withdrawStakeInTransaction } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools/definition';

@@ -1,4 +1,4 @@
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { ActionRow, ActionsTables } from '../types';
 
 export function readTestAction(writer: Pick<Writer, 'db'>, actionID: string): Promise<ActionRow> {

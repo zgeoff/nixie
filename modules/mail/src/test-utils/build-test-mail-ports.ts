@@ -1,4 +1,4 @@
-import { parseLinkMarks } from '@heynixie/wire';
+import { parseLinkMarks } from '@heynixie/wire/text';
 import type { MailFileEntry, MailFileRead, MailPorts } from '../types';
 
 export interface TestMailFile {

@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 import type { PinState, ServerState } from '../types';
 
 export interface McpServerRow {

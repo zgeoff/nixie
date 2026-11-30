@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec } from '@heynixie/models';
 
 // The dollars of the session summaries that a step's result writes. A compaction prices its own

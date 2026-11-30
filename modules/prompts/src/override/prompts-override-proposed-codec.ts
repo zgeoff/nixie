@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { promptProposalSchema } from '../prompt/prompt-proposal-schema';
 
 export const promptsOverrideProposedCodec = defineRecordCodec(

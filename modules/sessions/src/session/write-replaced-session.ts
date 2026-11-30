@@ -1,8 +1,8 @@
 import type { Logger } from '@heynixie/logger';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
-import type { TasksContext } from '@heynixie/tasks';
-import { conversationTaskID, readSessionBoundary } from '@heynixie/tasks';
-import type { SessionPoint } from '@heynixie/wire';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID, readSessionBoundary } from '@heynixie/tasks/task';
+import type { SessionPoint } from '@heynixie/wire/guest';
 import { parseSessionBoundary } from '../utils/parse-session-boundary';
 import { probeTranscriptHeld, writeKeptSession } from './write-kept-session';
 

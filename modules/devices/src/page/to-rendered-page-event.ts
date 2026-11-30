@@ -1,5 +1,5 @@
 import { pageDataSchema } from '@heynixie/contract';
-import type { ErasableFields, JSONObject } from '@heynixie/log';
+import type { ErasableFields, JSONObject } from '@heynixie/log/records';
 import { devicePageEventCodec } from '../record/device-page-event-codec';
 import type { RenderedPageEvent } from './render-page-event';
 

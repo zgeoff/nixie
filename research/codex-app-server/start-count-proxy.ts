@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 
 // One request the CLI sent to the model API, with the usage that the response's last event held.
 export interface ProxyCall {

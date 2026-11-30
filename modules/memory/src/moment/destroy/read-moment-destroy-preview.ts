@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import type { MomentTables, MomentTarget } from '../../utils/moment-context';
 import type { MomentDetail } from '../read-moment-detail';
 import { readMomentDetail } from '../read-moment-detail';

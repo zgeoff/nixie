@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { proposalsSeenCodec } from '../records/proposals-seen-codec';
 import { readProposal } from '../rows/read-proposal';
 import type { ProposalCoreDeps } from './types';

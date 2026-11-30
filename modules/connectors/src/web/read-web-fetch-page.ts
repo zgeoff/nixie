@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { WebFetchTables } from './web-fetch-tables';
 import type { StoredPage } from './write-web-fetch-page';

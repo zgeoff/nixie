@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { createRecordKey } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { createRecordKey } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';
 import type { MemoryItemRow, StoreParts } from '../types';

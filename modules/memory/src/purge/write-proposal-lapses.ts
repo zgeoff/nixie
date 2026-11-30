@@ -1,10 +1,7 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import { buildProposeDeps, readProposal, writeSettlement } from '@heynixie/proposals';
-import {
-  conversationTaskID,
-  readSettlementTarget,
-  writeThreadRecordInTransaction,
-} from '@heynixie/tasks';
+import { readSettlementTarget, writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import { readMergedStakes } from '../proposal/read-merged-stakes';
 import type { StoreParts } from '../types';

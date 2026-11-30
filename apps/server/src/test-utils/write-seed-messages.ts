@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startDataLog } from './start-data-log';
 import type { SpawnedNixie } from './start-spawned-nixie';

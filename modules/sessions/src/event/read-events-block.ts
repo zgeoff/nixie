@@ -1,4 +1,4 @@
-import type { RuleSource } from '@heynixie/policy';
+import type { RuleSource } from '@heynixie/policy/rules';
 import type { EventRegistry, TurnNoteRange } from '../types';
 import type { EventsBlockSettings } from './render-events-block';
 import { renderEventsBlock } from './render-events-block';

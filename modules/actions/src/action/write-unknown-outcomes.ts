@@ -1,7 +1,7 @@
-import type { ConnectorLookup } from '@heynixie/connectors';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import type { ConnectorLookup } from '@heynixie/connectors/connector';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionsTables } from '../types';
 import { buildUnknownRecords } from './build-unknown-records';
 

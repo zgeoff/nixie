@@ -1,5 +1,5 @@
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 
 export interface StubLiveTurn {
   readonly script: StubGuestScript;

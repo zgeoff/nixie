@@ -1,5 +1,5 @@
-import type { Log, LogRecord } from '@heynixie/log';
-import { readRecordAttachments } from '@heynixie/log';
+import type { Log, LogRecord } from '@heynixie/log/records';
+import { readRecordAttachments } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import { isJSONObject } from './is-json-object';

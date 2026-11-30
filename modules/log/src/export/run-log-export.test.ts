@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
+import { startDatabase } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { erasureStartedCodec } from '../erasure/erasure-started-codec';

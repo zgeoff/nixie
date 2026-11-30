@@ -4,8 +4,8 @@ import type {
   CheckResponse,
   ProviderResponse,
   Reconcile,
-} from '@heynixie/connectors';
-import { JSON_OBJECT_SCHEMA } from '@heynixie/log';
+} from '@heynixie/connectors/connector';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { TestSendKind } from '../utils/build-test-send-tool';
 

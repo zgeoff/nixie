@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { DeviceFetching } from '../tool/device-tool-options';
 import { downloadPackage } from './download-package';
 import { getPackageDir } from './get-package-dir';

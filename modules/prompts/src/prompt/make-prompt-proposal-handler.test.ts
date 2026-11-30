@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import type { ProposalAnswerInput } from '@heynixie/proposals';
 import { answerProposal, proposeInTransaction, readProposal } from '@heynixie/proposals';
 import { startTestProposals } from '@heynixie/proposals/test-utils';

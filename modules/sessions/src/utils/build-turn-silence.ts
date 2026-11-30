@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { SilentEnd } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 

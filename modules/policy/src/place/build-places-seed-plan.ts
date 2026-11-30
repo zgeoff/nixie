@@ -1,4 +1,4 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import { formatPlaceKey } from './format-place-key';
 import type { PlaceFileEntry } from './parse-place-file';
 import type { PlaceKey, PlacesSeedAdd, PlacesSeedPlan, SeedPlaceRow } from './types';

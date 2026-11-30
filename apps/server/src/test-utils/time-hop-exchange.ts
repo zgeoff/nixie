@@ -1,5 +1,5 @@
 import type { ExecStream, Sandbox, SandboxAdapter } from '@heynixie/sandbox';
-import { decodeFetchGuestFrame, encodeFetchMessage } from '@heynixie/wire';
+import { decodeFetchGuestFrame, encodeFetchMessage } from '@heynixie/wire/fetch';
 
 const hopPassMessage = encodeFetchMessage({ kind: 'hop-pass' });
 

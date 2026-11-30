@@ -1,13 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
-import {
-  readExpiredSequences,
-  readOpenErasures,
-  readRecords,
-  runLogExport,
-  runProjectionRebuild,
-} from '@heynixie/log';
+import { startDatabase } from '@heynixie/db/database';
+import { readExpiredSequences, readOpenErasures } from '@heynixie/log/erasure';
+import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
+import { runLogExport } from '@heynixie/log/storage';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { writeWorkerTurnEnded } from '@heynixie/sessions/worker';
 import { buildToolRegistry } from '@heynixie/tools/registry';

@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
-import type { SpoolFileName } from '@heynixie/wire';
-import { parseSpoolFileName } from '@heynixie/wire';
+import type { SpoolFileName } from '@heynixie/wire/gateway';
+import { parseSpoolFileName } from '@heynixie/wire/gateway';
 
 export interface SpoolEntry {
   readonly name: string;

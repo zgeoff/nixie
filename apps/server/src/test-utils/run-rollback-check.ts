@@ -1,4 +1,4 @@
-import { nixieSchema } from '@heynixie/db';
+import { nixieSchema } from '@heynixie/db/migration';
 import type { RollbackCheckResult } from './pick-rollback-result';
 import { isDatabaseReady, pickRollbackResult } from './pick-rollback-result';
 import { readReleaseStartOutcome } from './read-release-start-outcome';

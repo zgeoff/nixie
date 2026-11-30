@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { RenderRequest } from '@heynixie/wire';
-import { decodeRenderReply, encodeFrame, encodeRenderMessage } from '@heynixie/wire';
+import { encodeFrame } from '@heynixie/wire/guest';
+import type { RenderRequest } from '@heynixie/wire/render';
+import { decodeRenderReply, encodeRenderMessage } from '@heynixie/wire/render';
 import { buildMockRenderRequest } from '@heynixie/wire/test-utils';
 import { makeStubRenderer } from './make-stub-renderer';
 

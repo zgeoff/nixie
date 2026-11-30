@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createConversationTask, writeInboxRecords } from '@heynixie/tasks';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { runClaimedTestStep } from './run-claimed-test-step';
 import { startTestServer } from './start-test-server';
 

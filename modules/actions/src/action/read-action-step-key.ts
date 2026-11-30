@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionsTables } from '../types';
 
 // The key of the step that queued the action, or null when no action has that ID.

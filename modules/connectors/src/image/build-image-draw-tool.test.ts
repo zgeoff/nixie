@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { runToolCall } from '@heynixie/tools/run';

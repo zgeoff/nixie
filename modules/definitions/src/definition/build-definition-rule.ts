@@ -1,4 +1,4 @@
-import type { RuleFileEntry } from '@heynixie/policy';
+import type { RuleFileEntry } from '@heynixie/policy/rules';
 import type { DefinitionRule } from '../types';
 import { buildRuleHash } from '../utils/build-rule-hash';
 

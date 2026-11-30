@@ -1,4 +1,4 @@
-import type { ComputerHandler } from '@heynixie/wire';
+import type { ComputerHandler } from '@heynixie/wire/computer';
 import { match } from 'ts-pattern';
 
 export interface ComputerHandlers {

@@ -1,5 +1,5 @@
 import { buildCallStepHooks } from '@heynixie/calls';
-import type { Connections } from '@heynixie/connections';
+import type { Connections } from '@heynixie/connections/runtime';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';

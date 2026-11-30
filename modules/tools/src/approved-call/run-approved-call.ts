@@ -1,6 +1,6 @@
-import type { JSONObject, Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { buildActionHash } from '@heynixie/policy';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { buildActionHash } from '@heynixie/policy/action';
 import { z } from 'zod';
 import { isDefinitionMoved } from '../call-record/is-definition-moved';
 import { makeCallRecorder } from '../call-record/make-call-recorder';

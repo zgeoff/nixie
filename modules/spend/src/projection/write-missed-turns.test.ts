@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
-import { logProjections, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { TriggersRecordKind } from '@heynixie/triggers';
+import {
+  logProjections,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
+import type { TriggersRecordKind } from '@heynixie/triggers/source';
 import { sql } from 'kysely';
 import { startTestSpend } from '../test-utils';
 import { writeMissedTurns } from './write-missed-turns';

@@ -1,6 +1,6 @@
-import type { AddressCheck, CheckingProxy } from '@heynixie/egress';
-import { makeAddressCheck, startCheckingProxy } from '@heynixie/egress';
-import type { ComputerHandler, ComputerReply } from '@heynixie/wire';
+import type { AddressCheck, CheckingProxy } from '@heynixie/egress/address';
+import { makeAddressCheck, startCheckingProxy } from '@heynixie/egress/address';
+import type { ComputerHandler, ComputerReply } from '@heynixie/wire/computer';
 import { match } from 'ts-pattern';
 import { evaluateIsolated } from '../screen/evaluate-isolated';
 import { handleScreenRequest, readScreenFocus } from '../screen/handle-screen-request';

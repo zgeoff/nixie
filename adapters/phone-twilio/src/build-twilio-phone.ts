@@ -1,5 +1,5 @@
 import type { PhoneProvider, ProviderText } from '@heynixie/phone';
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import type { TwilioMessage } from './twilio-message-list-schema';
 import {
   twilioCreatedSchema,

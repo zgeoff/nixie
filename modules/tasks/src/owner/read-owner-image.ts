@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecordAttachments, readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { ownerMessageCodec } from './owner-message-codec';
 
 export interface OwnerImageQuery {

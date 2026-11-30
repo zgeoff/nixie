@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { ErasableRecordKind, JSONObject, RecordKind } from '@heynixie/log';
-import { localDataStorage, withWriteTransaction } from '@heynixie/log';
+import type { ErasableRecordKind, JSONObject, RecordKind } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { buildSeeder } from '../test-utils/build-seeder';

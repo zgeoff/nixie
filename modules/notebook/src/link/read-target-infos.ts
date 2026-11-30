@@ -1,5 +1,5 @@
-import type { Log, RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { NotebookMemory, NotebookTables, TargetKind } from '../types';
 import { linkableEventKinds } from './read-event-state';
 

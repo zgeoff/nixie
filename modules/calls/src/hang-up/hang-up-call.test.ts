@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
-import { readRecords } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { connectCall } from '../connect/connect-call';
 import { runCallSweep } from '../meter/run-call-sweep';

@@ -1,5 +1,5 @@
-import type { BudgetFileEntry } from '@heynixie/policy';
-import { parseBudgetFiles } from '@heynixie/policy';
+import type { BudgetFileEntry } from '@heynixie/policy/budget';
+import { parseBudgetFiles } from '@heynixie/policy/budget';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 
 export interface BudgetDefinitions {

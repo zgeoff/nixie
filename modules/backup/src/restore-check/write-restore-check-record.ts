@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { RestoreCheckRecord } from '@heynixie/wire';
-import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire';
+import type { RestoreCheckRecord } from '@heynixie/wire/backup';
+import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire/backup';
 import { getBackupStagingDir } from '../backup/get-backup-staging-dir';
 import type { BackupContext } from '../types';
 

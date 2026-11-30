@@ -1,4 +1,4 @@
-import type { ActionAttempt } from '@heynixie/connectors';
+import type { ActionAttempt } from '@heynixie/connectors/connector';
 
 // One attempt of a queued action with every field set, for a test to change one field of.
 export function buildActionAttempt(overrides: Partial<ActionAttempt> = {}): ActionAttempt {

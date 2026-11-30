@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
-import { claimTask, readOpenRun, writeStepCommit, writeTaskLimitRaise } from '@heynixie/tasks';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { readOpenRun } from '@heynixie/tasks/runs';
+import { claimTask, writeTaskLimitRaise } from '@heynixie/tasks/task';
 import { seedDefinitionTask, writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestTasks } from '../test-utils/start-test-tasks';

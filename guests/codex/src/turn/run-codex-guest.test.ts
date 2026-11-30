@@ -3,14 +3,14 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitForCondition } from '@heynixie/testing';
-import type { GuestFrame, HostFrame } from '@heynixie/wire';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import {
   encodeFrame,
   encodeHostFrame,
   guestFrameSchema,
   harnessCapabilities,
   makeFrameDecoder,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import { z } from 'zod';
 import { buildMockCodexTurnFrame } from '../test-utils/build-mock-codex-turn-frame';

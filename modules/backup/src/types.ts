@@ -1,6 +1,7 @@
-import type { CheckedTables } from '@heynixie/db';
-import type { DataStorage, LegacyEnd, Writer } from '@heynixie/log';
-import type { BackupSetKind } from '@heynixie/wire';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { LegacyEnd } from '@heynixie/log/erasure';
+import type { DataStorage, Writer } from '@heynixie/log/storage';
+import type { BackupSetKind } from '@heynixie/wire/backup';
 
 export type BackupSetState = 'staging' | 'staged' | 'published' | 'failed' | 'abandoned';
 

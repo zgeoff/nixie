@@ -1,5 +1,5 @@
-import type { Log, RecordKind } from '@heynixie/log';
-import { removeRecordKey } from '@heynixie/log';
+import type { Log, RecordKind } from '@heynixie/log/records';
+import { removeRecordKey } from '@heynixie/log/records';
 
 // Mapped types, because Kysely's table map needs the index signature that an interface lacks.
 type RecordTables = Readonly<{

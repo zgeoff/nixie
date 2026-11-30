@@ -1,5 +1,5 @@
-import type { HarnessCapability, HarnessID } from '@heynixie/wire';
-import { harnessCapabilities } from '@heynixie/wire';
+import type { HarnessCapability, HarnessID } from '@heynixie/wire/guest';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import type { ModelProfile } from '../types';
 
 export interface HarnessFit {

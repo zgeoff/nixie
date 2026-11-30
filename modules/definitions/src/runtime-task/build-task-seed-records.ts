@@ -1,4 +1,4 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
 import type { TaskSeedPlan } from '../utils/build-task-seed-plan';
 import { definitionRepoMovedCodec } from './definition-repo-moved-codec';
 import { definitionSettledCodec } from './definition-settled-codec';

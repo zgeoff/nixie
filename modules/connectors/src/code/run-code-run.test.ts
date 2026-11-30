@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
-import { readRecordAttachments, readRecords, removeRecordKey, writeRecords } from '@heynixie/log';
-import type { LogTables } from '@heynixie/log';
+import {
+  readRecordAttachments,
+  readRecords,
+  removeRecordKey,
+  writeRecords,
+} from '@heynixie/log/records';
+import type { LogTables } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import type { MemoryKillRead } from '@heynixie/sandbox';
 import { waitForCondition } from '@heynixie/testing';

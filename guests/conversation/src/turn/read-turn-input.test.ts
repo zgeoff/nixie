@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import { readTurnInput } from './read-turn-input';
 

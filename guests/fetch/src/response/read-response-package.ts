@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import type { FetchLimits, FetchReply } from '@heynixie/wire';
+import type { FetchLimits, FetchReply } from '@heynixie/wire/fetch';
 import { parsePackageTarball } from '../package/parse-package-tarball';
 import { decodeContent } from './decode-content';
 import { readLimitedBody } from './read-limited-body';

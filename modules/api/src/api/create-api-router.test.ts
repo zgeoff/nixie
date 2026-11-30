@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { clientHeaderName, sessionCookieName } from '@heynixie/contract';
-import { readRecords, writeRecords } from '@heynixie/log';
-import { claimTask, createConversationTask, writeStepCommit } from '@heynixie/tasks';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { claimTask, createConversationTask } from '@heynixie/tasks/task';
 import { safe } from '@orpc/client';
 import invariant from 'tiny-invariant';
 import { createEnrolmentCode } from '../enrolment/create-enrolment-code';

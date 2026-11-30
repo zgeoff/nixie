@@ -1,8 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { defaultGateLimits } from '../gate/default-gate-limits';

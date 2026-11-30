@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { RunnerEndCause } from '@heynixie/tasks';
+import type { RunnerEndCause } from '@heynixie/tasks/runner';
 import type { SessionOrigin } from '../types';
 import type { Release } from './pick-release';
 import { pickRelease } from './pick-release';

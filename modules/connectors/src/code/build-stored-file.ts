@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import type { WriteTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import type { WriteTransaction } from '@heynixie/log/records';
 import type { CodeFilesTables } from './code-files-tables';
 import { pickMediaType } from './pick-media-type';
 

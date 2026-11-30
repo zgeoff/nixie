@@ -1,4 +1,4 @@
-import type { RenderFile } from '@heynixie/wire';
+import type { RenderFile } from '@heynixie/wire/render';
 
 // The markup of an image, which draws nothing when it has no file because a forget removed it.
 export function renderPreviewImage(

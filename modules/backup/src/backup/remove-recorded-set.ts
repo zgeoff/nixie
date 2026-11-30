@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import type { DataStorage } from '@heynixie/log';
+import type { DataStorage } from '@heynixie/log/storage';
 
 export const removedSetSuffix = '.removed';
 

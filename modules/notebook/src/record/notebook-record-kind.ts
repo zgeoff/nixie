@@ -13,7 +13,7 @@ type NotebookErasableRecordKind =
   | 'notebook.note_edited'
   | 'notebook.linked';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<NotebookRecordKind, true> {}
 

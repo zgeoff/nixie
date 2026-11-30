@@ -1,4 +1,4 @@
-import type { ConnectorAction, Reconcile } from '@heynixie/connections';
+import type { ConnectorAction, Reconcile } from '@heynixie/connections/connector';
 import type { GoogleDeps } from '../types';
 import { buildDriveChangeTool } from './build-drive-change-tool';
 import { buildDriveCreateTool } from './build-drive-create-tool';

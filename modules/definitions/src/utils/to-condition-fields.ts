@@ -1,5 +1,5 @@
-import type { Rule, RuleCondition } from '@heynixie/policy';
-import { describeCondition } from '@heynixie/policy';
+import type { Rule, RuleCondition } from '@heynixie/policy/rules';
+import { describeCondition } from '@heynixie/policy/rules';
 
 // The card's conditions: one entry for each rule that holds one, with its place among the rules.
 export function toConditionFields(

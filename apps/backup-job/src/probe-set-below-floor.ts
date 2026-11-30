@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { BackupSetEntry } from '@heynixie/wire';
-import { backupFloorSchema, backupSetLayout, parseBackupFile } from '@heynixie/wire';
+import type { BackupSetEntry } from '@heynixie/wire/backup';
+import { backupFloorSchema, backupSetLayout, parseBackupFile } from '@heynixie/wire/backup';
 import type { JobFiles } from './local-job-files';
 
 // True when the set started before the newest finished erasure, so it may hold a key that the

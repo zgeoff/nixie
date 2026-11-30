@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionsTables, ApprovedCall } from '../types';
 import { pickApprovedCall } from './pick-approved-call';
 

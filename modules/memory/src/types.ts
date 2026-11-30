@@ -1,5 +1,6 @@
-import type { CheckedTables, MemorySubjectCounts } from '@heynixie/db';
-import type { ContentSource, Definitions, ErasureRegistry, JSONObject, Log } from '@heynixie/log';
+import type { CheckedTables, MemorySubjectCounts } from '@heynixie/db/migration';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
+import type { ContentSource, Definitions, JSONObject, Log } from '@heynixie/log/records';
 import type {
   MemoryApproval,
   PinnedCoreUse,

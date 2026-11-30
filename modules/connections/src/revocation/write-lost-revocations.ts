@@ -1,4 +1,4 @@
-import { readOpenErasures } from '@heynixie/log';
+import { readOpenErasures } from '@heynixie/log/erasure';
 import { readRecordedRevocations } from './read-recorded-revocations';
 import type { RevocationWriter } from './write-revocation-recorded';
 import { writeRevocationRecorded } from './write-revocation-recorded';

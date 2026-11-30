@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { getDataFilePath, getWALPath, readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import { getDataFilePath, getWALPath } from '@heynixie/log/storage';
 import invariant from 'tiny-invariant';
 import { verifySessionToken } from '../session/verify-session-token';
 import { startTestAPI } from '../test-utils/start-test-api';

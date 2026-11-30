@@ -1,5 +1,5 @@
 import type { LogRecord as ContractRecord } from '@heynixie/contract';
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { modelSessionOpenedCodec } from '@heynixie/models';
 
 type Rebuild = NonNullable<ContractRecord['rebuild']>;

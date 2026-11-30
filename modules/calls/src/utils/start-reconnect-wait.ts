@@ -1,4 +1,4 @@
-import { publishChanged } from '@heynixie/log';
+import { publishChanged } from '@heynixie/log/records';
 import type { CallsContext, ReconnectCause } from '../types';
 
 // Marks a live call as waiting for a new offer from the carrying device, and tells the device's

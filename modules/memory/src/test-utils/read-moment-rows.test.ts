@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { MomentTables } from '../utils/moment-context';
 import { readMomentRows } from './read-moment-rows';

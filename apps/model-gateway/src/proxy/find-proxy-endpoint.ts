@@ -1,5 +1,5 @@
-import type { ModelAPI, ModelAPIEndpointName } from '@heynixie/wire';
-import { findModelAPIEndpoint } from '@heynixie/wire';
+import type { ModelAPI, ModelAPIEndpointName } from '@heynixie/wire/gateway';
+import { findModelAPIEndpoint } from '@heynixie/wire/gateway';
 import { z } from 'zod';
 
 interface ProxyBodyRule {

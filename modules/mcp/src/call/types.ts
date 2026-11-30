@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ServerCallOutcome } from './run-server-call';
 
 // A refusal is nixie's own sentence, which names the server and says what to do. A call that is

@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 
 // Every kind of record that carries its own text, except the records that another erasable's own
 // forget takes. A kind that gains erasable fields joins one list, as the partition test holds.

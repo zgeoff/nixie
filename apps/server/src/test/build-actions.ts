@@ -1,9 +1,9 @@
 import type { ActionQueueBridge, AdmitTool } from '@heynixie/actions';
 import { buildActionQueue } from '@heynixie/actions';
-import type { ActionConnector } from '@heynixie/connectors';
+import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { Logger } from '@heynixie/logger';
 import type { ProposalConfig } from '@heynixie/proposals';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
 import type { LogConnector } from './build-log-connector';
 import { buildLogConnector } from './build-log-connector';

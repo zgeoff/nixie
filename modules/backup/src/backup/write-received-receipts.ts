@@ -1,11 +1,11 @@
 import { join } from 'node:path';
-import { markChanged, withWriteTransaction } from '@heynixie/log';
+import { markChanged, withWriteTransaction } from '@heynixie/log/records';
 import {
   backupReceiptSchema,
   backupSetLayout,
   parseBackupFile,
   readBackupSets,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import type { Transaction } from 'kysely';
 import type { BackupContext, BackupSetState, BackupTables } from '../types';
 import { getBackupStagingDir } from './get-backup-staging-dir';

@@ -1,5 +1,5 @@
-import type { ValueForm } from '@heynixie/egress';
-import { CredentialRefusalError, scrubBytes } from '@heynixie/egress';
+import type { ValueForm } from '@heynixie/egress/credential';
+import { CredentialRefusalError, scrubBytes } from '@heynixie/egress/credential';
 
 // Removes the value from a server-sent event stream one event at a time: a chunk is held until the
 // blank line that ends its event arrives, scrubbed, and passed on. An event past the cap is refused,

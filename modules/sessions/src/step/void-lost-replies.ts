@@ -1,7 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import { readThreadNewestFirst } from '@heynixie/log';
-import type { StepInput } from '@heynixie/tasks';
-import { buildStepRunID } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readThreadNewestFirst } from '@heynixie/log/records';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { StepInput } from '@heynixie/tasks/task';
 import { writeReplyVoids } from '../turn/write-reply-voids';
 import type { ConversationRun } from '../types';
 import { collectLostReplies } from './collect-lost-replies';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { getBackupStagingDir } from '@heynixie/backup';
 import { createStubRestic } from '@heynixie/backup-job/test-utils';
 import { startE2ENixie } from '@heynixie/server/test-utils';
-import { getBackupSetDir, restoreCheckLayout } from '@heynixie/wire';
+import { getBackupSetDir, restoreCheckLayout } from '@heynixie/wire/backup';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run } from '@zgeoff/testing/process';
 

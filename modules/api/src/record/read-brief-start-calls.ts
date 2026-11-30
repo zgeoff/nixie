@@ -1,6 +1,6 @@
-import type { ErasableFields } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { TasksTables } from '@heynixie/tasks';
+import type { ErasableFields } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksTables } from '@heynixie/tasks/task';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { APIContext, APITables } from '../types';

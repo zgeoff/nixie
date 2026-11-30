@@ -1,7 +1,7 @@
 import type { Trigger } from '@heynixie/contract';
 import { triggerSchema } from '@heynixie/contract';
-import type { ReadZone } from '@heynixie/triggers';
-import { renderTrigger } from '@heynixie/triggers';
+import { renderTrigger } from '@heynixie/triggers/schedule';
+import type { ReadZone } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { collectDefinitionTools } from '../task/collect-definition-tools';

@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import { callGoogle } from '../call/call-google';
 import type { GoogleHosts } from '../types';
 import { buildEventPath } from './build-event-path';

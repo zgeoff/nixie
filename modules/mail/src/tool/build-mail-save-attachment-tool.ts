@@ -1,4 +1,4 @@
-import { readRecordAttachments } from '@heynixie/log';
+import { readRecordAttachments } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';

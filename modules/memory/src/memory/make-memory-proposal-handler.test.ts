@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readRecords, runProjectionRebuild, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  runProjectionRebuild,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import type { ProposalAnswerInput } from '@heynixie/proposals';
 import { answerProposal, buildProposalsProjection, readProposal } from '@heynixie/proposals';
 import { buildMockSettlementDeps } from '@heynixie/proposals/test-utils';

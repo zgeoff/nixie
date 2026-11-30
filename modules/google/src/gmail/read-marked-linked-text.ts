@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ToolRun } from '@heynixie/tools/definition';
-import { parseLinkMarks } from '@heynixie/wire';
+import { parseLinkMarks } from '@heynixie/wire/text';
 import type { GoogleToolkit, LinkLimits, LinkedText } from './types';
 
 // A body that the fetch sandbox read: its text, with a mark where each link ends.

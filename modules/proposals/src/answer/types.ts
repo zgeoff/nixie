@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { Definitions, Log, Projection, RecordInput } from '@heynixie/log';
+import type { Definitions, Log, Projection, RecordInput } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { ProposalFamily } from '../rows/proposal-tables';
 import type { QuietHours } from '../sweeps/pick-return-at';

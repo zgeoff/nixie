@@ -1,5 +1,5 @@
-import type { McpOverrides } from '@heynixie/policy';
-import { mcpOverridesFormSchema } from '@heynixie/policy';
+import type { McpOverrides } from '@heynixie/policy/mcp';
+import { mcpOverridesFormSchema } from '@heynixie/policy/mcp';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { DefinitionsTables } from '../types';

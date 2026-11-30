@@ -1,5 +1,5 @@
 import { defaultProposalConfig } from '@heynixie/proposals';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { APISettings } from '../types';
 
 export const defaultApprovalSettings = {

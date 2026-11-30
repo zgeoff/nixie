@@ -1,6 +1,6 @@
 import { readTaskActionStates } from '@heynixie/actions';
 import { readTaskProposals } from '@heynixie/proposals';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { TaskState } from './render-task-state';
 
 type TaskStateScope =

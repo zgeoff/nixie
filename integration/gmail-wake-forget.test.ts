@@ -2,14 +2,11 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { startGoogleConnections } from '@heynixie/connections/test-utils';
 import { buildGmailArrivalSource, buildGmailMailbox } from '@heynixie/google';
 import { startFakeGmailSite } from '@heynixie/google/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import {
-  eraseConnectionMailbox,
-  readConnectionWakeRecords,
-  startTriggerSources,
-} from '@heynixie/triggers';
+import { startTriggerSources } from '@heynixie/triggers/source';
 import { seedWakeRule, startTestTriggers } from '@heynixie/triggers/test-utils';
+import { eraseConnectionMailbox, readConnectionWakeRecords } from '@heynixie/triggers/wake';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 

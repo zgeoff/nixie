@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { subscribeToRecords } from '@heynixie/log';
+import { subscribeToRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';

@@ -1,4 +1,4 @@
-import { markChanged, withWriteTransaction } from '@heynixie/log';
+import { markChanged, withWriteTransaction } from '@heynixie/log/records';
 import type { BackupContext, BackupNotice, BackupTables } from '../types';
 import { pickBackupNotices } from './pick-backup-notices';
 

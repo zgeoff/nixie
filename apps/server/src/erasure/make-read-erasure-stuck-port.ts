@@ -1,5 +1,5 @@
 import type { ErasureStuckPort } from '@heynixie/api';
-import type { ErasureRunnerControl } from '@heynixie/log';
+import type { ErasureRunnerControl } from '@heynixie/log/erasure';
 import type { ErasureStuckPortOptions } from './build-erasure-stuck-port';
 import { buildErasureStuckPort } from './build-erasure-stuck-port';
 

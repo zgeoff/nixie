@@ -49,7 +49,7 @@ type TasksErasableRecordKind =
   | 'trigger.mail_woke'
   | 'trigger.task_input';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<TasksRecordKind, true> {}
 

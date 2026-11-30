@@ -1,4 +1,4 @@
-import { mintBlockID } from '@heynixie/wire';
+import { mintBlockID } from '@heynixie/wire/text';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { HistoryTurn } from '../turn/read-recent-turns';
 import { renderHistoryLine } from '../turn/render-history-line';

@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import { proposalsSettledCodec } from '@heynixie/proposals';
 import type { Kysely } from 'kysely';
 import type { MemoryTables } from '../types';

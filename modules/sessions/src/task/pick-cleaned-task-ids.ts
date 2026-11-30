@@ -1,5 +1,5 @@
-import { conversationTaskID } from '@heynixie/tasks';
-import type { TaskSetup } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
+import type { TaskSetup } from '@heynixie/tasks/task';
 
 export interface CleanupCandidate {
   readonly taskID: string;

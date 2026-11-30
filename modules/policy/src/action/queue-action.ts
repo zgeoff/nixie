@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { ProposalRefusal, SharedProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';

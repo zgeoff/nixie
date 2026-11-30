@@ -1,6 +1,7 @@
 import { devicePagePaths } from '@heynixie/contract';
-import type { RenderFile } from '@heynixie/wire';
-import { buildPageFrame, renderOrigin } from '@heynixie/wire';
+import { buildPageFrame } from '@heynixie/wire/fetch';
+import type { RenderFile } from '@heynixie/wire/render';
+import { renderOrigin } from '@heynixie/wire/render';
 import type { PreviewPageInput } from './types';
 
 // the URL of an image that a page declares but the preview holds no file for, which the render

@@ -1,4 +1,4 @@
-import type { ContentSource, EnvelopeRecord } from '@heynixie/log';
+import type { ContentSource, EnvelopeRecord } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { LabelChange, LabelOrigin, MemorySubject } from '../../types';
 

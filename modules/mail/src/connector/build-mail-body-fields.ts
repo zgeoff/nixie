@@ -1,5 +1,5 @@
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
-import { formatDurationText } from '@heynixie/triggers';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
+import { formatDurationText } from '@heynixie/triggers/wake';
 import { mailToolNames } from './mail-tool-names';
 import type { SendFile } from './read-send-files';
 

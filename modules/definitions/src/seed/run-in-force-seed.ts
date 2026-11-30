@@ -1,6 +1,7 @@
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
-import { effectNames, mcpOverridesFormSchema } from '@heynixie/policy';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { mcpOverridesFormSchema } from '@heynixie/policy/mcp';
+import { effectNames } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';

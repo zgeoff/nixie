@@ -1,4 +1,4 @@
-import type { ActionConnector } from '@heynixie/connectors';
+import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { ActionRow } from '../types';
 
 // A retry after an unknown outcome relies on the provider still keeping the idempotency key.

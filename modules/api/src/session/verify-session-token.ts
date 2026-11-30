@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeRefusal } from '../refusal/write-refusal';
 import type { APIContext, APITables, Identity } from '../types';
 import { deriveSecretHash } from '../utils/derive-secret-hash';

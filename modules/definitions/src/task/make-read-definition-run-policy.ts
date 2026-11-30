@@ -1,5 +1,5 @@
-import type { ReadDefinitionRunPolicy, TaskLimits } from '@heynixie/tasks';
-import { reportShapeSchema } from '@heynixie/tasks';
+import { reportShapeSchema } from '@heynixie/tasks/runs';
+import type { ReadDefinitionRunPolicy, TaskLimits } from '@heynixie/tasks/task';
 import { z } from 'zod';
 import type { DefinitionsTables } from '../types';
 

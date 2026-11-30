@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import type { Harness, ModelPrices, ModelRecordSource } from '@heynixie/models';
 import {
   buildModelEventRecord,
@@ -7,7 +7,7 @@ import {
   modelReplyCodec,
   modelTurnEndedCodec,
 } from '@heynixie/models';
-import type { StepResult } from '@heynixie/tasks';
+import type { StepResult } from '@heynixie/tasks/task';
 import { decodeInboxUUID } from '../inbox/decode-inbox-uuid';
 import { ModelAPIError } from '../turn/model-api-error';
 import type { ImageTally, MemoryRef } from '../types';

@@ -1,5 +1,5 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolRun } from '@heynixie/tools/definition';
 
 // The skills a run's tools may use. A job run and a worker run carry their own list. The

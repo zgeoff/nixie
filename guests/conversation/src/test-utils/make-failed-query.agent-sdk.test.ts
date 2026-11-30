@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import { runTurn } from '../turn/run-turn';
 import { createStubToolServer } from './create-stub-tool-server';

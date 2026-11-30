@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords, runProjectionRebuild } from '@heynixie/log';
-import type { ErasureSessionCause } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
 import { createMemoryItem } from '../test-utils/create-memory-item';
 import { createProposal } from '../test-utils/create-proposal';
 import { readMemoryRows } from '../test-utils/read-memory-rows';

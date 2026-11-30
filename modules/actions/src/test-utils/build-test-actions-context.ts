@@ -1,5 +1,5 @@
-import type { Definitions, Log } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { Definitions, Log } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionStore,
   buildTestRunSettings,

@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 
 // The text of the contract's list file: every kind that a record forget may target, in order, with
 // a header that tells a reader the file is generated.

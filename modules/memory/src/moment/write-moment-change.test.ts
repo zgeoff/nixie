@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords, writeRecords, writeRecordsInTransaction } from '@heynixie/log';
+import { readRecords, writeRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils/start-test-memory';
 

@@ -1,5 +1,5 @@
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { GuestFrame, SessionPoint } from '@heynixie/wire';
+import type { GuestFrame, SessionPoint } from '@heynixie/wire/guest';
 import { pickTurnOutcome } from './pick-turn-outcome';
 import type { TurnState } from './turn-state';
 

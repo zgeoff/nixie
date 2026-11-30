@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { placesProjection, writePlaceAdded } from '@heynixie/policy';
+import { placesProjection, writePlaceAdded } from '@heynixie/policy/place';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildPlacesProposeTool } from './build-places-propose-tool';

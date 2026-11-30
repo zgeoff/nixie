@@ -1,5 +1,5 @@
 import type { CredentialStore, FileCredentialRef, ResolveCredential } from '@heynixie/credentials';
-import type { HarnessID } from '@heynixie/wire';
+import type { HarnessID } from '@heynixie/wire/guest';
 import type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 import type { CodexProfile } from './codex/codex-harness-definition';
 import type { modelRoles } from './role/model-roles';

@@ -1,7 +1,7 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import type { ModelRecordSource } from '@heynixie/models';
 import { buildModelEventRecord, modelSessionOpenedCodec } from '@heynixie/models';
-import type { StepResult } from '@heynixie/tasks';
+import type { StepResult } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildStepResult } from '../step/build-step-result';
 import type { SessionStart } from '../types';

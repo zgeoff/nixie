@@ -1,5 +1,5 @@
 import type { Secrets } from '@heynixie/credentials';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { makeOwnerTypedCheck } from '@heynixie/memory';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { makeSecretFinder } from '@heynixie/secret-scan';

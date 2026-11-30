@@ -1,4 +1,4 @@
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type {
   ToolCall,
   ToolContext,

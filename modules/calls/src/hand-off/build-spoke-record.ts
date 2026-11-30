@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import type { RecordInput } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import type { RecordInput } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { callSpokeCodec } from '../record/call-spoke-codec';
 import type { Call, CallsContext } from '../types';

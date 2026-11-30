@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { handoverAskedFieldsSchema } from './handover-asked-codec';
 
 export interface OpenHandover {

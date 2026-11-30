@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import { makeErasureRunner } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { startDataLog } from './start-data-log';

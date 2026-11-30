@@ -1,4 +1,4 @@
-import type { BudgetPeriod } from '@heynixie/policy';
+import type { BudgetPeriod } from '@heynixie/policy/budget';
 import type { BudgetReached } from '../types';
 
 // The text that a paid tool returns to the model, and the client shows in its notice. It names the

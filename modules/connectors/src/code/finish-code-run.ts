@@ -1,4 +1,4 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import type { CollectedOutput } from '@heynixie/sandbox';
 import type { ToolImage, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { ToolResultRefusedError } from '@heynixie/tools/definition';

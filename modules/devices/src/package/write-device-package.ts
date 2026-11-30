@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { devicePackageAddedCodec } from '../record/device-package-added-codec';
 import type { DeviceToolOptions } from '../tool/device-tool-options';

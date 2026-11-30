@@ -1,5 +1,5 @@
-import type { WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { SpendContext } from '../types';
 import { getSettleOrderState } from './get-settle-order-state';
 

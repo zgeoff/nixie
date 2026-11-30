@@ -1,5 +1,5 @@
-import type { RenderFile } from '@heynixie/wire';
-import { renderEntryPath, renderOrigin } from '@heynixie/wire';
+import type { RenderFile } from '@heynixie/wire/render';
+import { renderEntryPath, renderOrigin } from '@heynixie/wire/render';
 
 // The file that a request's URL names, or null for a URL outside the page's own origin or a path
 // that none of the files holds.

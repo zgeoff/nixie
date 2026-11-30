@@ -1,14 +1,12 @@
 import { expect, test } from 'bun:test';
-import type { TaskToCheck } from '@heynixie/log';
 import {
   exemptTaskInTransaction,
   pauseNixieInTransaction,
   readPause,
-  readRecords,
-  recoveryStartedCodec,
   resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import type { TaskToCheck } from '@heynixie/log/records';
+import { readRecords, recoveryStartedCodec, withWriteTransaction } from '@heynixie/log/records';
 import { readTaskGate } from '../gate/read-task-gate';
 import { claimTask } from '../task/projection/claim-task';
 import { readTestTasks } from '../test-utils/read-test-tasks';

@@ -1,18 +1,16 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild, writeRecords } from '@heynixie/log';
+import { runProjectionRebuild, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
-import type { TasksTables } from '../../index';
+import { readInbox, writeInboxRecords } from '../../entries/inbox/index';
+import { writeStepCommit, writeStepError } from '../../entries/runner/index';
+import type { TasksTables } from '../../entries/task/index';
 import {
   claimTask,
   createConversationTask,
   createSystemTask,
-  readInbox,
   runDueTimers,
-  writeInboxRecords,
-  writeStepCommit,
-  writeStepError,
   writeTaskControl,
-} from '../../index';
+} from '../../entries/task/index';
 import { createTestClaim } from '../../test-utils/create-test-claim';
 import { seedDefinitionTask } from '../../test-utils/seed-definition-task';
 import { startTestTasks } from '../../test-utils/start-test-tasks';

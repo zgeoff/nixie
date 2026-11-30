@@ -1,4 +1,4 @@
-import type { ContentSource, JSONObject } from '@heynixie/log';
+import type { ContentSource, JSONObject } from '@heynixie/log/records';
 
 const resultParts = {
   image: { schema: { type: 'string' }, source: 'owner_data' },

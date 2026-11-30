@@ -1,4 +1,4 @@
-import type { ProviderResponse } from '@heynixie/connections';
+import type { ProviderResponse } from '@heynixie/connections/connector';
 import type { GoogleCall } from './call-google';
 
 // What a Google error means for an action. A quota answer retries, a server error leaves the outcome

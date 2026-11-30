@@ -4,7 +4,7 @@ import { makeLogger, startLineLog } from '@heynixie/logger';
 import { SandboxHostError } from '@heynixie/sandbox';
 import { buildImpPort } from '@heynixie/sandbox-imp';
 import { ModelAPIError } from '@heynixie/sessions/turn';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import invariant from 'tiny-invariant';
 import { sendTestMessage } from '../test-utils/send-test-message';

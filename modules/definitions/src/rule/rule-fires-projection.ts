@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import type { DefinitionsTables } from '../types';
 
 export const ruleFiresProjection: Projection = {

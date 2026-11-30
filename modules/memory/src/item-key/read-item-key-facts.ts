@@ -1,4 +1,4 @@
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readRemovedSequences } from '../record/read-removed-sequences';
 import type { MemoryTables } from '../types';

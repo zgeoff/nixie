@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeEvidencePurgeStarted } from '../purge/write-evidence-purge-started';
 import { recordForgetStartedCodec } from '../record/record-forget-started-codec';
 

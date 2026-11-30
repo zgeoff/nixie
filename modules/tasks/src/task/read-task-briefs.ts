@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { TaskBrief } from '../brief/task-brief';
 import type { TasksContext, TasksTables } from '../types';
 import { taskCreatedCodec } from './codec/task-created-codec';

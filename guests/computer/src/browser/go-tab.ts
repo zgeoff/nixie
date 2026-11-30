@@ -1,5 +1,5 @@
-import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
-import { canBeBotChallenge, findBotChallenge } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
+import { canBeBotChallenge, findBotChallenge } from '@heynixie/wire/fetch';
 import type { Response } from 'playwright-core';
 import { z } from 'zod';
 import type { Landing } from './pick-landed-status';

@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { budgetCreditedCodec } from '../record/budget-credited-codec';
 import type { BudgetsContext } from '../types';

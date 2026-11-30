@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { CallsContext } from '../types';
 import { chargeOwedMinutes } from '../utils/charge-owed-minutes';
 import { endCall } from '../utils/end-call';

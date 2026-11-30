@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { MemoryTables } from '../types';
 import { buildVersionKey } from '../utils/key/build-version-key';

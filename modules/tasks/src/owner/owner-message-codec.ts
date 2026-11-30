@@ -1,5 +1,5 @@
 import { imageLimits } from '@heynixie/contract';
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 export const ownerImageMediaTypes = imageLimits.mediaTypes;

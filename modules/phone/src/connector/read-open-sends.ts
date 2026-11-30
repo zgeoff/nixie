@@ -1,6 +1,6 @@
 import type { ActionsTables } from '@heynixie/actions';
-import { readRecords } from '@heynixie/log';
-import type { Log } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import type { Log } from '@heynixie/log/records';
 import type { TextRequest } from '../types';
 import { isJSONObject } from './is-json-object';
 import { parseSendArguments } from './parse-send-arguments';

@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { grantBindingSchema } from './grant-binding-schema';
 import type { McpRecordKind } from './mcp-record-kind';

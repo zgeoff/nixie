@@ -3,11 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
-import type { Definitions, Log, Writer } from '@heynixie/log';
-import { logProjections, parseJSONObject } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { logProjections, parseJSONObject } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
-import { tasksProjections } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionStore,
   buildTestRunSettings,
@@ -15,8 +16,8 @@ import {
 } from '@heynixie/tasks/test-utils';
 import type { DestinationResolution, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import type { TriggerCoreContext, TriggerSource } from '@heynixie/triggers';
-import { startTriggerSources, triggersProjections } from '@heynixie/triggers';
+import type { TriggerCoreContext, TriggerSource } from '@heynixie/triggers/source';
+import { startTriggerSources, triggersProjections } from '@heynixie/triggers/source';
 import { buildTestTriggerCore } from '@heynixie/triggers/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';

@@ -1,4 +1,4 @@
-import type { TaskControl } from '@heynixie/tasks';
+import type { TaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { CLIIO, Command, HostTransport } from '../types';
 

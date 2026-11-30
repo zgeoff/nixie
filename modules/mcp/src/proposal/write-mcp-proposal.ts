@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildProposeDeps, proposeInTransaction, withdrawInTransaction } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import { buildOperationHash } from '../operation/build-operation-hash';

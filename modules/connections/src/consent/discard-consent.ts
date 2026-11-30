@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { consentDiscardedCodec } from '../record/consent-discarded-codec';
 import { readRevocationOutcomes } from '../revocation/read-revocation-outcomes';
 import { writeRevocationRecorded } from '../revocation/write-revocation-recorded';

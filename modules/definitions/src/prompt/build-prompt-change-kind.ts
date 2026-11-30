@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { PromptsTables } from '@heynixie/prompts';
 import { promptIDs, readPromptApproval, writePromptExportRecord } from '@heynixie/prompts';
 import type { Kysely, Transaction } from 'kysely';

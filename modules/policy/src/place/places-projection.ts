@@ -1,5 +1,5 @@
-import { buildShortIDFromUUID } from '@heynixie/db';
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { contactMarkedKnownCodec } from '../contact/contact-marked-known-codec';
 import { contactUnmarkedCodec } from '../contact/contact-unmarked-codec';

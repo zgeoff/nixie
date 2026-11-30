@@ -1,5 +1,6 @@
 import { join } from 'node:path';
-import type { CheckReply, CheckRequest, GuestFrame, HostFrame } from '@heynixie/wire';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import { memoryKillsPath } from '../process/memory-kills-path';
 import { parseMemoryKillsFile } from '../process/parse-memory-kills-file';
 import { requireSandboxSpec } from '../process/require-sandbox-spec';

@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import { setShortIDDrawer } from '@heynixie/db';
+import { setShortIDDrawer } from '@heynixie/db/database';
 
 // Makes each short ID that nixie draws come from the list, in order, until the test ends. A draw past
 // the list's end fails the test.

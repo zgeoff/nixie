@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { ReportShape } from '../report/types';
 import { taskCreatedCodec } from '../task/codec/task-created-codec';

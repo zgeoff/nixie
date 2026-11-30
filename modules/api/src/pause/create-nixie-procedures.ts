@@ -1,5 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { readPauseSince } from '@heynixie/log';
+import { readPauseSince } from '@heynixie/log/pause';
 import { match } from 'ts-pattern';
 import { requireCaller } from '../memory/require-caller';
 import { readResumeRefusal } from '../spend/read-resume-refusal';

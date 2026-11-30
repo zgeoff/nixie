@@ -1,6 +1,6 @@
-import type { ActionAttempt, ConnectorContext } from '@heynixie/connections';
-import { conversationTaskID } from '@heynixie/tasks';
-import { resolveWakeTarget } from '@heynixie/triggers';
+import type { ActionAttempt, ConnectorContext } from '@heynixie/connections/connector';
+import { conversationTaskID } from '@heynixie/tasks/task';
+import { resolveWakeTarget } from '@heynixie/triggers/wake';
 import { z } from 'zod';
 import { gmailToolNames } from './gmail-tool-names';
 import { pickReplyExpiry } from './pick-reply-expiry';

@@ -1,8 +1,8 @@
-import { readTriggerZone } from '@heynixie/connectors';
-import type { LogRecord } from '@heynixie/log';
+import { readTriggerZone } from '@heynixie/connectors/time';
+import type { LogRecord } from '@heynixie/log/records';
 import { readReminderVersion } from '@heynixie/reminders';
-import type { TasksContext } from '@heynixie/tasks';
-import { conversationTaskID, parseTriggerFired } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID, parseTriggerFired } from '@heynixie/tasks/task';
 import type { ReminderRead } from './render-reminder-notice';
 
 // What the reminder of a fire needs: its name and note from the version the fire pins, and the zone

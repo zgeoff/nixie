@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { makeErasureRunner } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { buildTestErasable, buildTestErasureEffects } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 

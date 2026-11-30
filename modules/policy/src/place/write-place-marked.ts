@@ -1,5 +1,5 @@
-import { withWriteTransaction } from '@heynixie/log';
-import type { Log } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Log } from '@heynixie/log/records';
 import type { PlaceKeyFault } from './check-place-key';
 import { formatPlaceKey } from './format-place-key';
 import { parsePlace } from './parse-place';

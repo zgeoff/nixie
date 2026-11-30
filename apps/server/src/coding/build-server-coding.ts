@@ -3,7 +3,7 @@ import { buildCodingRunner, buildCodingSettings, buildStartCursorStore } from '@
 import { buildATCAdapter } from '@heynixie/coding-atc';
 import type { Secrets } from '@heynixie/credentials';
 import type { Logger } from '@heynixie/logger';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 

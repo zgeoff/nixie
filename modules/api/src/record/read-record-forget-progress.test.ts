@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
-import { createConversationTask } from '@heynixie/tasks';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';

@@ -1,11 +1,10 @@
-import type { RenderReply, RenderRequest } from '@heynixie/wire';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import type { RenderReply, RenderRequest } from '@heynixie/wire/render';
 import {
   decodeRenderRequest,
-  encodeFrame,
   encodeRenderMessage,
-  makeFrameDecoder,
   renderFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/render';
 import type { StubGuest } from './build-stub-sandbox-adapter';
 
 // A render guest that answers its one request with the reply the test picks, and hands the request

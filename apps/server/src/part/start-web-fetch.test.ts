@@ -9,7 +9,7 @@ import { startTestSessionHost } from '@heynixie/sessions/test-utils';
 import { startWorkerTool } from '@heynixie/sessions/worker';
 import { waitForCondition } from '@heynixie/testing';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
-import { decodeFetchRequest } from '@heynixie/wire';
+import { decodeFetchRequest } from '@heynixie/wire/fetch';
 import invariant from 'tiny-invariant';
 import { createSandboxAdapter } from '../sandbox/create-sandbox-adapter';
 import { startWebFetch } from './start-web-fetch';

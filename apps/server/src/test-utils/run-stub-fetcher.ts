@@ -1,14 +1,13 @@
 import { join } from 'node:path';
 import { encodeTestImage } from '@heynixie/connectors/test-utils';
-import type { FetchReply, FetchRequest } from '@heynixie/wire';
+import type { FetchReply, FetchRequest } from '@heynixie/wire/fetch';
 import {
   decodeFetchReply,
   decodeFetchRequest,
   encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
   maxFetchRequestBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 
 // Stands in for the fetch guest in a test sandbox, because the guest refuses every address a test
 // can serve. A request for a body or a package goes to the real reader on the test site that the

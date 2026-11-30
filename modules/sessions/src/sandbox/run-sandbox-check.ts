@@ -1,7 +1,8 @@
 import type { Logger } from '@heynixie/logger';
 import type { ExecStream, GuestCommand, Sandbox } from '@heynixie/sandbox';
-import type { CheckReply, CheckRequest } from '@heynixie/wire';
-import { checkReplySchema, decodeTurnFrame, turnFrameLimitBytes } from '@heynixie/wire';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
+import { checkReplySchema } from '@heynixie/wire/fetch';
+import { decodeTurnFrame, turnFrameLimitBytes } from '@heynixie/wire/guest';
 
 export interface SandboxCheck {
   readonly sandbox: Pick<Sandbox, 'spawn'>;

@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { triggerWakeRuleEndedCodec } from '../record/trigger-wake-rule-ended-codec';
 import type { TriggersTables, WakeRuleEndReason } from '../types';

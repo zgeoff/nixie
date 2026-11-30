@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { collectModuleRecordTopicMaps } from '@heynixie/api';
 import { callRecordTopics } from '@heynixie/calls';
-import { connectionRecordTopics } from '@heynixie/connections';
-import { computerTakeoverRecordTopics, imagesRecordTopics } from '@heynixie/connectors';
+import { connectionRecordTopics } from '@heynixie/connections/runtime';
+import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
+import { imagesRecordTopics } from '@heynixie/connectors/image';
 import { credentialRecordTopics } from '@heynixie/credentials';
 import { devicesRecordTopics } from '@heynixie/devices';
-import { getRecordTopics } from '@heynixie/log';
+import { getRecordTopics } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';

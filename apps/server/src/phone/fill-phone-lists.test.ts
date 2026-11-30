@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { textSources } from '@heynixie/triggers';
+import { textSources } from '@heynixie/triggers/wake';
 import { fillPhoneLists } from './fill-phone-lists';
 
 function setupTest() {

@@ -1,4 +1,4 @@
-import { runSubjectMigrationDryRun } from '@heynixie/db';
+import { runSubjectMigrationDryRun } from '@heynixie/db/migration';
 import type { CLIFlags, CLIIO, Command, HostTransport } from '../types';
 
 export function createSubjectCommands(

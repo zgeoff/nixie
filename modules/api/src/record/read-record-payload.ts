@@ -1,5 +1,5 @@
 import type { ContractOutputs } from '@heynixie/contract';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { toContractRecord } from '../contract/to-contract-record';
 import type { APIContext } from '../types';
 import { readRecordLookups } from './read-record-lookups';

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readDeviceByIdentity } from '../device/read-device-by-identity';
 import { writeScreenSwitch } from '../device/write-screen-switch';

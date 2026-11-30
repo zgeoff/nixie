@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { WorkerDeps, WorkerPlan, WorkerRunNames } from './types';
 import { workerGatewayChargedCodec } from './worker-gateway-charged-codec';
 

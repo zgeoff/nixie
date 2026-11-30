@@ -1,4 +1,4 @@
-import { isFinishedState } from '@heynixie/tasks';
+import { isFinishedState } from '@heynixie/tasks/task';
 import { readBinding } from '../session/read-binding';
 import { readCodingTask } from '../step/read-coding-task';
 import type { Binding, CodingAdapter, CodingContext } from '../types';

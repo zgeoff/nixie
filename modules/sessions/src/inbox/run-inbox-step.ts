@@ -1,6 +1,6 @@
 import { isCompactionDue, removeSummaryKeys } from '@heynixie/compaction';
 import { modelTurnEndedCodec } from '@heynixie/models';
-import type { StepResult } from '@heynixie/tasks';
+import type { StepResult } from '@heynixie/tasks/task';
 import { isSessionLive } from '../session/is-session-live';
 import { pickSessionStart } from '../session/pick-session-start';
 import { readSessionTurn } from '../session/read-session-turn';

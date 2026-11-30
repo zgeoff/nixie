@@ -1,5 +1,5 @@
-import type { Rule } from '@heynixie/policy';
-import { checkCondition } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
+import { checkCondition } from '@heynixie/policy/rules';
 
 // One fault for each rule whose condition fails the check, named by the rule's place, from 1.
 export function collectConditionFaults(

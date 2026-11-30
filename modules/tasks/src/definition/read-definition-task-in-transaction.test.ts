@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { pauseNixieInTransaction, withWriteTransaction } from '@heynixie/log';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeStepError } from '../step/write-step-error';

@@ -1,11 +1,6 @@
 import { once } from 'node:events';
-import type {
-  GuestFrame,
-  HostFrame,
-  InboxMessage,
-  ModelCallUsage,
-  SessionPoint,
-} from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
+import type { GuestFrame, HostFrame, InboxMessage, SessionPoint } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { P, match } from 'ts-pattern';
 import type { GuestHome } from '../types';

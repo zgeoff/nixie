@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { MemoryProposal } from '../gate/gate-context';
 import type { ProposalRequest } from './create-proposal';
 import type { MemorySeederDeps } from './memory-seeder-deps';

@@ -18,7 +18,7 @@ type DevicesErasableRecordKind =
   | 'device.region_shown'
   | 'device.page_event';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<DevicesRecordKind, true> {}
 

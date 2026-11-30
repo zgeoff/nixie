@@ -1,8 +1,9 @@
-import type { JSONObject } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
-import type { Lease, TasksContext } from '@heynixie/tasks';
-import { requireLease, waitAtFaultPoint } from '@heynixie/tasks';
+import type { Lease } from '@heynixie/tasks/runner';
+import { requireLease, waitAtFaultPoint } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
 import type { ActionRow, ActionsTables, AdmitTool, OutcomeReason } from '../types';
 import type { AttemptCheck } from './attempt-check';

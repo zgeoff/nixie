@@ -1,8 +1,8 @@
 import { countTextTokens } from '@heynixie/compaction';
-import type { ContentSource } from '@heynixie/log';
+import type { ContentSource } from '@heynixie/log/records';
 import type { MemoryApproval } from '@heynixie/sessions/memory';
 import { renderSubjectGroups } from '@heynixie/sessions/memory';
-import { mintBlockID } from '@heynixie/wire';
+import { mintBlockID } from '@heynixie/wire/text';
 import type { MemoryOrigin, MemorySubject } from '../types';
 
 export interface CorePin {

@@ -1,5 +1,5 @@
-import type { SystemMessageType } from '@heynixie/wire';
-import { mintBlockID, renderSystemMessage } from '@heynixie/wire';
+import type { SystemMessageType } from '@heynixie/wire/text';
+import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import { renderRetrievedItems } from '../retrieved/render-retrieved-items';
 import { renderRetrievedSelfNotes } from '../retrieved/render-retrieved-self-notes';
 import type { MemoryLineOptions } from '../types';

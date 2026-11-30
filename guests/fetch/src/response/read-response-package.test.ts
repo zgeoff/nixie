@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildStubResolver, startTestSite } from '@heynixie/egress/test-utils';
 import { buildIntegrity, buildPackageTarball } from '@heynixie/testing';
-import type { FetchMode } from '@heynixie/wire';
+import type { FetchMode } from '@heynixie/wire/fetch';
 import { createWebTransports } from '../page/create-web-transports';
 import { readPage } from '../page/read-page';
 

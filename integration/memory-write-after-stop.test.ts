@@ -7,7 +7,8 @@ import {
   startMemoryStore,
 } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
-import { buildStepRunID, writeTaskControl } from '@heynixie/tasks';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { createTestTaskInState, startTestTasks } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 

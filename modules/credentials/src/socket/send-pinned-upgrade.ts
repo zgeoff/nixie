@@ -3,7 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import { request as requestHTTPS } from 'node:https';
 import { isIP } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { toBareHost } from '@heynixie/egress';
+import { toBareHost } from '@heynixie/egress/address';
 import { makePinnedLookup } from '../fetch/make-pinned-lookup';
 import { pickPinnedPort } from '../fetch/pick-pinned-port';
 

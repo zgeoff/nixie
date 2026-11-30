@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { buildApplyRun } from '../propose/build-apply-run';

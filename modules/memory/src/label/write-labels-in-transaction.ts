@@ -1,5 +1,5 @@
-import type { Approval, ContentSource, RecordInput } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { Approval, ContentSource, RecordInput } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { LabelChange, LabelOrigin, Labels, MemorySubject, StoreParts } from '../types';
 import { itemLabelsCodec } from './item-labels-codec';

@@ -1,4 +1,4 @@
-import { startWriter } from '@heynixie/log';
+import { startWriter } from '@heynixie/log/storage';
 import { createMigratedTemplate } from '@heynixie/log/test-utils';
 import { readTestTemplate } from '@heynixie/testing';
 

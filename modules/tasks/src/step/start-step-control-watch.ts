@@ -1,4 +1,4 @@
-import { subscribeToRecords } from '@heynixie/log';
+import { subscribeToRecords } from '@heynixie/log/records';
 import { parseTaskRecord } from '../task/record/parse-task-record';
 import type { StartedClaim, TasksContext } from '../types';
 

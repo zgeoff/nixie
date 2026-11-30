@@ -1,7 +1,7 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import type { Trigger, taskMessageKindSchema } from '@heynixie/contract';
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 import type {
   Definitions,
   JSONObject,
@@ -9,9 +9,9 @@ import type {
   LogRecord,
   RecordInput,
   RecordKind,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import type { ResumeState, TaskState } from '@heynixie/task-control';
-import type { HarnessCapability } from '@heynixie/wire';
+import type { HarnessCapability } from '@heynixie/wire/guest';
 import type { Kysely, Transaction } from 'kysely';
 import type { z } from 'zod';
 import type { ReportShape } from './report/types';

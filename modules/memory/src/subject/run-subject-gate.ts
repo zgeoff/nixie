@@ -1,4 +1,4 @@
-import type { RuleNeed } from '@heynixie/policy';
+import type { RuleNeed } from '@heynixie/policy/rules';
 import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import { buildAskReview } from '../gate/build-ask-review';
 import { buildRuleGate } from '../gate/build-rule-gate';

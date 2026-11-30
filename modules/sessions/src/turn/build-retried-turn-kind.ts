@@ -1,6 +1,6 @@
-import type { Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { conversationTaskID, taskStepErroredCodec } from '@heynixie/tasks';
+import type { Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { conversationTaskID, taskStepErroredCodec } from '@heynixie/tasks/task';
 import type { EventKind, NotedEvent } from '../types';
 import { modelAPIReasonPrefix } from './model-api-reason-prefix';
 

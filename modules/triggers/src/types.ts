@@ -1,9 +1,9 @@
 import type { Clock } from '@heynixie/clock';
 import type { Schedule, Trigger } from '@heynixie/contract';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, JSONObject, JSONValue, Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, JSONObject, JSONValue, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { readDefinitionTaskInTransaction } from '@heynixie/tasks';
+import type { readDefinitionTaskInTransaction } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 
 // A definition in force that has a trigger, as the seed hands it to the arming hook.

@@ -1,5 +1,7 @@
-import { CodeSandboxDestroyError, readImageForgetTargets } from '@heynixie/connectors';
-import { readErasureFinishedSequence, readErasures, withWriteTransaction } from '@heynixie/log';
+import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
+import { readImageForgetTargets } from '@heynixie/connectors/image';
+import { readErasureFinishedSequence, readErasures } from '@heynixie/log/erasure';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { ORPCError } from '@orpc/server';
 import { readRecordForgets } from '../record/begin-record-forget';
 import type { APIContext, ForgetProgress, Identity } from '../types';

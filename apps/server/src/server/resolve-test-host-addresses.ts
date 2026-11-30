@@ -1,4 +1,4 @@
-import { resolveHostAddresses } from '@heynixie/egress';
+import { resolveHostAddresses } from '@heynixie/egress/address';
 
 // A test build serves each `.test` host of the mock network at a public address, so the fetcher's
 // address checks run on the same path as in a release build.

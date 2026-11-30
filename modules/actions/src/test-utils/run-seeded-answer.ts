@@ -1,8 +1,8 @@
-import { makeActionProposalHandler, mapActionProposalRecord } from '@heynixie/policy';
+import { makeActionProposalHandler, mapActionProposalRecord } from '@heynixie/policy/action';
 import { answerProposal, buildProposalsProjection, readProposal } from '@heynixie/proposals';
 import { buildMockSettlementDeps } from '@heynixie/proposals/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
-import { readSettlementTarget, writeThreadRecordInTransaction } from '@heynixie/tasks';
+import { readSettlementTarget, writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { createApprovedAction } from '../action/create-approved-action';
 import { failHeldAction } from '../action/fail-held-action';

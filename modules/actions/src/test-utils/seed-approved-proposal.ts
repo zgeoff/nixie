@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { runSeededAnswer } from './run-seeded-answer';
 
 // The owner approves the action proposal with this short ID, which queues its action.

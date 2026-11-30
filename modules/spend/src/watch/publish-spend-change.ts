@@ -1,4 +1,4 @@
-import { publishChanged } from '@heynixie/log';
+import { publishChanged } from '@heynixie/log/records';
 import type { SpendFacts } from '../stop/pick-spend-stop';
 import { pickSpendStop } from '../stop/pick-spend-stop';
 import type { SpendContext } from '../types';

@@ -1,5 +1,5 @@
-import { parseJSONObject } from '@heynixie/log';
-import { listReportRecords } from '@heynixie/tasks';
+import { parseJSONObject } from '@heynixie/log/records';
+import { listReportRecords } from '@heynixie/tasks/runs';
 import type { APIContext, APITables } from '../types';
 
 // The other records that hold the words of the report that a forgotten record belongs to, or none

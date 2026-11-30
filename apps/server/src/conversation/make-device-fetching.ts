@@ -1,10 +1,10 @@
-import type { FetchBackoff, FetchSandbox } from '@heynixie/connectors';
+import type { FetchBackoff, FetchSandbox } from '@heynixie/connectors/web';
 import type { DeviceFetching } from '@heynixie/devices';
-import type { AddressCheck } from '@heynixie/egress';
-import type { Definitions, Log } from '@heynixie/log';
+import type { AddressCheck } from '@heynixie/egress/address';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { EffectDeclaration } from '@heynixie/policy';
-import { makeFaultSafeDecisionPoint } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
+import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import type { SecretFinder } from '@heynixie/secret-scan';
 import { readStoredCall } from '../action/read-stored-call';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';

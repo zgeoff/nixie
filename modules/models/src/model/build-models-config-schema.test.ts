@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { harnessCapabilities } from '@heynixie/wire';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import { agentSDKHarnessDefinition } from '../agent/agent-sdk-harness-definition';
 import { codexHarnessDefinition } from '../codex/codex-harness-definition';
 import { buildModelsConfigSchema } from './build-models-config-schema';

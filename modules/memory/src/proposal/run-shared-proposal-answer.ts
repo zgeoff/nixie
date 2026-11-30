@@ -12,11 +12,8 @@ import {
   buildProposalsProjection,
   defaultProposalConfig,
 } from '@heynixie/proposals';
-import {
-  conversationTaskID,
-  readSettlementTarget,
-  writeThreadRecordInTransaction,
-} from '@heynixie/tasks';
+import { readSettlementTarget, writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { TasksContext, TasksTables } from '../types';
 
 export async function seedDriftedTask(context: TasksContext, taskID: string): Promise<void> {

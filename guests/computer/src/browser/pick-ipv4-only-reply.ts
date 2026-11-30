@@ -1,5 +1,5 @@
-import { formatIPv4OnlyReason } from '@heynixie/egress';
-import type { ComputerReply } from '@heynixie/wire';
+import { formatIPv4OnlyReason } from '@heynixie/egress/address';
+import type { ComputerReply } from '@heynixie/wire/computer';
 
 // The reply a load of an address answers. A load that failed on a tunnel the proxy refused, after
 // the proxy named a host with no IPv4 address, says so in place of the browser's tunnel error.

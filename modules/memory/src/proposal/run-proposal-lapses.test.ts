@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecordKeys } from '@heynixie/log';
+import { readRecordKeys } from '@heynixie/log/records';
 import { readProposal } from '@heynixie/proposals';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createProposal } from '../test-utils/create-proposal';

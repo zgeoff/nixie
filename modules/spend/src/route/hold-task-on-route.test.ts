@@ -3,9 +3,8 @@ import {
   spendProviderStoppedCodec,
   spendRouteClearedCodec,
   spendRouteStoppedCodec,
-  withWriteTransaction,
-  writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { readSpendProviderHolds } from '../stop/read-spend-provider-holds';
 import { readSpendRouteHolds } from '../stop/read-spend-route-holds';

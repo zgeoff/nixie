@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { mailMarkedReadCodec } from '../record/mail-marked-read-codec';
 import { mailReceivedCodec } from '../record/mail-received-codec';
 import { mailSentCodec } from '../record/mail-sent-codec';

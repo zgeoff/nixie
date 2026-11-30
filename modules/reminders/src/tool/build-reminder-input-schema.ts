@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
 
 export function buildReminderInputSchema(schema: z.ZodType): JSONObject {

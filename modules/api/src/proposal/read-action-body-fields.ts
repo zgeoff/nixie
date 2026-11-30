@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readMailBodyFields } from '@heynixie/mail';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import type { APISettings } from '../types';
 import { bodyFieldReaders } from '../utils/body-field-readers';
 import { buildMailFileReader } from './build-mail-file-reader';

@@ -1,4 +1,4 @@
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolContext } from '@heynixie/tools/definition';
 import type { NoteWriter } from '../types';
 

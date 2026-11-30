@@ -1,4 +1,4 @@
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { ToolTargetResolver } from '@heynixie/sandbox';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
 import { createSandboxAdapter } from '../sandbox/create-sandbox-adapter';

@@ -1,5 +1,6 @@
-import type { Definitions, JSONObject, Log } from '@heynixie/log';
-import type { EffectDeclaration, McpOverrides, McpReconcile } from '@heynixie/policy';
+import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
+import type { McpOverrides, McpReconcile } from '@heynixie/policy/mcp';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Kysely, Transaction } from 'kysely';
 

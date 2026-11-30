@@ -1,7 +1,7 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import type { ParseProblem, ParsedSkill } from '@heynixie/definitions';
 import { checkSkillFiles } from '@heynixie/definitions';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import type {
   ToolCall,

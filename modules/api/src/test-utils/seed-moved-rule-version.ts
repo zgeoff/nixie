@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 
 // Moves the runtime change in force on a rule to a new version, as a seed that commits does.

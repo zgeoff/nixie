@@ -1,6 +1,6 @@
 import type { ExecStream } from '@heynixie/sandbox';
-import type { FetchReply } from '@heynixie/wire';
-import { decodeFetchGuestFrame, encodeFetchMessage } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
+import { decodeFetchGuestFrame, encodeFetchMessage } from '@heynixie/wire/fetch';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 

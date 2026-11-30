@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import type { TasksTables } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import type { TasksTables } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import type { CodingTables } from '../types';
 

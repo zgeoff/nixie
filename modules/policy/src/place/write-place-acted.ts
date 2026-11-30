@@ -1,9 +1,6 @@
-import type { Log, LogTables } from '@heynixie/log';
-import {
-  erasureStartedCodec,
-  withWriteTransaction,
-  writeRecordsInTransaction,
-} from '@heynixie/log';
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { PolicyTables } from '../policy/policy-tables';

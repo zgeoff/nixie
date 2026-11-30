@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { makeFetchBackoff } from '../fetch/make-fetch-backoff';

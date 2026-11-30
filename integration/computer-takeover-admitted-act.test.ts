@@ -7,13 +7,13 @@ import {
   readTestAction,
   startTestActions,
 } from '@heynixie/actions/test-utils';
-import type { TakeOverResult } from '@heynixie/connectors';
-import { buildComputerTools, startComputer } from '@heynixie/connectors';
+import type { TakeOverResult } from '@heynixie/connectors/computer';
+import { buildComputerTools, startComputer } from '@heynixie/connectors/computer';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
-import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
-import { runComputerGuest } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
+import { runComputerGuest } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 

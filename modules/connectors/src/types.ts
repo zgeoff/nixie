@@ -20,9 +20,9 @@ export type {
   Reconcile,
   SetupLink,
   SetupStep,
-} from '@heynixie/connections';
+} from '@heynixie/connections/connector';
 
-export { defaultTrustNegativeAfterMs } from '@heynixie/connections';
+export { defaultTrustNegativeAfterMs } from '@heynixie/connections/connector';
 
 export type SearchFreshness = 'day' | 'week' | 'month';
 

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readLimitRecords } from '../../limit/read-limit-records';
 import type { TaskLimits, TaskState, TasksContext, TasksTables } from '../../types';
 import { writeTaskControlInTransaction } from '../write-task-control-in-transaction';

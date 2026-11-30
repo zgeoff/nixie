@@ -1,11 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
-import { localDataStorage, pauseNixieInTransaction, withWriteTransaction } from '@heynixie/log';
+import { startDatabase } from '@heynixie/db/database';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
-import { backupSetManifestSchema, parseBackupFile, readFileSHA256 } from '@heynixie/wire';
+import { backupSetManifestSchema, parseBackupFile, readFileSHA256 } from '@heynixie/wire/backup';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';

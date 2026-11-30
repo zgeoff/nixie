@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { encodeTestImage } from './encode-test-image';
 import { seedCodeRunFiles } from './seed-code-run-files';

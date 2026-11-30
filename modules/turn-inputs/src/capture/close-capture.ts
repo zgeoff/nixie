@@ -1,4 +1,4 @@
-import { removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import { removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import { listSpoolFiles } from '../intake/list-spool-files';
 import { takeInSpoolFile } from '../intake/take-in-spool-file';
 import type { OpenCapture, TurnInputsContext } from '../types';

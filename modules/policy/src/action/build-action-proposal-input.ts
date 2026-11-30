@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import type { Definitions, JSONObject, RecordInput } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records';
 import { buildAlwaysAllowRule } from '../rule/build-always-allow-rule';
 import type { AskCause, CallDestination, Effect, PolicyCall } from '../types';
 import { actionProposedCodec } from './action-proposed-codec';

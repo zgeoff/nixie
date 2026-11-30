@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { SandboxSpecRefusedError } from '@heynixie/sandbox';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
-import { encodeFrame } from '@heynixie/wire';
+import { encodeFrame } from '@heynixie/wire/guest';
 import { buildStubSandboxAdapter } from './build-stub-sandbox-adapter';
 
 test('it runs each spawn as a guest behind frames and records it', async () => {

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { SpendContext } from '../types';
 import type { TripPayload } from './pick-spend-move';
 import { writeSpendTripInTransaction } from './write-spend-trip-in-transaction';

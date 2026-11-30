@@ -1,8 +1,8 @@
-import type { Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
 import type { TurnNoteRange } from '@heynixie/sessions/turn';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { MomentTables } from '../../utils/moment-context';
 import { momentKeptCodec } from '../codec/moment-kept-codec';
 import { readWeekCount } from '../read-week-count';

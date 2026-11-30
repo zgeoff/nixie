@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { DirectResult, RegisteredTool, ResultSources } from '../types';
 import { buildHiddenFields } from './build-hidden-fields';
 import { buildMessage } from './build-message';

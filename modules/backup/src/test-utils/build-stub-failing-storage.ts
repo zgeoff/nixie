@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import type { DataStorage } from '@heynixie/log';
+import type { DataStorage } from '@heynixie/log/storage';
 
 export type FailingStep = 'write' | 'fsync';
 

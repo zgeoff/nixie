@@ -1,5 +1,5 @@
 import type { Harness } from '@heynixie/models';
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 
 type EndedFrame = Extract<GuestFrame, { type: 'ended' }>;
 

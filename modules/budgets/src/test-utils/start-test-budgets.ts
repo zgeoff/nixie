@@ -1,5 +1,6 @@
-import type { Log, Writer } from '@heynixie/log';
-import { logProjections, withWriteTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections, withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { chargeBudgetsInTransaction } from '../charge/charge-budgets-in-transaction';

@@ -1,8 +1,8 @@
-import type { ConnectorLookup } from '@heynixie/connectors';
-import { subscribeToRecordCommits } from '@heynixie/log';
+import type { ConnectorLookup } from '@heynixie/connectors/connector';
+import { subscribeToRecordCommits } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
-import type { ClaimPool, TasksContext } from '@heynixie/tasks';
-import { startClaimPool } from '@heynixie/tasks';
+import type { ClaimPool, TasksContext } from '@heynixie/tasks/task';
+import { startClaimPool } from '@heynixie/tasks/task';
 import type { AdmitTool } from '../types';
 import type { AttemptCheck } from './attempt-check';
 import { claimAction } from './claim-action';

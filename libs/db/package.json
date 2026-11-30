@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    "./database": "./src/entries/database/index.ts",
+    "./migration": "./src/entries/migration/index.ts"
   },
   "scripts": {
     "typecheck": "tsrs --fast --noEmit",

@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import type { TasksTables } from '../types';
 import { taskRunEndedCodec } from './task-run-ended-codec';
 import { taskRunOpenedCodec } from './task-run-opened-codec';

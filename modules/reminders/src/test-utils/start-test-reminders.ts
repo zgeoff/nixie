@@ -1,8 +1,8 @@
-import type { Log } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
-import { createConversationTask } from '@heynixie/tasks';
-import type { TriggerCoreContext } from '@heynixie/triggers';
-import { deliverTriggerBatch } from '@heynixie/triggers';
+import type { Log } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { createConversationTask } from '@heynixie/tasks/task';
+import type { TriggerCoreContext } from '@heynixie/triggers/source';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import type { TestTriggers } from '@heynixie/triggers/test-utils';
 import { startTestTriggers } from '@heynixie/triggers/test-utils';
 import { remindersProjections } from '../projection/reminders-projections';

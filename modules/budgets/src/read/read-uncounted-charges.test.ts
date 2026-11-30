@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { budgetChargedCodec } from '../record/budget-charged-codec';
 import { startTestBudgets } from '../test-utils';
 import { readUncountedCharges } from './read-uncounted-charges';

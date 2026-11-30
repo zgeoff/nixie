@@ -1,9 +1,6 @@
-import type { Log } from '@heynixie/log';
-import {
-  erasureStartedCodec,
-  withWriteTransaction,
-  writeRecordsInTransaction,
-} from '@heynixie/log';
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeEvidencePurgeStarted } from '../purge/write-evidence-purge-started';
 
 interface BegunRecordErasure {

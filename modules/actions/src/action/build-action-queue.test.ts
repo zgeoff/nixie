@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
-import { buildActionHash as buildPolicyActionHash, readActionProposals } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
+import {
+  buildActionHash as buildPolicyActionHash,
+  readActionProposals,
+} from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import type { StartedClaim, StepInput } from '@heynixie/tasks';
-import { buildStepRunID, writeStepCommit, writeTaskControl } from '@heynixie/tasks';
+import { buildStepRunID, writeStepCommit } from '@heynixie/tasks/runner';
+import type { StartedClaim, StepInput } from '@heynixie/tasks/task';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask, seedOpenDefinitionRun } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';

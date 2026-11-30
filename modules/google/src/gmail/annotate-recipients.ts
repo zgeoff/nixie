@@ -1,4 +1,4 @@
-import type { StoredDestinationPermission } from '@heynixie/log';
+import type { StoredDestinationPermission } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 
 // A list of addresses with the permission that the decision gave each, such as

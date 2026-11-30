@@ -1,5 +1,6 @@
-import type { LogTables, Writer } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import type { SpendTables } from '../types';
 import { spendTurnKinds } from './spend-turns-projection';
 import { writeTurnBucket } from './write-turn-bucket';

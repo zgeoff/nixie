@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec, modelTurnEndedCodec } from '@heynixie/models';
-import { claimTask, readOpenRun, taskFailedTurnSpentCodec, writeMeterRead } from '@heynixie/tasks';
+import { readOpenRun, writeMeterRead } from '@heynixie/tasks/runs';
+import { claimTask, taskFailedTurnSpentCodec } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';

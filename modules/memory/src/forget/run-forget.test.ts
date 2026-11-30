@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
-import { getDataFilePath, getWALPath, readRecordKeys, readRecords } from '@heynixie/log';
-import type { ErasureSessionCause } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { readRecordKeys, readRecords } from '@heynixie/log/records';
+import { getDataFilePath, getWALPath } from '@heynixie/log/storage';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { buildStubEncoder } from '../test-utils/build-stub-encoder';

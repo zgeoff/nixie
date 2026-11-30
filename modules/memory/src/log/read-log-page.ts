@@ -1,3 +1,4 @@
+import { readExpiredSequences } from '@heynixie/log/erasure';
 import type {
   JSONObject,
   Log,
@@ -5,8 +6,8 @@ import type {
   LogTables,
   RecordKind,
   RecordWithChanges,
-} from '@heynixie/log';
-import { readExpiredSequences, readRecords } from '@heynixie/log';
+} from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { readVoidedReplies } from '@heynixie/models';
 import { renderImageMarkers, renderOwnerText } from '@heynixie/sessions/memory';
 import { match } from 'ts-pattern';

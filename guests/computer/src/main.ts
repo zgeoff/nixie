@@ -1,7 +1,7 @@
 import { chmod, chown, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { makeAddressCheck, resolveHostAddresses, startSocketProxy } from '@heynixie/egress';
-import { runComputerGuest } from '@heynixie/wire';
+import { makeAddressCheck, resolveHostAddresses, startSocketProxy } from '@heynixie/egress/address';
+import { runComputerGuest } from '@heynixie/wire/computer';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { buildDesktopProcesses } from './desktop/build-desktop-processes';
 import { buildDiskEntries } from './desktop/build-disk-entries';

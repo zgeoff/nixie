@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 
 export interface AnsweredInbox {
   // the records that no kept reply answers, which the rerun's turn takes

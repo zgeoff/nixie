@@ -2,7 +2,7 @@ import type { CredentialStore } from '@heynixie/credentials';
 import { createHeldTestStore } from '@heynixie/credentials/test-utils';
 import type { HeldTestStore } from '@heynixie/credentials/test-utils';
 import type { Logger } from '@heynixie/logger';
-import type { McpOverrides } from '@heynixie/policy';
+import type { McpOverrides } from '@heynixie/policy/mcp';
 import invariant from 'tiny-invariant';
 import { readServerRows } from '../rows/read-server-rows';
 import type { FinishResult } from '../signin/create-sign-in';

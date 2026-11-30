@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
-import { readRecords } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { startTestCalls } from '../test-utils';
 import { readCall } from '../utils/read-call';
 import { startCall } from './start-call';

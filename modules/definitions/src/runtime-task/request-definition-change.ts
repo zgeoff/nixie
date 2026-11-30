@@ -1,4 +1,4 @@
-import { parseJSONObject, withWriteTransaction } from '@heynixie/log';
+import { parseJSONObject, withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';

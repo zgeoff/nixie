@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { answerProposal, buildProposalsProjection, readProposal } from '@heynixie/proposals';
 import { buildMockSettlementDeps } from '@heynixie/proposals/test-utils';
-import { isInboxRecord } from '@heynixie/tasks';
+import { isInboxRecord } from '@heynixie/tasks/inbox';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { makeMemoryProposalHandler } from '../memory/make-memory-proposal-handler';
 import { buildMockWriteCaller } from '../test-utils/build-mock-write-caller';

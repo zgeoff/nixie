@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import type { GoogleHosts } from '../../types';
 import type { GmailSourceCursor } from './gmail-source-cursor';
 import { readGmailAddedIDs } from './read-gmail-added-ids';

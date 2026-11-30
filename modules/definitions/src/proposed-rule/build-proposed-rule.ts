@@ -1,4 +1,4 @@
-import type { Rule, RuleCheck, RuleContext, RuleSource } from '@heynixie/policy';
+import type { Rule, RuleCheck, RuleContext, RuleSource } from '@heynixie/policy/rules';
 
 export interface ProposedRuleCall {
   readonly tool: string;

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readItemKeys } from '../item-key/read-item-keys';
 import type { MemoryTables } from '../types';
 import { buildProposalStateFilter } from '../utils/build-proposal-state-filter';

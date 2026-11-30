@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';
 import type { MemoryItemRow, MemoryTables, StoreParts } from '../types';

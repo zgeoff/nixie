@@ -1,5 +1,5 @@
 import { createApprovedAction, failHeldAction, readHeldAction } from '@heynixie/actions';
-import { readMessageTimeZone } from '@heynixie/connectors';
+import { readMessageTimeZone } from '@heynixie/connectors/time';
 import {
   makeMandateHandler,
   makeProposedRuleHandler,
@@ -9,21 +9,18 @@ import {
   writeRuntimeRuleInTransaction,
   writeSuggestedRuleWithdrawal,
 } from '@heynixie/definitions';
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import { makeMcpProposalHandler } from '@heynixie/mcp';
 import type { McpPort } from '@heynixie/mcp';
 import { makeMemoryProposalHandler } from '@heynixie/memory';
-import { makeActionProposalHandler } from '@heynixie/policy';
-import type { PlaceContext } from '@heynixie/policy';
+import { makeActionProposalHandler } from '@heynixie/policy/action';
+import type { PlaceContext } from '@heynixie/policy/place';
 import type { PromptAnswerContext } from '@heynixie/prompts';
 import { makePromptProposalHandler } from '@heynixie/prompts';
 import type { ProposalContext, ProposalCoreDeps, ProposalKindHandler } from '@heynixie/proposals';
 import { makeSkillProposalHandler } from '@heynixie/skills';
-import {
-  conversationTaskID,
-  readSettlementTarget,
-  writeThreadRecordInTransaction,
-} from '@heynixie/tasks';
+import { readSettlementTarget, writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import type { APISettings, ReadViewMemory } from '../types';

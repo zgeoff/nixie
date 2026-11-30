@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { writeTestTaskMessage } from '@heynixie/tasks/test-utils';
 import { z } from 'zod';
 import { readBinding } from '../session/read-binding';

@@ -8,10 +8,10 @@ import {
 import { createTestStep, queueTestAction, readTestAction } from '@heynixie/actions/test-utils';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
 import { codingActionDeclarations } from '@heynixie/coding';
-import type { ActionAttempt } from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
-import { makeDecisionPoint } from '@heynixie/policy';
+import type { ActionAttempt } from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { makeAttemptCheck } from '@heynixie/server';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';

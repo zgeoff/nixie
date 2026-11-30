@@ -1,5 +1,5 @@
-import { writeRecords } from '@heynixie/log';
-import type { ModelCallUsage } from '@heynixie/wire';
+import { writeRecords } from '@heynixie/log/records';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { WorkerDeps, WorkerPlan, WorkerRunNames } from './types';
 import { workerTurnEndedCodec } from './worker-turn-ended-codec';
 

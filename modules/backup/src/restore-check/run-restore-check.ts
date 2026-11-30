@@ -1,11 +1,11 @@
 import { join } from 'node:path';
-import { checkDatabaseCopies } from '@heynixie/log';
+import { checkDatabaseCopies } from '@heynixie/log/storage';
 import {
   formatBackupFile,
   parseBackupFile,
   restoreCheckLayout,
   restoreCheckOutcomeSchema,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import { getBackupStagingDir } from '../backup/get-backup-staging-dir';
 import type { BackupContext, BackupTables, RestoreCheckOptions } from '../types';
 import type { RestoreCheckOutcomeRead } from './pick-restore-check-step';

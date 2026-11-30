@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type {
   ClosingDefinitionsExport,
   DefinitionsChangeKind,

@@ -1,4 +1,4 @@
-import type { GuestFrame, HostFrame } from '@heynixie/wire';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import { readStubGuestHistory } from './read-stub-guest-history';
 import type { StubGuestRun } from './run-stub-guest-turn';
 

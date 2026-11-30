@@ -1,4 +1,4 @@
-import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy';
+import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy/budget';
 import type { Kysely } from 'kysely';
 import { buildBudgetLedgerKey } from '../ledger/build-budget-ledger-key';
 import { readBudgetsInForce } from '../limit/read-budgets-in-force';

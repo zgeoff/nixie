@@ -5,7 +5,7 @@ import {
   encodeHostFrame,
   guestFrameSchema,
   harnessCapabilities,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { buildMockSummarizeFrame, buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
 import { startStubGuest } from './start-stub-guest';

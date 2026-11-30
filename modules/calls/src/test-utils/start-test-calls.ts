@@ -1,7 +1,8 @@
 import { budgetProjections, buildBuiltInBudgets } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
-import type { Log, Writer } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { callsProjection } from '../projection/calls-projection';

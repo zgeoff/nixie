@@ -1,14 +1,14 @@
 import { join } from 'node:path';
-import type { ComputerTools } from '@heynixie/connectors';
+import type { ComputerTools } from '@heynixie/connectors/computer';
 import {
   buildComputerTools,
   makeHandoverRecords,
   makeTakeoverRecords,
   makeUnexemptScans,
   startComputer,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/computer';
 import type { Secrets } from '@heynixie/credentials';
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import { makeOwnerTypedCheck } from '@heynixie/memory';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox } from '@heynixie/sandbox';

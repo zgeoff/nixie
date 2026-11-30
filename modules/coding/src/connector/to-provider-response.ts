@@ -1,5 +1,5 @@
-import type { ProviderResponse } from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
+import type { ProviderResponse } from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import type { AdapterReply } from '../types';
 

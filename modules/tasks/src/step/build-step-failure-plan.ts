@@ -1,4 +1,4 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
 import { planBackoffDelay } from '@heynixie/retry';
 import { buildPausedRecord } from '../task/record/build-paused-record';
 import { taskStepErroredCodec } from '../utils/task-step-errored-codec';

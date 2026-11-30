@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import type { Log } from '@heynixie/log';
-import { startRecordWake, subscribeToCommits } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { startRecordWake, subscribeToCommits } from '@heynixie/log/records';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { collectShownIDs } from '../layout/collect-shown-ids';
 import { readLayout } from '../layout/read-layout';

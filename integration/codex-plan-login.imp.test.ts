@@ -10,13 +10,13 @@ import { buildImpPort, buildImpSandboxAdapter, parseImpConfig } from '@heynixie/
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { buildGatewayBaseURL } from '@heynixie/spend';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
   encodeHostFrame,
   guestFrameSchema,
   turnFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { Server, createMcpHandler } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 

@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { promptsOverrideProposedCodec } from '../override/prompts-override-proposed-codec';
 import { buildPromptProposalHash } from '../prompt/build-prompt-proposal-hash';

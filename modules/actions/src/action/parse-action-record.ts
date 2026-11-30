@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, JSONValue } from '@heynixie/log';
+import type { EnvelopeRecord, JSONValue } from '@heynixie/log/records';
 import type {
   ActionRiskClass,
   ActionStatus,

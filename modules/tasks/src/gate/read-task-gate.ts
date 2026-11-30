@@ -1,5 +1,5 @@
-import type { RecordKind } from '@heynixie/log';
-import { readPauseSince, readSpendHoldSince, readSpendStopSince } from '@heynixie/log';
+import { readPauseSince, readSpendHoldSince, readSpendStopSince } from '@heynixie/log/pause';
+import type { RecordKind } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';

@@ -2,7 +2,7 @@ import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { nixieVersion } from '../nixie-version';
 import { startTestLog } from '../test-utils/start-test-log';
 import { writeStartRecord } from './write-start-record';

@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
 import { devicePagePaths } from '@heynixie/contract';
-import { buildPageFrame } from '@heynixie/wire';
+import { buildPageFrame } from '@heynixie/wire/fetch';
 import { runMockAPIRequest } from '../mocks/run-mock-api-request';
 
 interface StubAPIRequest {

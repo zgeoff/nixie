@@ -1,5 +1,5 @@
-import type { RecordInput } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { withdrawProposal, writeMcpProposal } from '../proposal/write-mcp-proposal';
 import { mcpServerChangedCodec } from '../record/mcp-server-changed-codec';

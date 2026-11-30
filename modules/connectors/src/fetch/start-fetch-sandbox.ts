@@ -9,8 +9,9 @@ import type {
   FetchReply,
   PackageReply,
   PageReply,
-} from '@heynixie/wire';
-import { decodeFetchGuestFrame, encodeFetchMessage, getLinkTargetLimit } from '@heynixie/wire';
+} from '@heynixie/wire/fetch';
+import { decodeFetchGuestFrame, encodeFetchMessage } from '@heynixie/wire/fetch';
+import { getLinkTargetLimit } from '@heynixie/wire/text';
 import type { HopScan } from '../page/gate-page-hops';
 import { gatePageHops } from '../page/gate-page-hops';
 import type { TimeLimit } from '../utils/wait-or-time-out';

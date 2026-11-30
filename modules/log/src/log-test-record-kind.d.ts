@@ -11,7 +11,7 @@ export type LogTestRecordKind =
   | 'task_created'
   | 'turn_finished';
 
-declare module './types' {
+declare module './record-kinds' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<LogTestRecordKind, true> {}
 }
@@ -23,7 +23,7 @@ export type LogTestErasableRecordKind =
   | 'tool_result'
   | 'turn_finished';
 
-declare module './types' {
+declare module './record-kinds' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface ErasableRecordKinds extends Record<LogTestErasableRecordKind, true> {}
 }

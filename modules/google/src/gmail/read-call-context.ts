@@ -1,5 +1,5 @@
-import type { ConnectorContext, ProviderFetch } from '@heynixie/connections';
-import type { JSONObject } from '@heynixie/log';
+import type { ConnectorContext, ProviderFetch } from '@heynixie/connections/connector';
+import type { JSONObject } from '@heynixie/log/records';
 import type { GmailAccess } from './types';
 
 // The live connection that a call's input names, which the endpoint put there before the call. Null

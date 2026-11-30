@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { installRestorePause } from '@heynixie/tasks';
+import { installRestorePause } from '@heynixie/tasks/task';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';

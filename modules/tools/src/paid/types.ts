@@ -1,5 +1,5 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import type { WriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
 import type { PaidCallCapCall, ToolOutcome } from '../types';
 
 // What a call to a paid tool charges, settled before the call is recorded: the charge lands in the

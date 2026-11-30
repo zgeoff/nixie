@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecordKeys } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecordKeys } from '@heynixie/log/records';
 import { z } from 'zod';
 import { openValue, sealValue } from '../backend/seal-value';
 import type { ConnectionRow } from '../types';

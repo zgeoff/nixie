@@ -1,7 +1,7 @@
 import { runSessionCompaction } from '@heynixie/compaction';
-import type { RecordInput } from '@heynixie/log';
-import type { StepResult } from '@heynixie/tasks';
-import type { SessionPoint } from '@heynixie/wire';
+import type { RecordInput } from '@heynixie/log/records';
+import type { StepResult } from '@heynixie/tasks/task';
+import type { SessionPoint } from '@heynixie/wire/guest';
 import type { InboxPlan, SessionStep } from '../types';
 import type { DroppedReplies } from '../utils/build-reply-voids';
 import { buildReplyVoids } from '../utils/build-reply-voids';

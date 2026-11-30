@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Selectable } from 'kysely';
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
 import type { MemoryTables } from '../types';

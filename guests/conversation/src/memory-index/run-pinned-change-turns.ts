@@ -1,6 +1,6 @@
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
-import { renderSystemMessage } from '@heynixie/wire';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildFiller } from '../sdk-contract/build-filler';

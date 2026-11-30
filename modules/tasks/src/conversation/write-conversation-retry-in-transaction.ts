@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { TaskState, TasksContext, TasksTables } from '../types';
 import { conversationTaskID } from '../utils/conversation-task-id';

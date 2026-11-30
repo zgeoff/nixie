@@ -1,4 +1,4 @@
-import type { RecoveryStarted } from '@heynixie/tasks';
+import type { RecoveryStarted } from '@heynixie/tasks/task';
 
 interface TaskName {
   readonly taskID: string;

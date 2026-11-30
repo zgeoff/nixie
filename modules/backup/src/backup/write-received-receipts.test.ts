@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { localDataStorage, subscribeToChanged, withWriteTransaction } from '@heynixie/log';
+import { subscribeToChanged, withWriteTransaction } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { writeReceivedReceipts } from './write-received-receipts';

@@ -1,6 +1,6 @@
-import { readImportedImageKeyIDs, readRecordImageUUIDs } from '@heynixie/connectors';
-import type { Erasable } from '@heynixie/log';
-import { readPlaceIDOfForget } from '@heynixie/policy';
+import { readImportedImageKeyIDs, readRecordImageUUIDs } from '@heynixie/connectors/image';
+import type { Erasable } from '@heynixie/log/erasure';
+import { readPlaceIDOfForget } from '@heynixie/policy/place';
 import type { APIContext } from '../../types';
 import { buildTransactionContext } from '../../utils/build-transaction-context';
 import { readPlaceKeyIDs } from '../read-place-key-ids';

@@ -1,6 +1,6 @@
 import type { Trigger } from '@heynixie/contract';
 import { isTimeZone } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readMessageTimeZone } from './read-message-time-zone';
 
 // The zone a fire's times show in: a schedule's own IANA zone, else the zone of the owner's newest

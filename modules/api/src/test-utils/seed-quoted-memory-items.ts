@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
 import type { APIContext } from '../types';

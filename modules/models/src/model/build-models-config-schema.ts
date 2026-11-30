@@ -1,5 +1,5 @@
-import type { HarnessCapability, HarnessID } from '@heynixie/wire';
-import { harnessCapabilities } from '@heynixie/wire';
+import type { HarnessCapability, HarnessID } from '@heynixie/wire/guest';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import { modelRoles } from '../role/model-roles';
 import { roleNeeds } from '../role/role-needs';

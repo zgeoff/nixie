@@ -1,4 +1,4 @@
-import type { LogRecord, RecordKind } from '@heynixie/log';
+import type { LogRecord, RecordKind } from '@heynixie/log/records';
 import { z } from 'zod';
 import { expiringWindowMs } from '../connection/pick-connection-status';
 import { breakLastedCodec } from '../record/break-lasted-codec';

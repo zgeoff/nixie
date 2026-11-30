@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 
 export async function writeReplyRecord(log: Log, text: string): Promise<number> {

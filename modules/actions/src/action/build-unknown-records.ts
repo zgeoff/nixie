@@ -1,6 +1,6 @@
-import type { ActionConnector } from '@heynixie/connectors';
-import type { JSONObject, RecordInput } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { ActionConnector } from '@heynixie/connectors/connector';
+import type { JSONObject, RecordInput } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionRow, OutcomeReason } from '../types';
 import { defaultRetryDelaysMs } from './default-retry-delays-ms';
 import { pickReconcileStep } from './pick-reconcile-step';

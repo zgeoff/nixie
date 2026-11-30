@@ -1,7 +1,7 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { PolicyPlace } from '@heynixie/policy';
-import { findPlace, parsePlace } from '@heynixie/policy';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { PolicyPlace } from '@heynixie/policy/place';
+import { findPlace, parsePlace } from '@heynixie/policy/place';
 import invariant from 'tiny-invariant';
 import { readSnapshotPlaces } from '../utils/read-snapshot-places';
 

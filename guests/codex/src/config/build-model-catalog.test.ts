@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { codexEfforts } from '@heynixie/wire';
+import { codexEfforts } from '@heynixie/wire/guest';
 import { codexVersion } from '../codex-version';
 import { buildModelCatalog } from './build-model-catalog';
 import bundled from './codex-0.166.0-bundled-efforts.json';

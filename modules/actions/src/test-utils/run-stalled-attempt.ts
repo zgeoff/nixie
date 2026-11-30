@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { claimAction } from '../action/claim-action';
 import { runActionAttempt } from '../action/run-action-attempt';

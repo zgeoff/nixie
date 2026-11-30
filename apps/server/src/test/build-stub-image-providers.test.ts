@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { imagesConfigSchema } from '@heynixie/connectors';
+import { imagesConfigSchema } from '@heynixie/connectors/image';
 import { buildStubImageProviders } from './build-stub-image-providers';
 
 test('it builds one stub for each profile of the images block', () => {

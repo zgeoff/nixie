@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { KeepRequest, MemoryTables, StoreParts } from '../types';
 import { requireItem } from '../utils/item/require-item';
 

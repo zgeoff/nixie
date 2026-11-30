@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition, ToolImage } from '@heynixie/tools/definition';
 
 export type ProviderResponse =

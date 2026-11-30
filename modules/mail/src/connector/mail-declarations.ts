@@ -1,4 +1,4 @@
-import type { EffectDeclaration } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 
 // The effect declaration of each tool of the mail module. Every field of an incoming mail is outside
 // content, so a result that holds one marks it untrusted. A send checks each recipient as a

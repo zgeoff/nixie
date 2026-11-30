@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild } from '@heynixie/log';
+import { runProjectionRebuild } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeTaskLimitRaise } from '../task/limit/write-task-limit-raise';

@@ -1,4 +1,4 @@
-import type { ClickedElement } from '@heynixie/wire';
+import type { ClickedElement } from '@heynixie/wire/computer';
 import { findURLHost } from './find-url-host';
 
 export interface ClickReach {

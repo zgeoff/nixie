@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { MemoryTables, RestoreRequest, StoreParts, VersionRef } from '../types';
 import { MemoryStateError } from '../utils/error/memory-state-error';

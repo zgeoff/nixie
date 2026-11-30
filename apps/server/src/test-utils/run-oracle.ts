@@ -1,7 +1,7 @@
 import { writeUnknownOutcomes } from '@heynixie/actions';
 import { readTestProjectionDrift } from '@heynixie/log/test-utils';
-import type { TaskState, TasksContext } from '@heynixie/tasks';
-import { runRestartSweep } from '@heynixie/tasks';
+import { runRestartSweep } from '@heynixie/tasks/runner';
+import type { TaskState, TasksContext } from '@heynixie/tasks/task';
 import type { TestTask } from '@heynixie/tasks/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startDataLog } from './start-data-log';

@@ -1,11 +1,17 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, JSONObject, JSONValue, Log, WriteTransaction } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type {
+  Definitions,
+  JSONObject,
+  JSONValue,
+  Log,
+  WriteTransaction,
+} from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolRun } from '@heynixie/tools/definition';
-import type { WakeRulesConfig } from '@heynixie/triggers';
-import type { FetchReply } from '@heynixie/wire';
+import type { WakeRulesConfig } from '@heynixie/triggers/wake';
+import type { FetchReply } from '@heynixie/wire/fetch';
 
 // The one interface through which nixie reaches the mail host. An adapter per host implements it;
 // the in-memory host stands in for tests and the test build.

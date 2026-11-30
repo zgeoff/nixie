@@ -5,7 +5,7 @@ import type {
   SkillVersion,
 } from '@heynixie/definitions';
 import { loadSkillVersions } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { loadSkillPin } from './load-skill-pin';
 import { recordSkillPin } from './record-skill-pin';
 

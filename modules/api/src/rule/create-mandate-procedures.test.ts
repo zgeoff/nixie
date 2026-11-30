@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { writeProposedRule } from '@heynixie/definitions';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readProposal } from '@heynixie/proposals';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';

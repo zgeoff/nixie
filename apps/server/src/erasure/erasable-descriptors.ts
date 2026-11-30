@@ -3,8 +3,8 @@ import {
   imageErasableDescriptor,
   recordErasableDescriptor,
 } from '@heynixie/api';
-import { connectionErasableDescriptor } from '@heynixie/connections';
-import type { ErasableDescriptor } from '@heynixie/log';
+import { connectionErasableDescriptor } from '@heynixie/connections/runtime';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 import {
   expiryErasableDescriptor,
   memoryItemErasableDescriptor,

@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { TasksTables } from '../types';
 import { isWakingRecord } from '../utils/is-waking-record';

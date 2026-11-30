@@ -1,5 +1,5 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
-import { erasureStartedCodec } from '@heynixie/log';
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import { noteForgettingCodec } from '../record/note-forgetting-codec';
 import { noteLinkedCodec } from '../record/note-linked-codec';
 import { noteUnlinkedCodec } from '../record/note-unlinked-codec';

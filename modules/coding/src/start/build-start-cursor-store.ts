@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { CodingContext, CodingTables, StartCursorStore } from '../types';
 
 // The queue stops resending a start under its key after 23 hours, so a cursor older than a day

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { startTestTasks } from '@heynixie/tasks/test-utils';
 import { writeOwnerMessages } from './write-owner-messages';
 

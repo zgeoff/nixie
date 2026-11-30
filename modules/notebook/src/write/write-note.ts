@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { countCodePoints } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import type { NoteIndex } from '../index/start-note-index';

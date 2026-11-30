@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 
 export type ProposalFamily = 'action' | 'memory' | 'skill' | 'rule_change' | 'mcp' | 'prompt';
 

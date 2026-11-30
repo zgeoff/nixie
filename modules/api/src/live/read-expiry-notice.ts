@@ -1,6 +1,7 @@
 import type { LogRecord as ContractRecord } from '@heynixie/contract';
-import type { LogRecord, LogTables } from '@heynixie/log';
-import { erasureFinishedCodec, erasureStartedCodec, readRecords } from '@heynixie/log';
+import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
+import type { LogRecord, LogTables } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import type { APIContext } from '../types';
 

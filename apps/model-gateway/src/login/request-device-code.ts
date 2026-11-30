@@ -1,4 +1,4 @@
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import { chatgptAuth } from './chatgpt-auth';
 import type { AuthFetch } from './chatgpt-auth';

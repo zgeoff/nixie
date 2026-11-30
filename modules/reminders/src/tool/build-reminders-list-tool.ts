@@ -1,6 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
 import type { ListedReminder } from '../reminder/read-reminder-list';
 import { readReminderList } from '../reminder/read-reminder-list';

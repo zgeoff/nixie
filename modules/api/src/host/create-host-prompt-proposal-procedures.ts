@@ -1,5 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import type { PendingPromptProposal, PromptAnswerContext } from '@heynixie/prompts';
 import { readPendingPromptProposals } from '@heynixie/prompts';
 import type { AnswerSettlement } from '@heynixie/proposals';

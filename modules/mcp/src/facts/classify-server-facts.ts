@@ -1,4 +1,4 @@
-import { parseCIDR } from '@heynixie/egress';
+import { parseCIDR } from '@heynixie/egress/address';
 import type { ServerFacts } from '../types';
 
 export type FactsChange = 'same' | 'widened' | 'narrowed';

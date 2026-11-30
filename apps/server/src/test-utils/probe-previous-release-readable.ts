@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { nixieSchema } from '@heynixie/db';
+import { nixieSchema } from '@heynixie/db/migration';
 import { $ } from 'bun';
 import { readPreviousReleaseTag } from './read-previous-release-tag';
 

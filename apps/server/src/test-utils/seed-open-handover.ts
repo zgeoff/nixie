@@ -1,4 +1,4 @@
-import { makeHandoverRecords } from '@heynixie/connectors';
+import { makeHandoverRecords } from '@heynixie/connectors/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';

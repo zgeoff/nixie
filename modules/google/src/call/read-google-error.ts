@@ -1,4 +1,4 @@
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { z } from 'zod';
 
 const reasonSchema = z.object({ reason: z.string().exactOptional() });

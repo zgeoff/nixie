@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { parseItemCursor } from '../item/parse-item-cursor';
 import type { MemoryState, MemoryTables } from '../types';
 import { subjectColumn } from '../utils/subject-column';

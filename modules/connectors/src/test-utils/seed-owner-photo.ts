@@ -1,6 +1,6 @@
-import type { Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import invariant from 'tiny-invariant';
 import { encodeTestImage } from './encode-test-image';
 

@@ -1,6 +1,11 @@
 import type { ActionsTables } from '@heynixie/actions';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { RunnerEndCause, RunnerEndCommit, TasksTables } from '@heynixie/tasks';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
+import type { RunnerEndCause, RunnerEndCommit } from '@heynixie/tasks/runner';
+import type { TasksTables } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { spawnToolNames } from '../connector/spawn-tool-names';

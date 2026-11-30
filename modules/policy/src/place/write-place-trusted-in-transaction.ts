@@ -1,4 +1,4 @@
-import type { Log, WriteTransaction } from '@heynixie/log';
+import type { Log, WriteTransaction } from '@heynixie/log/records';
 import type { PlaceKeyFault } from './check-place-key';
 import { formatPlaceKey } from './format-place-key';
 import type { PlaceContext } from './place-context';

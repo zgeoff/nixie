@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 import type { NotebookRecordKind } from './notebook-record-kind';
 
 // The records that hold a note's own text. The note's own forget takes them, so a record forget

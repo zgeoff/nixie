@@ -1,7 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import { readThreadNewestFirst } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readThreadNewestFirst } from '@heynixie/log/records';
 import { modelReplyCodec, readVoidedReplies } from '@heynixie/models';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 export interface TurnReplies {
   // the text of each reply the step wrote, oldest first

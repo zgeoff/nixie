@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { proposalsDeferredCodec, proposalsReturnedCodec } from '@heynixie/proposals';
-import { renderSystemMessage } from '@heynixie/wire';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 

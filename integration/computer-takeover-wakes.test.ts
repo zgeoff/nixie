@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { makeTakeoverRecords } from '@heynixie/connectors';
-import { createConversationTask } from '@heynixie/tasks';
+import { makeTakeoverRecords } from '@heynixie/connectors/computer';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { startTestComputer } from './test-utils/start-test-computer';

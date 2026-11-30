@@ -1,6 +1,6 @@
 import type { DefinitionsContext, RuleResolution } from '@heynixie/definitions';
 import { writeRuleResolutionInTransaction } from '@heynixie/definitions';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { APIContext, Identity } from '../types';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
 

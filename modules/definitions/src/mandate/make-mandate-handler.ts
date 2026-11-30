@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
-import { parseRule, renderRule } from '@heynixie/policy';
+import type { LogRecord } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { parseRule, renderRule } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,

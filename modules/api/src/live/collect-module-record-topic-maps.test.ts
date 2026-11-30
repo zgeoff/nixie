@@ -1,13 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import {
-  computerTakeoverRecordTopics,
-  imagesRecordTopics,
-  makeHandoverRecords,
-} from '@heynixie/connectors';
+import { computerTakeoverRecordTopics, makeHandoverRecords } from '@heynixie/connectors/computer';
+import { imagesRecordTopics } from '@heynixie/connectors/image';
 import { buildStubImageProvider, startTestImages } from '@heynixie/connectors/test-utils';
 import { buildTaskChangeKind } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { buildAllowVerdict, buildMockWriteCaller } from '@heynixie/memory/test-utils';
 import { buildNotebookMemory, defaultNotebookSettings, startNotebook } from '@heynixie/notebook';
@@ -15,14 +12,14 @@ import { buildNotebookToolCaller } from '@heynixie/notebook/test-utils';
 import { buildPromptWriteTool } from '@heynixie/prompts';
 import { startSpendWatcher } from '@heynixie/spend';
 import { buildMockGatewayStatus } from '@heynixie/spend/test-utils';
-import { createConversationTask, createTask } from '@heynixie/tasks';
+import { createConversationTask, createTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import {
   deliverTriggerBatch,
   writeArmedDefinitions,
   writeTriggerDeferral,
-} from '@heynixie/triggers';
+} from '@heynixie/triggers/source';
 import {
   buildTestArmedDefinition,
   buildTestTriggerCore,

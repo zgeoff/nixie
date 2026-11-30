@@ -1,5 +1,5 @@
 import type { ModelRole } from '@heynixie/models';
-import type { HarnessID } from '@heynixie/wire';
+import type { HarnessID } from '@heynixie/wire/guest';
 import type { TurnInputLogConfig } from '../turn-input-log-config-schema';
 import { pickCaptureSource } from './pick-capture-source';
 

@@ -1,5 +1,5 @@
 import type { SDKAssistantMessageError } from '@anthropic-ai/claude-agent-sdk';
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 import { match } from 'ts-pattern';
 
 export interface ModelCallError {

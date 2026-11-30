@@ -1,5 +1,5 @@
 import { buildCallCost } from '@heynixie/models/prices';
-import type { ModelCallUsage } from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { Measures, ProxyRoute } from '../types';
 import type { ReplyEstimate } from './build-reply-estimate';
 import { pickHighestRates } from './build-reply-estimate';

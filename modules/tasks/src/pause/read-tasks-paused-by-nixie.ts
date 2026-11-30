@@ -1,4 +1,4 @@
-import { readPauseSince } from '@heynixie/log';
+import { readPauseSince } from '@heynixie/log/pause';
 import type { Kysely } from 'kysely';
 import type { TasksTables } from '../types';
 

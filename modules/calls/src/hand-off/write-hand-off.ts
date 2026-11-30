@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';
 import type { Call, CallsContext, SmallTalkLine } from '../types';
 import { buildSpokeRecord } from './build-spoke-record';

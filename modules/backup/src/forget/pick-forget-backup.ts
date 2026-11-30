@@ -1,4 +1,4 @@
-import { backupReceiptSchema, parseBackupFile } from '@heynixie/wire';
+import { backupReceiptSchema, parseBackupFile } from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import type { BackupSetState } from '../types';
 

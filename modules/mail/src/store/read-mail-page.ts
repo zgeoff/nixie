@@ -1,5 +1,5 @@
-import { isWakeMatch } from '@heynixie/triggers';
-import type { WakeMatch } from '@heynixie/triggers';
+import { isWakeMatch } from '@heynixie/triggers/wake';
+import type { WakeMatch } from '@heynixie/triggers/wake';
 import type { MailContext, MailTables, StoredMailFields } from '../types';
 import { readMailFields } from './read-mail-fields';
 

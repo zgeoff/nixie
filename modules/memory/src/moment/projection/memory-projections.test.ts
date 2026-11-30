@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild, writeRecords } from '@heynixie/log';
+import { runProjectionRebuild, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildMockWriteCaller } from '../../test-utils/build-mock-write-caller';
 import { readMemoryRows } from '../../test-utils/read-memory-rows';

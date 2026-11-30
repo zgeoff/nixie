@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { FileSpec } from '@heynixie/sandbox';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { readImageEntry } from '../image/read-image-entry';

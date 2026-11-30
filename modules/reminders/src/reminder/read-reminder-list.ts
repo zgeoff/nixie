@@ -1,7 +1,8 @@
 import { triggerSchema } from '@heynixie/contract';
 import type { Trigger } from '@heynixie/contract';
-import { buildReminderTriggerID, readDefinitionNextFire, renderTrigger } from '@heynixie/triggers';
-import type { ReadZone } from '@heynixie/triggers';
+import { renderTrigger } from '@heynixie/triggers/schedule';
+import { buildReminderTriggerID, readDefinitionNextFire } from '@heynixie/triggers/source';
+import type { ReadZone } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { ReminderState, RemindersTables } from '../types';

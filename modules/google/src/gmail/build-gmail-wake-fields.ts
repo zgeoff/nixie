@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import type { BodyFields } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import type { BodyFields } from '@heynixie/policy/action';
 import { formatCardNames } from './format-card-names';
 
 // The approval card of a wake rule: the match in a sentence.

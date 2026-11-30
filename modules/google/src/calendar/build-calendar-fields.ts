@@ -1,5 +1,5 @@
-import type { StoredDestinationPermission } from '@heynixie/log';
-import type { BodyFields } from '@heynixie/policy';
+import type { StoredDestinationPermission } from '@heynixie/log/records';
+import type { BodyFields } from '@heynixie/policy/action';
 import { match } from 'ts-pattern';
 import { annotateRecipients } from '../gmail/annotate-recipients';
 import type { GmailCard } from '../gmail/gmail-card';

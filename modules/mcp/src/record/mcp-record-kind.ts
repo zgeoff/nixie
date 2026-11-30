@@ -12,7 +12,7 @@ export type McpRecordKind =
 // The tool form of a listing is the server's text, so it sits in the record's erasable fields.
 type McpErasableRecordKind = 'mcp.tool_listed';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<McpRecordKind, true> {}
 

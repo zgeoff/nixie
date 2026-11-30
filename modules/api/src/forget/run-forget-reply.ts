@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { z } from 'zod';
 import type { APIContext, ViewMemoryStore } from '../types';
 import { readClientAction } from '../utils/read-client-action';

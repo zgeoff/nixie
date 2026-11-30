@@ -1,5 +1,5 @@
-import type { Projection } from '@heynixie/log';
-import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log';
+import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
+import type { Projection } from '@heynixie/log/records';
 import { noteEditedCodec } from '../record/note-edited-codec';
 import { noteForgettingCodec } from '../record/note-forgetting-codec';
 import { noteForgottenCodec } from '../record/note-forgotten-codec';

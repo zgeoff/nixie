@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { localDataStorage, subscribeToChanged } from '@heynixie/log';
+import { subscribeToChanged } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { backupSetLayout, getBackupSetDir } from '@heynixie/wire';
+import { backupSetLayout, getBackupSetDir } from '@heynixie/wire/backup';
 import { getBackupStagingDir } from './get-backup-staging-dir';
 import { writeBackupNotices } from './write-backup-notices';
 import { writeReceivedReceipts } from './write-received-receipts';

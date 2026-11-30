@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { startTestReminders } from '../test-utils';
 import { readArmedReminders } from './read-armed-reminders';

@@ -1,4 +1,4 @@
-import type { StepResult } from '@heynixie/tasks';
+import type { StepResult } from '@heynixie/tasks/task';
 
 export interface TaskTurnEndFacts {
   // whether the turn reached the dollar limit: the budget's calls did, or the gateway's sandbox

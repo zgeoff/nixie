@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import { heldAnswersSchema } from '../projection/held-answers-schema';

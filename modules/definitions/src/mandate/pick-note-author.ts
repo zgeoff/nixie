@@ -1,4 +1,4 @@
-import type { Rule } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
 
 // A note reads as nixie's only when the rule belongs to a mandate that nixie proposed.
 export function pickNoteAuthor(

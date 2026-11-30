@@ -1,7 +1,7 @@
-import { readLiveAddressRefs } from '@heynixie/connections';
+import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { SeedResult } from '@heynixie/definitions';
 import { runInForceSeed, runSeed } from '@heynixie/definitions';
-import { writeOwnPlaces, writePersonalRemovals } from '@heynixie/policy';
+import { writeOwnPlaces, writePersonalRemovals } from '@heynixie/policy/place';
 import { readArmedReminders } from '@heynixie/reminders';
 import { listOwnPlaceSources } from '../place/list-own-place-sources';
 import type { SeedParts } from '../seed/run-queued-seed';

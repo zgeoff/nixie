@@ -1,4 +1,4 @@
-import type { Effect, EffectDeclaration } from '@heynixie/policy';
+import type { Effect, EffectDeclaration } from '@heynixie/policy/rules';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { TestServerTools } from './start-test-server';
 

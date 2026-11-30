@@ -1,10 +1,10 @@
-import type { LogRecord } from '@heynixie/log';
-import { subscribeToRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { subscribeToRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { RuleSource } from '@heynixie/policy';
-import type { TasksContext } from '@heynixie/tasks';
-import { isInboxRecord } from '@heynixie/tasks';
-import type { InboxMessage } from '@heynixie/wire';
+import type { RuleSource } from '@heynixie/policy/rules';
+import { isInboxRecord } from '@heynixie/tasks/inbox';
+import type { TasksContext } from '@heynixie/tasks/task';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { collectRecordSources } from '../step/collect-record-sources';
 import { takeSources } from '../step/take-sources';

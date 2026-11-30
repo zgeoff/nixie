@@ -1,4 +1,8 @@
-import type { ActionAttempt, CheckResponse, ConnectorContext } from '@heynixie/connections';
+import type {
+  ActionAttempt,
+  CheckResponse,
+  ConnectorContext,
+} from '@heynixie/connections/connector';
 import { callGoogle } from '../call/call-google';
 import { buildItemID } from '../gmail/build-item-id';
 import { parseItemID } from '../gmail/parse-item-id';

@@ -1,6 +1,6 @@
 import { triggerSchema } from '@heynixie/contract';
-import type { ArmedDefinition } from '@heynixie/triggers';
-import { buildReminderTriggerID } from '@heynixie/triggers';
+import type { ArmedDefinition } from '@heynixie/triggers/source';
+import { buildReminderTriggerID } from '@heynixie/triggers/source';
 import type { Transaction } from 'kysely';
 import type { RemindersTables } from '../types';
 

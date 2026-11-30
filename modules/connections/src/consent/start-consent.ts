@@ -1,4 +1,4 @@
-import { readRecordKeys, withWriteTransaction } from '@heynixie/log';
+import { readRecordKeys, withWriteTransaction } from '@heynixie/log/records';
 import { mintKey } from '../backend/mint-key';
 import { openValue, sealValue } from '../backend/seal-value';
 import { readLiveClient } from '../client/read-live-client';

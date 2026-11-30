@@ -1,4 +1,4 @@
-import type { DatabaseHeldBackend } from '@heynixie/connections';
+import type { DatabaseHeldBackend } from '@heynixie/connections/runtime';
 import type { HeldWiring } from '@heynixie/credentials';
 import invariant from 'tiny-invariant';
 

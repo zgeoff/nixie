@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { pauseNixieInTransaction, readRecords, withWriteTransaction } from '@heynixie/log';
-import { createConversationTask, createTask } from '@heynixie/tasks';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
+import { createConversationTask, createTask } from '@heynixie/tasks/task';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import { startTestAPI } from '../test-utils/start-test-api';
 import type { APITables } from '../types';

@@ -1,6 +1,6 @@
 import type { WorkerRunLimits } from '@heynixie/models';
-import type { TaskStartBounds } from '@heynixie/tasks';
-import { taskReportToolName } from '@heynixie/tasks';
+import { taskReportToolName } from '@heynixie/tasks/runs';
+import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { findToolPins, toSDKToolName } from '@heynixie/tools/names';
 import { silentEndToolName } from '../turn/build-silent-end-tool';

@@ -1,9 +1,9 @@
 import type { CompactionSettings, ContextSize } from '@heynixie/compaction';
 import { findCompactionHeadsUp, isCompactionDue } from '@heynixie/compaction';
-import type { Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { modelTurnEndedCodec } from '@heynixie/models';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { EventKind, NotedEvent } from '../types';
 
 export interface CompactionHeadsUp {

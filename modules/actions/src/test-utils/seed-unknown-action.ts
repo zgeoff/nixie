@@ -1,6 +1,6 @@
-import type { ActionConnector } from '@heynixie/connectors';
-import { claimLease } from '@heynixie/tasks';
-import type { TasksContext } from '@heynixie/tasks';
+import type { ActionConnector } from '@heynixie/connectors/connector';
+import { claimLease } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { runActionAttempt } from '../action/run-action-attempt';
 import type { ActionRow } from '../types';

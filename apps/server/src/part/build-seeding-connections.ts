@@ -1,4 +1,4 @@
-import type { Connections } from '@heynixie/connections';
+import type { Connections } from '@heynixie/connections/runtime';
 
 // A snapshot lists the accounts that are you, so a consent that connects an account runs the
 // in-force seed before its result goes back.

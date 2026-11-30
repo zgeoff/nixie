@@ -1,12 +1,7 @@
 import { expect, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
-import {
-  getDataFilePath,
-  getWALPath,
-  readRecordKeys,
-  readRecords,
-  removeRecordKey,
-} from '@heynixie/log';
+import { readRecordKeys, readRecords, removeRecordKey } from '@heynixie/log/records';
+import { getDataFilePath, getWALPath } from '@heynixie/log/storage';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { readProposal } from '@heynixie/proposals';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';

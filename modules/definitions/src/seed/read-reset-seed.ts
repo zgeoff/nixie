@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';

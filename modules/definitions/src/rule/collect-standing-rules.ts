@@ -1,5 +1,5 @@
-import { describeCondition, renderRule } from '@heynixie/policy';
-import type { RuleCondition } from '@heynixie/policy';
+import { describeCondition, renderRule } from '@heynixie/policy/rules';
+import type { RuleCondition } from '@heynixie/policy/rules';
 import type { RuleInForceEntry } from './read-rules-in-force';
 
 export interface StandingRule {

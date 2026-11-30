@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildTestTaskRun } from '@heynixie/tasks/test-utils';
 import { renderRunBlocks } from '../task/render-run-blocks';
 import { buildMockDefinitionBrief } from '../test-utils/build-mock-definition-brief';

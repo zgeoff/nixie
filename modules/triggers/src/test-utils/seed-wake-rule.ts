@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { WakeRuleInput } from '../types';
 import type { SetWakeRule } from '../wake/set-wake-rule-in-transaction';
 import { setWakeRuleInTransaction } from '../wake/set-wake-rule-in-transaction';

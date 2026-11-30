@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import { inboxKinds } from './inbox-kinds';
 import { isInboxRecord } from './is-inbox-record';
 import { isQueuedApproval } from './is-queued-approval';

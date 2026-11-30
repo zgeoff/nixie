@@ -1,9 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  exemptTaskInTransaction,
-  pauseNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+import { exemptTaskInTransaction, pauseNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readTasksPausedByNixie } from './read-tasks-paused-by-nixie';
 

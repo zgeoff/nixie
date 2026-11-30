@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { readLeftProposalIDs } from '@heynixie/proposals';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';

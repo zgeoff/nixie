@@ -1,4 +1,4 @@
-import type { WriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 

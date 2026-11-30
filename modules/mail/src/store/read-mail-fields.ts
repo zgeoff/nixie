@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { mailReceivedFieldsSchema } from '../record/mail-received-codec';
 import { mailSentFieldsSchema } from '../record/mail-sent-codec';
 import type { MailContext, MailTables, StoredMailFields } from '../types';

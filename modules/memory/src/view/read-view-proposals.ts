@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readEvidenceMessage } from '../evidence/read-evidence-message';
 import type { MemoryProposal } from '../gate/gate-context';
 import { readPendingProposals } from '../proposal/read-pending-proposals';

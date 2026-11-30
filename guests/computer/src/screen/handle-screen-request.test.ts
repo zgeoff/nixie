@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ScreenBinding } from '@heynixie/wire';
+import type { ScreenBinding } from '@heynixie/wire/computer';
 import type { ScreenRequest } from './handle-screen-request';
 import { handleScreenRequest } from './handle-screen-request';
 import type { DesktopDriver, DesktopWindow, ScreenTabs } from './types';

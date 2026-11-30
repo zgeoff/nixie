@@ -1,4 +1,8 @@
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { mcpHealthChangedCodec } from '../record/mcp-health-changed-codec';
 import type { McpContext } from '../types';
 import { hasHealthViewChanged } from './has-health-view-changed';

@@ -1,4 +1,4 @@
-import type { ErasureSessionCause } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
 import type { SessionCleanupCause } from '@heynixie/sessions/runner';
 
 // The causes whose sessions an erasure cleans. A record forget cleans the session of each start

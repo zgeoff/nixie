@@ -1,4 +1,4 @@
-import type { RuleNeed } from '@heynixie/policy';
+import type { RuleNeed } from '@heynixie/policy/rules';
 import type { GatedPinRequest, ReviewReason, WriteOutcome } from '../gate/gate-context';
 import { pickCoveringRule } from '../gate/pick-covering-rule';
 import { readItemText } from '../item/read-item-text';

@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
 import {
-  getDataFilePath,
-  getWALPath,
   readRecordKeys,
   withWriteTransaction,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
+import { getDataFilePath, getWALPath } from '@heynixie/log/storage';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createProposal } from '../../test-utils/create-proposal';
 import { lapseTestProposal } from '../../test-utils/lapse-test-proposal';

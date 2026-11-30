@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
-import { migrationsPlugin, sqliteWorkerEntry } from '@heynixie/db';
+import { sqliteWorkerEntry } from '@heynixie/db/database';
+import { migrationsPlugin } from '@heynixie/db/migration';
 import type { BunPlugin } from 'bun';
 import { testBuildIDs } from '../test/test-build-ids';
 

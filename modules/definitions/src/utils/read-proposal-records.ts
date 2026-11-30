@@ -1,5 +1,5 @@
-import type { Log, LogRecord, LogTables } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogRecord, LogTables } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { SharedProposal } from '@heynixie/proposals';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';

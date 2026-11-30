@@ -1,7 +1,7 @@
-import type { JSONObject } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import { checkPromptOverride } from '@heynixie/prompts';
-import { sandboxStartSchema } from '@heynixie/tasks';
+import { sandboxStartSchema } from '@heynixie/tasks/runner';
 import { checkCallCaps } from '@heynixie/tools/caps';
 import { collectHeldToolNames } from '@heynixie/tools/names';
 import { z } from 'zod';

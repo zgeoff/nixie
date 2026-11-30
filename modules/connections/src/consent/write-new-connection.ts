@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { ConnectionAccount } from '../connection/open-connection-values';
 import { sealConnectionValues } from '../connection/open-connection-values';
 import { writeAddressVersion } from '../connection/write-address-version';

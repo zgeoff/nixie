@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { startTestCalls } from '../test-utils';
 import { callSpokeCodec } from './call-spoke-codec';
 

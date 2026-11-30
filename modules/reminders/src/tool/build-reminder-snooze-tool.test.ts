@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { reminderSetCodec } from '../record/reminder-set-codec';

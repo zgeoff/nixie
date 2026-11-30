@@ -1,4 +1,4 @@
-import type { ContentSource } from '@heynixie/log';
+import type { ContentSource } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readItemKeys } from '../item-key/read-item-keys';
 import { itemLabelsCodec } from '../label/item-labels-codec';

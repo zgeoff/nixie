@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { makeRetireOneShot, readTaskDefinitionsOverlay } from '@heynixie/definitions';
 import { readTestRuntimeTasks } from '@heynixie/definitions/test-utils';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';
 import invariant from 'tiny-invariant';

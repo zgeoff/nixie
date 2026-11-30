@@ -1,6 +1,6 @@
 import { imageLimits } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { CodeFileSendsTables, CodeFilesTables } from './code-files-tables';
 import { parseCodeRunResult } from './parse-code-run-result';
 

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readInbox } from '../inbox/read-inbox';
 import { setFaultPointHandler } from '../lease/set-fault-point-handler';

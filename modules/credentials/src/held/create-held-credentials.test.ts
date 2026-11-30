@@ -1,6 +1,6 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { CredentialRefusalError } from '@heynixie/egress';
-import { readRecords } from '@heynixie/log';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
+import { readRecords } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildHeldSpec } from '../test-utils/build-held-spec';

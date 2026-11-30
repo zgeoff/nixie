@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { startTestLog } from '../../test-utils/start-test-log';
 import { makeTakeoverRecords } from './make-takeover-records';
 import { readOpenTakeover } from './read-open-takeover';

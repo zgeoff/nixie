@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { TaskRunnerDefinition } from '../runner/types';
 import type { TasksContext } from '../types';
 

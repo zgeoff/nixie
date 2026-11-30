@@ -1,5 +1,5 @@
-import type { McpOverrides } from '@heynixie/policy';
-import { parseMcpOverrides } from '@heynixie/policy';
+import type { McpOverrides } from '@heynixie/policy/mcp';
+import { parseMcpOverrides } from '@heynixie/policy/mcp';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 
 export interface McpDefinitions {

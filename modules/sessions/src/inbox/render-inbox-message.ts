@@ -1,7 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import { inboxKinds } from '@heynixie/tasks';
-import type { SystemMessageType } from '@heynixie/wire';
-import { mintBlockID, renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { inboxKinds } from '@heynixie/tasks/inbox';
+import type { SystemMessageType } from '@heynixie/wire/text';
+import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import { formatMessageWhen } from '../message/format-message-when';
 import type { TaskMessageView } from '../task/render-task-message';

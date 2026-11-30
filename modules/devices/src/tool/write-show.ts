@@ -1,5 +1,5 @@
 import type { ScreenContent } from '@heynixie/contract';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { deviceShownCodec } from '../record/device-shown-codec';
 import type { DeviceTables } from '../types';

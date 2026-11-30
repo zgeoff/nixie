@@ -1,5 +1,5 @@
 import type { DefinitionsInForce, SkillRef } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { loadSkillPin } from './load-skill-pin';
 import { skillsPinnedCodec } from './skills-pinned-codec';

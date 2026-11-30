@@ -1,4 +1,4 @@
-import type { ImageProvider, ImagesConfig } from '@heynixie/connectors';
+import type { ImageProvider, ImagesConfig } from '@heynixie/connectors/image';
 import { buildStubImageProvider } from './build-stub-image-provider';
 
 // One stub for each profile of the images block, in place of the profile's real provider.

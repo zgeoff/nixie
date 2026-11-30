@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { z } from 'zod';
 import { codeRunToolName } from './code-run-tool-name';
 import type { CodeSandboxLister } from './destroy-code-run-sandboxes';

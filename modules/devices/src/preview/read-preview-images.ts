@@ -1,6 +1,6 @@
-import { readImageEntry } from '@heynixie/connectors';
-import type { Log } from '@heynixie/log';
-import type { RenderFile } from '@heynixie/wire';
+import { readImageEntry } from '@heynixie/connectors/image';
+import type { Log } from '@heynixie/log/records';
+import type { RenderFile } from '@heynixie/wire/render';
 
 // The file of each image that the screen shows, by the image's short ID. An image that is missing
 // or that a forget removed has none.

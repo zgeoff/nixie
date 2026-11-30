@@ -1,4 +1,4 @@
-import type { CheckerResult, ConsentCheck } from '@heynixie/log';
+import type { CheckerResult, ConsentCheck } from '@heynixie/log/records';
 import { collectTypedPlaces } from '../place/collect-typed-places';
 import { isTypedPlaceCovering } from '../place/is-typed-place-covering';
 import type {

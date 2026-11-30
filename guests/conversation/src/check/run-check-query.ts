@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import type { CheckReply, CheckRequest } from '@heynixie/wire';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
 import { buildCheckOptions } from './build-check-options';
 
 export interface CheckDependencies {

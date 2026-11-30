@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { writeUnknownAnswer } from '@heynixie/actions';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
-import type { RunStep } from '@heynixie/tasks';
-import { claimTask, runTaskStep, writeTaskControl } from '@heynixie/tasks';
+import type { RunStep } from '@heynixie/tasks/task';
+import { claimTask, runTaskStep, writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readBinding } from '../session/read-binding';

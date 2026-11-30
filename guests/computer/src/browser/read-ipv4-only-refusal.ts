@@ -1,6 +1,6 @@
-import type { AddressCheck } from '@heynixie/egress';
-import { formatIPv4OnlyReason, isIPv6Only, toBareHost } from '@heynixie/egress';
-import type { ComputerReply } from '@heynixie/wire';
+import type { AddressCheck } from '@heynixie/egress/address';
+import { formatIPv4OnlyReason, isIPv6Only, toBareHost } from '@heynixie/egress/address';
+import type { ComputerReply } from '@heynixie/wire/computer';
 
 export interface IPv4OnlyCheck {
   readonly resolveHost: (host: string) => Promise<readonly string[]>;

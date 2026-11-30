@@ -21,7 +21,7 @@ import {
   writeMockBranchFile,
 } from '@heynixie/definitions-repo-github/mocks';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { network } from '@heynixie/mock-server';
 import {

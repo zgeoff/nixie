@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import type { CheckRequest } from '@heynixie/wire';
+import type { CheckRequest } from '@heynixie/wire/fetch';
 import { findCLIPath } from '../utils/find-cli-path';
 
 const verdictSchema = {

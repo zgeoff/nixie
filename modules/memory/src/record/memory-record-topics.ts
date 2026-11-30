@@ -1,4 +1,4 @@
-import type { LiveTopic } from '@heynixie/log';
+import type { LiveTopic } from '@heynixie/log/records';
 import type { MemoryRecordKind } from './memory-record-kind';
 
 // The topics each record kind changes, which the server registers with the log.

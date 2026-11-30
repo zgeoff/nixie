@@ -1,14 +1,14 @@
 import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { ExecStream } from '@heynixie/sandbox';
-import type { ComputerHopFrame, ComputerReply, VNCFrame } from '@heynixie/wire';
+import type { ComputerHopFrame, ComputerReply, VNCFrame } from '@heynixie/wire/computer';
 import {
   decodeComputerGuestFrame,
   decodeVNCFrame,
   encodeComputerMessage,
   encodeVNCFrame,
   vncChunkLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/computer';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
 import type { ComputerCall, ComputerScan, ScanVerdict } from './types';

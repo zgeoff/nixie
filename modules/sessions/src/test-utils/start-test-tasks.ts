@@ -2,13 +2,14 @@ import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Log, Writer } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { mapActionProposalRecord } from '@heynixie/policy';
+import { mapActionProposalRecord } from '@heynixie/policy/action';
 import { buildProposalsProjection } from '@heynixie/proposals';
-import { tasksProjections } from '@heynixie/tasks';
-import type { TasksContext, TasksTables } from '@heynixie/tasks';
+import { tasksProjections } from '@heynixie/tasks/task';
+import type { TasksContext, TasksTables } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionStore,
   buildTestRunSettings,

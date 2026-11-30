@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
 
 const checkerVerdict = z.object({ checker: z.object({ model: z.string() }) });

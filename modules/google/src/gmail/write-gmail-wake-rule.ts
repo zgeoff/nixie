@@ -1,6 +1,6 @@
-import { withWriteTransaction } from '@heynixie/log';
-import { setWakeRuleInTransaction } from '@heynixie/triggers';
-import type { SetWakeRule, WakeRuleInput } from '@heynixie/triggers';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { setWakeRuleInTransaction } from '@heynixie/triggers/wake';
+import type { SetWakeRule, WakeRuleInput } from '@heynixie/triggers/wake';
 import { buildGmailMailbox } from './build-gmail-mailbox';
 import type { GmailDeps } from './types';
 

@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 
 // The ID of the key that seals the record with this sequence, or null when it has none.
 export async function readRecordKeyID(

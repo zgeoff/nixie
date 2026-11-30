@@ -3,7 +3,7 @@ import type {
   ActionConnector,
   CheckResponse,
   ProviderResponse,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/connector';
 import { packageInputSchema } from '@heynixie/contract';
 import type { ToolOutcome } from '@heynixie/tools/definition';
 import { readPackageCard } from '../package/package-card';

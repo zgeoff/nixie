@@ -1,5 +1,5 @@
-import type { Projection } from '@heynixie/log';
-import { actionAnsweredCodec } from '@heynixie/policy';
+import type { Projection } from '@heynixie/log/records';
+import { actionAnsweredCodec } from '@heynixie/policy/action';
 import type { DefinitionsTables } from '../types';
 
 // One row per approved or declined answer to a no_rule ask. Always allow, a lapse and a

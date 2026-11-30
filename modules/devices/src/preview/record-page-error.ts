@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readLayout } from '../layout/read-layout';
 import type { DeviceStreams } from '../stream/create-device-streams';
 

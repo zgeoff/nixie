@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { mcpNoticeCodec } from '../record/mcp-notice-codec';
 import type { McpContext } from '../types';
 

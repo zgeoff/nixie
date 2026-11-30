@@ -1,5 +1,5 @@
-import type { JSONObject, WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { APIContext, Identity } from '../types';
 import { buildInputHash } from './build-input-hash';

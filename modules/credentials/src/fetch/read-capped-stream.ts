@@ -1,4 +1,4 @@
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { bodyBufferCapBytes, bodyTooLargeMessage } from './read-capped-body';
 
 // A decoded body that a test build's transport hands back, read up to the same cap.

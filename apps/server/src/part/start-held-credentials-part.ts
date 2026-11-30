@@ -1,6 +1,6 @@
 import { startSweep } from '@heynixie/clock';
-import type { DatabaseHeldBackend } from '@heynixie/connections';
-import { createDatabaseHeldBackend } from '@heynixie/connections';
+import type { DatabaseHeldBackend } from '@heynixie/connections/runtime';
+import { createDatabaseHeldBackend } from '@heynixie/connections/runtime';
 import { createCredentialRecorder } from '@heynixie/credentials';
 import { toErrorFields } from '@heynixie/logger';
 import type { ServerParts } from '../types';

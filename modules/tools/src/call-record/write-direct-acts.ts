@@ -1,6 +1,6 @@
-import type { Definitions } from '@heynixie/log';
-import type { Effect, PolicyDecision } from '@heynixie/policy';
-import { collectActedPlaces, writePlaceActed } from '@heynixie/policy';
+import type { Definitions } from '@heynixie/log/records';
+import { collectActedPlaces, writePlaceActed } from '@heynixie/policy/place';
+import type { Effect, PolicyDecision } from '@heynixie/policy/rules';
 import type { ToolCall } from '../types';
 import type { ToolCallOptions } from './tool-call-options';
 
