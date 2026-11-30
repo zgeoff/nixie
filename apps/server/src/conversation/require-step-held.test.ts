@@ -83,7 +83,7 @@ test('it accepts a call of a step that holds its lease', async () => {
 
   const held = ctx.requireStepHeld({ thread: step.taskID, stepRunID: step.stepRunID });
 
-  await expect(held).resolves.toBeUndefined();
+  await expect(held).toResolve();
 });
 
 test('it accepts a call of a run that has no step', async () => {
@@ -91,7 +91,7 @@ test('it accepts a call of a run that has no step', async () => {
 
   const held = ctx.requireStepHeld({ thread: 'conversation' });
 
-  await expect(held).resolves.toBeUndefined();
+  await expect(held).toResolve();
 });
 
 test('it refuses a call of a step whose task the owner stopped', async () => {
