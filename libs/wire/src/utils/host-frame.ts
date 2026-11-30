@@ -43,6 +43,8 @@ export const agentSDKTurnProfileSchema = z
 
 // The reasoning efforts that the pinned Codex CLI's bundled catalog lists. The CLI's protocol types
 // name an effort as an open string, so the codex guest's unit test checks this list instead.
+// The environment variable in which the Codex guest's CLI reads its API key
+export const codexAPIKeyEnvName = 'OPENAI_API_KEY';
 export const codexEfforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 const codexTurnProfileSchema = z

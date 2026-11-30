@@ -194,12 +194,13 @@ those reads stop, once a stream opens again.
 The page also says when nixie is failing to answer: the conversation's last step failed and its
 errors in a row reached the limit at which another task would fail. A turn that
 [the model API refused](../core/conversation-turns.md#a-call-the-model-api-refuses) shows the notice
-at its first failure, with the cause in plain words, such as "Claude quota reached". The notice
+at its first failure, with the cause in plain words, such as "Claude quota reached", which the model
+provider writes under its own name and the failed step's record carries as its `cause`. The notice
 gives the time of the next try, or says that the turn waits for the user's retry. It sits below the
 conversation, next to the newest message, with a Retry button that runs the failed turn again at
 once. The notice goes once a step commits or the user retries. The page reads all of it from the
-failed step's record, which holds the errors in a row, the limit, the reason and the retry time, or
-that the step waits for a retry.
+failed step's record, which holds the errors in a row, the limit, the reason, the cause and the
+retry time, or that the step waits for a retry.
 
 A long step can push that record off the newest page, so the page read also returns the thread's
 newest step end, and the notice reads it beside the records.

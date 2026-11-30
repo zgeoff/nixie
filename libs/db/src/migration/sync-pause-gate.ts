@@ -3,9 +3,8 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { readQueryRows } from '../read-query-rows';
 import { closeToOlderReaders } from './close-to-older-readers';
-import { pauseMigrationVersion } from './pause-migration-version';
+import { pickPauseReaderVersion } from './pick-pause-reader-version';
 import { reopenToOlderReaders } from './reopen-to-older-readers';
-import { spendMigrationVersion } from './spend-migration-version';
 
 export async function syncPauseGate(db: Kysely<unknown>): Promise<void> {
   await db.transaction().execute(async (tx) => {
@@ -33,9 +32,6 @@ export async function syncPauseGate(db: Kysely<unknown>): Promise<void> {
       return;
     }
 
-    // A spending pause holds the database closed to the release before the spending stop's tables.
-    const reader = pause.cause === 'spending' ? spendMigrationVersion : pauseMigrationVersion;
-
-    await closeToOlderReaders(tx, reader);
+    await closeToOlderReaders(tx, pickPauseReaderVersion(pause.cause));
   });
 }

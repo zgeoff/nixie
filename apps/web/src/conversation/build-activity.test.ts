@@ -981,6 +981,7 @@ test('it carries the cause of a failed step whose reason the client knows', () =
     sequence: 2,
     task: {
       error: 'the model gateway has no login',
+      cause: 'ChatGPT login needed: the operator runs model-gateway chatgpt-login',
       reason: 'model_auth.chatgpt_login',
       stepKey: 'task-a:2',
       taskID: 'task-a',
@@ -1210,6 +1211,7 @@ test('it voids the replies of a step that failed and leaves the rerun alone', ()
     task: {
       stepKey: 'step-1',
       taskID: 'conversation',
+      cause: 'Claude is overloaded',
       reason: 'model_api.overloaded',
       error: 'overloaded',
     },
@@ -1361,6 +1363,7 @@ test('it voids a reply that precedes the end record of a step that started befor
     task: {
       stepKey: 'step-1',
       taskID: 'conversation',
+      cause: 'Claude is overloaded',
       reason: 'model_api.overloaded',
       error: 'overloaded',
     },

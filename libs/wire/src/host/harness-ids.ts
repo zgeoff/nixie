@@ -15,7 +15,8 @@ export type HarnessCapability =
   | 'images'
   | 'turn-limit'
   | 'call-usage'
-  | 'context-window';
+  | 'context-window'
+  | 'input-capture';
 
 export const harnessCapabilityLists = {
   'agent-sdk': [
@@ -32,6 +33,7 @@ export const harnessCapabilityLists = {
     'turn-limit',
     'call-usage',
     'context-window',
+    'input-capture',
   ],
   codex: ['tools', 'fresh-session', 'interrupt', 'images', 'turn-limit', 'call-usage'],
 } as const satisfies Record<HarnessID, readonly HarnessCapability[]>;

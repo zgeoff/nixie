@@ -122,8 +122,9 @@ drops to that cause's version.
 
 The stop holds a task through the [task gate](../core/pause.md#the-task-gate): the gate reports
 `spend` while the stop's row stands, whatever the pause's cause and the task's exemption, and the
-claim filter leaves the task's work unclaimed. The row lives in the log module, so the tasks module
-reads it without importing the spend module.
+claim filter leaves the task's work unclaimed. The row and its records live in the spend module,
+which adds the hold to the tasks module's list, so the tasks module reads it without importing the
+spend module.
 
 Each conversation step calls `checkSpendTurns` before its model turn, which trips the stop when the
 turn count has reached a limit, then reads the task's gate in a read transaction. A step held for

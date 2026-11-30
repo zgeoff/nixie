@@ -43,3 +43,5 @@ export { seedOpenDefinitionRun } from './seed-open-definition-run';
 export { seedEndedDefinitionRun } from './seed-ended-definition-run';
 export { seedWithdrawnPendingTasks } from './seed-withdrawn-pending-tasks';
 export { createTestTaskInState } from './create-test-task-in-state';
+export { useStubHold } from './use-stub-hold';
+export type { StubHold } from './use-stub-hold';

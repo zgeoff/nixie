@@ -8,6 +8,7 @@ import { writeTaskControl } from '../task/write-task-control';
 import { buildTaskSeeder } from '../test-utils/build-task-seeder';
 import { seedConversationStep } from '../test-utils/seed-conversation-step';
 import { startTestTasks } from '../test-utils/start-test-tasks';
+import { useStubHold } from '../test-utils/use-stub-hold';
 import type { GateCaller } from '../types';
 import { buildGateFilter } from './build-gate-filter';
 import { isGateBarring } from './is-gate-barring';
@@ -76,7 +77,7 @@ async function setupTest() {
         exemptTaskInTransaction(tx, tasks.context.log, { taskID, by: 'session-a', definitions }),
       );
 
-      await logSeeds.spendStop();
+      useStubHold('spend').hold();
 
       return taskID;
     },

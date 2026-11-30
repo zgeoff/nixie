@@ -10,6 +10,7 @@ export type { OwnerImage, OwnerImageQuery } from '../../owner/read-owner-image';
 export { readOwnerImage } from '../../owner/read-owner-image';
 export { readInbox } from '../../inbox/read-inbox';
 export { toolChangedCodec } from '../../inbox/tool-changed-codec';
+export { waitNoticeCodec } from '../../inbox/wait-notice-codec';
 export { writeInboxRecordsInTransaction } from '../../inbox/write-inbox-records-in-transaction';
 export type { SettlementTarget } from '../../inbox/read-settlement-target';
 export { readSettlementTarget } from '../../inbox/read-settlement-target';

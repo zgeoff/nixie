@@ -174,41 +174,41 @@ and evals run it outside one, as [tests and checks](#tests-and-checks) describes
 Each module package covers one area of the architecture. Read the doc the table links for the
 package.
 
-| Package       | Area                                                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log`         | [The event log](core/event-log.md), keys, projections and the [single writer](core/database.md)                                                     |
-| `tasks`       | [Tasks](core/tasks.md), [leases](core/leases-and-restart-sweep.md), the inbox, waits and timers                                                     |
-| `actions`     | [The action queue](core/actions.md), attempts, outcomes and retries                                                                                 |
-| `models`      | [Model profiles](core/model-profiles.md), roles, cost, the harness definitions and the `model.*` session records                                    |
-| `sessions`    | The [conversation's turns](core/conversation-turns.md), [session opening](core/session-opening.md) and each system task's own session               |
-| `compaction`  | The [compactor](core/compaction.md) and its summary records                                                                                         |
-| `triggers`    | [Triggers](core/triggers.md): the trigger core, the arming hook, the watermark and the fire times                                                   |
-| `mail`        | [The assistant's mailbox](core/mailbox.md): the mail host interface, the stored mail, the mail tools and the send                                   |
-| `definitions` | [The definitions](core/definitions.md) and the path source                                                                                          |
-| `prompts`     | The built-in [prompts](core/prompts.md), their parts and templates, and the render that applies the overrides                                       |
-| `policy`      | [The decision point](policy/decision-point.md) and its fixed rules                                                                                  |
-| `api`         | [The API](channels/api.md): the oRPC router, device sessions and the live stream                                                                    |
-| `devices`     | [Devices](channels/devices.md): the device record, the screen state, the layouts, the pages and their events, the open streams and the device tools |
-| `calls`       | [Voice calls](channels/calls.md): the call state, its records, its price and budget, and the speech layer interface                                 |
-| `sandbox`     | The [sandbox adapter](connectors/sandboxes.md) interface, sandboxes by kind and the sandbox double                                                  |
-| `tools`       | The [tool endpoint](connectors/tool-calls.md) per task run                                                                                          |
-| `credentials` | The [credential store](connectors/credentials.md): the reference resolver, the fetcher, the model grant and the own-value set                       |
-| `connections` | The [credential database](connectors/credential-database.md): the database backend for OAuth tokens and the forget of a connection                  |
-| `connectors`  | The [web fetch](connectors/web-fetch.md), [time](connectors/time.md) and [search](connectors/search.md) and [image](connectors/images.md) tools     |
-| `google`      | [Google](connectors/google-connections.md): the connector, the Gmail, Calendar and Drive tools, the Gmail arrival source and the provider interface |
-| `coding`      | [Coding tasks](core/coding-tasks.md): the runner, its tools, the trigger source on a session's events and the release of a session                  |
-| `memory`      | The [memory store](memory/store.md) and its context                                                                                                 |
-| `notebook`    | The [notebook](memory/notebook.md): notes, their links, the tools and the forget                                                                    |
-| `backup`      | The snapshot sets and receipts of [backups](deployment/backups.md) and their schedule                                                               |
-| `ops`         | The health checks behind [the server's](deployment/server.md) health endpoint                                                                       |
-| `skills`      | [Skills](core/skills.md): the pins, the catalog, the skill tools and the skill proposals                                                            |
-| `proposals`   | The review lifecycle that [skill proposals](core/skills.md#skills-that-nixie-writes) run on: its moves, its lapse time and the lapse sweep          |
-| `turn-inputs` | The [turn-input log](policy/turn-input-log.md): the capture of a step, the intake, the removals and the reading                                     |
-| `budgets`     | [Budgets](policy/budgets.md): the ledger, the limits, the periods and the charges                                                                   |
-| `spend`       | [The spending stop](policy/spending-stop.md): the gate, the route limits, the raises, the plan logins and the display currency                      |
-| `mcp`         | [The MCP proxy](connectors/mcp-proxy.md): the servers, their tool listings, the pins, the sign-in and the calls                                     |
-| `phone`       | [The assistant's phone](connectors/phone.md): the stored texts, the phone tools, the arrival source and the provider interface                      |
-| `reminders`   | [Reminders](core/reminders.md): the reminder records, their tools and their moves                                                                   |
+| Package       | Area                                                                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log`         | [The event log](core/event-log.md), keys, projections and the [single writer](core/database.md)                                                                                        |
+| `tasks`       | [Tasks](core/tasks.md), [leases](core/leases-and-restart-sweep.md), the inbox, waits and timers                                                                                        |
+| `actions`     | [The action queue](core/actions.md), attempts, outcomes and retries                                                                                                                    |
+| `models`      | [Model profiles](core/model-profiles.md), roles, cost, the harness definitions and the `model.*` session records                                                                       |
+| `sessions`    | The [conversation's turns](core/conversation-turns.md), [session opening](core/session-opening.md) and each system task's own session                                                  |
+| `compaction`  | The [compactor](core/compaction.md) and its summary records                                                                                                                            |
+| `triggers`    | [Triggers](core/triggers.md): the trigger core, the arming hook, the watermark and the fire times                                                                                      |
+| `mail`        | [The assistant's mailbox](core/mailbox.md): the mail host interface, the stored mail, the mail tools and the send                                                                      |
+| `definitions` | [The definitions](core/definitions.md) and the path source                                                                                                                             |
+| `prompts`     | The built-in [prompts](core/prompts.md), their parts and templates, and the render that applies the overrides                                                                          |
+| `policy`      | [The decision point](policy/decision-point.md) and its fixed rules                                                                                                                     |
+| `api`         | [The API](channels/api.md): the oRPC router, device sessions and the live stream                                                                                                       |
+| `devices`     | [Devices](channels/devices.md): the device record, the screen state, the layouts, the pages and their events, the open streams and the device tools                                    |
+| `calls`       | [Voice calls](channels/calls.md): the call state, its records, its price and budget, and the speech layer interface                                                                    |
+| `sandbox`     | The [sandbox adapter](connectors/sandboxes.md) interface, sandboxes by kind and the sandbox double                                                                                     |
+| `tools`       | The [tool endpoint](connectors/tool-calls.md) per task run                                                                                                                             |
+| `credentials` | The [credential store](connectors/credentials.md): the reference resolver, the fetcher, the model grant and the own-value set                                                          |
+| `connections` | The [credential database](connectors/credential-database.md): the database backend for OAuth tokens and the forget of a connection                                                     |
+| `connectors`  | The [web fetch](connectors/web-fetch.md), [time](connectors/time.md) and [search](connectors/search.md) and [image](connectors/images.md) tools                                        |
+| `google`      | [Google](connectors/google-connections.md): the connector, the Gmail, Calendar and Drive tools, the Gmail arrival source and the provider interface                                    |
+| `coding`      | [Coding tasks](core/coding-tasks.md): the runner, its tools, the trigger source on a session's events and the release of a session                                                     |
+| `memory`      | The [memory store](memory/store.md) and its context                                                                                                                                    |
+| `notebook`    | The [notebook](memory/notebook.md): notes, their links, the tools and the forget                                                                                                       |
+| `backup`      | The snapshot sets and receipts of [backups](deployment/backups.md) and their schedule                                                                                                  |
+| `ops`         | The health checks behind [the server's](deployment/server.md) health endpoint                                                                                                          |
+| `skills`      | [Skills](core/skills.md): the pins, the catalog, the skill tools and the skill proposals                                                                                               |
+| `proposals`   | The review lifecycle that [skill proposals](core/skills.md#skills-that-nixie-writes) run on: its moves, its lapse time and the lapse sweep                                             |
+| `turn-inputs` | The [turn-input log](policy/turn-input-log.md): the capture of a step, the intake, the removals and the reading                                                                        |
+| `budgets`     | [Budgets](policy/budgets.md): the ledger, the limits, the periods and the charges                                                                                                      |
+| `spend`       | [The spending stop](policy/spending-stop.md): the gate, the route limits, the raises, the plan logins and the display currency, and the records, projections and gate hold of the stop |
+| `mcp`         | [The MCP proxy](connectors/mcp-proxy.md): the servers, their tool listings, the pins, the sign-in and the calls                                                                        |
+| `phone`       | [The assistant's phone](connectors/phone.md): the stored texts, the phone tools, the arrival source and the provider interface                                                         |
+| `reminders`   | [Reminders](core/reminders.md): the reminder records, their tools and their moves                                                                                                      |
 
 The other packages each hold one piece the modules and apps share:
 

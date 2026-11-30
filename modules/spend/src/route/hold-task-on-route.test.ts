@@ -1,11 +1,9 @@
 import { expect, test } from 'bun:test';
-import {
-  spendProviderStoppedCodec,
-  spendRouteClearedCodec,
-  spendRouteStoppedCodec,
-} from '@heynixie/log/pause';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
+import { spendProviderStoppedCodec } from '../record/spend-provider-stopped-codec';
+import { spendRouteClearedCodec } from '../record/spend-route-cleared-codec';
+import { spendRouteStoppedCodec } from '../record/spend-route-stopped-codec';
 import { readSpendProviderHolds } from '../stop/read-spend-provider-holds';
 import { readSpendRouteHolds } from '../stop/read-spend-route-holds';
 import { startTestSpend } from '../test-utils';

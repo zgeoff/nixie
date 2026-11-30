@@ -276,7 +276,12 @@ test('it shows a reply of a failed step muted with the cause of the failure', ()
         buildMockLogRecord({
           kind: 'task.step_errored',
           sequence: 3,
-          task: { reason: 'model_api.overloaded', stepKey: 'step-1', taskID: 'conversation' },
+          task: {
+            cause: 'Claude is overloaded',
+            reason: 'model_api.overloaded',
+            stepKey: 'step-1',
+            taskID: 'conversation',
+          },
         }),
       ]}
       taskMessageLayout="line"

@@ -66,7 +66,7 @@ export function createSpendGateway(options: SpendGatewayOptions): ModelMeter {
 
       return parseStatusAnswer(answer);
     },
-    readChatGPTLogins: async () => {
+    readPlanLogins: async () => {
       const answer = await send('GET', '/chatgpt-logins');
 
       return parseLoginsAnswer(answer);

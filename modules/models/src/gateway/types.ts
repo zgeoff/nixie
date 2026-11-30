@@ -161,7 +161,7 @@ export interface ModelMeter {
   readonly readStatus: () => Promise<Done<GatewayStatus> | Unreachable>;
 
   // the login of each plan route, by route ID
-  readonly readChatGPTLogins: () => Promise<
+  readonly readPlanLogins: () => Promise<
     Done<Readonly<Record<string, PlanLoginStatus>>> | Unreachable
   >;
   readonly postRaise: (

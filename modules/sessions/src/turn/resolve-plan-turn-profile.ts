@@ -1,8 +1,9 @@
 import type { HarnessProfile } from '@heynixie/models';
+import { planLogin } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
 import type { TurnStop } from '../types';
-import { ChatGPTLoginError } from './chatgpt-login-error';
 import { pickPlanLogin } from './pick-plan-login';
+import { PlanLoginError } from './plan-login-error';
 
 export interface PlanTurnProfileInput {
   readonly turnProfile: TurnProfile;
@@ -14,27 +15,18 @@ export interface PlanTurnProfileInput {
 // reads the answer the spend module holds, and never calls the gateway. A profile that is not a plan
 // profile passes through unchanged. It throws when the login is not usable, so no turn starts.
 export function resolvePlanTurnProfile(input: PlanTurnProfileInput): TurnProfile {
-  const profile = input.profile;
-
-  if (
-    profile.harness !== 'codex' ||
-    !profile.chatgptLogin ||
-    input.turnProfile.harness !== 'codex'
-  ) {
+  if (!planLogin.isProfile(input.profile) || !planLogin.isTurnProfile(input.turnProfile)) {
     return input.turnProfile;
   }
 
   const pick =
     input.spend === undefined
       ? ({ kind: 'failed', problem: 'the server has no spendStop section' } as const)
-      : pickPlanLogin(input.spend.planLogins.read(), profile.id);
+      : pickPlanLogin(input.spend.planLogins.read(), input.profile.id);
 
   if (pick.kind === 'failed') {
-    throw new ChatGPTLoginError(profile.id, pick.problem);
+    throw new PlanLoginError(input.profile.id, pick.problem);
   }
 
-  return {
-    ...input.turnProfile,
-    chatgptLogin: { accountID: pick.accountID, planType: pick.planType },
-  };
+  return planLogin.toTurnProfile(input.turnProfile, pick);
 }

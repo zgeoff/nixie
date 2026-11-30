@@ -25,14 +25,6 @@ test('it marks the tasks topic for a log reset on the started writer', async () 
   expect(ctx.changes).toStrictEqual([['tasks']]);
 });
 
-test('it marks the topics of a spend stop on the started writer', async () => {
-  const ctx = await setupTest();
-
-  await ctx.seed.spendStop();
-
-  expect(ctx.changes).toStrictEqual([['spend', 'nixie', 'tasks']]);
-});
-
 test('it marks the topics of a pause on the started writer', async () => {
   const ctx = await setupTest();
 

@@ -1,8 +1,4 @@
-import {
-  closeToOlderReaders,
-  pauseMigrationVersion,
-  spendMigrationVersion,
-} from '@heynixie/db/migration';
+import { closeToOlderReaders, pickPauseReaderVersion } from '@heynixie/db/migration';
 import type { Transaction } from 'kysely';
 import { writeRecordsInTransaction } from '../record/write-records-in-transaction';
 import type { Definitions, PauseCause, PauseLog } from '../types';
@@ -41,9 +37,7 @@ export async function pauseNixieInTransaction(
     },
   ]);
 
-  const reader = request.cause === 'spending' ? spendMigrationVersion : pauseMigrationVersion;
-
-  await closeToOlderReaders(tx, reader);
+  await closeToOlderReaders(tx, pickPauseReaderVersion(request.cause));
 }
 
 function requireRecoveryIDForRestore(request: PauseNixieRequest): void {

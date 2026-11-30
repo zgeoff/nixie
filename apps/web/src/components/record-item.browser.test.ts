@@ -59,7 +59,12 @@ test('it shows the reply of a failed attempt muted, with its label and cause, an
   await store.records.create({
     kind: 'task.step_errored',
     sequence: 4,
-    task: { reason: 'model_api.overloaded', stepKey: 'step-1', taskID: 'conversation' },
+    task: {
+      cause: 'Claude is overloaded',
+      reason: 'model_api.overloaded',
+      stepKey: 'step-1',
+      taskID: 'conversation',
+    },
   });
 
   await store.records.create({

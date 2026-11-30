@@ -1,15 +1,13 @@
 import { createShortID } from '@heynixie/db/database';
-import {
-  spendProviderClearedCodec,
-  spendProviderRestatedCodec,
-  spendProviderStoppedCodec,
-  spendRouteClearedCodec,
-  spendRouteRestatedCodec,
-  spendRouteStoppedCodec,
-  spendWaitNoticeCodec,
-} from '@heynixie/log/pause';
 import type { WriteTransaction } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { waitNoticeCodec } from '@heynixie/tasks/inbox';
+import { spendProviderClearedCodec } from '../record/spend-provider-cleared-codec';
+import { spendProviderRestatedCodec } from '../record/spend-provider-restated-codec';
+import { spendProviderStoppedCodec } from '../record/spend-provider-stopped-codec';
+import { spendRouteClearedCodec } from '../record/spend-route-cleared-codec';
+import { spendRouteRestatedCodec } from '../record/spend-route-restated-codec';
+import { spendRouteStoppedCodec } from '../record/spend-route-stopped-codec';
 import type { ProviderTrip, RouteTrip, SpendContext } from '../types';
 import { claimSettleOrder } from './claim-settle-order';
 import { collectProviderTrips } from './collect-provider-trips';
@@ -137,10 +135,10 @@ function buildWaitNotices(
   definitions: ReturnType<SpendContext['definitions']>,
 ) {
   return holds.map((hold) => ({
-    kind: spendWaitNoticeCodec.kind,
+    kind: waitNoticeCodec.kind,
     definitions,
     thread: hold.taskID,
-    payload: spendWaitNoticeCodec.encode({
+    payload: waitNoticeCodec.encode({
       shortID: createShortID(),
       taskID: hold.taskID,
       sinceMs: hold.sinceMs,

@@ -1,6 +1,7 @@
-import { pauseNixieInTransaction, spendStopTrippedCodec } from '@heynixie/log/pause';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import type { WriteTransaction } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { spendStopTrippedCodec } from '../record/spend-stop-tripped-codec';
 import type { SpendContext } from '../types';
 import type { TripPayload } from './pick-spend-move';
 import { readSpendStopRow } from './read-spend-stop-row';

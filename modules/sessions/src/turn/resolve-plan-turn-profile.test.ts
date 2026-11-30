@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile } from '@heynixie/models/test-utils';
 import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
-import { ChatGPTLoginError } from './chatgpt-login-error';
+import { PlanLoginError } from './plan-login-error';
 import { resolvePlanTurnProfile } from './resolve-plan-turn-profile';
 
 function setupTest() {
@@ -68,7 +68,7 @@ test.each([
       spend: ctx.spend,
     });
 
-  expect(resolve).toThrow(ChatGPTLoginError);
+  expect(resolve).toThrow(PlanLoginError);
   expect(resolve).toThrow(/model-gateway chatgpt-login/u);
 });
 
@@ -81,13 +81,13 @@ test('it fails a plan profile when the server has no spend context', () => {
       profile: ctx.planProfile,
       spend: undefined,
     }),
-  ).toThrow(ChatGPTLoginError);
+  ).toThrow(PlanLoginError);
 });
 
 test('it fails with the reason that the client maps and a wait for the owner', () => {
   const ctx = setupTest();
 
-  const error = new ChatGPTLoginError(ctx.planProfile.id, 'its login is needs_login');
+  const error = new PlanLoginError(ctx.planProfile.id, 'its login is needs_login');
 
   expect([error.reason, error.isWaitingForOwner, error.records]).toStrictEqual([
     'model_auth.chatgpt_login',

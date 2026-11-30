@@ -50,6 +50,7 @@ test('it binds the Agent SDK record, which speaks the Anthropic Messages API', (
     toolUseMetaKey: 'claudecode/toolUseId',
     toolCallWaitMs: 900_000,
     capabilities: harnessCapabilities['agent-sdk'],
+    providerName: 'Claude',
   });
 });
 

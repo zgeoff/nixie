@@ -28,6 +28,7 @@ export const tasksRecordTopics = {
   'task.meter_read': ['tasks'],
   'task.limit_notice': ['tasks'],
   'recovery.notice': ['tasks'],
+  'spend.wait_notice': ['tasks'],
   tool_changed: ['tasks'],
   'task.limits_raised': ['tasks'],
   'task.wake': ['tasks'],

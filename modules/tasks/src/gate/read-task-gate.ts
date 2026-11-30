@@ -1,10 +1,11 @@
-import { readPauseSince, readSpendHoldSince, readSpendStopSince } from '@heynixie/log/pause';
+import { readPauseSince } from '@heynixie/log/pause';
 import type { RecordKind } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { GateCaller, TaskGate, TaskHoldReason, TasksTables } from '../types';
-import { holdReasons } from './build-hold-checks';
+import { listHoldReasons } from './build-hold-checks';
+import { holdSources } from './hold-sources';
 import { pickGateRule } from './pick-gate-rule';
 import { readTaskHolds } from './read-task-holds';
 
@@ -18,7 +19,7 @@ export async function readTaskGate(
 ): Promise<TaskGate> {
   const holds = await readTaskHolds(db, taskID);
 
-  const reason = holdReasons.find(
+  const reason = listHoldReasons().find(
     (candidate) =>
       holds[candidate] && (caller === undefined || pickGateRule(caller, candidate) !== 'pass'),
   );
@@ -40,19 +41,13 @@ function readSince(
   reason: TaskHoldReason,
 ): Promise<number | null> {
   return match(reason)
-    .with('spend', () => readSpendSince(db, taskID))
     .with('nixie', () => readPauseTime(db))
     .with('limit', () => readNewestRecordTime(db, taskID, ['task.limit_reached']))
     .with('task', () => readNewestRecordTime(db, taskID, ['task.paused']))
     .with('ended', () => readEndedSince(db, taskID))
-    .exhaustive();
-}
-
-// the global stop's time when it stands, otherwise the time of the hold of the task's route
-async function readSpendSince(db: Kysely<unknown>, taskID: string): Promise<number | null> {
-  const global = await readSpendStopSince(db);
-
-  return global ?? readSpendHoldSince(db, taskID);
+    .otherwise(
+      (added) => holdSources.findSource(added)?.readSince(db, taskID) ?? Promise.resolve(null),
+    );
 }
 
 async function readPauseTime(db: Kysely<unknown>): Promise<number | null> {

@@ -5,7 +5,13 @@ import { writeMockRetry } from './write-mock-retry';
 test('it adds a revival of the conversation after a failed step', async () => {
   await store.records.create({
     kind: 'task.step_errored',
-    task: { taskID: 'conversation', errors: 1, isWaitingForRetry: true, reason: 'model_api.quota' },
+    task: {
+      taskID: 'conversation',
+      errors: 1,
+      isWaitingForRetry: true,
+      cause: 'Claude quota reached',
+      reason: 'model_api.quota',
+    },
   });
 
   const before = new Date();
@@ -39,7 +45,13 @@ test('it refuses a conversation whose last step committed', async () => {
 test('it returns the first result again for a repeated retry', async () => {
   await store.records.create({
     kind: 'task.step_errored',
-    task: { taskID: 'conversation', errors: 1, isWaitingForRetry: true, reason: 'model_api.quota' },
+    task: {
+      taskID: 'conversation',
+      errors: 1,
+      isWaitingForRetry: true,
+      cause: 'Claude quota reached',
+      reason: 'model_api.quota',
+    },
   });
 
   const first = await writeMockRetry({ clientActionID: '3b8e1f60-9a2d-4c75-8e14-6f0d2a9c5b38' });

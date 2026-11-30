@@ -1,6 +1,7 @@
-import { readPause, resumeNixieInTransaction, spendStopClearedCodec } from '@heynixie/log/pause';
+import { readPause, resumeNixieInTransaction } from '@heynixie/log/pause';
 import type { WriteTransaction } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { spendStopClearedCodec } from '../record/spend-stop-cleared-codec';
 import type { SpendContext } from '../types';
 import type { ClearReason } from './pick-spend-move';
 import { readSpendStopRow } from './read-spend-stop-row';

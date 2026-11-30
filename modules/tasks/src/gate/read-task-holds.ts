@@ -4,25 +4,26 @@ import type { TaskHolds } from '../types';
 import { buildHoldChecks } from './build-hold-checks';
 
 // The holds on a task, from one query, so they agree with each other. A task with no row has no
-// task hold: only nixie's pause and the spending stop reach it.
+// task hold: only nixie's pause and the holds that features add reach it.
 export async function readTaskHolds(db: Kysely<unknown>, taskID: string): Promise<TaskHolds> {
   const checks = buildHoldChecks(sql`${taskID}`);
 
   const row = await db
-    .selectNoFrom([
-      checks.ended.as('ended'),
-      checks.spend.as('spend'),
-      checks.nixie.as('nixie'),
-      checks.limit.as('limit'),
-      checks.task.as('task'),
-    ])
+    .selectNoFrom([...checks].map(([reason, check]) => check.as(reason)))
     .executeTakeFirstOrThrow();
 
+  const values: Record<string, unknown> = row;
+  const holds: Record<string, boolean> = {};
+
+  for (const reason of checks.keys()) {
+    holds[reason] = Boolean(values[reason]);
+  }
+
   return {
-    ended: Boolean(row.ended),
-    spend: Boolean(row.spend),
-    nixie: Boolean(row.nixie),
-    limit: Boolean(row.limit),
-    task: Boolean(row.task),
+    ...holds,
+    ended: Boolean(holds['ended']),
+    nixie: Boolean(holds['nixie']),
+    limit: Boolean(holds['limit']),
+    task: Boolean(holds['task']),
   };
 }

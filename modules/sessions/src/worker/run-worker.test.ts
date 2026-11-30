@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readSpendLedger } from '@heynixie/budgets';
+import { readLedger } from '@heynixie/budgets';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { JSONObject, RecordKinds } from '@heynixie/log/records';
 import { readRecords, writeRecords } from '@heynixie/log/records';
@@ -7,6 +7,7 @@ import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
 import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import { sandboxCreatedCodec } from '@heynixie/sandbox';
+import { useStubHold } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { GuestToolRun, ToolOutcome, ToolStepHold } from '@heynixie/tools/definition';
 import { buildMockToolContext, buildMockToolDefinition } from '@heynixie/tools/test-utils';
@@ -165,6 +166,7 @@ async function setupTest(config: SetupConfig = {}) {
   const gateway = buildStubModelMeter();
 
   // each spending check reads the time once, so a test can wait for a call's check
+  const stop = useStubHold('spend');
   const spendChecks = { count: 0, isTripped: config.isTripped === true };
 
   const worker = await startWorkerTool({
@@ -206,12 +208,14 @@ async function setupTest(config: SetupConfig = {}) {
     ...(config.hasSpendStop === true
       ? {
           spend: buildStubTurnStop({
-            checkTurns: async () => {
+            checkTurns: () => {
               spendChecks.count += 1;
 
               if (spendChecks.isTripped) {
-                await buildLogSeeder(host.context).spendStop();
+                stop.hold();
               }
+
+              return Promise.resolve();
             },
           }),
         }
@@ -294,6 +298,7 @@ async function setupTest(config: SetupConfig = {}) {
     clock,
     gateway,
     spendChecks,
+    spendHold: stop,
     spent,
     destroys,
     stoppedRuns,
@@ -308,7 +313,7 @@ async function setupTest(config: SetupConfig = {}) {
       return entries.map((entry) => entry.record);
     },
     readLedger: async () => {
-      const rows = await readSpendLedger(host.context.log.writer.db);
+      const rows = await readLedger(host.context.log.writer.db);
 
       return rows.map((row) => ({ counter: row.counter, unit: row.unit, amount: row.amount }));
     },
@@ -626,7 +631,7 @@ test('it refuses a worker at the turn limit of the spending stop, and starts no 
 test('it refuses a worker while a spending stop stands, with no spending checks configured, and starts no sandbox', async () => {
   const ctx = await setupTest();
 
-  await ctx.seed.spendStop();
+  ctx.spendHold.hold();
 
   const outcome = await ctx.callWorker({ question: 'Which cafes are open?' });
   const owners = await ctx.readOwners();

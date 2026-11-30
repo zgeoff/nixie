@@ -172,6 +172,57 @@ interface SpendTurnsFoldedTable {
   readonly through_sequence: number;
 }
 
+interface SpendStopTable {
+  readonly id: number;
+  readonly reason: string;
+  readonly period: string | null;
+  readonly measure: string | null;
+  readonly limit_amount: number | null;
+  readonly spent_amount: number | null;
+  readonly at: number;
+  readonly resets_at: number | null;
+  readonly updated_sequence: number;
+}
+
+interface SpendRouteStopTable {
+  readonly route_id: string;
+  readonly period: string;
+  readonly limit_amount: number;
+  readonly spent_amount: number;
+  readonly at: number;
+  readonly resets_at: number;
+  readonly updated_sequence: number;
+}
+
+interface SpendProviderStopTable {
+  readonly provider_id: string;
+  readonly period: string;
+  readonly limit_amount: number;
+  readonly spent_amount: number;
+  readonly at: number;
+  readonly resets_at: number;
+  readonly routes: string;
+  readonly updated_sequence: number;
+}
+
+interface SpendProviderHoldTable {
+  readonly task_id: string;
+  readonly provider_id: string;
+  readonly updated_sequence: number;
+}
+
+interface SpendRouteHoldTable {
+  readonly task_id: string;
+  readonly route_id: string;
+  readonly updated_sequence: number;
+}
+
+// The log's own table, which the readers of a stop join for the time of its record
+interface RecordTimeTable {
+  readonly sequence: number;
+  readonly recorded_at: number;
+}
+
 export type SpendTables = CheckedTables<
   Readonly<{
     spend_raises: SpendRaiseTable;
@@ -179,5 +230,12 @@ export type SpendTables = CheckedTables<
     spend_provider_raises: SpendProviderRaiseTable;
     spend_turns: SpendTurnTable;
     spend_turns_folded: SpendTurnsFoldedTable;
-  }>
+    spend_stop: SpendStopTable;
+    spend_route_stops: SpendRouteStopTable;
+    spend_route_holds: SpendRouteHoldTable;
+    spend_provider_stops: SpendProviderStopTable;
+    spend_provider_holds: SpendProviderHoldTable;
+    records: RecordTimeTable;
+  }>,
+  'records'
 >;

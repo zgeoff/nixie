@@ -271,7 +271,7 @@ test('it carries the errors in a row, the error limit and the retry time of a fa
   });
 });
 
-test('it carries the reason of a failed step that waits for a retry', () => {
+test('it carries the reason and the cause text of a failed step that waits for a retry', () => {
   const record = buildMockLogRecord({
     sequence: 15,
     recordedAt: new Date('2026-10-10T12:00:04Z'),
@@ -284,12 +284,14 @@ test('it carries the reason of a failed step that waits for a retry', () => {
       errors: 1,
       errorLimit: 3,
       reason: 'model_api.quota',
+      cause: 'Plum quota reached',
       claimableAt: Date.parse('2026-10-10T12:00:04Z'),
     },
     erasable: { status: 'shredded' },
   });
 
   expect(toContractRecord(record)?.task).toStrictEqual({
+    cause: 'Plum quota reached',
     errorLimit: 3,
     errors: 1,
     isWaitingForRetry: true,

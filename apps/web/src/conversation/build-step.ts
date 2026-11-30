@@ -4,7 +4,6 @@ import { collectPlaceNarrowings } from './collect-place-narrowings';
 import { collectSentFiles } from './collect-sent-files';
 import { collectSentMessages } from './collect-sent-messages';
 import { collectWorkers } from './collect-workers';
-import { formatFailureCause } from './format-failure-cause';
 import type { LiveRecord } from './use-live-records';
 
 export type StepStatus = 'done' | 'failed' | 'interrupted' | 'running';
@@ -20,8 +19,7 @@ export function buildStep(
   const task = records.find((record) => record.task !== undefined)?.task;
   const stepKey = records.find((record) => record.task?.stepKey !== undefined)?.task?.stepKey;
   const error = records.find((record) => record.task?.error !== undefined)?.task?.error;
-  const reason = records.find((record) => record.task?.reason !== undefined)?.task?.reason;
-  const cause = formatFailureCause(reason) ?? undefined;
+  const cause = records.find((record) => record.task?.cause !== undefined)?.task?.cause;
   const durationMs = status === 'running' ? undefined : findDuration(records);
   const recalls = records.filter((record) => record.recall !== undefined);
   const context = records.findLast((record) => record.context !== undefined)?.context;

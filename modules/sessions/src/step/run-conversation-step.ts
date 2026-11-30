@@ -1,5 +1,5 @@
 import { modelTurnEndedCodec } from '@heynixie/models';
-import { buildStepRunID, markSpendRefusal } from '@heynixie/tasks/runner';
+import { buildStepRunID, markHoldRefusal } from '@heynixie/tasks/runner';
 import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import {
   readTaskDirectory,
@@ -76,7 +76,7 @@ export async function runConversationStep(
     const isRefused = await holdTaskAfterFailure(conversation, input.taskID, startedAtMs);
 
     if (isRefused) {
-      markSpendRefusal(error);
+      markHoldRefusal(error);
     }
 
     throw error;

@@ -184,8 +184,11 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
     own mailbox and keeps its held matches held.
   - `fillSpendLists` fills the API's resume refusals with the refusal while the spending stop
     stands, and its raise hooks with the follow-up that sets the sandbox's limit after a raise, from
-    the `spendStop` section. With no `spendStop` section both lists are empty, so a Resume or a
-    raise never reads the spend module.
+    the `spendStop` section. It also fills the tasks module's holds with the spending stop's, so the
+    task gate checks the spend tables only with the section. With no `spendStop` section all three
+    lists are empty, so a Resume, a raise or a claim never reads the spend module. The stop's
+    projections and record kinds belong to the spend module, and a deployment with no section still
+    folds them, so a section that is added later finds the stop as it was left.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
     folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
     manifest keeps there still loads.

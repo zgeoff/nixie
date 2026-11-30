@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import { createPlanLoginsHolder, modelsConfigSchema, resolveRoleProfile } from '@heynixie/models';
 import { buildStubModelMeter, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
@@ -10,12 +10,18 @@ import {
   runNextStep,
   startTestSessionHost,
 } from '@heynixie/sessions/test-utils';
-import { buildTurnStop } from '@heynixie/spend';
+import { buildTurnStop, spendHoldSource, spendProjections } from '@heynixie/spend';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
-import { createConversationTask } from '@heynixie/tasks/task';
+import { createConversationTask, holdSources } from '@heynixie/tasks/task';
 import { createFakeClock } from '@zgeoff/testing/clock';
 
 async function setupTest() {
+  holdSources.set([spendHoldSource]);
+
+  onTestFinished(() => {
+    holdSources.set([]);
+  });
+
   const clock = createFakeClock({ startMs: Date.parse('2026-11-13T09:00:00.000Z') });
 
   const models = modelsConfigSchema.parse({
@@ -36,7 +42,7 @@ async function setupTest() {
     model_credentials: { anthropic: 'not-a-real-key' },
   });
 
-  const host = await startTestSessionHost({ clock });
+  const host = await startTestSessionHost({ clock, projections: spendProjections });
 
   const sandboxes = buildStubSandboxes();
   const tools = buildStubToolEndpoint();

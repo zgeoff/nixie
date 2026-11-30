@@ -51,8 +51,6 @@ export const leakExceptions: LeakExceptions = {
       'libs/contract/src/index.ts',
       'modules/api/src/session/create-spend-off-procedures.ts',
       'modules/api/src/session/feature-procedures.ts',
-      'modules/sessions/src/inbox/format-spend-wait.ts',
-      'modules/sessions/src/inbox/render-spend-wait-notice.ts',
       'modules/sessions/src/step/run-conversation-step.ts',
       'modules/sessions/src/worker/create-worker-stops.ts',
       'modules/sessions/src/worker/run-worker.ts',
@@ -219,9 +217,11 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the OAuth authorization code and its verifier, and no sandbox',
     },
     {
-      where: 'modules/budgets',
+      where: 'modules/budgets/src/types.ts',
       names: ['spend'],
-      removedBy: 'GEO-2881',
+      removedBy: 'never',
+      reason:
+        'the stored name of the ledger table, which a released migration created and the oldest reader still reads',
     },
     {
       where: 'modules/credentials',
@@ -230,20 +230,10 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the OAuth code verifier, and no sandbox',
     },
     {
-      where: 'modules/log',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/memory',
       names: ['search'],
       removedBy: 'never',
       reason: 'the search mode of memory recall, and not the web search feature',
-    },
-    {
-      where: 'modules/models',
-      names: ['openai'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/models/src/role/role-needs.ts',
@@ -267,7 +257,9 @@ export const leakExceptions: LeakExceptions = {
     {
       where: 'modules/policy',
       names: ['spend'],
-      removedBy: 'GEO-2881',
+      removedBy: 'never',
+      reason:
+        'the spend effect of a purchase and the spend counts of a budget, words of the rule and budget files that any purchase uses, and not the spending stop',
     },
     {
       where: 'modules/policy/src/place',
@@ -311,11 +303,6 @@ export const leakExceptions: LeakExceptions = {
     {
       where: 'modules/skills',
       names: ['github'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/tasks',
-      names: ['spend'],
       removedBy: 'GEO-2881',
     },
   ],

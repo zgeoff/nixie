@@ -36,6 +36,7 @@ test('it binds the Codex record, which speaks the OpenAI Responses API', () => {
     contextWindow: null,
     rewritesRequests: false,
     capabilities: harnessCapabilities.codex,
+    providerName: 'ChatGPT',
     session: null,
   });
 });

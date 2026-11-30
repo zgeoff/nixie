@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { readPause, spendWaitNoticeCodec } from '@heynixie/log/pause';
+import { readPause } from '@heynixie/log/pause';
 import {
   readRecords,
   subscribeToChanged,
@@ -8,6 +8,7 @@ import {
 } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { buildMockGatewayStatus, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
+import { waitNoticeCodec } from '@heynixie/tasks/inbox';
 import { waitForCondition } from '@heynixie/testing';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -420,7 +421,7 @@ test('it ends a wait notice no earlier than the hold began, when a task is held 
     kinds: ['spend.wait_notice'],
   });
 
-  expect(notices.map((entry) => spendWaitNoticeCodec.decode(entry.record.payload))).toStrictEqual([
+  expect(notices.map((entry) => waitNoticeCodec.decode(entry.record.payload))).toStrictEqual([
     { shortID: expect.any(String), taskID: 'task-a', sinceMs: heldAtMs, untilMs: heldAtMs },
   ]);
 });
@@ -491,7 +492,7 @@ test('it logs a failed poll and polls again', async () => {
 test('it holds the plan logins at each poll, and marks them unreachable when the gateway gives none', async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
   });
@@ -500,7 +501,7 @@ test('it holds the plan logins at each poll, and marks them unreachable when the
 
   const first = ctx.context.planLogins.read();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({ kind: 'unreachable', reason: 'down' });
+  ctx.gateway.readPlanLogins.mockResolvedValue({ kind: 'unreachable', reason: 'down' });
 
   await ctx.poll({ noAnswerSince: null, lastStopKey: null });
 
