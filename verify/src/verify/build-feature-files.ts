@@ -221,6 +221,15 @@ const google = [
   'apps/web/src/routes/settings.connections.*.tsx',
 ] as const;
 
+const mcp = [
+  'modules/mcp/**',
+  'modules/api/src/session/{create-host-mcp-off-procedures,create-mcp-off-procedures}.ts',
+  buildPartGlob('start-mcp-part'),
+  'apps/server/src/feature/fill-proposal-kinds.ts',
+  'apps/web/src/mcp/**',
+  'apps/web/src/routes/settings.mcp.tsx',
+] as const;
+
 const computer = [
   'guests/computer/**',
   'modules/api/src/computer/**',
@@ -333,13 +342,8 @@ const ownPaths = {
   'device-in-browser': devices,
   'device-screen': devices,
   'device-layout': [...devices, ...fetch],
-  'mcp-servers': [
-    'modules/mcp/**',
-    'modules/api/src/mcp/**',
-    buildPartGlob('start-mcp-part'),
-    'apps/web/src/mcp/**',
-    'apps/web/src/routes/settings.mcp.tsx',
-  ],
+  'mcp-servers': mcp,
+  'mcp-off': mcp,
   'live-updates': pause,
   'job-skills': ['modules/skills/**', 'apps/server/src/skill/**', ...definitions],
   'spend-routes': [

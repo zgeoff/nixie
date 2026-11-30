@@ -13,8 +13,7 @@ metadata:
 
 Use `bun verify` to start the app, use each feature your change touches the way a user would, and
 record a verdict that it works. Put the report in the PR with `bun verify publish`. Leave
-`bun verify gate` to CI: it reads the report from the PR description, and fails a PR that changes a
-feature with no verdict there.
+`bun verify gate` to CI: it fails a PR that changes a feature with no verdict in the report.
 
 ## Key rules
 
@@ -69,6 +68,7 @@ feature with no verdict there.
 | job-skills         | Give a job its skills                            | [references/feature-job-skills.md](references/feature-job-skills.md)                 |
 | calls-off          | Turn calls off                                   | [references/feature-calls-off.md](references/feature-calls-off.md)                   |
 | devices-off        | Turn devices off                                 | [references/feature-devices-off.md](references/feature-devices-off.md)               |
+| mcp-off            | Turn MCP off                                     | [references/feature-mcp-off.md](references/feature-mcp-off.md)                       |
 | search-images-off  | Turn search and images off                       | [references/feature-search-images-off.md](references/feature-search-images-off.md)   |
 | spend-routes       | Read each route's counts                         | [references/feature-spend-routes.md](references/feature-spend-routes.md)             |
 | device-in-browser  | Open the browser's own device full screen        | [references/feature-device-in-browser.md](references/feature-device-in-browser.md)   |
