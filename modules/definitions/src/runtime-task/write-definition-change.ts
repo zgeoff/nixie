@@ -2,7 +2,7 @@ import { createShortID } from '@heynixie/db/database';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { SeedResult } from '../rule/run-seed';
-import { seedInForceInTransaction } from '../seed/run-in-force-seed';
+import { runInForceSeedInTransaction } from '../seed/run-in-force-seed';
 import { writeTaskVersions } from '../task/write-task-versions';
 import type { DefinitionsInForce } from '../types';
 import { definitionChangedCodec } from './definition-changed-codec';
@@ -81,7 +81,7 @@ export async function writeDefinitionChange(
     },
   ]);
 
-  const seed = await seedInForceInTransaction(tx, context.inForceSeed);
+  const seed = await runInForceSeedInTransaction(tx, context.inForceSeed);
 
   if (seed.status === 'refused') {
     throw seed.error;

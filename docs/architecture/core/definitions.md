@@ -573,11 +573,11 @@ holds it.
 `pickDefinitionMove`, covers a define, an undefine and an undo, so every caller meets the same
 refusals. An undefine and an undo first run the seed of the definitions source, and go on with the
 repo version last read when that seed fails. In one write transaction the function then decides the
-move, writes `definition.changed` and runs `seedInForceInTransaction`, the body of the in-force
+move, writes `definition.changed` and runs `runInForceSeedInTransaction`, the body of the in-force
 seed, so the seed's hooks bind the task and arm the trigger at the commit. When that seed refuses,
-`seedInForceInTransaction` returns the refusal as a value and the function throws its error, so the
-transaction leaves no record. After the commit the function wakes the export without waiting for it.
-A fire written before the change keeps the hash it holds, because a record never changes.
+`runInForceSeedInTransaction` returns the refusal as a value and the function throws its error, so
+the transaction leaves no record. After the commit the function wakes the export without waiting for
+it. A fire written before the change keeps the hash it holds, because a record never changes.
 
 `nixie definitions resolve <id> --keep nixie|repo` ends a conflict. `nixie` moves the base to the
 repo's version. `repo` retires the change, and the seed in the same transaction puts the repo's

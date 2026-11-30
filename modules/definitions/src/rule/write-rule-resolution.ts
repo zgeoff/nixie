@@ -8,7 +8,7 @@ import { match } from 'ts-pattern';
 import type { DefinitionsContext } from '../runtime-task/types';
 import type { RuleContext } from '../runtime/write-runtime-rule';
 import { writeRuntimeRuleState } from '../runtime/write-runtime-rule-state';
-import { seedInForceInTransaction } from '../seed/run-in-force-seed';
+import { runInForceSeedInTransaction } from '../seed/run-in-force-seed';
 import type { DefinitionsTables } from '../types';
 import type { RuleResolution } from './pick-rule-resolution-move';
 import { pickRuleResolutionMove } from './pick-rule-resolution-move';
@@ -88,7 +88,7 @@ export async function writeRuleResolutionInTransaction(
     },
   ]);
 
-  const seed = await seedInForceInTransaction(tx, context.inForceSeed);
+  const seed = await runInForceSeedInTransaction(tx, context.inForceSeed);
 
   if (seed.status === 'refused') {
     throw seed.error;
