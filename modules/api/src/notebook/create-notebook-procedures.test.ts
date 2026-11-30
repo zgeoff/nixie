@@ -113,13 +113,13 @@ test('#notebook.listNotes leaves a retired note out unless showRetired is on, an
 
   expect([
     hidden.notes.map((note) => [note.note, note.isRetired]),
-    shown.notes.map((note) => [note.note, note.isRetired]).toSorted(),
+    shown.notes.map((note) => [note.note, note.isRetired]),
   ]).toStrictEqual([
     [[open.shortID, false]],
-    [
+    expect.toIncludeSameMembers([
       [open.shortID, false],
       [retired.shortID, true],
-    ].toSorted(),
+    ]),
   ]);
 });
 
