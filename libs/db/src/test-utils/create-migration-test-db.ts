@@ -25,13 +25,21 @@ export async function createMigrationTestDB(
       ? nixieSchema.migrations.length
       : nixieSchema.migrations.indexOf(options.before);
 
-  const template = readMigrationTemplate(count);
+  if (count === -1) {
+    throw new Error('The migration to stop before is not registered in the nixie schema');
+  }
 
-  const templateDir = await template;
+  const templateDir = await readMigrationTemplate(count);
   const prefix = await readRunPrefix();
   const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-migration-`));
 
-  await cp(templateDir, directory, { recursive: true });
+  try {
+    await cp(templateDir, directory, { recursive: true });
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true });
+
+    throw error;
+  }
 
   const db = new Kysely<unknown>({
     dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
@@ -42,9 +50,11 @@ export async function createMigrationTestDB(
     db,
     directory,
     [Symbol.asyncDispose]: async () => {
-      await db.destroy();
-
-      await rm(directory, { recursive: true, force: true });
+      try {
+        await db.destroy();
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
     },
   };
 }

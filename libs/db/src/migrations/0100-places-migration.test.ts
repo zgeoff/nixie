@@ -10,6 +10,7 @@ import { readQueryRows } from '../read-query-rows';
 import { nixieSchema } from '../schema/nixie-schema';
 import { SchemaTooNewError } from '../schema/schema-too-new-error';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { readRunPrefix } from '../test-utils/read-run-prefix';
 import { placesMigration } from './0100-places-migration';
 
@@ -31,12 +32,11 @@ async function setupTest() {
 
   return {
     db,
-    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
-    startPreviousRelease: () =>
-      runMigrations(db, {
-        schema: { migrations: nixieSchema.migrations.slice(0, 99), oldestReader: 0 },
-        copyDir: directory,
-      }),
+    openBeforePlaces: async () => {
+      const testDB = await createMigrationTestDB({ before: placesMigration });
+
+      return stack.use(testDB);
+    },
     readPlaces: () =>
       readQueryRows(
         sql`select place_id, short_id, origin, kind, trust, added_by, added_sequence,
@@ -63,10 +63,14 @@ test('it registers as migration 100, which the release before cannot read', () =
 
 test('it refuses to open the upgraded database to the release before it', async () => {
   const ctx = await setupTest();
+  const testDB = await ctx.openBeforePlaces();
 
-  await ctx.upgrade();
+  await runMigrations(testDB.db, { schema: nixieSchema, copyDir: testDB.directory });
 
-  const run = ctx.startPreviousRelease();
+  const run = runMigrations(testDB.db, {
+    schema: { migrations: nixieSchema.migrations.slice(0, 99), oldestReader: 0 },
+    copyDir: testDB.directory,
+  });
 
   await Promise.allSettled([run]);
 

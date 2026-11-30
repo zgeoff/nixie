@@ -35,9 +35,9 @@ test('it holds the tables of every migration when no migration is named', async 
   const ctx = setupTest();
 
   const testDB = await ctx.open();
-  const waits = await sql`select * from task_waits`.execute(testDB.db);
+  const shortIDs = await sql`select short_id from actions`.execute(testDB.db);
 
-  expect(waits.rows).toStrictEqual([]);
+  expect(shortIDs.rows).toStrictEqual([]);
 });
 
 test('it leaves out the tables of the named migration and keeps those of the one before it', async () => {
@@ -47,6 +47,14 @@ test('it leaves out the tables of the named migration and keeps those of the one
   const names = await ctx.readTableNames(testDB.db);
 
   expect(names).toStrictEqual(['images']);
+});
+
+test('it rejects a migration that the schema does not register', async () => {
+  const ctx = setupTest();
+  const unregistered = { ...devicesMigration };
+  const opened = ctx.open({ before: unregistered });
+
+  await expect(opened).rejects.toThrow();
 });
 
 test('it gives each call a database of its own', async () => {
