@@ -134,7 +134,7 @@ test file, run each one that the file needs, from the repo root:
   test run.
 - Run the GPT-Live test, which needs `OPENAI_API_KEY` and the headless browser from
   `bun run test:chromium`, with `NIXIE_GPT_LIVE=1 bun run test:gpt-live`. Without
-  `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
+  `NIXIE_GPT_LIVE=1`, its tests skip.
 
 ### The userns lane
 
@@ -174,12 +174,11 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
 ## The test build
 
 - Put test-only code that a product file holds inside `if (NIXIE_TEST_BUILD) { … }`.
-  `NIXIE_TEST_BUILD` is a global boolean constant, which
-  [`nixie-test-build.d.ts`](../../../nixie-test-build.d.ts) declares.
   [`define-test-build.ts`](../../../libs/testing/src/define-test-build.ts), a preload in the root
-  `bunfig.toml`, sets it to `true` for every `bun test` from the repo root, and nixie's test bundle
-  sets it at build time. Its release bundle sets it to `false`, so the bundler drops the guarded
-  code. [Crash tests](../../../docs/architecture/core/crash-tests.md) lists that code.
+  `bunfig.toml`, sets `NIXIE_TEST_BUILD` to `true` for every `bun test` from the repo root, and
+  nixie's test bundle sets it at build time. Its release bundle sets it to `false`, so the bundler
+  drops the guarded code. [Crash tests](../../../docs/architecture/core/crash-tests.md) lists that
+  code.
 - Leave code that only test files import without the guard.
 
 ## Where e2e code lives
