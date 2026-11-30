@@ -134,11 +134,11 @@ function renderSignature(signature: CommitSignature): readonly string[] {
     .with({ status: 'unsigned' }, () => [])
     .with({ status: 'verified' }, () => [
       '### Publisher signature',
-      "The publisher signed the commit, and GitHub verified the signature against the signer's account.",
+      "The publisher signed the commit, and the repository host verified the signature against the signer's account.",
     ])
     .with({ status: 'unverified' }, (unverified) => [
       '### Publisher signature',
-      `The publisher signed the commit, and GitHub could not verify the signature: ${renderCode(unverified.reason)}.`,
+      `The publisher signed the commit, and the repository host could not verify the signature: ${renderCode(unverified.reason)}.`,
     ])
     .exhaustive();
 }
@@ -181,12 +181,12 @@ function renderReview(review: CheckerAnswer | null): readonly string[] {
   ];
 }
 
-// GitHub refuses a pull request body past 65,536 characters, and the notes above the report take a
+// A pull request host refuses a body past 65,536 characters, and the notes above the report take a
 // few hundred.
 const maxReportCharacters = 60_000;
 
 const cutNote =
-  'nixie cut the report here, because it passed the size GitHub allows; read the files.';
+  'nixie cut the report here, because it passed the size a pull request allows; read the files.';
 
 // Each line closes its own code spans, so a cut at a line end keeps every value inside its fence.
 function cutReport(text: string): string {

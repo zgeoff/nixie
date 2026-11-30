@@ -9,14 +9,13 @@ export function buildGitHubSkillSource(readPage: ReadPage): SkillSource {
   return {
     label: 'GitHub',
     exampleRepository,
+    refuseRepository: (address) =>
+      parseGitHubRepository(address) === null ? refuseAddress(address) : null,
     readSkill: async (request, limits) => {
       const repository = parseGitHubRepository(request.repository);
 
       if (repository === null) {
-        return {
-          status: 'refused',
-          reason: `${request.repository} is not a GitHub repository URL; give one such as ${exampleRepository}`,
-        };
+        return { status: 'refused', reason: refuseAddress(request.repository) };
       }
 
       const read = await readGitHubSkill(
@@ -30,4 +29,8 @@ export function buildGitHubSkillSource(readPage: ReadPage): SkillSource {
         : read;
     },
   };
+}
+
+function refuseAddress(address: string): string {
+  return `${address} is not a GitHub repository URL; give one such as ${exampleRepository}`;
 }

@@ -69,3 +69,13 @@ test('it names itself for the tool that offers it', async () => {
     exampleRepository: 'https://github.com/example/skills',
   });
 });
+
+test('it refuses an address that is not a GitHub repository before it reads anything', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.source.refuseRepository('https://github.com/example/skills')).toBeNull();
+
+  expect(ctx.source.refuseRepository('https://gitlab.example/example/skills')).toBe(
+    'https://gitlab.example/example/skills is not a GitHub repository URL; give one such as https://github.com/example/skills',
+  );
+});

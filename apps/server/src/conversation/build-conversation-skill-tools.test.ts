@@ -70,6 +70,7 @@ test('it serves skill_vendor when the deployment exports to a definitions repo',
     source: {
       label: 'Example host',
       exampleRepository: 'https://git.example/example/skills',
+      refuseRepository: () => null,
       readSkill: () => Promise.resolve({ status: 'refused', reason: 'no read in this test' }),
     },
     repo: ctx.definitionsRepo,

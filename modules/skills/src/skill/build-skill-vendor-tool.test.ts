@@ -195,7 +195,12 @@ test.each([
   );
 
   const tool = buildSkillVendorTool({
-    source: { label: 'Example host', exampleRepository: 'https://git.example/a/b', readSkill },
+    source: {
+      label: 'Example host',
+      exampleRepository: 'https://git.example/a/b',
+      refuseRepository: () => null,
+      readSkill,
+    },
     repo: ctx.definitions,
     readReviewer: () => null,
   });
@@ -345,7 +350,12 @@ test('it refuses a review when no review model runs, before it fetches', async (
   );
 
   const tool = buildSkillVendorTool({
-    source: { label: 'Example host', exampleRepository: 'https://git.example/a/b', readSkill },
+    source: {
+      label: 'Example host',
+      exampleRepository: 'https://git.example/a/b',
+      refuseRepository: () => null,
+      readSkill,
+    },
     repo: ctx.definitions,
     readReviewer: () => null,
   });
@@ -368,6 +378,47 @@ test('it refuses a review when no review model runs, before it fetches', async (
   expect(outcome).toStrictEqual({
     status: 'error',
     message: 'no review model runs in this deployment, so call again without review',
+  });
+
+  expect(readSkill).not.toHaveBeenCalled();
+});
+
+test('it refuses a repository the source does not read before it checks for a review model', async () => {
+  const ctx = await setupTest();
+
+  const readSkill = mock(() =>
+    Promise.resolve<SkillSourceRead>({ status: 'refused', reason: 'no read expected' }),
+  );
+
+  const tool = buildSkillVendorTool({
+    source: {
+      label: 'Example host',
+      exampleRepository: 'https://git.example/a/b',
+      refuseRepository: (repository) => `${repository} is not a repository this source reads`,
+      readSkill,
+    },
+    repo: ctx.definitions,
+    readReviewer: () => null,
+  });
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'skill_vendor',
+      input: {
+        repository: 'https://other.example/example/skills',
+        path: 'tide-tables',
+        commit: '3f6c1a528e0b4d7a9c215b7e4f0d9a133f6c1a52',
+        review: true,
+      },
+      toolUseID: null,
+    },
+    ctx.context,
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'https://other.example/example/skills is not a repository this source reads',
   });
 
   expect(readSkill).not.toHaveBeenCalled();

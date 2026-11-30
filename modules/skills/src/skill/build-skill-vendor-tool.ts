@@ -80,7 +80,7 @@ async function runSkillVendor(
   queue: KeyedQueue,
   call: ToolCall,
 ): Promise<ToolOutcome> {
-  const input = parseSkillVendorInput(call.input);
+  const input = parseSkillVendorInput(call.input, context.source.refuseRepository);
 
   if (input.status === 'refused') {
     return { status: 'error', message: input.reason };

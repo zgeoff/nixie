@@ -71,8 +71,8 @@ interface PollSpec<Cursor extends JSONValue> {
 }
 
 type PollAnswer<Cursor> =
-  | { kind: 'changes'; cursor: Cursor; events: PolledEvent[] }
-  | { kind: 'resynced'; cursor: Cursor; events: PolledEvent[]; reason: ResyncReason }
+  | { kind: 'changes'; cursor: Cursor; events: PolledPayload[] }
+  | { kind: 'resynced'; cursor: Cursor; events: PolledPayload[]; reason: ResyncReason }
   | { kind: 'failed'; reason: string; status?: number; after?: number }; // after: the service's retry time, ms
 
 type ResyncReason = 'history_expired' | 'sync_token_gone'; // Gmail's 404, Calendar's 410
@@ -115,12 +115,16 @@ interface PollEvent {
   // an etag, '<connectionID>|<eventID>|cancelled'. The core appends '|<sequence>': the sequence of
   // the event's newest trigger_polled row with an etag, or 0 when it has none.
   occurredAt: string; // ISO: the start of the poll that found it
-  payload: PolledEvent;
+  payload: PolledPayload;
 }
 
-// The triggers module holds a polled event as JSON and names no connector. The Google module owns
-// the two shapes below and its connector fills the list of sources.
-type PolledEvent = PolledMail | PolledCalendarChange;
+// The triggers module holds a polled event as JSON and names no connector, so its contracts take
+// PolledPayload. The Google module owns the two shapes below, and its connector builds each one into
+// a PolledPayload.
+type PolledPayload = JSONObject;
+
+// google module. What the Google connector's two polls build.
+type GooglePolledEvent = PolledMail | PolledCalendarChange;
 
 // A field marked erasable sits in the erasable fields of the trigger.polled record.
 interface PolledMail {
@@ -268,7 +272,7 @@ interface TriggerPolled {
   connectionID: string;
   dedupeKey: string;
   polledAt: string;
-  event: PolledEvent;
+  event: PolledPayload;
 }
 
 // triggers module. On no thread. No erasable field.

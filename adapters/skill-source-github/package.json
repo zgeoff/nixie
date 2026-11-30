@@ -16,6 +16,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@heynixie/mock-server": "workspace:*",
+    "msw": "catalog:",
     "tiny-invariant": "catalog:"
   }
 }

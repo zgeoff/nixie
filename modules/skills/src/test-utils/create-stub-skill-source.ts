@@ -20,6 +20,7 @@ export function createStubSkillSource(options: StubSkillSourceOptions): StubSkil
     source: {
       label: 'Example host',
       exampleRepository: 'https://git.example/example/skills',
+      refuseRepository: () => null,
       readSkill: (request) => {
         if (request.repository !== options.repository || request.commit !== stubCommit) {
           return Promise.resolve({

@@ -39,6 +39,9 @@ export interface SkillSource {
   readonly label: string;
   readonly exampleRepository: string;
 
+  // The reason a repository address is not one this source reads, or null when it is.
+  readonly refuseRepository: (repository: string) => string | null;
+
   readonly readSkill: (
     request: SkillSourceRequest,
     limits: SkillSourceLimits,

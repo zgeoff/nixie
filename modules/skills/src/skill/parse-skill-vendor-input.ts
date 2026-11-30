@@ -5,13 +5,22 @@ export type SkillVendorInput =
   | { readonly status: 'ok'; readonly source: SkillSourceRequest }
   | { readonly status: 'refused'; readonly reason: string };
 
-export function parseSkillVendorInput(input: JSONObject): SkillVendorInput {
+export function parseSkillVendorInput(
+  input: JSONObject,
+  refuseRepository: (repository: string) => string | null,
+): SkillVendorInput {
   const repository = input['repository'];
   const path = input['path'];
   const commit = input['commit'];
 
   if (typeof repository !== 'string' || typeof path !== 'string' || typeof commit !== 'string') {
     return buildRefusal('give the repository, the path and the commit, each as a string');
+  }
+
+  const repositoryReason = refuseRepository(repository);
+
+  if (repositoryReason !== null) {
+    return buildRefusal(repositoryReason);
   }
 
   const folder = parseFolderPath(path);

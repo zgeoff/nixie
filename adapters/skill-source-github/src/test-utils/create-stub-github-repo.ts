@@ -1,7 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { network } from '@heynixie/mock-server';
 import type { PageReply } from '@heynixie/wire/fetch';
 import { $ } from 'bun';
+import { HttpResponse, http } from 'msw';
 import type { ReadPage } from '../read-github-skill';
 
 export interface StubGitHubRepoOptions {
@@ -53,30 +55,41 @@ export async function createStubGitHubRepo(
   const api = `https://api.github.com/repos/${options.owner}/${options.name}/git/`;
   const raw = `https://raw.githubusercontent.com/${options.owner}/${options.name}/`;
 
-  return {
-    commit: head.trim(),
-    gitEnv: git.env,
-    readPage: (url) => {
-      if (url.startsWith(`${api}commits/`)) {
-        return readCommit(git, url, url.slice(`${api}commits/`.length), options);
-      }
+  const readStubPage = (url: string): Promise<PageReply> => {
+    if (url.startsWith(`${api}commits/`)) {
+      return readCommit(git, url, url.slice(`${api}commits/`.length), options);
+    }
 
-      if (url.startsWith(`${api}trees/`)) {
-        const [sha = '', query] = url.slice(`${api}trees/`.length).split('?');
+    if (url.startsWith(`${api}trees/`)) {
+      const [sha = '', query] = url.slice(`${api}trees/`.length).split('?');
 
-        return readTree(git, url, sha, query === 'recursive=1');
-      }
+      return readTree(git, url, sha, query === 'recursive=1');
+    }
 
-      if (url.startsWith(raw)) {
-        const [ref = '', ...parts] = url.slice(raw.length).split('/');
-        const path = parts.map((part) => decodeURIComponent(part)).join('/');
+    if (url.startsWith(raw)) {
+      const [ref = '', ...parts] = url.slice(raw.length).split('/');
+      const path = parts.map((part) => decodeURIComponent(part)).join('/');
 
-        return readRaw(git, url, ref, path);
-      }
+      return readRaw(git, url, ref, path);
+    }
 
-      return Promise.resolve(buildJSONPage(url, 404, { message: 'Not Found' }));
-    },
+    return Promise.resolve(buildJSONPage(url, 404, { message: 'Not Found' }));
   };
+
+  // The stub answers over the test network, so the code under test sends real requests.
+  network.use(
+    http.get(/^https:\/\/(?:api\.github\.com|raw\.githubusercontent\.com)\//u, async (info) => {
+      const page = await readStubPage(info.request.url);
+
+      const body = page.kind === 'page' ? (page.text ?? '') : '';
+      const status = page.kind === 'page' ? page.status : 500;
+      const contentType = (page.kind === 'page' ? page.contentType : null) ?? 'text/plain';
+
+      return new HttpResponse(body, { status, headers: { 'content-type': contentType } });
+    }),
+  );
+
+  return { commit: head.trim(), gitEnv: git.env, readPage: readPageOverHTTP };
 }
 
 async function readCommit(
@@ -168,6 +181,23 @@ async function readRaw(git: StubGit, url: string, ref: string, path: string): Pr
     status: isFound ? 200 : 404,
     contentType: 'text/plain; charset=utf-8',
     text,
+    links: [],
+    isTruncated: false,
+    blocked: null,
+  };
+}
+
+async function readPageOverHTTP(url: string): Promise<PageReply> {
+  const response = await fetch(url);
+
+  return {
+    kind: 'page',
+    retryAfterMs: null,
+    isGated: false,
+    url,
+    status: response.status,
+    contentType: response.headers.get('content-type') ?? '',
+    text: await response.text(),
     links: [],
     isTruncated: false,
     blocked: null,

@@ -117,11 +117,11 @@ sidecar's first checkout can, therefore seeds within seconds.
 ## Feature switches
 
 A feature is an optional part of nixie, such as the computer, calls, devices or Google. A feature is
-on only when its section is in the deployment config: `computer`, `google`, `devices`, `mcp`,
-`coding`, `search` and `images` switch the feature of the same name, the `voice` section switches
-calls, whose feature ID is `voice`, and the `spendStop` section switches `spend`. A `search` section
-needs a `credential`, an `images` section needs a `default`, and a `coding` section needs an `atc`
-block.
+on only when its section is in the deployment config: `computer`, `code`, `google`, `devices`,
+`mcp`, `coding`, `search`, `images`, `mail` and `phone` switch the feature of the same name, the
+`voice` section switches calls, whose feature ID is `voice`, and the `spendStop` section switches
+`spend`. A `search` section needs a `credential`, an `images` section needs a `default`, and a
+`coding` section needs an `atc` block.
 
 A deployment that already has a `voice` section keeps calls on. A deployment with no `mcp` section
 turns MCP off, so keep the `mcp` section of a deployment that lists MCP servers when it updates. A
