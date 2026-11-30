@@ -124,6 +124,20 @@ test('it stops the server and removes the data directory once the test finishes'
   });
 });
 
+test('it ends an open live stream before it stops the server, so the stream reads its end after the stop', async () => {
+  const ctx = await startTestAPI();
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+  const stream = await buildTestClient(ctx.url, laptop.token).live.follow({});
+
+  await stream.next();
+
+  onTestFinished(async () => {
+    const after = await stream.next();
+
+    expect(after).toStrictEqual({ done: true, value: undefined });
+  });
+});
+
 test('it reads back an action that the actions module created', async () => {
   const api = await startTestAPI();
 

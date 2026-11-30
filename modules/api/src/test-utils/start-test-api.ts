@@ -34,9 +34,11 @@ import {
   buildTestRunSettings,
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { Kysely } from 'kysely';
+import invariant from 'tiny-invariant';
 import { apiProjections } from '../api/api-projections';
 import { createAPIApp } from '../api/create-api-app';
 import type { WatchSocketData } from '../computer/create-watch-route';
@@ -465,11 +467,17 @@ function startTestApp(
 
   const route = createWatchRoute(context);
 
+  const stopping = new AbortController();
+
   const answerRequest = (
     request: Request,
     server: Bun.Server<WatchSocketData>,
   ): Promise<Response | undefined> | Promise<Response> =>
-    route.isWatchRequest(request) ? route.upgrade(request, server) : app.handle(request);
+    route.isWatchRequest(request)
+      ? route.upgrade(request, server)
+      : app.handle(
+          new Request(request, { signal: AbortSignal.any([request.signal, stopping.signal]) }),
+        );
 
   const server = Bun.serve<WatchSocketData>({
     hostname: '127.0.0.1',
@@ -479,8 +487,19 @@ function startTestApp(
   });
 
   return {
+    // A forced stop resets an open live stream, and a client that closes the stream after that
+    // rejects with ECONNRESET. So each stream ends first. A graceful stop would wait on the watch
+    // sockets, which only the forced stop closes.
     stop: async () => {
-      await server.stop(true);
+      stopping.abort();
+
+      try {
+        await waitFor(() => {
+          invariant(server.pendingRequests === 0, 'a request is still open');
+        });
+      } finally {
+        await server.stop(true);
+      }
     },
     url: `http://127.0.0.1:${server.port}`,
     setMemory: (store) => {
