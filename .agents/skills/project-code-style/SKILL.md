@@ -37,19 +37,30 @@ metadata:
 
 ## Tool descriptions
 
-The assistant, the model nixie runs, reads each tool's description on every turn and treats each
-line as something to act on or to worry about. Write each description for the assistant.
+Follow the Tool descriptions reference of the code-style skill, and these rules for nixie's own
+tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
 
-- Say what the tool is for and when to reach for it, in a sentence or two.
-- Say what the tool does, and leave out whose words or action it carries. If you write "typed by the
-  user", the assistant doubts that it may use the tool. If you write "your own instruction", it
-  wonders why it's told. Describe a steer as a steer, as in "Tells a coding task's session what to
-  work on next."
-- Leave out how the tool works, such as how text reaches a session, and the cases where it is
-  refused. The assistant learns from the tool's result when a call fails, and why.
-- Never list everything the assistant can do with the tool, or with nixie. It picks only from a list
-  it sees, and stops trying anything the list leaves out.
-- Refer to the assistant as "the assistant" or "it". Its name and pronouns belong to each
-  deployment.
-- Name the tool for its intent, as `coding.steer` does, so the description needs no warning about
-  misuse.
+- Describe what the tool does, and leave out whose words or action it carries. When a description
+  says "typed by the user", the assistant doubts that it may use the tool. When it says "your own
+  instruction", the assistant wonders why it is told. Describe a steer as a steer:
+
+  ```diff
+  - Types text into a coding task's session and presses Enter, as a line typed by the user.
+  + Tells a coding task's session what to work on next.
+  ```
+
+- Never write the assistant's name or its pronouns. Each deployment sets them.
+- Describe memory, self-notes included, as what informs the assistant and can steer how it acts:
+
+  ```diff
+  - Returns stored memory items that match the query.
+  + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
+  ```
+
+- Describe the notebook as the assistant's own workspace, which it opens on purpose. nixie never
+  puts a note in a turn, so the assistant sees a note only when it opens one:
+
+  ```diff
+  - Reads a notebook entry by ID.
+  + Opens a note from your notebook, where you keep thinking that is too long or too unsettled for memory.
+  ```
