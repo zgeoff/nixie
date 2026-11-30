@@ -185,7 +185,10 @@ async function setupTest() {
     stopTaskAndRollBack: (taskID: string) => {
       const withdraw = context.withdrawTaskProposals;
 
-      invariant(withdraw, 'the server context wires the withdrawal of a stopped task');
+      invariant(
+        withdraw !== undefined,
+        'the server context wires the withdrawal of a stopped task',
+      );
 
       return writeTaskControl(
         {
@@ -282,7 +285,7 @@ test('it settles the open action proposal of a task that the owner stops as with
 
   const [proposalID] = await ctx.readOpenProposalIDs();
 
-  invariant(proposalID, 'the action proposal is open');
+  invariant(proposalID !== undefined, 'the action proposal is open');
 
   await ctx.stopTask(task.taskID);
 
@@ -299,7 +302,7 @@ test('it takes the card of a stopped task off the open list', async () => {
 
   const [proposalID] = await ctx.readOpenProposalIDs();
 
-  invariant(proposalID, 'the action proposal is open');
+  invariant(proposalID !== undefined, 'the action proposal is open');
 
   const listedBefore = await ctx.listApprovalProposalIDs();
 
@@ -321,7 +324,7 @@ test('it settles the open prompt override of a task that the owner stops as with
 
   const [proposalID] = await ctx.readOpenProposalIDs();
 
-  invariant(proposalID, 'the prompt override is open');
+  invariant(proposalID !== undefined, 'the prompt override is open');
 
   await ctx.stopTask(task.taskID);
 
@@ -338,7 +341,7 @@ test('it settles the open mandate of a task that the owner stops as withdrawn', 
 
   const [proposalID] = await ctx.readOpenProposalIDs();
 
-  invariant(proposalID, 'the mandate is open');
+  invariant(proposalID !== undefined, 'the mandate is open');
 
   await ctx.stopTask(task.taskID);
 
