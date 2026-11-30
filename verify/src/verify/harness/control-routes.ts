@@ -17,6 +17,9 @@ const startedTaskSchema = z.strictObject({
   name: z.string().min(1),
   brief: z.string().min(1),
   reply: z.string().min(1),
+
+  // a memory the task proposes in its first turn, before its reply
+  memory: z.string().min(1).optional(),
 });
 
 const codingTaskSchema = z.strictObject({

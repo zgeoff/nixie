@@ -1,16 +1,20 @@
 # task-control
 
-- [Journey](#journey): start a task, then pause and resume it from its page.
+- [Journey](#journey): start a task, pause and resume it from its page, then stop it.
 - [End state](#end-state): what the task's state and records show after each press.
 
 The model can start a task, which works on a brief apart from the conversation. Each task has its
-own thread in the event log, and its own page, `/tasks/<taskID>`, with a Pause button and a Resume
-button:
+own thread in the event log, and its own page, `/tasks/<taskID>`, with a Pause button, a Resume
+button and a Stop button:
 
 | Press  | `state` in `tasks` | `resume_state` in `tasks`       | Last record on the thread |
 | ------ | ------------------ | ------------------------------- | ------------------------- |
 | Pause  | `paused`           | `waiting`, the state to restore | `task.paused`             |
 | Resume | `waiting`          | `null`                          | `task.resumed`            |
+| Stop   | `stopped`          | `waiting`, the state to restore | `task.stopped`            |
+
+The task also proposes a memory in its first turn. A stop withdraws that proposal, so no card for
+the stopped task waits on the approvals page.
 
 Run this journey on `local` only. It needs a scripted model to start the task, and the `task`
 command, which reads the list of tasks from the harness that runs nixie on `local`. `preview` has
@@ -28,14 +32,15 @@ Before you start:
 1. Record the next commands under this feature, and script the model's 3 replies:
    - the conversation's turn starts the task, from the `--task` JSON;
    - the conversation's turn then replies with `--text`;
-   - the task's first turn replies to its brief with the JSON's `reply`.
+   - the task's first turn proposes the JSON's `memory`, then replies to its brief with the JSON's
+     `reply`.
 
    ```bash
    bun verify use --feature task-control
-   bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted."}'
+   bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted.","memory":"The harbour wall floods at spring tides"}'
    ```
 
-   Expect: `data.replies` is the number 3.
+   Expect: `data.replies` is the number 4.
 
 2. Send the message. `conversation turn` waits up to 10 s for the message and the reply in the event
    log.
@@ -114,11 +119,47 @@ Before you start:
    Expect: `task` exits 0. The one row in `data.rows` has `state` `waiting`, and `resume_state` is
    JSON `null`. On exit 1, retry `task` as in step 6.
 
+9. Check that the task's memory proposal waits for an answer, before the stop:
+
+   ```bash
+   bun verify db query "select state from proposals where family = 'memory' and thread = '<taskID>'"
+   bun verify browser goto /proposals
+   bun verify browser snapshot
+   ```
+
+   Expect: the one row in `data.rows` has `state` `pending`. The snapshot's "Memory" list holds one
+   item with the text "The harbour wall floods at spring tides".
+
+10. Stop the task from its page. Press Stop, then confirm:
+
+    ```bash
+    bun verify browser goto /tasks/<taskID>
+    bun verify browser click --role button --name Stop
+    bun verify browser click --role button --name 'Stop the task'
+    ```
+
+    Expect: exit 0 for each command.
+
+11. Check the stopped task and its proposal:
+
+    ```bash
+    bun verify task --name 'Tide tables' --state stopped --record task.stopped
+    bun verify db query "select state from proposals where family = 'memory' and thread = '<taskID>'"
+    bun verify browser goto /proposals
+    bun verify browser snapshot
+    ```
+
+    Expect: `task` exits 0. The one row in `data.rows` has `state` `withdrawn`. The snapshot's lists
+    hold no item with the text "The harbour wall floods at spring tides". On exit 1 from `task`,
+    retry as in step 6.
+
 ## End state
 
-The feature works when both checks hold:
+The feature works when all 3 checks hold:
 
 - After Pause, in step 6: the task is `paused`, its `resume_state` is `waiting`, its last record is
   `task.paused`, and its page shows "Paused".
 - After Resume, in step 8: the task is `waiting`, its `resume_state` is `null`, and its last record
   is `task.resumed`.
+- After Stop, in step 11: the task is `stopped`, its last record is `task.stopped`, its memory
+  proposal is `withdrawn`, and the approvals page shows no card for it.
