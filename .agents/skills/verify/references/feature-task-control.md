@@ -30,11 +30,11 @@ Before you start:
 
 ## Journey
 
-1. Record the next commands under this feature, and script the model's 3 replies:
+1. Record the next commands under this feature, and script the model's 4 replies:
    - the conversation's turn starts the task, from the `--task` JSON;
    - the conversation's turn then replies with `--text`;
-   - the task's first turn proposes the JSON's `memory`, then replies to its brief with the JSON's
-     `reply`.
+   - the task's first turn proposes the JSON's `memory`;
+   - the task's first turn then replies to its brief with the JSON's `reply`.
 
    ```bash
    bun verify use --feature task-control
@@ -118,7 +118,8 @@ Before you start:
    ```
 
    Expect: `task` exits 0. The one row in `data.rows` has `state` `waiting`, and `resume_state` is
-   JSON `null`. On exit 1, retry `task` as in step 6.
+   JSON `null`. On exit 1 from `task`, run it again, up to 5 runs in all, then run the query. After
+   the fifth failed run, skip `done`, and report the entry.
 
 9. Check that the task's memory proposal waits for an answer, before the stop:
 
@@ -151,8 +152,9 @@ Before you start:
     ```
 
     Expect: `task` exits 0. The one row in `data.rows` has `state` `withdrawn`. The snapshot's lists
-    hold no item with the text "The harbour wall floods at spring tides". On exit 1 from `task`,
-    retry as in step 6.
+    hold no item with the text "The harbour wall floods at spring tides". On exit 1 from `task`, run
+    it again, up to 5 runs in all, then run the rest. After the fifth failed run, skip `done`, and
+    report the entry.
 
 ## End state
 
