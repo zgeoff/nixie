@@ -81,17 +81,18 @@ test('it accepts a call of a step that holds its lease', async () => {
   const ctx = await setupTest();
   const step = await ctx.seed.runningTaskStep();
 
-  const held = ctx.requireStepHeld({ thread: step.taskID, stepRunID: step.stepRunID });
+  const [held] = await Promise.allSettled([
+    ctx.requireStepHeld({ thread: step.taskID, stepRunID: step.stepRunID }),
+  ]);
 
-  await expect(held).toResolve();
+  expect(held).toStrictEqual({ status: 'fulfilled', value: undefined });
 });
 
 test('it accepts a call of a run that has no step', async () => {
   const ctx = await setupTest();
+  const [held] = await Promise.allSettled([ctx.requireStepHeld({ thread: 'conversation' })]);
 
-  const held = ctx.requireStepHeld({ thread: 'conversation' });
-
-  await expect(held).toResolve();
+  expect(held).toStrictEqual({ status: 'fulfilled', value: undefined });
 });
 
 test('it refuses a call of a step whose task the owner stopped', async () => {
@@ -100,7 +101,12 @@ test('it refuses a call of a step whose task the owner stopped', async () => {
 
   await ctx.stopTask(step.taskID);
 
-  const held = ctx.requireStepHeld({ thread: step.taskID, stepRunID: step.stepRunID });
+  const [held] = await Promise.allSettled([
+    ctx.requireStepHeld({ thread: step.taskID, stepRunID: step.stepRunID }),
+  ]);
 
-  expect(held).rejects.toThrow(/has ended/u);
+  expect(held).toMatchObject({
+    status: 'rejected',
+    reason: { message: expect.stringMatching(/has ended/u) },
+  });
 });
