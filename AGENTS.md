@@ -50,7 +50,6 @@ adapters/          one outside system each, named <interface>-<system> (sandbox-
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
 libs/              shared code that belongs to no domain
 verify/            the verify CLI, which checks a change in a running nixie
-integration/       in-process suites of one flow across several packages
 evals/             checks committed evaluation reports against the code
 research/<name>/   spikes: a Bun package each, indexed in research/README.md; CI typechecks
                    those in the workspace and runs none, and product code never imports them
@@ -127,8 +126,9 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside its on
 - Every ID that keys the key store is random, from `crypto.randomUUID()`, and never a row number or
   any other sequence. [The database](docs/architecture/core/database.md#key-store-ids) gives the
   reason.
-- A migration is a new numbered file in `libs/db/src/migrations/`. It takes the next free number,
-  renames to the next free number when another PR took it first, and never changes a released one.
+- A migration is a new numbered file in `libs/db/src/migrations/`, with its import and its line in
+  `index.ts` there. It takes the next free number, renames to the next free number when another PR
+  took it first, and never changes a released one.
 - Every new record the model can see exposes a short ID from `createShortID` in `libs/db`, and the
   model reads and passes that ID, never the record's UUID.
   [Short IDs](docs/architecture/core/database.md#short-ids) gives the reason.

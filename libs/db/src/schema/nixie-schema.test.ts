@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { collectMigrationFileNames } from '../migration/collect-migration-file-names';
 import { parseMigrationFileName } from '../migration/parse-migration-file-name';
+import { migrationFiles } from '../migrations';
 import { nixieSchema } from './nixie-schema';
 
 test('it loads the released migrations from their files in released order, each numbered by its position', async () => {
@@ -101,4 +102,24 @@ test('it loads the released migrations from their files in released order, each 
 
 test('it holds the drop of the known contacts as the oldest reader', () => {
   expect(nixieSchema.oldestReader).toBe(105);
+});
+
+test('it lists each numbered migration file of the folder', async () => {
+  const entries = await readdir(join(import.meta.dir, '..', 'migrations'));
+
+  const listed = new Set(migrationFiles.map((file) => file.fileName));
+
+  expect(
+    collectMigrationFileNames(entries)
+      .filter((fileName) => parseMigrationFileName(fileName) !== null)
+      .filter((fileName) => !listed.has(fileName)),
+  ).toStrictEqual([]);
+});
+
+test('it lists no migration file that the folder lacks', async () => {
+  const entries = await readdir(join(import.meta.dir, '..', 'migrations'));
+
+  expect(
+    migrationFiles.map((file) => file.fileName).filter((fileName) => !entries.includes(fileName)),
+  ).toStrictEqual([]);
 });

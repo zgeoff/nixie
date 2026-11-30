@@ -40,7 +40,7 @@
           { "files": ["apps/web/src/routes/**/*.tsx"], "exports": ["Route"] },
           // TanStack Start loads the router and the server entry from these file paths
           { "files": ["apps/web/src/router.tsx", "apps/web/src/server.ts"] },
-          // the number in a migration's file name orders the migrations, so the name cannot match the export
+          // buildMigrations orders the migrations by the number in each file name, so the name cannot match the export
           { "files": ["libs/db/src/migrations/*.ts"] }
         ]
       }

@@ -1,5 +1,4 @@
 export { closeToOlderReaders } from '../../migration/close-to-older-readers';
-export { migrationsPlugin } from '../../migration/migrations-plugin';
 export { nixieSchema } from '../../schema/nixie-schema';
 export type { MigrationSummary } from '../../migration/build-migration-summary';
 export type { MigrationReport, RunMigrationsOptions } from '../../migration/run-migrations';

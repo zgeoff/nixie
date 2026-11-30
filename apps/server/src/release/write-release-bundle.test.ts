@@ -31,9 +31,3 @@ test.each([
     expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
   },
 );
-
-test('it leaves the runtime migration loader out of the release bundle', async () => {
-  const bundle = await readTestBundle(false);
-
-  expect(bundle.mainText).not.toContain('readMigrations');
-});
