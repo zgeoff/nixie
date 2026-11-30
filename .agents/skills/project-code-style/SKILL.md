@@ -40,17 +40,17 @@ metadata:
 Follow `references/tool-descriptions.md` in the code-style skill, and these rules for nixie's own
 tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
 
-- Describe what the tool does, and leave out whose words or action it carries. When a description
-  contains "typed by the user", the assistant doubts that it may use the tool. When it contains
-  "your own instruction", the assistant wonders why it is told. For a tool that steers a session,
-  say what the tool tells the session:
+- Describe what the tool does, and leave out who the text or the action comes from. When a
+  description contains "typed by the user", the assistant doubts that it may use the tool. When it
+  contains "your own instruction", the assistant wonders why it is told. For a tool that steers a
+  session, say what the tool tells the session:
 
   ```diff
   - Types text into a coding task's session and presses Enter, as a line typed by the user.
   + Tells a coding task's session what to work on next.
   ```
 
-- Speak to the assistant as "you". Never write its name, or a pronoun such as "she" or "it" for it,
+- Speak to the assistant as "you". Never write its name or a pronoun for it, such as "she" or "it",
   because each deployment sets them.
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
