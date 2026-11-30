@@ -10,6 +10,7 @@ import {
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { readRecords } from '@heynixie/log/records';
+import { registerFaultPointAction } from '@heynixie/memory/test-utils';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';
 import invariant from 'tiny-invariant';
@@ -362,6 +363,14 @@ test('#editRule waits for an earlier removal to finish its seed, so the removal 
 
   await ctx.waitForSeedStart();
 
+  const editChecked = Promise.withResolvers<void>();
+
+  registerFaultPointAction('session.checked', () => {
+    editChecked.resolve();
+
+    return Promise.resolve();
+  });
+
   const edit = ctx.client.editRule({
     ruleID: 'allow-mail',
     revision: 1,
@@ -369,9 +378,13 @@ test('#editRule waits for an earlier removal to finish its seed, so the removal 
     clientActionID: crypto.randomUUID(),
   });
 
-  // An edit that runs too early has no event to wait on: it finishes while the seed is held.
-  // oxlint-disable-next-line zgeoff/no-test-sleep -- the wait is for an event that must not happen
-  await Bun.sleep(100);
+  // The edit joins the queue of changes in the steps that follow its session check, which wait on
+  // no I/O, so one turn of the event loop lets an edit that ignores the queue start its write.
+  await editChecked.promise;
+
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 
   releaseSeeds();
 
