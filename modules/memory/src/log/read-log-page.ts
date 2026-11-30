@@ -10,12 +10,11 @@ import type {
 import { readRecords } from '@heynixie/log/records';
 import { readVoidedReplies } from '@heynixie/models';
 import { renderImageMarkers, renderOwnerText } from '@heynixie/sessions/memory';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { formatToolEntry } from '../tool/format-tool-entry';
 import { readToolShortIDs } from '../tool/read-tool-short-ids';
-import { conversationKinds } from '../utils/conversation-kinds';
 import type { ShortIDLookup } from '../utils/key/swapped-keys';
+import type { LogInclude } from './types';
 
 export interface LogPageQuery {
   readonly thread: string;
@@ -28,8 +27,9 @@ export interface LogPageQuery {
 
   readonly words: readonly string[];
 
-  // only the entries of this role; every role when absent
-  readonly role?: 'owner' | 'assistant' | 'tool';
+  // the types of entry the page holds
+  readonly include: readonly LogInclude[];
+
   readonly limit: number;
 
   readonly scanLimit: number;
@@ -131,20 +131,17 @@ export async function readLogEntry(
   return markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired);
 }
 
-const entryKinds: readonly RecordKind[] = [
-  ...conversationKinds,
-  'tool_result',
-  'action.outcome',
-  'task_message',
-];
+const includedKinds: Readonly<Record<LogInclude, readonly RecordKind[]>> = {
+  owner: ['owner_message'],
+  assistant: ['model.reply'],
+  tools: ['tool_result', 'action.outcome'],
+  tasks: ['task_message'],
+};
 
-function pickPageKinds(query: LogPageQuery): readonly RecordKind[] {
-  return match(query.role)
-    .with(undefined, () => entryKinds)
-    .with('owner', () => ['owner_message' as const])
-    .with('assistant', () => ['model.reply' as const])
-    .with('tool', () => ['tool_result' as const, 'action.outcome' as const])
-    .exhaustive();
+const entryKinds: readonly RecordKind[] = Object.values(includedKinds).flat();
+
+function collectPageKinds(query: LogPageQuery): readonly RecordKind[] {
+  return query.include.flatMap((name) => includedKinds[name]);
 }
 
 interface SequenceBounds {
@@ -161,7 +158,7 @@ async function readSequenceBounds(
     .selectFrom('records')
     .select((eb) => [eb.fn.min('sequence').as('first'), eb.fn.max('sequence').as('last')])
     .where('thread', '=', query.thread)
-    .where('kind', 'in', pickPageKinds(query))
+    .where('kind', 'in', collectPageKinds(query))
     .where('sequence', '>', query.after)
     .$if(query.from !== null, (select) => select.where('recorded_at', '>=', query.from ?? 0))
     .$if(query.to !== null, (select) => select.where('recorded_at', '<', query.to ?? 0))
@@ -202,7 +199,7 @@ async function readPageEntries(
       afterSequence: scan.after,
       beforeSequence: bounds.through + 1,
       thread: query.thread,
-      kinds: pickPageKinds(query),
+      kinds: collectPageKinds(query),
       limit: Math.min(batchSize, query.scanLimit - scan.scanned),
     });
 

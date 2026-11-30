@@ -73,7 +73,9 @@ test('it takes the ID that an owner message, a reply and a log.read entry show a
 
   const texts = turn.input.map((message) => message.text).join('\n');
 
-  const read = await ctx.nixie.callTool(received, 'log.read', {});
+  const read = await ctx.nixie.callTool(received, 'log.read', {
+    include: ['owner', 'assistant', 'tools'],
+  });
 
   const entrySchema = z.object({ eventID: z.string(), callEventID: z.string().optional() });
   const readSchema = z.object({ structuredContent: z.object({ entries: z.array(entrySchema) }) });

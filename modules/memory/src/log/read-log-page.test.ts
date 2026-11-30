@@ -8,6 +8,7 @@ import { startTestMemory } from '../test-utils';
 import { createMemoryItem } from '../test-utils/create-memory-item';
 import { createProposal } from '../test-utils/create-proposal';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
+import type { LogPageQuery } from './read-log-page';
 import { readLogEntry, readLogPage } from './read-log-page';
 
 async function setupTest() {
@@ -37,6 +38,7 @@ async function setupTest() {
       to: null,
       words: [],
       limit: 50,
+      include: ['owner', 'assistant', 'tools', 'tasks'],
       scanLimit: 500,
     });
 
@@ -100,6 +102,7 @@ test('it reads only the entries recorded in the time range', async () => {
     to: Date.UTC(2026, 9, 13),
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -150,6 +153,7 @@ test('it reads only the entries that hold every word of a search, in any case', 
     to: null,
     words: ['plum', 'Winter'],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -189,6 +193,7 @@ test('it returns at most one page, with the cursor that reads the next one', asy
     to: null,
     words: [],
     limit: 2,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -222,6 +227,7 @@ test('it reads the page after the cursor and ends with no cursor', async () => {
     to: null,
     words: [],
     limit: 2,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -261,6 +267,7 @@ test('it stops a search at the scan limit with the cursor to go on from', async 
     to: null,
     words: ['kettle'],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 2,
   });
 
@@ -292,6 +299,7 @@ test('it leaves out the records of other threads and the kinds a reader never se
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -326,13 +334,14 @@ test('it shows a task message as an entry of the role task, with its kind, ID an
 
   invariant(written, 'the log wrote the task message');
 
-  const query = {
+  const query: LogPageQuery = {
     thread: 'conversation',
     after: 0,
     from: null,
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   };
 
@@ -386,6 +395,7 @@ test('it shows the name of the sender of a task message before its ID', async ()
       to: null,
       words: [],
       limit: 20,
+      include: ['owner', 'assistant', 'tools', 'tasks'],
       scanLimit: 500,
     },
     new Map([['t4m2', 'Tide tables']]),
@@ -453,6 +463,7 @@ test('it shows a forgotten message with no text, and a search never returns it',
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -463,6 +474,7 @@ test('it shows a forgotten message with no text, and a search never returns it',
     to: null,
     words: ['gate'],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -492,6 +504,7 @@ test('it matches a search against the words of your message, never the block aro
     to: null,
     words: ['pasted'],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -525,6 +538,7 @@ test('it shows a marker line for each image of your message and none of its byte
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -562,6 +576,7 @@ test('it puts each pasted span of your message in a block', async () => {
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -601,6 +616,7 @@ test('it shows a tool result as its fields', async () => {
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -644,8 +660,8 @@ test('it shows the command output of an action that the runner settled, with its
     from: null,
     to: null,
     words: [],
-    role: 'tool',
     limit: 20,
+    include: ['tools'],
     scanLimit: 500,
   });
 
@@ -687,6 +703,7 @@ test('it leaves out the outcome of an action that ran in the turn, whose tool re
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -712,6 +729,7 @@ test('it cuts a text longer than 2000 characters', async () => {
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -861,6 +879,7 @@ test.each([
     to: null,
     words: row.words,
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -994,6 +1013,7 @@ test('it rejects the read when a short ID cannot be read', async () => {
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 
@@ -1025,6 +1045,7 @@ test('it matches a word of a search to the short ID and not to the UUID', async 
       to: null,
       words: [word],
       limit: 20,
+      include: ['owner', 'assistant', 'tools', 'tasks'],
       scanLimit: 500,
     });
 
@@ -1142,6 +1163,7 @@ test('it leaves a reply that a void names out of a page and out of a single entr
     to: null,
     words: [],
     limit: 20,
+    include: ['owner', 'assistant', 'tools', 'tasks'],
     scanLimit: 500,
   });
 

@@ -9,6 +9,14 @@ import { cutTextPage } from './cut-text-page';
 import type { LogEntry, LogPageRead } from './read-log-page';
 import { readLogEntry } from './read-log-page';
 import { readLogSearch } from './read-log-search';
+import type { LogInclude } from './types';
+
+const logIncludeNames = [
+  'owner',
+  'assistant',
+  'tools',
+  'tasks',
+] as const satisfies readonly LogInclude[];
 
 const logReadInput = {
   type: 'object',
@@ -34,11 +42,15 @@ const logReadInput = {
       pattern: '^[0-9]{1,15}$',
       description: 'the next cursor from the page before',
     },
-    role: {
-      type: 'string',
-      enum: ['owner', 'assistant', 'tool'],
+    include: {
+      type: 'array',
+      items: { type: 'string', enum: logIncludeNames },
+      minItems: 1,
+      maxItems: logIncludeNames.length,
+      uniqueItems: true,
       description:
-        "read only this role's entries: the owner's messages, your replies, or tool results",
+        "the types of entry to read: the owner's messages, your replies, tool results, or task " +
+        'messages; owner and assistant when absent',
     },
     limit: { type: 'integer', minimum: 1, maximum: 50 },
     record: {
@@ -108,6 +120,7 @@ const logReadOutput = {
 };
 
 const defaultLimit = 20;
+const defaultInclude: readonly LogInclude[] = ['owner', 'assistant'];
 
 // A search that finds nothing keeps reading, 10 pages of 500 records at most. An empty result
 // is small, so the cap bounds the work, and a page that holds entries ends the reads at one
@@ -124,7 +137,7 @@ const logReadArguments = z.object({
   to: z.string().optional(),
   query: z.string().optional(),
   after: z.string().optional(),
-  role: z.enum(['owner', 'assistant', 'tool']).optional(),
+  include: z.array(z.enum(logIncludeNames)).optional(),
   limit: z.int().optional(),
   record: z.string().optional(),
 });
@@ -137,10 +150,12 @@ export function buildLogReadTool(
   return {
     name: 'log.read',
     description:
-      "Returns one page of the log you can read, oldest first: the owner's messages, " +
-      'your replies, and tool results, each with its eventID and time. A tool result also holds the callEventID of the call it answers. Pass from and to for a ' +
-      "time range, query for entries that hold every word, role for only the owner's messages, your " +
-      'replies or tool results, and after with the next cursor for the next page. A page never ' +
+      "Returns one page of the log you can read, oldest first: the owner's messages and your " +
+      'replies, each with its eventID and time. Pass include to choose the types of entry: owner, ' +
+      'assistant, tools for tool results, and tasks for task messages. Without include, a read ' +
+      'holds owner and assistant entries only. A tool result also holds the callEventID of the ' +
+      'call it answers. Pass from and to for a time range, query for entries that hold every ' +
+      'word, and after with the next cursor for the next page. A page never ' +
       'exceeds the tool output limit: when it would, it holds fewer entries than limit and a next ' +
       'cursor. A read decrypts a bounded number of records, so a page with no entries and ' +
       'a next cursor means the read stopped early and found no match yet, never that none exists: ' +
@@ -197,7 +212,7 @@ export function buildLogReadTool(
           after: input.after === undefined ? 0 : Number(input.after),
           ...range,
           words: input.query === undefined ? [] : input.query.split(/\s+/u),
-          ...(input.role === undefined ? {} : { role: input.role }),
+          include: input.include ?? defaultInclude,
           limit: input.limit ?? defaultLimit,
           scanLimit: scanLimits.scanLimit,
         },
@@ -242,7 +257,7 @@ async function readWholeEntry(
     input.from !== undefined ||
     input.to !== undefined ||
     input.query !== undefined ||
-    input.role !== undefined ||
+    input.include !== undefined ||
     input.limit !== undefined
   ) {
     return { status: 'error', message: 'record takes only after beside it' };
