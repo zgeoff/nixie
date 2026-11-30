@@ -115,21 +115,22 @@ The connectors module is a core module, though it holds the computer, code, sear
 Its `computer`, `code`, `search` and `image` folders hold their feature's own name, so the
 exceptions file lists them under `owned`.
 
-The images feature's own code holds its name in 2 core packages, as the computer's does: the images
-procedures in `modules/api/src/image`, and the images contract, the contract's `images` key and the
-`images` live topic in `libs/contract`. The exceptions file lists each path under `owned`.
+The images feature's own code holds its name in 3 core packages: the image tools in
+`modules/connectors`, the images procedures in `modules/api/src/image`, and the images contract, the
+contract's `images` key and the `images` live topic in `libs/contract`. The exceptions file lists
+each path under `owned`.
 
-The spend feature's own code holds its name in the same 3 core packages: the spend contract, the
-host contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
+The spend feature's own code holds its name in 3 core packages: the spend contract, the host
+contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
 feature procedures and the answers of the spend procedures while the feature is off in
 `modules/api`; and the wait notice text and the refusal of a worker in `modules/sessions`. A Resume
 handler of `modules/api` throws the refusal that the spend module reads, and names nothing of spend.
 
-The mcp feature's own code holds its name in the same 2 core packages: the MCP and host MCP
-contracts, the notice schema, the sign-in state prefix and the `mcp` key and live topic in
-`libs/contract`, and the answers of the MCP procedures while the feature is off in `modules/api`.
-The MCP procedures, the override files of the definitions, the `tool_changed` inbox note and the
-`mcp` family of proposals live in `modules/mcp`, and the root fills the core lists with them.
+The mcp feature's own code holds its name in 2 core packages: the MCP and host MCP contracts, the
+notice schema, the sign-in state prefix and the `mcp` key and live topic in `libs/contract`, and the
+answers of the MCP procedures while the feature is off in `modules/api`. The MCP procedures, the
+override files of the definitions, the `tool_changed` inbox note and the `mcp` family of proposals
+live in `modules/mcp`, and the root fills the core lists with them.
 
 These ordinary words match a feature ID, but none of them means the code, web search, images or mail
 feature. Each one stays, with its reason in the exceptions file:
