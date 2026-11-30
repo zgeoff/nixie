@@ -6,11 +6,11 @@ those messages in the turn. The model also reads items with `memory.recall`, and
 list related items in a `related` field. All come from the [memory store](./store.md), so a pin, an
 edit or a forget reaches the conversation on its next turn, or its next session for the index. A
 forget also cleans up every session copy that could still hold the item, and the next turn runs on a
-session rebuilt from the event log. [Conversation turns](../core/conversation-turns.md) covers the
-turn these parts fit into, and [session opening](../core/session-opening.md) covers what a new
-session opens with. `log.read` finds words in a bounded scan of past messages, as
-[reading the log](#reading-the-log) covers. Word search across the whole log and search by meaning
-are planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893).
+session rebuilt from the event log. The turn these parts fit into is in
+[conversation turns](../core/conversation-turns.md), and what a new session opens with is in
+[session opening](../core/session-opening.md). `log.read` finds words in a bounded scan of past
+messages ([reading the log](#reading-the-log)). Word search across the whole log and search by
+meaning are planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893).
 
 ## The pinned core
 
@@ -284,38 +284,37 @@ module imports another module's internals.
 
 The conversation's model reads its own thread of the [event log](../core/event-log.md) with the
 `log.read` tool, so it can look back past what its session holds and propose memories from older
-messages. A message that the session no longer holds reaches the model only through this tool. A
-read returns one page of entries, oldest first, each with its event ID, which is the record's
-sequence. The model picks the types of entry with `include`, a list of 1 to 4 names: `owner` for the
-user's messages, `assistant` for the replies, `tools` for tool results and action outcomes, and
-`tasks` for task messages. A read without `include` reads `owner` and `assistant` only, so a search
-skips the words of fetched pages and API responses. A tool result also carries the event ID of the
-call it answers, as `callEventID`, because nothing else shows the model the ID of a call. The model
-narrows a read by a time range or by words that every entry must hold, and pages on with the cursor
-the read returns. A page never exceeds the tool output limit: when its entries would, the read
-returns the first ones that fit, with a cursor after the last of them, so a `limit` of 50 over long
-tool results returns fewer entries.
+messages. A read returns one page of entries, oldest first, each with its event ID, which is the
+record's sequence. The model picks the types of entry with `include`, a list of 1 to 4 names:
+`owner` for the user's messages, `assistant` for the replies, `tools` for tool results and action
+outcomes, and `tasks` for task messages. A read without `include` reads `owner` and `assistant`
+only, so a search skips the words of fetched pages and API responses. A tool result also carries the
+event ID of the call it answers, as `callEventID`, because the model sees a call's ID nowhere else.
+The model narrows a read by a time range or by words that every entry must hold, and pages on with
+the cursor the read returns. A page never exceeds the tool output limit: when its entries would, the
+read returns the first ones that fit, with a cursor after the last of them, so a `limit` of 50 over
+long tool results returns fewer entries.
 
 Each read returns a bounded number of entries. It decrypts 500 records a page, and when a page holds
 no entry it reads the next 500, up to 5,000 records in one call, so most searches find their match
 in one call. The read skips each record of a type missing from `include` before it decrypts it, so
 the 5,000 records count only the included types. A search of the conversation then reaches past any
-number of tool results. An empty page costs little to return, and the reads stop at the first page
-that holds an entry, so a result stays one page of the usual size. A search that still finds nothing
-in those 5,000 records returns a cursor and a `note`, with no entries. The note says that the read
-stopped early, so a match may still exist, and gives the time span of the records it read. The model
-passes the cursor as `after` to go on, or narrows the range with `from` and `to`. Only a `null`
-cursor means the thread holds nothing more.
+number of tool results. The read stops at the first page that holds an entry, so a result stays one
+page of the usual size, and an empty page costs little. A search that still finds nothing in those
+5,000 records returns a cursor and a `note`, with no entries. The note holds the time span of the
+records the read covered, and a line that the read stopped early and a match may still exist. The
+model passes the cursor as `after` to go on, or narrows the range with `from` and `to`. Only a
+`null` cursor means the thread holds nothing more.
 
-A list clips each entry's text at 2,000 characters and marks the entry `isCut`. A read with
-`record`, the event ID of one entry of any type, returns that entry whole, in pages under the same
-byte limit as `memory.recall`. The `next` cursor of each page is the offset of the page after it,
-and the tool refuses a cursor inside a character. A read with `record` refuses an entry outside the
-log thread it reads, with the same answer as for an entry that does not exist. The tool reads only
-the log thread of the caller: a task's own thread, or the conversation's thread for the conversation
-and for a [task with the log grant](../core/started-tasks.md#start-options). Each entry keeps its
-role, so a granted task tells the user's words from a task report. The tool declares only a read, so
-the starter rule `allow-reads` allows it.
+A read without `record` clips each entry's text at 2,000 characters and marks the entry `isCut`. A
+read with `record`, the event ID of one entry of any type, returns that entry whole, in pages under
+the same byte limit as `memory.recall`. The `next` cursor of each page is the offset of the page
+after it, and the tool refuses a cursor inside a character. A read with `record` refuses an entry
+outside the log thread it reads, with the same answer as for an entry that does not exist. The tool
+reads only the log thread of the caller: a task's own thread, or the conversation's thread for the
+conversation and for a [task with the log grant](../core/started-tasks.md#start-options). Each entry
+keeps its role, so a granted task tells the user's words from a task report. The tool declares only
+a read, so the starter rule `allow-reads` allows it.
 
 The log holds outside text, such as fetched pages and pastes, so every entry counts as outside
 content to the decision point. A message of the user's reads as a rebuilt session's recent turns
