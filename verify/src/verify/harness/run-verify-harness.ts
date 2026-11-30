@@ -209,8 +209,8 @@ export async function runVerifyHarness(): Promise<void> {
       '  images: stub-image-key',
       '  search: stub-search-key',
       '  twilio: stub-twilio-secret',
+      ...(gateway === null ? [] : [`  atc_token: ${gateway.token}`]),
       ...(isSpendOn ? ['settings:', `  gateway-control: ${testGatewayControlToken}`] : []),
-      ...(gateway === null ? [] : [`atc_token: ${gateway.token}`]),
     ],
   });
 

@@ -10,7 +10,7 @@ import { writeChatChannels } from '@heynixie/policy/place';
 import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
 import invariant from 'tiny-invariant';
-import { buildServerCoding } from '../coding/build-server-coding';
+import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
@@ -48,7 +48,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
 
       writeChatChannels(listChatChannels());
 
-      const coding = buildServerCoding({
+      const coding = createServerCoding({
         config: options.config,
         secrets: options.secrets,
         log: options.log,

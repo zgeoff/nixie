@@ -1,7 +1,7 @@
 import { buildCodingActionTools, buildCodingConnectors } from '@heynixie/coding';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { ActionsWithForget } from '../forget/add-log-forget';
-import type { ServerCoding } from './build-server-coding';
+import type { ServerCoding } from './create-server-coding';
 
 export interface ActionsWithCoding extends ActionsWithForget {
   // the actions that the coding runner queues, which no model's tool list holds

@@ -803,7 +803,6 @@
             "impd_token",
             "definitions_export_token",
             "definitions_export_app_key",
-            "atc_token",
             "model_credentials",
             "connector_credentials"
           ],
@@ -815,7 +814,6 @@
               "impd_token",
               "definitions_export_token",
               "definitions_export_app_key",
-              "atc_token",
               "model_credentials",
               "connector_credentials",
               "settings"
@@ -2218,7 +2216,7 @@
             },
             "token": {
               "type": "string",
-              "const": "deployment:atc_token"
+              "pattern": "^deployment:.+$"
             },
             "targets": {
               "minItems": 1,
@@ -2261,6 +2259,9 @@
           "additionalProperties": false
         }
       },
+      "required": [
+        "atc"
+      ],
       "additionalProperties": false
     },
     "voice": {

@@ -12,7 +12,7 @@ export interface FeatureConfig {
   readonly images: unknown;
   readonly mail?: unknown;
   readonly phone?: unknown;
-  readonly coding?: { readonly atc?: unknown } | undefined;
+  readonly coding?: unknown;
   readonly spendStop?: unknown;
   readonly search?: unknown;
 }
@@ -29,7 +29,7 @@ export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
     voice: config.voice !== undefined,
     images: config.images !== null,
     mail: config.mail !== undefined,
-    coding: config.coding?.atc !== undefined,
+    coding: config.coding !== undefined,
     spend: config.spendStop !== undefined,
     search: config.search !== undefined,
     phone: config.phone !== undefined,

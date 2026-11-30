@@ -1,11 +1,10 @@
 import type { CodingSettings, TargetRef } from '../types';
 import type { CodingConfig } from './coding-config-schema';
 
-// The settings of the coding module, from the coding section, which must hold an `atc` block.
-export function buildCodingSettings(
-  config: CodingConfig,
-  atc: NonNullable<CodingConfig['atc']>,
-): CodingSettings {
+// The settings of the coding module, from the coding section.
+export function buildCodingSettings(config: CodingConfig): CodingSettings {
+  const atc = config.atc;
+
   return {
     wake: config.wake,
     targets: atc.targets,
