@@ -46,14 +46,16 @@ Before you start:
    bun verify browser type --role textbox --name Message --value 'Write down the boiler notes and a private diary entry.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Write down the boiler notes and a private diary entry.' --reply 'Both notes are in the notebook.'
-   bun verify db query "select n.is_private as private, count(l.link_key) as links from notebook_notes n left join notebook_links l on l.from_note_id = n.note_id where n.is_private = 1 or n.note_id in (select target_id from notebook_links where target_kind = 'note') group by n.note_id order by n.is_private"
+   bun verify db query "select n.short_id as id, n.is_private as private, count(l.link_key) as links from notebook_notes n left join notebook_links l on l.from_note_id = n.note_id where n.state = 'active' and (n.is_private = 1 or n.note_id in (select target_id from notebook_links where target_kind = 'note')) group by n.note_id order by n.is_private"
    bun verify db query "select count(*) as opened from records where kind = 'notebook.private_opened'"
    ```
 
    Expect: `conversation turn` exits 0. The first query lists 2 rows: the first note with `private`
-   0 and `links` 0, then the private note with `private` 1 and `links` 1. It picks the notes by the
-   link between them, so notes that earlier journeys wrote stay out. The second query's `opened`
-   is 0.
+   0 and `links` 0, then the private note with `private` 1 and `links` 1. The private note that
+   policy-proposal forgets is absent, because the query lists only active notes that are private or
+   that a link targets. The second query's `opened` is 0. Note both `id` values. Put them in place
+   of `<first id>` and `<private id>` in steps 5 and 7, so the queries there match only this
+   journey's notes.
 
 3. Open the notebook with the private toggle off, and open the first note:
 
@@ -97,7 +99,7 @@ Before you start:
    bun verify browser click --role button --name Forget
    bun verify browser click --role button --name 'Forget for good'
    bun verify browser snapshot --until-text 'Key backups: off'
-   bun verify db query "select kind, json_extract(payload, '$.kind') as target, json_extract(payload, '$.by') as by, json_extract(payload, '$.removedKeys') as removed from records where kind like 'erasure.%' and json_extract(payload, '$.kind') = 'note' order by sequence"
+   bun verify db query "select kind, json_extract(payload, '$.kind') as target, json_extract(payload, '$.by') as by, json_extract(payload, '$.removedKeys') as removed from records where kind like 'erasure.%' and json_extract(payload, '$.kind') = 'note' and json_extract(payload, '$.shortID') = '<first id>' order by sequence"
    ```
 
    Expect: the first snapshot shows "Winter diary" under Backlinks, and the page kept the private
@@ -119,25 +121,24 @@ Before you start:
    Expect: the list shows the link "Winter diary" and no link "Boiler notes". The note's page shows
    "Gone (note)" in place of the link.
 
-7. Script a turn in which the assistant forgets the private note. Read the note's short ID first:
+7. Script a turn in which the assistant forgets the private note, send the message, and check that
+   both notes are gone:
 
    ```bash
-   bun verify db query "select distinct n.short_id as id from notebook_notes n join notebook_links l on l.from_note_id = n.note_id where n.is_private = 1 and n.state = 'active' and l.target_kind = 'note'"
-   bun verify action script-reply --forget-note '<the id>' --text 'The diary note is forgotten.'
+   bun verify action script-reply --forget-note '<private id>' --text 'The diary note is forgotten.'
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'Forget the diary note.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Forget the diary note.' --reply 'The diary note is forgotten.' --wait-ms 60000
    bun verify browser goto '/notebook?private=1'
    bun verify browser snapshot --until-no-text 'Loading notes'
-   bun verify db query "select json_extract(payload, '$.by') as by, count(*) as n from records where kind = 'erasure.finished' and json_extract(payload, '$.kind') = 'note' group by by order by by"
+   bun verify db query "select json_extract(payload, '$.by') as by, count(*) as n from records where kind = 'erasure.finished' and json_extract(payload, '$.kind') = 'note' and json_extract(payload, '$.shortID') in ('<first id>', '<private id>') group by by order by by"
    ```
 
-   Expect: the first query lists 1 note, the private one, which it finds by its link to the
-   forgotten note. `conversation turn` exits 0, and the turn replies once, because the note's
-   session cleanup starts only after the step that forgets the note commits. The list shows no link
-   "Winter diary" and no link "Boiler notes". It shows "No notes yet" when no earlier journey wrote
-   a note. The last query lists `assistant` with `n` 1 and `user` with `n` 1.
+   Expect: `conversation turn` exits 0, and the turn replies once, because the note's session
+   cleanup starts only after the step that forgets the note commits. The list shows no link "Winter
+   diary" and no link "Boiler notes". It shows "No notes yet" when no earlier journey wrote a note.
+   The last query lists `assistant` with `n` 1 and `user` with `n` 1.
 
 ## End state
 
@@ -147,10 +148,10 @@ Before you start:
   no link to it and no count.
 - Step 4: the private note's page folds its body until Open. After Open, the body shows, and the log
   holds exactly 1 `notebook.private_opened` record.
-- Step 5: the first note's page lists the private note under Backlinks, and after the forget it
-  shows the forgotten line with the key backup state, off on `local`. The log holds an
-  `erasure.started` and then an `erasure.finished` record for the note.
+- Step 5: the first note's page lists the private note under Backlinks. After the forget, the page
+  shows "The note is forgotten." and the key backup state, which is off on `local`. The log holds an
+  `erasure.started` and then an `erasure.finished` record for the first note.
 - Step 6: the list shows the private note and no link to the forgotten note. On the private note's
   page, the link to the forgotten note reads "Gone (note)".
-- Step 7: the list shows neither note. The log holds 2 `erasure.finished` records of kind `note`,
-  one with `by` `user` and one with `by` `assistant`.
+- Step 7: the list shows neither note. The log holds 1 `erasure.finished` record for each of the 2
+  notes, with `by` `user` for the first note and `by` `assistant` for the private one.
