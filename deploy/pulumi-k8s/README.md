@@ -1,11 +1,9 @@
 <div align="center">
   <h1>@heynixie/pulumi-k8s</h1>
-
   <p>
     <a href="https://www.npmjs.com/package/@heynixie/pulumi-k8s"><img src="https://img.shields.io/npm/v/@heynixie/pulumi-k8s" alt="npm version"></a>
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
-
   <p>
     <a href="../../docs/architecture/deployment/kubernetes.md#the-pulumi-component">Kubernetes</a> •
     <a href="../../docs/architecture/deployment/release-pipeline.md">Release pipeline</a>
