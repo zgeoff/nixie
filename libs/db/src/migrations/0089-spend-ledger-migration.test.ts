@@ -1,40 +1,21 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { spendLedgerMigration } from './0089-spend-ledger-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: spendLedgerMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-spend-ledger-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
+  const db = testDB.db;
   const version = nixieSchema.migrations.indexOf(spendLedgerMigration) + 1;
 
   return {
     db,
     version,
-    migrateTo: (target: number) =>
-      runMigrations(db, {
-        schema: { migrations: nixieSchema.migrations.slice(0, target), oldestReader: 0 },
-        copyDir: directory,
-      }),
+    migrate: () => db.transaction().execute((tx) => spendLedgerMigration.up(tx)),
     readKeys: async () => {
       const result = await sql`select charge_id, ledger_key from budget_charges
         order by charge_id`.execute(db);
@@ -60,8 +41,6 @@ test('it is the migration of version 89, and the oldest reader moves up to it', 
 test('it carries each count over to the row of its ledger key and drops the old ledger', async () => {
   const ctx = await setupTest();
 
-  await ctx.migrateTo(ctx.version - 1);
-
   await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
     values ('groceries', 'spend', 50000000, 'week', 'h', 20)`.execute(ctx.db);
 
@@ -81,7 +60,7 @@ test('it carries each count over to the row of its ledger key and drops the old 
     ('search-day', '2026-10-16', 12000),
     ('search-month', '2026-10-01', 12000)`.execute(ctx.db);
 
-  await ctx.migrateTo(ctx.version);
+  await ctx.migrate();
 
   const rows = await sql`select ledger_key, counter, unit, period_kind, period_start, amount
     from spend_ledger order by ledger_key`.execute(ctx.db);
@@ -137,8 +116,6 @@ test('it carries each count over to the row of its ledger key and drops the old 
 test('it keys a charge by the period in force when the budget has not changed since the charge', async () => {
   const ctx = await setupTest();
 
-  await ctx.migrateTo(ctx.version - 1);
-
   await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
     values ('groceries', 'spend', 50000000, 'month', 'h', 20)`.execute(ctx.db);
 
@@ -152,7 +129,7 @@ test('it keys a charge by the period in force when the budget has not changed si
   await sql`insert into budget_ledger (budget_id, period_start, spent_micros) values
     ('groceries', '2026-10-01', 4000000)`.execute(ctx.db);
 
-  await ctx.migrateTo(ctx.version);
+  await ctx.migrate();
 
   expect([await ctx.readKeys(), await ctx.readLedger()]).toStrictEqual([
     [{ charge_id: 'c1', ledger_key: 'budget:groceries|micros:USD|month|2026-10-01' }],
@@ -162,8 +139,6 @@ test('it keys a charge by the period in force when the budget has not changed si
 
 test('it gives a day charge on the 1st no key and no count when its budget changed to a month since', async () => {
   const ctx = await setupTest();
-
-  await ctx.migrateTo(ctx.version - 1);
 
   await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
     values ('groceries', 'spend', 50000000, 'month', 'h', 20)`.execute(ctx.db);
@@ -178,7 +153,7 @@ test('it gives a day charge on the 1st no key and no count when its budget chang
   await sql`insert into budget_ledger (budget_id, period_start, spent_micros) values
     ('groceries', '2026-10-01', 4000000)`.execute(ctx.db);
 
-  await ctx.migrateTo(ctx.version);
+  await ctx.migrate();
 
   expect([await ctx.readKeys(), await ctx.readLedger()]).toStrictEqual([
     [{ charge_id: 'c1', ledger_key: null }],
@@ -188,8 +163,6 @@ test('it gives a day charge on the 1st no key and no count when its budget chang
 
 test('it keeps a row at zero for a key whose charges were all credited, as a rebuild does', async () => {
   const ctx = await setupTest();
-
-  await ctx.migrateTo(ctx.version - 1);
 
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload) values
     (30, 1791158400000, 'budget.charged', 's', '{"chargeID":"c1"}')`.execute(ctx.db);
@@ -201,7 +174,7 @@ test('it keeps a row at zero for a key whose charges were all credited, as a reb
   await sql`insert into budget_ledger (budget_id, period_start, spent_micros) values
     ('search-day', '2026-10-16', 0)`.execute(ctx.db);
 
-  await ctx.migrateTo(ctx.version);
+  await ctx.migrate();
 
   const ledger = await ctx.readLedger();
 
@@ -212,8 +185,6 @@ test('it keeps a row at zero for a key whose charges were all credited, as a reb
 
 test('it counts nothing for a charge it cannot key, and keys the charges it can', async () => {
   const ctx = await setupTest();
-
-  await ctx.migrateTo(ctx.version - 1);
 
   await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
     values ('groceries', 'spend', 50000000, 'month', 'h', 20)`.execute(ctx.db);
@@ -234,7 +205,7 @@ test('it counts nothing for a charge it cannot key, and keys the charges it can'
     ('groceries', '2026-10-02', 3000000),
     ('groceries', '2026-11-01', 2000000)`.execute(ctx.db);
 
-  await ctx.migrateTo(ctx.version);
+  await ctx.migrate();
 
   expect([await ctx.readKeys(), await ctx.readLedger()]).toStrictEqual([
     [
@@ -252,8 +223,6 @@ test('it counts nothing for a charge it cannot key, and keys the charges it can'
 test('it gives no key to a charge of a built-in ID that a definition once replaced', async () => {
   const ctx = await setupTest();
 
-  await ctx.migrateTo(ctx.version - 1);
-
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload) values
     (5, 1790000000000, 'definitions_seeded', 's',
       '{"repoBudgets":[{"id":"search-day","counts":"spend","limitMicros":1,"period":"week","hash":"h"}]}'),
@@ -266,7 +235,7 @@ test('it gives no key to a charge of a built-in ID that a definition once replac
   await sql`insert into budget_ledger (budget_id, period_start, spent_micros) values
     ('search-day', '2026-10-12', 12000)`.execute(ctx.db);
 
-  await ctx.migrateTo(ctx.version);
+  await ctx.migrate();
 
   expect([await ctx.readKeys(), await ctx.readLedger()]).toStrictEqual([
     [{ charge_id: 'c1', ledger_key: null }],

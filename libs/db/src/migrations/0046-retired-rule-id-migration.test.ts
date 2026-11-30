@@ -1,33 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { z } from 'zod';
-import { runMigrations } from '../migration/run-migrations';
 import { readQueryRows } from '../read-query-rows';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { retiredRuleIDMigration } from './0046-retired-rule-id-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB();
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-retired-rule-id-migration-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, { schema: nixieSchema, copyDir: directory });
+  const db = testDB.db;
 
   return {
     db,

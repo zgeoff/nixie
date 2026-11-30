@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readTestTemplate } from '@heynixie/testing';
 import { Kysely } from 'kysely';
+import type { Logger } from 'kysely';
 import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
@@ -15,9 +16,9 @@ export interface MigrationTestDB extends AsyncDisposable {
 }
 
 // A database in a folder of its own, migrated up to just before `before`, or through every migration
-// when `before` is left out.
+// when `before` is left out. `log` sees each statement the returned database runs.
 export async function createMigrationTestDB(
-  options: { readonly before?: Migration } = {},
+  options: { readonly before?: Migration; readonly log?: Logger } = {},
 ): Promise<MigrationTestDB> {
   const count =
     options.before === undefined
@@ -34,6 +35,7 @@ export async function createMigrationTestDB(
 
   const db = new Kysely<unknown>({
     dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
+    log: options.log ?? [],
   });
 
   return {

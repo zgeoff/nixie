@@ -1,43 +1,18 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { spendMigrationVersion } from '../migration/spend-migration-version';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { spendStopMigration } from './0069-spend-stop-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: spendStopMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-spend-stop-`));
+  await testDB.db.transaction().execute((tx) => spendStopMigration.up(tx));
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(spendStopMigration) + 1,
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db };
+  return { db: testDB.db };
 }
 
 test('it is the migration of version 69, which spendMigrationVersion names', () => {

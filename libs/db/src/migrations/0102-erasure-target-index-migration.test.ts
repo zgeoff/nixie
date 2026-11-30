@@ -1,39 +1,27 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
 import { SchemaTooNewError } from '../schema/schema-too-new-error';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { erasureTargetIndexMigration } from './0102-erasure-target-index-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: erasureTargetIndexMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-erasure-target-index-migration-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
+  const db = testDB.db;
 
   return {
     db,
-    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
+    migrate: () => db.transaction().execute((tx) => erasureTargetIndexMigration.up(tx)),
+    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: testDB.directory }),
     startPreviousRelease: () =>
       runMigrations(db, {
         schema: { migrations: nixieSchema.migrations.slice(0, 101), oldestReader: 0 },
-        copyDir: directory,
+        copyDir: testDB.directory,
       }),
   };
 }
@@ -58,7 +46,7 @@ test('it refuses to open the upgraded database to the release before it', async 
 test('it answers a lookup of the targets that an erasure names from the index', async () => {
   const ctx = await setupTest();
 
-  await ctx.upgrade();
+  await ctx.migrate();
 
   const plan = await sql`explain query plan
     select json_extract(payload, '$.targetID') as target_id

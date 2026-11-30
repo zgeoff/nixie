@@ -1,40 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { skillExportAttemptsMigration } from './0021-skill-export-attempts-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: skillExportAttemptsMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-skill-export-attempts-'));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(skillExportAttemptsMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db };
 }
 
 test('it moves the schema to version 21', () => {
@@ -56,7 +33,7 @@ test('it keeps each export row of a database it upgrades, and marks an export in
     pull_request_url, updated_at)
     values ('approval-a', 'closed', null, 7, 'https://github.test/pull/7', 2)`.execute(ctx.db);
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => skillExportAttemptsMigration.up(tx));
 
   await sql`insert into skill_export_attempts (approval_id, started_at)
     values ('approval-b', 3)`.execute(ctx.db);
@@ -81,7 +58,7 @@ test('it keeps each export row of a database it upgrades, and marks an export in
 test('it keeps each mark when it runs again', async () => {
   const ctx = await setupTest();
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => skillExportAttemptsMigration.up(tx));
 
   await sql`insert into skill_versions (skill_hash, name, frontmatter, files)
     values ('skill-a', 'tide-tables', '{}', '{"SKILL.md":"# Tides"}')`.execute(ctx.db);
@@ -105,7 +82,7 @@ test('it keeps each mark when it runs again', async () => {
 test('it refuses a mark of no skill that nixie wrote', async () => {
   const ctx = await setupTest();
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => skillExportAttemptsMigration.up(tx));
 
   const settled = await Promise.allSettled([
     sql`insert into skill_export_attempts (approval_id, started_at)

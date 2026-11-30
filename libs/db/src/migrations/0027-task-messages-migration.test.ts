@@ -1,40 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { taskMessagesMigration } from './0027-task-messages-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: taskMessagesMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-task-messages-'));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(taskMessagesMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db };
 }
 
 test('it moves the schema to version 27', () => {
@@ -51,7 +28,7 @@ test('it keeps each task of a database it upgrades, with a step hop of 0', async
     committed_steps, step_errors, claimable_at, created_sequence, updated_sequence)
     values ('notes-indexer', 0, 'waiting', 1, 1, 4, 0, 0, 1, 1)`.execute(ctx.db);
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => taskMessagesMigration.up(tx));
 
   const rows = await sql`select task_id, is_conversation, state, read_cursor, last_inbox_sequence,
     committed_steps, step_errors, claimable_at, created_sequence, updated_sequence, step_hop
@@ -77,7 +54,7 @@ test('it keeps each task of a database it upgrades, with a step hop of 0', async
 test('it refuses a task message of a kind the tool does not send', async () => {
   const ctx = await setupTest();
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => taskMessagesMigration.up(tx));
 
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
     values (1, 1767225600000, 'task_message', 'snapshot-a', '{}')`.execute(ctx.db);

@@ -1,40 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { definitionSeedRepositoryMigration } from './0024-definition-seed-repository-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: definitionSeedRepositoryMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-definition-seed-repository-'));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(definitionSeedRepositoryMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db };
 }
 
 test('it moves the schema to version 24, which the release before can still read', () => {
@@ -62,7 +39,7 @@ test('it keeps each seed of a database it upgrades as it was, with no repository
     values (1767225600000, 'path:/srv/definitions', 'path', 'content-a', 'content-a', 1,
     'snapshot-a', 1)`.execute(ctx.db);
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => definitionSeedRepositoryMigration.up(tx));
 
   const seeds = await sql`select seed, source_id, source_kind, source_repository, revision,
     content_hash from definition_seeds`.execute(ctx.db);

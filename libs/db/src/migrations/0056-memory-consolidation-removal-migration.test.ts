@@ -1,42 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { z } from 'zod';
-import { runMigrations } from '../migration/run-migrations';
 import { readQueryRows } from '../read-query-rows';
-import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { memoryConsolidationRemovalMigration } from './0056-memory-consolidation-removal-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: memoryConsolidationRemovalMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-consolidation-removal-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(memoryConsolidationRemovalMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
+  const db = testDB.db;
 
   const writeRecord = async (
     kind: string,
@@ -57,7 +31,8 @@ async function setupTest() {
 
   return {
     db,
-    runMigration: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
+    runMigration: () =>
+      db.transaction().execute((tx) => memoryConsolidationRemovalMigration.up(tx)),
     writeRecord,
     writeCall: (tool: string): Promise<number> =>
       writeRecord('tool_called', { callID: 'c', runID: 'r', toolUseID: null, tool }),

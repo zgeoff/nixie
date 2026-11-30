@@ -1,42 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { dropMessageRoutesMigration } from './0035-drop-message-routes-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: dropMessageRoutesMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-drop-message-routes-`));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(dropMessageRoutesMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db };
 }
 
 test('it moves the schema to version 35, which the release before cannot read', () => {
@@ -53,7 +28,7 @@ test('it drops the message routes of a database it upgrades, rows and all', asyn
   await sql`insert into message_routes (message_sequence, task_id, routed_sequence)
     values (1, 'k3x9m2p7qa', 1)`.execute(ctx.db);
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => dropMessageRoutesMigration.up(tx));
 
   const tables =
     await sql`select name from sqlite_master where type = 'table' and name = 'message_routes'`.execute(
@@ -72,7 +47,7 @@ test('it keeps the records the message routes pointed at', async () => {
   await sql`insert into message_routes (message_sequence, task_id, routed_sequence)
     values (1, 'k3x9m2p7qa', 1)`.execute(ctx.db);
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => dropMessageRoutesMigration.up(tx));
 
   const records = await sql`select sequence, kind from records`.execute(ctx.db);
 
