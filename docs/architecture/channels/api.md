@@ -1,10 +1,10 @@
 # The API
 
 nixie's API serves the [client](./client.md) contract over HTTP: Elysia hands every path under
-`/rpc` to oRPC, except the watch socket that [watching the computer](#watching-the-computer)
-describes, which validates each input and output against the contract. The API resolves each call to
-a row of the identity record, writes the user's messages into task inboxes once each, and follows
-the [event log](../core/event-log.md) for the [live stream](./live-updates.md). The package
+`/rpc` to oRPC, which validates each input and output against the contract. The one exception is the
+watch socket that [watching the computer](#watching-the-computer) describes. The API resolves each
+call to a row of the identity record, writes the user's messages into task inboxes once each, and
+follows the [event log](../core/event-log.md) for the [live stream](./live-updates.md). The package
 `modules/api` builds the app, and the server mounts it and listens.
 
 ## A call's way in
@@ -346,7 +346,7 @@ that made the call, even when the user approved the call after later turns.
 its kind, its short ID (null for a kind that has none) and the milliseconds it has been open.
 `erasure.retryStuck` runs each of them again and lists the ones still open. Neither answers the
 erasure's own ID. Both answer `ERASURE_NOT_STARTED` (503) until the erasure runner starts, and a
-read-only token may call neither retry.
+read-only token can call neither of them.
 
 The conversation's tool list holds the same 2 calls as `forget.stuck`, which declares `read`, and
 `forget.retry`, which declares `note` like `notebook.forget`, so a retry needs no approval. A tool
@@ -446,9 +446,9 @@ version, and last by the definition ID.
 `definitions.listTasks` returns each definition of the seed in force, with its trigger in words, the
 date of its next fire and the task bound to it. The next fire is null for a spent one-shot and for a
 definition with no armed trigger, such as a disabled one. `createdBy` names the record that put the
-version in force. For a definition from the repo, it is the oldest seed of the newest unbroken run
-of seeds that hold the same version. For a runtime definition, whose `origin` is `nixie`, it is the
-`definition.changed` record of the change in force.
+version in force. For a definition from the repo, it is the oldest seed of the newest unbroken
+series of seeds that hold the same version. For a runtime definition, whose `origin` is `nixie`, it
+is the `definition.changed` record of the change in force.
 
 ## Large payloads
 
@@ -476,7 +476,7 @@ page read already holds for a caller who asks for no clipping.
 The 3 worker record kinds map to `worker`: `started` with the worker run's short ID, model, tools
 and limits, `turn` with the sum of its 4 token counts, its dollars and its text, and `ended` with
 its outcome, limit, usage and failure detail. A tool call and its result carry `toolCall.runID`, the
-run that made the call. A worker's own tool calls carry the worker run's ID.
+task run that made the call. A worker's own tool calls carry the worker run's ID.
 
 ## The notebook
 
@@ -568,13 +568,14 @@ record a forget made unreadable returns `FILE_FORGOTTEN`.
 [The code tool](../connectors/code-tool.md#sending-a-file) covers how a file reaches the user.
 
 `files.list` takes an optional `kind`, `image` or `other`, and an optional cursor, and returns up to
-30 files, newest run first, with `nextCursor`. `image` lists the 4 types that `files.read` serves
-with their stored type, and `other` lists every other type. Each file holds its ID, name, size,
-type, the time of its result record, its thread, the task's ID and name (null for the conversation),
-the position of its result record, whether `file.send` sent it, and how many files its code run
-wrote. A call reads at most 300 stored rows, so a page can hold fewer than 30 files while
-`nextCursor` remains. The list leaves out the kept streams, every file whose result record a forget
-made unreadable, and every stored image, although `files.read` serves an image by its ID.
+30 files, the newest code run's files first, with `nextCursor`. `image` lists the 4 types that
+`files.read` serves with their stored type, and `other` lists every other type. Each file holds its
+ID, name, size, type, the time of its result record, its thread, the task's ID and name (null for
+the conversation), the position of its result record, whether `file.send` sent it, and how many
+files its code run wrote. A call reads at most 300 stored rows, so a page can hold fewer than 30
+files while `nextCursor` remains. The list leaves out the kept streams, every file whose result
+record a forget made unreadable, and every stored image, although `files.read` serves an image by
+its ID.
 
 ## Reading and the live stream
 
@@ -608,6 +609,6 @@ A step commit carries the step's read cursor: the sequence of the newest record 
 at or after the message's sequence. A client checks the cursor, because a step that started before
 the message can end after the message.
 
-`memory.writerStatus` stays in the contract, deprecated, for the same reason: a tab loaded from an
-earlier web client probes its session with it. nixie has no built-in memory task, so the call always
-answers the same constant, with `isEnabled: false`, every count 0 and no error.
+`memory.writerStatus` stays in the contract, deprecated, because a tab loaded from an earlier web
+client probes its session with it. nixie has no built-in memory task, so the call always answers the
+same constant, with `isEnabled: false`, every count 0 and no error.
