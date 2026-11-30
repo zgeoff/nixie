@@ -7,7 +7,7 @@ function setupTest() {
 
   return {
     readExports: async (directory: string) => {
-      const manifest = await Bun.file(join(root, directory, 'package.json')).json();
+      const manifest: unknown = await Bun.file(join(root, directory, 'package.json')).json();
 
       return z.object({ exports: z.record(z.string(), z.string()) }).parse(manifest).exports;
     },
