@@ -58,6 +58,17 @@ test('it reports a link whose target is gone as dangling', async () => {
   });
 });
 
+test('it reports no retired note with no link as an orphan', async () => {
+  const ctx = await setupTest();
+  const retired = await ctx.write('Retired');
+
+  await ctx.call('notebook.retire', { note: retired });
+
+  const outcome = await ctx.call('notebook.check', {});
+
+  expect(outcome).toMatchObject({ status: 'ok', result: { orphans: [], orphanCount: 0 } });
+});
+
 test('it reports no link to a retired note as dangling', async () => {
   const ctx = await setupTest();
   const from = await ctx.write('From');

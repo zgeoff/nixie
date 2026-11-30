@@ -88,8 +88,8 @@ export async function readNote(
   );
 
   const rest = buildMetadata({ row, version, text, versionAt: versionRow.created_at }, null);
-  const firstBudget = recallPageLimitBytes - Buffer.byteLength(JSON.stringify(first)) - marginBytes;
-  const restBudget = recallPageLimitBytes - Buffer.byteLength(JSON.stringify(rest)) - marginBytes;
+  const firstBudget = recallPageLimitBytes - measureMetadataBytes(first) - marginBytes;
+  const restBudget = recallPageLimitBytes - measureMetadataBytes(rest) - marginBytes;
   const cut = cutWithMatches(text.body, request.find, firstBudget, restBudget);
   const parts = cut.parts;
   const found = cut.found;
@@ -173,6 +173,14 @@ function buildMetadata(facts: NoteFacts, links: JSONObject | null): JSONObject {
       : {}),
     ...links,
   };
+}
+
+// A retire or an unretire between 2 reads of a note's parts changes the length of isRetired and
+// retiredAt, so the budget counts both at their longest, and the parts never move between reads.
+function measureMetadataBytes(metadata: JSONObject): number {
+  return Buffer.byteLength(
+    JSON.stringify({ ...metadata, isRetired: false, retiredAt: formatUTC(0) }),
+  );
 }
 
 // The matches ride beside the body in the result, so the body's budget gives up the most they can

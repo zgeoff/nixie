@@ -236,6 +236,24 @@ test("it reads a retired note's body, links and backlinks, with isRetired and re
   });
 });
 
+test('it cuts the parts in the same places after a note is unretired between 2 reads', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.write({ title: 'Long', body: 'x'.repeat(120_000) });
+
+  await ctx.call('notebook.retire', { note });
+  await ctx.call('notebook.read', { note });
+
+  const retired = await ctx.call('notebook.read', { note, part: 2 });
+
+  await ctx.call('notebook.unretire', { note });
+
+  const unretired = await ctx.call('notebook.read', { note, part: 2 });
+
+  invariant(retired.status === 'ok' && unretired.status === 'ok');
+
+  expect(unretired.result['body']).toBe(retired.result['body']);
+});
+
 test('it keeps the note UUID under hidden.uuids and the find text out of the call record', async () => {
   const ctx = await setupTest();
   const note = await ctx.write({ title: 'Boiler', body: 'Body.' });
