@@ -2,7 +2,7 @@ import type { LiveTopic } from '@heynixie/log/records';
 import type { SpendRecordKind } from './spend-record-kind';
 
 // The topics each record kind changes, which the server registers with the log. A stop reaches the
-// pause the client reads and the task list, and a hold reaches the task list.
+// pause the client reads and the task list, and a hold and a wait notice reach the task list.
 export const spendRecordTopics = {
   'spend.limit_raised': ['spend'],
   'spend.count_set': ['spend'],
@@ -16,4 +16,5 @@ export const spendRecordTopics = {
   'spend.provider_restated': ['spend', 'tasks'],
   'spend.provider_cleared': ['spend', 'tasks'],
   'spend.provider_held': ['spend', 'tasks'],
-} as const satisfies Record<SpendRecordKind, readonly LiveTopic[]>;
+  'spend.wait_notice': ['tasks'],
+} as const satisfies Record<SpendRecordKind | 'spend.wait_notice', readonly LiveTopic[]>;

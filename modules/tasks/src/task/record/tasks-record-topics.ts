@@ -1,7 +1,8 @@
 import type { LiveTopic } from '@heynixie/log/records';
 import type { TasksRecordKind } from './tasks-record-kind';
 
-// The topics each record kind changes, which the server registers with the log.
+// The topics each record kind changes, which the server registers with the log. The wait notice
+// kind is declared here but belongs to the spend feature, which registers its topics.
 export const tasksRecordTopics = {
   'task.created': ['tasks', 'definitions'],
   'task.revived': ['tasks'],
@@ -28,7 +29,6 @@ export const tasksRecordTopics = {
   'task.meter_read': ['tasks'],
   'task.limit_notice': ['tasks'],
   'recovery.notice': ['tasks'],
-  'spend.wait_notice': ['tasks'],
   tool_changed: ['tasks'],
   'task.limits_raised': ['tasks'],
   'task.wake': ['tasks'],
@@ -42,4 +42,4 @@ export const tasksRecordTopics = {
   'timer.fired': ['tasks'],
   owner_message: ['tasks'],
   'action.outcome': ['tasks', 'approvals'],
-} as const satisfies Record<TasksRecordKind, readonly LiveTopic[]>;
+} as const satisfies Record<Exclude<TasksRecordKind, 'spend.wait_notice'>, readonly LiveTopic[]>;

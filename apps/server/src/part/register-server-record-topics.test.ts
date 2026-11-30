@@ -254,3 +254,19 @@ test('it leaves the spend topics out when spend is off', async () => {
 
   expect(getRecordTopics(testLog.writer, 'spend.limit_raised')).toStrictEqual([]);
 });
+
+test('it marks the tasks topic for the wait notice when spend is on', async () => {
+  const testLog = await startTestLog();
+
+  registerServerRecordTopics(testLog.writer, ['spend']);
+
+  expect(getRecordTopics(testLog.writer, 'spend.wait_notice')).toStrictEqual(['tasks']);
+});
+
+test('it leaves the wait notice topics out when spend is off', async () => {
+  const testLog = await startTestLog();
+
+  registerServerRecordTopics(testLog.writer, ['computer', 'voice']);
+
+  expect(getRecordTopics(testLog.writer, 'spend.wait_notice')).toStrictEqual([]);
+});
