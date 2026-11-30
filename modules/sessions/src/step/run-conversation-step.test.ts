@@ -7,20 +7,13 @@ import {
   startTestBudgetedActions,
 } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { spendRouteStoppedCodec } from '@heynixie/log/pause';
 import type { RecordKind } from '@heynixie/log/records';
-import {
-  readRecords,
-  withWriteTransaction,
-  writeRecords,
-  writeRecordsInTransaction,
-} from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import type { Harness } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { startTestSpend } from '@heynixie/spend/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { claimTask, createConversationTask } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
@@ -30,6 +23,7 @@ import type { ConversationRunnerOptions } from '../session/start-conversation-ru
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { buildStubTurnScript } from '../test-utils/build-stub-turn-script';
+import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { runNextStep } from '../test-utils/run-next-step';
 import { takeGuestMessages } from '../test-utils/take-guest-messages';
 import type { ConversationMemory } from '../types';
@@ -999,11 +993,11 @@ test('it sends no live message frame on a harness without live messages, and lea
 
 test('it fails a step on a plan profile whose login is not active, with no capture and no turn', async () => {
   const ctx = await setupTest();
-  const spend = await startTestSpend();
 
+  const spend = buildStubTurnStop();
   const planProfile = buildMockCodexProfile({ id: 'codex-plan', chatgptLogin: true });
 
-  spend.context.planLogins.write({
+  spend.planLogins.write({
     state: 'read',
     routes: { 'codex-plan': { status: 'needs_login', accountID: 'acct-test-1', planType: 'plus' } },
   });
@@ -1014,7 +1008,7 @@ test('it fails a step on a plan profile whose login is not active, with no captu
     harness: bindHarness(planProfile),
     overrides: {
       profile: { profile: planProfile, credential: buildMockCredentialRef() },
-      spend: spend.context,
+      spend,
     },
   });
 
@@ -1026,68 +1020,38 @@ test('it fails a step on a plan profile whose login is not active, with no captu
   expect([ctx.opened, ctx.sandboxes.turns]).toStrictEqual([[], []]);
 });
 
-test('it holds a step on a route that stands stopped, with no capture and no turn', async () => {
+test('it asks the stop to hold the task on the route of its profile before a capture and a turn', async () => {
   const ctx = await setupTest();
-  const spend = await startTestSpend();
+
+  const asked: string[][] = [];
+
+  const spend = buildStubTurnStop({
+    holdOnRoute: (taskID, profileID) => {
+      asked.push([taskID, profileID]);
+
+      return Promise.resolve(false);
+    },
+  });
 
   await createConversationTask(ctx.context);
 
-  await withWriteTransaction(ctx.context.log.writer, (tx) =>
-    writeRecordsInTransaction(tx, ctx.context.log, [
-      {
-        kind: spendRouteStoppedCodec.kind,
-        definitions: ctx.context.definitions(),
-        payload: spendRouteStoppedCodec.encode({
-          route: ctx.profile.id,
-          period: 'day',
-          limit: 40,
-          spent: 41,
-          at: 1,
-          resetsAt: Date.parse('2099-01-01T00:00:00Z'),
-        }),
-      },
-    ]),
-  );
-
-  const runner = await ctx.startRunner(2000, undefined, undefined, {
-    overrides: { spend: { ...spend.context, log: ctx.context.log } },
-  });
+  const runner = await ctx.startRunner(2000, undefined, undefined, { overrides: { spend } });
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
-  const errored = await ctx.readKinds('task.step_errored');
-  const held = await ctx.readKinds('spend.route_held');
-
-  expect([errored, held.length, ctx.opened, ctx.sandboxes.turns]).toStrictEqual([[], 1, [], []]);
+  expect(asked).toStrictEqual([['conversation', ctx.profile.id]]);
 });
 
-test('it counts no step error for a step that the gateway refused on its route, though the route has cleared since', async () => {
+test('it counts no step error for a step that the stop says the gateway refused on its route', async () => {
   const ctx = await setupTest();
-  const spend = await startTestSpend();
+
+  const spend = buildStubTurnStop({ holdOnRefusal: () => Promise.resolve(true) });
 
   await createConversationTask(ctx.context);
 
   ctx.readTurnMemory.mockRejectedValue(new Error('the model API refused the request'));
 
-  spend.gateway.readSandbox.mockResolvedValue({
-    kind: 'ok',
-    value: {
-      dollars: 0,
-      tokens: 0,
-      tripped: false,
-      lastRefusal: {
-        counter: 'route_day',
-        route: ctx.profile.id,
-        provider: 'main',
-        atMs: spend.clock.now() + 60_000,
-      },
-      limitRevision: 0,
-    },
-  });
-
-  const runner = await ctx.startRunner(2000, undefined, undefined, {
-    overrides: { spend: { ...spend.context, log: ctx.context.log } },
-  });
+  const runner = await ctx.startRunner(2000, undefined, undefined, { overrides: { spend } });
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
@@ -1098,11 +1062,11 @@ test('it counts no step error for a step that the gateway refused on its route, 
 
 test('it sends the account and plan of an active login in the turn profile of a plan profile', async () => {
   const ctx = await setupTest();
-  const spend = await startTestSpend();
 
+  const spend = buildStubTurnStop();
   const planProfile = buildMockCodexProfile({ id: 'codex-plan', chatgptLogin: true });
 
-  spend.context.planLogins.write({
+  spend.planLogins.write({
     state: 'read',
     routes: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
   });
@@ -1113,7 +1077,7 @@ test('it sends the account and plan of an active login in the turn profile of a 
     harness: bindHarness(planProfile),
     overrides: {
       profile: { profile: planProfile, credential: buildMockCredentialRef() },
-      spend: spend.context,
+      spend,
     },
   });
 

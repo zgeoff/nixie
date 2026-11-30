@@ -1,5 +1,4 @@
-import type { WorkerRunLimits } from '@heynixie/models';
-import type { SandboxCount } from '@heynixie/spend';
+import type { SandboxCount, WorkerRunLimits } from '@heynixie/models';
 import type { WorkerEnd } from './types';
 
 // A worker whose sandbox the gateway found past its limit ends at a dollar or a token limit,

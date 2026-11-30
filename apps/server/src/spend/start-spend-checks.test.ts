@@ -1,8 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
-import { buildMockModelsConfig } from '@heynixie/models/test-utils';
-import { createPlanLoginsHolder } from '@heynixie/spend';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { createPlanLoginsHolder } from '@heynixie/models';
+import { buildMockModelsConfig, buildStubModelMeter } from '@heynixie/models/test-utils';
 import invariant from 'tiny-invariant';
 import { startSpendChecks } from './start-spend-checks';
 
@@ -20,7 +19,7 @@ test('it calls no gateway when the config sets no spendStop', async () => {
 });
 
 test('it refuses to start with a model credential in the secrets file', () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   const started = startSpendChecks({
     spend: {
@@ -39,7 +38,7 @@ test('it refuses to start with a model credential in the secrets file', () => {
 });
 
 test('it refuses to start when a profile base URL has a path', () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
   const models = buildMockModelsConfig();
   const [id, profile] = Object.entries(models.profiles)[0] ?? [];
 
@@ -71,7 +70,7 @@ test('it refuses to start when a profile base URL has a path', () => {
 });
 
 test('it says the gateway answered when it answers', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   const result = await startSpendChecks({
     spend: {
@@ -90,7 +89,7 @@ test('it says the gateway answered when it answers', async () => {
 });
 
 test('it says the gateway did not answer when it gives no status', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 

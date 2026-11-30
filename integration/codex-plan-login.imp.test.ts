@@ -3,12 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
-import { bindHarness } from '@heynixie/models';
+import { bindHarness, buildGatewayBaseURL } from '@heynixie/models';
 import { buildMockCodexProfile } from '@heynixie/models/test-utils';
 import { buildSandboxSpec, sandboxSizes } from '@heynixie/sandbox';
 import { buildImpPort, buildImpSandboxAdapter, parseImpConfig } from '@heynixie/sandbox-imp';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
-import { buildGatewayBaseURL } from '@heynixie/spend';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import type { GuestFrame } from '@heynixie/wire/guest';
 import {

@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { buildStubSpendGateway } from '../test-utils/build-stub-spend-gateway';
+import { buildStubModelMeter } from '../test-utils';
 import { writeSandboxLimit } from './write-sandbox-limit';
 
 test('it patches the limit on the revision that the read of the sandbox gave', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox.mockResolvedValue({
     kind: 'ok',
@@ -17,7 +17,7 @@ test('it patches the limit on the revision that the read of the sandbox gave', a
 });
 
 test('it patches nothing when the gateway lacks the sandbox', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox.mockResolvedValue({ kind: 'not_found' });
 
@@ -28,7 +28,7 @@ test('it patches nothing when the gateway lacks the sandbox', async () => {
 });
 
 test('it patches nothing when the gateway did not answer the read', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
@@ -39,7 +39,7 @@ test('it patches nothing when the gateway did not answer the read', async () => 
 });
 
 test('it returns revision_changed when a newer write landed between the read and the patch', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.patchSandbox.mockResolvedValue({ kind: 'revision_changed' });
 

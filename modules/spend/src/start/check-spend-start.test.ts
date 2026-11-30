@@ -1,11 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
-import { createPlanLoginsHolder } from '../login/create-plan-logins-holder';
-import { buildMockGatewayStatus, buildStubSpendGateway } from '../test-utils';
+import { createPlanLoginsHolder } from '@heynixie/models';
+import { buildMockGatewayStatus, buildStubModelMeter } from '@heynixie/models/test-utils';
 import { checkSpendStart } from './check-spend-start';
 
 function setupTest() {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
   const log = mock<Logger>(() => {});
 
   const options = {

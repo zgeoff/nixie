@@ -1,6 +1,5 @@
 import type { CompactionSettings } from '@heynixie/compaction';
 import type { Logger } from '@heynixie/logger';
-import type { SpendContext } from '@heynixie/spend';
 import type { StepInput, StepResult, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import type {
@@ -10,6 +9,7 @@ import type {
   SessionDefinitions,
   SkillCatalogInput,
   SkillJoinInput,
+  TurnStop,
 } from '../types';
 import type { SystemTaskOptions } from './make-system-task-runner';
 
@@ -44,7 +44,7 @@ export interface SandboxRunnerOptions extends SystemTaskOptions {
   readonly inStepActions?: InStepActions;
 
   // set with spendStop: each step checks the turn count and the stop before its turn
-  readonly spend?: SpendContext;
+  readonly spend?: TurnStop;
   readonly log: Logger;
 
   // the skills of a run whose definition lists some, or absent where no skills are loaded

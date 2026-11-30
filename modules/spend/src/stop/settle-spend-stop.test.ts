@@ -6,10 +6,11 @@ import {
   resumeNixieInTransaction,
 } from '@heynixie/log/pause';
 import { withWriteTransaction } from '@heynixie/log/records';
+import { buildMockGatewayStatus, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
 import { sql } from 'kysely';
 import { writeHostSpendRaise } from '../raise/write-host-spend-raise';
 import { writeSpendRaiseRecord } from '../raise/write-spend-raise-record';
-import { buildMockGatewayStatus, buildTrippedGatewayStatus, startTestSpend } from '../test-utils';
+import { startTestSpend } from '../test-utils';
 import { readSpendFacts } from './read-spend-facts';
 import { readSpendStopRow } from './read-spend-stop-row';
 import { settleSpendStop } from './settle-spend-stop';

@@ -1,13 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import type { LogFields } from '@heynixie/logger';
+import { createPlanLoginsHolder } from '@heynixie/models';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import { buildSandboxRecorder } from '@heynixie/sandbox';
 import {
   buildMockSandboxSpec,
   buildStubGuestSandboxes,
   writeMemoryKills,
 } from '@heynixie/sandbox/test-utils';
-import { createPlanLoginsHolder } from '@heynixie/spend';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { startTestServer } from '../test-utils/start-test-server';
 import { startSandboxAdapterPart } from './start-sandbox-adapter-part';
@@ -103,7 +103,7 @@ test('it applies the watcher to the adapter passed in as createSandboxAdapter, s
 test('it registers the sandbox it creates at the gateway when spendStop is set', async () => {
   const ctx = await setupTest();
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   const counted = startSandboxAdapterPart({
     sandbox: { adapter: 'test' },

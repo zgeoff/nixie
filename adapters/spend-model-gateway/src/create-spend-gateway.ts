@@ -2,13 +2,13 @@ import type {
   AboveCap,
   Done,
   GatewayStatus,
+  ModelMeter,
   NoRouteLimit,
   NotFound,
   PlanLoginStatus,
   SandboxCount,
-  SpendGateway,
   Unreachable,
-} from '@heynixie/spend';
+} from '@heynixie/models';
 import { z } from 'zod';
 import { aboveCapSchema } from './above-cap-schema';
 import { chatgptLoginsSchema } from './chatgpt-logins-schema';
@@ -35,7 +35,7 @@ interface Answer {
 const defaultTimeoutMs = 5000;
 const countReplacedSchema = z.strictObject({ replacedDollars: z.number().nonnegative() });
 
-export function createSpendGateway(options: SpendGatewayOptions): SpendGateway {
+export function createSpendGateway(options: SpendGatewayOptions): ModelMeter {
   const origin = options.url.replace(/\/+$/u, '');
 
   const send = async (

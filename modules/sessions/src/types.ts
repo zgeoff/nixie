@@ -1,11 +1,11 @@
+import type { Clock } from '@heynixie/clock';
 import type { CompactionSettings } from '@heynixie/compaction';
 import type { ContentSource, LogRecord, RecordInput } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { Harness, ResolvedProfile } from '@heynixie/models';
+import type { Harness, PlanLoginsHolder, ResolvedProfile } from '@heynixie/models';
 import type { RuleSource } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
-import type { SpendContext } from '@heynixie/spend';
 import type { StepInput, TaskMessaging, TaskReport, TasksContext } from '@heynixie/tasks/task';
 import type { RunEndpoint, ToolRunModel, ToolStepHold } from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedReply, ApprovedRun } from '@heynixie/tools/run';
@@ -29,6 +29,32 @@ export interface SkillCatalogInput {
 export interface SkillJoinInput {
   readonly thread: string;
   readonly list: readonly string[];
+}
+
+// What a step asks of the stop on model spending before it runs a turn. The server fills it when
+// the deployment keeps such a stop.
+export interface TurnStop {
+  readonly clock: Clock;
+
+  // the last answer of the gateway's plan logins, which a step on a plan profile reads
+  readonly planLogins: PlanLoginsHolder;
+
+  // trips the stop at a turn limit
+  readonly checkTurns: () => Promise<void>;
+
+  // holds the task while the stop of the profile's route stands, and answers whether it did
+  readonly holdOnRoute: (taskID: string, profileID: string) => Promise<boolean>;
+
+  // after a failed step: holds the task on a route at its limit, and answers whether the gateway
+  // refused the step
+  readonly holdOnRefusal: (step: RefusedStep) => Promise<boolean>;
+}
+
+export interface RefusedStep {
+  readonly taskID: string;
+  readonly route: string;
+  readonly sandboxName: string;
+  readonly startedAtMs: number;
 }
 
 export interface MemoryRef {
@@ -238,7 +264,7 @@ export interface ConversationRun {
   readonly inStepActions?: InStepActions;
 
   // set with spendStop: the step checks the turn count and the stop before its turn
-  readonly spend?: SpendContext;
+  readonly spend?: TurnStop;
   readonly model: ToolRunModel;
   readonly command: GuestCommand;
 

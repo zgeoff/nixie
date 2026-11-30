@@ -4,10 +4,9 @@ import { readLinkTarget } from '@heynixie/connectors/web';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
-import { buildTaskRunLimits, modelsConfigSchema } from '@heynixie/models';
-import type { SpendGateway } from '@heynixie/spend';
-import { withSandboxCounts } from '@heynixie/spend';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import type { ModelMeter } from '@heynixie/models';
+import { buildTaskRunLimits, modelsConfigSchema, withSandboxCounts } from '@heynixie/models';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { buildStepRunID, buildTaskStartTool, writeStepCommit } from '@heynixie/tasks/runner';
 import { readOpenRun } from '@heynixie/tasks/runs';
@@ -105,7 +104,7 @@ async function setupTest(
   const events: string[] = [];
 
   // the gateway that a test passes to its runner, which the end of a task run reads through
-  const metered: { gateway: Pick<SpendGateway, 'readSandbox'> | undefined } = {
+  const metered: { gateway: Pick<ModelMeter, 'readSandbox'> | undefined } = {
     gateway: undefined,
   };
 
@@ -1083,7 +1082,7 @@ test("it sends a task turn to its profile's base URL with the sandbox name and t
     options: { model: 'second-look', profile: 'router-b', tools: ['tasks.list'] },
   });
 
-  const runner = await ctx.startRunner({ gateway: buildStubSpendGateway() });
+  const runner = await ctx.startRunner({ gateway: buildStubModelMeter() });
 
   await ctx.runNextStep(runner);
 
@@ -1115,7 +1114,7 @@ test('it opens the capture of a task step on the routed base URL, so the tag fol
   );
 
   const runner = await ctx.startRunner({
-    gateway: buildStubSpendGateway(),
+    gateway: buildStubModelMeter(),
     turnInputs: { openCapture },
   });
 
@@ -3753,7 +3752,7 @@ test('it counts the dollars of a task run as the count of its sandbox less its c
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0.5))
@@ -3796,7 +3795,7 @@ test('it sets the limit of the sandbox at the start of a task run to its count p
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox.mockResolvedValueOnce(buildCountAnswer(0.5));
 
@@ -3816,7 +3815,7 @@ test('it runs no turn for a step whose read of the sandbox gets no answer, and s
 
   await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox.mockResolvedValueOnce({ kind: 'unreachable', reason: 'no answer' });
 
@@ -3848,7 +3847,7 @@ test('it runs no turn for a step whose sandbox did not take its limit', async ()
 
   await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.patchSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
@@ -3872,7 +3871,7 @@ test('it ends a step that its sandbox refused at its limit with the dollar limit
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0))
@@ -3901,7 +3900,7 @@ test('it ends at the dollar limit a step whose guest threw after its sandbox ref
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0))
@@ -3931,17 +3930,17 @@ test('it ends at the dollar limit a step whose guest threw after its sandbox ref
 test('it holds a step whose kept sandbox the gateway cannot register, and runs no turn and records no step error', async () => {
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
-  const first = await ctx.startRunner({ gateway: buildStubSpendGateway() });
+  const first = await ctx.startRunner({ gateway: buildStubModelMeter() });
 
   await ctx.runNextStep(first);
   await ctx.writeMessage(taskID, 'Only the morning tide, please.');
 
-  const down = buildStubSpendGateway();
+  const down = buildStubModelMeter();
 
   down.readSandbox.mockResolvedValueOnce({ kind: 'unreachable', reason: 'no answer' });
 
   const restarted = await ctx.startRunner({
-    gateway: buildStubSpendGateway(),
+    gateway: buildStubModelMeter(),
     sandboxes: withSandboxCounts(ctx.sandboxes, { gateway: down, log: () => {} }),
   });
 
@@ -3964,7 +3963,7 @@ test('it ends no step at the limit for a refusal that came before the step began
 
   await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0))
@@ -3991,7 +3990,7 @@ test('it runs no turn for a task run whose count is at its limit, and ends it at
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(1);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0))
@@ -4016,7 +4015,7 @@ test('it holds the end of a task run, and keeps its sandbox, until the gateway a
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0))
@@ -4067,7 +4066,7 @@ test('it ends at its limit the task run of a step only once the gateway answers 
   const ctx = await setupTest({ isGatewayMetered: true });
   const taskID = await ctx.seed.meteredTask(3);
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce(buildCountAnswer(0))

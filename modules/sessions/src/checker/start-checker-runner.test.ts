@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildMockModelProfile, buildStubModelMeter } from '@heynixie/models/test-utils';
 import {
   buildStubGuestSandboxes,
   buildStubSandboxes,
   setupTestRecorder,
 } from '@heynixie/sandbox/test-utils';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startCheckerRunner } from './start-checker-runner';
 
@@ -185,7 +184,7 @@ test('it sends a check to the base URL with the checker sandbox name and the pro
     limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
     command: { argv: ['bun', '--no-install', '/app/conversation/check.js'], env: {} },
     clock: createFakeClock({ startMs: 1_700_000_000_000 }),
-    gateway: buildStubSpendGateway(),
+    gateway: buildStubModelMeter(),
     log: () => {},
   });
 

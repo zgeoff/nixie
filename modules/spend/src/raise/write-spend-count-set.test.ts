@@ -1,4 +1,9 @@
 import { expect, test } from 'bun:test';
+import {
+  buildMockGatewayStatus,
+  buildProviderTrippedGatewayStatus,
+  buildTrippedGatewayStatus,
+} from '@heynixie/models/test-utils';
 import { sql } from 'kysely';
 import { holdTaskOnRoute } from '../route/hold-task-on-route';
 import { readSpendFacts } from '../stop/read-spend-facts';
@@ -6,12 +11,7 @@ import { readSpendProviderHolds } from '../stop/read-spend-provider-holds';
 import { readSpendProviderStops } from '../stop/read-spend-provider-stops';
 import { readSpendRouteStops } from '../stop/read-spend-route-stops';
 import { settleSpendStop } from '../stop/settle-spend-stop';
-import {
-  buildMockGatewayStatus,
-  buildProviderTrippedGatewayStatus,
-  buildTrippedGatewayStatus,
-  startTestSpend,
-} from '../test-utils';
+import { startTestSpend } from '../test-utils';
 import { writeSpendCountSet } from './write-spend-count-set';
 
 async function setupTest() {

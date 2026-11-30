@@ -1,8 +1,7 @@
 import { toMicrosUp } from '@heynixie/budgets';
 import type { Logger } from '@heynixie/logger';
-import type { ModelCredentials, ModelPrices, ModelsConfig } from '@heynixie/models';
+import type { ModelCredentials, ModelMeter, ModelPrices, ModelsConfig } from '@heynixie/models';
 import { resolveModelCredentials, resolveRoleProfile } from '@heynixie/models';
-import type { SpendGateway } from '@heynixie/spend';
 import type { RunSettings, SandboxMicrosRead } from '@heynixie/tasks/runs';
 import { buildDollarsMeter } from './build-dollars-meter';
 import { buildTurnsMeter } from './build-turns-meter';
@@ -14,7 +13,7 @@ export interface RunSettingsOptions {
 
   // the gateway that counts every model request, which makes it the meter of a new task run; absent
   // when the deployment has none
-  readonly gateway?: Pick<SpendGateway, 'readSandbox'>;
+  readonly gateway?: Pick<ModelMeter, 'readSandbox'>;
 
   readonly logger: Logger;
 }

@@ -1,13 +1,13 @@
 import type { HarnessProfile } from '@heynixie/models';
-import type { SpendContext } from '@heynixie/spend';
 import type { TurnProfile } from '@heynixie/wire/guest';
+import type { TurnStop } from '../types';
 import { ChatGPTLoginError } from './chatgpt-login-error';
 import { pickPlanLogin } from './pick-plan-login';
 
 export interface PlanTurnProfileInput {
   readonly turnProfile: TurnProfile;
   readonly profile: HarnessProfile;
-  readonly spend: SpendContext | undefined;
+  readonly spend: TurnStop | undefined;
 }
 
 // A turn profile on a plan profile, with the account and the plan of the gateway's login. The step

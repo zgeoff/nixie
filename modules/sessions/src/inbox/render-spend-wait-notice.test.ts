@@ -1,60 +1,61 @@
 import { expect, test } from 'bun:test';
 import { spendWaitNoticeCodec } from '@heynixie/log/pause';
-import { readRecords } from '@heynixie/log/records';
-import { holdTaskOnRoute, readSpendFacts, settleRouteStops } from '@heynixie/spend';
-import {
-  buildMockGatewayStatus,
-  buildTrippedGatewayStatus,
-  startTestSpend,
-} from '@heynixie/spend/test-utils';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';
+import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readTurnBatch } from '../turn/read-turn-batch';
 import { renderToldWaitNotices } from './render-told-wait-notices';
 
 async function setupTest() {
-  const spend = await startTestSpend();
+  const tasks = await startTestTasks();
 
-  // the mock gateway counts the day of 13 Nov 2026
-  spend.clock.advance(28 * 86_400_000);
-
-  const settle = async () => {
-    const facts = await readSpendFacts(spend.context);
-
-    await settleRouteStops(spend.context, facts);
-  };
+  // the clock stands at 13 Nov 2026
+  tasks.clock.advance(28 * 86_400_000);
 
   return {
-    ...spend,
+    ...tasks,
     readInbox: (
       inbox: Parameters<typeof readTurnBatch>[1],
       toldWaitNotices: ReadonlySet<number> = new Set(),
     ) =>
-      readTurnBatch({ log: spend.log, readDefinitionVersion: () => Promise.resolve(null) }, inbox, {
-        times: { defaultZone: 'UTC', now: new Date(spend.clock.now()) },
-        view: buildMockTaskMessageView(),
-        imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
-        toldWaitNotices,
-      }),
-    settle,
+      readTurnBatch(
+        { log: tasks.context.log, readDefinitionVersion: () => Promise.resolve(null) },
+        inbox,
+        {
+          times: { defaultZone: 'UTC', now: new Date(tasks.clock.now()) },
+          view: buildMockTaskMessageView(),
+          imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
+          toldWaitNotices,
+        },
+      ),
+    writeWaitNotice: () =>
+      writeRecords(tasks.context.log, [
+        {
+          kind: spendWaitNoticeCodec.kind,
+          definitions: tasks.context.definitions(),
+          thread: 'task-a',
+          payload: spendWaitNoticeCodec.encode({
+            shortID: 'w1x2',
+            taskID: 'task-a',
+            sinceMs: tasks.clock.now() - 5 * 60_000,
+            untilMs: tasks.clock.now(),
+          }),
+        },
+      ]),
     readWaitNotices: () =>
-      readRecords(spend.log, { afterSequence: 0, thread: 'task-a', kinds: ['spend.wait_notice'] }),
+      readRecords(tasks.context.log, {
+        afterSequence: 0,
+        thread: 'task-a',
+        kinds: ['spend.wait_notice'],
+      }),
   };
 }
 
 test('it tells the model its next wake that it waited about so many minutes for a limit, with no dollar figure and no route', async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
-
-  await ctx.settle();
-
-  await holdTaskOnRoute(ctx.context, 'task-a', 'plan');
-
-  ctx.clock.advance(5 * 60_000);
-  ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildMockGatewayStatus() });
-
-  await ctx.settle();
+  await ctx.writeWaitNotice();
 
   const notices = await ctx.readWaitNotices();
   const batch = await ctx.readInbox(notices.map((notice) => notice.record));
@@ -85,16 +86,7 @@ test('it tells the model its next wake that it waited about so many minutes for 
 test("it takes a notice that a turn's opening told with no text, so the read cursor passes it", async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
-
-  await ctx.settle();
-
-  await holdTaskOnRoute(ctx.context, 'task-a', 'plan');
-
-  ctx.clock.advance(5 * 60_000);
-  ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildMockGatewayStatus() });
-
-  await ctx.settle();
+  await ctx.writeWaitNotice();
 
   const notices = await ctx.readWaitNotices();
 
@@ -108,16 +100,7 @@ test("it takes a notice that a turn's opening told with no text, so the read cur
 test("it tells a notice in a turn's opening with the notice's short ID and the same text as the batch, each time", async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
-
-  await ctx.settle();
-
-  await holdTaskOnRoute(ctx.context, 'task-a', 'plan');
-
-  ctx.clock.advance(5 * 60_000);
-  ctx.gateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildMockGatewayStatus() });
-
-  await ctx.settle();
+  await ctx.writeWaitNotice();
 
   const notices = await ctx.readWaitNotices();
 

@@ -1,7 +1,6 @@
 import type { Logger } from '@heynixie/logger';
+import { withSandboxLimitLock, writeSandboxLimit } from '@heynixie/models';
 import type { SandboxLimit, SpendContext } from '../types';
-import { withSandboxLimitLock } from './with-sandbox-limit-lock';
-import { writeSandboxLimit } from './write-sandbox-limit';
 
 export interface SandboxLimitPatch {
   readonly sandbox: string;

@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import { buildMockGatewayStatus, buildProviderTrippedGatewayStatus } from '../test-utils';
+import {
+  buildMockGatewayStatus,
+  buildProviderTrippedGatewayStatus,
+} from '@heynixie/models/test-utils';
 import { collectProviderTrips } from './collect-provider-trips';
 
 test('it collects a provider at its day limit with the routes it stops', () => {

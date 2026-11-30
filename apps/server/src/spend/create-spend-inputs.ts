@@ -1,9 +1,11 @@
 import { systemClock } from '@heynixie/clock';
 import type { CredentialAccess } from '@heynixie/credentials';
 import type { Logger } from '@heynixie/logger';
+import type { ModelMeter, PlanLoginsHolder } from '@heynixie/models';
+import { createPlanLoginsHolder } from '@heynixie/models';
 import { buildFrankfurterRates } from '@heynixie/rates-frankfurter';
-import type { DisplayRates, PlanLoginsHolder, SpendGateway } from '@heynixie/spend';
-import { createDisplayRates, createPlanLoginsHolder } from '@heynixie/spend';
+import type { DisplayRates } from '@heynixie/spend';
+import { createDisplayRates } from '@heynixie/spend';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import invariant from 'tiny-invariant';
 import type { DisplayConfig } from './display-config-schema';
@@ -12,7 +14,7 @@ import type { SpendStopConfig } from './spend-stop-schema';
 export interface SpendInputs {
   readonly control: string;
   readonly modelURL: string;
-  readonly gateway: SpendGateway;
+  readonly gateway: ModelMeter;
 
   // the server's last read of the gateway's plan logins, which the spend context shares
   readonly planLogins: PlanLoginsHolder;

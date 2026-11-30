@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
+import { buildMockGatewayStatus, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
 import { readSpendRouteHolds } from '../stop/read-spend-route-holds';
 import { readSpendRouteStops } from '../stop/read-spend-route-stops';
-import { buildMockGatewayStatus, buildTrippedGatewayStatus, startTestSpend } from '../test-utils';
+import { startTestSpend } from '../test-utils';
 import { holdTaskOnRefusal } from './hold-task-on-refusal';
 
 async function setupTest() {
