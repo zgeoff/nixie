@@ -2,9 +2,9 @@
 
 nixie's API serves the [client](./client.md) contract over HTTP: Elysia hands every path under
 `/rpc` to oRPC, which validates each input and output against the contract. The one exception is the
-watch socket that [watching the computer](#watching-the-computer) describes. The API resolves each
-call to a row of the identity record, writes the user's messages into task inboxes once each, and
-follows the [event log](../core/event-log.md) for the [live stream](./live-updates.md). The package
+watch socket, in [watching the computer](#watching-the-computer). The API resolves each call to a
+row of the identity record, writes the user's messages into task inboxes once each, and follows the
+[event log](../core/event-log.md) for the [live stream](./live-updates.md). The package
 `modules/api` builds the app, and the server mounts it and listens.
 
 ## A call's way in
@@ -473,10 +473,11 @@ fails to decrypt the fields. A sequence that belongs to another thread returns `
 so a caller reads a record only through the thread that holds it. The procedure returns only what a
 page read already holds for a caller who asks for no clipping.
 
-The 3 worker record kinds map to `worker`: `started` with the worker run's short ID, model, tools
-and limits, `turn` with the sum of its 4 token counts, its dollars and its text, and `ended` with
-its outcome, limit, usage and failure detail. A tool call and its result carry `toolCall.runID`, the
-task run that made the call. A worker's own tool calls carry the worker run's ID.
+Each worker record maps to `worker`. A `started` record carries the worker run's short ID, model,
+tools and limits. A `turn` record carries the sum of its 4 token counts, its dollars and its text.
+An `ended` record carries its outcome, limit, usage and failure detail. A tool call and its result
+carry `toolCall.runID`, the task run that made the call. A worker's own tool calls carry the worker
+run's ID.
 
 ## The notebook
 
