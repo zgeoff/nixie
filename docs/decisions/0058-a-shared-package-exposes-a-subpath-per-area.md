@@ -9,7 +9,7 @@ A package that others import exposes a few named subpaths in its `exports` map, 
 it offers, such as `@heynixie/tools/registry` and `@heynixie/tools/run`. Each subpath points at a
 small entry file that re-exports only that area. A package that is truly one area, such as
 `libs/retry`, keeps `.`. A package that offers several areas has no `.`, so an import names the area
-it uses.
+it uses. Every package that offers several areas is split this way.
 
 The verify registry maps each feature to the files of its owners, in
 `verify/src/verify/build-feature-files.ts`, and core code runs the smoke journeys. A change to a

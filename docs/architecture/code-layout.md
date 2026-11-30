@@ -62,10 +62,11 @@ pins the versions the component's tests run against. These rules don't cover the
 `research/`.
 
 A library package is consumed as source, and nothing builds it before use. Its `exports` map lists a
-few subpaths, one per area, each pointing at a small entry file that re-exports only that area:
-`@heynixie/tools/registry` is `modules/tools/src/entries/registry/index.ts`. A package that is one
-area, such as `libs/retry`, keeps `.`, pointing at `./src/index.ts`. A package with several areas
-has no `.`: `@heynixie/log`, `@heynixie/wire`, `@heynixie/tasks`, `@heynixie/policy`,
+few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
+Those entry files sit in `src/entries/<area>/index.ts`: `@heynixie/tools/registry` is
+`modules/tools/src/entries/registry/index.ts`. A package that is one area, such as `libs/retry`,
+keeps `.`, pointing at `./src/index.ts`. A package with several areas has no `.`. These packages are
+split: `@heynixie/log`, `@heynixie/wire`, `@heynixie/tasks`, `@heynixie/policy`,
 `@heynixie/connectors`, `@heynixie/triggers`, `@heynixie/connections`, `@heynixie/db`,
 `@heynixie/egress`, `@heynixie/tools` and `@heynixie/sessions` expose a subpath per area. A module
 that adds record kinds augments `@heynixie/log/records`, which re-exports the registry.
@@ -102,7 +103,8 @@ exempt but the spikes, which lint skips.
   file in a feature folder.
 - `test-utils/` and `generated/` are exempt folders. A folder named `lib/`, `shared/`, `helpers/` or
   `common/` holds no module: use `utils/`.
-- Importers name a file directly, so a feature folder has no `index.ts`.
+- Importers name a file directly, so a feature folder has no `index.ts`. The entry files of a
+  package's subpaths, in `src/entries/`, are the exception, because the `exports` map names them.
 
 ## Boundaries
 
