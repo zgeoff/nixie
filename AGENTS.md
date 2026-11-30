@@ -44,7 +44,8 @@ says.
 
 ```text
 apps/              deployables
-  server/          composition root: wires each adapter into the module that owns its interface
+  server/          composition root: wires each adapter into the module that owns its interface;
+                   a test that spans packages sits in src/ beside the module that wires them
 modules/           domain modules, one per design area
 adapters/          one outside system each, named <interface>-<system> (sandbox-imp)
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
