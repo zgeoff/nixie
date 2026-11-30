@@ -42,9 +42,9 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 
 - When a tool passes text or an action on to a session or a person, describe what it does, and leave
   out who the text or the action comes from. When a description contains "typed by the user", the
-  assistant doubts that it may use the tool. When it contains "your own instruction", the assistant
-  wonders why it needs to know. For a tool that steers a session, say what the tool tells the
-  session:
+  assistant doubts that it may use the tool. When one contains "your own instruction", the assistant
+  wonders why it needs to know where the text came from. For a tool that steers a session, say what
+  the tool tells the session:
 
   ```diff
   - Types text into a coding task's session and presses Enter, as a line typed by the user.
