@@ -56,6 +56,6 @@ test('it stores a rule that names definitions in the old form, with the hash of 
   const forms = await ctx.readRuleForms();
   const [after] = await ctx.readRuleHashes();
 
-  expect(forms.map((row) => row.rule)).toSatisfyAll((rule) => rule.includes('"jobs"'));
+  expect(forms.map((row) => row.rule)).toSatisfyAll((rule: string) => rule.includes('"jobs"'));
   expect(after?.rule_hash).not.toBe(before?.rule_hash);
 });
