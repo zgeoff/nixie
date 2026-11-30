@@ -2,11 +2,24 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPathSource, runSeed } from '@heynixie/definitions';
+import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
+import { createPathSource, runSeed, writeMandateProposal } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords } from '@heynixie/log/records';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
+import { writeActionProposal } from '@heynixie/policy/action';
+import { promptsOverrideProposedCodec } from '@heynixie/prompts';
+import {
+  buildProposeDeps,
+  proposeInTransaction,
+  readOpenProposals,
+  readProposalStates,
+} from '@heynixie/proposals';
 import { isInboxRecord } from '@heynixie/tasks/inbox';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import {
@@ -80,9 +93,79 @@ async function setupTest() {
 
   stack.defer(() => store.stop());
 
+  const readMemory = () => store;
+
   return {
     context,
     seed: {
+      actionProposal: async (taskID: string) => {
+        await withWriteTransaction(context.log.writer, (tx) =>
+          writeActionProposal(
+            tx,
+            { log: context.log, clock: context.clock, definitions: context.definitions },
+            {
+              definitions: context.definitions(),
+              thread: taskID,
+              callSequence: 1,
+              tool: 'mail.send',
+              effects: ['send'],
+              cause: 'no_rule',
+              input: { to: 'harbour@example.org' },
+              destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+            },
+          ),
+        );
+      },
+      promptProposal: (taskID: string) =>
+        withWriteTransaction(context.log.writer, async (tx) => {
+          const created = await proposeInTransaction(buildProposeDeps(context), tx, {
+            family: 'prompt',
+            kind: 'internal_change',
+            cause: 'prompt_override',
+            riskClass: 'always_ask',
+            actionHash: 'sha256:prompt',
+            ruleHash: null,
+            thread: taskID,
+            taskID: null,
+            deadlineAt: null,
+            sameThing: 'compaction',
+          });
+
+          await writeRecordsInTransaction(tx, context.log, [
+            {
+              kind: 'prompts.override_proposed',
+              thread: taskID,
+              definitions: context.definitions(),
+              payload: promptsOverrideProposedCodec.encode({
+                proposalID: created.proposalID,
+                promptID: 'compaction',
+                proposalHash: 'sha256:prompt',
+                baseHash: null,
+                entry: { _template: '{{ parts.safety }}' },
+                files: [],
+                reason: 'Keep the safety part.',
+                provenance: { runID: 'run-1', callID: 'call-1', profile: 'standard' },
+              }),
+            },
+          ]);
+        }),
+      mandateProposal: async (taskID: string) => {
+        await withWriteTransaction(context.log.writer, (tx) =>
+          writeMandateProposal(
+            tx,
+            context,
+            { maxHours: 24, readZone: () => Promise.resolve('UTC') },
+            {
+              input: {
+                title: 'Reply to invites',
+                rules: [{ outcome: 'allow', tools: ['calendar.respond'] }],
+              },
+              proposedBy: 'nixie',
+              thread: taskID,
+            },
+          ),
+        );
+      },
       taskWithProposal: async () => {
         const task = await createTestTaskInState(context, 'running');
 
@@ -102,7 +185,10 @@ async function setupTest() {
     stopTaskAndRollBack: (taskID: string) => {
       const withdraw = context.withdrawTaskProposals;
 
-      invariant(withdraw, 'the server context wires the withdrawal of a stopped task');
+      invariant(
+        withdraw !== undefined,
+        'the server context wires the withdrawal of a stopped task',
+      );
 
       return writeTaskControl(
         {
@@ -115,6 +201,26 @@ async function setupTest() {
         },
         { taskID, control: 'stop' },
       );
+    },
+    readOpenProposalIDs: async () => {
+      const open = await readOpenProposals(context.log.writer.db, context.clock.now());
+
+      return open.map((proposal) => proposal.id);
+    },
+    readProposalState: async (proposalID: string) => {
+      const states = await readProposalStates(context.log.writer.db, [proposalID]);
+
+      return states.get(proposalID);
+    },
+    listApprovalProposalIDs: async () => {
+      const deps = buildProposalCoreDeps(context, {
+        readMemory,
+        runInForceSeed: () => Promise.resolve(),
+      });
+
+      const listed = await readApprovalItems(context, deps, readMemory);
+
+      return listed.items.map((item) => item.proposal.proposalID);
     },
     listPending: () => store.proposals.listPending(),
     readTaskStates: async () => {
@@ -169,4 +275,89 @@ test('it leaves the task running and its proposal open when the stop fails after
   const states = await ctx.readTaskStates();
 
   expect([pending.length, states]).toStrictEqual([1, ['running']]);
+});
+
+test('it settles the open action proposal of a task that the owner stops as withdrawn', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.seed.actionProposal(task.taskID);
+
+  const [proposalID] = await ctx.readOpenProposalIDs();
+
+  invariant(proposalID !== undefined, 'the action proposal is open');
+
+  await ctx.stopTask(task.taskID);
+
+  const state = await ctx.readProposalState(proposalID);
+
+  expect(state).toBe('withdrawn');
+});
+
+test('it takes the card of a stopped task off the open list', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.seed.actionProposal(task.taskID);
+
+  const [proposalID] = await ctx.readOpenProposalIDs();
+
+  invariant(proposalID !== undefined, 'the action proposal is open');
+
+  const listedBefore = await ctx.listApprovalProposalIDs();
+
+  expect(listedBefore).toContain(proposalID);
+
+  await ctx.stopTask(task.taskID);
+
+  const open = await ctx.readOpenProposalIDs();
+  const listed = await ctx.listApprovalProposalIDs();
+
+  expect([open, listed]).toStrictEqual([[], []]);
+});
+
+test('it settles the open prompt override of a task that the owner stops as withdrawn', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.seed.promptProposal(task.taskID);
+
+  const [proposalID] = await ctx.readOpenProposalIDs();
+
+  invariant(proposalID !== undefined, 'the prompt override is open');
+
+  await ctx.stopTask(task.taskID);
+
+  const state = await ctx.readProposalState(proposalID);
+
+  expect(state).toBe('withdrawn');
+});
+
+test('it settles the open mandate of a task that the owner stops as withdrawn', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.seed.mandateProposal(task.taskID);
+
+  const [proposalID] = await ctx.readOpenProposalIDs();
+
+  invariant(proposalID !== undefined, 'the mandate is open');
+
+  await ctx.stopTask(task.taskID);
+
+  const state = await ctx.readProposalState(proposalID);
+
+  expect(state).toBe('withdrawn');
+});
+
+test('it leaves the open proposal of another task open when the owner stops a task', async () => {
+  const ctx = await setupTest();
+  const stopped = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.seed.actionProposal('another-task');
+  await ctx.stopTask(stopped.taskID);
+
+  const open = await ctx.readOpenProposalIDs();
+
+  expect(open).toHaveLength(1);
 });

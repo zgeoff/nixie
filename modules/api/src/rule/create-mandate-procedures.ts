@@ -143,7 +143,7 @@ export function createMandateProcedures(context: RuleProcedureContext) {
                 return zone ?? defaultZone;
               },
             },
-            { input: parsed.data, proposedBy: 'owner' },
+            { input: parsed.data, proposedBy: 'owner', thread: null },
           );
 
           return proposed.status === 'proposed'

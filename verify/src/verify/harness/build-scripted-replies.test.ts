@@ -831,3 +831,71 @@ test('it calls the named tool of an MCP server before the closing reply', () => 
     { text: 'It is item 7.' },
   ]);
 });
+
+test('it starts the task with the memory read and the remember tool when it proposes a memory', () => {
+  const replies = buildScriptedReplies({
+    text: 'I started the tide tables.',
+    task: {
+      name: 'Tide tables',
+      brief: 'Write down the tides.',
+      reply: 'Tides noted.',
+      memory: 'The harbour wall floods at spring tides',
+    },
+  });
+
+  const start = replies.find(
+    (reply) => 'toolUse' in reply && reply.toolUse.name === 'mcp__nixie__task_start',
+  );
+
+  expect(start).toMatchObject({
+    toolUse: {
+      input: {
+        name: 'Tide tables',
+        brief: 'Write down the tides.',
+        memory: 'read',
+        tools: ['memory.remember'],
+      },
+    },
+  });
+});
+
+test('it starts the task with no memory grant when it proposes none', () => {
+  const replies = buildScriptedReplies({
+    text: 'I started the tide tables.',
+    task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
+  });
+
+  const start = replies.find(
+    (reply) => 'toolUse' in reply && reply.toolUse.name === 'mcp__nixie__task_start',
+  );
+
+  expect(start).not.toMatchObject({ toolUse: { input: { memory: 'read' } } });
+});
+
+test('it queues the memory proposal of a started task before its reply, for the task alone', () => {
+  const replies = buildScriptedReplies({
+    text: 'I started the tide tables.',
+    task: {
+      name: 'Tide tables',
+      brief: 'Write down the tides.',
+      reply: 'Tides noted.',
+      memory: 'The harbour wall floods at spring tides',
+    },
+  });
+
+  const conversation = { tools: [{ name: 'mcp__nixie__task_start' }] };
+  const taskBody = { tools: [{ name: 'mcp__nixie__memory_recall' }] };
+
+  expect(
+    replies.map((reply) => ({
+      name: 'toolUse' in reply ? reply.toolUse.name : 'text',
+      forConversation: reply.when?.(conversation),
+      forTask: reply.when?.(taskBody),
+    })),
+  ).toStrictEqual([
+    { name: 'mcp__nixie__task_start', forConversation: true, forTask: false },
+    { name: 'text', forConversation: true, forTask: false },
+    { name: 'mcp__nixie__memory_remember', forConversation: false, forTask: true },
+    { name: 'text', forConversation: false, forTask: true },
+  ]);
+});

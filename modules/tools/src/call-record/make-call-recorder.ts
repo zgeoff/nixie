@@ -262,6 +262,8 @@ export function makeCallRecorder(
           };
         }
 
+        await options.requireStepHeld?.(tx, run);
+
         const shortID = await writeActionProposal(
           tx,
           {

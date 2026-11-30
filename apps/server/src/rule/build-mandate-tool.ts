@@ -100,7 +100,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
       },
     },
     execution: 'direct',
-    run: async (call) => {
+    run: async (call, toolContext) => {
       const parsed = mandateInputSchema.safeParse(call.input);
 
       if (!parsed.success) {
@@ -121,7 +121,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
               return zone ?? options.defaultZone;
             },
           },
-          { input: parsed.data, proposedBy: 'nixie' },
+          { input: parsed.data, proposedBy: 'nixie', thread: toolContext.run.thread },
         ),
       );
 

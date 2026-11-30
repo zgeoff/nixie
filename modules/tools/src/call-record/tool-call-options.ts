@@ -2,7 +2,8 @@ import type { BudgetsContext } from '@heynixie/budgets';
 import type { Definitions, Log } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
-import type { ActionQueue, ToolRegistry } from '../types';
+import type { Transaction } from 'kysely';
+import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
 
 export interface WrittenAsk {
   readonly thread: string;
@@ -29,6 +30,11 @@ export interface ToolCallOptions {
   // Test build only: runs after the transaction that wrote a call's new ask commits, so a crash test
   // can hold the process there. The release build never sets it.
   readonly afterProposalCommit?: (ask: WrittenAsk) => Promise<void>;
+
+  // Runs in the transaction that writes a new ask, and throws when the run's step no longer holds
+  // its lease, so no ask opens after the stop that withdrew the task's asks. Absent, no step is
+  // checked.
+  readonly requireStepHeld?: (tx: Transaction<unknown>, run: ToolRun) => Promise<void>;
 
   // what a paid tool charges; a deployment with a paid tool sets it
   readonly budgets?: BudgetsContext;

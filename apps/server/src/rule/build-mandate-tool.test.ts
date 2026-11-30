@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { buildMemoryTools } from '@heynixie/memory';
 import { startTestMemory } from '@heynixie/memory/test-utils';
@@ -26,13 +27,22 @@ async function setupTest(maxHours = 24) {
     defaultZone: 'Australia/Sydney',
   });
 
-  const call = (input: JSONObject) =>
+  const call = (input: JSONObject, thread = 'conversation') =>
     tool.run(
       { callID: 'call-1', tool: 'rules.propose_mandate', input, toolUseID: null },
-      buildMockToolContext(),
+      buildMockToolContext({ run: { thread, logThread: thread } }),
     );
 
-  return { ...started, tool, call };
+  const readProposedThreads = async () => {
+    const entries = await readRecords(started.log, {
+      afterSequence: 0,
+      kinds: ['proposals.proposed'],
+    });
+
+    return entries.map((entry) => entry.record.thread);
+  };
+
+  return { ...started, tool, call, readProposedThreads };
 }
 
 test('it declares the note effect, which only writes a proposal', async () => {
@@ -61,6 +71,19 @@ test('it writes a pending proposal and returns what the owner will see on the ca
       ],
     },
   });
+});
+
+test('it keeps the thread of the task that proposes the mandate on its proposal', async () => {
+  const ctx = await setupTest();
+
+  await ctx.call(
+    { title: 'Reply to invites', rules: [{ outcome: 'allow', tools: ['calendar.respond'] }] },
+    'task-1',
+  );
+
+  const threads = await ctx.readProposedThreads();
+
+  expect(threads).toStrictEqual(['task-1']);
 });
 
 test('it refuses a mandate with a rule that is not an allow rule', async () => {

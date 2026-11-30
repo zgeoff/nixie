@@ -56,6 +56,8 @@ interface SetupConfig {
   readonly clock?: FakeClock;
 
   readonly retry?: ToolRetryOptions;
+
+  readonly requireStepHeld?: ToolCallOptions['requireStepHeld'];
 }
 
 async function setupTest(config: SetupConfig) {
@@ -97,6 +99,7 @@ async function setupTest(config: SetupConfig) {
     proposalConfig: config.proposalConfig,
     budgets,
     ...(config.retry === undefined ? {} : { retry: config.retry }),
+    ...(config.requireStepHeld === undefined ? {} : { requireStepHeld: config.requireStepHeld }),
     ...(config.ownValues === undefined ? {} : { readOwnValues: config.ownValues }),
   };
 
@@ -958,6 +961,40 @@ test('it proposes the action of an ask with the input its tool resolved on the h
       fields: { input: { query: 'old', pins: { files_delete: ['k3x9'] } } },
     },
   });
+});
+
+test('it writes no proposal for an ask whose step no longer holds its lease', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'files_delete',
+        execution: 'queued',
+        declaration: { effects: ['delete'] },
+      }),
+    ],
+    requireStepHeld: () => Promise.reject(new Error('the step has ended')),
+  });
+
+  await Promise.allSettled([
+    runToolCall(
+      { tool: 'files_delete', input: { query: 'old' }, toolUseID: 'toolu_9' },
+      {
+        runID: 'run-1',
+        thread: 'task-1',
+        logThread: 'task-1',
+        tools: ['files_delete'],
+        model: { model: 'model-a', profile: 'chat-direct' },
+      },
+      ctx.options,
+    ),
+  ]);
+
+  const entries = await readRecords(ctx.log, {
+    afterSequence: 0,
+    kinds: ['policy.action_proposed'],
+  });
+
+  expect(entries).toStrictEqual([]);
 });
 
 test('it gives the record form the input the model sent when the input fails the schema', async () => {

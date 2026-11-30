@@ -1,6 +1,7 @@
 export { apiProjections } from './api/api-projections';
 export { apiConfigSchema } from './session/api-config-schema';
 export { createAPIApp } from './api/create-api-app';
+export { readApprovalItems } from './approval/read-approval-items';
 export { createWatchRoute } from './computer/create-watch-route';
 export type { WatchRoute, WatchSocketData } from './computer/create-watch-route';
 export { createWatchTickets } from './computer/create-watch-tickets';
