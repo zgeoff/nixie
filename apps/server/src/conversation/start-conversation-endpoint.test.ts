@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { join } from 'node:path';
 import {
   buildTaskDefineTool,
   buildTasksDefinitionsTool,
@@ -6,7 +7,12 @@ import {
   readDefinitionVersion,
 } from '@heynixie/definitions';
 import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
-import { buildTestDefineInput, startTestDefinitions } from '@heynixie/definitions/test-utils';
+import {
+  buildTestDefineInput,
+  seedTaskVersions,
+  startTestDefinitions,
+} from '@heynixie/definitions/test-utils';
+import { startGmailTools } from '@heynixie/google/test-utils';
 import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
 import {
@@ -20,25 +26,44 @@ import { network } from '@heynixie/mock-server';
 import { actionProposedCodec } from '@heynixie/policy/action';
 import type { Effect, PolicyCall, Rule } from '@heynixie/policy/rules';
 import { makeDecisionPoint } from '@heynixie/policy/rules';
-import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { buildReminderSetTool } from '@heynixie/reminders';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import {
+  buildReminderCancelTool,
+  buildReminderSetTool,
+  buildReminderSkipTool,
+  buildReminderSnoozeTool,
+  buildReminderUpdateTool,
+  buildRemindersListTool,
+} from '@heynixie/reminders';
 import { buildReminderToolCall, startTestReminders } from '@heynixie/reminders/test-utils';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { renderActionResult, renderSessionMessages } from '@heynixie/sessions/turn';
-import { writeStepCommit } from '@heynixie/tasks/runner';
+import { planSandboxStart, writeStepCommit } from '@heynixie/tasks/runner';
 import { buildTasksRunsTool } from '@heynixie/tasks/runs';
-import { claimTask, readTaskDirectory, readUnlistedProfiles } from '@heynixie/tasks/task';
-import { seedConversationStep, writeTestTaskMessage } from '@heynixie/tasks/test-utils';
+import {
+  claimTask,
+  createConversationTask,
+  readTaskDirectory,
+  readUnlistedProfiles,
+} from '@heynixie/tasks/task';
+import {
+  buildMockTaskStartBounds,
+  seedConversationStep,
+  writeTestTaskMessage,
+} from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import type { ToolRun } from '@heynixie/tools/definition';
+import type { ToolDefinition, ToolRun } from '@heynixie/tools/definition';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
-import type { ApprovedRun, ToolCallOptions } from '@heynixie/tools/run';
+import type { ApprovedRun, ConnectionChoice, ToolCallOptions } from '@heynixie/tools/run';
 import { runApprovedCall, runToolCall } from '@heynixie/tools/run';
 import {
   buildMockToolCall,
   buildMockToolContext,
+  buildMockToolDefinition,
   buildStubActionQueue,
+  withTestToolClient,
 } from '@heynixie/tools/test-utils';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
 import { deliverTriggerBatch } from '@heynixie/triggers/source';
@@ -60,10 +85,18 @@ interface SetupConfig {
   readonly snapshotEffects?: readonly Effect[];
 }
 
-async function setupTest() {
-  const nixie = await startInProcessNixie();
+interface DefineChoice extends Omit<
+  NonNullable<Parameters<typeof buildTestDefineInput>[0]>,
+  'connections'
+> {
+  // the short IDs that task.define takes, which it turns into pins
+  readonly connections?: readonly string[];
+}
 
-  return Object.assign(nixie, {
+function setupTest() {
+  return {
+    startNixie: () => startInProcessNixie(),
+    startReminderRules: () => startTestReminders(),
     startReminderLookup: async () => {
       const memory = await startTestMemory({
         semanticSearch: {
@@ -378,11 +411,337 @@ async function setupTest() {
           }),
       };
     },
-  });
+    startRunTools: async () => {
+      const ctx = await startTestDefinitions();
+
+      ctx.clock.advance(Date.parse('2027-03-08T00:00:00Z') - ctx.clock.now());
+
+      const zone = { readZone: () => Promise.resolve('UTC') };
+      const define = buildTaskDefineTool({ readDefinitions: () => ctx.context, ...zone });
+
+      const registry = buildToolRegistry(
+        ['tasks.list', 'task.message', 'task.report', 'time.now'].map((name) =>
+          buildMockToolDefinition({
+            name,
+            execution: 'direct',
+            declaration: {
+              effects: ['read'],
+              destinations: [],
+              amount: null,
+              content: [],
+              results: { text: 'owner_data' },
+            },
+          }),
+        ),
+      );
+
+      const endpoint = await startToolEndpoint({
+        logger: () => {},
+        socketDir: join(ctx.root, '..', 'run-tools'),
+        registry,
+        decide: readStarterDecisionPoint(
+          (tool) => registry.findTool(tool)?.definition.declaration ?? null,
+        ),
+        log: ctx.log,
+        definitions: () => ({ snapshotHash: 'sha256:test' }),
+        queue: {
+          enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),
+          readOpenRepeat: () => Promise.resolve(null),
+          readOpenAsk: () => Promise.resolve(null),
+          waitForOutcome: () => Promise.resolve(null),
+        },
+      });
+
+      onTestFinished(() => endpoint.stop());
+
+      return {
+        ...ctx,
+        runDefine: (input: object) => {
+          const call = buildMockToolCall({
+            tool: 'task.define',
+            input: parseJSONObject(JSON.stringify(input)),
+          });
+
+          return define.run(call, buildMockToolContext());
+        },
+        readFiredHash: async () => {
+          const [fired] = await readRecords(ctx.log, {
+            afterSequence: 0,
+            kinds: ['trigger.fired'],
+          });
+
+          return z.string().parse(fired?.record.payload['definitionHash']);
+        },
+        readVersion: (hash: string) => readDefinitionVersion(ctx.writer.db, hash),
+
+        // The sandbox runner starts a definition's task run endpoint on the version's tools, and the
+        // guest offers the model what the endpoint lists.
+        readRunTools: async (tools: readonly string[]) => {
+          const run = await endpoint.startRun({
+            runID: 'run-fire',
+            toolUseMetaKey: null,
+            thread: 'run-fire',
+            logThread: 'run-fire',
+            tools: [...tools],
+            model: { model: 'claude-test-errands', profile: 'errands' },
+          });
+
+          const step = run.startStep('step-fire');
+
+          return withTestToolClient({ target: run.target, token: step.token }, async (client) => {
+            const listed = await client.listTools();
+
+            return listed.tools.map((tool) => tool.name);
+          });
+        },
+        runFireAt: async (instant: string) => {
+          const controller = new AbortController();
+
+          const source = buildScheduleSource({
+            db: ctx.writer.db,
+            clock: ctx.clock,
+            readZone: zone.readZone,
+            readLastMessageAt: () => Promise.resolve(null),
+          });
+
+          onTestFinished(async () => {
+            controller.abort();
+
+            await source.stop();
+          });
+
+          await source.start({
+            cursor: null,
+            deliver: (batch) => deliverTriggerBatch(ctx.core, 'schedule', batch),
+            reportHealth: () => {},
+            signal: controller.signal,
+          });
+
+          await waitForCondition(() => ctx.clock.countPending() === 1);
+
+          ctx.clock.advance(Date.parse(instant) - ctx.clock.now());
+
+          await waitForCondition(async () => {
+            const fired = await readRecords(ctx.log, {
+              afterSequence: 0,
+              kinds: ['trigger.fired'],
+            });
+
+            return fired.length === 1;
+          });
+        },
+      };
+    },
+    startPinnedJobs: async () => {
+      const ctx = await startTestDefinitions();
+
+      ctx.clock.advance(Date.parse('2027-03-08T00:00:00Z') - ctx.clock.now());
+
+      const zone = { readZone: () => Promise.resolve('UTC') };
+
+      const gmail = await startGmailTools();
+
+      gmail.site.addConnection('p8d2v6n4rc', { isPolled: false });
+
+      // The accounts that the job's endpoint and the connections of the conversation see, as the
+      // server reads them: a connection added or forgotten here is added or forgotten on the fake
+      // account too.
+      const accounts: ConnectionChoice[] = [
+        { connection: 'k3x9m2p7qa', label: 'Work', account: 'work@example.test' },
+        { connection: 'p8d2v6n4rc', label: 'Home', account: 'home@example.test' },
+      ];
+
+      const readUsable = () =>
+        Promise.resolve({
+          'time.now': accounts.map((entry) => entry.connection),
+          'gmail.search': accounts.map((entry) => entry.connection),
+        });
+
+      const define = buildTaskDefineTool({
+        readDefinitions: () => ctx.context,
+        connections: { readUsable },
+        ...zone,
+      });
+
+      const standIn: ToolDefinition = buildMockToolDefinition({
+        name: 'time.now',
+        execution: 'direct',
+        input: { properties: { connection: { type: 'string' } } },
+        declaration: {
+          effects: ['read'],
+          destinations: [],
+          amount: null,
+          content: [],
+          results: { text: 'owner_data' },
+        },
+      });
+
+      const search = gmail.findAction('gmail.search').tool;
+
+      const registry = buildToolRegistry([
+        ...['tasks.list', 'task.message', 'task.report'].map((name) =>
+          buildMockToolDefinition({
+            name,
+            execution: 'direct',
+            declaration: {
+              effects: ['read'],
+              destinations: [],
+              amount: null,
+              content: [],
+              results: { text: 'owner_data' },
+            },
+          }),
+        ),
+        standIn,
+        search,
+      ]);
+
+      const endpoint = await startToolEndpoint({
+        logger: () => {},
+        socketDir: join(ctx.root, '..', 'run-tools'),
+        registry,
+        decide: readStarterDecisionPoint(
+          (tool) => registry.findTool(tool)?.definition.declaration ?? null,
+        ),
+        log: ctx.log,
+        readLiveConnections: () => Promise.resolve([...accounts]),
+        definitions: () => ({ snapshotHash: 'sha256:test' }),
+        queue: {
+          enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),
+          readOpenRepeat: () => Promise.resolve(null),
+          readOpenAsk: () => Promise.resolve(null),
+          waitForOutcome: () => Promise.resolve(null),
+        },
+      });
+
+      onTestFinished(() => endpoint.stop());
+
+      return {
+        ...ctx,
+        accounts,
+        startConversation: () => createConversationTask(ctx.tasks),
+
+        // The conversation connects a third account while it waits for an approval, or after the
+        // job was defined.
+        addAccount: (connection: string) => {
+          accounts.push({ connection, label: 'New', account: 'new@example.test' });
+          gmail.site.addConnection(connection, { isPolled: false });
+        },
+        forgetAccount: (connection: string) => {
+          accounts.splice(
+            accounts.findIndex((entry) => entry.connection === connection),
+            1,
+          );
+
+          gmail.site.forget(`${connection}-id`);
+        },
+
+        // what the model passes task.define, after the endpoint resolved it for the decision point
+        resolveDefine: (input: DefineChoice) => {
+          const given = { ...buildTestDefineInput({ tools: ['time.now'] }), ...input };
+
+          return define.resolveInput?.(parseJSONObject(JSON.stringify(given)), {
+            run: buildMockToolContext().run,
+          });
+        },
+
+        // what the endpoint does with a task.define: it resolves the call's connections, then runs
+        // it
+        runDefine: async (input: DefineChoice) => {
+          const given = parseJSONObject(
+            JSON.stringify({ ...buildTestDefineInput({ tools: ['time.now'] }), ...input }),
+          );
+
+          invariant(define.resolveInput, 'task.define resolves its connections');
+
+          const resolved = await define.resolveInput(given, { run: buildMockToolContext().run });
+
+          invariant(
+            resolved.status === 'ok',
+            'the define names connections the conversation may use',
+          );
+
+          const call = buildMockToolCall({ tool: 'task.define', input: resolved.input });
+
+          return define.run(call, buildMockToolContext());
+        },
+        readFiredVersion: async () => {
+          const [fired] = await readRecords(ctx.log, {
+            afterSequence: 0,
+            kinds: ['trigger.fired'],
+          });
+
+          const hash = z.string().parse(fired?.record.payload['definitionHash']);
+
+          return readDefinitionVersion(ctx.writer.db, hash);
+        },
+
+        // The sandbox runner starts a definition's task run endpoint on the version's tools and
+        // pins, and the guest offers the model what the endpoint lists.
+        withRun: async <Result>(
+          tools: readonly string[],
+          connectionPins: Readonly<Record<string, readonly string[]>>,
+          use: (client: Parameters<Parameters<typeof withTestToolClient>[1]>[0]) => Promise<Result>,
+        ) => {
+          const run = await endpoint.startRun({
+            runID: `run-${crypto.randomUUID()}`,
+            toolUseMetaKey: null,
+            thread: 'run-fire',
+            logThread: 'run-fire',
+            tools: [...tools],
+            connectionPins,
+            model: { model: 'claude-test-errands', profile: 'errands' },
+          });
+
+          const step = run.startStep('step-fire');
+
+          return withTestToolClient({ target: run.target, token: step.token }, use);
+        },
+        runFireAt: async (instant: string) => {
+          const controller = new AbortController();
+
+          const source = buildScheduleSource({
+            db: ctx.writer.db,
+            clock: ctx.clock,
+            readZone: zone.readZone,
+            readLastMessageAt: () => Promise.resolve(null),
+          });
+
+          onTestFinished(async () => {
+            controller.abort();
+
+            await source.stop();
+          });
+
+          await source.start({
+            cursor: null,
+            deliver: (batch) => deliverTriggerBatch(ctx.core, 'schedule', batch),
+            reportHealth: () => {},
+            signal: controller.signal,
+          });
+
+          await waitForCondition(() => ctx.clock.countPending() === 1);
+
+          ctx.clock.advance(Date.parse(instant) - ctx.clock.now());
+
+          await waitForCondition(async () => {
+            const fired = await readRecords(ctx.log, {
+              afterSequence: 0,
+              kinds: ['trigger.fired'],
+            });
+
+            return fired.length === 1;
+          });
+        },
+      };
+    },
+  };
 }
 
 test('it serves prompt_read to the conversation, which returns the built-in compaction prompt', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
@@ -413,7 +772,9 @@ test('it serves prompt_read to the conversation, which returns the built-in comp
 });
 
 test("it refuses the conversation's silent end on a turn that holds your message, and records the reply it then writes", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
@@ -504,7 +865,9 @@ test('it refuses a prompt_write proposal whose template reads a path the prompt 
 });
 
 test('it starts a task from the conversation, and lists it under the name the conversation gave', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -540,7 +903,9 @@ test('it starts a task from the conversation, and lists it under the name the co
 });
 
 test('it refuses a task start from the conversation that gives the task tasks.definitions', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -585,7 +950,9 @@ test('it refuses a task start from the conversation that gives the task tasks.de
 });
 
 test("it lists the conversation's reminders to a started task that holds reminders.list", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -635,7 +1002,9 @@ test.each([
   'reminder.snooze',
   'reminder.skip',
 ])('it refuses a task start from the conversation that gives the task %s', async (name) => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -659,7 +1028,9 @@ test.each([
 });
 
 test('it holds a started task waiting with its message unread, and never fails it', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -708,7 +1079,9 @@ test('it holds a started task waiting with its message unread, and never fails i
 });
 
 test('it closes a started task from the conversation with task.close, and shows the model no sandbox', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -829,7 +1202,9 @@ test('it closes a started task from the conversation with task.close, and shows 
 });
 
 test('it puts no task board in the turn after a task starts, and keeps the system prompt the same bytes between turns', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -1514,7 +1889,8 @@ test("it cuts Kagi's message to the length that the deployment sets", async () =
 });
 
 test('it asks before a define that sets self notes applies, though an allow rule covers a plain define', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startSelfNoteDefine();
   const plain = await ctx.decideDefine(buildTestDefineInput({}));
   const granting = await ctx.decideDefine(buildTestDefineInput({ memory: 'self_notes' }));
@@ -1529,7 +1905,7 @@ test('it asks before a define that sets self notes applies, though an allow rule
 });
 
 test('it denies a define that sets self notes under a deny rule on an effect the snapshot declares for the tool', async () => {
-  const base = await setupTest();
+  const base = setupTest();
 
   const ctx = await base.startSelfNoteDefine({
     rules: [{ id: 'deny-send', outcome: 'deny', effects: ['send'] }],
@@ -1542,7 +1918,7 @@ test('it denies a define that sets self notes under a deny rule on an effect the
 });
 
 test('it denies a define that sets self notes under a deny rule on schedule', async () => {
-  const base = await setupTest();
+  const base = setupTest();
 
   const ctx = await base.startSelfNoteDefine({
     rules: [{ id: 'deny-schedule', outcome: 'deny', effects: ['schedule'] }],
@@ -1554,7 +1930,8 @@ test('it denies a define that sets self notes under a deny rule on schedule', as
 });
 
 test('it sets a reminder and returns the active memory item that its text matches', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startReminderLookup();
   const tomatoes = await ctx.remember('The tomatoes live in the greenhouse');
 
@@ -1579,7 +1956,8 @@ test('it sets a reminder and returns the active memory item that its text matche
 });
 
 test('it sets a reminder with no related field when no memory item matches', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startReminderLookup();
 
   await ctx.remember('The piano is tuned in spring');
@@ -1597,7 +1975,8 @@ test('it sets a reminder with no related field when no memory item matches', asy
 });
 
 test('it sets a reminder with no related field when the only match is retired', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startReminderLookup();
   const tomatoes = await ctx.remember('The tomatoes live in the greenhouse');
 
@@ -1616,7 +1995,8 @@ test('it sets a reminder with no related field when the only match is retired', 
 });
 
 test('it keeps the text of a related item out of the stored result, so a forget leaves no copy', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startReminderLookup();
   const tomatoes = await ctx.remember('The tomatoes live in the greenhouse');
 
@@ -1630,7 +2010,8 @@ test('it keeps the text of a related item out of the stored result, so a forget 
 });
 
 test('it renders the result of an approved reminder with no trace of a related item forgotten before the render', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startReminderLookup();
   const tomatoes = await ctx.remember('The tomatoes live in the greenhouse');
   const asked = await ctx.askSetTomatoes();
@@ -1644,7 +2025,8 @@ test('it renders the result of an approved reminder with no trace of a related i
 });
 
 test('it lists the ended run of a one-off after its definition left the definitions list, with its name and the source one-off', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startTaskRuns();
 
   await ctx.seed();
@@ -1700,7 +2082,8 @@ test('it lists the ended run of a one-off after its definition left the definiti
 });
 
 test('it names the task of a one-off from chat for a label once the task run ended and the definition left force', async () => {
-  const base = await setupTest();
+  const base = setupTest();
+
   const ctx = await base.startTaskRuns();
 
   await ctx.seed();
@@ -1767,4 +2150,335 @@ test('it names the task of a one-off from chat for a label once the task run end
   expect(rendered).toInclude(
     `from="nixie (task: Book the dentist (${claim.lease.workID}))" kind="report"`,
   );
+});
+
+test.each([
+  ['the tools it lists as nixie names them', ['tasks.list', 'time.now']],
+  [
+    'the tools it lists as the tool list shows them',
+    ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'],
+  ],
+  ['the base tools beside the one tool it lists', ['mcp__nixie__time_now']],
+])('it offers the scheduled task run of a definition from chat %s', async (_form, tools) => {
+  const base = setupTest();
+
+  const ctx = await base.startRunTools();
+
+  await ctx.seed();
+
+  await createConversationTask(ctx.tasks);
+
+  const defined = await ctx.runDefine({
+    name: 'Check the tide times',
+    brief: 'Read the tide table and report the next high tide.',
+    trigger: {
+      schedule: { repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'] }, zone: 'owner' },
+    },
+    tools,
+  });
+
+  invariant(defined.status === 'ok', 'task.define accepted the definition');
+
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const hash = await ctx.readFiredHash();
+  const version = await ctx.readVersion(hash);
+
+  invariant(version, 'the fired version is stored');
+
+  const offered = await ctx.readRunTools(version.tools);
+
+  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report', 'time.now']);
+});
+
+test('it offers the task run of a version stored with SDK tool names the tools it lists', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRunTools();
+
+  const [seeded] = await seedTaskVersions(ctx.writer, [
+    {
+      definitionID: 'check-the-tide-times',
+      name: 'Check the tide times',
+      brief: 'Read the tide table and report the next high tide.',
+      tools: ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'],
+    },
+  ]);
+
+  invariant(seeded, 'the version is stored');
+
+  const version = await ctx.readVersion(seeded.definitionHash);
+
+  invariant(version, 'the version reads back');
+
+  const offered = await ctx.readRunTools(version.tools);
+
+  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report', 'time.now']);
+});
+
+test.each([
+  ['reminder.set', buildReminderSetTool],
+  ['reminder.update', buildReminderUpdateTool],
+  ['reminder.cancel', buildReminderCancelTool],
+  ['reminder.snooze', buildReminderSnoozeTool],
+  ['reminder.skip', buildReminderSkipTool],
+  ['reminders.list', buildRemindersListTool],
+])('it allows %s under the starter rules with no approval', async (name, build) => {
+  const base = setupTest();
+
+  const ctx = await base.startReminderRules();
+
+  const tool = build(ctx.reminders);
+  const decide = readStarterDecisionPoint(() => tool.declaration);
+
+  const decided = await decide(
+    buildPolicyCall({ tool: name, toolList: [name], context: 'conversation' }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow' });
+});
+
+test('it pins each connector tool of a definition from chat to every connection the conversation may use when the call names none', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  await ctx.seed();
+  await ctx.startConversation();
+  await ctx.runDefine({});
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const version = await ctx.readFiredVersion();
+
+  expect(version?.connections).toStrictEqual({ 'time.now': ['k3x9m2p7qa', 'p8d2v6n4rc'] });
+});
+
+test('it pins a definition from chat to the connections the call named, and never to a later one', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  await ctx.seed();
+  await ctx.startConversation();
+  await ctx.runDefine({ connections: ['k3x9m2p7qa'] });
+
+  ctx.addAccount('z1z1z1z1z1');
+
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const version = await ctx.readFiredVersion();
+
+  expect(version?.connections).toStrictEqual({ 'time.now': ['k3x9m2p7qa'] });
+});
+
+test('it never pins a job to an account that connects while the approval card is open', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  await ctx.seed();
+  await ctx.startConversation();
+
+  const resolved = await ctx.resolveDefine({});
+
+  ctx.addAccount('z1z1z1z1z1');
+
+  const approved = resolved?.status === 'ok' ? resolved.input : {};
+
+  await ctx.runDefine(approved);
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const version = await ctx.readFiredVersion();
+
+  expect(version?.connections).toStrictEqual({ 'time.now': ['k3x9m2p7qa', 'p8d2v6n4rc'] });
+});
+
+test('it refuses a definition from chat that names a connection the conversation may not use before any approval, and stores none', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  await ctx.seed();
+  await ctx.startConversation();
+
+  const refused = await ctx.resolveDefine({ connections: ['zzzzzzzzzz'] });
+  const changed = await readRecords(ctx.log, { afterSequence: 0, kinds: ['definition.changed'] });
+
+  expect([refused, changed]).toStrictEqual([
+    {
+      status: 'error',
+      message: 'You cannot use zzzzzzzzzz, so the task cannot be pinned to it.',
+    },
+    [],
+  ]);
+});
+
+test('it lists a pinned job run the pinned connections of its tool, with their labels, and never an account added later', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  ctx.addAccount('z1z1z1z1z1');
+
+  const listed = await ctx.withRun(
+    ['time.now'],
+    { 'time.now': ['k3x9m2p7qa', 'p8d2v6n4rc'] },
+    async (client) => {
+      const found = await client.listTools();
+
+      return found.tools[0]?.inputSchema.properties?.['connection'];
+    },
+  );
+
+  expect(listed).toStrictEqual({
+    oneOf: [
+      { const: 'k3x9m2p7qa', description: 'Work: work@example.test' },
+      { const: 'p8d2v6n4rc', description: 'Home: home@example.test' },
+    ],
+  });
+});
+
+test('it lists a pinned job run its tool without the connection argument once only one pinned connection lives', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  ctx.forgetAccount('p8d2v6n4rc');
+
+  const listed = await ctx.withRun(
+    ['time.now'],
+    { 'time.now': ['k3x9m2p7qa', 'p8d2v6n4rc'] },
+    async (client) => {
+      const found = await client.listTools();
+
+      return Object.keys(found.tools[0]?.inputSchema.properties ?? {});
+    },
+  );
+
+  expect(listed).not.toContain('connection');
+});
+
+test('it lists a pinned job run no connector tool once every connection its version pins is forgotten', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  await ctx.seed();
+  await ctx.startConversation();
+  await ctx.runDefine({ connections: ['k3x9m2p7qa'] });
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const version = await ctx.readFiredVersion();
+
+  invariant(version, 'the fired version is stored');
+
+  ctx.forgetAccount('k3x9m2p7qa');
+
+  const offered = await ctx.withRun(version.tools, version.connections, async (client) => {
+    const found = await client.listTools();
+
+    return found.tools.map((tool) => tool.name);
+  });
+
+  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report']);
+});
+
+test('it fails a Google call of a pinned job run to a connection outside its pins, even for an account added after the job was defined', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  ctx.addAccount('z1z1z1z1z1');
+
+  const calls = await ctx.withRun(
+    ['gmail.search'],
+    { 'gmail.search': ['k3x9m2p7qa', 'p8d2v6n4rc'] },
+    async (client) => {
+      const outside = await client.callTool({
+        name: 'gmail.search',
+        arguments: { query: 'tide', connection: 'z1z1z1z1z1' },
+      });
+
+      const inside = await client.callTool({
+        name: 'gmail.search',
+        arguments: { query: 'tide', connection: 'p8d2v6n4rc' },
+      });
+
+      return [outside, inside] as const;
+    },
+  );
+
+  const [outside, inside] = calls;
+
+  expect([outside.isError, JSON.stringify(outside.content), inside.isError === true]).toStrictEqual(
+    [true, expect.stringContaining('NOT_PINNED'), false],
+  );
+});
+
+test('it keeps the pins of a job run that began before its definition was edited to a wider set', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  await ctx.seed();
+  await ctx.startConversation();
+  await ctx.runDefine({ connections: ['k3x9m2p7qa'], tools: ['time.now'] });
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const first = await ctx.readFiredVersion();
+
+  invariant(first, 'the fired version is stored');
+
+  ctx.addAccount('z1z1z1z1z1');
+
+  await ctx.runDefine({
+    definitionID: 'water-the-tomatoes',
+    connections: ['k3x9m2p7qa', 'z1z1z1z1z1'],
+  });
+
+  const outside = await ctx.withRun(
+    ['gmail.search'],
+    { 'gmail.search': first.connections['time.now'] ?? [] },
+    (client) =>
+      client.callTool({
+        name: 'gmail.search',
+        arguments: { query: 'tide', connection: 'z1z1z1z1z1' },
+      }),
+  );
+
+  expect(outside.isError).toBe(true);
+});
+
+test('it refuses a child task of a pinned job an account outside the pins of the job', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startPinnedJobs();
+
+  const plan = planSandboxStart(
+    { name: 'Tide check', brief: 'Check the tides.', tools: ['gmail.search'] },
+    {
+      tools: ['tasks.list', 'task.message', 'time.now', 'gmail.search'],
+      memory: 'none',
+      persona: 'default',
+      log: 'own',
+      connectionPins: { 'gmail.search': ['k3x9m2p7qa'] },
+    },
+    buildMockTaskStartBounds(),
+  );
+
+  invariant(plan.status === 'planned', 'the start is planned');
+
+  const options = plan.options;
+
+  const outside = await ctx.withRun(options.tools, options.connectionPins ?? {}, (client) =>
+    client.callTool({
+      name: 'gmail.search',
+      arguments: { query: 'tide', connection: 'p8d2v6n4rc' },
+    }),
+  );
+
+  expect([outside.isError, JSON.stringify(outside.content)]).toStrictEqual([
+    true,
+    expect.stringContaining('NOT_PINNED'),
+  ]);
 });
