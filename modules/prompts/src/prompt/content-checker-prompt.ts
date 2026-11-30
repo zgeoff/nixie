@@ -12,6 +12,7 @@ export const contentCheckerPrompt: PromptEntry<ContentCheckerContext> = {
   parts: {
     nameRule: {
       text: " The owner's name is {{ owner.name }}, and a memory names them {{ owner.name }}.",
+      isShown: (context) => context.owner.name !== null,
     },
     instruction: {
       text: `You check one candidate memory for a personal assistant. You see one message that the owner wrote and a candidate memory that another model wants to save from it. Decide whether the owner, in their own voice, asserted the candidate memory as true.{{ parts.nameRule }}
@@ -57,7 +58,7 @@ function buildContentCheckerValues(
   context: ContentCheckerContext,
 ): PromptValues<typeof contentCheckerPaths> {
   return {
-    'owner.name': context.owner.name,
-    'owner.nameAtSentenceStart': capitalizeFirst(context.owner.name),
+    'owner.name': context.owner.name ?? 'the owner',
+    'owner.nameAtSentenceStart': capitalizeFirst(context.owner.name ?? 'the owner'),
   };
 }

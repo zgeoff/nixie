@@ -2,6 +2,7 @@ import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { EnvelopeRecord, Log } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
+import { capitalizeFirst } from '@heynixie/wire/text';
 import { noteForgottenCodec } from '../record/note-forgotten-codec';
 
 export interface NoteForgottenEvent {
@@ -55,7 +56,8 @@ export function buildNoteForgottenKind(
 
       return events;
     },
-    render: (detail, settings) => `${settings.ownerName} forgot note ${detail.shortID}`,
+    render: (detail, settings) =>
+      `${capitalizeFirst(settings.ownerName)} forgot note ${detail.shortID}`,
   };
 }
 

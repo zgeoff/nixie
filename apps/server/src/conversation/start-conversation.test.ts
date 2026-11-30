@@ -64,7 +64,14 @@ async function setupTest(options: TestOptions = {}) {
       runners.last = await startConversation({
         context,
         models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', ...config }),
-        ...(config.memorySettings === undefined ? {} : { memorySettings: config.memorySettings }),
+        memorySettings: { ownerName: 'the owner', ...config.memorySettings },
+        messaging: {
+          directory: [],
+          unlisted: [],
+          hopLimit: 20,
+          ownerName: 'the owner',
+          agentName: null,
+        },
         credentials: await createTestCredentials({
           model_credentials: { anthropic: 'not-a-real-key' },
         }),

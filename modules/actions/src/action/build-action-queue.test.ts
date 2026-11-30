@@ -477,7 +477,7 @@ test.each([
   [
     'unknown',
     { kind: 'ambiguous', reason: 'the connection dropped' },
-    { outcome: 'unknown', reason: 'the owner was asked whether this happened' },
+    { outcome: 'unknown', reason: 'The owner was asked whether this happened' },
   ],
 ] as const)(
   'it gives the outcome of an action that settled as %s',

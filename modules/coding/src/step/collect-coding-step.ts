@@ -1,6 +1,7 @@
 import type { Definitions, RecordInput } from '@heynixie/log/records';
 import type { RunnerAction } from '@heynixie/tasks/runner';
 import type { StepMessage } from '@heynixie/tasks/task';
+import { capitalizeFirst } from '@heynixie/wire/text';
 import { z } from 'zod';
 import { codingToolNames } from '../connector/coding-tool-names';
 import { spawnToolNames } from '../connector/spawn-tool-names';
@@ -142,7 +143,7 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
       state.end = {
         kind: 'report',
         summary:
-          `${facts.ownerName} answered that the session started, but nixie cannot find it. ` +
+          `${capitalizeFirst(facts.ownerName)} answered that the session started, but nixie cannot find it. ` +
           'Join it by its ID from coding.sessions.',
       };
 

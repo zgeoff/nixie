@@ -1,5 +1,6 @@
 import type { JSONObject, LogRecord } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
+import { capitalizeFirst } from '@heynixie/wire/text';
 import type { ActionRow, ModelView } from '../types';
 import { isJSONObject } from './is-json-object';
 
@@ -49,7 +50,7 @@ export function buildModelView(
   return {
     status: 'unknown',
     actionID,
-    message: `${options.ownerName} was asked whether this happened`,
+    message: `${capitalizeFirst(options.ownerName)} was asked whether this happened`,
   };
 }
 

@@ -1,3 +1,4 @@
+import { capitalizeFirst } from '@heynixie/wire/text';
 import type { GateContext, ReviewReason } from './gate-context';
 
 interface ReviewWords {
@@ -17,7 +18,8 @@ const reasonSentences: Readonly<Record<ReviewReason, (words: ReviewWords) => str
   invisible_character: () => 'The new text or the quote contains a hidden character.',
   token_missing: (words) =>
     `The new text has a number, address, handle or link that isn't in the quote, or in what ${words.owner} typed in ${words.their} ${formatWindow(words.window)}.`,
-  checker_not_asserted: (words) => `${words.owner}'s words didn't clearly say this.`,
+  checker_not_asserted: (words) =>
+    `${capitalizeFirst(words.owner)}'s words didn't clearly say this.`,
   checker_unsure: (words) => `It wasn't clear whether ${words.owner}'s words say this.`,
   checker_unreachable: () => "The check failed or didn't answer in time.",
   forgotten_evidence: (words) =>

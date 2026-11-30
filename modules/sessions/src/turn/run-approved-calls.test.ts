@@ -196,6 +196,14 @@ async function setupTest() {
       }),
       log: () => {},
       clearFetchPauses: () => {},
+      memorySettings: { ownerName: 'the owner' },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       inStepActions,
       ...(spend === undefined ? {} : { spend }),
     });

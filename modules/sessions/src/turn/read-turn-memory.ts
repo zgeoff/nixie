@@ -1,4 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
+import { defaultOwnerName } from '@heynixie/wire/text';
 import { readSessionDeliveries } from '../session/read-session-deliveries';
 import { readSessionStart } from '../session/read-session-start';
 import type { ConversationRun, MemoryItem } from '../types';
@@ -24,7 +25,10 @@ export async function readTurnMemory(
   const result = await run.memory().readTurnMemory({
     text: collectQueryText(run, query),
     thread: query.taskID,
-    excludedWords: [...settings.agentNames, settings.ownerName],
+    excludedWords:
+      settings.ownerName === defaultOwnerName
+        ? settings.agentNames
+        : [...settings.agentNames, settings.ownerName],
     held: {
       readVersions: async () => {
         if (query.isNewSession) {

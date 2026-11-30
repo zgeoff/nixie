@@ -83,3 +83,10 @@ test('it words every example memory about "Your human" when the name is your hum
     Give a one-sentence reason first, then the verdict that follows from it."
   `);
 });
+
+test('it words the prompt about "The owner" and adds no name rule when the name is null', () => {
+  const prompt = renderPrompt('content-checker', { owner: { name: null } }, {});
+
+  expect(prompt).not.toInclude("The owner's name is");
+  expect(prompt).toInclude('asserts "The owner is not on social media"');
+});

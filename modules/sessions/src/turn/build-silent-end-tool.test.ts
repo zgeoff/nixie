@@ -55,3 +55,17 @@ test.each([
 
   expect(tool.description).toInclude(`no reply to ${expected} and no task message`);
 });
+
+test('it refuses a call that comes from no model turn', async () => {
+  const tool = buildSilentEndTool({ ownerName: 'Robin' });
+
+  const outcome = await tool.run(
+    buildMockToolCall({ tool: 'turn.end_silently', input: {} }),
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'only a model turn can end silently',
+  });
+});

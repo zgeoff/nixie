@@ -155,6 +155,26 @@ test('it shows an unknown action that reached the owner as a question put to the
   });
 });
 
+test('it capitalises the owner name that starts the message of an unknown outcome', () => {
+  const view = buildModelView(
+    {
+      action_id: 'action-1',
+      status: 'unknown',
+      reason: 'attempt_without_result',
+      outcome_sequence: 9,
+      isCancelled: false,
+    },
+    null,
+    { ownerName: 'your human' },
+  );
+
+  expect(view).toStrictEqual({
+    status: 'unknown',
+    actionID: 'action-1',
+    message: 'Your human was asked whether this happened',
+  });
+});
+
 test('it shows an unknown action that nixie still reconciles as pending', () => {
   const view = buildModelView(
     {

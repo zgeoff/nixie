@@ -84,7 +84,12 @@ test('it exports an approved skill as a pull request that carries its files', as
 
   await runInForceSeed({ log: ctx.log, buildPolicy: () => policy });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: ['5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31'],
@@ -204,7 +209,12 @@ test('it removes a file the base branch gained after the seed, at the revision i
 
   const revision = await ctx.repo.readBaseRevision();
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(ctx.repo.readPullRequests()).toMatchObject([
     {
@@ -250,7 +260,13 @@ test('it marks an exported skill as yours at the seed after you merge its pull r
   );
 
   await runInForceSeed({ log: ctx.log, buildPolicy: () => policy });
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await ctx.repo.mergePullRequest(1);
 
@@ -308,9 +324,20 @@ test('it exports each approval once', async () => {
   );
 
   await runInForceSeed({ log: ctx.log, buildPolicy: () => policy });
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
+
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({ exported: [], closed: [] });
 });
@@ -348,7 +375,14 @@ test("it exports again on the new base when you keep nixie's version over a defi
   );
 
   await runInForceSeed({ log: ctx.log, buildPolicy: () => policy });
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
+
   await writeFile(join(ctx.root, 'skills', 'tide-tables', 'SKILL.md'), `${text}By tide.\n`);
 
   await runSeed({
@@ -362,7 +396,12 @@ test("it exports again on the new base when you keep nixie's version over a defi
     writeWrittenSkillBase(tx, { approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31', at: 2 }),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: ['5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31'],
@@ -402,7 +441,12 @@ test("it closes the pull request when you keep your definitions' version", async
     }),
   );
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await withWriteTransaction(ctx.writer, (tx) =>
     writeWrittenSkillState(tx, {
@@ -412,7 +456,12 @@ test("it closes the pull request when you keep your definitions' version", async
     }),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: [],
@@ -460,7 +509,12 @@ test("it closes a retired approval's pull request before a later approval of the
     }),
   );
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await withWriteTransaction(ctx.writer, async (tx) => {
     await writeWrittenSkillState(tx, {
@@ -477,7 +531,12 @@ test("it closes a retired approval's pull request before a later approval of the
     });
   });
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(
     ctx.repo.readPullRequests().map((request) => ({
@@ -523,12 +582,18 @@ test('it passes a failed export to onError, and the next run exports it', async 
   const onError = mock<(error: unknown) => void>();
 
   const failed = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     log: ctx.log,
     repo: { ...ctx.repo, writePullRequest: () => Promise.reject(new Error('the repo is down')) },
     onError,
   });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(failed).toStrictEqual({ exported: [], closed: [] });
   expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('the repo is down'));
@@ -562,7 +627,12 @@ test('it closes a pull request whose answer was lost once you retire its skill',
 
   ctx.repo.loseNextAnswer();
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await withWriteTransaction(ctx.writer, (tx) =>
     writeWrittenSkillState(tx, {
@@ -572,7 +642,12 @@ test('it closes a pull request whose answer was lost once you retire its skill',
     }),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: [],
@@ -627,7 +702,12 @@ test('it closes the pull request of a retired export that stopped before it reco
     }),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: [],
@@ -705,7 +785,12 @@ test("it never closes a pull request that another approval's export holds", asyn
     }),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: [],
@@ -753,7 +838,12 @@ test("it holds a later approval's export while the retired approval's pull reque
     }),
   );
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await withWriteTransaction(ctx.writer, async (tx) => {
     await writeWrittenSkillState(tx, {
@@ -773,6 +863,7 @@ test("it holds a later approval's export while the retired approval's pull reque
   const onError = mock<(error: unknown) => void>();
 
   const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     log: ctx.log,
     repo: { ...ctx.repo, closePullRequest: () => Promise.reject(new Error('the repo is down')) },
     onError,
@@ -825,7 +916,12 @@ test('it closes the pull request it wrote when a seed adopts the skill while the
     });
   });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   const exports = await sql`select state, pull_request_number from skill_exports`.execute(
     ctx.writer.db,
@@ -888,7 +984,12 @@ test('it closes the pull request of an adopted skill whose export stopped midway
     revision,
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   const exports = await sql`select state, pull_request_number from skill_exports`.execute(
     ctx.writer.db,
@@ -938,7 +1039,12 @@ test('it closes the export of every approval of a skill a seed adopted after its
     }),
   );
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await withWriteTransaction(ctx.writer, (tx) =>
     writeWrittenSkill(tx, {
@@ -949,7 +1055,12 @@ test('it closes the export of every approval of a skill a seed adopted after its
     }),
   );
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   await ctx.repo.mergePullRequest(1);
 
@@ -960,7 +1071,12 @@ test('it closes the export of every approval of a skill a seed adopted after its
     buildPolicy: () => policy,
   });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   const written = await sql`select approval_id, state, definitions_hash, definitions_origin
     from written_skills order by approved_at`.execute(ctx.writer.db);
@@ -1050,7 +1166,12 @@ test('it fills in an adopted skill that lacks its version and closes its opened 
     buildPolicy: () => policy,
   });
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   const written = await sql`select state, definitions_hash, definitions_origin
     from written_skills`.execute(ctx.writer.db);
@@ -1119,7 +1240,13 @@ test('it removes the stale export of a superseded approval once a seed adopts th
     buildPolicy: () => policy,
   });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
+
   const attempts = await sql`select approval_id from skill_export_attempts`.execute(ctx.writer.db);
   const exports = await sql`select approval_id from skill_exports`.execute(ctx.writer.db);
 
@@ -1183,7 +1310,12 @@ test('it closes the open pull request an adopted export recorded, when its expor
     });
   });
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   expect(result).toStrictEqual({
     exported: [],
@@ -1271,7 +1403,12 @@ test('it never closes the pull request of a later approval in force over an adop
     }),
   );
 
-  await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   const exports = await sql`select approval_id, state from skill_exports
     order by approval_id`.execute(ctx.writer.db);
@@ -1330,7 +1467,13 @@ test('it records a superseded export closed and leaves its pull request to the l
     ),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
+
   const exports = await sql`select approval_id, state from skill_exports`.execute(ctx.writer.db);
   const attempts = await sql`select approval_id from skill_export_attempts`.execute(ctx.writer.db);
 
@@ -1394,7 +1537,13 @@ test('it never writes the pull request of a skill that left force after the run 
     ),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
+
   const attempts = await sql`select approval_id from skill_export_attempts`.execute(ctx.writer.db);
 
   expect(result).toStrictEqual({
@@ -1447,7 +1596,12 @@ test('it closes the pull request it wrote when the skill is retired while the ex
     ),
   );
 
-  const result = await runSkillExports({ log: ctx.log, repo: ctx.repo, onError: () => {} });
+  const result = await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
+    log: ctx.log,
+    repo: ctx.repo,
+    onError: () => {},
+  });
 
   const exports = await sql`select state, pull_request_number from skill_exports`.execute(
     ctx.writer.db,
