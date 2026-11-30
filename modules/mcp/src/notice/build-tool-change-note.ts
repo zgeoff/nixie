@@ -27,6 +27,9 @@ export function buildToolChangeNote(
       tool: move.tool,
       fromHash: move.fromHash,
       toHash: move.toHash,
+      ...(move.pendingHash === undefined || move.pendingHash === null
+        ? {}
+        : { pendingHash: move.pendingHash }),
     }),
   };
 }

@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
-import { readListedTools, startStandInMcp } from '@heynixie/mcp/test-utils';
+import { hashToolForm, mcpInboxKinds } from '@heynixie/mcp';
+import { buildToolForm, readListedTools, startStandInMcp } from '@heynixie/mcp/test-utils';
 import { defaultProposalConfig, readProposal } from '@heynixie/proposals';
+import { inboxKinds, readInbox, toolChangedCodec } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { tasksProjections } from '@heynixie/tasks/task';
 import {
@@ -15,6 +17,12 @@ import invariant from 'tiny-invariant';
 import { startMcpPart } from './start-mcp-part';
 
 async function setupTest() {
+  inboxKinds.set(mcpInboxKinds);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
+
   const standIn = await startStandInMcp({
     tools: [{ name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } }],
     extraProjections: tasksProjections,
@@ -83,17 +91,11 @@ async function setupTest() {
       return records.map((entry) => entry.record.thread);
     },
     readTaskNotes: async (taskID: string) => {
-      const records = await readRecords(standIn.test.log, {
-        afterSequence: 0,
-        kinds: ['tool_changed'],
-      });
+      const inbox = await readInbox(context, taskID);
 
-      return records
-        .filter((entry) => entry.record.thread === taskID)
-        .map((entry) => ({
-          toHash: entry.record.payload['toHash'],
-          isFromHashNull: entry.record.payload['fromHash'] === null,
-        }));
+      return inbox
+        .filter((record) => record.kind === toolChangedCodec.kind)
+        .map((record) => record.payload);
     },
   };
 }
@@ -193,8 +195,16 @@ test('it leaves a gone note and then a listed again note in a task that holds an
 
   const notes = await ctx.readTaskNotes(chase);
 
+  const hash = hashToolForm(
+    buildToolForm({
+      title: null,
+      inputSchema: { type: 'object' },
+      annotations: null,
+    }),
+  );
+
   expect(notes).toStrictEqual([
-    { toHash: null, isFromHashNull: false },
-    { toHash: expect.stringMatching(/^sha256:/u), isFromHashNull: true },
+    { tool: 'tracker.item_get', fromHash: hash, toHash: null },
+    { tool: 'tracker.item_get', fromHash: null, toHash: hash },
   ]);
 });

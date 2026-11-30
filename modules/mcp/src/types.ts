@@ -74,6 +74,10 @@ export interface PinMove {
   readonly fromHash: string | null;
   readonly toHash: string | null;
 
+  // For a return: the wider form that waits for your accept, while the tool list holds the form
+  // `toHash` names. Absent otherwise.
+  readonly pendingHash?: string | null;
+
   // dropped: a listing that lacks a tool that tasks hold, which keeps its pin; returned: a listing
   // that holds such a tool again
   readonly cause: PinMoveCause | 'dropped' | 'returned';

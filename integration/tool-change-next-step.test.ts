@@ -477,7 +477,7 @@ test('it tells the next step of a task about a changed tool that you allowed, an
   );
 });
 
-test('it refuses a worker call shaped for the form it started with once a change moved the pin, and sends nothing to the server', async () => {
+test('it checks each call of a running worker against the current pin after a change, refusing a call shaped for the form it started with and sending the server a call the current pin allows', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();
 
@@ -509,7 +509,15 @@ test('it refuses a worker call shaped for the form it started with once a change
     'worker',
     { toolUse: { name: 'tracker.item_get', input: { id: 'item-1' } } },
     { toolUse: { name: 'tracker.item_get', input: { id: 'item-1' } } },
-    { text: 'Done.' },
+    { toolUse: { name: 'tracker.item_get', input: { id: 'other' } } },
+    {
+      text: 'Done.',
+      gate: async () => {
+        const tools = await ctx.readTurnTools();
+
+        started.push(tools);
+      },
+    },
   );
 
   // the first call is in flight when the server changes the tool and a listing moves the pin
@@ -564,14 +572,32 @@ test('it refuses a worker call shaped for the form it started with once a change
   };
 
   expect(outcome).toMatchObject({ status: 'ok', result: { answer: 'Done.' } });
-  expect(started).toStrictEqual([[oldForm]]);
-  expect(ctx.site.calls.map((call) => call.tool)).toStrictEqual(['item_get']);
+
+  expect(started).toStrictEqual([
+    [oldForm],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item, newly.',
+        inputSchema: {
+          type: 'object',
+          properties: { id: { type: 'string', enum: ['other'] } },
+          required: ['id'],
+        },
+      },
+    ],
+  ]);
+
+  expect(ctx.site.calls.map((call) => call.tool)).toStrictEqual(['item_get', 'item_get']);
   expect(results[0]).toInclude('called item_get');
   expect(results[1]).toInclude('data/id must be equal to one of the allowed values');
   expect(results[1]).toInclude('"isError":true');
+  expect(results[2]).toInclude('called item_get');
   expect(workerTurns).toHaveLength(1);
 });
 
+// The stub guest stands in for the SDK. The agent-sdk lane drives the real SDK through a resume
+// across a tool change, and through the form it holds mid-turn.
 test('it keeps the session of the conversation across a tool change, and gives its next turn the new form with the change note', async () => {
   const ctx = await setupTest();
 

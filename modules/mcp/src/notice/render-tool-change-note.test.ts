@@ -77,3 +77,32 @@ test('it renders a tool that its server lists again as back in the tool list', (
     ].join('\n'),
   );
 });
+
+test('it renders a return whose wider form waits as the form the tool list holds and the pending form', () => {
+  const record = buildMockLogRecord({
+    sequence: 94,
+    kind: 'tool_changed',
+    thread: 'conversation',
+    recordedAt: new Date('2026-03-03T09:12:30Z'),
+    payload: {
+      tool: 'tracker.item_get',
+      fromHash: null,
+      toHash: `sha256:${'b2'.repeat(32)}`,
+      pendingHash: `sha256:${'c3'.repeat(32)}`,
+    },
+  });
+
+  expect(
+    renderToolChangeNote(record, {
+      at: 'Tue 3 Mar, 09:12, London',
+      ownerName: null,
+      mint: () => 'a1b2c3d4e5f6',
+    }),
+  ).toBe(
+    [
+      '<system-message type="mcp" id="a1b2c3d4e5f6" at="Tue 3 Mar, 09:12, London">',
+      '[#94] tracker.item_get is listed again on its server. The tool list holds the form b2b2b2b2b2b2. Its server now lists a wider form (c3c3c3c3c3c3) that waits for your accept.',
+      '</system-message id="a1b2c3d4e5f6">',
+    ].join('\n'),
+  );
+});

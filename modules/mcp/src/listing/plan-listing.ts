@@ -211,9 +211,9 @@ function findOwnOverride(
     : null;
 }
 
-// A removed tool that the listing holds again in the form its pin names, with no change note of its
-// own to tell the tasks that read it gone. A form that waits for your accept is no return: the
-// accept tells the tasks.
+// A removed tool that the listing holds again, with no change note of its own to tell the tasks
+// that read it gone. The note names the form the tasks see, which is the pinned one. When the
+// listing holds a wider form that waits for your accept, the note also names that form as pending.
 function pickReturnedMove(
   row: McpToolRow | undefined,
   decision: PinDecision,
@@ -221,14 +221,24 @@ function pickReturnedMove(
   if (
     row?.state !== 'removed' ||
     decision.pinnedHash === null ||
-    decision.pinnedHash !== decision.latestHash ||
     !isServedState(decision.state) ||
     (decision.move !== null && decision.move.cause !== 'forgotten')
   ) {
     return null;
   }
 
-  return { fromHash: null, toHash: decision.pinnedHash, cause: 'returned' };
+  const isPending = decision.pinnedHash !== decision.latestHash;
+
+  if (isPending && decision.state !== 'stopped_changed') {
+    return null;
+  }
+
+  return {
+    fromHash: null,
+    toHash: decision.pinnedHash,
+    ...(isPending ? { pendingHash: decision.latestHash } : {}),
+    cause: 'returned',
+  };
 }
 
 // A tool is in a task's tool list in each of these states, with its pinned form.

@@ -20,6 +20,13 @@ function renderBody(note: ReturnType<typeof toolChangedCodec.decode>): string {
     return `${note.tool} is gone (was ${shortHash(note.fromHash)}): its server no longer lists it.`;
   }
 
+  if (note.fromHash === null && note.pendingHash !== undefined && note.pendingHash !== null) {
+    return (
+      `${note.tool} is listed again on its server. The tool list holds the form ${shortHash(note.toHash)}. ` +
+      `Its server now lists a wider form (${shortHash(note.pendingHash)}) that waits for your accept.`
+    );
+  }
+
   if (note.fromHash === null) {
     return `${note.tool} is listed again on its server (${shortHash(note.toHash)}). The tool list holds it.`;
   }

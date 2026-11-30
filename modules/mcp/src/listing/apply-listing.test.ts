@@ -466,7 +466,7 @@ test('it reports as returned a dropped tool whose form a listing refused in betw
   ]);
 });
 
-test('it reports no return for a dropped tool that its server lists again with a wider input, and leaves the pin on the old form', async () => {
+test('it reports a return of the pinned form, with the wider form pending, for a dropped tool that its server lists again with a wider input', async () => {
   const ctx = await setupTest();
 
   await ctx.mcp.addServer('tracker', buildServerFacts());
@@ -476,7 +476,15 @@ test('it reports no return for a dropped tool that its server lists again with a
   const returned = await ctx.mcp.list('tracker', { forms: [ctx.widened] });
   const tool = await ctx.readTool('tracker.item_get');
 
-  expect(returned).toStrictEqual([]);
+  expect(returned).toStrictEqual([
+    {
+      tool: 'tracker.item_get',
+      fromHash: null,
+      toHash: hashToolForm(buildToolForm()),
+      pendingHash: hashToolForm(ctx.widened),
+      cause: 'returned',
+    },
+  ]);
 
   expect([tool?.state, tool?.pinned_hash]).toStrictEqual([
     'stopped_changed',
