@@ -16,7 +16,6 @@ test('it reads a source with its base URL and its folder', () => {
   const parsed = turnInputLogConfigSchema.parse({
     close_wait: '500ms',
     sources: {
-      // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the key of the deployment's config
       gateway: { base_url: 'https://gw.example.test', dir: '/var/spool/x' },
     },
   });
@@ -40,7 +39,6 @@ test('it refuses a relative folder and a non-http base URL', () => {
   expect(
     turnInputLogConfigSchema.safeParse({
       sources: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the key of the deployment's config
         gateway: { base_url: 'ftp://gw.example.test', dir: 'spool' },
       },
     }).success,
