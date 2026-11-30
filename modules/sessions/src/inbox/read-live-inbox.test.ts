@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
 import type { RuleSource } from '@heynixie/policy/rules';
-import { createConversationTask, writeInboxRecords } from '@heynixie/tasks/task';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { writeTestTriggerFire } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';

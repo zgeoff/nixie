@@ -8,6 +8,7 @@ import { buildTaskRunLimits, modelsConfigSchema } from '@heynixie/models';
 import type { SpendGateway } from '@heynixie/spend';
 import { withSandboxCounts } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { buildStepRunID, buildTaskStartTool, writeStepCommit } from '@heynixie/tasks/runner';
 import { readOpenRun } from '@heynixie/tasks/runs';
 import {
@@ -15,7 +16,6 @@ import {
   createConversationTask,
   runTaskStep,
   taskLimitNoticeCodec,
-  writeInboxRecords,
   writeTaskControl,
   writeTaskLimitRaise,
 } from '@heynixie/tasks/task';

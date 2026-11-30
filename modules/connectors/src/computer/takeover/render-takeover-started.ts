@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import type { InboxRenderContext } from '@heynixie/tasks/task';
+import type { InboxRenderContext } from '@heynixie/tasks/inbox';
 import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire/text';
 
 // What the assistant reads when a person takes the desktop, in the owner's name, or "the user" when

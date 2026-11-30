@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { RunStep, TasksTables } from '@heynixie/tasks/task';
-import { claimTask, runTaskStep, writeInboxRecords } from '@heynixie/tasks/task';
+import { claimTask, runTaskStep } from '@heynixie/tasks/task';
 import { writeTestTaskMessage } from '@heynixie/tasks/test-utils';
 import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';

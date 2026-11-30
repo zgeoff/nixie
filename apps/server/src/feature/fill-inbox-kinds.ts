@@ -2,7 +2,7 @@ import { callInboxKinds } from '@heynixie/calls';
 import { computerInboxKinds } from '@heynixie/connectors/computer';
 import { deviceInboxKinds } from '@heynixie/devices';
 import { inboxKinds } from '@heynixie/tasks/inbox';
-import type { InboxKind } from '@heynixie/tasks/task';
+import type { InboxKind } from '@heynixie/tasks/inbox';
 
 interface InboxKindsConfig {
   readonly computer?: unknown;

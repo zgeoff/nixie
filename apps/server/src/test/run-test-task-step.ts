@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { StepInput, StepResult } from '@heynixie/tasks/task';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   interface RecordKinds {
     'test.inbox_read': true;
   }

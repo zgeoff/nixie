@@ -29,12 +29,11 @@ import {
   runProposalLapses,
   runProposalReturns,
 } from '@heynixie/proposals';
-import { readInbox } from '@heynixie/tasks/inbox';
+import { readInbox, writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
   createConversationTask,
   triggerTaskInputCodec,
-  writeInboxRecords,
   writeTaskControl,
 } from '@heynixie/tasks/task';
 import { buildTaskSeeder, seedDefinitionTask } from '@heynixie/tasks/test-utils';

@@ -4,7 +4,7 @@ export type SpendRecordKind = 'spend.limit_raised' | 'spend.count_set';
 // that write them, so it names the kinds here, and the registry merges them with their own.
 export type SpendTurnKind = 'model.turn_ended' | 'worker.turn_ended';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<SpendRecordKind | SpendTurnKind, true> {}
 }

@@ -1,5 +1,5 @@
-import type { ImageProvider, SearchProvider } from '@heynixie/connectors/connector';
-import type { ImagesConfig } from '@heynixie/connectors/image';
+import type { ImageProvider, ImagesConfig } from '@heynixie/connectors/image';
+import type { SearchProvider } from '@heynixie/connectors/search';
 
 export interface ConversationSearch {
   readonly provider: SearchProvider;

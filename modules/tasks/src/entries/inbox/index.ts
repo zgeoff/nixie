@@ -16,3 +16,5 @@ export { readSettlementTarget } from '../../inbox/read-settlement-target';
 export { writeThreadRecordInTransaction } from '../../inbox/write-thread-record-in-transaction';
 export { readToolHolders } from '../../inbox/read-tool-holders';
 export type { TasksRecordKind } from '../../task/record/tasks-record-kind';
+export { writeInboxRecords } from '../../task/projection/write-inbox-records';
+export type { InboxKind, InboxRenderContext } from '../../types';

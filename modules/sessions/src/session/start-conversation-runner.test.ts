@@ -19,12 +19,12 @@ import { modelSessionSummarizedCodec, resolveRoleProfile } from '@heynixie/model
 import { buildMockModelsConfig } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
   createConversationTask,
   createSystemTask,
   writeConversationRetryInTransaction,
-  writeInboxRecords,
 } from '@heynixie/tasks/task';
 import { readTestTaskProgress, writeTestTaskMessage } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';

@@ -1,11 +1,6 @@
-import type {
-  ConnectorFailure,
-  ProviderFetch,
-  SearchProvider,
-  SearchReply,
-  SearchRequest,
-} from '@heynixie/connectors/connector';
+import type { ConnectorFailure, ProviderFetch } from '@heynixie/connectors/connector';
 import { readRetryAfterMs } from '@heynixie/connectors/connector';
+import type { SearchProvider, SearchReply, SearchRequest } from '@heynixie/connectors/search';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import type { KagiSearchRequest } from './kagi-search-request-schema';

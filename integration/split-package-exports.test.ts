@@ -16,32 +16,85 @@ function setupTest() {
 }
 
 test.each([
-  'libs/db',
-  'libs/egress',
-  'libs/wire',
-  'modules/connections',
-  'modules/connectors',
-  'modules/log',
-  'modules/policy',
-  'modules/sessions',
-  'modules/tasks',
-  'modules/tools',
-  'modules/triggers',
+  ['libs/db', ['./database', './migration']],
+  ['libs/egress', ['./address', './credential', './test-utils']],
+  [
+    'libs/wire',
+    [
+      './backup',
+      './computer',
+      './fetch',
+      './gateway',
+      './guest',
+      './render',
+      './text',
+      './test-utils',
+    ],
+  ],
+  ['modules/connections', ['./connector', './runtime', './test-build', './test-utils']],
+  [
+    'modules/connectors',
+    [
+      './code',
+      './computer',
+      './connector',
+      './image',
+      './search',
+      './time',
+      './web',
+      './test-utils',
+    ],
+  ],
+  ['modules/log', ['./erasure', './pause', './records', './storage', './test-utils']],
+  ['modules/policy', ['./action', './budget', './mcp', './place', './rules', './test-utils']],
+  [
+    'modules/sessions',
+    [
+      './checker',
+      './checker-types',
+      './events',
+      './memory',
+      './records',
+      './runner',
+      './status',
+      './turn',
+      './worker',
+      './worker-records',
+      './test-utils',
+    ],
+  ],
+  ['modules/tasks', ['./inbox', './runner', './runs', './task', './test-utils']],
+  [
+    'modules/tools',
+    [
+      './caps',
+      './definition',
+      './endpoint',
+      './names',
+      './records',
+      './registry',
+      './related',
+      './run',
+      './test-utils',
+    ],
+  ],
+  ['modules/triggers', ['./schedule', './source', './wake', './test-utils']],
 ])(
-  'it exposes %s through subpaths only, each pointing at a file that exists',
-  async (directory) => {
+  'it exposes %s through its listed subpaths and no ".", each pointing at a file that exists',
+  async (directory, subpaths) => {
     const ctx = setupTest();
 
     const exposed = await ctx.readExports(directory);
 
     const probes = await Promise.all(
-      Object.entries(exposed).map(async ([subpath, path]) => ({
+      subpaths.map(async (subpath) => ({
         subpath,
-        found: await ctx.probeFile(directory, path),
+        found: await ctx.probeFile(directory, exposed[subpath] ?? ''),
       })),
     );
 
     expect(Object.keys(exposed)).not.toContain('.');
+    expect(Object.keys(exposed)).toIncludeAllMembers(subpaths);
     expect(probes.filter((probe) => !probe.found)).toStrictEqual([]);
   },
 );

@@ -6,7 +6,7 @@ export type ComputerTakeoverRecordKind =
 
 type ComputerTakeoverErasableRecordKind = 'computer.takeover_ended' | 'computer.handover_asked';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<ComputerTakeoverRecordKind, true> {}
 

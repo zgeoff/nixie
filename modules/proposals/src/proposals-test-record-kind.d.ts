@@ -4,7 +4,7 @@ export type ProposalsTestRecordKind =
   | 'test.proposal_rejected'
   | 'test.proposal_lapsed';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<ProposalsTestRecordKind, true> {}
 }

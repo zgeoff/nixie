@@ -172,8 +172,6 @@ export type {
   TaskRunOptions,
   TaskStartBounds,
   TaskMessaging,
-  InboxRenderContext,
-  InboxKind,
   TaskProfile,
   TaskRow,
   TaskSpeaker,
@@ -183,7 +181,6 @@ export type {
   WakeCause,
 } from '../../types';
 
-export { writeInboxRecords } from '../../task/projection/write-inbox-records';
 export { writeTaskControl } from '../../task/write-task-control';
 
 export type {

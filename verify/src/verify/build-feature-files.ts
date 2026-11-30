@@ -290,6 +290,7 @@ const ownPaths = {
     'apps/web/src/routes/proposals.tsx',
   ],
   'places-page': [
+    'modules/policy/src/entries/place/**',
     'apps/server/src/place/**',
     'modules/api/src/place/**',
     'apps/web/src/place/**',

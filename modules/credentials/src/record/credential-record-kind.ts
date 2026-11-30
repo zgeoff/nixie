@@ -6,7 +6,7 @@ export type CredentialRecordKind =
   | 'credential.refresh_lost'
   | 'credential.status_changed';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<CredentialRecordKind, true> {}
 }

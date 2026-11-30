@@ -17,16 +17,7 @@ export type {
   ProviderResponse,
   Reconcile,
   ConnectorFailure,
-  DrawImage,
-  DrawReply,
-  DrawRequest,
-  ImageProvider,
-  SearchFreshness,
-  SearchHit,
   ProviderFetch,
-  SearchProvider,
-  SearchReply,
-  SearchRequest,
 } from '../../types';
 
 export { defaultTrustNegativeAfterMs } from '../../types';

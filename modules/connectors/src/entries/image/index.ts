@@ -24,3 +24,4 @@ export { imagePinnedCodec } from '../../image/image-pinned-codec';
 export { imageUnpinnedCodec } from '../../image/image-unpinned-codec';
 export type { ImageTables } from '../../image/image-tables';
 export { imagesRecordTopics } from '../../image/images-record-topics';
+export type { DrawImage, DrawReply, DrawRequest, ImageProvider } from '../../types';

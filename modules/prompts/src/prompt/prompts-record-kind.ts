@@ -7,7 +7,7 @@ export type PromptsRecordKind =
 
 type PromptsErasableRecordKind = 'prompts.override_rejected';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<PromptsRecordKind, true> {}
 

@@ -21,7 +21,8 @@ import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/t
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { startTestSpend } from '@heynixie/spend/test-utils';
-import { claimTask, createConversationTask, writeInboxRecords } from '@heynixie/tasks/task';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { claimTask, createConversationTask } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';

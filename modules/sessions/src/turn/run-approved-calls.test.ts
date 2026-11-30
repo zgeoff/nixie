@@ -15,12 +15,8 @@ import {
 } from '@heynixie/spend';
 import type { SpendContext, SpendTurnLimits } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
-import {
-  claimTask,
-  createConversationTask,
-  runTaskStep,
-  writeInboxRecords,
-} from '@heynixie/tasks/task';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { claimTask, createConversationTask, runTaskStep } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedRun } from '@heynixie/tools/run';

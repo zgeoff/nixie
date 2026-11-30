@@ -68,8 +68,7 @@ area, such as `libs/retry`, keeps `.`, pointing at `./src/index.ts`. A package w
 has no `.`: `@heynixie/log`, `@heynixie/wire`, `@heynixie/tasks`, `@heynixie/policy`,
 `@heynixie/connectors`, `@heynixie/triggers`, `@heynixie/connections`, `@heynixie/db`,
 `@heynixie/egress`, `@heynixie/tools` and `@heynixie/sessions` expose a subpath per area. A module
-that adds record kinds augments `@heynixie/log/record-kinds`, the one subpath that points at the
-file declaring the registry, because TypeScript merges an augmentation only into a declaration.
+that adds record kinds augments `@heynixie/log/records`, which re-exports the registry.
 [Decision 0058](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md) gives the reason.
 A package whose helpers other packages' tests use exports them as a second entry, `./test-utils`. A
 package that nothing imports, such as the fetch guest or the root suites, has no `exports` map. An

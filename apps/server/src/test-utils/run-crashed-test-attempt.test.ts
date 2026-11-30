@@ -7,7 +7,8 @@ import { readTestActions } from '@heynixie/actions/test-utils';
 import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { tasksProjections, writeInboxRecords } from '@heynixie/tasks/task';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

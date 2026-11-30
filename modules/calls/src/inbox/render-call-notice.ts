@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import type { InboxRenderContext } from '@heynixie/tasks/task';
+import type { InboxRenderContext } from '@heynixie/tasks/inbox';
 import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire/text';
 import { match } from 'ts-pattern';
 import { callAnsweredCodec } from '../record/call-answered-codec';

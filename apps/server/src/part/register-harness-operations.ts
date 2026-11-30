@@ -18,8 +18,9 @@ import {
   writePlaceAdded,
   writePlaceChanged,
 } from '@heynixie/policy/place';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
-import { createTask, writeInboxRecords, writeTaskControl } from '@heynixie/tasks/task';
+import { createTask, writeTaskControl } from '@heynixie/tasks/task';
 import type { HarnessLink } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';

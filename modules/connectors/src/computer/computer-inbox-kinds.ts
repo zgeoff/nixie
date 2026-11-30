@@ -1,4 +1,4 @@
-import type { InboxKind } from '@heynixie/tasks/task';
+import type { InboxKind } from '@heynixie/tasks/inbox';
 import { renderHandoverAsked } from './handover/render-handover-asked';
 import { renderHandoverClosed } from './handover/render-handover-closed';
 import { renderTakeoverEnded } from './takeover/render-takeover-ended';

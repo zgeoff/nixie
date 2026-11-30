@@ -17,7 +17,7 @@ export type RulesRecordKind =
 
 type RulesErasableRecordKind = 'rules.rule_proposed' | 'rules.mandate_proposed';
 
-declare module '@heynixie/log/record-kinds' {
+declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<RulesRecordKind, true> {}
 

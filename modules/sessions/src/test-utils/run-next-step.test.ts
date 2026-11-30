@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { StepInput } from '@heynixie/tasks/task';
-import { createConversationTask, writeInboxRecords } from '@heynixie/tasks/task';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import { runNextStep } from './run-next-step';
 import { startTestTasks } from './start-test-tasks';

@@ -1,11 +1,11 @@
+import type { ProviderFetch } from '@heynixie/connectors/connector';
 import type {
   DrawImage,
   DrawReply,
   DrawRequest,
   ImageProvider,
-  ProviderFetch,
-} from '@heynixie/connectors/connector';
-import type { ImageSize } from '@heynixie/connectors/image';
+  ImageSize,
+} from '@heynixie/connectors/image';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { geminiImagesSchema } from './gemini-images-schema';

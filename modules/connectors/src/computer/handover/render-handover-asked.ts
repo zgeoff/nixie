@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import type { InboxRenderContext } from '@heynixie/tasks/task';
+import type { InboxRenderContext } from '@heynixie/tasks/inbox';
 import { renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { handoverAskedFieldsSchema } from './handover-asked-codec';
 
