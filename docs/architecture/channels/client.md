@@ -700,12 +700,13 @@ when the task joined one or has let go of it at a stop. A coding task offers no 
 interrupt, so a stopped one offers only Close.
 
 While nixie is paused, every signed-in page shows a banner with the cause in words, a restore, you
-or the spending limit, and since when, beside a Resume nixie button that acts at once. A restore
-pause also lists each task that the restore left to check, with a link to the task, its state at the
-backup, whether a step was running, and its actions without an outcome. The client reads the pause
-state again when the `nixie` topic changes, and reads the task list again when that state changes.
-The dashboard shows a Pause nixie button while nothing pauses nixie, and neither button asks to
-confirm.
+or the spending limit, and since when, beside a Resume nixie button that acts at once. A pause with
+the cause `spending` shows no Resume nixie button, because
+[the spending stop](../policy/spending-stop.md) refuses `nixie.resume`. A restore pause also lists
+each task that the restore left to check, with a link to the task, its state at the backup, whether
+a step was running, and its actions without an outcome. The client reads the pause state again when
+the `nixie` topic changes, and reads the task list again when that state changes. The dashboard
+shows a Pause nixie button while nothing pauses nixie, and neither button asks to confirm.
 
 A ready, running, waiting or paused task that nixie's pause stops shows as paused by nixie, and its
 listed state is `paused`. It offers its own Resume, which runs that task alone. A done, stopped,
