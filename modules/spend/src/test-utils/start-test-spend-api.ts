@@ -50,6 +50,7 @@ export async function startTestSpendAPI(...args: Parameters<StartTestAPI>) {
       const added = options?.extend?.(base);
 
       return {
+        ...added,
         readFeatureProcedures: () => ({
           ...added?.readFeatureProcedures?.(),
           ...buildSpendFeatureProcedures(spend),

@@ -9,7 +9,6 @@ import {
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecords, writeRecords } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
 import type { Harness } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
@@ -1027,12 +1026,10 @@ test('it holds a step that the stop holds on the route of its profile, with no c
   const asked: string[][] = [];
 
   const spend = buildStubTurnStop({
-    holdOnRoute: async (taskID, profileID) => {
+    holdOnRoute: (taskID, profileID) => {
       asked.push([taskID, profileID]);
 
-      await buildLogSeeder(ctx.context).spendRouteHold({ taskID, route: profileID });
-
-      return true;
+      return Promise.resolve(true);
     },
   });
 
