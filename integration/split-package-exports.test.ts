@@ -11,6 +11,11 @@ function setupTest() {
 
       return z.object({ exports: z.record(z.string(), z.string()) }).parse(manifest).exports;
     },
+    entryPath: (subpath: string) => {
+      const name = subpath.slice('./'.length);
+
+      return name.startsWith('test-') ? `./src/${name}/index.ts` : `./src/entries/${name}/index.ts`;
+    },
     probeFile: (directory: string, path: string) => Bun.file(join(root, directory, path)).exists(),
   };
 }
@@ -80,7 +85,7 @@ test.each([
   ],
   ['modules/triggers', ['./schedule', './source', './wake', './test-utils']],
 ])(
-  'it exposes %s through its listed subpaths and no ".", each pointing at a file that exists',
+  'it exposes %s through its listed subpaths and no ".", each pointing at its entry file',
   async (directory, subpaths) => {
     const ctx = setupTest();
 
@@ -89,12 +94,16 @@ test.each([
     const probes = await Promise.all(
       subpaths.map(async (subpath) => ({
         subpath,
+        target: exposed[subpath],
         found: await ctx.probeFile(directory, exposed[subpath] ?? ''),
       })),
     );
 
+    const misplaced = probes.filter((probe) => probe.target !== ctx.entryPath(probe.subpath));
+
     expect(Object.keys(exposed)).not.toContain('.');
     expect(Object.keys(exposed)).toIncludeAllMembers(subpaths);
+    expect(misplaced).toStrictEqual([]);
     expect(probes.filter((probe) => !probe.found)).toStrictEqual([]);
   },
 );
