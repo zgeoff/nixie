@@ -1,8 +1,8 @@
-# Drives the user's core journeys through the built web app in Chrome, against a running nixie:
-# signing in, a chat turn, approving a memory proposal and a reset. A pull request runs them only
-# when it changes a file the server, the web app or the journeys read. journeys-main.yml runs them
-# on every push to main.
-name: Journeys
+# Runs the e2e tests that drive the built web app in Chrome, against a running nixie: signing in, a
+# chat turn, approving a memory proposal and a reset. A pull request runs them only when it changes a
+# file the server, the web app or the tests read. e2e-browser-main.yml runs them on every push to
+# main.
+name: E2E browser
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ jobs:
     uses: zgeoff/tools/.github/workflows/paths-changed.yml@3c23a77f165bf3c69c026bb035bfaed14ee0f9d1 # main
     with:
       paths: |
-        .github/workflows/journeys.yml
+        .github/workflows/e2e-browser.yml
         scripts/test-utils/chrome-pin.json
         scripts/test-utils/run-with-pinned-chrome.ts
         scripts/test-utils/check-playwright-chrome.ts
@@ -38,9 +38,9 @@ jobs:
         libs/**
         modules/**
 
-  journeys:
+  e2e-browser:
     needs: changes
-    # != 'false', so a failed changes job still runs the journeys
+    # != 'false', so a failed changes job still runs the tests
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -62,9 +62,9 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # the test build's computer drives a real Chromium, which a journey of its desktop needs
+      # the test build's computer drives a real Chromium, which a test of its desktop needs
       - name: Install the computer's browser
         run: bun run --silent ci:install-browser
 
-      - name: Journeys
-        run: bun run test:journeys
+      - name: E2E browser tests
+        run: bun run test:e2e-browser

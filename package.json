@@ -115,7 +115,7 @@
   "scripts": {
     "audit": "bun audit --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-g3hv-75wg-m249",
     "boundaries": "turbo boundaries",
-    "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run ci:contract:check-forgettable-kinds && bun run prose && bun run test && bun run test:browser && bun run test:agent-sdk && bun run test:e2e && bun run test:journeys",
+    "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run ci:contract:check-forgettable-kinds && bun run prose && bun run test && bun run test:browser && bun run test:agent-sdk && bun run test:e2e && bun run test:e2e-browser",
     "deadcode": "bash scripts/run-knip.sh",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
@@ -140,7 +140,7 @@
     "test:agent-sdk": "rig agent-sdk",
     "test:e2e": "bun run test:bundle && rig e2e",
     "test:bundle": "rig bundle",
-    "test:journeys": "bun run test:bundles && bun scripts/test-utils/run-with-pinned-chrome.ts rig browser apps/server/e2e/ apps/server/src/test-utils/start-web-journey.browser.test.ts",
+    "test:e2e-browser": "bun run test:bundles && bun scripts/test-utils/run-with-pinned-chrome.ts rig browser apps/server/e2e/ apps/server/src/test-utils/start-web-journey.browser.test.ts",
     "test:restic": "rig restic",
     "typecheck": "workers=$(bun scripts/read-worker-count.ts) && tsrs --fast --noEmit --checkers $workers && turbo run typecheck --concurrency=$workers -- --checkers $workers",
     "verify": "bun verify/src/verify/verify.ts",

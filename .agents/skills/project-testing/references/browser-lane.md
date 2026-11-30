@@ -1,7 +1,7 @@
 # The browser lane
 
-Run the web app's browser suites with `bun run test:browser` or `bun run test:journeys`, and write
-each suite with the rules below. A browser suite is a `*.browser.test.ts` file that drives a
+Run the web app's browser suites with `bun run test:browser` or `bun run test:e2e-browser`, and
+write each suite with the rules below. A browser suite is a `*.browser.test.ts` file that drives a
 headless Chrome or Chromium through `Bun.WebView`. The browser lane is the pair of commands that run
 these suites, and the setup they share. Watch for these traps:
 
@@ -23,8 +23,8 @@ rig, the test runner `@zgeoff/rig`, runs both commands:
 
 - `bun run test:browser` runs every browser suite outside `apps/server/e2e/`. Add a file's path to
   run only that file, such as `bun run test:browser apps/web/src/routes/<name>.browser.test.ts`.
-- `bun run test:journeys` runs the user journeys in `apps/server/e2e/`, as
-  [Journeys](./e2e-and-restic-lanes.md#journeys) describes.
+- `bun run test:e2e-browser` runs the browser suites in `apps/server/e2e/`, as
+  [E2e browser tests](./e2e-and-restic-lanes.md#e2e-browser-tests) describes.
 
 Name a new suite `<name>.browser.test.ts`, and put it next to the code it tests. The lane finds it
 by that name.
@@ -43,7 +43,7 @@ another in one test process. Every file shares one Chrome and one global object:
 
 ## Traps
 
-- **Start a browser suite only through `bun run test:browser` or `bun run test:journeys`.**
+- **Start a browser suite only through `bun run test:browser` or `bun run test:e2e-browser`.**
   [`write-browser-build.ts`](../../../../apps/web/src/test-utils/write-browser-build.ts), the
   `build:browser` script, writes the web build to the folder that rig sets in
   `RIG_BROWSER_BUILD_DIR`. A suite reads the build through
@@ -62,8 +62,8 @@ another in one test process. Every file shares one Chrome and one global object:
 - **When the browser preload fails because Chrome did not start on another host, point Bun at a
   browser or let CI run the lane.** On such a host Bun starts the Chrome it finds on `PATH`, in a
   standard install location, or at `BUN_CHROME_PATH`. With no browser on the host, push the branch
-  and read the `pr / test-browser` check, which runs `bun run test:browser`, and the `journeys`
-  check, which runs `bun run test:journeys`.
+  and read the `pr / test-browser` check, which runs `bun run test:browser`, and the `e2e-browser`
+  check, which runs `bun run test:e2e-browser`.
 - **Open every view with `new Bun.WebView({ backend: 'chrome' })`.** `backend: 'chrome'` picks
   Chrome as the view's engine. Pass no other option: Bun ignores the start options, such as the
   viewport size, of every view after the first view, which the browser preload opens. Set the
