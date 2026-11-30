@@ -84,7 +84,6 @@ test('it reads every section, with the default of each setting the file leaves o
         'impd_token',
         'definitions_export_token',
         'definitions_export_app_key',
-        'atc_token',
         'model_credentials',
         'connector_credentials',
       ],
@@ -806,6 +805,111 @@ test('it reads an mcp section with no server as on, with the default listing tim
   const config = await loadDeploymentConfig(ctx.path);
 
   expect(config.mcp).toStrictEqual({ listingTimeoutSeconds: 10, servers: {} });
+});
+
+test('it leaves the coding section out of a config that has none', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    chat-direct:',
+      '      harness: agent-sdk',
+      '      base_url: https://api.anthropic.com',
+      '      credential: deployment:anthropic',
+      '      auth_header: x-api-key',
+      '      model: claude-test-1',
+      '      effort: medium',
+      '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
+      '  roles:',
+      '    conversation: chat-direct',
+      'imp:',
+      '  url: http://127.0.0.1:7070',
+      'definitions:',
+      '  source: { kind: path, path: /etc/nixie/definitions }',
+    ].join('\n'),
+  );
+
+  const config = await loadDeploymentConfig(ctx.path);
+
+  expect(config.coding).toBeUndefined();
+});
+
+test('it reads a coding section of the atc block a deployment already holds', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    chat-direct:',
+      '      harness: agent-sdk',
+      '      base_url: https://api.anthropic.com',
+      '      credential: deployment:anthropic',
+      '      auth_header: x-api-key',
+      '      model: claude-test-1',
+      '      effort: medium',
+      '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
+      '  roles:',
+      '    conversation: chat-direct',
+      'imp:',
+      '  url: http://127.0.0.1:7070',
+      'definitions:',
+      '  source: { kind: path, path: /etc/nixie/definitions }',
+      'coding:',
+      '  atc:',
+      '    url: https://atc.example.org',
+      '    principal: service:nixie',
+      '    token: deployment:atc_token',
+      '    targets:',
+      '      - { daemon: cloud, target: cloud }',
+      '    defaultTarget: cloud/cloud',
+      '    agent: claude',
+    ].join('\n'),
+  );
+
+  const config = await loadDeploymentConfig(ctx.path);
+
+  expect(config.coding?.atc).toStrictEqual({
+    url: 'https://atc.example.org',
+    principal: 'service:nixie',
+    token: 'deployment:atc_token',
+    targets: [{ daemon: 'cloud', target: 'cloud' }],
+    defaultTarget: 'cloud/cloud',
+    agent: 'claude',
+  });
+});
+
+test('it refuses a coding section with no atc block', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    chat-direct:',
+      '      harness: agent-sdk',
+      '      base_url: https://api.anthropic.com',
+      '      credential: deployment:anthropic',
+      '      auth_header: x-api-key',
+      '      model: claude-test-1',
+      '      effort: medium',
+      '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
+      '  roles:',
+      '    conversation: chat-direct',
+      'imp:',
+      '  url: http://127.0.0.1:7070',
+      'definitions:',
+      '  source: { kind: path, path: /etc/nixie/definitions }',
+      'coding: {}',
+    ].join('\n'),
+  );
+
+  expect(loadDeploymentConfig(ctx.path)).rejects.toThrow(/coding\.atc/u);
 });
 
 test('it reports a key under approvals.lapse_days that names no family, and keeps the default days', async () => {

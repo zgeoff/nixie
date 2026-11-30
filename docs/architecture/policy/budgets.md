@@ -24,9 +24,9 @@ seed and names both files. The definitions read budgets from format 5, as
 The parser converts the limit to whole micros (millionths of a dollar) once, with
 `Math.round(dollars * 1_000_000)`, and the ledger holds integers only. The format is committed as
 the JSON Schema `definitions-budgets.schema.json`, generated from the schema the parser uses.
-`bun run --cwd modules/policy rules-schema` rewrites this file and the rules schema, and a test
-fails while the committed file differs. A release uploads the rules schema and leaves this one in
-the repo.
+`bun run --cwd apps/server policy-schemas` rewrites this file and the rules schema, and a test fails
+while the committed file differs. A release uploads the rules schema and leaves this one in the
+repo.
 
 A period starts at local midnight in the time tool's default zone: a day at each midnight, a week on
 Monday and a month on the first. The refusal text and the client show the next start as the reset.

@@ -40,7 +40,7 @@ async function setupTest() {
       '      - { daemon: cloud, target: cloud }',
       '    defaultTarget: cloud/cloud',
     ],
-    extraSecrets: ['atc_token: atcs_token-value'],
+    extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
   });
 
   const api = await createTestClient(nixie);

@@ -27,8 +27,8 @@ const atcSchema = z
     // the service client that the token belongs to, named in logs and errors
     principal: z.string().min(1),
 
-    // the one key of the secrets file that holds the gateway's service token
-    token: z.literal('deployment:atc_token'),
+    // the entry of the secrets file's connector credentials that holds the gateway's service token
+    token: z.string().regex(/^deployment:.+$/u, 'use deployment:<name>'),
     targets: z.array(targetSchema).min(1),
 
     // '<daemon>/<target>', one of the targets
@@ -49,14 +49,14 @@ const atcSchema = z
     }
   });
 
-// The coding section. A deployment that sets no `atc` block starts with no coding runner.
+// The coding section. A deployment with no coding section has no coding.
 export const codingConfigSchema = z.strictObject({
   wake: wakeSchema.default(wakeSchema.parse({})),
 
   // how long coding.steer and coding.message wait for their action's outcome before they answer
   // that it is pending
   toolWaitMs: z.number().int().min(0).default(5000),
-  atc: atcSchema.optional(),
+  atc: atcSchema,
 });
 
 export type CodingConfig = z.infer<typeof codingConfigSchema>;

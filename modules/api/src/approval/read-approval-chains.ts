@@ -1,16 +1,15 @@
 import { readActionStepKey } from '@heynixie/actions';
-import { writeTaskSessionNames } from '@heynixie/coding';
 import { readStepOrigin } from '@heynixie/tasks/runner';
 import type { TasksTables } from '@heynixie/tasks/task';
 import { readTaskNames } from '@heynixie/tasks/task';
-import type { APIContext } from '../types';
+import type { APIContext, ApprovalChainSession } from '../types';
 import type { TaskLink } from './collect-approval-chain';
 import { collectApprovalChain } from './collect-approval-chain';
 import type { StartingMessage } from './format-starting-message';
 import { formatStartingMessage } from './format-starting-message';
 
 export interface ApprovalChainStep {
-  readonly kind: 'message' | 'task' | 'coding';
+  readonly kind: ApprovalChainSession['kind'];
   readonly id: string;
   readonly name: string;
 }
@@ -24,7 +23,7 @@ export interface ApprovalAsk {
 }
 
 // The chain of each proposal, by proposal ID: the message that started the work, each task and
-// coding session after it, and the asking task last. Each step carries its short ID and a name,
+// session after it, and the asking task last. Each step carries its short ID and a name,
 // never a UUID. A task that nothing started, and an ID with no row, make a chain of that one step.
 export async function readApprovalChains(
   context: APIContext,
@@ -41,10 +40,9 @@ export async function readApprovalChains(
 
   const chains = asks.map((ask) => ({ ask, ids: collectApprovalChain(links, ask.taskID) }));
 
-  const sessions = await writeTaskSessionNames(
-    context,
-    chains.flatMap((chain) => chain.ids),
-  );
+  const added = await context.readChainSessions?.(chains.flatMap((chain) => chain.ids));
+
+  const sessions = added ?? new Map<string, ApprovalChainSession>();
 
   const directory = new Map(context.settings.taskDirectory.map((task) => [task.taskID, task.name]));
 
@@ -63,8 +61,8 @@ export async function readApprovalChains(
 
             if (session !== undefined) {
               return {
-                kind: 'coding',
-                id: session,
+                kind: session.kind,
+                id: session.id,
                 name: directory.get(id) ?? started.get(id) ?? id,
               };
             }

@@ -3,10 +3,11 @@ import type { RecordKind } from '@heynixie/log/records';
 import { probeOpenPlaceRecord } from '@heynixie/policy/place';
 import type { Kysely } from 'kysely';
 import type { APITables } from '../types';
+import type { FeatureForgettableRecordKind } from './feature-forgettable-record-kind';
 import { unthreadedPlaceKinds } from './unthreaded-place-kinds';
 
 // The contract lib cannot see the log's kinds, so this check keeps the list inside them.
-const kinds = forgettableKinds satisfies readonly RecordKind[];
+const kinds = forgettableKinds satisfies readonly (RecordKind | FeatureForgettableRecordKind)[];
 
 interface ForgettableRecordTarget {
   readonly thread: string;

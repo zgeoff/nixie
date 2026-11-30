@@ -103,7 +103,7 @@ export function withSandboxCounts(
 }
 
 function isCounted(spec: SandboxSpec): boolean {
-  return sandboxKinds[spec.kind].hasModelGrant && !spec.owner.startsWith(workerRunOwnerPrefix);
+  return sandboxKinds.get(spec.kind).hasModelGrant && !spec.owner.startsWith(workerRunOwnerPrefix);
 }
 
 async function registerKept(
@@ -124,7 +124,7 @@ async function registerKept(
 }
 
 async function removeCount(options: SandboxCountsOptions, sandbox: Sandbox): Promise<void> {
-  if (!sandboxKinds[sandbox.spec.kind].hasModelGrant) {
+  if (!sandboxKinds.get(sandbox.spec.kind).hasModelGrant) {
     return;
   }
 

@@ -22,6 +22,9 @@ export interface TaskClaimPoolsOptions {
   // a pool of its own for the calls, so a call's turn never waits behind a conversation turn
   readonly call?: StartedTaskPool;
 
+  // Tasks that name one of these runners stay as they are, as nothing here runs them.
+  readonly unclaimedRunners?: readonly string[];
+
   readonly onStepErrored: (errored: StepErrored) => void;
   readonly onError: (error: unknown) => void;
   readonly logger: Logger;
@@ -58,7 +61,13 @@ export function startTaskClaimPools(
     startClaimPool(context.clock, {
       size: pool.size,
       pollMs,
-      claim: () => claimTask(context, { holder, leaseMs, ...pool.claimed }),
+      claim: () =>
+        claimTask(context, {
+          holder,
+          leaseMs,
+          unclaimedRunners: options.unclaimedRunners ?? [],
+          ...pool.claimed,
+        }),
       run: async (claim) => {
         const errored = await runTaskStep(context, claim, {
           runStep: pool.runStep,

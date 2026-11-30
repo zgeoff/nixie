@@ -1,4 +1,5 @@
 export { defineRecordCodec } from '../../utils/define-record-codec';
+export { decisionContexts } from '../../record/decision-contexts';
 export type { RecordKey } from '../../record/create-record-key';
 export { createRecordKey } from '../../record/create-record-key';
 export { JSON_OBJECT_SCHEMA } from '../../utils/json-object-schema';

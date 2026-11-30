@@ -1,11 +1,9 @@
 <div align="center">
   <h1>@heynixie/pulumi-k8s</h1>
-
   <p>
     <a href="https://www.npmjs.com/package/@heynixie/pulumi-k8s"><img src="https://img.shields.io/npm/v/@heynixie/pulumi-k8s" alt="npm version"></a>
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
-
   <p>
     <a href="../../docs/architecture/deployment/kubernetes.md#the-pulumi-component">Kubernetes</a> •
     <a href="../../docs/architecture/deployment/release-pipeline.md">Release pipeline</a>
@@ -46,9 +44,11 @@ provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each valu
 and the [Kubernetes guide](../../docs/guides/kubernetes.md) walks through the secrets and keys. A
 feature is on only when its section is in that text. To turn on the computer, the code tool, Google,
 devices and the MCP proxy, add the sections `computer`, `code`, `google`, `devices` and `mcp`, each
-empty as `{}`. A deployment with no `mcp` section turns MCP off. Keep your `voice` section as it is,
-because calls stay on through it and it needs a `provider` and a `credential`. Bump to a release
-that reads a section first, because an older release ignores it.
+empty as `{}`. A deployment with no `mcp` section turns MCP off. A deployment with no `coding`
+section turns coding off, so keep the `coding` section of a deployment that runs coding sessions,
+and keep its gateway token in the secrets file's `connector_credentials`. Keep your `voice` section
+as it is, because calls stay on through it and it needs a `provider` and a `credential`. Bump to a
+release that reads a section first, because an older release ignores it.
 
 ```ts
 import { createNixie, nixieAPIPort, nixieWebPort } from '@heynixie/pulumi-k8s';

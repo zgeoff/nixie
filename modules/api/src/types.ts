@@ -1,7 +1,12 @@
 import type { BackupSchedule, ForgetBackup } from '@heynixie/backup';
 import type { ConnectionsPort } from '@heynixie/connections/runtime';
 import type { ComputerTakeover, WatchConnection, WatchSocket } from '@heynixie/connectors/computer';
-import type { DefinitionNotice, FeatureID, ImageMediaType } from '@heynixie/contract';
+import type {
+  DefinitionNotice,
+  FeatureID,
+  ImageMediaType,
+  approvalChainKinds,
+} from '@heynixie/contract';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { DefinitionsContext } from '@heynixie/definitions';
 import type { ErasureHandle } from '@heynixie/log/erasure';
@@ -79,6 +84,12 @@ export interface APISettings {
     };
     readonly mandates: { readonly maxHours: number };
   };
+}
+
+// A step of an approval chain that a feature adds. `id` is the short ID that the step is known by.
+export interface ApprovalChainSession {
+  readonly kind: (typeof approvalChainKinds)[number];
+  readonly id: string;
 }
 
 export interface OwnerImage {
@@ -169,6 +180,12 @@ export interface APIContext extends TasksContext {
   // The handlers of the kinds of proposal that the features that are on add, which join those of the
   // core kinds.
   readonly collectProposalHandlers?: (context: ProposalContext) => readonly ProposalKindHandler[];
+
+  // The step that each given task adds to an approval chain beyond the message and the tasks, such as
+  // the session that a task supervises, by task ID. Absent, no task adds one.
+  readonly readChainSessions?: (
+    taskIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, ApprovalChainSession>>;
 
   // absent, the server holds no computer to watch
   readonly computerWatch?: ComputerWatchPort;

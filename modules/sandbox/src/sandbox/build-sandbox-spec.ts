@@ -14,7 +14,7 @@ export interface SandboxSpecInput {
 }
 
 export function buildSandboxSpec(input: SandboxSpecInput): SandboxSpec {
-  const rule = sandboxKinds[input.kind];
+  const rule = sandboxKinds.get(input.kind);
   const grants = rule.hasModelGrant && input.modelGrant ? [input.modelGrant] : [];
 
   return {
@@ -22,7 +22,7 @@ export function buildSandboxSpec(input: SandboxSpecInput): SandboxSpec {
     image: input.image,
     owner: input.owner,
     egress: buildEgress(rule.egress, input.allowHosts ?? []),
-    grants: input.kind === 'coding' ? [...grants, ...(input.extraGrants ?? [])] : grants,
+    grants: rule.hasExtraGrants === true ? [...grants, ...(input.extraGrants ?? [])] : grants,
     toolRoute: rule.toolRoute,
     limits: input.limits,
   };

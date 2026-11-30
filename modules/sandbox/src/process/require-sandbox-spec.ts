@@ -5,9 +5,9 @@ import { SandboxSpecRefusedError } from './sandbox-spec-refused-error';
 export function requireSandboxSpec(spec: SandboxSpec): void {
   requireExitRule(spec);
 
-  if (spec.egress.kind !== sandboxKinds[spec.kind].egress) {
+  if (spec.egress.kind !== sandboxKinds.get(spec.kind).egress) {
     throw new SandboxSpecRefusedError(
-      `${spec.egress.kind} egress for a ${spec.kind} sandbox, whose kind allows ${sandboxKinds[spec.kind].egress}`,
+      `${spec.egress.kind} egress for a ${spec.kind} sandbox, whose kind allows ${sandboxKinds.get(spec.kind).egress}`,
     );
   }
 
@@ -37,9 +37,9 @@ function requireExitRule(spec: SandboxSpec): void {
     throw new SandboxSpecRefusedError('public egress with a grant');
   }
 
-  if (spec.kind !== 'coding') {
+  if (sandboxKinds.get(spec.kind).hasExtraGrants !== true) {
     throw new SandboxSpecRefusedError(
-      `a grant with egress outside a coding session (${spec.kind})`,
+      `a grant with egress outside a session that holds them (${spec.kind})`,
     );
   }
 }

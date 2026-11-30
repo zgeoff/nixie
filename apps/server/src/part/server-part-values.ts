@@ -12,7 +12,7 @@ import type { CheckerTask } from '@heynixie/sessions/checker';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { TurnInputs } from '@heynixie/turn-inputs';
-import type { ServerCoding } from '../coding/build-server-coding';
+import type { ServerCoding } from '../coding/create-server-coding';
 import type { ConversationImp } from '../conversation/start-conversation-imp';
 import type { ConversationImages, ConversationSearch } from '../conversation/types';
 import type { StartedErasureRunner } from '../erasure/start-erasure-runner';

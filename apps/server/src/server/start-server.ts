@@ -1,6 +1,7 @@
 import { readUncountedCharges } from '@heynixie/budgets';
 import type { SpeechLayer } from '@heynixie/calls';
 import type { Clock } from '@heynixie/clock';
+import { fillCodingVocabulary } from '@heynixie/coding';
 import type { FeatureID } from '@heynixie/contract';
 import type { Secrets } from '@heynixie/credentials';
 import type { Writer } from '@heynixie/log/storage';
@@ -105,6 +106,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   fillInboxKinds(inputs.config);
   fillProposalKinds();
   fillPhoneLists(inputs.config);
+  fillCodingVocabulary();
 
   const cleanup = buildCleanup();
   const encoder = inputs.encoder;

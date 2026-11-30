@@ -9,6 +9,7 @@ import type {
   TargetRef,
 } from '@heynixie/coding';
 import type { Logger } from '@heynixie/logger';
+import { atcAdapterID } from './atc-adapter-id';
 import type { ATCConnection } from './call/connect-atc';
 import { connectATC } from './call/connect-atc';
 import { runATCCall } from './call/run-atc-call';
@@ -133,7 +134,7 @@ export function buildATCAdapter(options: ATCAdapterOptions): CodingAdapter {
   };
 
   return {
-    id: 'atc',
+    id: atcAdapterID,
     start: async (brief, idempotencyKey) => {
       const cursor = await readStartCursor(idempotencyKey);
 

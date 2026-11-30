@@ -1,5 +1,6 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
 import { createCallsProcedures } from '@heynixie/calls';
+import { writeTaskSessionNames } from '@heynixie/coding';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
 import { buildDevicesFeatureProcedures } from '@heynixie/devices';
@@ -10,7 +11,7 @@ import { writeChatChannels } from '@heynixie/policy/place';
 import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
 import invariant from 'tiny-invariant';
-import { buildServerCoding } from '../coding/build-server-coding';
+import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { makeReadErasureStuckPort } from '../erasure/make-read-erasure-stuck-port';
@@ -48,7 +49,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
 
       writeChatChannels(listChatChannels());
 
-      const coding = buildServerCoding({
+      const coding = createServerCoding({
         config: options.config,
         secrets: options.secrets,
         log: options.log,
@@ -133,6 +134,16 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             options.config.mcp === undefined
               ? []
               : buildMcpProposalHandlers(() => parts.find('mcp') ?? null)(proposals),
+          ...(coding === null
+            ? {}
+            : {
+                readChainSessions: async (taskIDs: readonly string[]) =>
+                  new Map(
+                    [...(await writeTaskSessionNames(context.apiContext, taskIDs))].map(
+                      ([taskID, id]) => [taskID, { kind: 'coding', id }] as const,
+                    ),
+                  ),
+              }),
           readFeatureProcedures: () =>
             options.config.mcp === undefined
               ? {}

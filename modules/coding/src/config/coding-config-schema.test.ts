@@ -5,7 +5,7 @@ function setupTest() {
   const atc = {
     url: 'https://atc.example.net/mcp',
     principal: 'service:nixie',
-    token: 'deployment:atc_token' as const,
+    token: 'deployment:atc_token',
     targets: [
       { daemon: 'laptop', target: 'local' },
       { daemon: 'cloud', target: 'cloud' },
@@ -16,14 +16,23 @@ function setupTest() {
   return { atc };
 }
 
-test('it gives the default wake sets and no atc block to an empty section', () => {
-  expect(codingConfigSchema.parse({})).toStrictEqual({
+test('it gives the default wake sets to a section that holds only the atc block', () => {
+  const ctx = setupTest();
+
+  expect(codingConfigSchema.parse({ atc: ctx.atc })).toStrictEqual({
+    atc: ctx.atc,
     wake: {
       started: ['waiting', 'idle', 'blocked', 'decision', 'ended', 'gone'],
       joined: ['waiting', 'ended', 'gone'],
     },
     toolWaitMs: 5000,
   });
+});
+
+test('it refuses a section with no atc block', () => {
+  expect(
+    codingConfigSchema.safeParse({}).error?.issues.map((issue) => issue.path.join('.')),
+  ).toStrictEqual(['atc']);
 });
 
 test('it reads the atc block', () => {
@@ -35,8 +44,8 @@ test('it reads the atc block', () => {
 test.each([
   { label: 'a url that is not https', change: { url: 'http://atc.example.net/mcp' }, path: 'url' },
   {
-    label: 'a token that names another entry',
-    change: { token: 'deployment:other' },
+    label: 'a token that is no deployment reference',
+    change: { token: 'atc_token' },
     path: 'token',
   },
   {

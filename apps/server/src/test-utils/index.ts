@@ -39,6 +39,8 @@ export { readStoppedProposal } from './read-stopped-proposal';
 export { readSurvivingKeyIDs } from './read-surviving-key-ids';
 export type { BegunPurgeSeed } from './seed-begun-purge';
 export { seedBegunPurge } from './seed-begun-purge';
+export type { CodingApprovalSeed } from './seed-coding-approval';
+export { seedCodingApproval } from './seed-coding-approval';
 export { seedRuleConflict } from './seed-rule-conflict';
 export { seedBegunItemForget } from './seed-begun-item-forget';
 export { seedBegunNoteForget } from './seed-begun-note-forget';

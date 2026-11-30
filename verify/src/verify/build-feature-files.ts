@@ -105,7 +105,8 @@ export const ignoredPaths = [
   'modules/definitions/src/skill/build-manifest-json-schema.ts',
   'modules/definitions/src/runtime-task/write-task-yaml-samples.ts',
   'modules/policy/definitions-*.schema.json',
-  'modules/policy/src/{budget/build-budgets-json-schema,rule/build-rules-json-schema,run-rules-json-schema}.ts',
+  'modules/policy/src/{budget/build-budgets-json-schema,rule/build-rules-json-schema}.ts',
+  'apps/server/src/run-policy-json-schemas.ts',
 ] as const;
 
 // The code under every turn, the app's wiring and the harness: a change here runs only the smoke
@@ -166,6 +167,15 @@ const coding = [
   'apps/server/src/coding/**',
   'apps/web/src/coding/**',
   ...tasks,
+] as const;
+
+// What decides whether coding is on: the switch, the config section, and the parts that the switch
+// tags
+const codingSwitch = [
+  'apps/server/src/feature/list-features-on.ts',
+  'apps/server/src/deployment/deployment-config-schema.ts',
+  'apps/server/config.schema.json',
+  buildPartGlob('front-part-declarations,work-part-declarations'),
 ] as const;
 
 const calls = [
@@ -308,6 +318,7 @@ const ownPaths = {
   'task-control': ['libs/task-control/**', ...tasks, connectionStatus],
   'coding-session': coding,
   'coding-supervision': coding,
+  'coding-off': [...coding, ...codingSwitch],
   'call-hand-off': calls,
   'call-screen': calls,
   'call-device-show': [...calls, ...devices],

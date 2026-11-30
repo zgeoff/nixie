@@ -34,6 +34,9 @@ export interface ClaimTaskOptions {
   readonly tasks?: ClaimedTasks;
 
   readonly taskID?: string;
+
+  // Tasks that name one of these runners are never claimed, as nothing here runs them.
+  readonly unclaimedRunners?: readonly string[];
 }
 
 // A claim that would end an idle task run waits for no gateway: it claims nothing while a sandbox of
@@ -91,6 +94,7 @@ async function readClaimableTask(
 ): Promise<ClaimCandidate | null> {
   const tasks = options.tasks ?? null;
   const taskID = options.taskID;
+  const unclaimedRunners = options.unclaimedRunners ?? [];
 
   const row = await tx
     .$extendTables<TasksTables>()
@@ -123,6 +127,19 @@ async function readClaimableTask(
           .with('started', () => eb.and([isStarted, eb.not(isCall)]))
           .otherwise(() => eb.not(isStarted));
       }),
+    )
+    .$if(unclaimedRunners.length > 0, (query) =>
+      query.where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('records as named')
+              .select('named.sequence')
+              .whereRef('named.sequence', '=', 'tasks.created_sequence')
+              .where(sql`json_extract(named.payload, '$.runner')`, 'in', unclaimedRunners),
+          ),
+        ),
+      ),
     )
     .where((eb) =>
       buildGateFilter(eb, 'task_claim', {

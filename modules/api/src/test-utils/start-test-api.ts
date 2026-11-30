@@ -4,9 +4,6 @@ import { tmpdir } from 'node:os';
 import { actionsProjection } from '@heynixie/actions';
 import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
-import { codingProjections } from '@heynixie/coding';
-import type { WiredTestCoding } from '@heynixie/coding/test-utils';
-import { wireTestCoding } from '@heynixie/coding/test-utils';
 import type { ConnectionsPort } from '@heynixie/connections/runtime';
 import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
 import { imagesRecordTopics } from '@heynixie/connectors/image';
@@ -27,8 +24,9 @@ import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy/place';
 import { createPlanLoginsHolder, spendProjections } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
 import { buildTaskRunnerRegistry, conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
-import type { ReadDefinitionVersion } from '@heynixie/tasks/task';
+import type { ReadDefinitionVersion, TasksContext } from '@heynixie/tasks/task';
 import { tasksProjections } from '@heynixie/tasks/task';
 import type { TestDefinitionStore } from '@heynixie/tasks/test-utils';
 import {
@@ -125,9 +123,6 @@ interface TestAPI {
   // the stub gateway, which the context holds only when the test turns the spending stop on
   readonly spendGateway: ReturnType<typeof buildStubSpendGateway>;
 
-  // the coding runner on a fake adapter, which the context holds only when the test turns coding on
-  readonly coding: WiredTestCoding | null;
-
   readonly url: string;
 }
 
@@ -148,13 +143,17 @@ interface TestAPIOptions {
   // context holds.
   readonly extend?: (
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
-  ) => Pick<APIContext, 'readFeatureProcedures' | 'collectProposalHandlers'>;
+  ) => Pick<APIContext, 'readFeatureProcedures' | 'collectProposalHandlers' | 'readChainSessions'>;
 
   // the features that nixie.read reports as on, none when unset
   readonly features?: APIContext['features'];
 
-  // runs a coding runner on a fake adapter, and folds the coding and trigger records
-  readonly isCodingOn?: boolean;
+  // The record topics of a feature that the test turns on.
+  readonly recordTopics?: readonly Parameters<typeof registerRecordTopics>[1][];
+
+  // Adds the runner of a feature that the test turns on to the registry, from the context that the
+  // runner's own context builds on.
+  readonly wireRunner?: (base: Omit<TasksContext, 'runners'>) => TaskRunnerDefinition;
 }
 
 export async function startTestAPI(
@@ -176,6 +175,7 @@ export async function startTestAPI(
 
   for (const topics of [
     ...collectModuleRecordTopicMaps(),
+    ...(options.recordTopics ?? []),
     computerTakeoverRecordTopics,
     imagesRecordTopics,
   ]) {
@@ -225,7 +225,7 @@ export async function startTestAPI(
     projections: options.projections ?? [],
     extend: options.extend ?? null,
     features: options.features ?? [],
-    isCodingOn: options.isCodingOn === true,
+    wireRunner: options.wireRunner ?? null,
   });
 
   const context = created.context;
@@ -270,7 +270,6 @@ export async function startTestAPI(
     clock: context.clock,
     context,
     spendGateway,
-    coding: created.coding,
     definitionStore,
     url: served.url,
     setMemory: served.setMemory,
@@ -322,7 +321,7 @@ interface TestContextDeps {
   readonly projections: APIContext['log']['projections'];
   readonly extend: NonNullable<TestAPIOptions['extend']> | null;
   readonly features: APIContext['features'];
-  readonly isCodingOn: boolean;
+  readonly wireRunner: ((base: Omit<TasksContext, 'runners'>) => TaskRunnerDefinition) | null;
 }
 
 async function createTestContext(
@@ -330,10 +329,7 @@ async function createTestContext(
   settings: APIContext['settings'],
   definitionStore: TestDefinitionStore,
   deps: TestContextDeps,
-): Promise<{
-  readonly context: APIContext & { readonly clock: FakeClock };
-  readonly coding: WiredTestCoding | null;
-}> {
+): Promise<{ readonly context: APIContext & { readonly clock: FakeClock } }> {
   const deploymentKey = await crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, [
     'wrapKey',
     'unwrapKey',
@@ -361,7 +357,6 @@ async function createTestContext(
       ...budgetProjections,
       placesProjection,
       ...deps.projections,
-      ...(deps.isCodingOn ? [...codingProjections] : []),
     ],
   };
 
@@ -416,20 +411,20 @@ async function createTestContext(
     ...(deps.readPickedFiles === undefined ? {} : { readPickedFiles: deps.readPickedFiles }),
   };
 
-  const coding = deps.isCodingOn ? wireTestCoding(base) : null;
+  const wired = deps.wireRunner === null ? null : deps.wireRunner(base);
 
   const context = {
     ...base,
     runners:
-      coding === null
+      wired === null
         ? buildTestTaskRunners()
         : buildTaskRunnerRegistry({
-            definitions: [conversationRunner, sandboxRunner, coding.definition],
+            definitions: [conversationRunner, sandboxRunner, wired],
             defaultRunner: sandboxRunner,
           }),
   };
 
-  return { context, coding };
+  return { context };
 }
 
 function readTestDefinitions() {

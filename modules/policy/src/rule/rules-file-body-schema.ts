@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { definitionIDsSchema, ruleObjectSchema } from './rule-body-schema';
-import { legacyRuleContext, ruleContexts } from './rule-contexts';
+import { legacyRuleContext, ruleContextSchema } from './rule-contexts';
 
 const fileContextSchema = z.union([
-  z.enum(ruleContexts),
+  ruleContextSchema,
   z
     .literal(legacyRuleContext)
     .meta({ deprecated: true, description: 'The old name of the context task' }),
@@ -47,6 +47,6 @@ export const rulesFileBodySchema = fileObjectSchema
     };
   });
 
-function toContext(context: z.output<typeof fileContextSchema>): (typeof ruleContexts)[number] {
+function toContext(context: z.output<typeof fileContextSchema>): string {
   return context === legacyRuleContext ? 'task' : context;
 }

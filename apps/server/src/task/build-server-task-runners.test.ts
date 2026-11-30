@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { codingConfigSchema } from '@heynixie/coding';
-import { buildServerCoding } from '../coding/build-server-coding';
+import { createServerCoding } from '../coding/create-server-coding';
 import { buildServerTaskRunners } from './build-server-task-runners';
 
 function setupTest() {
-  const coding = buildServerCoding({
+  const coding = createServerCoding({
     config: {
       coding: codingConfigSchema.parse({
         atc: {
@@ -17,7 +17,14 @@ function setupTest() {
       }),
       owner: { name: null, pronouns: { they: 'they', their: 'their' } },
     },
-    secrets: { atcToken: 'atcs_token-value' },
+    secrets: {
+      resolveCredential: () => ({
+        backend: 'file',
+        group: 'connector_credentials',
+        name: 'atc_token',
+      }),
+      readFileValue: () => 'atcs_token-value',
+    },
     log: () => {},
     testGatewayURL: null,
   });

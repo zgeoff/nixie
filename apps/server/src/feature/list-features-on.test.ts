@@ -36,7 +36,7 @@ test.each<{ feature: FeatureID; config: FeatureConfig; on: FeatureID[] }>([
   },
   {
     feature: 'coding',
-    config: { images: null, coding: { atc: {} } },
+    config: { images: null, coding: {} },
     on: ['coding'],
   },
   {
@@ -66,12 +66,6 @@ test.each<{ feature: FeatureID; config: FeatureConfig; on: FeatureID[] }>([
   },
 ])('it turns $feature on by its rule, and no other feature', (row) => {
   expect(listFeaturesOn(row.config)).toStrictEqual(row.on);
-});
-
-test('it leaves coding off when its section holds no atc', () => {
-  const features = listFeaturesOn({ images: null, coding: {} });
-
-  expect(features).toStrictEqual([]);
 });
 
 test('it leaves google off when the config has no google section', () => {
@@ -108,4 +102,10 @@ test('it leaves mcp off when the config has no mcp section', () => {
   const features = listFeaturesOn({ images: null });
 
   expect(features).not.toContain('mcp');
+});
+
+test('it leaves coding off when the config has no coding section', () => {
+  const features = listFeaturesOn({ images: null });
+
+  expect(features).not.toContain('coding');
 });

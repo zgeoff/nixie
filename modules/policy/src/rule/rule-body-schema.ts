@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { budgetIDPattern } from '../budget/budget-id-pattern';
 import { effectNames } from '../utils/effect-names';
 import { destinationPatternSchema } from './destination-pattern-schema';
-import { ruleContexts } from './rule-contexts';
+import { ruleContextSchema } from './rule-contexts';
 import { ruleIDPattern } from './rule-id-pattern';
 import { ruleSources } from './rule-sources';
 
@@ -49,7 +49,7 @@ export const ruleObjectSchema = z.strictObject({
     .optional()
     .describe('Tool names, such as mail.send, or a tool variant, such as task.start/sandbox'),
   effects: z.array(z.enum(effectNames)).min(1).optional(),
-  contexts: z.array(z.enum(ruleContexts)).min(1).optional(),
+  contexts: z.array(ruleContextSchema).min(1).optional(),
   definitions: definitionIDsSchema
     .optional()
     .describe('Task definition IDs; the rule matches a task run of one of them'),

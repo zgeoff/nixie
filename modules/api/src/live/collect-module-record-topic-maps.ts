@@ -1,6 +1,5 @@
 import { actionsRecordTopics } from '@heynixie/actions';
 import { budgetRecordTopics } from '@heynixie/budgets';
-import { codingRecordTopics } from '@heynixie/coding';
 import {
   definitionTaskRecordTopics,
   definitionsSeededRecordTopics,
@@ -30,7 +29,6 @@ export function collectModuleRecordTopicMaps() {
     actionsRecordTopics,
     apiRecordTopics,
     budgetRecordTopics,
-    codingRecordTopics,
     definitionTaskRecordTopics,
     definitionsSeededRecordTopics,
     mailRecordTopics,

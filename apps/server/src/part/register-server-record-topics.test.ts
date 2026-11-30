@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { collectModuleRecordTopicMaps } from '@heynixie/api';
 import { callRecordTopics } from '@heynixie/calls';
+import { codingRecordTopics } from '@heynixie/coding';
 import { connectionRecordTopics } from '@heynixie/connections/runtime';
 import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
 import { imagesRecordTopics } from '@heynixie/connectors/image';
@@ -23,6 +24,7 @@ async function setupTest() {
       computerTakeoverRecordTopics,
       imagesRecordTopics,
       callRecordTopics,
+      codingRecordTopics,
       devicesRecordTopics,
       mcpRecordTopics,
       phoneRecordTopics,
@@ -137,7 +139,14 @@ test('it registers every module on one writer without two owners for a kind', as
   const testLog = await startTestLog();
 
   expect(() => {
-    registerServerRecordTopics(testLog.writer, ['computer', 'voice', 'devices', 'images', 'mcp']);
+    registerServerRecordTopics(testLog.writer, [
+      'computer',
+      'voice',
+      'devices',
+      'images',
+      'mcp',
+      'coding',
+    ]);
   }).not.toThrow();
 });
 
@@ -206,4 +215,20 @@ test('it leaves the image topics out when images are off', async () => {
   registerServerRecordTopics(testLog.writer, ['computer', 'voice']);
 
   expect(getRecordTopics(testLog.writer, 'image.pinned')).toStrictEqual([]);
+});
+
+test('it registers the coding topics when coding is on', async () => {
+  const testLog = await startTestLog();
+
+  registerServerRecordTopics(testLog.writer, ['coding']);
+
+  expect(getRecordTopics(testLog.writer, 'coding.session_bound')).not.toStrictEqual([]);
+});
+
+test('it leaves the coding topics out when coding is off', async () => {
+  const testLog = await startTestLog();
+
+  registerServerRecordTopics(testLog.writer, ['computer', 'voice']);
+
+  expect(getRecordTopics(testLog.writer, 'coding.session_bound')).toStrictEqual([]);
 });

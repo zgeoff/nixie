@@ -51,7 +51,7 @@ newer release's field never stops an older release from seeding. The seed skips 
 so it matches nothing. It drops only the field from an ask or a deny rule, so the rule matches more.
 The seed logs a warning with the rule and the field. Each release publishes the format as a JSON
 Schema, the `definitions-rules.schema.json` asset, generated from the schema that the parser uses.
-After a change to the format, run `bun run --cwd modules/policy rules-schema` to rewrite the
+After a change to the format, run `bun run --cwd apps/server policy-schemas` to rewrite the
 committed file. A test fails while the two differ.
 
 A pattern uses `*` as its only wildcard and matches the whole text, so `*@example.com` matches every

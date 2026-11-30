@@ -9,7 +9,7 @@ import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 
 export interface ServerCodingOptions {
   readonly config: Pick<DeploymentConfig, 'coding' | 'owner'>;
-  readonly secrets: Pick<Secrets, 'atcToken'>;
+  readonly secrets: Pick<Secrets, 'resolveCredential' | 'readFileValue'>;
   readonly log: Logger;
 
   // a test build's gateway, in place of the configured one
@@ -28,23 +28,27 @@ export interface ServerCoding {
   readonly bindTasks: (tasks: BoundTasks) => void;
 }
 
-// The coding runner and its adapter, or null when the config sets no `coding.atc` block, which
-// starts nixie with no coding runner.
-export function buildServerCoding(options: ServerCodingOptions): ServerCoding | null {
+// The coding runner and its adapter, or null when the config has no `coding` section, which turns
+// coding off.
+export function createServerCoding(options: ServerCodingOptions): ServerCoding | null {
   const coding = options.config.coding;
-  const atc = coding?.atc;
 
-  if (coding === undefined || atc === undefined) {
+  if (coding === undefined) {
     return null;
   }
 
-  if (options.secrets.atcToken === null) {
-    throw new Error(
-      `coding.atc.token is ${atc.token}, and the secrets file has no atc_token entry`,
-    );
-  }
+  const atc = coding.atc;
 
-  const settings = buildCodingSettings(coding, atc);
+  const tokenRef = options.secrets.resolveCredential({
+    class: 'connector',
+    reference: atc.token,
+    configKey: 'coding.atc.token',
+  });
+
+  invariant(tokenRef !== null, 'the resolver stops at a missing connector entry');
+
+  const token = options.secrets.readFileValue(tokenRef);
+  const settings = buildCodingSettings(coding);
   const bound: { tasks: BoundTasks | null } = { tasks: null };
 
   const context: CodingContext = {
@@ -60,7 +64,7 @@ export function buildServerCoding(options: ServerCodingOptions): ServerCoding | 
 
   const adapter = buildATCAdapter({
     url: options.testGatewayURL ?? atc.url,
-    token: options.secrets.atcToken,
+    token,
     targets: settings.targets,
     log: options.log,
     cursors: buildStartCursorStore(context, 'atc', Date.now),
