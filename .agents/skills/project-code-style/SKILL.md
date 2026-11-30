@@ -14,12 +14,13 @@ metadata:
 
 ## Departures
 
-- Keep the name of a method that a library calls by that name, such as `executeQuery`, which Kysely
-  calls on a database connection. [Function names](../code-style/SKILL.md#function-names) in
-  code-style bans names that start with `execute`, but a renamed method never gets called.
-  [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts) in the SQLite worker
-  dialect keeps its name for this reason. When the `zgeoff/function-verb` lint rule rejects a kept
-  name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule) says.
+- Keep the name of a method that a library calls by that name, such as
+  [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts), which Kysely calls
+  on the database connection in the SQLite worker dialect. Keep it even when it starts with a verb
+  that you may not use under [Function names](../code-style/SKILL.md#function-names) in code-style,
+  such as `execute`, because the library never calls a renamed method. When the
+  `zgeoff/function-verb` lint rule rejects a kept name, exempt it as
+  [The function-verb lint rule](#the-function-verb-lint-rule) says.
 
 ## The function-verb lint rule
 
