@@ -59,7 +59,7 @@ flowchart LR
 // ../platform/connectors/connector.md#the-interface. The Google connector declares 2: gmailPoll
 // and calendarPoll.
 interface PollSpec<Cursor extends JSONValue> {
-  source: 'gmail' | 'calendar'; // the trigger source's ID; one source covers every connection
+  source: string; // the trigger source's ID, such as `gmail` for the Google connector; one source covers every connection
   scopes: string[]; // gmail: ['gmail.modify']; calendar: ['calendar.events']
   begin(context: ConnectorContext): Promise<Cursor>; // the service's cursor at this moment; finds no event
   poll(
@@ -71,8 +71,8 @@ interface PollSpec<Cursor extends JSONValue> {
 }
 
 type PollAnswer<Cursor> =
-  | { kind: 'changes'; cursor: Cursor; events: PolledEvent[] }
-  | { kind: 'resynced'; cursor: Cursor; events: PolledEvent[]; reason: ResyncReason }
+  | { kind: 'changes'; cursor: Cursor; events: PolledPayload[] }
+  | { kind: 'resynced'; cursor: Cursor; events: PolledPayload[]; reason: ResyncReason }
   | { kind: 'failed'; reason: string; status?: number; after?: number }; // after: the service's retry time, ms
 
 type ResyncReason = 'history_expired' | 'sync_token_gone'; // Gmail's 404, Calendar's 410
@@ -115,10 +115,16 @@ interface PollEvent {
   // an etag, '<connectionID>|<eventID>|cancelled'. The core appends '|<sequence>': the sequence of
   // the event's newest trigger_polled row with an etag, or 0 when it has none.
   occurredAt: string; // ISO: the start of the poll that found it
-  payload: PolledEvent;
+  payload: PolledPayload;
 }
 
-type PolledEvent = PolledMail | PolledCalendarChange;
+// The triggers module holds a polled event as JSON and names no connector, so its contracts take
+// PolledPayload. The Google module owns the two shapes below, and its connector builds each one into
+// a PolledPayload.
+type PolledPayload = JSONObject;
+
+// google module. What the Google connector's two polls build.
+type GooglePolledEvent = PolledMail | PolledCalendarChange;
 
 // A field marked erasable sits in the erasable fields of the trigger.polled record.
 interface PolledMail {
@@ -224,7 +230,7 @@ otherwise.
 interface TaskEventWaitOpened {
   waitID: string; // random UUID
   shortID: string; // createShortID: the `wait` the model sees
-  source: 'gmail' | 'calendar';
+  source: string; // a source ID that a connector's PollSpec declares
   connectionID: string;
   match: string; // the thread ID or the event ID
   since: string;
@@ -247,7 +253,7 @@ interface TaskEventWaitReleased {
 // tasks module. The core and the tool call these inside their own transaction.
 declare function readOpenEventWaitsInTransaction(
   tx: Transaction,
-  source: 'gmail' | 'calendar',
+  source: string,
   connectionID: string,
 ): Promise<OpenEventWait[]>; // oldest first
 declare function writeEventWaitMetInTransaction(
@@ -262,16 +268,16 @@ declare function writeEventWaitMetInTransaction(
 ```ts
 // triggers module. On no thread. The one copy of a polled event's content.
 interface TriggerPolled {
-  source: 'gmail' | 'calendar';
+  source: string; // a source ID that a connector's PollSpec declares
   connectionID: string;
   dedupeKey: string;
   polledAt: string;
-  event: PolledEvent;
+  event: PolledPayload;
 }
 
 // triggers module. On no thread. No erasable field.
 interface TriggerResynced {
-  source: 'gmail' | 'calendar';
+  source: string; // a source ID that a connector's PollSpec declares
   connectionID: string;
   reason: ResyncReason;
   gapFrom: string; // the start of the last good poll
@@ -470,8 +476,10 @@ This design extends [the trigger core](../../architecture/core/triggers.md) in t
 
 - `TriggerSource.kind` takes `'poll'`, and `TriggerEvent` becomes the union of its schedule member
   and `PollEvent`.
-- `ArmedDefinition.source` takes `'gmail'` and `'calendar'`. The seed arms a `poll.mail` trigger on
-  `gmail`, and a `poll.calendar` trigger on `calendar`.
+- `ArmedDefinition.source` takes the ID of a source that a connector declares, and the core names no
+  source. The seed arms a `poll.mail` trigger on the connector's mail source, `gmail` for Google,
+  and a `poll.calendar` trigger on its calendar source, `calendar`; the composition root passes the
+  triggers module the list of source IDs that the connectors in force declare.
 - `readNextFire` returns null for a `poll` trigger. `renderTrigger` renders one, such as 'on mail
   from @bank.example', with `next: null`.
 - A poll batch goes through [the steps above](#one-deliver-call-of-a-poll-batch), and the pause

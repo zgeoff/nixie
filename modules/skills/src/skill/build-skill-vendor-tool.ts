@@ -11,13 +11,12 @@ import type { KeyedQueue } from './make-keyed-queue';
 import { makeKeyedQueue } from './make-keyed-queue';
 import { parseSkillVendorInput } from './parse-skill-vendor-input';
 import { parseVendoredSkill } from './parse-vendored-skill';
-import type { ReadPage } from './read-github-skill';
-import { readGitHubSkill } from './read-github-skill';
 import { renderSkillVendorReport } from './render-skill-vendor-report';
 import { runSkillVendorReview } from './run-skill-vendor-review';
+import type { SkillSource } from './skill-source';
 
 export interface SkillVendorContext {
-  readonly readPage: ReadPage;
+  readonly source: SkillSource;
   readonly repo: DefinitionsRepo;
 
   readonly readReviewer: () => RunCheck | null;
@@ -30,7 +29,7 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
     name: 'skill_vendor',
     description:
       "Opens a pull request on the owner's definitions repo that adds a published skill from a " +
-      'public GitHub repository, pinned at one commit, with its lock entry and a review report. ' +
+      `public ${context.source.label} repository, pinned at one commit, with its lock entry and a review report. ` +
       "Give the repository URL, the path of the skill's folder, and the full 40-character commit " +
       'SHA; a branch, a tag or a short SHA is refused. review asks a model for an advisory ' +
       'reading in the report. The skill applies only after the owner merges the pull request.',
@@ -39,8 +38,7 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
       properties: {
         repository: {
           type: 'string',
-          description:
-            'the https URL of the GitHub repository, such as https://github.com/example/skills',
+          description: `the https URL of the ${context.source.label} repository, such as ${context.source.exampleRepository}`,
         },
         path: {
           type: 'string',
@@ -82,7 +80,7 @@ async function runSkillVendor(
   queue: KeyedQueue,
   call: ToolCall,
 ): Promise<ToolOutcome> {
-  const input = parseSkillVendorInput(call.input);
+  const input = parseSkillVendorInput(call.input, context.source.refuseRepository);
 
   if (input.status === 'refused') {
     return { status: 'error', message: input.reason };
@@ -97,7 +95,7 @@ async function runSkillVendor(
     };
   }
 
-  const read = await readGitHubSkill(context.readPage, input.source, defaultSizeLimits);
+  const read = await context.source.readSkill(input.source, defaultSizeLimits);
 
   if (read.status === 'refused') {
     return { status: 'error', message: read.reason };
@@ -129,7 +127,7 @@ async function runSkillVendor(
     const vendored = buildSkillVendorChange({
       version: checked,
       entry: {
-        source: input.source.repository,
+        source: read.repository,
         path: input.source.path,
         commit: input.source.commit,
       },

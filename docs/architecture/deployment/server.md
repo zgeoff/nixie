@@ -117,11 +117,11 @@ sidecar's first checkout can, therefore seeds within seconds.
 ## Feature switches
 
 A feature is an optional part of nixie, such as the computer, calls, devices or Google. A feature is
-on only when its section is in the deployment config: `computer`, `google`, `devices`, `mcp`,
-`coding`, `search` and `images` switch the feature of the same name, the `voice` section switches
-calls, whose feature ID is `voice`, and the `spendStop` section switches `spend`. A `search` section
-needs a `credential`, an `images` section needs a `default`, and a `coding` section needs an `atc`
-block.
+on only when its section is in the deployment config: `computer`, `code`, `google`, `devices`,
+`mcp`, `coding`, `search`, `images`, `mail` and `phone` switch the feature of the same name, the
+`voice` section switches calls, whose feature ID is `voice`, and the `spendStop` section switches
+`spend`. A `search` section needs a `credential`, an `images` section needs a `default`, and a
+`coding` section needs an `atc` block.
 
 A deployment that already has a `voice` section keeps calls on. A deployment with no `mcp` section
 turns MCP off, so keep the `mcp` section of a deployment that lists MCP servers when it updates. A
@@ -133,10 +133,26 @@ unless the list already has it: the selector takes only the entry names of the s
 refuses to start on a name it does not know, and a list that names only `atc_token` would scan
 nothing once the name is gone. The `connector_credentials` name scans every value of that group, so
 the moved token stays in the scan. A feature that is off starts none of its parts, needs none of its
-images and offers none of its tools or pages. Read
-[the design](../../design/queue/feature-switches.md) for the full rules. The code still breaks them
-in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
+images and offers none of its tools or pages. The code still breaks the rules below in a few places.
+Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
 [the ports doc](../ports.md).
+
+- The sandbox host, the conversation, tasks, memory and the notebook, web fetch, policy, the model
+  gateway and the event log are core and have no switch.
+- A feature's tables exist while it is off, because migrations run for every feature. A migration
+  never assumes a provider, such as a column default of `'google'`. Turning a feature off keeps its
+  records, and turning it on again finds them as it left them.
+- A feature that is off keeps its procedures registered, and the web client shows none of its nav
+  entries, routes or banners. A direct visit to one of its routes shows a page that says the feature
+  is off in this nixie. The web client reads `nixie.read` after sign-in, and mounts a feature's
+  providers, such as `CallProvider`, only when that feature is on.
+- Every config in the repo names the features it uses: the Compose recipe, the Kubernetes manifests,
+  the Pulumi component's defaults, the preview build, the test build and the e2e fixtures. The test
+  build turns every feature on.
+- The release notes of a release that adds a switch to a feature that was always on say so, and the
+  deployment's config gets the feature's section when it updates.
+- A test or a test utility follows the import rule of its package. A test that needs a core module
+  and a feature together lives in `integration/` or in an app's e2e suite.
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.

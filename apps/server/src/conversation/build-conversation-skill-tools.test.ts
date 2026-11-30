@@ -67,8 +67,12 @@ test('it serves skill_vendor when the deployment exports to a definitions repo',
   const ctx = await setupTest();
 
   const tools = buildConversationSkillTools(ctx.skillContext, {
-    readPage: () =>
-      Promise.resolve({ kind: 'failed', reason: 'no fetch in this test', isGated: false }),
+    source: {
+      label: 'Example host',
+      exampleRepository: 'https://git.example/example/skills',
+      refuseRepository: () => null,
+      readSkill: () => Promise.resolve({ status: 'refused', reason: 'no read in this test' }),
+    },
     repo: ctx.definitionsRepo,
     readReviewer: () => null,
   });

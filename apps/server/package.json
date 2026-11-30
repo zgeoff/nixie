@@ -60,6 +60,7 @@
     "@heynixie/search-kagi": "workspace:*",
     "@heynixie/secret-scan": "workspace:*",
     "@heynixie/sessions": "workspace:*",
+    "@heynixie/skill-source-github": "workspace:*",
     "@heynixie/skills": "workspace:*",
     "@heynixie/speech-gpt-live": "workspace:*",
     "@heynixie/spend": "workspace:*",

@@ -3,7 +3,16 @@ export { buildSkillReloadKind } from './skill/build-skill-reload-kind';
 export { buildSkillTools } from './skill/build-skill-tools';
 export type { SkillVendorContext } from './skill/build-skill-vendor-tool';
 export { buildSkillVendorTool } from './skill/build-skill-vendor-tool';
-export type { ReadPage } from './skill/read-github-skill';
+
+export type {
+  CommitSignature,
+  SkillSource,
+  SkillSourceLimits,
+  SkillSourceRead,
+  SkillSourceRequest,
+  SourcedSkill,
+} from './skill/skill-source';
+
 export type { TaskSkill, TaskSkillsQuery } from './skill/load-or-pin-task-skills';
 export { loadOrPinTaskSkills } from './skill/load-or-pin-task-skills';
 export { joinListedSkills } from './skill/join-listed-skills';

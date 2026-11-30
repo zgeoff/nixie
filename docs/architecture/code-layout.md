@@ -221,6 +221,9 @@ The other packages each hold one piece the modules and apps share:
   computer sandbox.
 - `adapters/definitions-repo-github` is the definitions repo on GitHub's API.
 - `adapters/sandbox-imp` is the sandbox adapter on imp.
+- `adapters/skill-source-github` is the skills module's source of vendored skills on GitHub's API:
+  it reads a skill's folder at one commit, through a page reader that the server passes in from the
+  web fetch.
 - `adapters/search-kagi` is the search tool's provider on Kagi's search API.
 - `adapters/connector-google` is the google module's provider on Google: its hosts, its OAuth
   consent, its setup steps and its scope check.

@@ -312,11 +312,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason: 'the search mode of memory recall, and not the web search feature',
     },
-    {
-      where: 'modules/skills',
-      names: ['github'],
-      removedBy: 'GEO-2881',
-    },
   ],
   imports: [],
 };
