@@ -281,3 +281,25 @@ test('it hides a tool whose input schema holds an unresolved ref, and proposes n
     [],
   ]);
 });
+
+test('it reports a tool that the next listing drops as a pin move with no new hash, once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+
+  const dropped = await ctx.mcp.list('tracker', { forms: [] });
+  const repeated = await ctx.mcp.list('tracker', { forms: [] });
+
+  expect([dropped, repeated]).toStrictEqual([
+    [
+      {
+        tool: 'tracker.item_get',
+        fromHash: hashToolForm(buildToolForm()),
+        toHash: null,
+        cause: 'dropped',
+      },
+    ],
+    [],
+  ]);
+});

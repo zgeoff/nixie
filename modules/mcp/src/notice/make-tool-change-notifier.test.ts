@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import {
+  buildTaskSeeder,
+  readTestTasks,
   seedDefinitionTask,
   seedOpenDefinitionRun,
   startTestTasks,
@@ -12,9 +14,11 @@ async function setupTest() {
   const tasks = await startTestTasks();
 
   const notify = makeToolChangeNotifier(tasks.context);
+  const seed = buildTaskSeeder({ context: tasks.context });
 
   return {
     ...tasks,
+    seed,
     startRun: async (definitionID: string, tools: readonly string[]) => {
       const hash = `${definitionID}-hash`;
 
@@ -72,4 +76,54 @@ test('it leaves no note for a pin that you allowed yourself', async () => {
   const notes = await ctx.readNotes();
 
   expect(notes).toStrictEqual([]);
+});
+
+test('it leaves a dropped tool note in a waiting task without waking it', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const waiting = await ctx.seed.waitingTask({
+    starter: starter.claim,
+    name: 'Chase items',
+    brief: 'Chase the open items.',
+    options: { tools: ['tracker.item_get'] },
+  });
+
+  const before = await readTestTasks(ctx.writer);
+
+  await ctx.move({ tool: 'tracker.item_get', fromHash: 'old', toHash: null, cause: 'dropped' });
+
+  const notes = await ctx.readNotes();
+  const after = await readTestTasks(ctx.writer);
+
+  expect(notes).toStrictEqual([
+    ['conversation', { tool: 'tracker.item_get', fromHash: 'old', toHash: null }],
+    [waiting, { tool: 'tracker.item_get', fromHash: 'old', toHash: null }],
+  ]);
+
+  expect(after.find((task) => task.id === waiting)?.state).toBe('waiting');
+
+  expect(after.find((task) => task.id === waiting)?.claimableAt).toBe(
+    before.find((task) => task.id === waiting)?.claimableAt,
+  );
+});
+
+test('it leaves no note in a done task', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  await ctx.seed.doneTask({
+    starter: starter.claim,
+    name: 'Chase items',
+    brief: 'Chase the open items.',
+    options: { tools: ['tracker.item_get'] },
+  });
+
+  await ctx.move(ctx.changedForm);
+
+  const notes = await ctx.readNotes();
+
+  expect(notes).toStrictEqual([
+    ['conversation', { tool: 'tracker.item_get', fromHash: 'old', toHash: 'new' }],
+  ]);
 });

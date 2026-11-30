@@ -26,3 +26,17 @@ test.each(['allowed', 'listed', 'forgotten'] as const)(
     expect(note).toBeNull();
   },
 );
+
+test('it builds the inbox note of a tool that its server dropped', () => {
+  const note = buildToolChangeNote(
+    { tool: 'tracker.item_get', fromHash: 'old', toHash: null, cause: 'dropped' },
+    { definitions: { snapshotHash: 'sha256:test' }, thread: 'conversation' },
+  );
+
+  expect(note).toStrictEqual({
+    kind: 'tool_changed',
+    definitions: { snapshotHash: 'sha256:test' },
+    thread: 'conversation',
+    payload: { tool: 'tracker.item_get', fromHash: 'old', toHash: null },
+  });
+});

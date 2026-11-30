@@ -73,7 +73,9 @@ export interface PinMove {
   readonly tool: string;
   readonly fromHash: string | null;
   readonly toHash: string | null;
-  readonly cause: PinMoveCause;
+
+  // dropped: a listing that lacks the tool, which keeps its pin
+  readonly cause: PinMoveCause | 'dropped';
 }
 
 // Called inside the transaction that moves a pin, so what a move causes commits with it.

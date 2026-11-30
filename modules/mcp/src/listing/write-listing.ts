@@ -139,6 +139,15 @@ async function writePlan(
   if (decision.move !== null) {
     await writer.onPinMoved?.(tx, { tool: plan.tool, ...decision.move });
   }
+
+  if (decision.notice?.kind === 'tool_removed') {
+    await writer.onPinMoved?.(tx, {
+      tool: plan.tool,
+      fromHash: decision.notice.fromHash,
+      toHash: null,
+      cause: 'dropped',
+    });
+  }
 }
 
 function writeAllowProposal(
