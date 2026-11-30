@@ -139,22 +139,45 @@ test('it forgets a note from the web client, and the conversation then reads it 
   expect(read).toMatchObject({ refused: 'UNKNOWN_NOTE' });
 });
 
-test('it lets the starter rules run notebook.forget with no approval', async () => {
-  const tool = buildNotebookTools(() => {
-    throw new Error('no store is needed to read a declaration');
-  }).find((entry) => entry.name === 'notebook.forget');
+test.each(['notebook.forget', 'notebook.retire', 'notebook.unretire'])(
+  'it lets the starter rules run %s with no approval',
+  async (name) => {
+    const tool = buildNotebookTools(() => {
+      throw new Error('no store is needed to read a declaration');
+    }).find((entry) => entry.name === name);
 
-  invariant(tool);
+    invariant(tool);
 
-  const decide = readStarterDecisionPoint(() => tool.declaration);
+    const decide = readStarterDecisionPoint(() => tool.declaration);
 
-  const decided = await decide(
-    buildPolicyCall({
-      tool: 'notebook.forget',
-      toolList: ['notebook.forget'],
-      context: 'conversation',
-    }),
-  );
+    const decided = await decide(
+      buildPolicyCall({
+        tool: name,
+        toolList: [name],
+        context: 'conversation',
+      }),
+    );
 
-  expect(decided.decision.outcome).toBe('allow');
+    expect(decided.decision.outcome).toBe('allow');
+  },
+);
+
+test('it retires and unretires a note in a conversation with no approval', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.callTool('notebook.write', { title: 'Boiler', body: 'Body.' });
+
+  const note = String(written?.['note']);
+
+  const retired = await ctx.callTool('notebook.retire', { note });
+  const unretired = await ctx.callTool('notebook.unretire', { note });
+
+  ctx.signalStop();
+
+  const stopped = await ctx.waitForExit();
+
+  expect([
+    retired?.['isRetired'],
+    unretired?.['isRetired'],
+    stopped.records.map((record) => record.kind),
+  ]).toStrictEqual([true, false, expect.not.arrayContaining(['policy.action_proposed'])]);
 });

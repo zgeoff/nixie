@@ -154,6 +154,7 @@ export function NoteView(props: NoteViewProps): ReactNode {
         <p className={muted}>
           Version {first.version} of {first.versionCount}
           {first.isPrivate ? ' · Private' : ''}
+          {first.isRetired ? ' · Retired' : ''}
         </p>
         {first.tags.length === 0 ? null : <p className={muted}>Tags: {first.tags.join(', ')}</p>}
         <p className={muted}>
