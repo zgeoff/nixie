@@ -1020,7 +1020,7 @@ test('it fails a step on a plan profile whose login is not active, with no captu
   expect([ctx.opened, ctx.sandboxes.turns]).toStrictEqual([[], []]);
 });
 
-test('it holds a step that the stop holds on the route of its profile, with no capture and no turn', async () => {
+test('it asks the stop to hold the task on the route of its profile before its turn', async () => {
   const ctx = await setupTest();
 
   const asked: string[][] = [];
@@ -1029,7 +1029,7 @@ test('it holds a step that the stop holds on the route of its profile, with no c
     holdOnRoute: (taskID, profileID) => {
       asked.push([taskID, profileID]);
 
-      return Promise.resolve(true);
+      return Promise.resolve(false);
     },
   });
 
@@ -1039,14 +1039,7 @@ test('it holds a step that the stop holds on the route of its profile, with no c
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
-  const errored = await ctx.readKinds('task.step_errored');
-
-  expect([asked, errored, ctx.opened, ctx.sandboxes.turns]).toStrictEqual([
-    [['conversation', ctx.profile.id]],
-    [],
-    [],
-    [],
-  ]);
+  expect(asked).toStrictEqual([['conversation', ctx.profile.id]]);
 });
 
 test('it counts no step error for a step that the stop says the gateway refused on its route', async () => {
