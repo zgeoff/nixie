@@ -126,7 +126,7 @@
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
     "prose": "chex prose README.md AGENTS.md ':(glob)docs/**/*.md' ':(glob)research/**/*.md' .agents/skills/project-ci-design .agents/skills/project-code-style .agents/skills/project-docs-writing .agents/skills/project-testing && chex skill",
     "test": "bun run models && bun run test:chromium && bun run test:bundles && bun run test:templates && rig unit",
-    "test:chromium": "bun scripts/test-utils/check-playwright-chrome.ts && bun run --cwd guests/render playwright-core install chromium-headless-shell",
+    "test:chromium": "bun scripts/test-utils/check-playwright-chrome.ts && bun scripts/test-utils/run-headless-shell-installs.ts",
     "test:bundles": "bun apps/server/src/test-utils/write-test-bundles.ts",
     "test:templates": "bun apps/server/src/test-utils/write-test-templates.ts",
     "test:previous-release-build": "bun apps/server/src/test-utils/write-previous-release-build.ts",

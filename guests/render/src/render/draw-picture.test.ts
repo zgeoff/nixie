@@ -14,14 +14,17 @@ test.each([
   expect(size).toStrictEqual({ width: row.width, height: row.height });
 });
 
-test('it draws a picture of a screen larger than any real one', async () => {
-  const reply = await drawPicture(
-    buildMockRenderRequest({ width: 8000, height: 6000, pixelRatio: 2 }),
-  );
+// A picture of 8000 by 6000 pixels takes up to 5 s to draw, past the unit lane's limit, so each
+// row is larger than any real screen in one direction only.
+test.each([
+  { width: 8000, height: 600 },
+  { width: 600, height: 8000 },
+])('it draws a picture of $width by $height pixels, larger than any real screen', async (row) => {
+  const reply = await drawPicture(buildMockRenderRequest({ ...row, pixelRatio: 2 }));
 
   const size = reply.kind === 'picture' ? readPNGSize(Buffer.from(reply.base64, 'base64')) : reply;
 
-  expect(size).toStrictEqual({ width: 8000, height: 6000 });
+  expect(size).toStrictEqual({ width: row.width, height: row.height });
 });
 
 test('it fetches nothing for a page that asks for a URL of its own', async () => {
