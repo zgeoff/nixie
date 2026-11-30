@@ -79,6 +79,35 @@ test('it sets the limit again after the gateway did not answer the first call', 
   ]);
 });
 
+test('it sets no limit on the retry once a step has read the sandbox again and set its own', async () => {
+  const clock = createFakeClock({ startMs: 1_000_000 });
+
+  const ctx = await setupTest({ isGatewayMetered: true, writerClock: clock });
+  const task = await ctx.writePausedTaskWithRead();
+
+  ctx.spendGateway.patchSandbox.mockResolvedValueOnce({ kind: 'unreachable', reason: 'no answer' });
+
+  await ctx.client.raise({ taskID: task.taskID, dollars: 3 });
+
+  await waitForCondition(() => clock.countPending() === 1);
+
+  await writeMeterRead(ctx.context, {
+    taskID: task.taskID,
+    taskRunID: task.runID,
+    sandbox: 'sandbox-1',
+    reason: 'step_start',
+    countMicros: 300_000,
+  });
+
+  clock.advance(5000);
+
+  await waitForCondition(() => ctx.logged.some((line) => line.includes('sandbox_limit_stale')));
+
+  expect(ctx.spendGateway.patchSandbox.mock.calls).toStrictEqual([
+    ['sandbox-1', { dollars: 3.25 }, 0],
+  ]);
+});
+
 test('it sets no limit for a task run that no gateway counts', async () => {
   const ctx = await setupTest();
   const starter = await ctx.seed.conversationStep();

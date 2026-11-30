@@ -108,6 +108,7 @@ Remove a row and its entries together when the row's work item lands.
 | `libs/contract`    | `coding`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/actions`  | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/api`      | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/api`      | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/budgets`  | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/log`      | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/models`   | `openai`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
@@ -130,10 +131,10 @@ procedures in `modules/api/src/image`, and the images contract, the contract's `
 `images` live topic in `libs/contract`. The exceptions file lists each path under `owned`.
 
 The spend feature's own code holds its name in the same 3 core packages: the spend contract, the
-host contract's spend commands and the `spend` live topic in `libs/contract`; the answers of the
-spend procedures while the feature is off, and the Resume and raise follow-ups that read the lists
-that the spend feature fills, in `modules/api`; and the wait notice and the refusal of a worker in
-`modules/sessions`.
+host contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
+feature procedures in `modules/api`; and the wait notice and the refusal of a worker in
+`modules/sessions`. The Resume handlers of `modules/api` that throw the `SPEND_STOP_STANDS` error
+stay under the `modules/api` row above.
 
 The mcp feature's own code holds its name in the same 2 core packages: the MCP and host MCP
 contracts, the notice schema, the sign-in state prefix and the `mcp` key and live topic in

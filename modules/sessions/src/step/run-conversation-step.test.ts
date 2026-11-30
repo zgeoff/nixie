@@ -7,8 +7,14 @@ import {
   startTestBudgetedActions,
 } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
+import { spendRouteHeldCodec, spendRouteStoppedCodec } from '@heynixie/log/pause';
 import type { RecordKind } from '@heynixie/log/records';
-import { readRecords, writeRecords } from '@heynixie/log/records';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecords,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import type { Harness } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
@@ -1020,16 +1026,38 @@ test('it fails a step on a plan profile whose login is not active, with no captu
   expect([ctx.opened, ctx.sandboxes.turns]).toStrictEqual([[], []]);
 });
 
-test('it asks the stop to hold the task on the route of its profile before a capture and a turn', async () => {
+test('it holds a step that the stop holds on the route of its profile, with no capture and no turn', async () => {
   const ctx = await setupTest();
 
   const asked: string[][] = [];
 
   const spend = buildStubTurnStop({
-    holdOnRoute: (taskID, profileID) => {
+    holdOnRoute: async (taskID, profileID) => {
       asked.push([taskID, profileID]);
 
-      return Promise.resolve(false);
+      await withWriteTransaction(ctx.context.log.writer, (tx) =>
+        writeRecordsInTransaction(tx, ctx.context.log, [
+          {
+            kind: spendRouteStoppedCodec.kind,
+            definitions: ctx.context.definitions(),
+            payload: spendRouteStoppedCodec.encode({
+              route: profileID,
+              period: 'day',
+              limit: 40,
+              spent: 41,
+              at: 1,
+              resetsAt: Date.parse('2099-01-01T00:00:00Z'),
+            }),
+          },
+          {
+            kind: spendRouteHeldCodec.kind,
+            definitions: ctx.context.definitions(),
+            payload: spendRouteHeldCodec.encode({ taskID, route: profileID }),
+          },
+        ]),
+      );
+
+      return true;
     },
   });
 
@@ -1039,13 +1067,28 @@ test('it asks the stop to hold the task on the route of its profile before a cap
 
   await ctx.sendMessage(runner, 'What does the tide gauge read?');
 
-  expect(asked).toStrictEqual([['conversation', ctx.profile.id]]);
+  const errored = await ctx.readKinds('task.step_errored');
+
+  expect([asked, errored, ctx.opened, ctx.sandboxes.turns]).toStrictEqual([
+    [['conversation', ctx.profile.id]],
+    [],
+    [],
+    [],
+  ]);
 });
 
 test('it counts no step error for a step that the stop says the gateway refused on its route', async () => {
   const ctx = await setupTest();
 
-  const spend = buildStubTurnStop({ holdOnRefusal: () => Promise.resolve(true) });
+  const asked: { taskID: string; route: string }[] = [];
+
+  const spend = buildStubTurnStop({
+    holdOnRefusal: (step) => {
+      asked.push({ taskID: step.taskID, route: step.route });
+
+      return Promise.resolve(true);
+    },
+  });
 
   await createConversationTask(ctx.context);
 
@@ -1057,7 +1100,7 @@ test('it counts no step error for a step that the stop says the gateway refused 
 
   const errored = await ctx.readKinds('task.step_errored');
 
-  expect(errored).toStrictEqual([]);
+  expect([asked, errored]).toStrictEqual([[{ taskID: 'conversation', route: ctx.profile.id }], []]);
 });
 
 test('it sends the account and plan of an active login in the turn profile of a plan profile', async () => {

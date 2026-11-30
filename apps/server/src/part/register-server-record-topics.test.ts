@@ -151,6 +151,7 @@ test('it registers every module on one writer without two owners for a kind', as
       'mcp',
       'coding',
       'mail',
+      'spend',
     ]);
   }).not.toThrow();
 });
@@ -236,4 +237,20 @@ test('it leaves the coding topics out when coding is off', async () => {
   registerServerRecordTopics(testLog.writer, ['computer', 'voice']);
 
   expect(getRecordTopics(testLog.writer, 'coding.session_bound')).toStrictEqual([]);
+});
+
+test('it registers the spend topics when spend is on', async () => {
+  const testLog = await startTestLog();
+
+  registerServerRecordTopics(testLog.writer, ['spend']);
+
+  expect(getRecordTopics(testLog.writer, 'spend.limit_raised')).toStrictEqual(['spend']);
+});
+
+test('it leaves the spend topics out when spend is off', async () => {
+  const testLog = await startTestLog();
+
+  registerServerRecordTopics(testLog.writer, ['computer', 'voice']);
+
+  expect(getRecordTopics(testLog.writer, 'spend.limit_raised')).toStrictEqual([]);
 });

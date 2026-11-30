@@ -8,3 +8,4 @@ export { startTestTasks } from './start-test-tasks';
 export { runNextStep } from './run-next-step';
 export { buildMockWorkerTarget } from './build-mock-worker-target';
 export { buildStubTurnStop } from './build-stub-turn-stop';
+export { buildMockTaskMessageView } from './build-mock-task-message-view';

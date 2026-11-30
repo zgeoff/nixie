@@ -88,3 +88,4 @@ export type { ResumeRefusalReader } from './utils/resume-refusals';
 export { taskRaiseHooks } from './utils/task-raise-hooks';
 export type { TaskRaiseHook } from './utils/task-raise-hooks';
 export { createHostTaskProcedures } from './host/create-host-task-procedures';
+export { createHostNixieProcedures } from './host/create-host-nixie-procedures';

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createHostNixieProcedures, createHostTaskProcedures } from '@heynixie/api';
 import { createRouterClient } from '@orpc/server';
 import { startTestSpendAPI } from '../test-utils/start-test-spend-api';
 import { createHostSpendProcedures } from './create-host-spend-procedures';
@@ -10,6 +11,8 @@ async function setupTest() {
   return {
     ...api,
     client: createRouterClient(createHostSpendProcedures(api.spend)),
+    nixie: createRouterClient(createHostNixieProcedures(api.context)),
+    tasks: createRouterClient(createHostTaskProcedures(api.context)),
   };
 }
 
@@ -38,4 +41,28 @@ test('#readSpendResumeRefusal gives null when the stop does not stand', async ()
   const message = await readSpendResumeRefusal(ctx.spend);
 
   expect(message).toBeNull();
+});
+
+test('#nixie.resume is refused while the stop stands', async () => {
+  const ctx = await setupTest();
+
+  ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
+
+  const resume = ctx.nixie.resume();
+
+  await Promise.allSettled([resume]);
+
+  expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
+});
+
+test('#tasks.resume is refused while the stop stands', async () => {
+  const ctx = await setupTest();
+
+  ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
+
+  const resume = ctx.tasks.resume({ taskID: 'task-a' });
+
+  await Promise.allSettled([resume]);
+
+  expect(resume).rejects.toMatchObject({ code: 'SPEND_STOP_STANDS' });
 });
