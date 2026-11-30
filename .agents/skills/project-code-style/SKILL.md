@@ -23,11 +23,11 @@ metadata:
 
 ## The function-verb lint rule
 
-- When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, add
-  that exact name to the `exemptNames` array under `zgeoff/function-verb` in
-  [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. The array matches
-  exact names, so your own helper `executeQueryBatch` still fails. Name a helper with a verb that
-  code-style allows.
+- When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, other
+  than a handler you pass under a key such as `fetch`, add that exact name to the `exemptNames`
+  array under `zgeoff/function-verb` in [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit
+  that adds the method. The array matches exact names, so your own helper `executeQueryBatch` still
+  fails. Name a helper with a verb that code-style allows.
 - When a library takes a handler under a key it names, such as `fetch` on Bun's server or on oRPC's
   `RPCLink`, declare the handler as a named function and pass it by name: `fetch: answerRequest`,
   where `function answerRequest` is declared in the same file. The lint rule takes the name of an
@@ -40,10 +40,11 @@ metadata:
 Follow `references/tool-descriptions.md` in the code-style skill, and these rules for nixie's own
 tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
 
-- Describe what the tool does, and leave out who the text or the action comes from. When a
-  description contains "typed by the user", the assistant doubts that it may use the tool. When it
-  contains "your own instruction", the assistant wonders why it needs to know. For a tool that
-  steers a session, say what the tool tells the session:
+- When a tool passes text or an action on to a session or a person, describe what it does, and leave
+  out who the text or the action comes from. When a description contains "typed by the user", the
+  assistant doubts that it may use the tool. When it contains "your own instruction", the assistant
+  wonders why it needs to know. For a tool that steers a session, say what the tool tells the
+  session:
 
   ```diff
   - Types text into a coding task's session and presses Enter, as a line typed by the user.
