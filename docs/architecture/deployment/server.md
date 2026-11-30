@@ -118,17 +118,20 @@ sidecar's first checkout can, therefore seeds within seconds.
 
 A feature is an optional part of nixie, such as the computer, calls, devices or Google. A feature is
 on only when its section is in the deployment config: `computer`, `google`, `devices`, `mcp`,
-`search` and `images` switch the feature of the same name, the `voice` section switches calls, whose
-feature ID is `voice`, and the `spendStop` section switches `spend`. A `search` section needs a
-`credential`, and an `images` section needs a `default`. `coding` is the one exception, in
-`apps/server/src/feature/list-features-on.ts`: it is on only when the `coding` section holds `atc`.
+`coding`, `search` and `images` switch the feature of the same name, the `voice` section switches
+calls, whose feature ID is `voice`, and the `spendStop` section switches `spend`. A `search` section
+needs a `credential`, an `images` section needs a `default`, and a `coding` section needs an `atc`
+block.
 
 A deployment that already has a `voice` section keeps calls on. A deployment with no `mcp` section
 turns MCP off, so keep the `mcp` section of a deployment that lists MCP servers when it updates. A
-feature that is off starts none of its parts, needs none of its images and offers none of its tools
-or pages. Read [the design](../../design/queue/feature-switches.md) for the full rules. The code
-still breaks them in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as
-a table in [the ports doc](../ports.md).
+deployment with no `coding` section turns coding off, so keep the `coding` section of a deployment
+that runs coding sessions, and move its gateway token from the top-level `atc_token` entry of the
+secrets file to the `atc_token` entry of `connector_credentials`. A feature that is off starts none
+of its parts, needs none of its images and offers none of its tools or pages. Read
+[the design](../../design/queue/feature-switches.md) for the full rules. The code still breaks them
+in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
+[the ports doc](../ports.md).
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.
@@ -162,8 +165,8 @@ a table in [the ports doc](../ports.md).
   on an owned path that holds none.
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
   server fills each list in a function that runs before any part starts, and each function leaves
-  its list empty when its feature is off, except `fillDefinitionSections` and `fillProposalKinds`,
-  which keep the `mcp` entry they add:
+  its list empty when its feature is off, except `fillDefinitionSections`, `fillProposalKinds` and
+  `fillCodingVocabulary`, which keep the entries they add:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
   - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
@@ -178,11 +181,18 @@ a table in [the ports doc](../ports.md).
     off, so a rebuild of the proposals table keeps the MCP rows that an earlier run wrote. The
     feature procedures supply the family's handler only with MCP.
 
+  - `fillCodingVocabulary` in the coding module fills the `coding` context of a rule and of a policy
+    decision, with the label that a rendered rule uses, and the `coding` kind of sandbox, which
+    holds grants beside its allowed egress. A coding-off deployment lists them too, so a stored
+    decision, a rules file or a sandbox spec that names `coding` still parses.
+
   The root also fills the API's session hooks, which keep each feature's rows in step with a
   session, and its feature procedures, which supply the calls, devices and MCP procedures and the
-  proposal handler of the `mcp` family. Core names no inbox kind of calls or devices: the root fills
-  in which of their records are in the inbox and which wake a task. A list is global to the process,
-  so reset each list that a test sets when the test ends.
+  proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
+  sessions, which name the coding session that a task in an approval chain binds, and the coding
+  record topics are registered only then. Core names no inbox kind of calls or devices: the root
+  fills in which of their records are in the inbox and which wake a task. A list is global to the
+  process, so reset each list that a test sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox

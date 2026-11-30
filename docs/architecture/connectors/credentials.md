@@ -43,9 +43,9 @@ reads `settings`.
   they never reach a fetcher. The phone's number and Twilio IDs are settings too, which the server
   reads with `readSetting` at start. A call that passes the config key gets the missing-entry error
   of a credential, which names the key.
-- `impd_token`, `atc_token` and the definitions export secrets are the exceptions: they stay
-  top-level fields that the server reads at start, outside the store's resolver, because no tool
-  uses them. Their values still join the own-value set.
+- `impd_token` and the definitions export secrets are the exceptions: they stay top-level fields
+  that the server reads at start, outside the store's resolver, because no tool uses them. Their
+  values still join the own-value set.
 - A lint rule refuses a read of the secrets file's groups outside the credentials module, so a value
   cannot reach a part that bypasses the store. It also refuses a destructured group and a read
   through a variable that a secrets object was copied to.

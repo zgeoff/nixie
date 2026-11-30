@@ -41,12 +41,11 @@ result holds the session's short ID and never the adapter's ID.
 ## Starting and joining
 
 The conversation starts a coding task with `coding.start`, a tool of its own. `task.start` starts
-only sandbox tasks, so it has no atc variant. The atc harness is on offer when the config holds a
-`coding.atc` block and the secrets file holds `atc_token`, because the server then builds
-`coding.start` and the coding runner. No probe decides whether `coding.start` is offered, and nixie
-keeps no list of the harnesses a start may use. The Agent SDK's harness drops a tool whose input
-schema has a `oneOf` at its root, so the conversation's model would never see a `task.start` that
-took both inputs.
+only sandbox tasks, so it has no atc variant. The atc harness is on offer when the config has a
+`coding` section, because the server then builds `coding.start` and the coding runner. No probe
+decides whether `coding.start` is offered, and nixie keeps no list of the harnesses a start may use.
+The Agent SDK's harness drops a tool whose input schema has a `oneOf` at its root, so the
+conversation's model would never see a `task.start` that took both inputs.
 
 A start names a repo and an optional target; a join names a session by its short ID. The start
 checks the input in code and writes nothing when a check fails. The input must hold exactly one of a
@@ -256,14 +255,14 @@ listing. Keep these true when you change it:
 ## The atc adapter and the server
 
 The server builds the coding runner, its tools, its source and its sweep only when the deployment's
-config holds a `coding.atc` block. Without the block, no coding tool or runner exists, and a
-deployment that predates the block loads unchanged.
+config has a `coding` section, which must hold the `atc` block. Without the section, no coding tool,
+runner or page exists, and the API reports no `coding` feature.
 
 In the block, set the gateway's URL, the principal nixie acts as, the targets nixie may start
-sessions on, and a default target. Its `token` is always `deployment:atc_token`: the gateway's token
-lives in the `atc_token` entry of the secrets file, like every other secret, and a config that holds
-the block with no such entry stops the server at start. A deployment with no `coding.atc` block
-needs no `atc_token` entry. The secret scan treats its value as one of nixie's own values.
+sessions on, and a default target. Its `token` is a `deployment:<name>` reference to an entry of the
+secrets file's `connector_credentials`, such as `deployment:atc_token`, and a config that names an
+entry the file lacks stops the server at start. A deployment with no `coding` section needs no such
+entry. The secret scan treats its value as one of nixie's own values.
 
 The adapter keeps the state of each session it has seen in memory. The trail records a session's
 activity but not always its state, so the adapter also reads the state of each bound session that
