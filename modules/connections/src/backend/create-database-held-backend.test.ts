@@ -81,7 +81,7 @@ test('it refreshes a token that a restart left without an access token', async (
     now: () => ctx.clock.now(),
   });
 
-  const token = await restarted.store.register(
+  const token = await restarted.store.registerDatabase(
     connection.tokenRef,
     buildHeldSpec(ctx.provider, 'oauth_token'),
   );
@@ -102,7 +102,7 @@ test('it refuses a token whose client was removed after the exchange last checke
     clientSecret: 'fake-client-secret-value',
   });
 
-  const client = await ctx.held.store.register(
+  const client = await ctx.held.store.registerDatabase(
     { backend: 'database', credentialID: clientID },
     buildHeldSpec(ctx.provider, 'oauth_client'),
   );

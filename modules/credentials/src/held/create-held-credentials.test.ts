@@ -148,7 +148,7 @@ test('it gives a binding the removal counter, and a binding made after a removal
 
   await ctx.store.remove(connection.tokenRef);
 
-  const after = await ctx.store.register(connection.tokenRef, ctx.spec('oauth_token'));
+  const after = await ctx.store.registerDatabase(connection.tokenRef, ctx.spec('oauth_token'));
 
   expect([connection.token.removalCounter, after.removalCounter]).toStrictEqual([0, 1]);
 });
@@ -217,7 +217,7 @@ test('it keeps a handle made before a removal out of the refresh of the reconnec
   await ctx.store.remove(connection.tokenRef);
   await ctx.exchangeCode(connection.client, connection.tokenRef.credentialID);
 
-  const newer = await ctx.store.register(connection.tokenRef, ctx.spec('oauth_token'));
+  const newer = await ctx.store.registerDatabase(connection.tokenRef, ctx.spec('oauth_token'));
 
   const newerRefresh = ctx.store.refresh(newer);
 
@@ -255,7 +255,7 @@ test('it sends the code, the client secret and the verifier in the exchange body
     clientSecret: 'fake-client-secret-value',
   });
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
   await ctx.store.exchange(client, {
     code: 'fake-code',
@@ -291,7 +291,7 @@ test('it returns an exchange result that holds no token', async () => {
     clientSecret: 'fake-client-secret-value',
   });
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
   const result = await ctx.exchangeCode(client);
 
   const text = JSON.stringify(result);
@@ -694,7 +694,7 @@ test('it checks the issuer of an ID token before it reads the claims', async () 
     }),
   );
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
   expect(ctx.exchangeCode(client)).rejects.toMatchObject({
     name: 'TokenRequestError',
@@ -731,7 +731,7 @@ test.each([
     }),
   );
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
   const failure = ctx.store.exchange(client, {
     code: 'fake-code',
@@ -778,7 +778,7 @@ test('it reads the subject and email of an ID token that passes every check', as
     }),
   );
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
   const result = await ctx.exchangeCode(client);
 
   expect(result.account).toStrictEqual({ subject: 'subject-1', email: 'wren@example.test' });
@@ -865,7 +865,11 @@ test('it refuses a spec whose provider endpoint is outside its origins', async (
   const ctx = await setupTest();
 
   const clientRef = { backend: 'database', credentialID: crypto.randomUUID() } as const;
-  const register = ctx.store.register(clientRef, { ...ctx.spec('oauth_client'), origins: [] });
+
+  const register = ctx.store.registerDatabase(clientRef, {
+    ...ctx.spec('oauth_client'),
+    origins: [],
+  });
 
   expect(register).rejects.toThrow(/not an origin of the credential/u);
 });
@@ -1008,7 +1012,7 @@ test('it leaves the status of a reconnected credential alone when an older handl
   await ctx.store.remove(connection.tokenRef);
   await ctx.exchangeCode(connection.client, connection.tokenRef.credentialID);
 
-  const newer = await ctx.store.register(connection.tokenRef, ctx.spec('oauth_token'));
+  const newer = await ctx.store.registerDatabase(connection.tokenRef, ctx.spec('oauth_token'));
 
   const sending = ctx.store.fetcher(connection.token, [ctx.provider.apiOrigin])(
     `${ctx.provider.apiOrigin}/data`,
@@ -1036,7 +1040,7 @@ test('it keeps the provider endpoints a credential registered with, whatever the
 
   const spec = { ...ctx.spec('oauth_token'), label: 'Changed account', provider };
 
-  const token = await ctx.store.register(connection.tokenRef, spec);
+  const token = await ctx.store.registerDatabase(connection.tokenRef, spec);
 
   Object.assign(provider, {
     tokenURL: ctx.provider.tokenURL.replace('auth.test', 'other.test'),
@@ -1495,7 +1499,7 @@ test('it sends nothing and answers not_attempted for a credential that holds no 
   await ctx.store.remove(connection.tokenRef);
   await ctx.backend.remove(connection.tokenRef.credentialID);
 
-  const token = await ctx.store.register(connection.tokenRef, ctx.spec('oauth_token'));
+  const token = await ctx.store.registerDatabase(connection.tokenRef, ctx.spec('oauth_token'));
   const result = await ctx.store.revoke(token);
 
   expect(result).toStrictEqual({ outcome: 'not_attempted', status: null, providerError: null });
@@ -1516,7 +1520,7 @@ test('it keeps nothing and revokes the access token when an exchange returns no 
     Response.json({ access_token: 'fake-access-token-9', expires_in: 3600 }),
   );
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
   const exchange = ctx.exchangeCode(client, tokenID);
   const revoke = () => ctx.provider.requests.find((request) => request.path === '/revoke');
@@ -1551,7 +1555,7 @@ test('it returns the scopes the provider granted and when a limited grant ends',
     }),
   );
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
   const result = await ctx.exchangeCode(client);
 
   expect([result.grantedScopes, result.refreshExpiresAtMs]).toStrictEqual([
@@ -1609,7 +1613,7 @@ test('it refuses a request of a connection to the host of the revoke URL', async
       : { provider: { ...base.provider, revokeURL: `${revokeOrigin}/v1/withdraw` } }),
   };
 
-  const binding = await ctx.store.register(connection.tokenRef, spec);
+  const binding = await ctx.store.registerDatabase(connection.tokenRef, spec);
 
   const send = ctx.store.fetcher(binding, [revokeOrigin]);
 
@@ -1631,7 +1635,7 @@ test('it refuses a request of a connection to the host of the authorize URL', as
       : { provider: { ...base.provider, authorizeURL: `${authorizeOrigin}/auth` } }),
   };
 
-  const binding = await ctx.store.register(connection.tokenRef, spec);
+  const binding = await ctx.store.registerDatabase(connection.tokenRef, spec);
 
   const send = ctx.store.fetcher(binding, [authorizeOrigin]);
 
@@ -1674,7 +1678,7 @@ test('it exchanges a code at a token endpoint on the host that a pairing names',
 
   const spec = ctx.spec('oauth_client');
 
-  const client = await ctx.store.register(clientRef, {
+  const client = await ctx.store.registerDatabase(clientRef, {
     ...spec,
     provider: {
       tokenURL: ctx.provider.tokenURL,
@@ -1699,7 +1703,7 @@ test('it refuses a code exchange at a private host that no pairing names', async
     clientSecret: '',
   });
 
-  const client = await ctx.store.register(clientRef, ctx.spec('oauth_client'));
+  const client = await ctx.store.registerDatabase(clientRef, ctx.spec('oauth_client'));
 
   const exchanging = ctx.exchangeCode(client);
 
