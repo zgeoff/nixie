@@ -47,7 +47,26 @@ test('it lets the conversation write a note, which the web client then lists and
   expect(read).toMatchObject({ note, body: 'The trip happens after a cold night.', version: 1 });
 });
 
-test('it gives the conversation the 9 notebook tools that read and link', async () => {
+test('it gives the conversation the notebook tools that edit, read and find', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.callTool('notebook.write', { title: 'First', body: 'Body.' });
+
+  const note = String(written?.['note']);
+
+  const edited = await ctx.callTool('notebook.edit', { note, append: ' More.' });
+  const read = await ctx.callTool('notebook.read', { note });
+  const history = await ctx.callTool('notebook.history', { note });
+  const found = await ctx.callTool('notebook.find', {});
+
+  expect([
+    edited?.['version'],
+    read?.['version'],
+    history?.['next'],
+    found?.['isMeaningPartial'],
+  ]).toStrictEqual([2, 2, null, expect.any(Boolean)]);
+});
+
+test('it gives the conversation the notebook tools that link, walk and check', async () => {
   const ctx = await setupTest();
   const written = await ctx.callTool('notebook.write', { title: 'First', body: 'Body.' });
 
@@ -56,11 +75,6 @@ test('it gives the conversation the 9 notebook tools that read and link', async 
   const second = await ctx.callTool('notebook.write', { title: 'Second', body: 'Body.' });
 
   const other = String(second?.['note']);
-
-  const edited = await ctx.callTool('notebook.edit', { note, append: ' More.' });
-  const read = await ctx.callTool('notebook.read', { note });
-  const history = await ctx.callTool('notebook.history', { note });
-  const found = await ctx.callTool('notebook.find', {});
 
   const linked = await ctx.callTool('notebook.link', {
     from: note,
@@ -79,15 +93,11 @@ test('it gives the conversation the 9 notebook tools that read and link', async 
   const checked = await ctx.callTool('notebook.check', {});
 
   expect([
-    edited?.['version'],
-    read?.['version'],
-    history?.['next'],
-    found?.['isMeaningPartial'],
     linked?.['linked'],
     walked?.['isCut'],
     unlinked?.['unlinked'],
     checked?.['orphanCount'],
-  ]).toStrictEqual([2, 2, null, expect.any(Boolean), true, false, true, 2]);
+  ]).toStrictEqual([true, false, true, 2]);
 });
 
 test('it lets the conversation forget a note, which the web client then lists as gone', async () => {
