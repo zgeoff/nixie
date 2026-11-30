@@ -83,6 +83,7 @@ export interface ServerPartValues {
   readonly reminder_moves: void;
   readonly trigger_sources: void;
   readonly gmail_source: void;
+  readonly mail_source: void;
   readonly sandbox_runner: SandboxRunner;
   readonly runners: void;
   readonly coding_sweep: void;

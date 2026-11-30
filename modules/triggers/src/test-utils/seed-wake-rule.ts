@@ -12,7 +12,7 @@ export function seedWakeRule(
 ): Promise<SetWakeRule> {
   return withWriteTransaction(triggers.writer, (tx) =>
     setWakeRuleInTransaction(tx, triggers.core, {
-      mailbox: { kind: 'mail' },
+      mailbox: { kind: 'own', key: 'mail' },
       match: {},
       target: { kind: 'conversation' },
       setBy: 'conversation',

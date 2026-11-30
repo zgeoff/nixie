@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { mailWokeFieldsSchema, triggerMailWokeCodec } from '@heynixie/tasks/task';
+import { triggerMailWokeCodec, wokeFieldsSchema } from '@heynixie/tasks/task';
 import { mintBlockID, renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
@@ -53,7 +53,7 @@ function collectMailTexts(record: LogRecord): ReadonlyMap<number, string> {
     return texts;
   }
 
-  const fields = mailWokeFieldsSchema.safeParse(record.erasable.fields);
+  const fields = wokeFieldsSchema.safeParse(record.erasable.fields);
 
   for (const mail of fields.success ? fields.data.mails : []) {
     texts.set(mail.arrived, `from ${mail.from}: ${mail.body ?? mail.subject}`);

@@ -209,6 +209,12 @@ a substring of the text, in place of `subject`, and matches `from` only as the w
 `@domain` form. A rule on mail never matches `body`. A wake renders as a `text` system message, and
 a target's held mail and held texts wake it apart.
 
+The assistant's own mailbox is `{ kind: 'own', key }`, and its mailbox key is `key`. The core keeps
+a list of own mailboxes, each an entry of a source ID and a key, and refuses an arrival from an own
+mailbox that no entry lists. The root fills the list from the `mail` section, so a nixie with no
+`mail` section lists none. A held match of an own mailbox that is not listed stays held, and wakes
+its target once the mailbox is listed.
+
 A feature registers 3 things with the core: its text source's ID, how coarse its provider's clock is
 (a rule set within the same second of a text then takes that text), and a read of the text's sender
 and body from the feature's own store. The core calls that read in the transaction that writes an

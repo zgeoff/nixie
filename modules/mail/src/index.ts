@@ -21,6 +21,7 @@ export type { MailConfig } from './config/mail-config-schema';
 export { mailConfigSchema } from './config/mail-config-schema';
 export { buildMailSettings } from './config/build-mail-settings';
 export { buildMailSource } from './source/build-mail-source';
+export { mailWakeSource } from './source/mail-wake-source';
 export { readMailBodyFields } from './connector/read-mail-body-fields';
 export { buildMailConnectors } from './connector/build-mail-connectors';
 export { mailToolNames } from './connector/mail-tool-names';

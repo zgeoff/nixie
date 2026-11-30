@@ -19,10 +19,12 @@ import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-ut
 import type { TriggerCoreContext, TriggerSource } from '@heynixie/triggers/source';
 import { startTriggerSources, triggersProjections } from '@heynixie/triggers/source';
 import { buildTestTriggerCore } from '@heynixie/triggers/test-utils';
+import { wakeMailSources } from '@heynixie/triggers/wake';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildMailConnectors } from '../connector/build-mail-connectors';
 import { buildMailSource } from '../source/build-mail-source';
+import { mailWakeSource } from '../source/mail-wake-source';
 import { mailMessagesProjection } from '../store/mail-messages-projection';
 import { buildMailTools } from '../tool/build-mail-tools';
 import type { MailHTMLReader, MailPorts, MailToolContext } from '../types';
@@ -83,6 +85,12 @@ export async function startTestMail(options: StartTestMailOptions = {}): Promise
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
+
+  wakeMailSources.set([mailWakeSource]);
+
+  onTestFinished(() => {
+    wakeMailSources.set([]);
+  });
 
   const dataDir = await mkdtemp(join(tmpdir(), 'nixie-mail-'));
 

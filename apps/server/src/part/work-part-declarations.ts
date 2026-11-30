@@ -159,8 +159,6 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       });
 
       const coding = reader.get('context').coding;
-      const mail = reader.get('context').mail;
-      const mailContext = buildServerMailContext(mail, parts.context, parts.log);
       const phone = reader.find('phone') ?? null;
       const core = buildTriggerCore(parts);
 
@@ -168,9 +166,6 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         [
           scheduleSource,
           ...(coding === null ? [] : [buildCodingSource(coding.context, coding.adapter)]),
-          ...(mail === null || mailContext === null
-            ? []
-            : [buildMailSource(mailContext, mail.host)]),
           ...(phone === null ? [] : [phone.source]),
         ],
         core,
@@ -184,6 +179,29 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       });
 
       await parts.cleanup.defer(() => flush.stop());
+    },
+  },
+  {
+    // Reads the assistant's own mailbox, and wakes the model when mail arrives.
+    name: 'mail_source',
+    feature: 'mail',
+    needs: ['server_parts', 'context', 'conversation_task', 'reminder_moves'],
+    start: async (reader) => {
+      const parts = reader.get('server_parts');
+      const mail = reader.get('context').mail;
+      const mailContext = buildServerMailContext(mail, parts.context, parts.log);
+
+      invariant(
+        mail !== null && mailContext !== null,
+        'the mail source starts only with a mail section',
+      );
+
+      const sources = await startTriggerSources(
+        [buildMailSource(mailContext, mail.host)],
+        buildTriggerCore(parts),
+      );
+
+      await parts.cleanup.defer(() => sources.stop());
     },
   },
   {

@@ -27,7 +27,7 @@ import { proposalsProjection } from './proposals-projection';
 import { readActionBodyFields } from './read-action-body-fields';
 
 export type ProposalAPIContext = ProposalContext & {
-  readonly settings?: Pick<APISettings, 'approvals' | 'mail' | 'policy'>;
+  readonly settings?: Pick<APISettings, 'approvals' | 'policy'>;
 
   // The handlers of the kinds of proposal that the features that are on add
   readonly collectProposalHandlers?: APIContext['collectProposalHandlers'];
@@ -69,7 +69,6 @@ export function buildProposalCoreDeps(
         readActionBodyFields(
           context.log,
           request,
-          context.settings?.mail,
           context.settings?.approvals?.defaultZone ?? 'UTC',
         ),
       writeThreadRecord,

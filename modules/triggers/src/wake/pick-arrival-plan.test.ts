@@ -9,7 +9,7 @@ function setupTest() {
     const rule: WakeRule = {
       ruleID,
       shortID: `s-${ruleID}`,
-      mailbox: { kind: 'mail' },
+      mailbox: { kind: 'own', key: 'mail' },
       match: {},
       target: taskID === null ? { kind: 'conversation' } : { kind: 'task', taskID },
       setBy: 'conversation',

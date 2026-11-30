@@ -10,6 +10,7 @@ import { setWakeRuleInTransaction } from '@heynixie/triggers/wake';
 import type { Transaction } from 'kysely';
 import { hashMessageID } from '../parse/hash-message-id';
 import { mailSentCodec, mailSentFieldsSchema } from '../record/mail-sent-codec';
+import { mailMailbox } from '../source/mail-wake-source';
 import type { MailContext, MailTables } from '../types';
 import { readThreadShortID } from './read-thread-short-id';
 
@@ -71,7 +72,7 @@ export function writeSentMail(context: MailContext, input: SentMailInput): Promi
       input.replyExpiryMs === null
         ? null
         : await setWakeRuleInTransaction(tx, context, {
-            mailbox: { kind: 'mail' },
+            mailbox: mailMailbox,
             match: { thread: threadShortID },
             target:
               input.senderTaskID === conversationTaskID

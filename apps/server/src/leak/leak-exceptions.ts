@@ -192,7 +192,7 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/api',
-      names: ['mail', 'spend'],
+      names: ['spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -272,8 +272,15 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/sessions',
-      names: ['mail', 'spend'],
+      names: ['spend'],
       removedBy: 'GEO-2881',
+    },
+    {
+      where: 'modules/sessions/src/inbox/render-mail-woke.ts',
+      names: ['mail'],
+      removedBy: 'never',
+      reason:
+        'the word that a wake of a connection mailbox or a mailbox of the assistant shows the model, and not the mail feature',
     },
     {
       where: 'modules/sessions/src/task/read-started-run.ts',
@@ -307,19 +314,13 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/tasks',
-      names: ['mail', 'spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/triggers',
-      names: ['mail'],
+      names: ['spend'],
       removedBy: 'GEO-2881',
     },
   ],
   imports: [
     { where: 'modules/actions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/mail'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },
     { where: 'modules/sessions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
     { where: 'modules/sessions', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },

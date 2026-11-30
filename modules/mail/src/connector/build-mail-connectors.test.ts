@@ -43,7 +43,10 @@ async function setupTest() {
       };
     },
     readRules: () =>
-      readWakeRules(mail.writer.db, { mailbox: { kind: 'mail' }, at: mail.clock.now() }),
+      readWakeRules(mail.writer.db, {
+        mailbox: { kind: 'own', key: 'mail' },
+        at: mail.clock.now(),
+      }),
     receive: (incoming: MemoryMail) => seedReceivedMail(mail, incoming),
 
     // makes the text of a stored mail unreadable, as a forget does

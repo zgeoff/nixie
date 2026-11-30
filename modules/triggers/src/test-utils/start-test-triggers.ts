@@ -17,6 +17,7 @@ import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { triggersProjections } from '../projection/triggers-projections';
 import type { TriggerCoreContext } from '../types';
+import { wakeMailSources } from '../wake/wake-mail-sources';
 import { buildTestTriggerCore } from './build-test-trigger-core';
 
 export interface TestTriggers {
@@ -33,11 +34,18 @@ export interface TestTriggers {
 }
 
 // A log on a test clock that holds the log, tasks and triggers projections, and the core on top.
-// The writer's clock is the test clock, so a record's time is the time of the test.
+// The writer's clock is the test clock, so a record's time is the time of the test. The list of own
+// mailboxes holds the assistant's mailbox, as a deployment with mail does.
 export async function startTestTriggers(): Promise<TestTriggers> {
   const stack = new AsyncDisposableStack();
 
   onTestFinished(() => stack.disposeAsync());
+
+  wakeMailSources.set([{ source: 'mail', key: 'mail' }]);
+
+  onTestFinished(() => {
+    wakeMailSources.set([]);
+  });
 
   const dataDir = await mkdtemp(join(tmpdir(), 'nixie-triggers-'));
 

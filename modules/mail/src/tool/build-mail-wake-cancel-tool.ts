@@ -4,6 +4,7 @@ import { endWakeRuleInTransaction, readWakeRules } from '@heynixie/triggers/wake
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
 import { mailToolNames } from '../connector/mail-tool-names';
+import { mailMailbox } from '../source/mail-wake-source';
 import type { MailContext } from '../types';
 
 const inputSchema = z.strictObject({ rule: z.string() });
@@ -38,7 +39,7 @@ export function buildMailWakeCancelTool(context: MailContext): ToolDefinition {
       }
 
       const rules = await readWakeRules(context.log.writer.db, {
-        mailbox: { kind: 'mail' },
+        mailbox: mailMailbox,
         at: context.clock.now(),
       });
 

@@ -79,7 +79,6 @@ export { apiRecordTopics } from './api/api-record-topics';
 export { collectModuleRecordTopicMaps } from './live/collect-module-record-topic-maps';
 export type { ClientRegistry, Presence } from './live/create-client-registry';
 export { createClientRegistry } from './live/create-client-registry';
-export { buildMailFileReader } from './proposal/build-mail-file-reader';
 export type { FeatureForgettableRecordKind } from './utils/feature-forgettable-record-kind';
 export { buildInputHash } from './utils/build-input-hash';
 export { readClientAction } from './utils/read-client-action';

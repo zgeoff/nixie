@@ -177,7 +177,11 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
     kind, which wakes no task.
   - `fillBodyFieldReaders` fills the API module's body-field readers, which word the card of a
-    Gmail, Calendar, Drive or package-install call, from the google and devices sections.
+    Gmail, Calendar, Drive, package-install or mail-send call, from the google, devices and mail
+    sections.
+  - `fillMailLists` fills the triggers module's list of own mailboxes with the assistant's, from the
+    `mail` section. With no `mail` section the list is empty, so the core refuses an arrival from an
+    own mailbox and keeps its held matches held.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
     folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
     manifest keeps there still loads.
@@ -195,9 +199,10 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
   session, and its feature procedures, which supply the calls, devices and MCP procedures and the
   proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
   sessions, which name the coding session that a task in an approval chain binds, and the coding
-  record topics are registered only then. Core names no inbox kind of calls or devices: the root
-  fills in which of their records are in the inbox and which wake a task. A list is global to the
-  process, so reset each list that a test sets when the test ends.
+  record topics are registered only then. The mail record topics are registered only when mail is
+  on. Core names no inbox kind of calls or devices: the root fills in which of their records are in
+  the inbox and which wake a task. A list is global to the process, so reset each list that a test
+  sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox

@@ -8,7 +8,7 @@ test('it sets a rule that reads back through the module', async () => {
   const rule = await seedWakeRule(triggers, { match: { from: ['@library.example.org'] } });
 
   const rules = await readWakeRules(triggers.writer.db, {
-    mailbox: { kind: 'mail' },
+    mailbox: { kind: 'own', key: 'mail' },
     at: triggers.clock.now(),
   });
 
@@ -16,7 +16,7 @@ test('it sets a rule that reads back through the module', async () => {
     {
       ruleID: rule.ruleID,
       shortID: rule.shortID,
-      mailbox: { kind: 'mail' },
+      mailbox: { kind: 'own', key: 'mail' },
       match: { from: ['@library.example.org'] },
       target: { kind: 'conversation' },
       setBy: 'conversation',

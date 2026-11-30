@@ -5,7 +5,6 @@ import {
   definitionsSeededRecordTopics,
   rulesRecordTopics,
 } from '@heynixie/definitions';
-import { mailRecordTopics } from '@heynixie/mail';
 import { memoryRecordTopics } from '@heynixie/memory';
 import { modelsRecordTopics } from '@heynixie/models';
 import { notebookRecordTopics } from '@heynixie/notebook';
@@ -31,7 +30,6 @@ export function collectModuleRecordTopicMaps() {
     budgetRecordTopics,
     definitionTaskRecordTopics,
     definitionsSeededRecordTopics,
-    mailRecordTopics,
     memoryRecordTopics,
     modelsRecordTopics,
     notebookRecordTopics,

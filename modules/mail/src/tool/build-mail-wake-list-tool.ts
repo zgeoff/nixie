@@ -2,6 +2,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
 import { mailDeclarations } from '../connector/mail-declarations';
 import { mailToolNames } from '../connector/mail-tool-names';
+import { mailMailbox } from '../source/mail-wake-source';
 import type { MailContext } from '../types';
 
 // mail.wake_list: every live rule of the assistant's own mailbox, whoever set it.
@@ -22,7 +23,7 @@ export function buildMailWakeListTool(context: MailContext): ToolDefinition {
     execution: 'direct',
     run: async () => {
       const rules = await readWakeRules(context.log.writer.db, {
-        mailbox: { kind: 'mail' },
+        mailbox: mailMailbox,
         at: context.clock.now(),
       });
 

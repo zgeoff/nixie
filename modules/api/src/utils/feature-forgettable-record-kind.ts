@@ -8,6 +8,8 @@ export type FeatureForgettableRecordKind =
   | 'device.page_event'
   | 'device.region_shown'
   | 'device.shown'
+  | 'mail.received'
+  | 'mail.sent'
   | 'mcp.tool_listed';
 
 declare module '@heynixie/log/records' {

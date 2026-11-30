@@ -30,7 +30,7 @@ export function buildGmailArrivalEvent(input: GmailArrivalInput): ConnectionArri
   const [from] = collectAddresses(message.payload.headers.get('from'));
 
   return {
-    kind: 'mail',
+    kind: 'message',
     mailbox: buildGmailMailbox(input.connectionID),
     dedupeKey: `${input.connectionID}|${message.id}`,
     occurredAt: input.occurredAt,

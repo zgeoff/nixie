@@ -14,7 +14,7 @@ function setupTest() {
     const rule: WakeRule = {
       ruleID,
       shortID: `s-${ruleID}`,
-      mailbox: mailbox ?? { kind: 'mail' },
+      mailbox: mailbox ?? { kind: 'own', key: 'mail' },
       match: {},
       target: { kind: 'conversation' },
       setBy: 'conversation',

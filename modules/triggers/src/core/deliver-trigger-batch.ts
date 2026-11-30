@@ -49,7 +49,7 @@ export async function deliverTriggerBatch(
     for (const event of batch.events) {
       const isWritten = await match(event)
         .with({ kind: 'task_input' }, (input) => writeTaskInput(tx, core, sourceID, input))
-        .with({ kind: P.union('mail', 'text') }, (arrival) =>
+        .with({ kind: P.union('message', 'text') }, (arrival) =>
           writeMailArrival(tx, core, sourceID, arrival),
         )
         .with({ kind: P.union('schedule', 'at') }, (schedule) =>
@@ -66,7 +66,7 @@ export async function deliverTriggerBatch(
 
     return {
       delivered,
-      hasMail: batch.events.some((event) => event.kind === 'mail' || event.kind === 'text'),
+      hasMail: batch.events.some((event) => event.kind === 'message' || event.kind === 'text'),
     };
   });
 

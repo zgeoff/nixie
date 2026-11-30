@@ -99,9 +99,6 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             defaultZone: options.config.time.default_zone,
             lapseDays: buildProposalConfig(options.config).lapseDays,
           },
-          ...(options.config.mail === undefined
-            ? {}
-            : { mail: { replyExpiryMs: options.config.wake_rules.reply_expiry } }),
           policy: {
             proposedRules: options.config.policy.proposedRules,
             mandates: options.config.policy.mandates,

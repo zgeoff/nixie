@@ -103,19 +103,18 @@ service that the place names, and a phrase such as "the connectors module" is a 
 the place imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`.
 Remove a row and its entries together when the row's work item lands.
 
-| Place              | Names or depends on                                     | Work item                                            |
-| ------------------ | ------------------------------------------------------- | ---------------------------------------------------- |
-| `libs/contract`    | `coding`, `spend`                                       | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/actions`  | the connectors module                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/api`      | `mail`, `spend`; the connectors, mail and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/budgets`  | `spend`                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/log`      | `spend`                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/models`   | `openai`                                                | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/policy`   | `spend`                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sessions` | `mail`, `spend`; the connectors and spend modules       | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills`   | `github`                                                | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/tasks`    | `mail`, `spend`                                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/triggers` | `mail`                                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place              | Names or depends on                       | Work item                                            |
+| ------------------ | ----------------------------------------- | ---------------------------------------------------- |
+| `libs/contract`    | `coding`, `spend`                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/actions`  | the connectors module                     | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/api`      | `spend`; the connectors and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/budgets`  | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/log`      | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/models`   | `openai`                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/policy`   | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/sessions` | `spend`; the connectors and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/skills`   | `github`                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/tasks`    | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
@@ -136,7 +135,7 @@ contracts, the notice schema, the sign-in state prefix and the `mcp` key and liv
 The MCP procedures, the override files of the definitions, the `tool_changed` inbox note and the
 `mcp` family of proposals live in `modules/mcp`, and the root fills the core lists with them.
 
-These ordinary words match a feature ID, but none of them means the code, web search or images
+These ordinary words match a feature ID, but none of them means the code, web search, images or mail
 feature. Each one stays, with its reason in the exceptions file:
 
 - `code` for the sign-in and enrolment codes in `libs/contract` and `modules/api`, the OAuth code
@@ -148,3 +147,5 @@ feature. Each one stays, with its reason in the exceptions file:
 - `images` for the photos the user attaches to a message in `modules/api`, a model that reads images
   in `modules/models`, and a model session rebuilt because the images in its input filled it, in
   `modules/models` and `modules/sessions`.
+- `mail` for the word that shows the model a wake of a connection's mailbox or of an own mailbox, in
+  `modules/sessions`.
