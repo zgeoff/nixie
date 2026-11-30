@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.134.0](https://github.com/zgeoff/nixie/compare/v0.133.0...v0.134.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** switch coding by config ([#1629](https://github.com/zgeoff/nixie/issues/1629))
+* **server:** switch mcp by config ([#1626](https://github.com/zgeoff/nixie/issues/1626))
+
+### Features
+
+* **server:** switch coding by config ([#1629](https://github.com/zgeoff/nixie/issues/1629)) ([f3a869d](https://github.com/zgeoff/nixie/commit/f3a869d1927f39fef20d842081f5b69909d89656))
+* **server:** switch mcp by config ([#1626](https://github.com/zgeoff/nixie/issues/1626)) ([c529ad3](https://github.com/zgeoff/nixie/commit/c529ad32db7c2bc00b86638d72341afdd78c4dd3))
+
 ## [0.133.0](https://github.com/zgeoff/nixie/compare/v0.132.0...v0.133.0) (2026-11-29)
 
 
