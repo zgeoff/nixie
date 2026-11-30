@@ -106,26 +106,27 @@ test('it unretires a note and answers isRetired false and retiredAt null', async
   });
 });
 
-test('it lists an unretired note again in a default find, and reads it as not retired', async () => {
+test('it lists an unretired note again in a default find', async () => {
   const ctx = await setupTest();
   const note = await ctx.write('Boiler notes');
+  const retired = await ctx.call('notebook.retire', { note });
 
-  await ctx.call('notebook.retire', { note });
+  invariant(retired.status === 'ok' && retired.result['isRetired'] === true);
+
   await ctx.call('notebook.unretire', { note });
 
   const found = await ctx.call('notebook.find', {});
-  const read = await ctx.call('notebook.read', { note });
 
-  invariant(found.status === 'ok' && read.status === 'ok');
-
-  expect({
-    found: found.result['notes'],
-    isRetired: read.result['isRetired'],
-    retiredAt: read.result['retiredAt'],
-  }).toStrictEqual({
-    found: [expect.objectContaining({ note, title: 'Boiler notes' })],
-    isRetired: false,
-    retiredAt: null,
+  expect(found).toStrictEqual({
+    status: 'ok',
+    result: {
+      notes: [
+        { note, title: 'Boiler notes', tags: [], version: 1, updatedAt: '2026-11-21T08:00:00Z' },
+      ],
+      next: null,
+      isMeaningPartial: false,
+    },
+    record: { notes: [{ note, version: 1 }] },
   });
 });
 

@@ -102,30 +102,34 @@ test.each([
   expect(outcome).toMatchObject({ refusalCode: 'BAD_LINK' });
 });
 
-test('it links from and to a retired note', async () => {
+test.each(['from', 'to'])('it links from and to a retired note: %s it', async (direction) => {
   const ctx = await setupTest();
   const retired = await ctx.write('Boiler notes');
   const other = await ctx.write('Heating');
-  const third = await ctx.write('Plumber quotes');
 
   await ctx.call('notebook.retire', { note: retired });
 
-  const from = await ctx.call('notebook.link', {
-    from: retired,
-    to: { note: other },
+  const ends: Record<string, { from: string; to: string }> = {
+    from: { from: retired, to: other },
+    to: { from: other, to: retired },
+  };
+
+  const end = ends[direction];
+
+  invariant(end);
+
+  const outcome = await ctx.call('notebook.link', {
+    from: end.from,
+    to: { note: end.to },
     type: 'cites',
   });
 
-  const to = await ctx.call('notebook.link', {
-    from: third,
-    to: { note: retired },
-    type: 'supersedes',
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: { linked: true },
+    record: { from: end.from, to: { note: end.to }, type: 'cites' },
+    hidden: { uuids: { [end.from]: expect.any(String), [end.to]: expect.any(String) } },
   });
-
-  expect([from, to]).toMatchObject([
-    { status: 'ok', result: { linked: true } },
-    { status: 'ok', result: { linked: true } },
-  ]);
 });
 
 test('it refuses an unknown source note with UNKNOWN_NOTE', async () => {

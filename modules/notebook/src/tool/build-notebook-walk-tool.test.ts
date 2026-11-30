@@ -107,7 +107,7 @@ test("it shows a retired note's state and walks on past it to its neighbours", a
 
   const outcome = await ctx.call('notebook.walk', { from: heating, hops: 2 });
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
       nodes: [
@@ -115,8 +115,14 @@ test("it shows a retired note's state and walks on past it to its neighbours", a
         { note: boiler, hops: 1, title: 'Boiler notes', state: 'retired' },
         { note: quotes, hops: 2, title: 'Plumber quotes', state: 'active' },
       ],
+      links: [
+        { from: heating, to: { note: boiler }, type: 'cites' },
+        { from: boiler, to: { note: quotes }, type: 'cites' },
+      ],
       gone: [],
+      isCut: false,
     },
+    record: { from: heating },
   });
 });
 

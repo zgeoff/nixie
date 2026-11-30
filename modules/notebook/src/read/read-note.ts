@@ -175,11 +175,19 @@ function buildMetadata(facts: NoteFacts, links: JSONObject | null): JSONObject {
   };
 }
 
-// A retire or an unretire between 2 reads of a note's parts changes the length of isRetired and
-// retiredAt, so the budget counts both at their longest, and the parts never move between reads.
+// A read, an open, a retire or an unretire between 2 reads of a note's parts changes the length of
+// a time or a flag here, so the budget counts each at its longest, and the parts never move.
 function measureMetadataBytes(metadata: JSONObject): number {
+  const time = formatUTC(0);
+
   return Buffer.byteLength(
-    JSON.stringify({ ...metadata, isRetired: false, retiredAt: formatUTC(0) }),
+    JSON.stringify({
+      ...metadata,
+      isRetired: false,
+      retiredAt: time,
+      readAt: time,
+      ...('ownerOpenedAt' in metadata ? { ownerOpenedAt: time } : {}),
+    }),
   );
 }
 

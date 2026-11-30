@@ -56,9 +56,16 @@ test('it forgets a retired note with no unretire first', async () => {
 
   const outcome = await ctx.call('notebook.forget', { id: note });
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     status: 'ok',
-    result: { note, title: 'Boiler', status: 'forgetting' },
+    result: {
+      note,
+      title: 'Boiler',
+      status: 'forgetting',
+      message: expect.stringContaining('in the background'),
+    },
+    record: { note },
+    hidden: { uuids: { [note]: expect.any(String) } },
   });
 });
 

@@ -66,7 +66,18 @@ test('it reports no retired note with no link as an orphan', async () => {
 
   const outcome = await ctx.call('notebook.check', {});
 
-  expect(outcome).toMatchObject({ status: 'ok', result: { orphans: [], orphanCount: 0 } });
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      orphans: [],
+      dangling: [],
+      repeatedReasons: [],
+      orphanCount: 0,
+      danglingCount: 0,
+      repeatedReasonCount: 0,
+    },
+    record: { orphanCount: 0, danglingCount: 0, repeatedReasonCount: 0 },
+  });
 });
 
 test('it reports no link to a retired note as dangling', async () => {
@@ -79,9 +90,17 @@ test('it reports no link to a retired note as dangling', async () => {
 
   const outcome = await ctx.call('notebook.check', {});
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     status: 'ok',
-    result: { orphans: [], dangling: [], orphanCount: 0, danglingCount: 0 },
+    result: {
+      orphans: [],
+      dangling: [],
+      repeatedReasons: [],
+      orphanCount: 0,
+      danglingCount: 0,
+      repeatedReasonCount: 0,
+    },
+    record: { orphanCount: 0, danglingCount: 0, repeatedReasonCount: 0 },
   });
 });
 

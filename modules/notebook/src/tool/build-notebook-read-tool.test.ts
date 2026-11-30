@@ -222,36 +222,52 @@ test("it reads a retired note's body, links and backlinks, with isRetired and re
 
   const outcome = await ctx.call('notebook.read', { note: boiler });
 
-  expect(outcome).toMatchObject({
+  expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
       note: boiler,
+      version: 1,
+      versionCount: 1,
       title: 'Boiler notes',
-      body: 'Trips after cold nights.',
+      tags: [],
+      isPrivate: false,
       isRetired: true,
       retiredAt: '2026-11-21T08:01:00Z',
+      updatedAt: '2026-11-21T08:00:00Z',
+      readAt: null,
       links: [{ type: 'cites', to: { note: quotes } }],
       backlinks: [{ type: 'cites', from: heating, title: 'Heating' }],
+      linkCount: 1,
+      backlinkCount: 1,
+      body: 'Trips after cold nights.',
+      part: 1,
+      parts: 1,
     },
+    record: { note: boiler, version: 1, part: 1, parts: 1 },
+    hidden: { uuids: { [boiler]: expect.any(String) } },
   });
 });
 
-test('it cuts the parts in the same places after a note is unretired between 2 reads', async () => {
+test('it starts part 2 where part 1 ended when the note is unretired between the 2 reads', async () => {
   const ctx = await setupTest();
-  const note = await ctx.write({ title: 'Long', body: 'x'.repeat(120_000) });
+
+  const body = Array.from({ length: 30_000 }, (_, index) => String(index)).join('');
+
+  const note = await ctx.write({ title: 'Long', body });
 
   await ctx.call('notebook.retire', { note });
-  await ctx.call('notebook.read', { note });
 
-  const retired = await ctx.call('notebook.read', { note, part: 2 });
+  const first = await ctx.call('notebook.read', { note, part: 1 });
 
   await ctx.call('notebook.unretire', { note });
 
-  const unretired = await ctx.call('notebook.read', { note, part: 2 });
+  const second = await ctx.call('notebook.read', { note, part: 2 });
 
-  invariant(retired.status === 'ok' && unretired.status === 'ok');
+  invariant(first.status === 'ok' && second.status === 'ok');
 
-  expect(unretired.result['body']).toBe(retired.result['body']);
+  const read = pickText(first.result['body']) + pickText(second.result['body']);
+
+  expect(read).toBe(body.slice(0, read.length));
 });
 
 test('it keeps the note UUID under hidden.uuids and the find text out of the call record', async () => {

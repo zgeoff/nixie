@@ -127,16 +127,32 @@ test('#notebook.readNote reads a retired note with isRetired and retiredAt', asy
   const ctx = await setupTest();
   const written = await ctx.writeNote({ title: 'Boiler notes', body: 'After cold nights.' });
 
+  const before = new Date(Math.floor(Date.now() / 1000) * 1000);
+
   await ctx.notebook.retire({ note: written.shortID, isRetired: true });
+
+  const after = new Date(Date.now() + 1000);
 
   const read = await ctx.client.notebook.readNote({ note: written.shortID });
 
-  expect(read).toMatchObject({
+  expect(read).toStrictEqual({
     note: written.shortID,
+    version: 1,
+    versionCount: 1,
     title: 'Boiler notes',
-    body: 'After cold nights.',
+    tags: [],
+    isPrivate: false,
     isRetired: true,
-    retiredAt: new Date(ctx.clock.now()),
+    retiredAt: expect.toBeBetween(before, after),
+    body: 'After cold nights.',
+    links: [],
+    backlinks: [],
+    history: [
+      { version: 1, at: expect.any(Date), writer: 'conversation', model: 'model-a', chars: 18 },
+    ],
+    historyNext: null,
+    readAt: null,
+    ownerOpenedAt: null,
   });
 });
 

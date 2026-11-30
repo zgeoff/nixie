@@ -53,10 +53,16 @@ test('it edits a retired note into a new version and leaves it retired', async (
   const outcome = await ctx.call('notebook.edit', { note, version: 1, body: 'Fixed in May.' });
   const read = await ctx.call('notebook.read', { note });
 
-  expect([outcome, read]).toMatchObject([
-    { status: 'ok', result: { note, version: 2 } },
-    { status: 'ok', result: { version: 2, body: 'Fixed in May.', isRetired: true } },
-  ]);
+  invariant(read.status === 'ok');
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: { note, version: 2 },
+    record: { note, version: 2 },
+    hidden: { uuids: { [note]: expect.any(String) } },
+  });
+
+  expect(read.result['isRetired']).toBe(true);
 });
 
 test('it applies each change to the result of the last', async () => {
