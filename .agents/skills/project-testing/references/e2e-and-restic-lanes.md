@@ -38,7 +38,7 @@ bundle lane first, then `rig e2e`.
 
 | Build                   | Build command                         | Read it in a test with                                        |
 | ----------------------- | ------------------------------------- | ------------------------------------------------------------- |
-| nixie's test bundle     | `bun run test:bundles`                | `startWebJourney` in `apps/server/src/test-utils/`            |
+| nixie's test bundle     | `bun run test:bundles`                | `startSpawnedNixie` from `@heynixie/server/test-utils`        |
 | the previous release    | `bun run test:previous-release-build` | `readPreviousReleaseBuild` from `@heynixie/server/test-utils` |
 | the web build           | `bun run test:web-build`              | `readWebBuild` from `@heynixie/web/test-utils`                |
 | the backup job's bundle | `bun run test:backup-job-build`       | `readBackupJobBundle` from `@heynixie/backup-job/test-utils`  |
@@ -101,10 +101,9 @@ program.
   nixie's test bundle, then runs the browser lane, which makes its own web build and starts Chrome.
   A journey never calls `readWebBuild`.
 - **Add a path to the `changes` job of
-  [`e2e-browser.yml`](../../../../.github/workflows/e2e-browser.yml) and
-  [`e2e-browser-main.yml`](../../../../.github/workflows/e2e-browser-main.yml) when a journey reads
-  a file outside the job's paths.** CI runs the journeys in those jobs, on a pull request that
-  changes a listed path.
+  [`e2e-browser.yml`](../../../../.github/workflows/e2e-browser.yml) when a journey reads a file
+  outside the job's paths.** A pull request runs the journeys only when it changes a listed path. A
+  push to main runs them every time.
 - **Start each journey with
   [`startWebJourney`](../../../../apps/server/src/test-utils/start-web-journey.ts).** It starts
   nixie, the web server and a proxy that serves both on one origin, as a deployment does, and opens
