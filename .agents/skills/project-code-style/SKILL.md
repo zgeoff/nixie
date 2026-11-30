@@ -23,11 +23,11 @@ metadata:
 
 ## The function-verb lint rule
 
-- When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, other
-  than a handler you pass under a key such as `fetch`, add that exact name to the `exemptNames`
-  array under `zgeoff/function-verb` in [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit
-  that adds the method. The array matches exact names, so your own helper `executeQueryBatch` still
-  fails. Name a helper with a verb that code-style allows.
+- When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, add
+  that exact name to the `exemptNames` array under `zgeoff/function-verb` in
+  [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. For a handler you
+  pass under a key such as `fetch`, follow the next rule instead. The array matches exact names, so
+  your own helper `executeQueryBatch` still fails. Name a helper with a verb that code-style allows.
 - When a library takes a handler under a key it names, such as `fetch` on Bun's server or on oRPC's
   `RPCLink`, declare the handler as a named function and pass it by name: `fetch: answerRequest`,
   where `function answerRequest` is declared in the same file. The lint rule takes the name of an
