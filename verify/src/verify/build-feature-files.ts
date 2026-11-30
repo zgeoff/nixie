@@ -16,7 +16,6 @@ export const ignoredPaths = [
   '**/*.test.tsx',
   'research/**',
   'evals/**',
-  'integration/**',
 
   // The braces also match the deleted files of the removed root e2e workspace, whose verify CLI and
   // helpers moved to `verify/` and each app's `test-utils`, which map as core paths.

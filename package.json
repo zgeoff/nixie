@@ -18,7 +18,6 @@
       "deploy/pulumi-k8s",
       "evals",
       "verify",
-      "integration",
       "research/*",
       "!research/encoder",
       "!research/fetch-headless",

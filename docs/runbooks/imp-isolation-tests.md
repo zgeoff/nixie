@@ -37,17 +37,18 @@ after each change under `guests/codex/`.
 
 ### The codex gates
 
-`integration/codex-gates.imp.test.ts` runs each release gate of the Codex harness against scripted
-model replies, through the real model gateway: the first request, the bearer header, a turn that
-calls a tool, a tool result inside and one after the tool-call wait, a failed call, a retried call,
-a compaction inside one turn, a down tool server, a recall result of the page limit, the capture tag
-segment, and the memory of the `codexTask` size row. Each case asserts that the gateway's count
-equals the sum of the turn's `call` frames. The 2 tool-call wait cases check only what reaches the
-model, and skip that count. The late-result case prints the turn's last frame and the model's second
-request, which holds the text the CLI sends in place of the result. The memory case prints one probe
-line: `oom_kill` from `/proc/vmstat`, the cgroup's `memory.peak` and `memory.events`, and
-`MemTotal`. It passes when the turn ends with no out-of-memory kill. Set
-`NIXIE_IMP_TEST_CODEX_MEMORY_MIB` to probe another size. It defaults to the row's figure.
+`apps/server/src/sandbox/create-sandbox-adapter.imp.test.ts` runs each release gate of the Codex
+harness against scripted model replies, through the real model gateway: the first request, the
+bearer header, a turn that calls a tool, a tool result inside and one after the tool-call wait, a
+failed call, a retried call, a compaction inside one turn, a down tool server, a recall result of
+the page limit, the capture tag segment, and the memory of the `codexTask` size row. Each case
+asserts that the gateway's count equals the sum of the turn's `call` frames. The 2 tool-call wait
+cases check only what reaches the model, and skip that count. The late-result case prints the turn's
+last frame and the model's second request, which holds the text the CLI sends in place of the
+result. The memory case prints one probe line: `oom_kill` from `/proc/vmstat`, the cgroup's
+`memory.peak` and `memory.events`, and `MemTotal`. It passes when the turn ends with no
+out-of-memory kill. Set `NIXIE_IMP_TEST_CODEX_MEMORY_MIB` to probe another size. It defaults to the
+row's figure.
 
 The suite skips until it has 2 more variables:
 
@@ -63,25 +64,26 @@ each connection through a reverse forward to the gateway on this machine.
    `impz new --image <codex_image_name> --policy none agent-test-relay-<id>`.
 2. Bring the relay's port 18080 to the gateway's port on this machine, and leave the command
    running: `impz proxy agent-test-relay-<id> --reverse 18080:<gateway_port>`.
-3. Copy `integration/test-utils/relay-forward.ts` into the relay, and start it:
-   `impz cp integration/test-utils/relay-forward.ts agent-test-relay-<id>:/tmp/relay-forward.ts`,
+3. Copy `apps/server/src/test-utils/relay-forward.ts` into the relay, and start it:
+   `impz cp apps/server/src/test-utils/relay-forward.ts agent-test-relay-<id>:/tmp/relay-forward.ts`,
    then `impz exec agent-test-relay-<id> -- bun /tmp/relay-forward.ts 18081 18080`. Leave it
    running.
 4. Read the relay's address from `impz ls --json`, and set `NIXIE_IMP_TEST_CODEX_RELAY` to
    `http://<relay_address>:18081`.
 5. Run the suite from the repo root with `NIXIE_IMP_TEST_URL`, `NIXIE_IMP_TEST_TOKEN`,
    `NIXIE_IMP_TEST_CODEX_IMAGE`, the 2 variables above and
-   `bun run test:imp integration/codex-gates.imp.test.ts apps/server/src/part/list-image-needs.imp.test.ts`.
+   `bun run test:imp apps/server/src/sandbox/create-sandbox-adapter.imp.test.ts apps/server/src/part/list-image-needs.imp.test.ts`.
 
 ### The plan login checks
 
-`integration/codex-plan-login.imp.test.ts` runs a turn on a real ChatGPT plan login through a model
-gateway that holds a plan route, as the [plan login runbook](chatgpt-plan-login.md) sets up. One
-case runs a turn that calls a tool, and asserts that the gateway's count for the sandbox equals the
-sum of the turn's `call` frames. It prints both figures first, as `plan login count probe`. The
-other case sends a turn past the context window and prints the last frame that Codex gives, as
-`plan login context overflow probe`. The suite skips until these variables are set, beside
-`NIXIE_IMP_TEST_URL`, `NIXIE_IMP_TEST_TOKEN` and `NIXIE_IMP_TEST_CODEX_IMAGE`:
+`apps/server/src/spend/create-spend-inputs.imp.test.ts` runs a turn on a real ChatGPT plan login
+through a model gateway that holds a plan route, as the [plan login runbook](chatgpt-plan-login.md)
+sets up. One case runs a turn that calls a tool, and asserts that the gateway's count for the
+sandbox equals the sum of the turn's `call` frames. It prints both figures first, as
+`plan login count probe`. The other case sends a turn past the context window and prints the last
+frame that Codex gives, as `plan login context overflow probe`. The suite skips until these
+variables are set, beside `NIXIE_IMP_TEST_URL`, `NIXIE_IMP_TEST_TOKEN` and
+`NIXIE_IMP_TEST_CODEX_IMAGE`:
 
 - `NIXIE_IMP_TEST_CODEX_PLAN_GATEWAY`: the gateway's model listener, as impd's broker reaches it.
 - `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL` and `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN`: the control
@@ -91,9 +93,9 @@ other case sends a turn past the context window and prints the last frame that C
 - `NIXIE_IMP_TEST_CODEX_PLAN_MODEL`: the route's model, which defaults to `gpt-6-luna`.
 
 The route must show `active` at `GET /chatgpt-logins`. Run the suite from the repo root with
-`bun run test:imp integration/codex-plan-login.imp.test.ts`. The cases add a secret named
-`nixie-test-<id>` and a sandbox at the gateway, and remove both when they end. The suite uses the
-account's plan, so a run spends plan usage.
+`bun run test:imp apps/server/src/spend/create-spend-inputs.imp.test.ts`. The cases add a secret
+named `nixie-test-<id>` and a sandbox at the gateway, and remove both when they end. The suite uses
+the account's plan, so a run spends plan usage.
 
 To check that the path works before a run, call `https://models-<id>.example.com/` from a second imp
 on the codex image that holds a grant of a secret with that host and the relay's `upstream`. The

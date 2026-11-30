@@ -11,7 +11,7 @@ Pick the harness by what the suite needs:
   read the turn frames: the messages each turn sends to the conversation guest.
 
 Put an in-process suite in a `*.test.ts` file beside the source file it tests. When it runs one flow
-across several packages, put it in [`integration/`](../../../../integration/).
+across several packages, put it beside the module in `apps/server/src/` that wires them.
 
 ## The in-process harness
 
