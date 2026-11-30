@@ -9,6 +9,7 @@ import { credentialRecordTopics } from '@heynixie/credentials';
 import { devicesRecordTopics } from '@heynixie/devices';
 import { getRecordTopics } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
+import { mailRecordTopics } from '@heynixie/mail';
 import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
@@ -26,6 +27,7 @@ async function setupTest() {
       callRecordTopics,
       codingRecordTopics,
       devicesRecordTopics,
+      mailRecordTopics,
       mcpRecordTopics,
       phoneRecordTopics,
       connectionRecordTopics,
@@ -146,6 +148,7 @@ test('it registers every module on one writer without two owners for a kind', as
       'images',
       'mcp',
       'coding',
+      'mail',
     ]);
   }).not.toThrow();
 });
