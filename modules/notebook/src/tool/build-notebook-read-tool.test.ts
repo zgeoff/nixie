@@ -37,6 +37,8 @@ test('it reads a note with its version, its versions, its title, its tags and it
       title: 'Boiler',
       tags: ['home'],
       isPrivate: false,
+      isRetired: false,
+      retiredAt: null,
       body: 'Trips after cold nights.',
       part: 1,
       parts: 1,
@@ -201,6 +203,35 @@ test('it lists the links and the backlinks of a note on part 1, with the totals'
       backlinks: [{ type: 'supersedes', from: old, title: 'Boiler notes (old)' }],
       linkCount: 1,
       backlinkCount: 1,
+    },
+  });
+});
+
+test("it reads a retired note's body, links and backlinks, with isRetired and retiredAt", async () => {
+  const ctx = await setupTest();
+  const boiler = await ctx.write({ title: 'Boiler notes', body: 'Trips after cold nights.' });
+  const heating = await ctx.write({ title: 'Heating', body: 'Body.' });
+  const quotes = await ctx.write({ title: 'Plumber quotes', body: 'Body.' });
+
+  await ctx.call('notebook.link', { from: boiler, to: { note: quotes }, type: 'cites' });
+  await ctx.call('notebook.link', { from: heating, to: { note: boiler }, type: 'cites' });
+
+  ctx.clock.advance(60_000);
+
+  await ctx.call('notebook.retire', { note: boiler });
+
+  const outcome = await ctx.call('notebook.read', { note: boiler });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: {
+      note: boiler,
+      title: 'Boiler notes',
+      body: 'Trips after cold nights.',
+      isRetired: true,
+      retiredAt: '2026-11-21T08:01:00Z',
+      links: [{ type: 'cites', to: { note: quotes } }],
+      backlinks: [{ type: 'cites', from: heating, title: 'Heating' }],
     },
   });
 });

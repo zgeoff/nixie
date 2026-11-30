@@ -48,6 +48,47 @@ test('it lists the orphans oldest edit first, each with its title and the total'
   });
 });
 
+test('it keeps a retired note with no link out from the orphans', () => {
+  const check = buildCheck(
+    [{ ...buildCheckNote('aaaaaaaaaa', 1), isRetired: true }, buildCheckNote('bbbbbbbbbb', 2)],
+    [],
+    { checkReasonRepeats: 3, isPrivateShown: true },
+  );
+
+  expect([check.orphans, check.orphanCount]).toStrictEqual([
+    [{ note: 'bbbbbbbbbb', title: 'Title bbbbbbbbbb' }],
+    1,
+  ]);
+});
+
+test('it keeps a note that only a retired note links to out from the orphans', () => {
+  const check = buildCheck(
+    [buildCheckNote('aaaaaaaaaa', 1), { ...buildCheckNote('bbbbbbbbbb', 2), isRetired: true }],
+    [
+      buildCheckLink('bbbbbbbbbb', {
+        kind: 'note',
+        targetID: 'aaaaaaaaaa-uuid',
+        targetShownID: 'aaaaaaaaaa',
+      }),
+    ],
+    { checkReasonRepeats: 3, isPrivateShown: true },
+  );
+
+  expect(check.orphans).toStrictEqual([]);
+});
+
+test('it still lists a dangling link from a retired note', () => {
+  const check = buildCheck(
+    [{ ...buildCheckNote('aaaaaaaaaa', 1), isRetired: true }],
+    [buildCheckLink('aaaaaaaaaa', { type: 'disputes', isGone: true })],
+    { checkReasonRepeats: 3, isPrivateShown: true },
+  );
+
+  expect(check.dangling).toStrictEqual([
+    { from: 'aaaaaaaaaa', to: { memory: 'itemshort1' }, type: 'disputes' },
+  ]);
+});
+
 test('it lists a link whose target is gone as dangling', () => {
   const check = buildCheck(
     [buildCheckNote('aaaaaaaaaa', 1)],

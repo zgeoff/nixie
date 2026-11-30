@@ -48,6 +48,20 @@ test('it forgets a note by its short ID and answers forgetting with the short ID
   });
 });
 
+test('it forgets a retired note with no unretire first', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.write('Boiler');
+
+  await ctx.call('notebook.retire', { note });
+
+  const outcome = await ctx.call('notebook.forget', { id: note });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { note, title: 'Boiler', status: 'forgetting' },
+  });
+});
+
 test('it erases the note as the owner forget does', async () => {
   const ctx = await setupTest();
   const note = await ctx.write('Boiler');

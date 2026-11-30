@@ -5,6 +5,8 @@ export type NotebookRecordKind =
   | 'notebook.unlinked'
   | 'notebook.note_read'
   | 'notebook.private_opened'
+  | 'notebook.note_retired'
+  | 'notebook.note_unretired'
   | 'notebook.note_forgetting'
   | 'notebook.note_forgotten';
 

@@ -23,7 +23,8 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
       'notebook.walk reaches. Pass part for another part, or find, plain text, for the part where ' +
       'it first appears and up to 10 matches. Pass version for an older version. readAt is when ' +
       'you read the note before this read. On a private note, ownerOpenedAt is when the owner last ' +
-      'opened it in the web client, or null.',
+      'opened it in the web client, or null. isRetired and retiredAt say whether and when you ' +
+      'retired the note.',
     input: {
       type: 'object',
       properties: {
@@ -44,6 +45,8 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
         title: { type: 'string' },
         tags: { type: 'array', items: { type: 'string' } },
         isPrivate: { type: 'boolean' },
+        isRetired: { type: 'boolean' },
+        retiredAt: { type: ['string', 'null'] },
         ownerOpenedAt: { type: ['string', 'null'] },
         body: { type: 'string' },
         part: { type: 'integer' },
@@ -71,6 +74,8 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
         title: untrusted,
         tags: untrusted,
         isPrivate: ownerData,
+        isRetired: ownerData,
+        retiredAt: ownerData,
         ownerOpenedAt: ownerData,
         body: untrusted,
         part: ownerData,

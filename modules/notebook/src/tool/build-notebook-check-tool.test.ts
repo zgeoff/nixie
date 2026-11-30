@@ -58,6 +58,22 @@ test('it reports a link whose target is gone as dangling', async () => {
   });
 });
 
+test('it reports no link to a retired note as dangling', async () => {
+  const ctx = await setupTest();
+  const from = await ctx.write('From');
+  const to = await ctx.write('To');
+
+  await ctx.call('notebook.link', { from, to: { note: to }, type: 'cites' });
+  await ctx.call('notebook.retire', { note: to });
+
+  const outcome = await ctx.call('notebook.check', {});
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: { orphans: [], dangling: [], orphanCount: 0, danglingCount: 0 },
+  });
+});
+
 test('it reports a related reason on more links than check_reason_repeats, ignoring case and spacing', async () => {
   const ctx = await setupTest();
   const from = await ctx.write('From');

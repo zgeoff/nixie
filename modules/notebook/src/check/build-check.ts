@@ -6,6 +6,7 @@ export interface CheckNote {
   readonly title: string;
   readonly editedAt: number;
   readonly isPrivate: boolean;
+  readonly isRetired: boolean;
 }
 
 export interface CheckLink {
@@ -57,8 +58,8 @@ export function normalizeReason(reason: string): string {
   return reason.trim().replaceAll(/\s+/gu, ' ').toLowerCase();
 }
 
-// The check over the active notes and their links. An orphan is active, holds no link, and no
-// active note links to it. A link is dangling when its target is gone. A related reason is repeated
+// The check over the active notes and their links. An orphan is active, is not retired, holds no
+// link, and no active note links to it. A link is dangling when its target is gone. A related reason is repeated
 // when more links than the setting hold it. Each list holds at most 50 entries, oldest edit first.
 export function buildCheck(
   notes: readonly CheckNote[],
@@ -76,7 +77,7 @@ export function buildCheck(
   );
 
   const orphans = notes
-    .filter((note) => !linked.has(note.noteID) && !hidden.has(note.noteID))
+    .filter((note) => !note.isRetired && !linked.has(note.noteID) && !hidden.has(note.noteID))
     .toSorted(byEdit)
     .map((note) => ({ note: note.shortID, title: note.title }));
 

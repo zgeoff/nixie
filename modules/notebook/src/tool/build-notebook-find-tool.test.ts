@@ -277,3 +277,82 @@ test('it pages through every note of a ranked result that its size cut', async (
   expect(titles).toHaveLength(20);
   expect(new Set(titles).size).toBe(20);
 });
+
+test.each([
+  { search: 'a list', input: {} },
+  { search: 'a words search', input: { query: 'boiler', by: 'words' } },
+  { search: 'a meaning search', input: { query: 'furnace', by: 'meaning' } },
+])('it leaves a retired note out of $search', async (row) => {
+  const ctx = await setupTest({ topics: [['boiler', 'furnace']] });
+  const retired = await ctx.write({ title: 'Old boiler', body: 'The boiler trips.' });
+
+  await ctx.write({ title: 'Boiler', body: 'The boiler was serviced.' });
+  await ctx.call('notebook.retire', { note: retired });
+
+  const titles = await ctx.readTitles(row.input);
+
+  expect(titles).toStrictEqual(['Boiler']);
+});
+
+test.each([
+  { search: 'a list', input: {} },
+  { search: 'a words search', input: { query: 'boiler', by: 'words' } },
+  { search: 'a meaning search', input: { query: 'furnace', by: 'meaning' } },
+])('it lists a retired note marked isRetired with includeRetired in $search', async (row) => {
+  const ctx = await setupTest({ topics: [['boiler', 'furnace']] });
+  const note = await ctx.write({ title: 'Old boiler', body: 'The boiler trips.' });
+
+  await ctx.call('notebook.retire', { note });
+
+  const result = await ctx.readFindResult({ ...row.input, includeRetired: true });
+
+  expect(result['notes']).toStrictEqual([
+    expect.objectContaining({ note, title: 'Old boiler', isRetired: true }),
+  ]);
+});
+
+test('it shows no isRetired on a note that is not retired', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.write({ title: 'Boiler', body: 'The boiler trips.' });
+  const result = await ctx.readFindResult({ includeRetired: true });
+
+  expect(result['notes']).toStrictEqual([
+    {
+      note,
+      title: 'Boiler',
+      tags: [],
+      version: 1,
+      updatedAt: '2026-11-21T08:00:00Z',
+    },
+  ]);
+});
+
+test('it starts the next page after the cursor note when that note was retired between pages', async () => {
+  const ctx = await setupTest();
+
+  const notes: string[] = [];
+
+  for (let count = 0; count < 21; count += 1) {
+    const note = await ctx.write({ title: `Note ${String(count)}`, body: 'Body.' });
+
+    notes.push(note);
+  }
+
+  const first = await ctx.readFindResult({});
+
+  const page = z.array(z.object({ note: z.string() })).parse(first['notes']);
+  const next = first['next'];
+  const last = page.at(-1)?.note;
+
+  invariant(typeof next === 'string' && last !== undefined);
+
+  await ctx.call('notebook.retire', { note: last });
+
+  const second = await ctx.readFindResult({ after: next });
+
+  const listed = new Set(page.map((entry) => entry.note));
+
+  expect(second['notes']).toStrictEqual([
+    expect.objectContaining({ note: notes.find((note) => !listed.has(note)) }),
+  ]);
+});

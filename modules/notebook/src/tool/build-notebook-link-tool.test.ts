@@ -102,6 +102,32 @@ test.each([
   expect(outcome).toMatchObject({ refusalCode: 'BAD_LINK' });
 });
 
+test('it links from and to a retired note', async () => {
+  const ctx = await setupTest();
+  const retired = await ctx.write('Boiler notes');
+  const other = await ctx.write('Heating');
+  const third = await ctx.write('Plumber quotes');
+
+  await ctx.call('notebook.retire', { note: retired });
+
+  const from = await ctx.call('notebook.link', {
+    from: retired,
+    to: { note: other },
+    type: 'cites',
+  });
+
+  const to = await ctx.call('notebook.link', {
+    from: third,
+    to: { note: retired },
+    type: 'supersedes',
+  });
+
+  expect([from, to]).toMatchObject([
+    { status: 'ok', result: { linked: true } },
+    { status: 'ok', result: { linked: true } },
+  ]);
+});
+
 test('it refuses an unknown source note with UNKNOWN_NOTE', async () => {
   const ctx = await setupTest();
   const other = await ctx.write('Other');

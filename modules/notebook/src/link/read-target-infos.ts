@@ -17,7 +17,8 @@ export interface TargetInfo extends TargetRef {
   // the target's note, item or moment was forgotten or destroyed, or its event was erased
   readonly isGone: boolean;
 
-  // an item's or a moment's state, and a note's: the walk shows it
+  // an item's or a moment's state, and a note's, which is retired for a retired active note: the
+  // walk shows it
   readonly state: string | null;
 
   // an event's own facts
@@ -80,7 +81,7 @@ async function readNoteInfos(lookup: TargetLookup, ids: readonly string[]): Prom
     const rows = await lookup.log.writer.db
       .$extendTables<NotebookTables>()
       .selectFrom('notebook_notes')
-      .select(['note_id', 'short_id', 'state'])
+      .select(['note_id', 'short_id', 'state', 'retired_at'])
       .where('note_id', 'in', part)
       .execute();
 
@@ -90,7 +91,7 @@ async function readNoteInfos(lookup: TargetLookup, ids: readonly string[]): Prom
         id: row.note_id,
         shownID: row.short_id,
         isGone: row.state !== 'active',
-        state: row.state,
+        state: row.state === 'active' && row.retired_at !== null ? 'retired' : row.state,
         event: null,
       })),
     );

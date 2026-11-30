@@ -146,6 +146,7 @@ interface NoteFacts {
     readonly is_private: number;
     readonly read_at: number | null;
     readonly owner_opened_at: number | null;
+    readonly retired_at: number | null;
   };
   readonly version: number;
   readonly text: { readonly title: string; readonly tags: readonly string[] };
@@ -163,6 +164,8 @@ function buildMetadata(facts: NoteFacts, links: JSONObject | null): JSONObject {
     title: facts.text.title,
     tags: [...facts.text.tags],
     isPrivate: row.is_private === 1,
+    isRetired: row.retired_at !== null,
+    retiredAt: row.retired_at === null ? null : formatUTC(row.retired_at),
     updatedAt: formatUTC(facts.versionAt),
     readAt: row.read_at === null ? null : formatUTC(row.read_at),
     ...(row.is_private === 1

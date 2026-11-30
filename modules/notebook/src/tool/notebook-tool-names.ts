@@ -1,4 +1,4 @@
-// The 10 tools. The conversation's tool list holds all of them, and a task gets one only when its own
+// The 12 tools. The conversation's tool list holds all of them, and a task gets one only when its own
 // list names it.
 export const notebookToolNames = [
   'notebook.write',
@@ -11,4 +11,6 @@ export const notebookToolNames = [
   'notebook.unlink',
   'notebook.walk',
   'notebook.forget',
+  'notebook.retire',
+  'notebook.unretire',
 ] as const;
