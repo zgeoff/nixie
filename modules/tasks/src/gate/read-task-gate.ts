@@ -21,7 +21,8 @@ export async function readTaskGate(
 
   const reason = listHoldReasons().find(
     (candidate) =>
-      holds[candidate] && (caller === undefined || pickGateRule(caller, candidate) !== 'pass'),
+      holds[candidate] === true &&
+      (caller === undefined || pickGateRule(caller, candidate) !== 'pass'),
   );
 
   if (reason === undefined) {
