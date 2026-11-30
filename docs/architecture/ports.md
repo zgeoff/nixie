@@ -113,7 +113,9 @@ its OAuth consent, its setup steps and its scope check, and depends on the `goog
 
 The connectors module is a core module, though it holds the computer, code, search and images tools.
 Its `computer`, `code`, `search` and `image` folders hold their feature's own name, so the
-exceptions file lists them under `owned`.
+exceptions file lists them under `owned`. The computer feature's own code holds its name in 4
+packages: the computer tools in `modules/connectors`, the computer procedures in `modules/api`, the
+image keys in `modules/sandbox`, and the computer contract and live topic in `libs/contract`.
 
 The images feature's own code holds its name in 3 core packages: the image tools in
 `modules/connectors`, the images procedures in `modules/api/src/image`, and the images contract, the
