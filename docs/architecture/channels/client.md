@@ -239,16 +239,17 @@ demand, because a fetched page's text runs to many kilobytes. Its toggle sits ab
 sticks to the top of the view while the text scrolls past, so the user closes an open value without
 scrolling back to find the control.
 
-Each message carries a forget control, which first asks and forgets only on the confirm. The
-confirmation of a message, a memory item and a note says that the model provider keeps anything
-nixie already sent it, which [the cleanup](../memory/context.md#forgetting-and-the-live-session)
-cannot recall. The result of a tool call on the conversation thread carries one under its Result
-line, and a task's records carry none. A confirmation keeps one client action ID, so a confirm that
-fails and goes again forgets once. A forget that fails after its start record dropped the text keeps
-its control and its error, so the user can confirm again and finish the cleanup. A message whose
-text is gone for another reason, such as a
+Each message carries a forget control, which first asks and forgets only on the confirm. The result
+of a tool call on the conversation thread carries one under its Result line, and a task's records
+carry none. A confirmation keeps one client action ID, so a confirm that fails and goes again
+forgets once. A forget that fails after its start record dropped the text keeps its control and its
+error, so the user can confirm again and finish the cleanup. A message whose text is gone for
+another reason, such as a
 [reset of the conversation](../core/event-log.md#resetting-the-conversation) or a key that fails to
 decrypt, leaves the view with no placeholder.
+
+The confirmation of a message, a memory item and a note ends with a line about
+[what the model provider keeps](../memory/context.md#forgetting-and-the-live-session).
 
 The view drops a message's text when a forget record that names it arrives, and shows the message as
 removed on every device, such as "nixie — removed", with no text and no forget control. A read shows
