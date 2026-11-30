@@ -200,7 +200,7 @@ Mail is silent by default. The triggers module writes no record for a mail that 
 
 ## The arrival path
 
-A rule holds one mailbox: an own mailbox, which is the assistant's, one Gmail connection, whose
+A rule holds one mailbox: the assistant's own, one Gmail connection, whose
 [arrivals](../connectors/gmail-tools.md#arrivals) take the same path, or one text source, such as
 [the phone](../connectors/phone.md). A text source is `{ kind: 'source', sourceID }`, its mailbox
 key is `source:<sourceID>`, and a feature fills the core list of text sources with its own ID, so
@@ -209,10 +209,11 @@ a substring of the text, in place of `subject`, and matches `from` only as the w
 `@domain` form. A rule on mail never matches `body`. A wake renders as a `text` system message, and
 a target's held mail and held texts wake it apart.
 
-An own mailbox is `{ kind: 'own', key }`, and its mailbox key is `key`. The root fills the core list
-of own mailboxes with the source ID and the key, so the core refuses an arrival from an own mailbox
-that no feature filled. The mail feature fills it only when the config has a `mail` section. A held
-match of an own mailbox that is off stays held, and wakes its target once the mailbox is on.
+The assistant's own mailbox is `{ kind: 'own', key }`, and its mailbox key is `key`. The core keeps
+a list of own mailboxes, each an entry of a source ID and a key, and refuses an arrival from an own
+mailbox that no entry lists. The root fills the list from the `mail` section, so a nixie with no
+`mail` section lists none. A held match of an own mailbox that is not listed stays held, and wakes
+its target once the mailbox is listed.
 
 A feature registers 3 things with the core: its text source's ID, how coarse its provider's clock is
 (a rule set within the same second of a text then takes that text), and a read of the text's sender

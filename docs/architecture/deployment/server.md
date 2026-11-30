@@ -180,8 +180,8 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
     Gmail, Calendar, Drive, package-install or mail-send call, from the google, devices and mail
     sections.
   - `fillMailLists` fills the triggers module's list of own mailboxes with the assistant's, from the
-    `mail` section. The core refuses an arrival, and keeps a held match, of an own mailbox that no
-    feature filled.
+    `mail` section. With no `mail` section the list is empty, so the core refuses an arrival from an
+    own mailbox and keeps its held matches held.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
     folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
     manifest keeps there still loads.

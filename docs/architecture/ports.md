@@ -147,5 +147,5 @@ feature. Each one stays, with its reason in the exceptions file:
 - `images` for the photos the user attaches to a message in `modules/api`, a model that reads images
   in `modules/models`, and a model session rebuilt because the images in its input filled it, in
   `modules/models` and `modules/sessions`.
-- `mail` for the word that the wake of a connection's mailbox or of an own mailbox shows the model,
-  in `modules/sessions`.
+- `mail` for the word that shows the model a wake of a connection's mailbox or of an own mailbox, in
+  `modules/sessions`.
