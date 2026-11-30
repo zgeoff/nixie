@@ -1720,7 +1720,7 @@
     "@zgeoff/kysely-bun-sqlite": "0.3.3",
     "@zgeoff/rig": "0.3.3",
     "@zgeoff/std": "0.4.5",
-    "@zgeoff/testing": "0.5.1",
+    "@zgeoff/testing": "0.5.3",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "babel-plugin-react-compiler": "1.0.0",
@@ -2903,7 +2903,7 @@
 
     "@zgeoff/std": ["@zgeoff/std@0.4.5", "", {}, "sha512-Z2rD5v0OVXRZTa3Jh2I8zmx9znzvnAa/bC5Ai0NidPh+pfJGfDLmQIVZhshbGXPu/S/9SFdP/chDw+N5Pk/lzg=="],
 
-    "@zgeoff/testing": ["@zgeoff/testing@0.5.1", "", { "dependencies": { "@zgeoff/std": "0.6.0", "bun-pty": "0.6.0" }, "peerDependencies": { "@mswjs/interceptors": ">=0.45.11 <0.46", "msw": ">=3.0.4 <4" }, "optionalPeers": ["@mswjs/interceptors", "msw"] }, "sha512-WkvEtLiiGEYxwAe1rJcPzpI98sxjaaDpG5bMWi3wfDJag8bXOidaqQr506kOk38CEkORPEcZMAK229hj7CC60Q=="],
+    "@zgeoff/testing": ["@zgeoff/testing@0.5.3", "", { "dependencies": { "@zgeoff/std": "0.8.0", "bun-pty": "0.6.0" }, "peerDependencies": { "@mswjs/interceptors": ">=0.45.11 <0.46", "msw": ">=3.0.4 <4" }, "optionalPeers": ["@mswjs/interceptors", "msw"] }, "sha512-MRZ5o7QESidwosLt6K+6dRcmiudql0Xnrprxb/vrgzXkojBemFG4ro2ZWSuNcZrh7+vwEF+DaS+5Dv9LFrMiPQ=="],
 
     "accepts": ["accepts@2.0.0", "", { "dependencies": { "mime-types": "^3.0.0", "negotiator": "^1.0.0" } }, "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng=="],
 
@@ -4223,7 +4223,7 @@
 
     "@zgeoff/rig/gunshi": ["gunshi@1.0.0-rc.1", "", {}, "sha512-/nSFKVrJHKg9O4ppBl+lOSLDQWmvJ5fG3ldVsdJX8KMtUV2uYwlx/a8OaOWuvniuV28bZDjsB8p6YFtDxSlMcw=="],
 
-    "@zgeoff/testing/@zgeoff/std": ["@zgeoff/std@0.6.0", "", {}, "sha512-JTXX5ASxsFQ5c6GXXtV9bPWokeZiro3WMKkZZyqFx1qDRv3hbG4ma6VBYYwKFbDgoJQiJ2QK/Ox1BLkJMfQ57Q=="],
+    "@zgeoff/testing/@zgeoff/std": ["@zgeoff/std@0.8.0", "", {}, "sha512-iUVrFrCcFFmGw3R3ILIa9ZRjfATrW005Hc6nm11vycyeVs2CEFJX28xq+p5TcgRC3Th+8JI0a+IDs5i2FovobA=="],
 
     "babel-dead-code-elimination/@babel/core": ["@babel/core@7.29.13", "", { "dependencies": { "@babel/code-frame": "^7.29.7", "@babel/generator": "^7.29.13", "@babel/helper-compilation-targets": "^7.29.13", "@babel/helper-module-transforms": "^7.29.13", "@babel/helpers": "^7.29.13", "@babel/parser": "^7.29.13", "@babel/template": "^7.29.7", "@babel/traverse": "^7.29.13", "@babel/types": "^7.29.11", "@jridgewell/remapping": "^2.3.5", "convert-source-map": "^2.0.0", "debug": "^4.1.0", "gensync": "^1.0.0-beta.2", "json5": "^2.2.3", "semver": "^6.3.1" } }, "sha512-j1nvOQCZYSgp7HLmisnCXFTpVvFODiijQ9QHkORfGKWH6YDtskTEeCJS7eV545GZ9UBzrq0e2xsOd5QQ5PjIqw=="],
 
