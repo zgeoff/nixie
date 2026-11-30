@@ -29,7 +29,6 @@ test.each([
 
   inboxKinds.set(ctx.kinds);
 
-  // @ts-expect-error -- tasks depends on no feature, so it does not see the kind that a feature adds
   expect(isInboxRecord({ kind: row.kind, thread: 'conversation' })).toBe(row.isInbox);
 });
 
@@ -39,7 +38,6 @@ test('it leaves a kind out of the inbox once the list holds none', () => {
   inboxKinds.set(ctx.kinds);
   inboxKinds.set([]);
 
-  // @ts-expect-error -- tasks depends on no feature, so it does not see the kind that a feature adds
   expect(isInboxRecord({ kind: 'ops.started', thread: 'conversation' })).toBe(false);
 });
 
@@ -62,7 +60,6 @@ test.each([
 
   inboxKinds.set(ctx.kinds);
 
-  // @ts-expect-error -- tasks depends on no feature, so it does not see the kind that a feature adds
   expect(isWakingRecord({ kind: row.kind, thread: 'conversation', payload: row.payload })).toBe(
     row.wakes,
   );

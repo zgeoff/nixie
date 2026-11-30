@@ -27,7 +27,6 @@ test('it reads a record of a kind no module registered as outside the inbox', ()
 
   expect(
     isInboxRecord({
-      // @ts-expect-error -- a misspelled kind is no registered kind, so it fails type-checking
       kind: 'timer.fird',
       thread: 'task-1',
     }),
@@ -56,7 +55,6 @@ test.each([
 
     expect(
       isInboxRecord({
-        // @ts-expect-error -- tasks depends on no feature, so it does not see the kind that a feature adds
         kind: 'ops.event',
         thread: 'conversation',
         ...(row.payload === undefined ? {} : { payload: row.payload }),
@@ -77,7 +75,6 @@ test.each([
 
   expect(
     isInboxRecord({
-      // @ts-expect-error -- tasks depends on no feature, so it does not see the kind that a feature adds
       kind,
       thread: 'conversation',
       payload: { wake: true },

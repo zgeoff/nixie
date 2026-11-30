@@ -787,7 +787,6 @@ test('it rebuilds a session from a thread that holds a record of a kind no modul
       erasable: { text: 'Did the parcel come?' },
     },
     {
-      // @ts-expect-error -- no module registers this kind
       kind: 'harbour.unknown_kind',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
