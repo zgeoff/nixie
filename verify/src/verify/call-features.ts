@@ -10,7 +10,7 @@ export const callFeatures = [
   },
   {
     name: 'call-screen',
-    summary: 'Start a call, see its proposal card, and hang up',
+    summary: 'Start a call and hang up',
     ...buildFeatureFiles('call-screen'),
   },
   {

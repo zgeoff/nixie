@@ -25,7 +25,7 @@ export const pageFeatures = [
   },
   {
     name: 'notebook-pages',
-    summary: 'Browse notes, open a private one, forget one',
+    summary: 'Browse and forget notes',
     ...buildFeatureFiles('notebook-pages'),
   },
   {

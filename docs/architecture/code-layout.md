@@ -230,7 +230,7 @@ The other packages each hold one piece the modules and apps share:
   and on the Gemini API.
 - `adapters/speech-gpt-live` is the calls module's speech layer on OpenAI's GPT-Live.
 - `adapters/phone-twilio` is the phone module's provider on Twilio.
-- `adapters/spend-model-gateway` is the spend module's client of the model gateway's
+- `adapters/spend-model-gateway` is the models module's client of the model gateway's
   [control listener](policy/model-gateway.md#the-control-listener).
 - `adapters/rates-frankfurter` is the spend module's source of the
   [display currency's](policy/metering.md#the-display-currency) rate, on the Frankfurter API.

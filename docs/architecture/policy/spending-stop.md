@@ -5,7 +5,8 @@ each route that reached its own dollar limit, and on each route of a provider th
 limit. It builds on the [model gateway](model-gateway.md), which counts each provider's and each
 route's dollars, and adds the count of turns, the pause, the raise and the notice. A deployment
 whose config has no `spendStop` has none of it: no spend module context, no watcher and no check
-before a turn. [Budgets](budgets.md) cover the limits on tool calls and purchases.
+before a turn, and each `spend` procedure answers `FEATURE_OFF`. [Budgets](budgets.md) cover the
+limits on tool calls and purchases.
 
 ## What stops
 

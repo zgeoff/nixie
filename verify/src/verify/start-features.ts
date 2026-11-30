@@ -10,7 +10,7 @@ export const startFeatures = [
   },
   {
     name: 'chat-turn',
-    summary: 'Send a message, and see the reply after it',
+    summary: 'Send a message and see the reply',
     ...buildFeatureFiles('chat-turn'),
   },
   {

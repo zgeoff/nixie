@@ -40,6 +40,11 @@ export const lastFeatures = [
     ...buildFeatureFiles('search-images-off'),
   },
   {
+    name: 'spend-off',
+    summary: 'Turn spending off',
+    ...buildFeatureFiles('spend-off'),
+  },
+  {
     name: 'spend-routes',
     summary: "Read each route's counts",
     ...buildFeatureFiles('spend-routes'),

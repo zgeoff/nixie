@@ -178,6 +178,17 @@ const featureSwitch = [
   buildPartGlob('front-part-declarations,work-part-declarations'),
 ] as const;
 
+// What the spending feature is made of: its module, the answers of the API while it is off, the
+// server's spend inputs and the web client's spending page
+const spend = [
+  'modules/spend/**',
+  'modules/api/src/session/{create-spend-off-procedures,create-host-spend-off-procedures}.ts',
+  'apps/server/src/spend/**',
+  'apps/web/src/spend/**',
+  'apps/web/src/components/spend-*.tsx',
+  'apps/web/src/routes/spend.tsx',
+] as const;
+
 const calls = [
   'modules/calls/**',
   'adapters/speech-gpt-live/**',
@@ -359,16 +370,12 @@ const ownPaths = {
   'live-updates': pause,
   'job-skills': ['modules/skills/**', 'apps/server/src/skill/**', ...definitions],
   'spend-routes': [
-    'modules/spend/**',
-    'modules/api/src/spend/**',
-    'apps/server/src/spend/**',
-    'apps/web/src/spend/**',
-    'apps/web/src/components/spend-*.tsx',
+    ...spend,
     'apps/model-gateway/**',
     'adapters/spend-model-gateway/**',
     'adapters/rates-frankfurter/**',
-    'apps/web/src/routes/spend.tsx',
   ],
+  'spend-off': [...spend, ...featureSwitch],
   'computer-browser': computer,
   'computer-shell': computer,
   'computer-screen': computer,
