@@ -479,6 +479,10 @@ test('it previews a forget, forgets the note with the version shown and shows th
 
   expect(rendered.getByText(/2 versions and its 1 link/u)).toBeVisible();
 
+  expect(
+    rendered.getByText('The model provider keeps anything nixie already sent it.'),
+  ).toBeVisible();
+
   await ctx.user.click(rendered.getByRole('button', { name: 'Forget for good' }));
   await rendered.findByText(/Key backups: pending/u);
 
@@ -968,6 +972,7 @@ test('it previews and forgets the current version when the page shows an older o
   ).toStrictEqual([
     'Forget "Boiler notes" for good? It goes with its 2 versions and its 0 links. The 0 links from other notes stay and read as gone.',
     'This page shows version 1. The forget removes the note with every version, up to version 2.',
+    'The model provider keeps anything nixie already sent it.',
   ]);
 
   await ctx.user.click(within(confirmation).getByRole('button', { name: 'Forget for good' }));

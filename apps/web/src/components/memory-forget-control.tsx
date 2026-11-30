@@ -6,6 +6,7 @@ import { useMemoryForget } from '../memory/use-memory-forget';
 import { css } from '../styled-system/css';
 import type { ForgetPreview as ForgetPreviewData, MemoryItem } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { ForgetProviderLine } from './forget-provider-line';
 import { MemoryVersionList } from './memory-version-list';
 
 export interface MemoryForgetControlProps {
@@ -166,6 +167,7 @@ function ForgetPreview(props: ForgetPreviewProps): ReactNode {
         </a>
         .
       </p>
+      <ForgetProviderLine />
     </>
   );
 }
