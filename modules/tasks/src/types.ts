@@ -455,12 +455,14 @@ export type FaultPointID =
   | 'erasure.cleaned'
   | 'erasure.turn_inputs_removed'
   | 'backup.set.copied'
-  | 'session.checked';
+  | 'session.checked'
+  | 'rule_change.started';
 
 export interface FaultPointContext {
   readonly kind:
     | LeaseKind
     | 'session'
+    | 'rule'
     | 'recovery'
     | 'restart_sweep'
     | 'pool'

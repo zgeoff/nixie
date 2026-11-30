@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DefinitionsContext } from '@heynixie/definitions';
@@ -10,7 +10,7 @@ import {
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { readRecords } from '@heynixie/log/records';
-import { registerFaultPointAction } from '@heynixie/memory/test-utils';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';
 import invariant from 'tiny-invariant';
@@ -84,6 +84,7 @@ async function setupTest() {
 
   let seedGate = Promise.resolve();
   const seedStarted = Promise.withResolvers<void>();
+  const steps: string[] = [];
 
   const context = {
     ...api.context,
@@ -92,7 +93,11 @@ async function setupTest() {
 
       await seedGate;
 
-      return runInForceSeed({ log, buildPolicy: () => ({ rules: [], tools: [] }) });
+      const seeded = await runInForceSeed({ log, buildPolicy: () => ({ rules: [], tools: [] }) });
+
+      steps.push('in-force seed ended');
+
+      return seeded;
     },
   };
 
@@ -126,6 +131,9 @@ async function setupTest() {
       return gate.resolve;
     },
     waitForSeedStart: () => seedStarted.promise,
+
+    // The order in which in-force seeds end and fault points arrive, from the call that passes it on.
+    steps,
 
     // An error that the procedure throws in process holds the whole call's context, so a matcher
     // that walks it never ends. This keeps only what the contract shows.
@@ -363,12 +371,16 @@ test('#editRule waits for an earlier removal to finish its seed, so the removal 
 
   await ctx.waitForSeedStart();
 
-  const editChecked = Promise.withResolvers<void>();
+  // The edit's session check releases the held seed. From there, an edit that ignores the queue
+  // starts its change with no I/O, before the seed's own I/O can end.
+  setFaultPointHandler((id) => {
+    ctx.steps.push(id);
 
-  registerFaultPointAction('session.checked', () => {
-    editChecked.resolve();
+    releaseSeeds();
+  });
 
-    return Promise.resolve();
+  onTestFinished(() => {
+    setFaultPointHandler(null);
   });
 
   const edit = ctx.client.editRule({
@@ -378,20 +390,14 @@ test('#editRule waits for an earlier removal to finish its seed, so the removal 
     clientActionID: crypto.randomUUID(),
   });
 
-  // The edit joins the queue of changes in the steps that follow its session check, which wait on
-  // no I/O, so one turn of the event loop lets an edit that ignores the queue start its write.
-  await editChecked.promise;
-
-  await new Promise<void>((resolve) => {
-    setImmediate(resolve);
-  });
-
-  releaseSeeds();
-
   const [removed, editRefusal] = await Promise.all([removal, ctx.readRefusal(edit)]);
+
+  const steps = [...ctx.steps];
+
   const readRefusal = await ctx.readRefusal(ctx.client.readRule({ ruleID: 'allow-mail' }));
 
-  expect({ removed, editRefusal, readRefusal }).toStrictEqual({
+  expect({ steps, removed, editRefusal, readRefusal }).toStrictEqual({
+    steps: ['session.checked', 'in-force seed ended', 'rule_change.started'],
     removed: { ruleID: 'allow-mail' },
     editRefusal: { code: 'NOT_FOUND', data: undefined },
     readRefusal: { code: 'NOT_FOUND', data: undefined },

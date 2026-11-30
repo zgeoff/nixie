@@ -2,6 +2,7 @@ import { waitForSettled } from '@heynixie/async';
 import type { RuleEditOutcome, RuleEditRequest } from '@heynixie/definitions';
 import { writeRuleEdit } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { APIContext, Identity } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
@@ -49,6 +50,10 @@ async function waitThenRunChange(
   change: RuleChange,
 ): Promise<RuleChangeRun> {
   await previous;
+
+  if (NIXIE_TEST_BUILD) {
+    await waitAtFaultPoint('rule_change.started', { kind: 'rule', id: change.ruleID });
+  }
 
   const inputHash = buildInputHash({
     ruleID: change.ruleID,
