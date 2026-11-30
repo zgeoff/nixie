@@ -1,106 +1,190 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 
-async function setupTest(extraConfig: readonly string[] = []) {
-  const nixie = await startInProcessNixie({
-    hasStarterRules: false,
-    extraConfig,
-    beforeStart: async (files) => {
-      const definitions = join(dirname(files.configPath), 'definitions');
+function setupTest() {
+  return {
+    startAllowedForget: async () => {
+      const nixie = await startInProcessNixie({
+        hasStarterRules: false,
+        beforeStart: async (files) => {
+          const definitions = join(dirname(files.configPath), 'definitions');
 
-      await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
-      await mkdir(join(definitions, 'rules'));
+          await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
+          await mkdir(join(definitions, 'rules'));
 
-      await writeFile(
-        join(definitions, 'rules', 'start.yaml'),
-        'allow-tools:\n  outcome: allow\n  tools: [time.now, log.forget]\n',
+          await writeFile(
+            join(definitions, 'rules', 'start.yaml'),
+            'allow-log-forget:\n  outcome: allow\n  tools: [log.forget]\n',
+          );
+        },
+      });
+
+      await nixie.waitForLogEvent('ready');
+
+      const api = await createTestClient(nixie);
+
+      nixie.guest.addReplies({ text: 'Noted.' });
+
+      const sent = await sendClientMessage(
+        api.client,
+        { text: 'The shed key sits under the blue pot.' },
+        'Noted.',
       );
+
+      const target = sent.find((record) => record.kind === 'owner_message');
+
+      invariant(target, 'the message is in the thread');
+
+      return { nixie, api, target: target.sequence };
     },
-  });
 
-  await nixie.waitForLogEvent('ready');
+    startStarterRulesForget: async () => {
+      const nixie = await startInProcessNixie();
+      const api = await createTestClient(nixie);
 
-  const api = await createTestClient(nixie);
+      nixie.guest.addReplies({ text: 'Noted.' });
 
-  nixie.guest.addReplies({ toolUse: { name: 'time.now', input: {} } }, { text: 'Noted.' });
+      const sent = await sendClientMessage(
+        api.client,
+        { text: 'The shed key sits under the blue pot.' },
+        'Noted.',
+      );
 
-  await sendClientMessage(api.client, { text: 'The shed key sits under the blue pot.' }, 'Noted.');
+      const target = sent.find((record) => record.kind === 'owner_message');
 
-  const read = await api.client.conversation.read({ thread: 'conversation' });
+      invariant(target, 'the message is in the thread');
 
-  const message = read.records.find((record) => record.kind === 'owner_message');
-  const result = read.records.find((record) => record.kind === 'tool_result');
+      return {
+        nixie,
+        api,
+        target: target.sequence,
+        readThread: async () => {
+          const read = await api.client.conversation.read({ thread: 'conversation' });
 
-  invariant(message && result, 'the thread holds the message and the tool result');
-
-  const forget = (sequence: number) =>
-    api.client.conversation.forget({
-      clientActionID: crypto.randomUUID(),
-      thread: 'conversation',
-      sequence,
-    });
-
-  // sends one more message and answers the events that its turn opens with
-  const readNextTurn = async () => {
-    nixie.guest.addReplies({ text: 'Back again.' });
-
-    await sendClientMessage(api.client, { text: 'And again' }, 'Back again.');
-
-    const turn = nixie.guest.turns.at(-1);
-
-    invariant(turn, 'the next turn started');
-
-    return turn.input.map((entry) => entry.text).join('\n');
+          return read.records;
+        },
+      };
+    },
   };
-
-  return { nixie, api, message: message.sequence, result: result.sequence, forget, readNextTurn };
 }
 
-test("it lists the owner's forget of a message in the next turn's events by the message sequence", async () => {
-  const ctx = await setupTest();
+test('it removes the record with no approval when the rules allow the tool, and posts the notice', async () => {
+  const base = setupTest();
 
-  await ctx.forget(ctx.message);
-
-  const turn = await ctx.readNextTurn();
-
-  expect(turn).toInclude(`the owner forgot message ${String(ctx.message)}`);
-  expect(turn).not.toInclude('blue pot');
-});
-
-test("it adds no message line to the next turn's events for a forget of a tool result", async () => {
-  const ctx = await setupTest();
-
-  await ctx.forget(ctx.result);
-
-  const turn = await ctx.readNextTurn();
-
-  expect(turn).not.toInclude('forgot message');
-});
-
-test("it adds no line to the next turn's events when the message notice is off", async () => {
-  const ctx = await setupTest(['forget_notices:', '  message: false']);
-
-  await ctx.forget(ctx.message);
-
-  const turn = await ctx.readNextTurn();
-
-  expect(turn).not.toInclude('forgot message');
-});
-
-test("it adds no line to the next turn's events for a message that the assistant forgot", async () => {
-  const ctx = await setupTest();
+  const ctx = await base.startAllowedForget();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'log.forget', input: { record: String(ctx.message) } } },
+    { toolUse: { name: 'log.forget', input: { record: String(ctx.target) } } },
     { text: 'Removed it.' },
   );
 
   await sendClientMessage(ctx.api.client, { text: 'Forget my first message.' }, 'Removed it.');
 
-  const turn = await ctx.readNextTurn();
+  const read = await ctx.api.client.conversation.read({ thread: 'conversation' });
+  const listed = await ctx.api.client.approvals.listItems();
 
-  expect(turn).not.toInclude('forgot message');
+  expect(listed.items.filter((entry) => entry.body?.fields['kind'] !== undefined)).toStrictEqual(
+    [],
+  );
+
+  expect(read.records.find((record) => record.sequence === ctx.target)?.isRemoved).toBe(true);
+
+  expect(read.records.find((record) => record.removal !== undefined)?.removal).toStrictEqual({
+    kind: 'owner_message',
+    sequence: ctx.target,
+    callSequence: expect.any(Number),
+  });
+});
+
+test('it ends the turn that made the call, runs its step again on a rebuilt session, and forgets the record once', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startAllowedForget();
+
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'log.forget', input: { record: String(ctx.target) } } },
+    { text: 'Removed it.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'Forget my first message.' }, 'Removed it.');
+
+  const read = await ctx.api.client.conversation.read({ thread: 'conversation' });
+
+  const kinds = read.records.map((record) => record.kind);
+  const outcome = kinds.indexOf('action.outcome');
+  const errored = kinds.indexOf('task.step_errored');
+  const reply = kinds.lastIndexOf('model.reply');
+
+  expect(kinds.filter((kind) => kind === 'erasure.started')).toHaveLength(1);
+  expect(kinds.slice(errored)).toContain('model.session_opened');
+  expect(reply).toBeGreaterThan(outcome);
+  expect(read.lastStepEnd?.kind).toBe('task.step_committed');
+});
+
+test('it asks first under the starter rules, with the record on the card, and removes it once you approve', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startStarterRulesForget();
+
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'log.forget', input: { record: `#${String(ctx.target)}` } } },
+    { text: 'I asked you first.' },
+  );
+
+  await sendClientMessage(
+    ctx.api.client,
+    { text: 'Forget my first message.' },
+    'I asked you first.',
+  );
+
+  const listed = await ctx.api.client.approvals.listItems();
+
+  const item = listed.items.find((entry) => entry.body?.fields['kind'] === 'owner_message');
+
+  invariant(item, 'the call asks');
+
+  await ctx.api.client.approvals.answerProposal({
+    proposalID: item.proposal.proposalID,
+    actionHash: item.proposal.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await waitForCondition(async () => {
+    const records = await ctx.readThread();
+
+    return records.some((record) => record.removal !== undefined);
+  });
+
+  const records = await ctx.readThread();
+
+  expect(item.body?.fields).toStrictEqual({
+    record: `#${String(ctx.target)}`,
+    kind: 'owner_message',
+    text: 'The shed key sits under the blue pot.',
+    moments: '0',
+    'memory items': '0',
+  });
+
+  expect(records.find((record) => record.sequence === ctx.target)).toStrictEqual({
+    isRemoved: true,
+    kind: 'owner_message',
+    recordedAt: expect.toBeValidDate(),
+    sequence: ctx.target,
+    thread: 'conversation',
+  });
+
+  expect(
+    records.filter((record) => record.forget !== undefined).map((record) => record.kind),
+  ).toStrictEqual(['erasure.started', 'erasure.finished']);
+
+  expect(records.find((record) => record.removal !== undefined)?.removal).toStrictEqual({
+    kind: 'owner_message',
+    sequence: ctx.target,
+    callSequence: expect.any(Number),
+  });
 });
