@@ -1,6 +1,6 @@
 import type { RevokeResult } from '@heynixie/credentials';
-import type { Definitions, Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { revocationRecordedCodec } from '../record/revocation-recorded-codec';
 
 export interface RevocationWriter {

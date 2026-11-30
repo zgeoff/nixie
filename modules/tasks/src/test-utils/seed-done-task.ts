@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeStepCommit } from '../step/write-step-commit';
 import { claimTask } from '../task/projection/claim-task';

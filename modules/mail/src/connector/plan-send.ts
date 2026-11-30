@@ -1,5 +1,5 @@
 import { parseDuration } from '@heynixie/clock';
-import { maxWakeDurationMs, minWakeDurationMs } from '@heynixie/triggers';
+import { maxWakeDurationMs, minWakeDurationMs } from '@heynixie/triggers/wake';
 import { buildOutgoingMail } from '../parse/build-outgoing-mail';
 import type { OutgoingDraft } from '../parse/build-outgoing-mail';
 import { readMailFields } from '../store/read-mail-fields';

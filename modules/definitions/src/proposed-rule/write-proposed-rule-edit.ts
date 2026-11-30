@@ -1,4 +1,4 @@
-import { ruleBodySchema } from '@heynixie/policy';
+import { ruleBodySchema } from '@heynixie/policy/rules';
 import type { ProposalContext, SharedProposalState } from '@heynixie/proposals';
 import { readProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';

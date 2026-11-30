@@ -7,7 +7,7 @@ import {
   localBackupFileReads,
   parseBackupFile,
   readBackupSets,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import { createStagedSet } from './create-staged-set';
 
 async function setupTest() {

@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { toArmedEntry, triggerArmedCodec } from '../record/trigger-armed-codec';
 import type { ArmedDefinition } from '../types';

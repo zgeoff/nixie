@@ -1,4 +1,4 @@
-import { readLiveAddressRefs } from '@heynixie/connections';
+import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { SeedResult } from '@heynixie/definitions';
 import { runInForceSeed } from '@heynixie/definitions';
 import { readArmedReminders } from '@heynixie/reminders';

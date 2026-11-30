@@ -7,7 +7,7 @@ import {
   runProjectionRebuild,
   withWriteTransaction,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import {
   answerProposal,
   readOpenProposals,

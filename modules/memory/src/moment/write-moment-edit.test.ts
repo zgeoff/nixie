@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readMomentRows } from '../test-utils/read-moment-rows';
 import { startTestMemory } from '../test-utils/start-test-memory';

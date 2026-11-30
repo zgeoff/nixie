@@ -4,7 +4,7 @@ import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { harnessCapabilities } from '@heynixie/wire';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
 import type { LiveInboxMessage } from '../types';

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { CredentialRefusalError, buildValueForms, scrubText } from '@heynixie/egress';
+import { CredentialRefusalError, buildValueForms, scrubText } from '@heynixie/egress/credential';
 import { buildStubResolver, startTestSite } from '@heynixie/egress/test-utils';
 import type { SecretSpec } from '@heynixie/sandbox';
 import { createCredentialStore } from './create-credential-store';

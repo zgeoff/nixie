@@ -1,4 +1,4 @@
-import type { ContentSource, JSONObject } from '@heynixie/log';
+import type { ContentSource, JSONObject } from '@heynixie/log/records';
 import type { QuoteEvidence } from '../types';
 import type { ReviewReason, TypedEvidenceFrame } from './gate-context';
 

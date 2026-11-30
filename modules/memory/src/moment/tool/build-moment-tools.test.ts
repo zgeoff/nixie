@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';

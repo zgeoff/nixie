@@ -1,7 +1,7 @@
 import { chargeBudgetsInTransaction, creditBudgetChargesInTransaction } from '@heynixie/budgets';
 import { seedBudgetInForce } from '@heynixie/budgets/test-utils';
 import { systemClock } from '@heynixie/clock';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';

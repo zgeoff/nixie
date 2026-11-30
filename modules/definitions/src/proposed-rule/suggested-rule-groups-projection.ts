@@ -1,5 +1,5 @@
-import type { Projection } from '@heynixie/log';
-import { actionAnsweredCodec } from '@heynixie/policy';
+import type { Projection } from '@heynixie/log/records';
+import { actionAnsweredCodec } from '@heynixie/policy/action';
 import { proposalsSettledCodec, proposalsWithdrawnCodec } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import { rulesChangeLapsedCodec } from '../change/rules-change-lapsed-codec';

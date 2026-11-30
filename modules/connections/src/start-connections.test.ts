@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { CredentialRemovedError } from '@heynixie/credentials';
 import { buildIDToken } from '@heynixie/credentials/test-utils';
-import { readErasureFinishedSequence, readRecordKeys, readRecords } from '@heynixie/log';
+import { readErasureFinishedSequence } from '@heynixie/log/erasure';
+import { readRecordKeys, readRecords } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
 import { revocationRecordedCodec } from './record/revocation-recorded-codec';
 import type { ConnectionsHarnessOptions } from './test-utils/start-connections-harness';

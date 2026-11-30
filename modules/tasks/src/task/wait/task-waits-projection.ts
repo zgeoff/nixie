@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { TasksTables } from '../../types';

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { buildAlwaysAllowRule, toolShapes } from '@heynixie/policy';
+import { buildAlwaysAllowRule, toolShapes } from '@heynixie/policy/rules';
 import { fillComputerLists } from './fill-computer-lists';
 
 function setupTest() {

@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
-import type { InboxImage, InboxMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
+import type { InboxImage, InboxMessage } from '@heynixie/wire/guest';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { MessageTimeOptions, TurnGaps } from '../types';
 import { renderImageMarkers } from '../utils/render-image-markers';

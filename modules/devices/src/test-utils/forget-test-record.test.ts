@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readOpenErasures } from '@heynixie/log';
+import { readOpenErasures } from '@heynixie/log/erasure';
 import { startTestDevices } from './start-test-devices';
 
 test('#forgetTestRecord blanks the region that shows the record and leaves no erasure open', async () => {

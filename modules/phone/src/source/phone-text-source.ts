@@ -1,4 +1,4 @@
-import type { TextSource } from '@heynixie/triggers';
+import type { TextSource } from '@heynixie/triggers/wake';
 import { readStoredText } from '../store/read-stored-text';
 import { phoneSourceID } from './phone-source-id';
 

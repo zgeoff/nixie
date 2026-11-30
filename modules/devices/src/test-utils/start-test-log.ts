@@ -3,8 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
-import type { Log, Writer } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestWriter } from '@heynixie/log/test-utils';
 
 // The log of a writer that the test can stop, as a restart does.

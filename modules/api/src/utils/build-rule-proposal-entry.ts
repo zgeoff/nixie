@@ -1,6 +1,6 @@
 import type { PendingRuleProposal } from '@heynixie/definitions';
-import type { Rule } from '@heynixie/policy';
-import { describeCondition } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
+import { describeCondition } from '@heynixie/policy/rules';
 import { toConditionField } from './to-condition-field';
 
 // The condition of a rule version reads as yours: a proposal reaches you through the seed or your

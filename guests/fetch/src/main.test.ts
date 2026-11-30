@@ -2,12 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  decodeFetchReply,
-  encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
-} from '@heynixie/wire';
+import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 
 async function setupTest() {
   const root = await mkdtemp(join(tmpdir(), 'fetch-main-'));

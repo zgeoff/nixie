@@ -1,0 +1,17 @@
+export type { AddressCheck } from '../../make-address-check';
+export { makeAddressCheck } from '../../make-address-check';
+export type { IPAddress } from '../../parse-ip-address';
+export { parseIPAddress } from '../../parse-ip-address';
+export type { HostLookups } from '../../resolve-host-addresses';
+export { resolveHostAddresses } from '../../resolve-host-addresses';
+export { isLoopbackHost } from '../../range/is-loopback-host';
+export { toBareHost } from '../../to-bare-host';
+export type { CheckingProxy, CheckingProxyOptions, SocketProxy } from '../../start-checking-proxy';
+export { startCheckingProxy, startSocketProxy } from '../../start-checking-proxy';
+export { formatIPv4OnlyReason } from '../../format-ipv4-only-reason';
+export { isIPv6Only } from '../../is-ipv6-only';
+export type { ConnectAddress } from '../../pick-connect-address';
+export { pickConnectAddress } from '../../pick-connect-address';
+export type { CIDRRange } from '../../range/parse-cidr';
+export { parseCIDR } from '../../range/parse-cidr';
+export { makeRangeCheck } from '../../range/make-range-check';

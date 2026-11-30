@@ -1,4 +1,4 @@
-import type { ErasureHandle } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
 import { readLegacyOpenItemForgets } from '../item/erasure/read-legacy-open-item-forgets';
 import type { ItemErasureRequest, StoreParts } from '../types';
 

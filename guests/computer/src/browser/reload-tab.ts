@@ -1,4 +1,4 @@
-import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { goTab } from './go-tab';
 import { readTabPage } from './read-tab-page';
 import type { Tab } from './types';

@@ -1,7 +1,9 @@
-import type { ActionConnector, ProviderResponse } from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
-import type { Lease, TasksContext } from '@heynixie/tasks';
-import { LeaseLostError, startLeaseRenewal, waitAtFaultPoint } from '@heynixie/tasks';
+import type { ActionConnector, ProviderResponse } from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
+import type { Lease } from '@heynixie/tasks/runner';
+import { startLeaseRenewal, waitAtFaultPoint } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { LeaseLostError } from '@heynixie/tasks/task';
 import type { ActionsTables, OutcomeReason } from '../types';
 import type { ActionAttemptOptions } from './action-attempt-options';
 import { buildAttemptKey } from './build-attempt-key';

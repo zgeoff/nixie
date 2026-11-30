@@ -1,6 +1,6 @@
 import { forgettableKinds } from '@heynixie/contract';
-import type { RecordKind } from '@heynixie/log';
-import { probeOpenPlaceRecord } from '@heynixie/policy';
+import type { RecordKind } from '@heynixie/log/records';
+import { probeOpenPlaceRecord } from '@heynixie/policy/place';
 import type { Kysely } from 'kysely';
 import type { APITables } from '../types';
 import { unthreadedPlaceKinds } from './unthreaded-place-kinds';

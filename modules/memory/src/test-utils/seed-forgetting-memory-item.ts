@@ -1,4 +1,4 @@
-import { setFaultPointHandler } from '@heynixie/tasks';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
 import type { VersionRef } from '../types';
 import type { MemoryItemRequest } from './create-memory-item';

@@ -1,5 +1,5 @@
-import { parseJSONObject } from '@heynixie/log';
-import type { LogTables } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
+import type { LogTables } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
 import { memoryEvidencePurgeClosedCodec } from '../record/memory-evidence-purge-closed-codec';

@@ -1,4 +1,4 @@
-import type { RecordKind } from '@heynixie/log';
+import type { RecordKind } from '@heynixie/log/records';
 
 // The records after which a session no longer holds what it held before.
 export const sessionResetKinds: readonly RecordKind[] = [

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ImageRow, ImageTables } from './image-tables';
 
 // An image by its short ID, or by its UUID, which a session can hold from before the short ID.

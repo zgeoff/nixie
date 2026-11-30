@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildShortIDFromUUID } from '@heynixie/db';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
 import invariant from 'tiny-invariant';
 import { startTestMemory } from '../test-utils/start-test-memory';
 import type { MemoryTables } from '../types';

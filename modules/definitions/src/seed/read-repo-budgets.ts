@@ -1,4 +1,4 @@
-import { budgetPeriods, storedBudgetCountsSchema } from '@heynixie/policy';
+import { budgetPeriods, storedBudgetCountsSchema } from '@heynixie/policy/budget';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { DefinitionBudget, DefinitionsInForce } from '../types';

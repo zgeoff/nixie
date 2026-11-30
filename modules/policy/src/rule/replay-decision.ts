@@ -1,4 +1,4 @@
-import type { Decision, JSONObject } from '@heynixie/log';
+import type { Decision, JSONObject } from '@heynixie/log/records';
 import type { CallDestination, Effect, PolicyDecision } from '../types';
 import { effectNames } from '../utils/effect-names';
 import type { DecisionPointOptions } from './make-decision-point';

@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { readConnectionRows } from '../connection/read-connection-rows';
 import { runWithoutCodec } from '../record/run-without-codec';
 import type { ServiceContext } from '../service-context';

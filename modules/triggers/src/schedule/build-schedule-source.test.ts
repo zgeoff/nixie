@@ -1,13 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { triggerSchema } from '@heynixie/contract';
-import {
-  pauseNixieInTransaction,
-  readRecords,
-  resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log/pause';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
-import { writeTaskControl } from '@heynixie/tasks';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';

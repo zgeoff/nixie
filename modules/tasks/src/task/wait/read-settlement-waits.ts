@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { TasksTables } from '../../types';

@@ -1,4 +1,4 @@
-import type { ConnectionMailbox } from '@heynixie/triggers';
+import type { ConnectionMailbox } from '@heynixie/triggers/source';
 
 // The ID of the mail source that polls Gmail, and the source of each Gmail mailbox.
 export const gmailSourceID = 'gmail';

@@ -1,4 +1,4 @@
-import { canBeBotChallenge } from '@heynixie/wire';
+import { canBeBotChallenge } from '@heynixie/wire/fetch';
 
 export interface Landing {
   readonly url: string;

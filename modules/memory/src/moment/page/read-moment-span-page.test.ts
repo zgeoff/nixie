@@ -1,14 +1,14 @@
 /* oxlint-disable id-length -- the image pointer's field is n, as the number input of log.read_image names it */
 import { expect, test } from 'bun:test';
 import { removeSummaryKeys } from '@heynixie/compaction';
-import { readRecordAttachments, writeRecords } from '@heynixie/log';
+import { readRecordAttachments, writeRecords } from '@heynixie/log/records';
 import { buildLogSeeder, removeTestRecordKey } from '@heynixie/log/test-utils';
 import {
   workerRunEndedCodec,
   workerRunStartedCodec,
   workerTurnEndedCodec,
 } from '@heynixie/sessions/worker-records';
-import { taskMessageCodec } from '@heynixie/tasks';
+import { taskMessageCodec } from '@heynixie/tasks/inbox';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { startTestMemory } from '../../test-utils/start-test-memory';

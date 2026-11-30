@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import type { TaskBrief } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import type { TaskBrief } from '@heynixie/tasks/task';
 import type { HistoryTurn } from '../turn/read-recent-turns';
 import type { BriefPlace } from './pick-brief-place';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { McpToolOverride } from '@heynixie/policy';
+import type { McpToolOverride } from '@heynixie/policy/mcp';
 import { buildToolForm } from '../test-utils/build-tool-form';
 import { pickFitFault } from './pick-fit-fault';
 

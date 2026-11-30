@@ -1,9 +1,6 @@
-import type { TasksContext } from '@heynixie/tasks';
-import {
-  conversationTaskID,
-  readToolHolders,
-  writeThreadRecordInTransaction,
-} from '@heynixie/tasks';
+import { readToolHolders, writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { OnPinMoved } from '../types';
 import { buildToolChangeNote } from './build-tool-change-note';
 

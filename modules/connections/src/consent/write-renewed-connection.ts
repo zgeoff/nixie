@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { removeKey } from '../backend/mint-key';
 import type { ConnectionAccount } from '../connection/open-connection-values';
 import { openConnectionValues, sealConnectionValues } from '../connection/open-connection-values';

@@ -1,6 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import type { RuleSource } from '@heynixie/policy';
-import { taskMessageCodec, triggerMailWokeCodec } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
+import { taskMessageCodec } from '@heynixie/tasks/inbox';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import type { StepPolicyFrame } from '@heynixie/tools/definition';
 import type { SessionFrame } from '../types';
 

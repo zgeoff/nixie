@@ -2,14 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ComputerGuestFrame, ComputerRequest } from '@heynixie/wire';
+import type { ComputerGuestFrame, ComputerRequest } from '@heynixie/wire/computer';
 import {
   decodeComputerGuestFrame,
   encodeComputerMessage,
-  encodeFrame,
-  makeFrameDecoder,
   runComputerGuest,
-} from '@heynixie/wire';
+} from '@heynixie/wire/computer';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import { chromium } from 'playwright-core';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { makeComputerHandler } from './make-computer-handler';

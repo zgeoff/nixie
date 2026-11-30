@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
-import { triggerMailWokeCodec } from '@heynixie/tasks';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import { buildStepPolicyFrame } from './build-step-policy-frame';
 import { collectRecordSources } from './collect-record-sources';
 

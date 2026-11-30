@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
-import type { RecordKind } from '@heynixie/log';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
-import type { RunnerAction, TaskRunnerDefinition, TasksContext } from '@heynixie/tasks';
+import type { RecordKind } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import type { RunnerAction, TaskRunnerDefinition } from '@heynixie/tasks/runner';
 import {
   buildTaskRunnerRegistry,
   conversationRunner,
   sandboxRunner,
   writeStepCommit,
-  writeTaskControl,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';

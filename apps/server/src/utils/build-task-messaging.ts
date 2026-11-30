@@ -1,5 +1,5 @@
-import type { TaskMessaging, TaskProfile } from '@heynixie/tasks';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { TaskMessaging, TaskProfile } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 
 interface MessagingConfig {
   readonly owner: { readonly name: string | null };

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { makeErasureRunner, readOpenErasures } from '@heynixie/log';
+import { makeErasureRunner, readOpenErasures } from '@heynixie/log/erasure';
 import { buildTestErasable, buildTestErasureEffects, startTestLog } from '@heynixie/log/test-utils';
 import type { Logger } from '@heynixie/logger';
 import { runErasureWatchPass } from './run-erasure-watch-pass';

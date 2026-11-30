@@ -1,4 +1,4 @@
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import type { MailFileReader } from '../types';
 import { buildMailBodyFields } from './build-mail-body-fields';
 import { readSendFiles } from './read-send-files';

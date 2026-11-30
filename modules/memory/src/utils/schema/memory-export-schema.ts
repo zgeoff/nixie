@@ -1,4 +1,4 @@
-import { ownerImageMediaTypes } from '@heynixie/tasks';
+import { ownerImageMediaTypes } from '@heynixie/tasks/inbox';
 import { z } from 'zod';
 import {
   earlierMemoryExportSchemaVersion,

@@ -1,5 +1,5 @@
-import { buildTransactionLog, writeRecordsInTransaction } from '@heynixie/log';
-import { writeInboxRecordsInTransaction } from '@heynixie/tasks';
+import { buildTransactionLog, writeRecordsInTransaction } from '@heynixie/log/records';
+import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import type { Transaction } from 'kysely';
 import {
   mailArrivedFieldsSchema,

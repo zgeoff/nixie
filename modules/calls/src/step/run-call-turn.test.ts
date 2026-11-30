@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
-import { buildActionProposalInput } from '@heynixie/policy';
+import { writeRecords } from '@heynixie/log/records';
+import { buildActionProposalInput } from '@heynixie/policy/action';
 import { startTestTasks } from '@heynixie/sessions/test-utils';
-import type { StepInput, StepResult } from '@heynixie/tasks';
+import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
 import { runCallTurn } from './run-call-turn';

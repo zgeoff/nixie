@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { pickCarriedLimits } from '../../run/pick-carried-limits';
 import { readMeterReads } from '../../run/read-meter-reads';
 import { readPieceCounts } from '../../run/read-piece-counts';

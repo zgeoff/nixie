@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { BudgetsContext } from '@heynixie/budgets';
 import { buildBuiltInBudgets, readBudgetLedger } from '@heynixie/budgets';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { buildActionHash } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { buildActionHash } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '../build-tool-registry';
 import type { ToolCallOptions } from '../call-record/tool-call-options';

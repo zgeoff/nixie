@@ -1,6 +1,6 @@
 import type { WorkerRunLimits } from '@heynixie/models';
-import type { TaskStartBounds } from '@heynixie/tasks';
-import { buildModelChoiceSchema } from '@heynixie/tasks';
+import { buildModelChoiceSchema } from '@heynixie/tasks/runner';
+import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { WorkerRunFacts } from './plan-worker-run';

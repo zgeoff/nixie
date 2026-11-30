@@ -1,4 +1,4 @@
-import type { ActionConnector, CheckResponse } from '@heynixie/connectors';
+import type { ActionConnector, CheckResponse } from '@heynixie/connectors/connector';
 import { z } from 'zod';
 import type { CodingAdapter, SessionRef } from '../types';
 import { codingToolNames } from './coding-tool-names';

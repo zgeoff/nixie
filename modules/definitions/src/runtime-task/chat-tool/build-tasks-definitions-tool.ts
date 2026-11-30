@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { readDefinitionListings } from '../read-definition-listings';
 import type { ChatToolOptions } from './chat-tool-options';

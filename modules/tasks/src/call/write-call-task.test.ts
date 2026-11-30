@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readCallTask } from './read-call-task';
 import { writeCallTask } from './write-call-task';

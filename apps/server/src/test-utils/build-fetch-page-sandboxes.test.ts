@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
-import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire';
+import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
 import { buildFetchPageSandboxes } from './build-fetch-page-sandboxes';
 
 function setupTest() {

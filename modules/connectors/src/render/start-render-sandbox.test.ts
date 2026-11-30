@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { RenderRequest } from '@heynixie/wire';
+import type { RenderRequest } from '@heynixie/wire/render';
 import { buildMockRenderRequest } from '@heynixie/wire/test-utils';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { makeStubRenderer } from '../test-utils/make-stub-renderer';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import { startShortIDDraws } from './start-short-id-draws';
 
 test('it gives the listed short IDs in order', () => {

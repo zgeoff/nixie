@@ -4,7 +4,7 @@ import type {
   CheckResponse,
   ProviderResponse,
   Reconcile,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/connector';
 
 interface StubConnector {
   readonly connector: ActionConnector;

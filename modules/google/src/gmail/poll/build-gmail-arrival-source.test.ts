@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { parseJSONObject, readRecords } from '@heynixie/log';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { startTriggerSources } from '@heynixie/triggers';
+import { startTriggerSources } from '@heynixie/triggers/source';
 import {
   readTestTriggerRows,
   seedWakeRule,

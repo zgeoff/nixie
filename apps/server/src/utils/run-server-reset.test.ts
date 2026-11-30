@@ -17,9 +17,9 @@ import {
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { createDeviceStreams, readDeviceByIdentity } from '@heynixie/devices';
 import { makeDeviceToolCaller, seedScreenOnDevice } from '@heynixie/devices/test-utils';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
-import { createConversationTask, startTaskClaimPools } from '@heynixie/tasks';
+import { createConversationTask, startTaskClaimPools } from '@heynixie/tasks/task';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { makeGatedCall } from '@heynixie/testing';
 import { runTestSeed } from '../test-utils/run-test-seed';

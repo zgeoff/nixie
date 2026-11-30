@@ -1,4 +1,4 @@
-import type { McpToolOverride } from '@heynixie/policy';
+import type { McpToolOverride } from '@heynixie/policy/mcp';
 import { toSDKToolName } from '@heynixie/tools/names';
 import { buildMissingToolFault } from '../declaration/build-missing-tool-fault';
 import { buildProxiedToolName, pickNameRefusal } from '../name/pick-name-refusal';

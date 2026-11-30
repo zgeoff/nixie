@@ -1,5 +1,5 @@
-import type { PendingActionProposal } from '@heynixie/policy';
-import { buildActionProposalSentence, readPendingActionProposals } from '@heynixie/policy';
+import type { PendingActionProposal } from '@heynixie/policy/action';
+import { buildActionProposalSentence, readPendingActionProposals } from '@heynixie/policy/action';
 import { runActionProposalAnswer } from '../proposal/run-action-proposal-answer';
 import type { ActionProposalAnswer } from '../proposal/types';
 import type { APIContext } from '../types';

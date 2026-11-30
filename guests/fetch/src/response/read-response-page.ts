@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
-import type { FetchLimits, FetchReply } from '@heynixie/wire';
-import { findBotChallenge, stripLinkMarks } from '@heynixie/wire';
+import type { FetchLimits, FetchReply } from '@heynixie/wire/fetch';
+import { findBotChallenge } from '@heynixie/wire/fetch';
+import { stripLinkMarks } from '@heynixie/wire/text';
 import { buildTextWithinLimit } from '../page/build-text-within-limit';
 import { buildReadableText } from '../utils/build-readable-text';
 import { decodeContent } from './decode-content';

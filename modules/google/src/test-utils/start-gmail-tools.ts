@@ -1,6 +1,6 @@
-import type { ConnectorAction } from '@heynixie/connections';
+import type { ConnectorAction } from '@heynixie/connections/connector';
 import { startTestLog } from '@heynixie/connectors/test-utils';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ToolContext } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
@@ -8,7 +8,7 @@ import type { ToolCallOptions, ToolRetryOptions } from '@heynixie/tools/run';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue } from '@heynixie/tools/test-utils';
 import type { TestTriggers } from '@heynixie/triggers/test-utils';
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildCalendarActions } from '../calendar/build-calendar-actions';

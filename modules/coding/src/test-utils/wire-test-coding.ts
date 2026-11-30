@@ -1,11 +1,12 @@
 import { expect } from 'bun:test';
-import { parseJSONObject } from '@heynixie/log';
-import type { TaskRunnerDefinition, TasksContext } from '@heynixie/tasks';
-import { buildStepRunID } from '@heynixie/tasks';
+import { parseJSONObject } from '@heynixie/log/records';
+import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { buildMockTaskStartBounds, createTestConversationClaim } from '@heynixie/tasks/test-utils';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import type { TriggerContext } from '@heynixie/triggers';
-import { deliverTriggerBatch } from '@heynixie/triggers';
+import type { TriggerContext } from '@heynixie/triggers/source';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { buildTestTriggerCore } from '@heynixie/triggers/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';

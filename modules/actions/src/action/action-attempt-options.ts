@@ -1,4 +1,4 @@
-import type { ConnectorLookup } from '@heynixie/connectors';
+import type { ConnectorLookup } from '@heynixie/connectors/connector';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { AdmitTool } from '../types';
 import type { AttemptCheck } from './attempt-check';

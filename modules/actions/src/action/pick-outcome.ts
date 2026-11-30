@@ -1,4 +1,4 @@
-import type { ProviderResponse } from '@heynixie/connectors';
+import type { ProviderResponse } from '@heynixie/connectors/connector';
 import type { Outcome } from '../types';
 
 export function pickOutcome(

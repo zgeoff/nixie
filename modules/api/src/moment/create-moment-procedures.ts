@@ -1,5 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readForgetBackupState } from '../forget/read-forget-backup-state';

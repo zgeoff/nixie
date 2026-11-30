@@ -1,5 +1,5 @@
-import { StepFailedError } from '@heynixie/tasks';
-import type { ModelAPIErrorKind } from '@heynixie/wire';
+import { StepFailedError } from '@heynixie/tasks/runner';
+import type { ModelAPIErrorKind } from '@heynixie/wire/guest';
 import { match } from 'ts-pattern';
 import { modelAPIReasonPrefix } from './model-api-reason-prefix';
 

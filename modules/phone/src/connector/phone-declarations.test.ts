@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parsePlace } from '@heynixie/policy';
+import { parsePlace } from '@heynixie/policy/place';
 import { buildPolicyCall, buildTestDecisionPoint } from '@heynixie/policy/test-utils';
 import { checkSendArguments } from './check-send-arguments';
 import { phoneDeclarations } from './phone-declarations';

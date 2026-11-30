@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { ProposalContext } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import { writeRuntimeRuleState } from '../runtime/write-runtime-rule-state';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
-import { formatLinkMark } from '@heynixie/wire';
+import { formatLinkMark } from '@heynixie/wire/text';
 import { buildTestMailPorts } from './build-test-mail-ports';
 
 function setupTest() {

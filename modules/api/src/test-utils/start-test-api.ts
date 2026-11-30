@@ -7,31 +7,30 @@ import type { Clock } from '@heynixie/clock';
 import { codingProjections } from '@heynixie/coding';
 import type { WiredTestCoding } from '@heynixie/coding/test-utils';
 import { wireTestCoding } from '@heynixie/coding/test-utils';
-import type { ConnectionsPort } from '@heynixie/connections';
-import { computerTakeoverRecordTopics, imagesRecordTopics } from '@heynixie/connectors';
+import type { ConnectionsPort } from '@heynixie/connections/runtime';
+import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
+import { imagesRecordTopics } from '@heynixie/connectors/image';
 import {
   checkPromptProposal,
   readDefinitionNotices,
   readDefinitionVersion,
 } from '@heynixie/definitions';
 import { definitionTaskProjections } from '@heynixie/definitions/test-utils';
-import type { ErasureRunnerControl, Writer } from '@heynixie/log';
-import { logProjections, makeErasureRunner, registerRecordTopics } from '@heynixie/log';
+import type { ErasureRunnerControl } from '@heynixie/log/erasure';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import { logProjections, registerRecordTopics } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { McpPort } from '@heynixie/mcp';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
-import { placesProjection } from '@heynixie/policy';
+import { placesProjection } from '@heynixie/policy/place';
 import { createPlanLoginsHolder, spendProjections } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
-import type { ReadDefinitionVersion } from '@heynixie/tasks';
-import {
-  buildTaskRunnerRegistry,
-  conversationRunner,
-  sandboxRunner,
-  tasksProjections,
-} from '@heynixie/tasks';
+import { buildTaskRunnerRegistry, conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
+import type { ReadDefinitionVersion } from '@heynixie/tasks/task';
+import { tasksProjections } from '@heynixie/tasks/task';
 import type { TestDefinitionStore } from '@heynixie/tasks/test-utils';
 import {
   buildTestDefinitionStore,

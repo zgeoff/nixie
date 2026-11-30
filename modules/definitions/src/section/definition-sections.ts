@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 // A fault in one file of a section, which never refuses the seed.
 export interface SectionProblem {

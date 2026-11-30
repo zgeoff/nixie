@@ -1,4 +1,8 @@
-import { queueCommitHook, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  queueCommitHook,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import type { DefinitionsContext } from '../runtime-task/types';

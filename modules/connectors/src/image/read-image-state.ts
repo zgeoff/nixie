@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { readRecordKeys } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { readRecordKeys } from '@heynixie/log/records';
 import { readImageRow } from './read-image-row';
 
 export type ImageState = 'missing' | 'forgotten' | 'ok';

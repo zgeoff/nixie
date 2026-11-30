@@ -3,7 +3,7 @@ import type { MemoryKillRead } from '@heynixie/sandbox';
 import { watchMemoryKills } from '@heynixie/sandbox';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { makeGatedCall, waitForCondition } from '@heynixie/testing';
-import type { FetchRequest } from '@heynixie/wire';
+import type { FetchRequest } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import type { PageHop } from '../page/gate-page-hops';

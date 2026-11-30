@@ -1,6 +1,6 @@
 import { modelTurnEndedCodec } from '@heynixie/models';
-import type { RunMeter } from '@heynixie/tasks';
-import { readRunRecords } from '@heynixie/tasks';
+import type { RunMeter } from '@heynixie/tasks/runs';
+import { readRunRecords } from '@heynixie/tasks/runs';
 
 export function buildTurnsMeter(): RunMeter {
   return {

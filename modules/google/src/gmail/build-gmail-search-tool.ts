@@ -1,5 +1,5 @@
-import type { ConnectorContext } from '@heynixie/connections';
-import type { JSONObject } from '@heynixie/log';
+import type { ConnectorContext } from '@heynixie/connections/connector';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ConnectorFailure, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';

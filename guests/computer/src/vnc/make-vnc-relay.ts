@@ -1,5 +1,5 @@
-import type { SendVNCFrame, VNCFrame } from '@heynixie/wire';
-import { vncChunkLimitBytes } from '@heynixie/wire';
+import type { SendVNCFrame, VNCFrame } from '@heynixie/wire/computer';
+import { vncChunkLimitBytes } from '@heynixie/wire/computer';
 import { isInputMessage } from './is-input-message';
 import type { ConnectVNC, VNCLink } from './types';
 

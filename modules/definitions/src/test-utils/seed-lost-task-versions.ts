@@ -1,4 +1,4 @@
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { DefinitionsTables } from '../types';
 
 // Leaves the versions table empty, as a database rebuilt from the records alone does

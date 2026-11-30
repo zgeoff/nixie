@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { SharedProposal } from '../answer/proposal-kind-handler';
 import type { ProposeDeps } from '../answer/types';

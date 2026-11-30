@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
-import { startDatabase } from '@heynixie/db';
-import { getDataFilePath } from '@heynixie/log';
+import { startDatabase } from '@heynixie/db/database';
+import { getDataFilePath } from '@heynixie/log/storage';
 import { sql } from 'kysely';
 
 export interface KeyStoreReader {

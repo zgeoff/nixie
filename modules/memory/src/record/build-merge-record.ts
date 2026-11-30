@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import type { MemoryProposalRow } from '../gate/gate-context';
 import type { ProposalPlan } from '../memory/write-memory-proposal';
 import { buildProposalLapseTime } from '../proposal/build-proposal-lapse-time';

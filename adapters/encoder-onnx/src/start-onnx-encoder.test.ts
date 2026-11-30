@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { createMemoryItem, startTestMemory } from '@heynixie/memory/test-utils';
 import { startONNXEncoder } from './start-onnx-encoder';
 

@@ -2,7 +2,8 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkReplySchema, decodeTurnFrame, encodeFrame, makeFrameDecoder } from '@heynixie/wire';
+import { checkReplySchema } from '@heynixie/wire/fetch';
+import { decodeTurnFrame, encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import { startStubModel } from '../test-utils/start-stub-model';
 import { runCheckGuest } from './run-check-guest';
 

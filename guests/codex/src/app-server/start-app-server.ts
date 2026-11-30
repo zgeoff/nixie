@@ -1,4 +1,4 @@
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { parseServerMessage } from './parse-server-message';

@@ -1,5 +1,5 @@
-import type { WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { readActiveNoteRow } from '../note/read-note-row';
 import { privateOpenedCodec } from '../record/private-opened-codec';
 import type { NotebookContext } from '../types';

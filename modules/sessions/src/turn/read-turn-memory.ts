@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { readSessionDeliveries } from '../session/read-session-deliveries';
 import { readSessionStart } from '../session/read-session-start';
 import type { ConversationRun, MemoryItem } from '../types';

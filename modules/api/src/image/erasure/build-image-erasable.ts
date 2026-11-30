@@ -1,5 +1,5 @@
-import { readImageForgetTargets } from '@heynixie/connectors';
-import type { Erasable } from '@heynixie/log';
+import { readImageForgetTargets } from '@heynixie/connectors/image';
+import type { Erasable } from '@heynixie/log/erasure';
 import type { APIContext } from '../../types';
 import { buildTransactionContext } from '../../utils/build-transaction-context';
 import { startImageErasure } from './start-image-erasure';

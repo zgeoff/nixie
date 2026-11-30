@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
-import { pauseNixieInTransaction, readRecords, withWriteTransaction } from '@heynixie/log';
-import { createConversationTask, createTask, readEndedRuns, writeMeterRead } from '@heynixie/tasks';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
+import { readEndedRuns, writeMeterRead } from '@heynixie/tasks/runs';
+import { createConversationTask, createTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import { createRouterClient } from '@orpc/server';
 import { createFakeClock } from '@zgeoff/testing/clock';

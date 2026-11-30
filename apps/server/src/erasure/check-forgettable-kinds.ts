@@ -1,4 +1,4 @@
-import type { ErasableDescriptor } from '@heynixie/log';
+import type { ErasableDescriptor } from '@heynixie/log/erasure';
 import { buildForgettableKindsSource } from './build-forgettable-kinds-source';
 
 // The message of a committed list file that differs from the descriptors, or null when it matches.

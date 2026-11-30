@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { waitAtFaultPoint } from '../lease/wait-at-fault-point';
 import type { TasksContext, TasksTables } from '../types';
 import { timerFiredCodec } from './codec/timer-fired-codec';

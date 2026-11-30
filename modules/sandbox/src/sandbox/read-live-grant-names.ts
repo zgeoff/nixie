@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { SandboxTables } from '../types';
 import { sandboxSpecSchema } from './sandbox-spec-schema';
 

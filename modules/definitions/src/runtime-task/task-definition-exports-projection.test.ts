@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild, writeRecords } from '@heynixie/log';
+import { runProjectionRebuild, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readTestTaskDefinitionExports } from '../test-utils/read-test-task-definition-exports';
 import { startTestDefinitions } from '../test-utils/start-test-definitions';

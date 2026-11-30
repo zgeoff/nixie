@@ -1,5 +1,5 @@
-import type { TasksContext } from '@heynixie/tasks';
-import { readCallTask } from '@heynixie/tasks';
+import { readCallTask } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { markHangUp } from '../hang-up/mark-hang-up';
 import type { CallsContext } from '../types';

@@ -1,5 +1,5 @@
-import type { TaskRunnerDefinition } from '@heynixie/tasks';
-import { taskControls } from '@heynixie/tasks';
+import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
+import { taskControls } from '@heynixie/tasks/task';
 import { queueCheckTaskID } from './queue-check-task-id';
 
 export const queueCheckRunner: TaskRunnerDefinition = {

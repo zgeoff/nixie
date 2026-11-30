@@ -13,7 +13,7 @@ import {
   writeRuntimeRule,
 } from '@heynixie/definitions';
 import { seedLegacyRuleProposal } from '@heynixie/definitions/test-utils';
-import { readRecords, runProjectionRebuild, withWriteTransaction } from '@heynixie/log';
+import { readRecords, runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
 import { readProposal, runProposalLapses } from '@heynixie/proposals';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';

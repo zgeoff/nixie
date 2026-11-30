@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { createSystemTask } from '../task/create-system-task';
 import type { TasksContext, TasksTables } from '../types';
 

@@ -1,6 +1,6 @@
 import { lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { openSpoolFile, spoolMissSchema } from '@heynixie/wire';
+import { openSpoolFile, spoolMissSchema } from '@heynixie/wire/gateway';
 import type { CaptureRow } from '../capture/read-capture-row';
 import { readCaptureRow } from '../capture/read-capture-row';
 import { removeTurnInput } from '../removal/remove-turn-input';

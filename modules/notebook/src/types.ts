@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { Selectable } from 'kysely';
 
 export const linkTypes = ['supersedes', 'disputes', 'part-of', 'cites', 'related'] as const;

@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { devicePageEventCodec } from '../record/device-page-event-codec';
 

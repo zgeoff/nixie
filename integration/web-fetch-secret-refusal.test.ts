@@ -1,10 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { webFetchDefaults } from '@heynixie/connectors';
 import {
   buildMockPageReply,
   buildStubSandboxAdapter,
   makeStubFetcher,
 } from '@heynixie/connectors/test-utils';
+import { webFetchDefaults } from '@heynixie/connectors/web';
 import type { LogFields } from '@heynixie/logger';
 import { makeOwnerTypedCheck } from '@heynixie/memory';
 import { writeOwnerMessageRecord } from '@heynixie/memory/test-utils';

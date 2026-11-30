@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeTaskControl } from '@heynixie/tasks';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { createTestStep } from '../test-utils/create-test-step';
 import { queueTestAction } from '../test-utils/queue-test-action';

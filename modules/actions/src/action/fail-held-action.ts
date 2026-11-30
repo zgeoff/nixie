@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { ActionsTables } from '../types';
 import type { ApprovedActionContext } from './create-approved-action';

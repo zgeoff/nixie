@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeImageRow } from '../image/write-image-row';
 

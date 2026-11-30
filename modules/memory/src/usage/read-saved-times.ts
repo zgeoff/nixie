@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { MemoryTables, StoreParts } from '../types';
 
 // The time each named item was first saved, by the record that created it. An item with no row has

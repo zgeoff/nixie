@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { modelTurnEndedCodec } from './model-turn-ended-codec';
 

@@ -1,5 +1,5 @@
-import { effectNames } from '@heynixie/policy';
-import type { Effect } from '@heynixie/policy';
+import { effectNames } from '@heynixie/policy/rules';
+import type { Effect } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { DefinitionsTables } from '../types';

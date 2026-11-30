@@ -1,6 +1,6 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { memoryRecalledCodec } from '@heynixie/sessions/records';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { recallLimits } from '../recall/recall-limits';
 import type {
   MemoryState,

@@ -1,4 +1,4 @@
-import type { JSONValue } from '@heynixie/log';
+import type { JSONValue } from '@heynixie/log/records';
 
 // Keys sorted, no spaces: the text that a hash covers.
 export function toCanonicalText(value: JSONValue): string {

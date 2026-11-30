@@ -1,5 +1,5 @@
-import { isFinishedState } from '@heynixie/tasks';
-import type { TasksTables } from '@heynixie/tasks';
+import { isFinishedState } from '@heynixie/tasks/task';
+import type { TasksTables } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import type { TriggersTables } from '../types';
 import { endWakeRuleInTransaction } from './end-wake-rule-in-transaction';

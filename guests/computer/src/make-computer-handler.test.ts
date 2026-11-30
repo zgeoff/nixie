@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ComputerRequest } from '@heynixie/wire';
+import type { ComputerRequest } from '@heynixie/wire/computer';
 import { makeComputerHandler } from './make-computer-handler';
 
 function setupTest() {

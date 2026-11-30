@@ -1,5 +1,6 @@
-import type { BudgetDefinition, RuleFileEntry, RuleFileWarning } from '@heynixie/policy';
-import { parseRuleFiles } from '@heynixie/policy';
+import type { BudgetDefinition } from '@heynixie/policy/budget';
+import type { RuleFileEntry, RuleFileWarning } from '@heynixie/policy/rules';
+import { parseRuleFiles } from '@heynixie/policy/rules';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 
 export interface RuleDefinitions {

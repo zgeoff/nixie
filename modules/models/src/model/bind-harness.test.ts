@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { harnessIDs } from '@heynixie/wire';
+import { harnessIDs } from '@heynixie/wire/guest';
 import { harnesses } from './bind-harness';
 
 test('it holds a definition for each harness ID, and no other', () => {

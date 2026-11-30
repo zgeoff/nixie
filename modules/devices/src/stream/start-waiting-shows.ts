@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import { screenContentSchema } from '@heynixie/contract';
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { deviceShownCodec } from '../record/device-shown-codec';
 import { readScreenRecord } from '../screen/read-screen-record';

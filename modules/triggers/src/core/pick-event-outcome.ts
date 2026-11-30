@@ -1,5 +1,5 @@
-import type { DefinitionTaskAnswer, SkipReason } from '@heynixie/tasks';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { DefinitionTaskAnswer, SkipReason } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import type { ScheduleTriggerEvent } from '../types';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { removeRecordKey } from '@heynixie/log';
+import { removeRecordKey } from '@heynixie/log/records';
 import type { ProxyCalls } from '../call/types';
 import { buildServerFacts } from '../test-utils/build-server-facts';
 import { buildToolForm } from '../test-utils/build-tool-form';

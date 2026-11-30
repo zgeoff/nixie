@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 // Gives one charge back to its budget. It sits on no thread.

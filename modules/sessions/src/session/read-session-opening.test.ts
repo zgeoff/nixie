@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildTestTaskRun } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';

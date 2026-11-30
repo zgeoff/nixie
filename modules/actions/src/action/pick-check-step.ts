@@ -1,5 +1,5 @@
-import type { CheckResponse, Reconcile } from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
+import type { CheckResponse, Reconcile } from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
 import type { CheckAnswer, OwnerReason } from '../types';
 
 export type CheckStep =

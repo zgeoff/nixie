@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { taskDefinitionSetCodec } from '../task/codec/task-definition-set-codec';
 import type { TasksContext } from '../types';
 import { readPreviousRun } from './read-previous-run';

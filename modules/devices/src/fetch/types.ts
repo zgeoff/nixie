@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
 import type { RegionContent } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { DeviceStreams } from '../stream/create-device-streams';
 import type { DeviceFetching } from '../tool/device-tool-options';
 import type { ShownRegion } from '../types';

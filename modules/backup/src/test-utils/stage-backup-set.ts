@@ -1,4 +1,4 @@
-import type { BackupSetKind, BackupSetManifest } from '@heynixie/wire';
+import type { BackupSetKind, BackupSetManifest } from '@heynixie/wire/backup';
 import { match } from 'ts-pattern';
 import { BackupPassError } from '../backup/backup-pass-error';
 import { runBackupStagePass } from '../backup/run-backup-stage-pass';

@@ -2,15 +2,15 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkReplySchema } from '@heynixie/wire/fetch';
 import {
-  checkReplySchema,
   decodeTurnFrame,
   encodeFrame,
   encodeHostFrame,
   guestFrameSchema,
   harnessCapabilities,
   makeFrameDecoder,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import { readGuestBundles } from './test-utils/read-guest-bundles';
 import { startStubHTTPToolServer } from './test-utils/start-stub-http-tool-server';

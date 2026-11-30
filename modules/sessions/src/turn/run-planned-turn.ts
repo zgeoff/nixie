@@ -1,7 +1,7 @@
-import type { StepInput, TaskBrief } from '@heynixie/tasks';
-import { ownerMessageCodec } from '@heynixie/tasks';
-import type { SessionPoint } from '@heynixie/wire';
-import { renderSystemMessage } from '@heynixie/wire';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
+import type { StepInput, TaskBrief } from '@heynixie/tasks/task';
+import type { SessionPoint } from '@heynixie/wire/guest';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { BriefPlace } from '../session/pick-brief-place';
 import type { OpeningRecord, SessionOpening } from '../session/read-session-opening';

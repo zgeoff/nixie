@@ -1,4 +1,4 @@
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { ImageProvider } from '../types';
 import type { ImagesConfig } from './images-config-schema';
 

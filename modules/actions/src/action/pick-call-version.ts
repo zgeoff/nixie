@@ -1,4 +1,4 @@
-import type { ActionAttempt } from '@heynixie/connectors';
+import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { QueuedCall } from './leased-records';
 
 // The version of the tool that every attempt carries to the connector: the one that the call was

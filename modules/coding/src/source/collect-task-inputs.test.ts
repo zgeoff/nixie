@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { TaskInputEvent } from '@heynixie/triggers';
+import type { TaskInputEvent } from '@heynixie/triggers/source';
 import type { Binding, SessionEvent, WakeEvent } from '../types';
 import { collectTaskInputs } from './collect-task-inputs';
 

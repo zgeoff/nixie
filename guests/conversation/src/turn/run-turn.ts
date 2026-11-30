@@ -1,7 +1,8 @@
 import type { Query, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import type { GuestFrame, SessionPoint } from '@heynixie/wire';
-import { foldAnthropicUsageEvent, parseAnthropicCallUsage } from '@heynixie/wire';
+import { parseAnthropicCallUsage } from '@heynixie/wire/gateway';
+import type { GuestFrame, SessionPoint } from '@heynixie/wire/guest';
+import { foldAnthropicUsageEvent } from '@heynixie/wire/text';
 import type { RequestRewriter } from '../rewrite/start-request-rewriter';
 import { startRequestRewriter } from '../rewrite/start-request-rewriter';
 import { waitForRefusal } from '../rewrite/wait-for-refusal';

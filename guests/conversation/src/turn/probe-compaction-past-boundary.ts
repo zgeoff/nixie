@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SessionPoint } from '@heynixie/wire';
+import type { SessionPoint } from '@heynixie/wire/guest';
 
 // Whether the turn can't safely resume the session: its transcript holds a compaction after the
 // entry the turn resumes at, or is there and can't be read. A resume there drops the boundary or

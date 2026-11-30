@@ -1,4 +1,4 @@
-import type { TaskMessaging } from '@heynixie/tasks';
+import type { TaskMessaging } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import { envelopeLabels } from './envelope-labels';
 import { formatEnvelopeLabel } from './format-envelope-label';

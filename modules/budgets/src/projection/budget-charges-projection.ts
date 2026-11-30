@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { readChargeLedgerKey } from '../ledger/read-charge-ledger-key';
 import { budgetChargedCodec } from '../record/budget-charged-codec';
 import { budgetCreditedCodec } from '../record/budget-credited-codec';

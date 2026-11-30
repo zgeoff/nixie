@@ -1,5 +1,5 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import { parseRule, renderRule, toRuleForm } from '@heynixie/policy';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { parseRule, renderRule, toRuleForm } from '@heynixie/policy/rules';
 import type { ProposalContext } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { DefinitionsTables } from '../types';

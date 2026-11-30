@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { createEnrolmentCode } from './create-enrolment-code';
 

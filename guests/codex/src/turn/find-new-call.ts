@@ -1,4 +1,4 @@
-import type { ModelCallUsage } from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { TokenBreakdown } from './parse-notification';
 
 export interface TokenUpdate {

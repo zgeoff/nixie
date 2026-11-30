@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, JSONObject, RecordKind } from '@heynixie/log';
+import type { EnvelopeRecord, JSONObject, RecordKind } from '@heynixie/log/records';
 import { taskPauseRequestedCodec } from '../../pause/task-pause-requested-codec';
 import { taskStepStartedCodec } from '../../step/task-step-started-codec';
 import { taskLeaseExpiredCodec } from '../../utils/task-lease-expired-codec';

@@ -1,7 +1,7 @@
 import type { Trigger } from '@heynixie/contract';
-import type { DefinitionHold } from '@heynixie/tasks';
-import { readDefinitionHold } from '@heynixie/tasks';
-import { readSpentOneShots } from '@heynixie/triggers';
+import type { DefinitionHold } from '@heynixie/tasks/task';
+import { readDefinitionHold } from '@heynixie/tasks/task';
+import { readSpentOneShots } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables } from '../types';
 import type { TriggerViewOptions } from './read-definition-forms';

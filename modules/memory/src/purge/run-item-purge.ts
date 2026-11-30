@@ -1,6 +1,6 @@
-import type { ErasureHandle } from '@heynixie/log';
-import { removeRecordKey } from '@heynixie/log';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import { removeRecordKey } from '@heynixie/log/records';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { match } from 'ts-pattern';
 import { runOpenItemForget } from '../forget/run-open-item-forget';
 import type { ItemErasureRequest, PurgeRequest, StoreParts } from '../types';

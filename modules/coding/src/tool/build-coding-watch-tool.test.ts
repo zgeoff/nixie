@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { StartedClaim } from '@heynixie/tasks';
+import type { StartedClaim } from '@heynixie/tasks/task';
 import { readBinding } from '../session/read-binding';
 import { startTestCoding } from '../test-utils/start-test-coding';
 

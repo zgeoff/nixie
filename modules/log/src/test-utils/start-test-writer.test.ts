@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readQueryRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { getDataFilePath } from '../data/get-data-file-path';

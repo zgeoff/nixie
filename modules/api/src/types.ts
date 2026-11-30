@@ -1,10 +1,11 @@
 import type { BackupSchedule, ForgetBackup } from '@heynixie/backup';
-import type { ConnectionsPort } from '@heynixie/connections';
-import type { ComputerTakeover, WatchConnection, WatchSocket } from '@heynixie/connectors';
+import type { ConnectionsPort } from '@heynixie/connections/runtime';
+import type { ComputerTakeover, WatchConnection, WatchSocket } from '@heynixie/connectors/computer';
 import type { DefinitionNotice, FeatureID, ImageMediaType } from '@heynixie/contract';
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 import type { DefinitionsContext } from '@heynixie/definitions';
-import type { ErasureHandle, RecordKind } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import type { RecordKind } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { McpPort } from '@heynixie/mcp';
 import type {
@@ -15,12 +16,13 @@ import type {
   MomentStore,
 } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
-import type { DecisionPoint, PlaceContext } from '@heynixie/policy';
+import type { PlaceContext } from '@heynixie/policy/place';
+import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { PromptsInForce } from '@heynixie/prompts';
 import type { ProposalConfig, QuietHours } from '@heynixie/proposals';
 import type { SpendContext } from '@heynixie/spend';
-import type { TaskProfile, TasksContext } from '@heynixie/tasks';
-import type { ReadZone } from '@heynixie/triggers';
+import type { TaskProfile, TasksContext } from '@heynixie/tasks/task';
+import type { ReadZone } from '@heynixie/triggers/source';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { ResponseHeadersPluginContext } from '@orpc/server/plugins';
 import type { Kysely } from 'kysely';

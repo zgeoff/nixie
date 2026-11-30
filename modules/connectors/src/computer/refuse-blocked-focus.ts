@@ -1,5 +1,5 @@
 import type { DirectResult } from '@heynixie/tools/definition';
-import type { ComputerFocus } from '@heynixie/wire';
+import type { ComputerFocus } from '@heynixie/wire/computer';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { refuseBlockedCapture } from './refuse-blocked-capture';
 

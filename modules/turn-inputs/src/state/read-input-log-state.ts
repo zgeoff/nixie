@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { TurnInputsContext } from '../types';
 import { getTurnInputsDB } from '../utils/get-turn-inputs-db';
 import { inputLogSetCodec } from './input-log-set-codec';

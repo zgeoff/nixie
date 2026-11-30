@@ -1,4 +1,4 @@
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import { readProposalStates } from '@heynixie/proposals';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';

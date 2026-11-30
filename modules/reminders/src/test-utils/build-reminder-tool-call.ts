@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import { buildMockToolCall } from '@heynixie/tools/test-utils';
 
 export function buildReminderToolCall(tool: string, input: object) {

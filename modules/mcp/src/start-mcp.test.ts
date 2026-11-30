@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { publishChanged, subscribeToChanged } from '@heynixie/log';
+import { publishChanged, subscribeToChanged } from '@heynixie/log/records';
 import { startStandInMcp } from './test-utils/start-stand-in-mcp';
 
 async function setupTest() {

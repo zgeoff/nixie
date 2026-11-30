@@ -1,5 +1,5 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
-import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire';
+import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire/text';
 import { match } from 'ts-pattern';
 
 export type ToolOutputScenario =

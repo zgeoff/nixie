@@ -1,7 +1,8 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { buildBackupSeeder } from '@heynixie/backup/test-utils';
-import type { ErasureSessionCause } from '@heynixie/log';
-import { localDataStorage, readRecords, writeRecords } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startCredentialTestLog } from './start-credential-test-log';
 

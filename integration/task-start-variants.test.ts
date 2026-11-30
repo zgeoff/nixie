@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import type { TaskRunnerDefinition } from '@heynixie/tasks';
+import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
 import {
   buildRunnerStartTool,
   buildStepRunID,
@@ -9,9 +9,9 @@ import {
   buildTaskStartTool,
   conversationRunner,
   defineRunnerStart,
-  readTaskSetup,
   sandboxRunner,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/runner';
+import { readTaskSetup } from '@heynixie/tasks/task';
 import {
   buildMockTaskStartBounds,
   buildTaskSeeder,

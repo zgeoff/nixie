@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeArmedDefinitions } from '../arm/write-armed-definitions';
 import type { ArmedDefinition } from '../types';
 import type { TestTriggers } from './start-test-triggers';

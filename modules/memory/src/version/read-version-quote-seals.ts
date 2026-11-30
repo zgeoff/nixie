@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { readRecordKeys } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { readRecordKeys } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { QuoteEvidence, VersionText } from '../types';
 import type { QuoteKind } from './version-quote-codec';

@@ -1,6 +1,7 @@
-import { readImageForgetTargets } from '@heynixie/connectors';
-import type { ErasureStart, WriteTransaction } from '@heynixie/log';
-import { ErasureRefusedError, readErasures } from '@heynixie/log';
+import { readImageForgetTargets } from '@heynixie/connectors/image';
+import type { ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError, readErasures } from '@heynixie/log/erasure';
+import type { WriteTransaction } from '@heynixie/log/records';
 import { readRecordForgetCheck } from '../../record/read-record-forget-check';
 import type { APIContext } from '../../types';
 import { buildTransactionContext } from '../../utils/build-transaction-context';

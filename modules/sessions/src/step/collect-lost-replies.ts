@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import {
   modelReplyCodec,
   modelReplyVoidedCodec,

@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { pickLayoutSave } from '../layout/pick-layout-save';
 import { readLayout } from '../layout/read-layout';

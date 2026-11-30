@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 

@@ -7,7 +7,7 @@ import type { Logger } from '@heynixie/logger';
 import type { Encoder } from '@heynixie/memory';
 import type { ModelCredentials } from '@heynixie/models';
 import type { SandboxAdapter, SandboxImageKey } from '@heynixie/sandbox';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { HeldSlot } from './credential/create-held-slot';

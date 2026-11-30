@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readProposal } from '../rows/read-proposal';
 import { startTestProposals } from '../test-utils/start-test-proposals';

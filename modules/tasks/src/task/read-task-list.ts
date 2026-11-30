@@ -1,4 +1,4 @@
-import { parseJSONObject, readRecords } from '@heynixie/log';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { taskRunEndedCodec } from '../run/task-run-ended-codec';
 import type { TaskMessaging, TaskProfile, TaskState, TasksContext, TasksTables } from '../types';
 import { taskCreatedCodec } from './codec/task-created-codec';

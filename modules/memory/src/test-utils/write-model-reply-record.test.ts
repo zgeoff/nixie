@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { startTestMemory } from './start-test-memory';
 import { writeModelReplyRecord } from './write-model-reply-record';
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readPlaces } from '@heynixie/policy';
+import { readPlaces } from '@heynixie/policy/place';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';

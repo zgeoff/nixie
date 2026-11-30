@@ -1,4 +1,4 @@
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 
 // Reads a mail's HTML in the fetch sandbox, or answers that it cannot while the sandbox is not
 // running, so a Gmail tool reports the mail as unsupported.

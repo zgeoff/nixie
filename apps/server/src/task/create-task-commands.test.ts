@@ -2,7 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTask } from '@heynixie/tasks';
+import { createTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { readCLIArgs } from '../cli/read-cli-args';
 import { buildRecordingHostTransport } from '../test-utils/build-recording-host-transport';

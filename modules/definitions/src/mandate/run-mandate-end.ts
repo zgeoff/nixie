@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { RuleContext } from '../runtime/write-runtime-rule';
 import { writeMandateEnd } from './write-mandate-end';
 

@@ -1,9 +1,9 @@
 import { expect, mock, test } from 'bun:test';
-import { readImageEntry } from '@heynixie/connectors';
+import { readImageEntry } from '@heynixie/connectors/image';
 import { encodeTestImage, seedImage } from '@heynixie/connectors/test-utils';
-import type { ErasureFaultPoint } from '@heynixie/log';
-import { readRecords, writeRecords } from '@heynixie/log';
-import { createConversationTask } from '@heynixie/tasks';
+import type { ErasureFaultPoint } from '@heynixie/log/erasure';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { seedTaskStartCall, seedUnansweredStartCall } from '../../test-utils/seed-task-start-call';
 import { startTestAPI } from '../../test-utils/start-test-api';

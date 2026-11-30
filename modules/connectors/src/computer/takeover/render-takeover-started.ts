@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxRenderContext } from '@heynixie/tasks';
-import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxRenderContext } from '@heynixie/tasks/task';
+import { capitalizeFirst, renderSystemMessage } from '@heynixie/wire/text';
 
 // What the assistant reads when a person takes the desktop, in the owner's name, or "the user" when
 // none is set.

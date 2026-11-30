@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { RuleCall } from '@heynixie/policy';
-import { isRuleMatch } from '@heynixie/policy';
+import type { RuleCall } from '@heynixie/policy/rules';
+import { isRuleMatch } from '@heynixie/policy/rules';
 import { buildProposedRule } from './build-proposed-rule';
 import type { ProposedRuleCall } from './build-proposed-rule';
 

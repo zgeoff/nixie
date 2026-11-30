@@ -1,5 +1,6 @@
-import type { StepInput } from '@heynixie/tasks';
-import { buildStepRunID, markBeforeTurnFailure, readInbox } from '@heynixie/tasks';
+import { readInbox } from '@heynixie/tasks/inbox';
+import { buildStepRunID, markBeforeTurnFailure } from '@heynixie/tasks/runner';
+import type { StepInput } from '@heynixie/tasks/task';
 import type { ToolRun, ToolSession, ToolStepHold } from '@heynixie/tools/definition';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import { makeImageReserver } from '../task/make-image-reserver';

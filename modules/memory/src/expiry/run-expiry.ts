@@ -1,4 +1,4 @@
-import type { ErasureHandle } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { ExpiryRequest } from './build-expiry-erasable';
 
 export interface ExpiryOptions {

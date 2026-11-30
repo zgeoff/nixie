@@ -1,4 +1,4 @@
-import { removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import { removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import type { ProposalRejection } from '../gate/gate-context';
 import { requirePendingProposal } from '../pending/require-pending-proposal';
 import type { MemoryTables, StoreParts } from '../types';

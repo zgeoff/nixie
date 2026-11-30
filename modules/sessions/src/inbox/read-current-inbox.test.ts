@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
-import { createConversationTask, readInbox, writeInboxRecords } from '@heynixie/tasks';
+import { readInbox } from '@heynixie/tasks/inbox';
+import { createConversationTask, writeInboxRecords } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readCurrentInbox } from './read-current-inbox';

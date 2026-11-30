@@ -1,4 +1,4 @@
-import { subscribeToRecords } from '@heynixie/log';
+import { subscribeToRecords } from '@heynixie/log/records';
 import { probeLiveSession } from '../session/probe-live-session';
 import type { APIContext } from '../types';
 import { readHeadSequence } from '../utils/read-head-sequence';

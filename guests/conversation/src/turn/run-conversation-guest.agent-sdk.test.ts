@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
   encodeFrame,
@@ -10,7 +10,7 @@ import {
   guestFrameSchema,
   harnessCapabilities,
   makeFrameDecoder,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { buildMockMessageFrame, buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import { createStubToolServer } from '../test-utils/create-stub-tool-server';
 import { startStubHTTPToolServer } from '../test-utils/start-stub-http-tool-server';

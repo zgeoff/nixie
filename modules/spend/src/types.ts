@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, Log } from '@heynixie/log/records';
 
 export type PeriodName = 'day' | 'month';
 

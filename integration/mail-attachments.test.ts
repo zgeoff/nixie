@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildActionSeeder } from '@heynixie/actions/test-utils';
 import { readToolResult } from '@heynixie/connectors/test-utils';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { buildMailTools, parseMail } from '@heynixie/mail';
 import { seedReceivedMail, startTestMail } from '@heynixie/mail/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';

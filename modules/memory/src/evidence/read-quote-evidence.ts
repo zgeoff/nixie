@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { OwnerMessage, ReviewReason } from '../gate/gate-context';
 import { readOwnerMessages } from '../owner/read-owner-messages';
 import type { QuoteMatch } from '../typed/get-typed-quote';

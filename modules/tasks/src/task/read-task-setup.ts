@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readLimitRecords } from '../limit/read-limit-records';
 import type { TaskLimits, TaskReport, TaskRunOptions, TasksContext, TasksTables } from '../types';
 import { taskCreatedCodec } from './codec/task-created-codec';

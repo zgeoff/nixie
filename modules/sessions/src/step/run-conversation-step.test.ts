@@ -7,23 +7,23 @@ import {
   startTestBudgetedActions,
 } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import type { RecordKind } from '@heynixie/log';
+import { spendRouteStoppedCodec } from '@heynixie/log/pause';
+import type { RecordKind } from '@heynixie/log/records';
 import {
   readRecords,
-  spendRouteStoppedCodec,
   withWriteTransaction,
   writeRecords,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import type { Harness } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { startTestSpend } from '@heynixie/spend/test-utils';
-import { claimTask, createConversationTask, writeInboxRecords } from '@heynixie/tasks';
+import { claimTask, createConversationTask, writeInboxRecords } from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { ConversationRunnerOptions } from '../session/start-conversation-runner';
 import { startConversationRunner } from '../session/start-conversation-runner';

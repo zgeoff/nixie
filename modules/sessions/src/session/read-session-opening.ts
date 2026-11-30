@@ -1,10 +1,10 @@
 import { readSessionSummary } from '@heynixie/compaction';
-import type { LogRecord } from '@heynixie/log';
-import type { RuleSource } from '@heynixie/policy';
-import type { TaskBrief, TaskMessaging, TasksContext } from '@heynixie/tasks';
-import { conversationTaskID } from '@heynixie/tasks';
-import type { SystemMessageType } from '@heynixie/wire';
-import { mintBlockID, renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
+import type { TaskBrief, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
+import type { SystemMessageType } from '@heynixie/wire/text';
+import { mintBlockID, renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { HistoryTurn } from '../turn/read-recent-turns';
 import { readRecentTurns } from '../turn/read-recent-turns';

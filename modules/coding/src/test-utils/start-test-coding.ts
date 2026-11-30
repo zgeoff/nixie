@@ -1,24 +1,23 @@
 import type { ActionAttemptOptions } from '@heynixie/actions';
 import { claimAction, makeQueueRunnerActions, runActionAttempt } from '@heynixie/actions';
 import { startTestActions } from '@heynixie/actions/test-utils';
-import type { Log } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
-import type { RunStep, StartedClaim, TaskRunnerDefinition, TasksContext } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
+import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
 import {
   buildStepRunID,
   buildTaskRunnerRegistry,
   buildTaskStartTool,
-  claimTask,
   conversationRunner,
-  createConversationTask,
-  runTaskStep,
   sandboxRunner,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/runner';
+import type { RunStep, StartedClaim, TasksContext } from '@heynixie/tasks/task';
+import { claimTask, createConversationTask, runTaskStep } from '@heynixie/tasks/task';
 import { buildMockTaskStartBounds, createTestConversationClaim } from '@heynixie/tasks/test-utils';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import type { TriggerCoreContext } from '@heynixie/triggers';
-import { triggersProjections } from '@heynixie/triggers';
+import type { TriggerCoreContext } from '@heynixie/triggers/source';
+import { triggersProjections } from '@heynixie/triggers/source';
 import { buildTestTriggerCore } from '@heynixie/triggers/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

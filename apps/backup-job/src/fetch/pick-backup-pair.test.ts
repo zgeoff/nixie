@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { PairRelation } from '@heynixie/wire';
+import type { PairRelation } from '@heynixie/wire/backup';
 import type { PublishedSnapshot } from '../publish/backup-repository';
 import { buildPublishedSnapshot } from '../test-utils/build-published-snapshot';
 import type { PairRefusal } from './pick-backup-pair';

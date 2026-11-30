@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import type { ProviderResponse } from '@heynixie/connectors';
+import type { ProviderResponse } from '@heynixie/connectors/connector';
 import { buildRecordedCommits } from '@heynixie/log/test-utils';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
 import { buildStubConnector } from '../test-utils/build-stub-connector';

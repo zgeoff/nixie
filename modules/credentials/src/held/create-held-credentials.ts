@@ -1,4 +1,4 @@
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { match } from 'ts-pattern';
 import { readFingerprint } from '../fingerprint/read-fingerprint';
 import type { OwnValueSet } from '../own-values/create-own-value-set';

@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildStubEncoder } from './build-stub-encoder';
 import { startTestMemory } from './start-test-memory';

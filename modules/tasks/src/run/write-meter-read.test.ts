@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readSpendLedger } from '@heynixie/budgets';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { claimTask } from '../task/projection/claim-task';
 import { seedConversationStep } from '../test-utils/seed-conversation-step';

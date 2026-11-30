@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { setFaultPointHandler } from '../lease/set-fault-point-handler';
 import { writeStepCommit } from '../step/write-step-commit';
 import { createTestClaim } from '../test-utils/create-test-claim';

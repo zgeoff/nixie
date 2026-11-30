@@ -3,8 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getBackupStagingDir, writeSnapshotSet } from '@heynixie/backup';
-import { startDatabase } from '@heynixie/db';
-import { createRecordKey, getDataFilePath, localDataStorage, removeRecordKey } from '@heynixie/log';
+import { startDatabase } from '@heynixie/db/database';
+import { createRecordKey, removeRecordKey } from '@heynixie/log/records';
+import { getDataFilePath, localDataStorage } from '@heynixie/log/storage';
 import { buildLogSeeder, readTestRecordKeyRows, startTestLog } from '@heynixie/log/test-utils';
 import type { MemoryRecordKind } from '@heynixie/memory';
 import {
@@ -12,7 +13,7 @@ import {
   backupSetLayout,
   getBackupSetDir,
   parseBackupFile,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run } from '@zgeoff/testing/process';
 import { $ } from 'bun';

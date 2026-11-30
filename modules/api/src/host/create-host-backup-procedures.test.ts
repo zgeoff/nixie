@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { startBackupSchedule } from '@heynixie/backup';
-import { localDataStorage } from '@heynixie/log';
-import { installRestorePause } from '@heynixie/tasks';
+import { localDataStorage } from '@heynixie/log/storage';
+import { installRestorePause } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import { createRouterClient } from '@orpc/server';
 import { seedPublishedBackupSet } from '../test-utils/seed-published-backup-set';

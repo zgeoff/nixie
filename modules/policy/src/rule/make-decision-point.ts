@@ -3,7 +3,7 @@ import type {
   DecisionLift,
   DecisionPlace,
   DestinationPermission,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import type { ConsentFacts } from '../consent/check-consent';
 import { alwaysAskEffects } from '../effect/always-ask-effects';
 import { isActionHeldMemoryTool } from '../memory/is-action-held-memory-tool';

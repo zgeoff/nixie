@@ -1,6 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { RegisteredTool, ToolOutcome } from '../types';
 import { checkPaidPlanInTransaction } from './check-paid-plan-in-transaction';
 import { makePaidPlanCharge } from './make-paid-plan-charge';

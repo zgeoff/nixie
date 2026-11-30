@@ -1,6 +1,6 @@
 import type { ActionAttemptOptions } from '@heynixie/actions';
 import { claimAction, runActionAttempt } from '@heynixie/actions';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 export async function runTestAttempt(
   context: TasksContext,

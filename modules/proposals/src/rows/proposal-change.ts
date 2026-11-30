@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ProposalFamily, ProposalKind, ProposalRiskClass } from './proposal-tables';
 
 export interface NewProposal {

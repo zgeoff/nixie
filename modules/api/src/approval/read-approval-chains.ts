@@ -1,7 +1,8 @@
 import { readActionStepKey } from '@heynixie/actions';
 import { writeTaskSessionNames } from '@heynixie/coding';
-import type { TasksTables } from '@heynixie/tasks';
-import { readStepOrigin, readTaskNames } from '@heynixie/tasks';
+import { readStepOrigin } from '@heynixie/tasks/runner';
+import type { TasksTables } from '@heynixie/tasks/task';
+import { readTaskNames } from '@heynixie/tasks/task';
 import type { APIContext } from '../types';
 import type { TaskLink } from './collect-approval-chain';
 import { collectApprovalChain } from './collect-approval-chain';

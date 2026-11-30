@@ -9,7 +9,7 @@ import {
   runSeed,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { ORPCError } from '@orpc/client';
 import { createRouterClient } from '@orpc/server';
 import invariant from 'tiny-invariant';

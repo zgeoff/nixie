@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readPurgeRows } from './read-purge-rows';
 import { seedBegunPurge } from './seed-begun-purge';
 import { startTestMemory } from './start-test-memory';

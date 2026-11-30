@@ -5,7 +5,7 @@ import type {
   RegionEventContent,
   ScreenContent,
 } from '@heynixie/contract';
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 
 export type DeviceCapability = 'screen' | 'camera' | 'speaker' | 'microphone';
 

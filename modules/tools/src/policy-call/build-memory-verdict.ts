@@ -1,4 +1,4 @@
-import type { PolicyDecision } from '@heynixie/policy';
+import type { PolicyDecision } from '@heynixie/policy/rules';
 import type { MemoryWriteVerdict } from '../types';
 
 // An ask rule on memory_write makes the write a memory proposal, which the memory gate writes, so

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readQueryRows } from '@heynixie/db';
+import { readQueryRows } from '@heynixie/db/database';
 import { buildTestTaskYaml, startTestDefinitions } from '@heynixie/definitions/test-utils';
 import { sql } from 'kysely';
 import { z } from 'zod';

@@ -1,4 +1,4 @@
-import type { ProviderResponse } from '@heynixie/connections';
+import type { ProviderResponse } from '@heynixie/connections/connector';
 import type { GmailCall } from './call-gmail';
 
 // What a Gmail error means for an action. A quota answer retries, a server error leaves the outcome

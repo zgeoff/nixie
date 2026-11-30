@@ -1,4 +1,4 @@
-import type { BackupSetKind } from '@heynixie/wire';
+import type { BackupSetKind } from '@heynixie/wire/backup';
 import type { DataRetention } from '../parse-job-config';
 
 export interface PublishedSnapshot {

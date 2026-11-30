@@ -1,4 +1,4 @@
-import type { ContentSource, Decision, JSONObject, WriteTransaction } from '@heynixie/log';
+import type { ContentSource, Decision, JSONObject, WriteTransaction } from '@heynixie/log/records';
 import type {
   AllowingRule,
   CallDestination,
@@ -7,7 +7,7 @@ import type {
   NamingRule,
   RuleContext,
   RuleSource,
-} from '@heynixie/policy';
+} from '@heynixie/policy/rules';
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
 

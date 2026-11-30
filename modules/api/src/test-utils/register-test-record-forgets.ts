@@ -1,4 +1,4 @@
-import type { ErasureRegistry } from '@heynixie/log';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { imageErasableDescriptor } from '../erasable/image-erasable-descriptor';
 import { recordErasableDescriptor } from '../erasable/record-erasable-descriptor';
 import { buildImageErasable } from '../image/erasure/build-image-erasable';

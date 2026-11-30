@@ -1,4 +1,4 @@
-import type { AskScan, AskScanText, ComputerScanAsks } from '@heynixie/wire';
+import type { AskScan, AskScanText, ComputerScanAsks } from '@heynixie/wire/computer';
 
 export interface ScanChannel {
   // scans one URL, or the text of a request's headers and body, with the server; each rejects when

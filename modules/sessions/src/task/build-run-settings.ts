@@ -3,7 +3,7 @@ import type { Logger } from '@heynixie/logger';
 import type { ModelCredentials, ModelPrices, ModelsConfig } from '@heynixie/models';
 import { resolveModelCredentials, resolveRoleProfile } from '@heynixie/models';
 import type { SpendGateway } from '@heynixie/spend';
-import type { RunSettings, SandboxMicrosRead } from '@heynixie/tasks';
+import type { RunSettings, SandboxMicrosRead } from '@heynixie/tasks/runs';
 import { buildDollarsMeter } from './build-dollars-meter';
 import { buildTurnsMeter } from './build-turns-meter';
 

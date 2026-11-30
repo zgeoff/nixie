@@ -1,4 +1,4 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import { clientRegisteredCodec } from '../record/client-registered-codec';
 import type { ServiceContext } from '../service-context';
 import type { OperationAttempt, RegisterClientResult } from '../types';

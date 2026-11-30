@@ -5,9 +5,9 @@ import {
   seedActionRiskClass,
 } from '@heynixie/actions/test-utils';
 import type { ContractInputs } from '@heynixie/contract';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
-import { buildActionProposalInput } from '@heynixie/policy';
-import { createConversationTask } from '@heynixie/tasks';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { buildActionProposalInput } from '@heynixie/policy/action';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

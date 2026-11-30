@@ -1,11 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import {
-  decodeFetchReply,
-  encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
-} from '@heynixie/wire';
+import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 
 test('it answers a page whose text holds the bytes the URL names', async () => {

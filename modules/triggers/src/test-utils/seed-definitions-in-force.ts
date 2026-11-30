@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readSpentOneShots } from '../arm/read-spent-one-shots';
 import { writeArmedDefinitions } from '../arm/write-armed-definitions';
 import type { ArmedDefinition } from '../types';

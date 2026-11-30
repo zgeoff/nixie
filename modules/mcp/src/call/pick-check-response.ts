@@ -1,5 +1,5 @@
-import type { CheckResponse } from '@heynixie/connectors';
-import type { JSONValue } from '@heynixie/log';
+import type { CheckResponse } from '@heynixie/connectors/connector';
+import type { JSONValue } from '@heynixie/log/records';
 import type { ProxiedCallResult } from './run-proxied-call';
 
 // What the read tool of a check found. A result with content counts as done and an empty one as not

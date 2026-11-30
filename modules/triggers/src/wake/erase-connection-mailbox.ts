@@ -1,4 +1,4 @@
-import { removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import { removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import type { ConnectionMailbox, TriggersTables } from '../types';
 import { buildMailboxKey } from './build-mailbox-key';
 import { endWakeRuleInTransaction } from './end-wake-rule-in-transaction';

@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { callHeardCutCodec } from '../record/call-heard-cut-codec';
 import type { Call, CallsContext } from '../types';
 

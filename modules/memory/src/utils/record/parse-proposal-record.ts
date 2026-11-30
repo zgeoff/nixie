@@ -1,4 +1,4 @@
-import type { ContentSource, EnvelopeRecord, JSONObject } from '@heynixie/log';
+import type { ContentSource, EnvelopeRecord, JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { ProposalOperationKind, ProposalOrigin, QuoteEvidence } from '../../types';
 

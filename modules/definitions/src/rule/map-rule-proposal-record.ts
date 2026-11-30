@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ClosedProposalState, ProposalChange } from '@heynixie/proposals';
 import { z } from 'zod';
 import { rulesChangeApprovedCodec } from '../change/rules-change-approved-codec';

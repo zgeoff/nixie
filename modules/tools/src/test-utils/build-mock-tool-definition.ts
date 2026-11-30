@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
-import type { JSONObject, JSONValue } from '@heynixie/log';
-import type { EffectDeclaration } from '@heynixie/policy';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 import type { ToolDefinition } from '../types';
 
 export type MockToolDefinitionOverrides = Partial<

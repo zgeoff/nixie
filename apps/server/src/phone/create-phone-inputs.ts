@@ -3,7 +3,7 @@ import type { PhoneProvider, PhoneSettings } from '@heynixie/phone';
 import { buildTwilioPhone } from '@heynixie/phone-twilio';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
 import { buildFakePhoneProvider } from '@heynixie/phone/fake';
-import type { WakeRulesConfig } from '@heynixie/triggers';
+import type { WakeRulesConfig } from '@heynixie/triggers/wake';
 import invariant from 'tiny-invariant';
 import type { PhoneSection } from './phone-section';
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log';
-import { writeTaskControl } from '@heynixie/tasks';
+import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildStubConnector } from '../test-utils/build-stub-connector';
 import { claimTestAction } from '../test-utils/claim-test-action';
 import { createTestStep } from '../test-utils/create-test-step';

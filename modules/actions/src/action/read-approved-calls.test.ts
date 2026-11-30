@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { removeThreadKeys } from '@heynixie/log';
-import { writeTaskControl } from '@heynixie/tasks';
+import { removeThreadKeys } from '@heynixie/log/records';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
 import { createTestStep } from '../test-utils/create-test-step';

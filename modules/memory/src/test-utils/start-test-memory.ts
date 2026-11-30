@@ -7,9 +7,9 @@ import type {
   ErasureHandle,
   ErasureRunnerControl,
   ErasureSessionCause,
-  Log,
-  Writer,
-} from '@heynixie/log';
+} from '@heynixie/log/erasure';
+import type { Log } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import type { KyselyPlugin } from 'kysely';
 import type { ExpiryRequest } from '../expiry/build-expiry-erasable';
 import type { GateContext } from '../gate/gate-context';

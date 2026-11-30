@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { readForgetBackup } from './read-forget-backup';

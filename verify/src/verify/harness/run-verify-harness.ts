@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
-import { getDataFilePath } from '@heynixie/log';
+import { getDataFilePath } from '@heynixie/log/storage';
 import { startStandInMcpLoopback } from '@heynixie/mcp/test-utils';
 import {
   createTestModelGateway,

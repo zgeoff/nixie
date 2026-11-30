@@ -1,5 +1,5 @@
 import { buildCallCost } from '@heynixie/models/prices';
-import type { ModelCallUsage } from '@heynixie/wire';
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { Measures } from '../types';
 import { buildCallTokens } from '../usage/build-call-tokens';
 import { buildReplyCharge } from '../usage/build-reply-charge';

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readSpendLedger } from '@heynixie/budgets';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
-import type { JSONObject, RecordKinds } from '@heynixie/log';
-import { readRecords, writeRecords } from '@heynixie/log';
+import type { JSONObject, RecordKinds } from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
 import { sandboxCreatedCodec } from '@heynixie/sandbox';

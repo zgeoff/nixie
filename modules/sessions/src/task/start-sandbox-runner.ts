@@ -1,6 +1,6 @@
 import { removeSummaryKeys } from '@heynixie/compaction';
-import { removeWebFetchThread } from '@heynixie/connectors';
-import { subscribeToRecordCommits, writeRecords } from '@heynixie/log';
+import { removeWebFetchThread } from '@heynixie/connectors/web';
+import { subscribeToRecordCommits, writeRecords } from '@heynixie/log/records';
 import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import {
@@ -13,13 +13,14 @@ import {
 import type { GrantSpec } from '@heynixie/sandbox';
 import { readSandboxOwners } from '@heynixie/sandbox';
 import { SandboxCountsUnreachableError } from '@heynixie/spend';
-import type { RunStep, StepInput, StepResult, TaskRun, TaskUsage } from '@heynixie/tasks';
+import type { TaskRun } from '@heynixie/tasks/runs';
+import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
 import {
   conversationTaskID,
   probePauseRequested,
   readStartedTaskIDs,
   startClaimPool,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { Actor } from 'xstate';
 import { createActor } from 'xstate';

@@ -2,17 +2,18 @@ import { onTestFinished } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Log, Projection, Writer } from '@heynixie/log';
+import type { Log, Projection } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
-import { readDefinitionTaskInTransaction, tasksProjections } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { readDefinitionTaskInTransaction, tasksProjections } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionStore,
   buildTestRunSettings,
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
-import type { TriggerCoreContext } from '@heynixie/triggers';
-import { triggersProjections } from '@heynixie/triggers';
+import type { TriggerCoreContext } from '@heynixie/triggers/source';
+import { triggersProjections } from '@heynixie/triggers/source';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createPathSource } from '../definition/create-path-source';
 import type { SeedResult } from '../rule/run-seed';

@@ -1,6 +1,6 @@
 import type { SkillFrontmatter } from '@heynixie/definitions';
-import type { DestinationToken } from '@heynixie/policy';
-import { collectDestinationTokens } from '@heynixie/policy';
+import type { DestinationToken } from '@heynixie/policy/place';
+import { collectDestinationTokens } from '@heynixie/policy/place';
 import type { CheckerAnswer } from '@heynixie/sessions/checker-types';
 import { match } from 'ts-pattern';
 import type { ScriptCommand } from './collect-script-commands';

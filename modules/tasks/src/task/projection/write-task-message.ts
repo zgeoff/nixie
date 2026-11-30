@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';

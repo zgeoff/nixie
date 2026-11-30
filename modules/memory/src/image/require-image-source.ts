@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { ImageRef } from '../gate/gate-context';
 import { readThreadRecord } from '../record/read-thread-record';
 import { ImageSourceError } from '../utils/error/image-source-error';

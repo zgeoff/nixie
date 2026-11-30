@@ -1,4 +1,4 @@
-import type { StepInput, StepResult } from '@heynixie/tasks';
+import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import type { ReachedLimit } from './build-reached-limit';
 
 // The step had work when its runner claimed it, so the task keeps that work for the raise. A step

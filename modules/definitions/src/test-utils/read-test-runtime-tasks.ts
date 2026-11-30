@@ -1,4 +1,4 @@
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { DefinitionsTables, RuntimeTaskDefinitionRow } from '../types';
 
 // Every runtime change of a task definition, oldest first

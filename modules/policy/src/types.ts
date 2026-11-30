@@ -6,7 +6,7 @@ import type {
   DecisionPlace,
   DestinationPermission,
   JSONObject,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import type { z } from 'zod';
 import type { PlaceEntry } from './place/types';
 import type { ruleBodySchema } from './rule/rule-body-schema';

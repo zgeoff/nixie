@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { APIContext, APITables, SessionScope } from '../types';
 import { deriveSecretHash } from '../utils/derive-secret-hash';

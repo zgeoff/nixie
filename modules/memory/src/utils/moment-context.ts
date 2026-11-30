@@ -1,4 +1,4 @@
-import type { CheckedTables } from '@heynixie/db';
+import type { CheckedTables } from '@heynixie/db/migration';
 import type { MemoryContext } from '../types';
 
 export type MomentContext = Pick<MemoryContext, 'log' | 'definitions'>;

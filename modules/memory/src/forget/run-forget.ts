@@ -1,4 +1,4 @@
-import type { ErasureHandle } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { ForgetRequest, ItemErasureRequest, StoreParts } from '../types';
 import { runItemForgets } from './run-item-forgets';
 

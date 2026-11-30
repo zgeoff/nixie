@@ -1,6 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import type { JSONObject } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import type { NoteIndex } from '../index/start-note-index';
 import { readNoteLinks } from '../link/read-note-links';
 import type { BodyMatch } from '../note/collect-body-matches';

@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { readThreadNewestFirst } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readThreadNewestFirst } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 // The lines of small talk that the speech layer said since the call's last hand-off, oldest first,
 // for the record of a new hand-off. A line that a forget erased leaves no text.

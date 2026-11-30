@@ -1,4 +1,4 @@
-import { queueCommitHook } from '@heynixie/log';
+import { queueCommitHook } from '@heynixie/log/records';
 import type { PasskeyFailure, PasskeyRefusal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { APIContext, Identity } from '../types';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { createConversationTask } from '../../conversation/create-conversation-task';
 import { buildStepRunID } from '../../step/build-step-run-id';

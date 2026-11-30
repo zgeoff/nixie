@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { makeErasureRunner } from '@heynixie/log';
+import { makeErasureRunner } from '@heynixie/log/erasure';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTextErasable } from '../erasure/build-text-erasable';
 import { phoneTextErasableDescriptor } from '../erasure/phone-text-erasable-descriptor';

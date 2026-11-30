@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { TripPayload } from '../stop/pick-spend-move';
 import { readSpendRaise } from '../stop/read-spend-raise';

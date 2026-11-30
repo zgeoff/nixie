@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { noteEditedCodec } from '../record/note-edited-codec';
 import { noteWrittenCodec } from '../record/note-written-codec';
 import type { NotebookTables } from '../types';

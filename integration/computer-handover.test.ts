@@ -5,14 +5,14 @@ import {
   makeTakeoverRecords,
   readOpenHandover,
   startComputer,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/computer';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
-import { readRecords } from '@heynixie/log';
-import { createConversationTask } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import { runComputerGuest } from '@heynixie/wire';
+import { runComputerGuest } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { startTestComputer } from './test-utils/start-test-computer';

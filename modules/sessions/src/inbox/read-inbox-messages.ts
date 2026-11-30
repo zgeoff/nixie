@@ -1,9 +1,9 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecordAttachments } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
-import { inboxKinds, isInboxRecord, ownerMessageCodec } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecordAttachments } from '@heynixie/log/records';
+import { inboxKinds, isInboxRecord, ownerMessageCodec } from '@heynixie/tasks/inbox';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ApprovedReply } from '@heynixie/tools/run';
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { GapReader, ImageTally, MessageTimeOptions, TurnGaps } from '../types';
 import { countImages } from '../utils/count-images';

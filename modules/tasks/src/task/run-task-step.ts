@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { StaleWriterError } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { StaleWriterError } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
 import { readTaskGateSnapshot } from '../gate/read-task-gate-snapshot';
 import { readInbox } from '../inbox/read-inbox';

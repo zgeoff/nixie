@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ActionsTables } from '../types';
 
 export interface ActionCall {

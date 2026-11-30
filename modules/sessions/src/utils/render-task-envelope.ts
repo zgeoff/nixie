@@ -1,5 +1,5 @@
-import type { TaskMessageKind } from '@heynixie/tasks';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import type { TaskMessageKind } from '@heynixie/tasks/task';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 export interface TaskEnvelope {
   readonly id: string;

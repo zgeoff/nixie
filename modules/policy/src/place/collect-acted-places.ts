@@ -1,4 +1,4 @@
-import type { DecisionPlace, StoredDestinationPermission } from '@heynixie/log';
+import type { DecisionPlace, StoredDestinationPermission } from '@heynixie/log/records';
 import type { Effect } from '../types';
 import { isReadingCall } from './is-reading-call';
 

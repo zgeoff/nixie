@@ -3,7 +3,7 @@ import { appendFile, mkdtemp, readdir, readlink, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import type { GuestFrame, SessionPoint } from '@heynixie/wire';
+import type { GuestFrame, SessionPoint } from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
 import { buildQueryRecorder } from '../test-utils/build-query-recorder';

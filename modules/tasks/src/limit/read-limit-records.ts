@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { TaskLimits, TasksTables } from '../types';
 import { taskLimitReachedCodec } from './task-limit-reached-codec';

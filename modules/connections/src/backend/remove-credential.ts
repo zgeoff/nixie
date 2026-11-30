@@ -1,5 +1,5 @@
-import type { WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 import { advanceRemoval } from './advance-removal';
 import type { BackendContext } from './backend-context';

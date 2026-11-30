@@ -1,4 +1,5 @@
-import type { Lease, TasksContext } from '@heynixie/tasks';
+import type { Lease } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { claimAction } from '../action/claim-action';
 

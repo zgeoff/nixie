@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { JSONObject, Log } from '@heynixie/log';
+import type { JSONObject, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { SecretFinder } from '@heynixie/secret-scan';
 import type {

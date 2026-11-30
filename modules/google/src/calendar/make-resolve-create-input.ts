@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import type { GoogleDeps } from '../types';

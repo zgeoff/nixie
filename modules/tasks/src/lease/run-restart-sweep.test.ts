@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeTaskControl } from '../task/write-task-control';
 import { createTestClaim } from '../test-utils/create-test-claim';

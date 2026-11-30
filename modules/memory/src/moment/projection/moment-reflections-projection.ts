@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import type { MomentTables } from '../../utils/moment-context';
 import { parseMomentRecord } from '../parse-moment-record';
 

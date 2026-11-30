@@ -1,5 +1,5 @@
 import { toErrorFields } from '@heynixie/logger';
-import type { MailArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers';
+import type { MailArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers/source';
 import { withHostLock } from '../host/with-host-lock';
 import { parseMail } from '../parse/parse-mail';
 import { writeReceivedMail } from '../store/write-received-mail';

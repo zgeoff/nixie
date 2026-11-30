@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolOutcome } from '@heynixie/tools/definition';
 import { renderChangedSentence } from '@heynixie/tools/run';
 import type { ToolForm } from '../types';

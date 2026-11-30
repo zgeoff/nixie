@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { nixieSchema } from '@heynixie/db';
+import { nixieSchema } from '@heynixie/db/migration';
 import { ruleFiresProjection } from '@heynixie/definitions';
 import {
   logProjections,
   runProjectionRebuild,
   withWriteTransaction,
   writeRecords,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';

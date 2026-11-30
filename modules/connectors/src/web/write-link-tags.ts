@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { getPageSession } from '../utils/get-page-session';
 import { formatLinkTag } from '../utils/render-linked-text';

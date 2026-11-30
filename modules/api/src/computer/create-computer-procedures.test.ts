@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { makeHandoverRecords, makeTakeoverRecords } from '@heynixie/connectors';
+import { makeHandoverRecords, makeTakeoverRecords } from '@heynixie/connectors/computer';
 import { clientHeaderName } from '@heynixie/contract';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';

@@ -1,4 +1,4 @@
-import type { ConnectorAction } from '@heynixie/connections';
+import type { ConnectorAction } from '@heynixie/connections/connector';
 import { buildCalendarActions } from '../calendar/build-calendar-actions';
 import { buildDriveActions } from '../drive/build-drive-actions';
 import { buildGmailActions } from '../gmail/build-gmail-actions';

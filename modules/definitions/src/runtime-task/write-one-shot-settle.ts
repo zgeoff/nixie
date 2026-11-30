@@ -1,5 +1,5 @@
-import type { Definitions, Log } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { DefinitionsTables } from '../types';
 import { definitionSettledCodec } from './definition-settled-codec';

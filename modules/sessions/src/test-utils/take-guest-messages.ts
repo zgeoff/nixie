@@ -1,4 +1,4 @@
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 
 interface MessageSource {
   readonly takeMessage?: () => InboxMessage | undefined;

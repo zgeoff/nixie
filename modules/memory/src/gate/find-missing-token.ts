@@ -1,5 +1,5 @@
-import type { DestinationToken } from '@heynixie/policy';
-import { collectDestinationTokens } from '@heynixie/policy';
+import type { DestinationToken } from '@heynixie/policy/place';
+import { collectDestinationTokens } from '@heynixie/policy/place';
 
 export function findMissingToken(text: string, quote: string): DestinationToken | null {
   return collectMissingTokens(text, quote)[0] ?? null;

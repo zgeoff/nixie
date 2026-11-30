@@ -1,6 +1,7 @@
 import { buildMailFileReader } from '@heynixie/api';
-import { buildStoredFile, writeLinkTags, writeLinkedText } from '@heynixie/connectors';
-import type { Log } from '@heynixie/log';
+import { buildStoredFile } from '@heynixie/connectors/code';
+import { writeLinkTags, writeLinkedText } from '@heynixie/connectors/web';
+import type { Log } from '@heynixie/log/records';
 import type { MailPorts } from '@heynixie/mail';
 
 // What the mail module takes from the web tools and the code files: the link IDs of a session and

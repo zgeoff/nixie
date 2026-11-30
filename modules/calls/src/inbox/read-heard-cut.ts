@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { callHeardCutCodec } from '../record/call-heard-cut-codec';
 import type { HeardCut } from './render-call-thread-line';
 

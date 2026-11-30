@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import type { ToolCall, ToolDefinition, ToolOutcome, ToolRun } from '@heynixie/tools/definition';
 import { z } from 'zod';

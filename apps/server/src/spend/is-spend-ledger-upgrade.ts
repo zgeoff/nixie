@@ -1,5 +1,5 @@
-import type { MigrationReport } from '@heynixie/db';
-import { spendLedgerMigrationVersion } from '@heynixie/db';
+import type { MigrationReport } from '@heynixie/db/migration';
+import { spendLedgerMigrationVersion } from '@heynixie/db/migration';
 
 // whether this start ran the migration that keyed the budget charges, so it logs once what that
 // migration could not count

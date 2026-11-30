@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readProposal } from '@heynixie/proposals';
 import { startShortIDDraws, startTestProposals } from '@heynixie/proposals/test-utils';
 import { writeActionProposal } from './write-action-proposal';

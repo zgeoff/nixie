@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { LeaseLostError } from '../utils/lease-lost-error';

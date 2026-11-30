@@ -1,5 +1,5 @@
-import type { RecordInput } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildPausedRecord } from '../task/record/build-paused-record';
 import { runDueTimers } from '../task/run-due-timers';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { writeReceivedReceipts } from '../backup/write-received-receipts';
 import { writeSnapshotSet } from '../backup/write-snapshot-set';

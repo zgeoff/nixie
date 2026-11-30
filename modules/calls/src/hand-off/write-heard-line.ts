@@ -1,5 +1,5 @@
-import { writeRecords } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import { writeRecords } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { Call, CallsContext } from '../types';
 
 // One slice of the user's speech becomes an owner_message on the call's thread, whose one span is

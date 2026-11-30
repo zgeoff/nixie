@@ -1,13 +1,12 @@
 import { modelTurnEndedCodec } from '@heynixie/models';
 import { checkSpendTurns, holdTaskOnRefusal, holdTaskOnRoute } from '@heynixie/spend';
-import type { StepInput, StepResult } from '@heynixie/tasks';
+import { buildStepRunID, markSpendRefusal } from '@heynixie/tasks/runner';
+import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import {
-  buildStepRunID,
-  markSpendRefusal,
   readTaskDirectory,
   readTaskGateSnapshot,
   readUnlistedProfiles,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import { runCompactionStep } from '../compaction/run-compaction-step';
 import { isToldWaitNotice } from '../inbox/is-told-wait-notice';

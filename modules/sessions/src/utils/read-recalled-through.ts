@@ -1,5 +1,5 @@
-import { readRecords } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 export async function readRecalledThrough(
   context: Pick<TasksContext, 'log'>,

@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { createSecret } from '../enrolment/create-secret';
 import { normalizeEnrolmentCode } from '../enrolment/normalize-enrolment-code';
 import type { APIContext } from '../types';

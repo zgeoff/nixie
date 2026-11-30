@@ -1,4 +1,4 @@
-import type { LogTables, RecordInput } from '@heynixie/log';
+import type { LogTables, RecordInput } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { SharedProposal } from '../answer/proposal-kind-handler';

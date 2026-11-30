@@ -1,5 +1,5 @@
-import { buildShortIDFromUUID } from '@heynixie/db';
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { MemoryTables } from '../types';
 import { parseLabelRecord } from '../utils/record/parse-label-record';

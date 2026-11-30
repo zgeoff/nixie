@@ -1,4 +1,4 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import { P, match } from 'ts-pattern';
 import type { WriteInTransaction } from '../types';
 import type {

@@ -3,7 +3,7 @@ import {
   runProjectionRebuild,
   withWriteTransaction,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import { readTestProjectionDrift } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import { chargeBudgetsInTransaction } from '../charge/charge-budgets-in-transaction';

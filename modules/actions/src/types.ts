@@ -1,7 +1,7 @@
-import type { CheckedTables } from '@heynixie/db';
-import type { Decision, JSONObject } from '@heynixie/log';
-import type { CallDestination, Effect } from '@heynixie/policy';
-import type { TaskClaim, TasksTables } from '@heynixie/tasks';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Decision, JSONObject } from '@heynixie/log/records';
+import type { CallDestination, Effect } from '@heynixie/policy/rules';
+import type { TaskClaim, TasksTables } from '@heynixie/tasks/task';
 import type { ToolImage } from '@heynixie/tools/definition';
 
 export type ActionStatus = 'pending' | 'done' | 'failed' | 'unknown';

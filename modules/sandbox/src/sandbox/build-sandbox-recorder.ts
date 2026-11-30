@@ -1,5 +1,5 @@
-import type { Definitions, JSONObject, Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import type { SandboxEvent, SandboxRecorder, SandboxRow, SandboxTables } from '../types';
 import { sandboxCreatedCodec } from './sandbox-created-codec';
 import { sandboxDestroyedCodec } from './sandbox-destroyed-codec';

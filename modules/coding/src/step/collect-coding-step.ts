@@ -1,5 +1,6 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
-import type { RunnerAction, StepMessage } from '@heynixie/tasks';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
+import type { RunnerAction } from '@heynixie/tasks/runner';
+import type { StepMessage } from '@heynixie/tasks/task';
 import { z } from 'zod';
 import { codingToolNames } from '../connector/coding-tool-names';
 import { spawnToolNames } from '../connector/spawn-tool-names';

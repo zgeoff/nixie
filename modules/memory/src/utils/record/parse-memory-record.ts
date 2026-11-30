@@ -1,5 +1,5 @@
-import type { ContentSource, EnvelopeRecord, JSONObject } from '@heynixie/log';
-import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log';
+import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
+import type { ContentSource, EnvelopeRecord, JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { MemoryChange, MemoryOrigin, QuoteEvidence, VersionState } from '../../types';
 

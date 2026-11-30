@@ -1,7 +1,7 @@
 import type { LogRecord as ContractRecord } from '@heynixie/contract';
 import { clipRecordPayloads } from '@heynixie/contract';
-import type { RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { toContractRecord } from '../contract/to-contract-record';
 import type { APIContext, APITables } from '../types';
 import { readHeadSequence } from '../utils/read-head-sequence';

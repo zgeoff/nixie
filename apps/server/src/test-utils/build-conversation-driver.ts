@@ -1,6 +1,6 @@
 import type { StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
-import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks';
-import type { HostFrame } from '@heynixie/wire';
+import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks/task';
+import type { HostFrame } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { runClaimedTestStep } from './run-claimed-test-step';
 import { sendTestMessage } from './send-test-message';

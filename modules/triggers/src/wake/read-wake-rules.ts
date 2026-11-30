@@ -1,5 +1,5 @@
-import { isFinishedState } from '@heynixie/tasks';
-import type { TasksTables } from '@heynixie/tasks';
+import { isFinishedState } from '@heynixie/tasks/task';
+import type { TasksTables } from '@heynixie/tasks/task';
 import type { Kysely, Transaction } from 'kysely';
 import type { Mailbox, WakeRule } from '../types';
 import { readLiveWakeRules } from './read-live-wake-rules';

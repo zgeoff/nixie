@@ -6,7 +6,7 @@ import {
   createOwnValueSet,
   deriveFingerprintKey,
 } from '@heynixie/credentials';
-import { resolveHostAddresses } from '@heynixie/egress';
+import { resolveHostAddresses } from '@heynixie/egress/address';
 import type { SidebandInit } from '@heynixie/speech-gpt-live';
 import { buildGPTLiveSpeech, defaultGPTLiveModel } from '@heynixie/speech-gpt-live';
 import { waitForCondition } from '@heynixie/testing';

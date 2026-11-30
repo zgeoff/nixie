@@ -1,7 +1,7 @@
 import { collectStandingRules, readMandateList, readRulesInForce } from '@heynixie/definitions';
 import type { ListedMandate, StandingRule } from '@heynixie/definitions';
-import type { JSONObject } from '@heynixie/log';
-import type { RuleCondition } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import type { RuleCondition } from '@heynixie/policy/rules';
 import type { ProposalContext } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools/definition';

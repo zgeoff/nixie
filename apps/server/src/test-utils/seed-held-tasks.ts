@@ -1,6 +1,7 @@
 import { systemClock } from '@heynixie/clock';
-import type { TasksContext } from '@heynixie/tasks';
-import { claimTask, writeInboxRecords, writeStepCommit, writeTaskControl } from '@heynixie/tasks';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { claimTask, writeInboxRecords, writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { startDataLog } from './start-data-log';

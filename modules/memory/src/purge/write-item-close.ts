@@ -1,6 +1,10 @@
-import { createRecordKey, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { RecordInput } from '@heynixie/log';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import {
+  createRecordKey,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
+import type { RecordInput } from '@heynixie/log/records';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import invariant from 'tiny-invariant';
 import { writeLabelsInTransaction } from '../label/write-labels-in-transaction';
 import { memoryEvidencePurgeClosedCodec } from '../record/memory-evidence-purge-closed-codec';

@@ -1,7 +1,7 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startTestMemory } from '../test-utils';

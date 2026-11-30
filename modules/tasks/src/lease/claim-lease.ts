@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { isGateBarring } from '../gate/is-gate-barring';
 import { readTaskGate } from '../gate/read-task-gate';

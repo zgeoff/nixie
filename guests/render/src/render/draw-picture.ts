@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RenderReply, RenderRequest } from '@heynixie/wire';
-import { renderEntryPath, renderOrigin } from '@heynixie/wire';
+import type { RenderReply, RenderRequest } from '@heynixie/wire/render';
+import { renderEntryPath, renderOrigin } from '@heynixie/wire/render';
 import { chromium } from 'playwright-core';
 import { readPageFile } from './read-page-file';
 

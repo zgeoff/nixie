@@ -1,6 +1,6 @@
-import type { Effect, PolicyDecision } from '@heynixie/policy';
-import { alwaysAskEffects } from '@heynixie/policy';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import type { Effect, PolicyDecision } from '@heynixie/policy/rules';
+import { alwaysAskEffects } from '@heynixie/policy/rules';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 // The one line that tells the model why a call waits. A rule's ID is owner-written, and an effect
 // is a name from nixie's own list. A destination can come from a server or a page, so it sits

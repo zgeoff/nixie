@@ -1,4 +1,4 @@
-import type { TurnOutcome } from '@heynixie/wire';
+import type { TurnOutcome } from '@heynixie/wire/guest';
 import type { WorkerEnd } from './types';
 
 export interface WorkerTurnFacts {

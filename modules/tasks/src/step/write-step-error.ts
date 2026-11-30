@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { requireLease } from '../lease/require-lease';
 import { withRunEndSettled } from '../run/with-run-end-settled';
 import { writeRunEndInTransaction } from '../run/write-run-end-in-transaction';

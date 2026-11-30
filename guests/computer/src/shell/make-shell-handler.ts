@@ -1,4 +1,4 @@
-import type { ComputerHandler } from '@heynixie/wire';
+import type { ComputerHandler } from '@heynixie/wire/computer';
 import { handleShellRequest } from './handle-shell-request';
 import type { TerminalAccount } from './terminal-account';
 

@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ConnectionChoice } from '../call-record/tool-call-options';
 
 // The input schema a pinned run lists for a tool that takes a `connection` argument. One reachable

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readFormsByHash } from '../rows/read-forms-by-hash';
 import type { FoundForm } from '../rows/read-forms-by-hash';
 import { readToolRows } from '../rows/read-tool-rows';

@@ -1,4 +1,4 @@
-import type { WriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 
 // Whether the connection is live in the caller's write transaction: not forgotten, and no forget

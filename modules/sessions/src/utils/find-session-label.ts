@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 
 // The label you set on the device session that sent the message, on one line.
 export function findSessionLabel(record: LogRecord): string | null {

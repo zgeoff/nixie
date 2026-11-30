@@ -1,5 +1,5 @@
-import type { RecordKey } from '@heynixie/log';
-import { createRecordKey, removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import type { RecordKey } from '@heynixie/log/records';
+import { createRecordKey, removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 import type { BackendContext } from './backend-context';
 

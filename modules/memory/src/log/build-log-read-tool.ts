@@ -1,6 +1,6 @@
-import type { JSONObject, Log } from '@heynixie/log';
+import type { JSONObject, Log } from '@heynixie/log/records';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { parseUTCTime } from '../utils/time/parse-utc-time';

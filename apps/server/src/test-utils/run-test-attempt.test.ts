@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actionsProjection } from '@heynixie/actions';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { logProjections } from '@heynixie/log';
+import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { tasksProjections, writeInboxRecords } from '@heynixie/tasks';
+import { tasksProjections, writeInboxRecords } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

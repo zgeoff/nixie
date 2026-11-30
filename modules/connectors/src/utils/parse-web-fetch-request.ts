@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 export type PageView =
   | { readonly kind: 'part'; readonly part: number }

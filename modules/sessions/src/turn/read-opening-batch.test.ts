@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readOpeningBatch } from './read-opening-batch';

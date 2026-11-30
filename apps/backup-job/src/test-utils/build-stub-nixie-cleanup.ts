@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
-import { backupSetLayout } from '@heynixie/wire';
+import { backupSetLayout } from '@heynixie/wire/backup';
 import type { JobFiles } from '../local-job-files';
 
 // nixie records a receipt and removes its set once the receipt is in place, so the stand-in removes

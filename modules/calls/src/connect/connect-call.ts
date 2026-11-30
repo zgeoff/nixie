@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { startCallWatch } from '../hand-off/start-call-watch';
 import type { CallsContext, OpenedSpeech, SpeechLayer } from '../types';

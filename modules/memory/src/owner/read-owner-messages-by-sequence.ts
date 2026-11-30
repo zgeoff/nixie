@@ -1,5 +1,5 @@
-import type { Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { OwnerMessage } from '../gate/gate-context';
 

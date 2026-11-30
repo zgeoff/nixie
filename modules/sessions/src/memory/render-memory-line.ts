@@ -1,4 +1,4 @@
-import type { ContentSource } from '@heynixie/log';
+import type { ContentSource } from '@heynixie/log/records';
 import type { MemoryApproval, MemoryItem, MemoryLineOptions, MemoryOrigin } from '../types';
 import { formatMemoryDay } from '../utils/format-memory-day';
 

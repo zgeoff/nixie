@@ -1,15 +1,11 @@
 import { buildProposalCoreDeps } from '@heynixie/api';
-import {
-  buildTimeTool,
-  buildWebFetchTool,
-  makeFetchBackoff,
-  webFetchDefaults,
-} from '@heynixie/connectors';
+import { buildTimeTool } from '@heynixie/connectors/time';
+import { buildWebFetchTool, makeFetchBackoff, webFetchDefaults } from '@heynixie/connectors/web';
 import type { MemoryToolStore } from '@heynixie/memory';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { readTaskNames } from '@heynixie/tasks';
-import type { PageReply } from '@heynixie/wire';
+import { readTaskNames } from '@heynixie/tasks/task';
+import type { PageReply } from '@heynixie/wire/fetch';
 import { buildConversationTools } from '../conversation/build-conversation-tools';
 import type { BuildTestServerTools } from './start-test-server';
 

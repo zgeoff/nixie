@@ -5,9 +5,13 @@ import type {
   WriteTokenResult,
 } from '@heynixie/credentials';
 import { buildCredentialRecordInput } from '@heynixie/credentials';
-import { createShortID } from '@heynixie/db';
-import type { RecordKey, WriteTransaction } from '@heynixie/log';
-import { readRecordKeys, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import type { RecordKey, WriteTransaction } from '@heynixie/log/records';
+import {
+  readRecordKeys,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { ConnectionRow, ConnectionTables } from '../types';
 import type { BackendContext } from './backend-context';

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { inboxKinds } from './inbox-kinds';
 import { isInboxRecord } from './is-inbox-record';
 import { isWakingRecord } from './is-waking-record';

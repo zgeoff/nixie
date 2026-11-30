@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { readOwnerImage } from '@heynixie/tasks';
+import { createShortID } from '@heynixie/db/database';
+import { readOwnerImage } from '@heynixie/tasks/inbox';
 import type {
   DirectResult,
   ToolDefinition,

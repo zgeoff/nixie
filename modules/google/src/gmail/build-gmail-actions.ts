@@ -1,4 +1,4 @@
-import type { ConnectorAction, Reconcile } from '@heynixie/connections';
+import type { ConnectorAction, Reconcile } from '@heynixie/connections/connector';
 import { buildGmailLabelTool } from './build-gmail-label-tool';
 import { buildGmailReadAttachmentTool } from './build-gmail-read-attachment-tool';
 import { buildGmailReadTool } from './build-gmail-read-tool';

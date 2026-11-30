@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { checkReminderTrigger } from '../reminder/check-reminder-trigger';

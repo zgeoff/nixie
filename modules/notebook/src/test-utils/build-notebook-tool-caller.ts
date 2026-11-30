@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolContext, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { buildNotebookTools } from '../tool/build-notebook-tools';
 import type { NotebookToolStore } from '../tool/notebook-tool-store';

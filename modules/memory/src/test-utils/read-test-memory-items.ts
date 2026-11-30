@@ -1,4 +1,4 @@
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import type { MemoryState, MemoryTables } from '../types';
 
 export interface TestMemoryItem {

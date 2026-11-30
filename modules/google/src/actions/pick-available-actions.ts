@@ -1,4 +1,4 @@
-import type { ConnectorAction, MissingScope } from '@heynixie/connections';
+import type { ConnectorAction, MissingScope } from '@heynixie/connections/connector';
 
 // The actions whose scopes are all granted. A tool that needs a scope the owner left out would fail
 // on each call, which the model reads as a broken service, while a missing tool reads as a missing

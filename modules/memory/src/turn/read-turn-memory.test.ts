@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { MemoryRef, TurnMemoryAsk } from '@heynixie/sessions/memory';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildStubEncoder } from '../test-utils/build-stub-encoder';

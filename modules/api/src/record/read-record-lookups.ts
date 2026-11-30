@@ -5,17 +5,18 @@ import {
 } from '@heynixie/actions';
 import type { DefinitionNotice } from '@heynixie/contract';
 import { definitionChangedCodec } from '@heynixie/definitions';
-import type { LogRecord } from '@heynixie/log';
-import { readExpiredSequences } from '@heynixie/log';
+import { readExpiredSequences } from '@heynixie/log/erasure';
+import type { LogRecord } from '@heynixie/log/records';
 import { modelReplyCodec, readVoidedReplies } from '@heynixie/models';
 import {
   formatPlaceKey,
   placesActedCodec,
   placesNarrowedCodec,
   readPlaces,
-} from '@heynixie/policy';
+} from '@heynixie/policy/place';
 import { readProposalsBySequence } from '@heynixie/proposals';
 import { readReminderVersion } from '@heynixie/reminders';
+import { taskMessageCodec } from '@heynixie/tasks/inbox';
 import {
   conversationTaskID,
   missingReminderBrief,
@@ -23,9 +24,8 @@ import {
   readTaskDirectory,
   readUnlistedProfiles,
   taskExchangeLimitedCodec,
-  taskMessageCodec,
   taskStoppedCodec,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { toolResultCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 import type { RecordLookups } from '../contract/to-contract-record';

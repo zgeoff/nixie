@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { OpenRepeat } from '@heynixie/tools/definition';
 import type { Kysely } from 'kysely';
 import type { ActionsTables } from '../types';

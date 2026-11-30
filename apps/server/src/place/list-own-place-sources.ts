@@ -1,4 +1,4 @@
-import type { OwnPlaceSource } from '@heynixie/policy';
+import type { OwnPlaceSource } from '@heynixie/policy/place';
 
 // The parts of the deployment config that name nixie's own places. DeploymentConfig satisfies it.
 export interface OwnPlaceConfig {

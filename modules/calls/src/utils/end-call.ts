@@ -1,5 +1,5 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { CallsContext } from '../types';
 import { callClosingCodec } from './call-closing-codec';
 import type { CallEndedBy } from './call-ended-by';

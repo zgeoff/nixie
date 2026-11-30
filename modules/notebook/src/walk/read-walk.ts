@@ -1,6 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { readMomentLabels } from '@heynixie/memory';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import type { NoteIndex } from '../index/start-note-index';
 import { readLinkReasons } from '../link/read-link-reasons';
 import type { TargetInfo } from '../link/read-target-infos';

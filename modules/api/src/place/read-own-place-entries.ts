@@ -1,8 +1,8 @@
-import { readLiveAddressRefs, readOwnerAddress } from '@heynixie/connections';
-import type { Log } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
-import type { StoredPlace } from '@heynixie/policy';
-import { parsePlace } from '@heynixie/policy';
+import { readLiveAddressRefs, readOwnerAddress } from '@heynixie/connections/runtime';
+import type { Log } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { StoredPlace } from '@heynixie/policy/place';
+import { parsePlace } from '@heynixie/policy/place';
 import { toPlaceEntry } from '../utils/to-place-entry';
 
 // The addresses that are you, one for each live connection. They hold no row of the directory, so

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { systemClock } from '@heynixie/clock';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { seedUncheckedRuleApprovals } from './seed-unchecked-rule-approvals';
 import { startDataLog } from './start-data-log';
 import { startInProcessNixie } from './start-in-process-nixie';

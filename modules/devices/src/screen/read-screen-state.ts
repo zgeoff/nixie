@@ -1,7 +1,7 @@
-import { readImageState } from '@heynixie/connectors';
+import { readImageState } from '@heynixie/connectors/image';
 import type { ScreenContent } from '@heynixie/contract';
 import { screenContentSchema } from '@heynixie/contract';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { z } from 'zod';
 import { deviceIdleSetCodec } from '../record/device-idle-set-codec';
 import { deviceShownCodec } from '../record/device-shown-codec';

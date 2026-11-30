@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ProposalChange } from '@heynixie/proposals';
 import { promptsOverrideApprovedCodec } from '../override/prompts-override-approved-codec';
 import { promptsOverrideLapsedCodec } from '../override/prompts-override-lapsed-codec';

@@ -1,4 +1,4 @@
-import type { HostFrame } from '@heynixie/wire';
+import type { HostFrame } from '@heynixie/wire/guest';
 import type { CodexTurnFrame } from '../turn/run-codex-turn';
 
 export interface CodexTurnFrameOverrides {

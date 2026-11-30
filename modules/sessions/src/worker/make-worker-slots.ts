@@ -1,4 +1,4 @@
-import type { WorkerRunsConfig } from '@heynixie/tasks';
+import type { WorkerRunsConfig } from '@heynixie/tasks/task';
 import type { WorkerSlotGrant, WorkerSlots } from './types';
 
 interface Waiter {

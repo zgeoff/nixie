@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecordKeys, readRecords } from '@heynixie/log';
+import { readRecordKeys, readRecords } from '@heynixie/log/records';
 import { startTestMemory } from './start-test-memory';
 import { writeImageOfferRecord } from './write-image-offer-record';
 

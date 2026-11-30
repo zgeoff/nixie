@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { buildActionHash } from '@heynixie/policy';
+import { buildActionHash } from '@heynixie/policy/action';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildSandboxSpec } from '@heynixie/sandbox';
 import type {
@@ -11,8 +11,8 @@ import type {
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildStubActionQueue } from '@heynixie/tools/test-utils';
-import type { ComputerHandler, ComputerReply, ComputerRequest } from '@heynixie/wire';
-import { runComputerGuest } from '@heynixie/wire';
+import type { ComputerHandler, ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
+import { runComputerGuest } from '@heynixie/wire/computer';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

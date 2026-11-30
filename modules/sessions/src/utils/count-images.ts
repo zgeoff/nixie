@@ -1,4 +1,4 @@
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import type { ImageTally } from '../types';
 
 export function countImages(message: InboxMessage): ImageTally {

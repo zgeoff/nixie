@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { PhoneTables } from '../types';
 
 // The row of the stored text that a short ID names, or null for an invented ID.

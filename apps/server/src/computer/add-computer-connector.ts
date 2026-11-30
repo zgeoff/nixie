@@ -1,6 +1,6 @@
 import type { Admission } from '@heynixie/actions';
-import type { ComputerTools } from '@heynixie/connectors';
-import { computerToolNames, legacyComputerToolNames } from '@heynixie/connectors';
+import type { ComputerTools } from '@heynixie/connectors/computer';
+import { computerToolNames, legacyComputerToolNames } from '@heynixie/connectors/computer';
 import type { ActionsWithForget } from '../forget/add-log-forget';
 
 const noAdmission: Admission = { run: (work) => work(), release: () => {} };

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';

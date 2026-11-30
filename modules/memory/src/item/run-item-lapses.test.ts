@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { removeRecordKey } from '@heynixie/log';
+import { removeRecordKey } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { startFaultPointHold } from '../test-utils/start-fault-point-hold';

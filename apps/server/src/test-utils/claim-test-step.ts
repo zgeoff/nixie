@@ -1,5 +1,6 @@
-import type { StartedClaim, StepInput, TasksContext } from '@heynixie/tasks';
-import { claimTask, readInbox } from '@heynixie/tasks';
+import { readInbox } from '@heynixie/tasks/inbox';
+import type { StartedClaim, StepInput, TasksContext } from '@heynixie/tasks/task';
+import { claimTask } from '@heynixie/tasks/task';
 
 export type TestStep = StepInput & Pick<StartedClaim, 'startSequence'>;
 

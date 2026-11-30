@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { readInbox, triggerMailWokeCodec } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { readInbox } from '@heynixie/tasks/inbox';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { waitFor } from '@zgeoff/testing';

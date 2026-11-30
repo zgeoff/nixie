@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startCheckingProxy } from '@heynixie/egress';
+import { startCheckingProxy } from '@heynixie/egress/address';
 import { chromium } from 'playwright-core';
 import { launchBrowser } from './launch-browser';
 

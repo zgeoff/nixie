@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { placesProjection, writePlaceAdded } from '@heynixie/policy';
-import type { PlaceKey } from '@heynixie/policy';
+import { placesProjection, writePlaceAdded } from '@heynixie/policy/place';
+import type { PlaceKey } from '@heynixie/policy/place';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildPlacesListTool } from './build-places-list-tool';
 

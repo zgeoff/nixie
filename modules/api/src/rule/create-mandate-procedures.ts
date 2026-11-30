@@ -1,5 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { readMessageTimeZone } from '@heynixie/connectors';
+import { readMessageTimeZone } from '@heynixie/connectors/time';
 import {
   mandateInputSchema,
   readActiveMandates,

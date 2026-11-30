@@ -1,5 +1,5 @@
-import type { EffectOverride } from '@heynixie/policy';
-import { parseEffectOverrides } from '@heynixie/policy';
+import type { EffectOverride } from '@heynixie/policy/rules';
+import { parseEffectOverrides } from '@heynixie/policy/rules';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
 
 export interface EffectDefinitions {

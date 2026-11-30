@@ -1,15 +1,15 @@
 // oxlint-disable zgeoff/test-beside-module -- it tests the readers of several modules, not one
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { modelSessionOpenedCodec } from '@heynixie/models';
-import type { TaskProfile } from '@heynixie/tasks';
+import type { TaskProfile } from '@heynixie/tasks/task';
 import {
   claimTask,
   readStartedTaskIDs,
   readTaskDirectory,
   taskCreatedCodec,
   writeTaskLimitRaise,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';
 import { renderInboxMessage } from './inbox/render-inbox-message';

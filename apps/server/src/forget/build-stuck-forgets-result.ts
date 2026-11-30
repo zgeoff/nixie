@@ -1,5 +1,5 @@
 import type { StuckForget } from '@heynixie/api';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 const msPerMinute = 60_000;
 

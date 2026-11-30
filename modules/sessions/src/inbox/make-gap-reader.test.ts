@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { writeReminderVersion } from '@heynixie/reminders';
 import invariant from 'tiny-invariant';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';

@@ -1,11 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { createClientRegistry, createPasskeyState, defaultAPISettings } from '@heynixie/api';
-import { readLinkTarget } from '@heynixie/connectors';
-import type { ErasureFaultPoint } from '@heynixie/log';
-import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
+import { readLinkTarget } from '@heynixie/connectors/web';
+import type { ErasureFaultPoint } from '@heynixie/log/erasure';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { runTestSeed } from '../test-utils/run-test-seed';
 import { startTestConversationReset } from '../test-utils/start-test-conversation-reset';

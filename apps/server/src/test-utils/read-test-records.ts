@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 
 export async function readTestRecords(

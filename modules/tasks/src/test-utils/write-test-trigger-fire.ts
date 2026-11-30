@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { triggerFiredCodec } from '../task/codec/trigger-fired-codec';
 import type { TasksContext } from '../types';
 

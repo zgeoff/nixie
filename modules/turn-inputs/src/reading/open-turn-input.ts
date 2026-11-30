@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readRecordKeys, writeRecords } from '@heynixie/log';
+import { readRecordKeys, writeRecords } from '@heynixie/log/records';
 import { inputOpenedCodec } from '../state/input-opened-codec';
 import type { TurnInputsContext } from '../types';
 import { getTurnInputsDB } from '../utils/get-turn-inputs-db';

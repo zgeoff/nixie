@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild } from '@heynixie/log';
+import { runProjectionRebuild } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { seedContactMarked, seedContactUnmarked } from '../test-utils/seed-contact-marked';
 import { placesProjection } from './places-projection';

@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import type { ModelRecordSource, ReplyVoidReason } from '@heynixie/models';
 import { modelReplyVoidedCodec } from '@heynixie/models';
 

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { SharedProposal } from '../answer/proposal-kind-handler';
 import type { ProposalCoreDeps } from '../answer/types';

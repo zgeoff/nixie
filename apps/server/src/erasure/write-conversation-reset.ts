@@ -1,7 +1,8 @@
 import type { APIContext } from '@heynixie/api';
-import type { ErasureFinishedFacts, LogTables, WriteTransaction } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { ErasureFinishedFacts } from '@heynixie/log/erasure';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 
 // Writes the log_reset boundary in the transaction of erasure.finished, so the inbox moves and a
 // backup falls due only once the keys are gone.

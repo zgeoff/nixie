@@ -1,4 +1,4 @@
-import type { BackupSetKind } from '@heynixie/wire';
+import type { BackupSetKind } from '@heynixie/wire/backup';
 import type { BackupDue } from './read-backup-due';
 
 // A forget stages at once, even beside a set that waits, because only a newer key snapshot takes

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildEventRegistry } from '../event/build-event-registry';
 import { readEventsNote } from '../event/read-events-note';

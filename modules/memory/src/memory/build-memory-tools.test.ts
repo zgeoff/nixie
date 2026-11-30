@@ -1,7 +1,7 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import type { JSONObject, LogTables } from '@heynixie/log';
-import { readRecordKeys, readRecords } from '@heynixie/log';
-import type { EffectDeclaration, Rule, RuleEntry } from '@heynixie/policy';
+import type { JSONObject, LogTables } from '@heynixie/log/records';
+import { readRecordKeys, readRecords } from '@heynixie/log/records';
+import type { EffectDeclaration, Rule, RuleEntry } from '@heynixie/policy/rules';
 import {
   buildAllowingDecisionPoint,
   readStarterDecisionPoint,

@@ -1,4 +1,4 @@
-import { captureAnswerSchema, capturePath } from '@heynixie/wire';
+import { captureAnswerSchema, capturePath } from '@heynixie/wire/fetch';
 import type { TurnInputsContext } from '../types';
 
 const defaultAskTimeoutMs = 2000;

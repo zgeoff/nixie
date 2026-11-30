@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { createConversationTask } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestAPI } from '../test-utils/start-test-api';
 import { writeConversationRetry } from './write-conversation-retry';

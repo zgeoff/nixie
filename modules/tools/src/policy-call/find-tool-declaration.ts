@@ -1,4 +1,4 @@
-import type { EffectDeclaration } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 import type { ToolRegistry } from '../types';
 
 // The declaration that a policy tool name stands for: a tool, or one variant of a tool that has

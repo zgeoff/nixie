@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { createTestStep } from './create-test-step';
 import { seedInterruptedStep } from './seed-interrupted-step';
 import { startTestActions } from './start-test-actions';

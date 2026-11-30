@@ -1,4 +1,4 @@
-import type { ComputerReply } from '@heynixie/wire';
+import type { ComputerReply } from '@heynixie/wire/computer';
 import { z } from 'zod';
 import { toSelector } from './act-on-tab';
 import type { Tab } from './types';

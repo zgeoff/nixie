@@ -1,4 +1,4 @@
-import { codexEfforts } from '@heynixie/wire';
+import { codexEfforts } from '@heynixie/wire/guest';
 
 // The CLI adds its 3 MCP resource helpers whenever a tool server is configured, and no setting
 // removes them. nixie's tool route serves no resources, so each helper keeps its name and loses its

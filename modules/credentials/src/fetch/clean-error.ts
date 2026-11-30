@@ -1,5 +1,5 @@
-import type { ValueForm } from '@heynixie/egress';
-import { CredentialRefusalError, scrubText } from '@heynixie/egress';
+import type { ValueForm } from '@heynixie/egress/credential';
+import { CredentialRefusalError, scrubText } from '@heynixie/egress/credential';
 import { CredentialRemovedError } from '../held/credential-removed-error';
 
 // The cleaned error keeps the name and the cleaned message and drops the cause, which may hold the

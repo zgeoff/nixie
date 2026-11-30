@@ -1,6 +1,6 @@
 import { access, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readRecordKeys, removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import { readRecordKeys, removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import { buildCaptureAAD } from '../capture/build-capture-aad';
 import { closeCapture } from '../capture/close-capture';
 import { readCaptureAnswers } from '../capture/read-capture-answers';

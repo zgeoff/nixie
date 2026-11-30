@@ -1,4 +1,4 @@
-import type { ComputerReply } from '@heynixie/wire';
+import type { ComputerReply } from '@heynixie/wire/computer';
 import type { ScanGate } from './types';
 
 // The refusal for an address that the scan channel refuses, or null for one it passes. A caller

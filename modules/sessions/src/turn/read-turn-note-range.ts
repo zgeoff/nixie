@@ -1,5 +1,5 @@
-import type { Log, RecordKind } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { Log, RecordKind } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { z } from 'zod';
 import type { TurnNoteRange } from '../types';
 

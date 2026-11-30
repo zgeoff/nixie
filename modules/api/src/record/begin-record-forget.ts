@@ -1,5 +1,5 @@
-import type { ErasureBy } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { ErasureBy } from '@heynixie/log/erasure';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { WriteInTransaction } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
 import type { APIContext, RecordForgets } from '../types';

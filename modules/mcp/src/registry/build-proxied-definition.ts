@@ -1,5 +1,5 @@
-import { hasQueuedEffect } from '@heynixie/policy';
-import type { EffectDeclaration } from '@heynixie/policy';
+import { hasQueuedEffect } from '@heynixie/policy/rules';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 import type { ToolDefinition, ToolImage, ToolOutcome } from '@heynixie/tools/definition';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';

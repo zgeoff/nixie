@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { sessionCookieName } from '@heynixie/contract';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { nativeWebSocket, waitForCondition } from '@heynixie/testing';
 import { z } from 'zod';
 import { buildTestClient } from '../test-utils/build-test-client';

@@ -1,4 +1,5 @@
-import type { ErasureBy, RecordRow } from '@heynixie/log';
+import type { ErasureBy } from '@heynixie/log/erasure';
+import type { RecordRow } from '@heynixie/log/records';
 import type { ExpressionBuilder } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';

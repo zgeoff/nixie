@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { TranscriptTurn } from '../types';
 import { collectTail } from './collect-tail';
 

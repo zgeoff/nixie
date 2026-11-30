@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { taskCreatedCodec } from '../task/codec/task-created-codec';
 import type { TasksContext, TasksTables } from '../types';
 import { conversationTaskID } from '../utils/conversation-task-id';

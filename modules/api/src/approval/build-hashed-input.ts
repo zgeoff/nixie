@@ -1,5 +1,5 @@
 import type { ContractInputs } from '@heynixie/contract';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 type ApprovalAnswer = ContractInputs['approvals']['answerProposal'];
 

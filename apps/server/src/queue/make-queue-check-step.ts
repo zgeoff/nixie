@@ -1,5 +1,5 @@
-import type { RunStep, TasksContext } from '@heynixie/tasks';
-import { buildStepRunID } from '@heynixie/tasks';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { RunStep, TasksContext } from '@heynixie/tasks/task';
 import type { ActionQueue, ToolDefinition } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';

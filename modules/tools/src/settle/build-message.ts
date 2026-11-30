@@ -1,4 +1,4 @@
-import type { ContentSource, JSONObject } from '@heynixie/log';
+import type { ContentSource, JSONObject } from '@heynixie/log/records';
 import { buildHiddenFields } from './build-hidden-fields';
 import type { Settled, SettledOutcome } from './types';
 

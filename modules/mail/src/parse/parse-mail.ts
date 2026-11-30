@@ -1,4 +1,4 @@
-import { maxFetchHTMLChars } from '@heynixie/wire';
+import { maxFetchHTMLChars } from '@heynixie/wire/fetch';
 import type { ParsedMail } from '../types';
 import { collectAddresses } from './collect-addresses';
 import { collectParts } from './collect-parts';

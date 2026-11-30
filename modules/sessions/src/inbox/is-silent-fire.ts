@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 
 // A fire on a task's own thread opens its task run, which the run's trigger block already tells the
 // model, so it renders no text. The conversation's fire renders as a reminder.

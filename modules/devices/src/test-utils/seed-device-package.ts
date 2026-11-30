@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
 import { writeDevicePackage } from '../package/write-device-package';
 import type { DeviceStreams } from '../stream/create-device-streams';
 import { toTestIntegrity } from './build-test-fetching';

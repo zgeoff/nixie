@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
-import { readQueryRows } from '@heynixie/db';
-import type { FetchedPair } from '@heynixie/wire';
-import { fetchedPairFile, fetchedPairSchema, parseBackupFile } from '@heynixie/wire';
+import { readQueryRows } from '@heynixie/db/database';
+import type { FetchedPair } from '@heynixie/wire/backup';
+import { fetchedPairFile, fetchedPairSchema, parseBackupFile } from '@heynixie/wire/backup';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { claimBackupLock } from '../data/claim-backup-lock';

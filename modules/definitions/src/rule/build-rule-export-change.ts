@@ -1,5 +1,5 @@
-import type { RuleForm } from '@heynixie/policy';
-import { renderRule } from '@heynixie/policy';
+import type { RuleForm } from '@heynixie/policy/rules';
+import { renderRule } from '@heynixie/policy/rules';
 import { match } from 'ts-pattern';
 import type { DefinitionsChange, RuntimeRule } from '../types';
 

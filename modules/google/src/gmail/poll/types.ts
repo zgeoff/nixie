@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import type { Logger } from '@heynixie/logger';
-import type { ConnectionArrivalEvent, TriggerContext } from '@heynixie/triggers';
+import type { ConnectionArrivalEvent, TriggerContext } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import type { GoogleHosts } from '../../types';
 import type { GmailSourceCursor } from './gmail-source-cursor';

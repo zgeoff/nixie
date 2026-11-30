@@ -1,4 +1,4 @@
-import type { PlaceRef } from '@heynixie/policy';
+import type { PlaceRef } from '@heynixie/policy/place';
 import type { RuleInForce, SnapshotPolicy } from '../types';
 
 // Each rule enters with its revision, origin and runtime change, so a snapshot names exactly which

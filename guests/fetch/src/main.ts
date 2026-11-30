@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os';
-import { makeAddressCheck, resolveHostAddresses } from '@heynixie/egress';
+import { makeAddressCheck, resolveHostAddresses } from '@heynixie/egress/address';
 import { createWebTransports } from './page/create-web-transports';
 import { readHTML } from './page/read-html';
 import { readPage } from './page/read-page';

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { devicePageEventCodec } from '@heynixie/devices';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { buildEventRegistry, readEventsBlock } from '@heynixie/sessions/events';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildPageEventKind } from './build-page-event-kind';

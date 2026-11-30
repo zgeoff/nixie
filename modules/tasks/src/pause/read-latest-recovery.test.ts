@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { resumeNixieInTransaction, withWriteTransaction } from '@heynixie/log';
+import { resumeNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { seedConversationStep } from '../test-utils/seed-conversation-step';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { conversationTaskID } from '../utils/conversation-task-id';

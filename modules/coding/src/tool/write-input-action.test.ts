@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { buildStepRunID, writeTaskControl } from '@heynixie/tasks';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestCoding } from '../test-utils/start-test-coding';

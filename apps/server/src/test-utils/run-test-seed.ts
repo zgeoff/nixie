@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { SeedResult } from '@heynixie/definitions';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 
 export async function runTestSeed(log: Log, directory: string): Promise<SeedResult> {
   const root = join(directory, 'definitions');

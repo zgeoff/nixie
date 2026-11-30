@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { FetchBackoff } from '../fetch/make-fetch-backoff';
 import type { FetchSandbox } from '../fetch/start-fetch-sandbox';

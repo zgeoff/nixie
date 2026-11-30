@@ -1,7 +1,7 @@
-import type { JSONObject, Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject, Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { readRecordForgetPreview } from '@heynixie/memory';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 
 export const forgetToolName = 'log.forget';
 

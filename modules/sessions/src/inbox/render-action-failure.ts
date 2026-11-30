@@ -1,6 +1,6 @@
 import { describeOutcomeReason, isOutcomeReason } from '@heynixie/actions';
-import type { LogRecord } from '@heynixie/log';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 
 // The provider's own words show only inside a fenced block, so what an outside service said cannot
 // pass as nixie's message. Returns null for an outcome that did not fail.

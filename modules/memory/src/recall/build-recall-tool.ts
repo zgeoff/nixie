@@ -1,9 +1,9 @@
 import type { Clock } from '@heynixie/clock';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { MemoryLineOptions, NextVersion } from '@heynixie/sessions/memory';
 import { renderMemoryLine } from '@heynixie/sessions/memory';
 import type { ToolCall, ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import { z } from 'zod';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 import type { MomentLink } from '../moment/read-moment-links';

@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';
 import { ItemPurgingError } from '../utils/error/item-purging-error';

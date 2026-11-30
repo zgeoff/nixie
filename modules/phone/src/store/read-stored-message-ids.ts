@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { PhoneTables } from '../types';
 
 // The provider message IDs, among those given, of the texts that nixie stored. A forgotten text

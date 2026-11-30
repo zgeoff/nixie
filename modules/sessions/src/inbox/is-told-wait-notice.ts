@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 
 // A wait notice that an earlier turn's opening told, so a batch that reaches it takes it with no
 // text.

@@ -1,7 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { runLogExport } from '@heynixie/log';
-import type { DecisionPoint } from '@heynixie/policy';
-import { buildLogExportCall } from '@heynixie/policy';
+import { runLogExport } from '@heynixie/log/storage';
+import { buildLogExportCall } from '@heynixie/policy/action';
+import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { APIContext } from '../types';
 import { hostImplementer } from './host-implementer';
 

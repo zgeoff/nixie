@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Clock } from '@heynixie/clock';
-import { makeFetchBackoff } from '@heynixie/connectors';
-import { makeAddressCheck } from '@heynixie/egress';
+import { makeFetchBackoff } from '@heynixie/connectors/web';
+import { makeAddressCheck } from '@heynixie/egress/address';
 import type { DeviceFetching } from '../tool/device-tool-options';
 
 // a package of the fake registry: the files it holds, and what its document says

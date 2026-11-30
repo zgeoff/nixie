@@ -1,4 +1,4 @@
-import type { LegacyEnd } from '@heynixie/log';
+import type { LegacyEnd } from '@heynixie/log/erasure';
 import { sql } from 'kysely';
 import type { BackupTables, BackupWriter } from '../types';
 

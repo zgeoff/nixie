@@ -5,16 +5,17 @@ import { join } from 'node:path';
 import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
-import type { Log, Projection } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log, Projection } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { buildSandboxRecorder, sandboxesProjection } from '@heynixie/sandbox';
 import type { ReceivedFrame, StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildStubGuestSandboxes } from '@heynixie/sandbox/test-utils';
-import type { RunSettings, TasksContext } from '@heynixie/tasks';
-import { tasksProjections } from '@heynixie/tasks';
+import type { RunSettings } from '@heynixie/tasks/runs';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { tasksProjections } from '@heynixie/tasks/task';
 import type { TestDefinitionStore } from '@heynixie/tasks/test-utils';
 import {
   buildTestDefinitionStore,

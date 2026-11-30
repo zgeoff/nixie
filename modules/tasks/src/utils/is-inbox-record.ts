@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import { conversationTaskID } from './conversation-task-id';
 import { inboxKinds } from './inbox-kinds';
 

@@ -11,9 +11,9 @@ import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @boundaries-ignore a spike imports the code it measures
-import type { GuestFrame, InboxMessage } from '../../libs/wire/src/index';
+import type { GuestFrame, InboxMessage } from '../../libs/wire/src/entries/guest/index';
 // @boundaries-ignore a spike imports the code it measures
-import { renderSystemMessage } from '../../libs/wire/src/index';
+import { renderSystemMessage } from '../../libs/wire/src/entries/text/index';
 // @boundaries-ignore the memory module's record kinds, which the memory tools' types need
 import '../../modules/memory/src/record/memory-record-kind';
 // @boundaries-ignore a spike imports the code it measures

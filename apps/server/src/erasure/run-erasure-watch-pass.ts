@@ -1,4 +1,4 @@
-import type { ErasureRunnerControl } from '@heynixie/log';
+import type { ErasureRunnerControl } from '@heynixie/log/erasure';
 import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 

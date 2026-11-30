@@ -1,5 +1,5 @@
-import type { RecordInput } from '@heynixie/log';
-import { triggerMailWokeCodec } from '@heynixie/tasks';
+import type { RecordInput } from '@heynixie/log/records';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import { wakeMatchSchema } from '../record/wake-match-schema';
 import type { TriggerCoreContext, WakeRule } from '../types';
 

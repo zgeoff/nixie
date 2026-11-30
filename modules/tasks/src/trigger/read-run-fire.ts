@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readRunRows } from '../run/read-run-rows';
 import type { TaskRun } from '../run/types';
 import { parseTriggerFired } from '../task/codec/trigger-fired-codec';

@@ -1,5 +1,5 @@
 import { expect, jest, onTestFinished, test } from 'bun:test';
-import { subscribeToChanged } from '@heynixie/log';
+import { subscribeToChanged } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startStandInMcp } from '../test-utils/start-stand-in-mcp';
 

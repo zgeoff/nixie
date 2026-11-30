@@ -1,4 +1,4 @@
-import type { PolicyDecision } from '@heynixie/policy';
+import type { PolicyDecision } from '@heynixie/policy/rules';
 import type { ActionQueue, OpenRepeat, RegisteredTool, ToolCall, ToolRun } from '../types';
 import { isMemoryRuleAsk } from './build-memory-verdict';
 

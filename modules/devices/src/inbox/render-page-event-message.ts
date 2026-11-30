@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxKind, InboxRenderContext } from '@heynixie/tasks';
-import { renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxKind, InboxRenderContext } from '@heynixie/tasks/task';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { renderPageEvent } from '../page/render-page-event';
 import { toRenderedPageEvent } from '../page/to-rendered-page-event';
 

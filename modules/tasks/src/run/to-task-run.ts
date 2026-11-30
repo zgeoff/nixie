@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Selectable } from 'kysely';
 import type { TasksTables } from '../types';
 import { taskRunEndedCodec } from './task-run-ended-codec';

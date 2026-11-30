@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ProposalChange } from '@heynixie/proposals';
 import { skillsWriteApprovedCodec } from '../write/skills-write-approved-codec';
 import { skillsWriteLapsedCodec } from '../write/skills-write-lapsed-codec';

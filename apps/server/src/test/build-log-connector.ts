@@ -1,4 +1,4 @@
-import type { ActionConnector } from '@heynixie/connectors';
+import type { ActionConnector } from '@heynixie/connectors/connector';
 import type { Logger } from '@heynixie/logger';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 

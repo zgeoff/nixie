@@ -1,6 +1,6 @@
-import { buildCodeRunTool, buildFileSendTool } from '@heynixie/connectors';
+import { buildCodeRunTool, buildFileSendTool } from '@heynixie/connectors/code';
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { buildNoteBodies } from '@heynixie/notebook';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { ToolDefinition } from '@heynixie/tools/definition';

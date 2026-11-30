@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { memoryForgottenEvidenceProjection } from '../../forgotten/memory-forgotten-evidence-projection';
 import { memoryEvidencePurgesProjection } from '../../item-key/memory-evidence-purges-projection';
 import { memoryItemKeysProjection } from '../../item-key/memory-item-keys-projection';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { makeFetchBackoff } from '@heynixie/connectors';
+import { makeFetchBackoff } from '@heynixie/connectors/web';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildDeviceFetch } from './build-device-fetch';
 

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./schedule": "./src/entries/schedule/index.ts",
+    "./source": "./src/entries/source/index.ts",
+    "./wake": "./src/entries/wake/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {

@@ -1,5 +1,5 @@
 import { triggerSchema } from '@heynixie/contract';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely, Transaction } from 'kysely';
 import { z } from 'zod';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';

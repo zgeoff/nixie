@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { modelSessionOpenedCodec } from '@heynixie/models';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';

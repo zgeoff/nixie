@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
-import { createShortID } from '@heynixie/db';
-import type { Definitions, Log } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
 import { buildProposeDeps, createUnusedShortID, proposeInTransaction } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';

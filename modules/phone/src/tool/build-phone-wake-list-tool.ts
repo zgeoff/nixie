@@ -1,5 +1,5 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import { formatDurationText, readWakeRules } from '@heynixie/triggers';
+import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
 import { phoneDeclarations } from '../connector/phone-declarations';
 import { phoneToolNames } from '../connector/phone-tool-names';
 import { phoneSourceID } from '../source/phone-source-id';

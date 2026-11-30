@@ -1,5 +1,6 @@
-import type { SandboxStartInput, TaskStartBounds } from '@heynixie/tasks';
-import { planSandboxStart } from '@heynixie/tasks';
+import type { SandboxStartInput } from '@heynixie/tasks/runner';
+import { planSandboxStart } from '@heynixie/tasks/runner';
+import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { CheckTaskStart } from './types';
 
 export interface CheckTaskStartOptions {

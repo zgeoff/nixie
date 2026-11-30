@@ -1,4 +1,4 @@
-import { parseJSONObject, readRecords } from '@heynixie/log';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { isFinishedState } from '@heynixie/task-control';
 import type { Transaction } from 'kysely';
 import { taskRunOpenedCodec } from '../run/task-run-opened-codec';

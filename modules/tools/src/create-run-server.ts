@@ -1,4 +1,4 @@
-import { JSON_OBJECT_SCHEMA } from '@heynixie/log';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import { Server } from '@modelcontextprotocol/server';
 import type { ToolCallOptions } from './call-record/tool-call-options';
 import { buildListedInput } from './connection/build-listed-input';

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { ComputerReply } from '@heynixie/wire';
+import type { ComputerReply } from '@heynixie/wire/computer';
 import type { Download, Locator } from 'playwright-core';
 import type { Tab } from './types';
 

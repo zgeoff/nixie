@@ -1,19 +1,20 @@
 import { readSnapshotPolicy } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import {
   collectTypedWordSegments,
   getTypedQuote,
   readOwnerMessagesBySequence,
 } from '@heynixie/memory';
+import type { ConsentAnswer, RunConsentCheck } from '@heynixie/policy/action';
+import { checkConsent } from '@heynixie/policy/action';
+import type { PolicyPlace } from '@heynixie/policy/place';
+import { parsePlace } from '@heynixie/policy/place';
 import type {
-  ConsentAnswer,
   DecisionPoint,
   DecisionPointOptions,
   EffectDeclaration,
-  PolicyPlace,
-  RunConsentCheck,
-} from '@heynixie/policy';
-import { checkConsent, makeDecisionPoint, parsePlace } from '@heynixie/policy';
+} from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { readSnapshotPlaces } from './read-snapshot-places';
 
 // A decision point that rereads a stored call passes the consent answer the call recorded, because

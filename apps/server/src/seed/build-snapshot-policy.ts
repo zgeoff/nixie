@@ -1,7 +1,7 @@
 import type { SnapshotPolicy } from '@heynixie/definitions';
-import type { JSONObject } from '@heynixie/log';
-import type { RuleEntry } from '@heynixie/policy';
-import { renderRule, toRuleForm } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import type { RuleEntry } from '@heynixie/policy/rules';
+import { renderRule, toRuleForm } from '@heynixie/policy/rules';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 
 export function buildSnapshotPolicy(

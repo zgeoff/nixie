@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildRecordedCommits } from '@heynixie/log/test-utils';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
 import { writeStepCommit } from '../step/write-step-commit';

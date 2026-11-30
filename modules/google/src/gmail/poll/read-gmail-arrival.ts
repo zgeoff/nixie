@@ -1,5 +1,5 @@
-import type { ConnectorContext } from '@heynixie/connections';
-import type { ConnectionArrivalEvent } from '@heynixie/triggers';
+import type { ConnectorContext } from '@heynixie/connections/connector';
+import type { ConnectionArrivalEvent } from '@heynixie/triggers/source';
 import { readGmailMessage } from '../read-gmail-message';
 import { buildGmailArrivalEvent } from './build-gmail-arrival-event';
 import { GmailPollError } from './gmail-poll-error';

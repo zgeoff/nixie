@@ -2,11 +2,11 @@ import { onTestFinished } from 'bun:test';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { LogRecord } from '@heynixie/log';
-import { readRecords, writeRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

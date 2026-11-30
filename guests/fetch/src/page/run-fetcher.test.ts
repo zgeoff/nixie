@@ -1,13 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { buildStubResolver, startTestSite } from '@heynixie/egress/test-utils';
-import type { FetchRequest } from '@heynixie/wire';
-import {
-  decodeFetchGuestFrame,
-  decodeFetchReply,
-  encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
-} from '@heynixie/wire';
+import type { FetchRequest } from '@heynixie/wire/fetch';
+import { decodeFetchGuestFrame, decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import { createWebTransports } from './create-web-transports';
 import { readPage } from './read-page';
 import { runFetcher } from './run-fetcher';

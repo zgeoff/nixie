@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords, runLogReset } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import { runLogReset } from '@heynixie/log/storage';
 import { sql } from 'kysely';
 import { verifySessionToken } from '../session/verify-session-token';
 import { createDeviceSession } from '../test-utils/create-device-session';

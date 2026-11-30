@@ -1,4 +1,4 @@
-import type { ErasureRegistry } from '@heynixie/log';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { toErrorFields } from '@heynixie/logger';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import { startLapseSweep, startMemoryStore } from '@heynixie/memory';

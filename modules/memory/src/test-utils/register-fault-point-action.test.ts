@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { registerFaultPointAction } from './register-fault-point-action';
 
 test('it runs the action before the first arrival continues', async () => {

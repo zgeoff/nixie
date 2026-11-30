@@ -1,8 +1,8 @@
-import type { LogRecord } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { buildModelEventRecord, modelSessionOpenedCodec } from '@heynixie/models';
-import type { TasksContext } from '@heynixie/tasks';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 
 // Leaves the record that the first opening of a conversation session writes, and returns it.

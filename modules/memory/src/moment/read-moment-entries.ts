@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { MomentTables } from '../utils/moment-context';
 import type { MomentEntries } from './collect-moment-entries';
 import { collectMomentEntries } from './collect-moment-entries';

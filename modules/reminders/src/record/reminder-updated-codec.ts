@@ -1,5 +1,5 @@
-import { defineRecordCodec } from '@heynixie/log';
-import { storedTriggerSchema } from '@heynixie/triggers';
+import { defineRecordCodec } from '@heynixie/log/records';
+import { storedTriggerSchema } from '@heynixie/triggers/source';
 import { z } from 'zod';
 
 export const reminderUpdatedCodec = defineRecordCodec(

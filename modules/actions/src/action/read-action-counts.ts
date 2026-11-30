@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { ActionCounts, ActionsTables } from '../types';
 import { buildCancelledCheck } from './build-cancelled-check';

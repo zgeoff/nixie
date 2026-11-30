@@ -1,9 +1,10 @@
-import type { LogRecord } from '@heynixie/log';
-import type { RuleSource } from '@heynixie/policy';
-import type { StepInput } from '@heynixie/tasks';
-import { LeaseLostError, buildStepRunID, conversationTaskID } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { StepInput } from '@heynixie/tasks/task';
+import { LeaseLostError, conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolSession } from '@heynixie/tools/definition';
-import type { InboxMessage, SessionPoint } from '@heynixie/wire';
+import type { InboxMessage, SessionPoint } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
 import { decodeInboxUUID } from '../inbox/decode-inbox-uuid';

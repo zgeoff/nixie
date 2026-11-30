@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
+import { startDatabase } from '@heynixie/db/database';
 import { waitForCondition } from '@heynixie/testing';
 import { startKeyStore } from '../key/start-key-store';
 import { startTestLog } from '../test-utils/start-test-log';

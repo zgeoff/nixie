@@ -1,6 +1,6 @@
-import type { Log, LogRecord, LogTables } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import { actionProposedCodec } from '@heynixie/policy';
+import type { Log, LogRecord, LogTables } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import { actionProposedCodec } from '@heynixie/policy/action';
 import { readProposalsByID } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';

@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ProposalTables } from '@heynixie/proposals';
 import type { ProposalLapse } from '../gate/gate-context';
 import type { StoreParts } from '../types';

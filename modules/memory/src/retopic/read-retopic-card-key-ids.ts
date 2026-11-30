@@ -1,5 +1,5 @@
-import type { Log, LogTables } from '@heynixie/log';
-import { readRecordAttachments, readRecords } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { readRecordKeyID } from '../utils/read-record-key-id';
 import { parseRetopicCard } from './parse-retopic-card';
 

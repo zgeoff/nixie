@@ -1,9 +1,9 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { bindHarness } from '@heynixie/models';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
-import { createConversationTask, writeInboxRecords } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { createConversationTask, writeInboxRecords } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { StepTurn } from '../step/build-step-result';
 import { buildStepResult } from '../step/build-step-result';

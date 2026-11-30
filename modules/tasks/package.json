@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./inbox": "./src/entries/inbox/index.ts",
+    "./runner": "./src/entries/runner/index.ts",
+    "./runs": "./src/entries/runs/index.ts",
+    "./task": "./src/entries/task/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {

@@ -1,9 +1,10 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { probeOpenProposalSince } from '@heynixie/proposals';
 import type { CallStep } from '@heynixie/sessions/runner';
-import type { StepInput, StepResult, TasksContext } from '@heynixie/tasks';
-import { buildStepRunID, conversationTaskID, readCallTask } from '@heynixie/tasks';
+import { buildStepRunID, readCallTask } from '@heynixie/tasks/runner';
+import type { StepInput, StepResult, TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';

@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import {
   createProposal,

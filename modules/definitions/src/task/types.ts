@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import type { SandboxStartInput } from '@heynixie/tasks';
+import type { JSONObject } from '@heynixie/log/records';
+import type { SandboxStartInput } from '@heynixie/tasks/runner';
 
 export type SeedFaultCode =
   | 'missing_task_yaml'

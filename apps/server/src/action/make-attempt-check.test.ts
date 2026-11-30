@@ -8,15 +8,17 @@ import {
   startTestActions,
 } from '@heynixie/actions/test-utils';
 import { codingActionDeclarations, codingDeclarations } from '@heynixie/coding';
-import { parseJSONObject, readRecords, withWriteTransaction, writeRecords } from '@heynixie/log';
-import type { EffectDeclaration, PolicyPlace, RuleEntry } from '@heynixie/policy';
 import {
-  actionProposedCodec,
-  buildActionProposalInput,
-  makeDecisionPoint,
-  placesActedCodec,
-  writePlaceActed,
-} from '@heynixie/policy';
+  parseJSONObject,
+  readRecords,
+  withWriteTransaction,
+  writeRecords,
+} from '@heynixie/log/records';
+import { actionProposedCodec, buildActionProposalInput } from '@heynixie/policy/action';
+import type { PolicyPlace } from '@heynixie/policy/place';
+import { placesActedCodec, writePlaceActed } from '@heynixie/policy/place';
+import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { readStarterRules } from '@heynixie/policy/test-utils';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';

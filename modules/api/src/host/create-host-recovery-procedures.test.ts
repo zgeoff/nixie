@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { installRestorePause } from '@heynixie/tasks';
+import { installRestorePause } from '@heynixie/tasks/task';
 import { createRouterClient } from '@orpc/server';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestAPI } from '../test-utils/start-test-api';

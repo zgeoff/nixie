@@ -1,4 +1,4 @@
-import type { WatchConnection } from '@heynixie/connectors';
+import type { WatchConnection } from '@heynixie/connectors/computer';
 import { findSessionToken } from '../session/find-session-token';
 import { readSessionIdentity } from '../session/read-session-identity';
 import type { APIContext } from '../types';

@@ -1,4 +1,4 @@
-import type { TriggerSource } from '@heynixie/triggers';
+import type { TriggerSource } from '@heynixie/triggers/source';
 import { gmailSourceID } from '../build-gmail-mailbox';
 import { parseGmailSourceCursor } from './gmail-source-cursor';
 import { runPollLoop } from './run-poll-loop';

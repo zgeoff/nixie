@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import { pickPinnedContexts } from './pick-pinned-contexts';
 
 function setupTest() {

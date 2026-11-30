@@ -1,5 +1,5 @@
-import type { LogRecord, RecordInput } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { LogRecord, RecordInput } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { isFinishedState } from '@heynixie/task-control';
 import type { Transaction } from 'kysely';
 import type { TasksContext, TasksTables } from '../types';

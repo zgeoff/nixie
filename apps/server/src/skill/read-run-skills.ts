@@ -1,6 +1,6 @@
-import type { SkillLookup } from '@heynixie/connectors';
+import type { SkillLookup } from '@heynixie/connectors/code';
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { loadOrPinTaskSkills } from '@heynixie/skills';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { readRunSkillList } from './read-run-skill-list';

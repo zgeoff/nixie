@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { defaultGateLimits } from '../gate/default-gate-limits';
 import { startStoreIndexes } from '../moment/store/start-store-indexes';
 import { defaultOwnerPronouns } from '../owner/default-owner-pronouns';

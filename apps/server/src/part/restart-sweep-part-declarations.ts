@@ -1,6 +1,6 @@
 import { readTasksWithPendingActions } from '@heynixie/actions';
-import { removeRestoreMarker } from '@heynixie/log';
-import { installRestorePause } from '@heynixie/tasks';
+import { removeRestoreMarker } from '@heynixie/log/storage';
+import { installRestorePause } from '@heynixie/tasks/task';
 import { startConversationImp } from '../conversation/start-conversation-imp';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { registerSandboxImages } from '../sandbox/register-sandbox-images';

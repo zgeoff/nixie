@@ -1,6 +1,6 @@
-import type { ConsentCheck, DecisionInputs, JSONObject, Log } from '@heynixie/log';
-import { JSON_OBJECT_SCHEMA, readRecords } from '@heynixie/log';
-import type { CallDestination } from '@heynixie/policy';
+import type { ConsentCheck, DecisionInputs, JSONObject, Log } from '@heynixie/log/records';
+import { JSON_OBJECT_SCHEMA, readRecords } from '@heynixie/log/records';
+import type { CallDestination } from '@heynixie/policy/rules';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 

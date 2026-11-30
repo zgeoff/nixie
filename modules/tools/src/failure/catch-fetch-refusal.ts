@@ -1,4 +1,4 @@
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { ConnectorFailure } from '../types';
 
 export interface FetchRefusal {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { readRecordsByKind } from './read-records-by-kind';
 import { startTestTasks } from './start-test-tasks';
 

@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { removeRecordKey, withWriteTransaction } from '@heynixie/log';
+import { removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
 import type { TurnInputsContext } from '../types';
 import type { InputRemovedCause, InputState, TurnInputsTables } from '../utils/turn-inputs-tables';
 

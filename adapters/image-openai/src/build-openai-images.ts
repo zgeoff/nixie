@@ -4,9 +4,9 @@ import type {
   DrawRequest,
   ImageProvider,
   ProviderFetch,
-} from '@heynixie/connectors';
-import { CredentialRefusalError } from '@heynixie/egress';
-import { parseJSONOrNull } from '@heynixie/wire';
+} from '@heynixie/connectors/connector';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { openaiImagesSchema } from './openai-images-schema';
 
 export interface OpenAIImagesOptions {

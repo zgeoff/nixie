@@ -1,4 +1,4 @@
-import type { WriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 
 // Begins the removal of a connection inside the caller's transaction: the counter advances and the

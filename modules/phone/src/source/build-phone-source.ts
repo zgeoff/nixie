@@ -1,5 +1,5 @@
 import { toErrorFields } from '@heynixie/logger';
-import type { TextArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers';
+import type { TextArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers/source';
 import { readStoredMessageIDs } from '../store/read-stored-message-ids';
 import { writeReceivedText } from '../store/write-received-text';
 import type { PhoneContext, ProviderText } from '../types';

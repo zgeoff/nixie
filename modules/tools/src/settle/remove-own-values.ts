@@ -1,5 +1,5 @@
-import { scrubBytes, scrubText } from '@heynixie/egress';
-import type { JSONObject, JSONValue } from '@heynixie/log';
+import { scrubBytes, scrubText } from '@heynixie/egress/credential';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { Settled } from './types';
 
 // Cuts each own value out of a settled result, in its content, its reply and its attachments, and

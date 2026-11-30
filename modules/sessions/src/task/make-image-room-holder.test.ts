@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { largestImageBytes } from '@heynixie/connectors';
+import { largestImageBytes } from '@heynixie/connectors/image';
 import { makeImageReserver } from './make-image-reserver';
 import { makeImageRoomHolder } from './make-image-room-holder';
 import { makeImageRoomReader } from './make-image-room-reader';

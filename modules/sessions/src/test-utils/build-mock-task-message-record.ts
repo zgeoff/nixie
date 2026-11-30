@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
 
 export function buildMockTaskMessageRecord(sequence: number, hop: number): LogRecord {

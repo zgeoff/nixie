@@ -1,4 +1,4 @@
-import type { ConnectionArrivalEvent } from '@heynixie/triggers';
+import type { ConnectionArrivalEvent } from '@heynixie/triggers/source';
 import { buildAbortableContext } from './build-abortable-context';
 import { pickReplayStart } from './pick-replay-start';
 import { readGmailArrival } from './read-gmail-arrival';

@@ -1,5 +1,5 @@
-import type { JSONObject, JSONValue } from '@heynixie/log';
-import type { CallDestination } from '@heynixie/policy';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
+import type { CallDestination } from '@heynixie/policy/rules';
 import type { DestinationResolution, RegisteredTool, ToolRun } from '../types';
 
 // The host resolves each destination before the decision point sees the call. A tool's own

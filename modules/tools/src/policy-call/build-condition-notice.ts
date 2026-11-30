@@ -1,4 +1,4 @@
-import type { ConditionError } from '@heynixie/policy';
+import type { ConditionError } from '@heynixie/policy/rules';
 
 // It never holds the library's message, which can quote argument text. An allow rule that a
 // missing argument stopped names the argument, so the model can call again with it. A content

@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { memoryEvidencePurgeClosedCodec } from '../record/memory-evidence-purge-closed-codec';
 import { memoryEvidencePurgeStartedCodec } from '../record/memory-evidence-purge-started-codec';
 import { memoryEvidencePurgedCodec } from '../record/memory-evidence-purged-codec';

@@ -1,5 +1,5 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { createPasskeyCode } from '../passkey/create-passkey-code';
 import { readAllPasskeys } from '../passkey/read-all-passkeys';
 import { updatePasskeyRevoked } from '../passkey/update-passkey-revoked';

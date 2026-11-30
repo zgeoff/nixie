@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { toCutText } from './to-cut-text';
 
 test.each<[string, string, number, JSONObject]>([

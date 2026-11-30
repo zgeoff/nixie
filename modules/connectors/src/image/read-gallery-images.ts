@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ImageRow } from './image-tables';
 import { readErasingImageUUIDs } from './read-erasing-image-uuids';
 import { readImageNames } from './read-image-names';

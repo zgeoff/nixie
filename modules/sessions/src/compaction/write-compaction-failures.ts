@@ -1,6 +1,6 @@
-import type { RecordInput } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import { requireLease } from '@heynixie/tasks';
+import type { RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { requireLease } from '@heynixie/tasks/runner';
 import type { SessionStep } from '../types';
 
 export function writeCompactionFailures(

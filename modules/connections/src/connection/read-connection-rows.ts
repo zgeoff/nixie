@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ConnectionRow, ConnectionTables } from '../types';
 
 // Every connection whose consent finished, forgotten ones too. A row with no fingerprint belongs to a

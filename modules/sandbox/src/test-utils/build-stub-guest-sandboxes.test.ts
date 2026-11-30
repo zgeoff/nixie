@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import type { CheckRequest } from '@heynixie/wire';
+import type { CheckRequest } from '@heynixie/wire/fetch';
+import { checkReplySchema } from '@heynixie/wire/fetch';
 import {
-  checkReplySchema,
   decodeTurnFrame,
   encodeHostFrame,
   guestFrameSchema,
   harnessCapabilities,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import { buildMockSummarizeFrame, buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

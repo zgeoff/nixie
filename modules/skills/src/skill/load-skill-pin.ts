@@ -1,6 +1,6 @@
 import type { SkillRef } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { skillsPinnedCodec } from './skills-pinned-codec';
 import { skillsReloadedCodec } from './skills-reloaded-codec';
 

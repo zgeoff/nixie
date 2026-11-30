@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { renderRequestSchema } from '@heynixie/wire';
+import { renderRequestSchema } from '@heynixie/wire/render';
 import { readPreviewPage } from '../test-utils';
 import { buildPreviewPage } from './build-preview-page';
 

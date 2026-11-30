@@ -1,6 +1,6 @@
 import type { ModelsConfig } from '@heynixie/models';
 import { buildTaskRunLimits, checkHarnessFit, roleNeeds } from '@heynixie/models';
-import type { TaskStartBounds } from '@heynixie/tasks';
+import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { mandateToolName } from '../rule/build-mandate-tool';

@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { runRestartSweep, setFaultPointHandler } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { runRestartSweep, setFaultPointHandler } from '@heynixie/tasks/runner';
 import { readTestLeases, readTestTasks, startNextTestWriter } from '@heynixie/tasks/test-utils';
 import { createTestStep } from '../test-utils/create-test-step';
 import { queueTestAction } from '../test-utils/queue-test-action';

@@ -1,7 +1,7 @@
 import { readOutcomeReply } from '@heynixie/actions';
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ApprovedReply } from '@heynixie/tools/run';
 import type { ActionResultBlock } from './render-action-result';
 import { renderActionResult } from './render-action-result';

@@ -1,7 +1,7 @@
-import type { JSONObject } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { JSONObject } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
-import { pickWakeTiming, resolveWakeTarget } from '@heynixie/triggers';
+import { pickWakeTiming, resolveWakeTarget } from '@heynixie/triggers/wake';
 import { findTextField } from './find-text-field';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
 import { parseItemID } from './parse-item-id';

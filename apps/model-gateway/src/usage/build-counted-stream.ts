@@ -1,5 +1,5 @@
-import type { ReportedUsage } from '@heynixie/wire';
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
+import type { ReportedUsage } from '@heynixie/wire/text';
 import { isRecord } from '../utils/is-record';
 import type { ReadUsage, StreamEventKind, UsageDialect } from './usage-dialects';
 

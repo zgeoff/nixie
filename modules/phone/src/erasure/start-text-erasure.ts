@@ -1,6 +1,7 @@
-import type { ErasureStart, LogTables, WriteTransaction } from '@heynixie/log';
-import { ErasureRefusedError } from '@heynixie/log';
-import { buildMailboxKey } from '@heynixie/triggers';
+import type { ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError } from '@heynixie/log/erasure';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
+import { buildMailboxKey } from '@heynixie/triggers/wake';
 import { phoneSourceID } from '../source/phone-source-id';
 import type { PhoneTables } from '../types';
 import { readTextCopies } from './read-text-copies';

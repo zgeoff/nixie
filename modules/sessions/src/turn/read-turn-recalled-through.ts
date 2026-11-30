@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { StepInput, TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { StepInput, TasksContext } from '@heynixie/tasks/task';
 import { memoryRecalledCodec } from '../utils/memory-recalled-codec';
 import { readRecalledThrough } from '../utils/read-recalled-through';
 

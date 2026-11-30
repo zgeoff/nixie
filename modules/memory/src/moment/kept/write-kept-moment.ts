@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { WriteInTransaction } from '../../types';
 import type { KeepMomentRequest, MomentContext, MomentWrite } from '../../utils/moment-context';

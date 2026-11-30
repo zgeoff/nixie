@@ -1,0 +1,41 @@
+export type {
+  ClickedElement,
+  ComputerFailureReason,
+  ComputerFocus,
+  ComputerReply,
+  TakeoverNow,
+  TakeoverTab,
+} from '../../computer/computer-reply';
+
+export { computerFailureReasons, computerReplySchema } from '../../computer/computer-reply';
+
+export type {
+  ComputerAct,
+  ComputerRequest,
+  ScreenAct,
+  ScreenBinding,
+} from '../../computer/computer-request';
+
+export { computerRequestSchema } from '../../computer/computer-request';
+export type { ComputerGuestFrame } from '../../computer/decode-computer-guest-frame';
+export { decodeComputerGuestFrame } from '../../computer/decode-computer-guest-frame';
+export { decodeComputerRequest } from '../../computer/decode-computer-request';
+export type { ComputerHopRefuse } from '../../computer/encode-computer-message';
+export { encodeComputerMessage } from '../../computer/encode-computer-message';
+export type { ComputerContentHop, ComputerHopFrame } from '../../computer/computer-hop-frame';
+
+export type {
+  AskScan,
+  AskScanText,
+  ComputerGuestIO,
+  ComputerGuestOptions,
+  ComputerHandler,
+  ComputerScanAsks,
+} from '../../computer/run-computer-guest';
+
+export { runComputerGuest } from '../../computer/run-computer-guest';
+export type { SendVNCFrame } from '../../computer/run-computer-guest';
+export type { VNCFrame } from '../../computer/vnc-frame';
+export { vncChunkLimitBytes } from '../../computer/vnc-frame';
+export { decodeVNCFrame } from '../../computer/decode-vnc-frame';
+export { encodeVNCFrame } from '../../computer/encode-vnc-frame';

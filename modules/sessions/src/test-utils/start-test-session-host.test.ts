@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
-import { threadsProjection } from '@heynixie/log';
+import { threadsProjection } from '@heynixie/log/records';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildSandboxRecorder, readSandboxOwners } from '@heynixie/sandbox';
 import { buildMockSandboxSpec, runGuestFrame } from '@heynixie/sandbox/test-utils';

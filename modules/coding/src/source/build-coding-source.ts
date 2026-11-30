@@ -1,5 +1,5 @@
 import { toErrorFields } from '@heynixie/logger';
-import type { TriggerContext, TriggerSource } from '@heynixie/triggers';
+import type { TriggerContext, TriggerSource } from '@heynixie/triggers/source';
 import { codingSourcePrefix } from '../projection/coding-source-prefix';
 import { toBinding } from '../session/read-binding';
 import type { Binding, BoundSession, CodingAdapter, CodingContext, CodingTables } from '../types';

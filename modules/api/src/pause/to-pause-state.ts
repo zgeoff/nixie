@@ -1,4 +1,4 @@
-import type { PauseCause, PauseSince } from '@heynixie/log';
+import type { PauseCause, PauseSince } from '@heynixie/log/pause';
 
 export interface PauseState {
   readonly cause: PauseCause;

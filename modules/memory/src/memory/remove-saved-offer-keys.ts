@@ -1,5 +1,6 @@
-import type { LogTables } from '@heynixie/log';
-import { removeRecordKey, writeKeyStoreCheckpoint } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { removeRecordKey } from '@heynixie/log/records';
+import { writeKeyStoreCheckpoint } from '@heynixie/log/storage';
 import { sql } from 'kysely';
 import type { MemoryTables, StoreParts } from '../types';
 import { readHeldRecordKeys } from '../utils/record/read-held-record-keys';

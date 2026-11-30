@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { mcpToolChangedCodec } from '../record/mcp-tool-changed-codec';
 import { readToolRow } from '../rows/read-tool-rows';
 import type { McpContext } from '../types';

@@ -1,5 +1,5 @@
-import { parseJSONObject } from '@heynixie/log';
-import { actionProposedCodec } from '@heynixie/policy';
+import { parseJSONObject } from '@heynixie/log/records';
+import { actionProposedCodec } from '@heynixie/policy/action';
 import { sql } from 'kysely';
 import { screenClickToolName } from '../proposal/read-screen-picture';
 import type { APIContext, APITables } from '../types';

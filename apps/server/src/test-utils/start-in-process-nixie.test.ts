@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
-import { getDataFilePath } from '@heynixie/log';
+import { getDataFilePath } from '@heynixie/log/storage';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';

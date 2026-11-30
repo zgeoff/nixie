@@ -1,12 +1,12 @@
 import type { Harness } from '@heynixie/models';
 import type { ExecStream, GuestCommand, Sandbox } from '@heynixie/sandbox';
-import type { GuestFrame, HostFrame } from '@heynixie/wire';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import {
   decodeTurnFrame,
   encodeHostFrame,
   guestFrameSchema,
   turnFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 
 type SummarizeFrame = Extract<HostFrame, { type: 'summarize' }>;
 

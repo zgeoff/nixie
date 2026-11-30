@@ -1,4 +1,4 @@
-import type { DefinitionInForce } from '@heynixie/tasks';
+import type { DefinitionInForce } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { DefinitionsTables, SnapshotTasks } from '../types';

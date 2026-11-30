@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { pickerSetCodec } from '../record/picker-set-codec';
 import type { ServiceContext } from '../service-context';
 import type { ConnectionTables, OperationAttempt, SetPickerResult } from '../types';

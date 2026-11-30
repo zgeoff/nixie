@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { GuestFrame, HostFrame } from '@heynixie/wire';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import type { FileSpec, Sandbox, SandboxAdapter, SandboxSpec, SecretSpec } from '../types';
 import type { StubGuestScript, StubSummaryScript } from './start-stub-guest';
 import { startStubGuest } from './start-stub-guest';

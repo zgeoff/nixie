@@ -1,5 +1,5 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { SkillReloadPlan } from './plan-skill-reload';
 import { skillsReloadedCodec } from './skills-reloaded-codec';
 import { writePinRecord } from './write-pin-record';

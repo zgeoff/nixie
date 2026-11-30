@@ -1,4 +1,4 @@
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 
 type EndedFrame = Extract<GuestFrame, { type: 'ended' }>;
 

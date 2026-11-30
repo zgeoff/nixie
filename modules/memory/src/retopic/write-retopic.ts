@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 import type { Transaction } from 'kysely';
 import type { WriteCaller } from '../gate/gate-context';

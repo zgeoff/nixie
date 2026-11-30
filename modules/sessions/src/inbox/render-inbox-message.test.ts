@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
-import { inboxKinds } from '@heynixie/tasks';
+import { inboxKinds } from '@heynixie/tasks/inbox';
 import invariant from 'tiny-invariant';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';
 import { renderInboxMessage } from './render-inbox-message';

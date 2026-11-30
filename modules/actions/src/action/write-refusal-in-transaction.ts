@@ -1,7 +1,7 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
-import { writeActionProposal } from '@heynixie/policy';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { writeActionProposal } from '@heynixie/policy/action';
 import type { ProposalConfig } from '@heynixie/proposals';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import { creditFailedActions } from './credit-failed-actions';
 import type { Attempt } from './leased-records';

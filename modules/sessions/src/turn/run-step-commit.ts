@@ -1,4 +1,4 @@
-import type { StepResult } from '@heynixie/tasks';
+import type { StepResult } from '@heynixie/tasks/task';
 import type { StepTurn } from '../step/build-step-result';
 import type { SessionStep } from '../types';
 import { voidFailedAttempt } from './run-live-turn';

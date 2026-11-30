@@ -1,4 +1,4 @@
-import type { ModelAPI } from '@heynixie/wire';
+import type { ModelAPI } from '@heynixie/wire/gateway';
 import type { ProxyRoute } from '../types';
 import { isRecord } from '../utils/is-record';
 

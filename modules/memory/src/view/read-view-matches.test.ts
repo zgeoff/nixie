@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildStubEncoder } from '../test-utils/build-stub-encoder';
 import { startTestMemory } from '../test-utils/start-test-memory';
 

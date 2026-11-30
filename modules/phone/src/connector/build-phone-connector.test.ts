@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildActionSeeder, createTestStep } from '@heynixie/actions/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { TransactionBuilder } from 'kysely';
 import invariant from 'tiny-invariant';
 import { startTestPhone } from '../test-utils';

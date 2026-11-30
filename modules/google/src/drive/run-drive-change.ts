@@ -1,4 +1,8 @@
-import type { ActionAttempt, ConnectorContext, ProviderResponse } from '@heynixie/connections';
+import type {
+  ActionAttempt,
+  ConnectorContext,
+  ProviderResponse,
+} from '@heynixie/connections/connector';
 import { callGoogle } from '../call/call-google';
 import { pickGoogleErrorResponse } from '../call/pick-google-error-response';
 import { buildItemID } from '../gmail/build-item-id';

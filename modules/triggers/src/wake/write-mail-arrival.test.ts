@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { readInbox } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { readInbox } from '@heynixie/tasks/inbox';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';
 import {

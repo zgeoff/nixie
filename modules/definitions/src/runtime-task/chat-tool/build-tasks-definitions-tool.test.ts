@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
-import { readDefinitionTaskInTransaction, writeTaskControl } from '@heynixie/tasks';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { readDefinitionTaskInTransaction, writeTaskControl } from '@heynixie/tasks/task';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';

@@ -1,4 +1,4 @@
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import { modelTurnEndedCodec } from '@heynixie/models';
 
 // Reads the records that the running step just built, and no stored record: an earlier release

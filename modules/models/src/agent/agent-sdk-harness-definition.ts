@@ -1,5 +1,6 @@
 import type { GrantSpec } from '@heynixie/sandbox';
-import { harnessCapabilities, listModelAPIGlobs } from '@heynixie/wire';
+import { listModelAPIGlobs } from '@heynixie/wire/gateway';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import type { HarnessDefinition } from '../model/harness';
 import type { ModelProfile, ReasoningEffort } from '../types';
 import { agentSDKProfileSchema } from './agent-sdk-profile-schema';

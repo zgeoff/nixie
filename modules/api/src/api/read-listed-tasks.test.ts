@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { seedJoinedSession, startTestCodingSource } from '@heynixie/coding/test-utils';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';

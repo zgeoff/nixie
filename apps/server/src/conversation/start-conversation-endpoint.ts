@@ -1,14 +1,12 @@
 import { join } from 'node:path';
 import type { ErasureStuckPort } from '@heynixie/api';
 import { buildProposalCoreDeps } from '@heynixie/api';
-import type { ActionConnector, RenderSandbox } from '@heynixie/connectors';
-import {
-  buildImageTools,
-  buildSearchTool,
-  buildTimeTool,
-  handoverToolNames,
-  readMessageTimeZone,
-} from '@heynixie/connectors';
+import { handoverToolNames } from '@heynixie/connectors/computer';
+import type { ActionConnector } from '@heynixie/connectors/connector';
+import { buildImageTools } from '@heynixie/connectors/image';
+import { buildSearchTool } from '@heynixie/connectors/search';
+import { buildTimeTool, readMessageTimeZone } from '@heynixie/connectors/time';
+import type { RenderSandbox } from '@heynixie/connectors/web';
 import type { DefinitionsContext, DefinitionsInForce } from '@heynixie/definitions';
 import {
   buildTaskDefineTool,
@@ -34,7 +32,7 @@ import {
 } from '@heynixie/memory';
 import type { NotebookToolStore } from '@heynixie/notebook';
 import { buildNotebookTools } from '@heynixie/notebook';
-import type { PlaceContext } from '@heynixie/policy';
+import type { PlaceContext } from '@heynixie/policy/place';
 import { buildPromptReadTool, buildPromptWriteTool } from '@heynixie/prompts';
 import {
   buildReminderCancelTool,
@@ -47,16 +45,15 @@ import {
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
 import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { SkillVendorContext } from '@heynixie/skills';
-import type { TaskStartBounds } from '@heynixie/tasks';
+import { buildTaskStartTool } from '@heynixie/tasks/runner';
+import { buildTaskReportTool, buildTasksRunsTool } from '@heynixie/tasks/runs';
+import type { TaskStartBounds } from '@heynixie/tasks/task';
 import {
   buildTaskCloseTool,
   buildTaskMessageTool,
-  buildTaskReportTool,
-  buildTaskStartTool,
   buildTasksListTool,
-  buildTasksRunsTool,
   readTaskNames,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import type {
   ActionQueue,
   ToolDefinition,

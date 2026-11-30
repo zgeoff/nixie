@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { backupFloorSchema, parseBackupFile } from '@heynixie/wire';
+import { backupFloorSchema, parseBackupFile } from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { readTestBackupSets } from '../test-utils/read-test-backup-sets';

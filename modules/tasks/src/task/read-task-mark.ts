@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { TasksTables } from '../types';
 import { taskCreatedCodec } from './codec/task-created-codec';

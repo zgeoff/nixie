@@ -1,5 +1,5 @@
-import { describeCondition, parseRule, renderRule } from '@heynixie/policy';
-import type { RuleCondition } from '@heynixie/policy';
+import { describeCondition, parseRule, renderRule } from '@heynixie/policy/rules';
+import type { RuleCondition } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables } from '../types';
 import { pickNoteAuthor } from './pick-note-author';

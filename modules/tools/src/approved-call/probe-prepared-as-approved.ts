@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { RegisteredTool, ToolResolveContext } from '../types';
 
 // A tool that reads the facts of its call first reads them again when the action runs. Destinations

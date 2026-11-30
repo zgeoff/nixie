@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { codingDeclarations } from '../connector/coding-declarations';

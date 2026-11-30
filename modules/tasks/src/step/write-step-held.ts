@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { requireLease } from '../lease/require-lease';
 import { buildPausedRecord } from '../task/record/build-paused-record';
 import type { StartedClaim, TasksContext, TasksTables } from '../types';

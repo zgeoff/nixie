@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildMockWriteCaller } from './build-mock-write-caller';
 import { createProposal } from './create-proposal';
 import { startTestMemory } from './start-test-memory';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { modelReplyVoidedCodec } from './model-reply-voided-codec';
 import { readVoidedReplies } from './read-voided-replies';

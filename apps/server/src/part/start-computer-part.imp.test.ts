@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { startComputer } from '@heynixie/connectors';
+import { startComputer } from '@heynixie/connectors/computer';
 import { buildSandboxSpec } from '@heynixie/sandbox';
 import { buildImpPort, buildImpSandboxAdapter, parseImpConfig } from '@heynixie/sandbox-imp';
 import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
-import type { ComputerReply, ComputerRequest, ScreenBinding } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest, ScreenBinding } from '@heynixie/wire/computer';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildButtonPageURL } from '../test-utils/build-button-page-url';

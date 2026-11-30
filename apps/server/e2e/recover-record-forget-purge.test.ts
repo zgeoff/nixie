@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { nixieSchema } from '@heynixie/db';
+import { nixieSchema } from '@heynixie/db/migration';
 import {
   readPreviousReleaseBuild,
   readPurgeState,

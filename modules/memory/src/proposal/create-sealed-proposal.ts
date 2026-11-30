@@ -1,4 +1,4 @@
-import { createRecordKey } from '@heynixie/log';
+import { createRecordKey } from '@heynixie/log/records';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';
 import { proposalLabelsCodec } from '../label/proposal-labels-codec';
 import type { ProposalPlan } from '../memory/write-memory-proposal';

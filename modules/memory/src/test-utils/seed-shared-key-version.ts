@@ -1,6 +1,6 @@
-import { createShortID } from '@heynixie/db';
-import type { Log } from '@heynixie/log';
-import { createRecordKey, readRecordKeys, writeRecords } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import type { Log } from '@heynixie/log/records';
+import { createRecordKey, readRecordKeys, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { QuoteEvidence, VersionRef } from '../types';
 import { encodeVersionText } from '../version/encode-version-text';

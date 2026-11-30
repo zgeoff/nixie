@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ImageTables } from './image-tables';
 
 // The short IDs of the stored images, among the IDs a draw names, that were imported from a photo

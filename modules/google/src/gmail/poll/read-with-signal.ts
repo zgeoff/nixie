@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 
 // One request through the connection's fetcher, ended when the signal aborts.
 export function readWithSignal(

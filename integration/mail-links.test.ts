@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { startTestMail, startTestMailSource, startTestSite } from '@heynixie/mail/test-utils';
 import { buildMailPorts } from '@heynixie/server';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import { formatLinkMark } from '@heynixie/wire';
+import { formatLinkMark } from '@heynixie/wire/text';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

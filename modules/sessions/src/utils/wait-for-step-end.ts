@@ -1,5 +1,5 @@
-import type { RunningStep, TasksContext } from '@heynixie/tasks';
-import { readRunningStep } from '@heynixie/tasks';
+import type { RunningStep, TasksContext } from '@heynixie/tasks/task';
+import { readRunningStep } from '@heynixie/tasks/task';
 
 const stepEndPollMs = 25;
 

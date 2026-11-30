@@ -1,4 +1,4 @@
-import type { ScreenBinding } from '@heynixie/wire';
+import type { ScreenBinding } from '@heynixie/wire/computer';
 
 export type WindowKind = ScreenBinding['kind'];
 

@@ -1,5 +1,5 @@
-import type { EnvelopeRecord } from '@heynixie/log';
-import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log';
+import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import { momentRetiredCodec } from '../retired/moment-retired-codec';
 import { momentDestroyedCodec } from './codec/moment-destroyed-codec';
 import { momentEditedCodec } from './codec/moment-edited-codec';

@@ -1,11 +1,10 @@
-import type { RenderReply } from '@heynixie/wire';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
+import type { RenderReply } from '@heynixie/wire/render';
 import {
   decodeRenderRequest,
-  encodeFrame,
   encodeRenderMessage,
-  makeFrameDecoder,
   renderFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/render';
 import { drawPicture } from './draw-picture';
 
 export interface RenderGuestIO {

@@ -1,4 +1,4 @@
-import type { BackupSetKind } from '@heynixie/wire';
+import type { BackupSetKind } from '@heynixie/wire/backup';
 import type { PublishedSnapshot } from '../publish/backup-repository';
 import type { BackupRepos } from '../publish/publish-backup-set';
 

@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { SessionStart } from '../types';
 import { readInterruptedStart } from './read-interrupted-start';
 import { readTaskState } from './read-task-state';

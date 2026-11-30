@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { pickText, startTestNotebook } from '../test-utils';

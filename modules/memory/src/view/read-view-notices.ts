@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { MemoryNotice, NoticeEntry } from '../gate/gate-context';
 import { isBridgeVersion, readBridgeMarks } from '../item-key/read-bridge-marks';
 import { readMemoryNotices } from '../memory/read-memory-notices';

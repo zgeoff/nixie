@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { readDeviceWake } from '../device/read-device-wake';
 import { readDevices } from '../device/read-devices';

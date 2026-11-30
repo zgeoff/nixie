@@ -1,5 +1,5 @@
 import type { OpenSpeech, OpenedSpeech, SpeechRefused } from '@heynixie/calls';
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { acknowledgementDelayMs, sidebandOpenLimitMs } from '../constants';
 import { gptLiveEventSchema } from '../event/gpt-live-event-schema';
 import { runGPTLiveEvent } from '../event/run-gpt-live-event';

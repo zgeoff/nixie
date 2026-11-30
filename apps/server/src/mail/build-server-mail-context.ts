@@ -1,6 +1,6 @@
 import type { Logger } from '@heynixie/logger';
 import type { MailToolContext } from '@heynixie/mail';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { buildMailPorts } from './build-mail-ports';
 import type { ServerMail } from './create-server-mail';
 

@@ -1,4 +1,4 @@
-import type { TurnOutcome } from '@heynixie/wire';
+import type { TurnOutcome } from '@heynixie/wire/guest';
 
 export interface TurnEnd {
   // the status that the CLI's turn/completed reports for a turn that did not fail

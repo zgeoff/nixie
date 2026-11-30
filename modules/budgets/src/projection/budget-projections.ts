@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { budgetChargesProjection } from './budget-charges-projection';
 import { spendLedgerProjection } from './spend-ledger-projection';
 

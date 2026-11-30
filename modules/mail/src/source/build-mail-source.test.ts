@@ -1,8 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { readInbox } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { readInbox } from '@heynixie/tasks/inbox';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { startTriggerSources } from '@heynixie/triggers';
+import { startTriggerSources } from '@heynixie/triggers/source';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';

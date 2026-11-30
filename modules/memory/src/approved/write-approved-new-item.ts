@@ -1,4 +1,4 @@
-import { removeRecordKey } from '@heynixie/log';
+import { removeRecordKey } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { ApprovalResult, ProposalAnswer } from '../gate/gate-context';
 import type { OpenedProposal } from '../proposal/read-open-proposal';

@@ -7,7 +7,7 @@ import {
   startDefinitionsExportSweep,
 } from '@heynixie/definitions';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 import type { Cleanup } from '../types';

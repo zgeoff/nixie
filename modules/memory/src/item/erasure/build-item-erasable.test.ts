@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import type { ErasureSessionCause } from '@heynixie/log';
-import { readRecords, runProjectionRebuild, writeRecords } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { readRecords, runProjectionRebuild, writeRecords } from '@heynixie/log/records';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildMockCheckerAnswer, buildMockWriteCaller } from '../../test-utils';

@@ -4,10 +4,10 @@ import type {
   SearchProvider,
   SearchReply,
   SearchRequest,
-} from '@heynixie/connectors';
-import { readRetryAfterMs } from '@heynixie/connectors';
-import { CredentialRefusalError } from '@heynixie/egress';
-import { parseJSONOrNull } from '@heynixie/wire';
+} from '@heynixie/connectors/connector';
+import { readRetryAfterMs } from '@heynixie/connectors/connector';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import type { KagiSearchRequest } from './kagi-search-request-schema';
 import { kagiErrorSchema, kagiSearchResponseSchema } from './kagi-search-request-schema';
 import { toPlainText } from './to-plain-text';

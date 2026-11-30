@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';

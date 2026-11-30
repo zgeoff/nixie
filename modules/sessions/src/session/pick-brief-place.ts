@@ -1,4 +1,5 @@
-import type { TaskBrief, TaskRun } from '@heynixie/tasks';
+import type { TaskRun } from '@heynixie/tasks/runs';
+import type { TaskBrief } from '@heynixie/tasks/task';
 import type { SessionStart } from '../types';
 
 // Where the model reads the brief of a definition's task run, which sits in no inbox record:

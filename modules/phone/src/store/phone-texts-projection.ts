@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { phoneTextReceivedCodec } from '../record/phone-text-received-codec';
 import type { PhoneTables } from '../types';
 

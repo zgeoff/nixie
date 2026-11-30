@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { readRecordKeys, readRecords, removeRecordKeyFamily } from '@heynixie/log';
+import { readRecordKeys, readRecords, removeRecordKeyFamily } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { itemLabelsCodec } from '../label/item-labels-codec';
 import { proposalLabelsCodec } from '../label/proposal-labels-codec';

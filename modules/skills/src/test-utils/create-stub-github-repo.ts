@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { PageReply } from '@heynixie/wire';
+import type { PageReply } from '@heynixie/wire/fetch';
 import { $ } from 'bun';
 import type { ReadPage } from '../skill/read-github-skill';
 

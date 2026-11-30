@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { StoreParts, VersionRef } from '../types';
 import { updateVersionIndex } from '../version/update-version-index';
 import type { VersionPlan } from '../version/write-version-in-transaction';

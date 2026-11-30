@@ -1,4 +1,4 @@
-import { parseCIDR } from '@heynixie/egress';
+import { parseCIDR } from '@heynixie/egress/address';
 import { z } from 'zod';
 import { isRefusedRange } from '../facts/is-refused-range';
 import { reservedServerIDs } from './reserved-server-ids';

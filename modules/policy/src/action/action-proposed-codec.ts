@@ -1,4 +1,4 @@
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import { ruleContexts } from '../rule/rule-contexts';
 import { ruleSources } from '../rule/rule-sources';

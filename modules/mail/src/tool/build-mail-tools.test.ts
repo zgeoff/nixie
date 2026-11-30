@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { formatLinkMark } from '@heynixie/wire';
+import { formatLinkMark } from '@heynixie/wire/text';
 import { z } from 'zod';
 import { parseMail } from '../parse/parse-mail';
 import { writeReceivedMail } from '../store/write-received-mail';

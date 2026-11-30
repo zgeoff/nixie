@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildTaskSeeder } from '../test-utils/build-task-seeder';
 import { startTestTasks } from '../test-utils/start-test-tasks';

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildStepRunID } from '../step/build-step-run-id';
 import { writeStepError } from '../step/write-step-error';

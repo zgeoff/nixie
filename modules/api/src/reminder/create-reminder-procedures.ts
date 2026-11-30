@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { readReminderByShortID, readReminderList, writeReminderCancel } from '@heynixie/reminders';
 import { requireCaller } from '../memory/require-caller';

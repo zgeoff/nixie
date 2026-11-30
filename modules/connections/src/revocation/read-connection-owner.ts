@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 
 // The ID of the OAuth client that issued a connection's token, or null for no such connection.

@@ -8,21 +8,18 @@ import {
   endTakeoverCutByRestart,
   makeTakeoverRecords,
   resumeOpenHandover,
-} from '@heynixie/connectors';
+} from '@heynixie/connectors/computer';
 import { checkPromptProposal, startMandateTimer } from '@heynixie/definitions';
 import { buildGmailArrivalSource, collectGmailConnections, gmailSourceID } from '@heynixie/google';
 import { toErrorFields } from '@heynixie/logger';
 import { buildMailSource } from '@heynixie/mail';
 import { startSpendWatcher } from '@heynixie/spend';
-import type { RunStep } from '@heynixie/tasks';
-import {
-  callRunner,
-  conversationRunner,
-  createConversationTask,
-  reviveHeldTasks,
-  sandboxRunner,
-} from '@heynixie/tasks';
-import { buildScheduleSource, startTriggerSources, startWakeFlush } from '@heynixie/triggers';
+import { callRunner, conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
+import type { RunStep } from '@heynixie/tasks/task';
+import { createConversationTask, reviveHeldTasks } from '@heynixie/tasks/task';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { startTriggerSources } from '@heynixie/triggers/source';
+import { startWakeFlush } from '@heynixie/triggers/wake';
 import invariant from 'tiny-invariant';
 import { runDefinitionsSeed } from '../definition/run-definitions-seed';
 import { startDefinitionsExports } from '../definition/start-definitions-exports';

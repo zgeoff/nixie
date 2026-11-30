@@ -1,5 +1,5 @@
-import type { Writer } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { writeTaskVersions } from '../task/write-task-versions';
 import { buildSHA256 } from '../utils/build-sha256';
 

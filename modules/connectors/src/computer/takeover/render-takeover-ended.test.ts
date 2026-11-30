@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
 import { renderTakeoverEnded } from './render-takeover-ended';
 

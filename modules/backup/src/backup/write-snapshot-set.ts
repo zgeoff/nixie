@@ -1,14 +1,16 @@
 import { join } from 'node:path';
-import { readPause, withWriteTransaction, writeDatabasePair } from '@heynixie/log';
-import { waitAtFaultPoint } from '@heynixie/tasks';
-import type { BackupSetKind, BackupSetManifest } from '@heynixie/wire';
+import { readPause } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { writeDatabasePair } from '@heynixie/log/storage';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
+import type { BackupSetKind, BackupSetManifest } from '@heynixie/wire/backup';
 import {
   backupSetFiles,
   backupSetLayout,
   formatBackupFile,
   getBackupSetDir,
   readBackupSets,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import type { BackupContext, BackupTables } from '../types';
 import { getBackupStagingDir } from './get-backup-staging-dir';

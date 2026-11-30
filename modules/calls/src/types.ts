@@ -1,7 +1,7 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { Transaction } from 'kysely';
 import type { VoiceConfig } from './config/voice-config-schema';

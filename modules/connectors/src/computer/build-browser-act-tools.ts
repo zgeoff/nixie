@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import { actionProposalLapseMs } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import { actionProposalLapseMs } from '@heynixie/policy/action';
 import type {
   DirectResult,
   Prepared,

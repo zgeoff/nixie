@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import type { MessageTimeOptions } from '../types';
 import { renderSpendWaitNotice } from './render-spend-wait-notice';
 

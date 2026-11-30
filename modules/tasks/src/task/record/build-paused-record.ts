@@ -1,4 +1,4 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
 import type { ResumeState } from '../../types';
 import { taskPausedCodec } from '../codec/task-paused-codec';
 

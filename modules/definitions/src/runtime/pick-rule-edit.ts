@@ -1,5 +1,5 @@
-import type { Rule } from '@heynixie/policy';
-import { pickRuleChange } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
+import { pickRuleChange } from '@heynixie/policy/rules';
 import type { CurrentRuleVersion } from './read-current-rule';
 
 export type RuleEditRequest =

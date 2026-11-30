@@ -1,4 +1,4 @@
-import type { ConnectorAction } from '@heynixie/connectors';
+import type { ConnectorAction } from '@heynixie/connectors/connector';
 import { googleToolPrefixes } from '@heynixie/google';
 import type { ActionsWithCoding } from '../coding/add-coding-connectors';
 

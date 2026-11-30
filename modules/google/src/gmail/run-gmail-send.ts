@@ -1,4 +1,4 @@
-import type { ActionAttempt, ProviderResponse } from '@heynixie/connections';
+import type { ActionAttempt, ProviderResponse } from '@heynixie/connections/connector';
 import { buildItemID } from './build-item-id';
 import { callGmail } from './call-gmail';
 import { gmailToolNames } from './gmail-tool-names';

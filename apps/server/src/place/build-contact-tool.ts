@@ -1,5 +1,5 @@
-import type { PlaceContext } from '@heynixie/policy';
-import { writePlaceMarked } from '@heynixie/policy';
+import type { PlaceContext } from '@heynixie/policy/place';
+import { writePlaceMarked } from '@heynixie/policy/place';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 

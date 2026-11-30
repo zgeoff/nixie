@@ -1,5 +1,5 @@
-import type { JSONObject, LogRecord } from '@heynixie/log';
-import { JSON_OBJECT_SCHEMA } from '@heynixie/log';
+import type { JSONObject, LogRecord } from '@heynixie/log/records';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import { z } from 'zod';
 
 const erasableSchema = z.object({

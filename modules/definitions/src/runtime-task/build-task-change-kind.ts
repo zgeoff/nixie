@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Kysely, Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

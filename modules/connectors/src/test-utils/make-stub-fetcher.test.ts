@@ -1,10 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import {
-  decodeFetchReply,
-  encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
-} from '@heynixie/wire';
+import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import { makeStubFetcher } from './make-stub-fetcher';
 
 function setupTest() {

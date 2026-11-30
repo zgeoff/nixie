@@ -1,4 +1,4 @@
-import type { ErasureHandle } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { Logger } from '@heynixie/logger';
 import type {
   PhoneActionConnector,
@@ -13,9 +13,9 @@ import {
   startTextForgetter,
 } from '@heynixie/phone';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
-import type { TriggerSource } from '@heynixie/triggers';
+import type { TriggerSource } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';
 import type { PhoneInputs } from './create-phone-inputs';
 

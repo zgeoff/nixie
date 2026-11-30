@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { startTestTasks } from '@heynixie/sessions/test-utils';
 import invariant from 'tiny-invariant';
 import { readSmallTalk } from './read-small-talk';

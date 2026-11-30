@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkDatabaseCopies, localDataStorage, writeDataBackup } from '@heynixie/log';
+import { checkDatabaseCopies, localDataStorage, writeDataBackup } from '@heynixie/log/storage';
 import { createMemoryItem, startTestMemory } from '@heynixie/memory/test-utils';
 
 async function setupTest() {

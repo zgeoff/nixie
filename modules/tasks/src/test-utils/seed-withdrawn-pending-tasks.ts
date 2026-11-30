@@ -1,5 +1,5 @@
-import type { RecordInput } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { DefinitionInForce } from '../definition/write-definition-tasks-in-transaction';
 import { writeDefinitionTasksInTransaction } from '../definition/write-definition-tasks-in-transaction';
 import { triggerFiredCodec } from '../task/codec/trigger-fired-codec';

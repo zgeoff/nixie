@@ -1,4 +1,4 @@
-import { webFetchDefaults } from '@heynixie/connectors';
+import { webFetchDefaults } from '@heynixie/connectors/web';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import { createTurnInputs } from '@heynixie/turn-inputs';
 import type { ServerPartValues } from '../part/server-part-values';

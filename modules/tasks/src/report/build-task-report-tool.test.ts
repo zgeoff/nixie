@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildStepRunID } from '../step/build-step-run-id';

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
-import type { Log } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import { placesProjection } from '@heynixie/policy';
+import { placesProjection } from '@heynixie/policy/place';
 
 interface TestLog {
   readonly dataDir: string;

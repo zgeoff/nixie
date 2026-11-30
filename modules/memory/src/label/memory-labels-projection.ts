@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import type { MemoryTables } from '../types';
 import { parseLabelRecord } from '../utils/record/parse-label-record';
 

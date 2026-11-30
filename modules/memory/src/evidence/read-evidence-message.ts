@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { readRemovedSequences } from '../record/read-removed-sequences';
 import type { EvidenceMessage } from '../view/memory-view';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { HopVerdict } from '@heynixie/connectors';
+import type { HopVerdict } from '@heynixie/connectors/web';
 import { scanSameHostHop } from './scan-same-host-hop';
 
 function setupTest() {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { KeyStoreBusyError, writeKeyStoreCheckpoint } from '@heynixie/log';
+import { KeyStoreBusyError, writeKeyStoreCheckpoint } from '@heynixie/log/storage';
 import { createProposal } from './create-proposal';
 import { startKeyStoreReader } from './start-key-store-reader';
 import { startTestMemory } from './start-test-memory';

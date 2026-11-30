@@ -1,5 +1,5 @@
-import { buildShortIDFromUUID } from '@heynixie/db';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { buildShortIDFromUUID } from '@heynixie/db/database';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import { proposalsSettledCodec } from '@heynixie/proposals';
 import type { MemorySeederDeps } from './memory-seeder-deps';
 

@@ -1,5 +1,6 @@
-import type { Erasable, ErasureStart, WriteTransaction } from '@heynixie/log';
-import { ErasureRefusedError } from '@heynixie/log';
+import type { Erasable, ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError } from '@heynixie/log/erasure';
+import type { WriteTransaction } from '@heynixie/log/records';
 import { readNoteForgetFloor } from '../forget/read-note-forget-floor';
 import type { NoteIndex } from '../index/start-note-index';
 import { readActiveNoteRow, readNoteRow } from '../note/read-note-row';

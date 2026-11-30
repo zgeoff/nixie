@@ -2,14 +2,13 @@ import { expect, onTestFinished, test } from 'bun:test';
 import {
   exemptTaskInTransaction,
   pauseNixieInTransaction,
-  readRecordAttachments,
-  readRecords,
   resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { readRecordAttachments, readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { defaultProposalConfig, readOpenProposals, readProposal } from '@heynixie/proposals';
-import { setFaultPointHandler, writeStepCommit, writeTaskControl } from '@heynixie/tasks';
+import { setFaultPointHandler, writeStepCommit } from '@heynixie/tasks/runner';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder, readTestLeases } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';

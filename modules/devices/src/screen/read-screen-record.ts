@@ -1,5 +1,5 @@
-import type { JSONObject, Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 
 export interface ScreenRecord {
   readonly payload: JSONObject;

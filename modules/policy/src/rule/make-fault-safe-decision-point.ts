@@ -1,4 +1,4 @@
-import type { DecisionFault } from '@heynixie/log';
+import type { DecisionFault } from '@heynixie/log/records';
 import type { DecisionPoint, PolicyCall, PolicyDecision, StageProgress } from '../types';
 
 export const decisionDeadlineMs = 30_000;

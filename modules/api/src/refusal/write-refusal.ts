@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { APIContext, APITables } from '../types';
 import { identityRefusedCodec } from './identity-refused-codec';

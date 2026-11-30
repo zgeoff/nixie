@@ -5,7 +5,8 @@ import type {
   ToolVersion,
 } from '@heynixie/actions';
 import type { Clock } from '@heynixie/clock';
-import type { Definitions, Log } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { collectActedPlaces, readActedPlaceIDs, writePlaceActed } from '@heynixie/policy/place';
 import type {
   AskCause,
   CallDestination,
@@ -13,14 +14,8 @@ import type {
   EffectDeclaration,
   PolicyCall,
   PolicyDecision,
-} from '@heynixie/policy';
-import {
-  collectActedPlaces,
-  effectNames,
-  makeFaultSafeDecisionPoint,
-  readActedPlaceIDs,
-  writePlaceActed,
-} from '@heynixie/policy';
+} from '@heynixie/policy/rules';
+import { effectNames, makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import type { ToolRegistry } from '@heynixie/tools/definition';
 import { findToolDeclaration, pickPolicyToolName } from '@heynixie/tools/registry';
 import invariant from 'tiny-invariant';

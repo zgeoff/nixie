@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { PhoneTables } from '../types';
 
 // The short ID of the text that a send settled on, or null while it has settled on none.

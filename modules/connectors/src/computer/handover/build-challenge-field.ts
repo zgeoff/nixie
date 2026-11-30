@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { challengeLine } from './challenge-line';
 
 export function buildChallengeField(hasChallenge: boolean): JSONObject {

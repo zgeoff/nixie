@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { startTestDefinitions } from '../test-utils/start-test-definitions';
 import type { DefinitionsTables } from '../types';
 import { definitionChangedCodec } from './definition-changed-codec';

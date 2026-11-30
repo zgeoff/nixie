@@ -1,5 +1,5 @@
 import type { Clock } from '@heynixie/clock';
-import type { JSONObject, Log } from '@heynixie/log';
+import type { JSONObject, Log } from '@heynixie/log/records';
 import { periodOf } from '@heynixie/periods';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';

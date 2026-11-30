@@ -1,5 +1,5 @@
-import type { RuleChange } from '@heynixie/policy';
-import { pickRuleChange } from '@heynixie/policy';
+import type { RuleChange } from '@heynixie/policy/rules';
+import { pickRuleChange } from '@heynixie/policy/rules';
 import type { DefinitionRule, RuntimeRule, StoredRule } from '../types';
 import { buildRuntimeOverlay } from './build-runtime-overlay';
 

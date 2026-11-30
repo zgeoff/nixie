@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecordAttachments, readRecords } from '@heynixie/log';
+import { readRecordAttachments, readRecords } from '@heynixie/log/records';
 import { seedScreenClickCard } from './seed-screen-click-card';
 import { startTestAPI } from './start-test-api';
 

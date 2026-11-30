@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolOutcome } from '@heynixie/tools/definition';
 import type { TopicCount } from '../index-block/collect-topic-counts';
 import type { IndexLine } from '../index-block/collect-topic-lines';

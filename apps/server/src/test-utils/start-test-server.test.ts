@@ -1,7 +1,7 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { stat } from 'node:fs/promises';
-import { writeRecords } from '@heynixie/log';
-import type { DecisionPoint } from '@heynixie/policy';
+import { writeRecords } from '@heynixie/log/records';
+import type { DecisionPoint } from '@heynixie/policy/rules';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';

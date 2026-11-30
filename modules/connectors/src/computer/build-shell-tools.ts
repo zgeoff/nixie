@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { actionProposalLapseMs } from '@heynixie/policy';
+import { createShortID } from '@heynixie/db/database';
+import { actionProposalLapseMs } from '@heynixie/policy/action';
 import type { DirectResult, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { CodeFilesTables } from '../code/code-files-tables';

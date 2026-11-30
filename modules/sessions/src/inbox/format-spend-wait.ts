@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { spendWaitNoticeCodec } from '@heynixie/log';
+import { spendWaitNoticeCodec } from '@heynixie/log/pause';
+import type { LogRecord } from '@heynixie/log/records';
 
 // The model reads that it waited and for how long, and never a dollar figure or a route: a paused
 // call tells it only to wait.

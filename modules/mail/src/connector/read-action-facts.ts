@@ -1,5 +1,5 @@
 import type { ActionsTables } from '@heynixie/actions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 
 export interface ActionFacts {
   // the task whose call queued the action: the conversation or the task that sends

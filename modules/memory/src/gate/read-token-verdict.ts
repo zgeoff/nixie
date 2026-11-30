@@ -1,4 +1,5 @@
-import { collectTypedPlaces, isTypedPlaceCovering, readEvidenceMessages } from '@heynixie/policy';
+import { readEvidenceMessages } from '@heynixie/policy/action';
+import { collectTypedPlaces, isTypedPlaceCovering } from '@heynixie/policy/place';
 import { readOwnerMessagesBySequence } from '../owner/read-owner-messages-by-sequence';
 import { collectTypedWordSegments } from '../typed/collect-typed-word-segments';
 import type { MemoryContext } from '../types';

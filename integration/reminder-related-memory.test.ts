@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
 import {
   buildMockProvenance,
@@ -8,7 +8,7 @@ import {
   readItemShortID,
   startTestMemory,
 } from '@heynixie/memory/test-utils';
-import { actionProposedCodec } from '@heynixie/policy';
+import { actionProposedCodec } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildReminderSetTool } from '@heynixie/reminders';
 import { buildReminderToolCall, startTestReminders } from '@heynixie/reminders/test-utils';

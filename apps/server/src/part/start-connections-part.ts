@@ -1,11 +1,11 @@
 import { startSweep } from '@heynixie/clock';
-import type { Connections, DatabaseHeldBackend } from '@heynixie/connections';
-import { probeConnectionEnabled, startConnections } from '@heynixie/connections';
+import type { Connections, DatabaseHeldBackend } from '@heynixie/connections/runtime';
+import { probeConnectionEnabled, startConnections } from '@heynixie/connections/runtime';
 import { createGoogleProvider } from '@heynixie/connector-google';
 import { buildGmailMailbox, buildGoogleConnector } from '@heynixie/google';
-import type { ErasureRegistry } from '@heynixie/log';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { toErrorFields } from '@heynixie/logger';
-import { eraseConnectionMailbox, readConnectionWakeRecords } from '@heynixie/triggers';
+import { eraseConnectionMailbox, readConnectionWakeRecords } from '@heynixie/triggers/wake';
 import type { ServerParts } from '../types';
 import { pickWatchIntervalMs } from './pick-watch-interval-ms';
 import type { GoogleToolsPart } from './start-google-tools-part';

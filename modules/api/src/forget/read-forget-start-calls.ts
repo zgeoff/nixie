@@ -1,4 +1,5 @@
-import { erasureStartedCodec, parseJSONObject } from '@heynixie/log';
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import { parseJSONObject } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import type { APIContext, APITables } from '../types';
 import { readForgetStarted } from './read-forget-started';

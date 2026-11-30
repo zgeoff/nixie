@@ -1,5 +1,5 @@
-import { defineRecordCodec } from '@heynixie/log';
-import { turnOutcomeSchema } from '@heynixie/wire';
+import { defineRecordCodec } from '@heynixie/log/records';
+import { turnOutcomeSchema } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import { memoryRefsSchema } from './memory-refs-schema';
 import { modelFieldsShape } from './model-fields-shape';

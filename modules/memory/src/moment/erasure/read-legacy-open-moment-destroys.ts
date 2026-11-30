@@ -1,4 +1,5 @@
-import type { ErasureBy, Log, LogTables } from '@heynixie/log';
+import type { ErasureBy } from '@heynixie/log/erasure';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import type { MomentTables } from '../../utils/moment-context';
 import type { MomentErasureRequest } from './build-moment-erasable';

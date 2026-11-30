@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { EffectDeclaration } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { codingDeclarations } from './coding-declarations';
 

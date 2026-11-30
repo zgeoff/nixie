@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 
 export interface CompactionSettings {
   readonly threshold: number;

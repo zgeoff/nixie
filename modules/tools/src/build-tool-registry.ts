@@ -1,5 +1,5 @@
-import type { EffectDeclaration } from '@heynixie/policy';
-import { hasQueuedEffect } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
+import { hasQueuedEffect } from '@heynixie/policy/rules';
 import { isPriceMicros } from './paid/is-price-micros';
 import { buildSchemaParser } from './schema/build-schema-parser';
 import type { RegisteredTool, ToolDefinition, ToolRegistry, ToolSource } from './types';

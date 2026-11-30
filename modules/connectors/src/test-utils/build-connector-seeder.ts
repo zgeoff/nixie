@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { WebFetchLinksSeed } from './seed-web-fetch-links';
 import { seedWebFetchLinks } from './seed-web-fetch-links';
 

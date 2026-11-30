@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
-import type { CheckReply, CheckRequest } from '@heynixie/wire';
-import { checkReplySchema, decodeTurnFrame } from '@heynixie/wire';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
+import { checkReplySchema } from '@heynixie/wire/fetch';
+import { decodeTurnFrame } from '@heynixie/wire/guest';
 import { startStubCheck } from './start-stub-check';
 
 test('it answers the check request it receives with one reply, then exits with code 0', async () => {

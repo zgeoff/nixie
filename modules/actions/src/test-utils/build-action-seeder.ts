@@ -1,4 +1,4 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { AllowedCallSeed } from './build-mock-allowed-call';
 import { seedAction } from './seed-action';
 import { seedAmbiguousRetryAction } from './seed-ambiguous-retry-action';

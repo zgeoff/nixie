@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
-import type { FaultPointContext, FaultPointID } from '@heynixie/tasks';
-import { setFaultPointHandler } from '@heynixie/tasks';
+import type { FaultPointContext, FaultPointID } from '@heynixie/tasks/runner';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
 
 export interface FaultPointHold {
   readonly reached: Promise<FaultPointContext>;

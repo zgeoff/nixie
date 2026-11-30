@@ -1,4 +1,4 @@
-import { mintBlockID } from '@heynixie/wire';
+import { mintBlockID } from '@heynixie/wire/text';
 import { renderSubjectGroups } from '../memory/render-subject-groups';
 import type { MemoryItem, MemoryLineOptions } from '../types';
 

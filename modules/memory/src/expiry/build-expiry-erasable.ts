@@ -1,13 +1,12 @@
+import type { Erasable, ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError } from '@heynixie/log/erasure';
 import type {
-  Erasable,
-  ErasureStart,
   KeyStoreTables,
   Log,
   LogTables,
   RecordKind,
   WriteTransaction,
-} from '@heynixie/log';
-import { ErasureRefusedError } from '@heynixie/log';
+} from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { MomentTables } from '../utils/moment-context';
 import { readKeptKeyIDs } from './read-kept-key-ids';

@@ -1,6 +1,6 @@
 import { onTestFinished } from 'bun:test';
-import type { FaultPointID } from '@heynixie/tasks';
-import { setFaultPointHandler } from '@heynixie/tasks';
+import type { FaultPointID } from '@heynixie/tasks/runner';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
 
 export function registerFaultPointAction(id: FaultPointID, action: () => Promise<unknown>): void {
   const arrivals = { count: 0 };

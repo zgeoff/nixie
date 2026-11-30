@@ -3,10 +3,11 @@ import {
   exemptTaskInTransaction,
   pauseNixieInTransaction,
   resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
-import { writeStepCommit, writeTaskControl, writeTaskResume } from '@heynixie/tasks';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { writeTaskControl, writeTaskResume } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
 import { createTestStep } from '../test-utils/create-test-step';

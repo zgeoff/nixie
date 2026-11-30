@@ -1,4 +1,4 @@
-import type { JSONValue } from '@heynixie/log';
+import type { JSONValue } from '@heynixie/log/records';
 import type { z } from 'zod';
 import type { SealedCodec } from './sealed-codec';
 

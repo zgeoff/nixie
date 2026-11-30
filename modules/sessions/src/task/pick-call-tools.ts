@@ -1,4 +1,4 @@
-import { taskReportToolName } from '@heynixie/tasks';
+import { taskReportToolName } from '@heynixie/tasks/runs';
 
 // The conversation's tools that a call never holds: ringing, starting a task, running a worker, and
 // the report that ends a task's run.

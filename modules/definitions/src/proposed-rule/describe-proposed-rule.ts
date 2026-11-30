@@ -1,5 +1,5 @@
-import type { Rule, RuleForm } from '@heynixie/policy';
-import { renderRule, toRuleForm } from '@heynixie/policy';
+import type { Rule, RuleForm } from '@heynixie/policy/rules';
+import { renderRule, toRuleForm } from '@heynixie/policy/rules';
 import { buildRuleHash } from '../utils/build-rule-hash';
 import { buildSHA256 } from '../utils/build-sha256';
 import { isLiftingRule } from '../utils/is-lifting-rule';

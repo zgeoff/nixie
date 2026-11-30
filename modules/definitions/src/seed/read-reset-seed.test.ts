@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runLogReset } from '@heynixie/log';
+import { runLogReset } from '@heynixie/log/storage';
 import invariant from 'tiny-invariant';
 import { buildDefinitionsSnapshot } from '../definition/build-definitions-snapshot';
 import { runSeed } from '../rule/run-seed';

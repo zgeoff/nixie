@@ -1,15 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { readBudgetLedger } from '@heynixie/budgets';
-import { readRecords } from '@heynixie/log';
-import type { FaultPointID } from '@heynixie/tasks';
-import {
-  LeaseLostError,
-  claimTask,
-  setFaultPointHandler,
-  writeStepCommit,
-  writeTaskControl,
-} from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import type { FaultPointID } from '@heynixie/tasks/runner';
+import { setFaultPointHandler, writeStepCommit } from '@heynixie/tasks/runner';
+import { LeaseLostError, claimTask, writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask, seedOpenDefinitionRun } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildMockLiftedCall } from '../test-utils/build-mock-lifted-call';

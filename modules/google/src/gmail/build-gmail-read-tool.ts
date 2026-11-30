@@ -1,4 +1,4 @@
-import type { ConnectorContext } from '@heynixie/connections';
+import type { ConnectorContext } from '@heynixie/connections/connector';
 import type {
   ConnectorFailure,
   ToolDefinition,

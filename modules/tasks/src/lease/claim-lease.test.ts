@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { pauseNixieInTransaction, withWriteTransaction } from '@heynixie/log';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { writeTaskControl } from '../task/write-task-control';

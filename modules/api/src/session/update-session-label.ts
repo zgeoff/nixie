@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { APIContext, APITables } from '../types';
 import { sessionHooks } from '../utils/session-hooks';
 

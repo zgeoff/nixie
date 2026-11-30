@@ -1,4 +1,4 @@
-import type { GuestFrame, ModelAPIErrorKind } from '@heynixie/wire';
+import type { GuestFrame, ModelAPIErrorKind } from '@heynixie/wire/guest';
 import { parseErrorInfo } from './parse-error-info';
 import type { TurnError } from './parse-notification';
 

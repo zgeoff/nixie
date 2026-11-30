@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { MemoryTables } from '../types';
 import { readEvidenceSequences } from '../utils/read-evidence-sequences';
 import type { ForgetLoss, RetiredForgetPreview, ViewItem } from '../view/memory-view';

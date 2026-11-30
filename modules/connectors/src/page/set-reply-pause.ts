@@ -1,4 +1,4 @@
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import { readFetchHost } from '../fetch/read-fetch-host';
 import type { PageFetch } from './page-fetch';
 

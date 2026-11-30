@@ -1,4 +1,4 @@
-import type { ComputerReply, ScreenBinding } from '@heynixie/wire';
+import type { ComputerReply, ScreenBinding } from '@heynixie/wire/computer';
 import type { Chord, ScreenTarget } from './types';
 
 // The act a refusal check reads: the point of a click or a scroll, or the chord a type presses. A

@@ -1,12 +1,12 @@
 import { join } from 'node:path';
-import type { RestoreCheckOutcome } from '@heynixie/wire';
+import type { RestoreCheckOutcome } from '@heynixie/wire/backup';
 import {
   formatBackupFile,
   parseBackupFile,
   restoreCheckLayout,
   restoreCheckOutcomeSchema,
   restoreCheckRequestSchema,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import type { FetchFiles } from '../fetch/run-backup-fetch';
 import { runBackupFetch } from '../fetch/run-backup-fetch';
 import type { JobFiles } from '../local-job-files';

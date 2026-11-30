@@ -1,4 +1,4 @@
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import type { ModelsRecordKind } from '@heynixie/models';
 import type { Transaction } from 'kysely';
 import type { PageSession } from '../utils/get-page-session';

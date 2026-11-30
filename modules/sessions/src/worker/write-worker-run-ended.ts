@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { WorkerDeps, WorkerEnd, WorkerPlan, WorkerRefusal, WorkerRunNames } from './types';
 import { workerRunEndedCodec } from './worker-run-ended-codec';
 import type { WorkerUsed } from './worker-used';

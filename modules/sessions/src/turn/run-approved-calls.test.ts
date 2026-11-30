@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import {
-  pauseNixieInTransaction,
-  readRecords,
-  withWriteTransaction,
-  writeRecords,
-} from '@heynixie/log';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
+import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import {
@@ -19,7 +15,12 @@ import {
 } from '@heynixie/spend';
 import type { SpendContext, SpendTurnLimits } from '@heynixie/spend';
 import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
-import { claimTask, createConversationTask, runTaskStep, writeInboxRecords } from '@heynixie/tasks';
+import {
+  claimTask,
+  createConversationTask,
+  runTaskStep,
+  writeInboxRecords,
+} from '@heynixie/tasks/task';
 import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedRun } from '@heynixie/tools/run';

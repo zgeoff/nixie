@@ -5,8 +5,8 @@ import type {
   LogRecord,
   LogTables,
   RecordInput,
-} from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+} from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type {
   ApplyOutcome,
   ApplyRun,

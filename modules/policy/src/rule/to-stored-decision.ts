@@ -1,4 +1,4 @@
-import type { Decision } from '@heynixie/log';
+import type { Decision } from '@heynixie/log/records';
 import type { DecisionDetail, PolicyCall } from '../types';
 
 // The log keeps the first release's shape for `rule` and adds optional keys, so the release before

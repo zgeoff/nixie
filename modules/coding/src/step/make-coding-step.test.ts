@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
-import type { RunStep, TasksTables } from '@heynixie/tasks';
-import { claimTask, runTaskStep, writeInboxRecords } from '@heynixie/tasks';
+import type { RunStep, TasksTables } from '@heynixie/tasks/task';
+import { claimTask, runTaskStep, writeInboxRecords } from '@heynixie/tasks/task';
 import { writeTestTaskMessage } from '@heynixie/tasks/test-utils';
-import { deliverTriggerBatch } from '@heynixie/triggers';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';
 import { readBinding } from '../session/read-binding';
 import { readOpenBindings } from '../session/read-open-bindings';

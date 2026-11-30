@@ -1,6 +1,6 @@
-import { readRecordAttachments } from '@heynixie/log';
-import type { JSONObject, Log } from '@heynixie/log';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import { readRecordAttachments } from '@heynixie/log/records';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import { buildGmailSendFields } from './build-gmail-send-fields';
 import { buildGmailWakeFields } from './build-gmail-wake-fields';
 import { formatCardNames } from './format-card-names';

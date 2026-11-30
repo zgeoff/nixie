@@ -1,7 +1,8 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ProposalConfig } from '@heynixie/proposals';
-import type { TasksContext } from '@heynixie/tasks';
-import { isGateBarring, readTaskGate, requireLease, resetLease } from '@heynixie/tasks';
+import { requireLease } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { isGateBarring, readTaskGate, resetLease } from '@heynixie/tasks/task';
 import { buildGateWork } from './build-gate-work';
 import type { Attempt } from './leased-records';
 import type { AttemptStep } from './pick-attempt-step';

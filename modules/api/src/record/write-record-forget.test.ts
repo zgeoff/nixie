@@ -1,15 +1,16 @@
 import { expect, mock, test } from 'bun:test';
 import { claimAction, runActionAttempt } from '@heynixie/actions';
-import { CodeSandboxDestroyError } from '@heynixie/connectors';
+import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
 import {
   readRecordAttachments,
   readRecords,
   runProjectionRebuild,
   writeRecords,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import { readTestRecordAttachmentRows } from '@heynixie/log/test-utils';
 import { momentKeptCodec } from '@heynixie/memory';
-import { createConversationTask, taskRunEndedCodec, taskRunOpenedCodec } from '@heynixie/tasks';
+import { taskRunEndedCodec, taskRunOpenedCodec } from '@heynixie/tasks/runs';
+import { createConversationTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { writeOwnerMessage } from '../kept/write-owner-message';
 import { buildSeeder } from '../test-utils/build-seeder';

@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
-import { isInboxRecord, writeTaskControl } from '@heynixie/tasks';
+import { isInboxRecord } from '@heynixie/tasks/inbox';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import {
   buildTestRunSettings,
   buildTestTaskRunners,

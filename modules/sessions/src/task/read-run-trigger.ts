@@ -1,6 +1,6 @@
-import { readTriggerZone } from '@heynixie/connectors';
-import type { TaskRun } from '@heynixie/tasks';
-import { buildTriggerDetails, readRunFire } from '@heynixie/tasks';
+import { readTriggerZone } from '@heynixie/connectors/time';
+import type { TaskRun } from '@heynixie/tasks/runs';
+import { buildTriggerDetails, readRunFire } from '@heynixie/tasks/task';
 import type { ConversationRun } from '../types';
 import type { RunTrigger } from './render-run-blocks';
 

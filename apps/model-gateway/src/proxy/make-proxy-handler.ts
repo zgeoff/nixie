@@ -1,13 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
-import type { ModelAPIEndpointName } from '@heynixie/wire';
-import {
-  captureAnswerSchema,
-  capturePath,
-  decodeCaptureTag,
-  parseJSONOrNull,
-} from '@heynixie/wire';
+import { captureAnswerSchema, capturePath, decodeCaptureTag } from '@heynixie/wire/fetch';
+import type { ModelAPIEndpointName } from '@heynixie/wire/gateway';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { PlanLogin } from '../login/create-plan-login';
 import type { CounterStore, ProxyLimits, ProxyRoute } from '../types';

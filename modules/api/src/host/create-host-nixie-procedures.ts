@@ -3,8 +3,8 @@ import {
   pauseNixieInTransaction,
   readPauseSince,
   resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { toPauseResponse } from '../pause/to-pause-response';
 import { toPauseState } from '../pause/to-pause-state';
 import { readResumeRefusal } from '../spend/read-resume-refusal';

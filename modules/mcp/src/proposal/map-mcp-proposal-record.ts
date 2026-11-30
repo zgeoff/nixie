@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import type { ProposalChange } from '@heynixie/proposals';
 import { mcpAnsweredCodec } from '../record/mcp-answered-codec';
 import { mcpLapsedCodec } from '../record/mcp-lapsed-codec';

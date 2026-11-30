@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import type { TasksContext } from '../types';
 import { taskCreatedCodec } from './codec/task-created-codec';
 

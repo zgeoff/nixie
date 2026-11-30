@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { startFaultPointHold } from './start-fault-point-hold';
 
 test('it holds the first arrival at the fault point until the release', async () => {

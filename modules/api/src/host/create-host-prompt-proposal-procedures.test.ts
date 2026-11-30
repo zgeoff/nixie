@@ -8,7 +8,7 @@ import {
   withWriteTransaction,
   writeRecords,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import type { PromptsInForce } from '@heynixie/prompts';
 import {

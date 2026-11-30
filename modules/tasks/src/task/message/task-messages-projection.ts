@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import type { TasksTables } from '../../types';
 import { taskMessageCodec } from '../../utils/task-message-codec';

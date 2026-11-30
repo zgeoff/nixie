@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { LogTables } from '@heynixie/log';
-import { removeRecordKey } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { removeRecordKey } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';

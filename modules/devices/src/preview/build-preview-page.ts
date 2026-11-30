@@ -1,5 +1,5 @@
-import type { RenderFile } from '@heynixie/wire';
-import { renderEntryPath } from '@heynixie/wire';
+import type { RenderFile } from '@heynixie/wire/render';
+import { renderEntryPath } from '@heynixie/wire/render';
 import { match } from 'ts-pattern';
 import { buildPreviewPages } from './build-preview-pages';
 import { previewFitScript } from './preview-fit-script';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { countTextTokens } from '@heynixie/compaction';
-import { removeRecordKeyFamily } from '@heynixie/log';
+import { removeRecordKeyFamily } from '@heynixie/log/records';
 import { startTestMemory } from '../test-utils/start-test-memory';
 
 async function setupTest() {

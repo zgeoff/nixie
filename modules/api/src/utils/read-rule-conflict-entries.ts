@@ -1,6 +1,6 @@
 import type { StoredRule } from '@heynixie/definitions';
 import { readRuleConflicts } from '@heynixie/definitions';
-import { describeCondition, renderRule } from '@heynixie/policy';
+import { describeCondition, renderRule } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import { toConditionField } from './to-condition-field';
 

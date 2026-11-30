@@ -1,5 +1,5 @@
-import type { Projection } from '@heynixie/log';
-import { triggerMailWokeCodec } from '@heynixie/tasks';
+import type { Projection } from '@heynixie/log/records';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import { triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
 import { triggerWakeRuleEndedCodec } from '../record/trigger-wake-rule-ended-codec';
 import type { TriggersTables } from '../types';

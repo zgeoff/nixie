@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { buildStubImageProvider } from '../test-utils/build-stub-image-provider';
 import { readImageID, readToolResult } from '../test-utils/read-tool-result';
 import { startTestImages } from '../test-utils/start-test-images';

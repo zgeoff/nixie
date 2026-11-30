@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { StatusEvent } from '@heynixie/connections';
+import type { StatusEvent } from '@heynixie/connections/runtime';
 import { buildEventRegistry, readEventsBlock } from '@heynixie/sessions/events';
 import { buildConnectionStatusKind } from './build-connection-status-kind';
 

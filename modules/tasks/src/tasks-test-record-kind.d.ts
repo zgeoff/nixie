@@ -11,7 +11,7 @@ export type TasksTestRecordKind =
   | 'call.heard_cut'
   | 'call.closing';
 
-declare module '@heynixie/log' {
+declare module '@heynixie/log/record-kinds' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<TasksTestRecordKind, true> {}
 }

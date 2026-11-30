@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { isBriefRecord } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { isBriefRecord } from '@heynixie/tasks/task';
 import { inboxBatchLimit } from '../inbox/inbox-batch-limit';
 
 // The records that one turn renders. A brief ends its batch, so the model acts on its work before

@@ -1,5 +1,5 @@
 import type { DefinitionsInForce } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Harness } from '@heynixie/models';
 import type { SkillsConfig } from '@heynixie/skills';
 import { loadOrPinTaskSkills, renderSkillCatalog } from '@heynixie/skills';

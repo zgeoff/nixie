@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 
 // The wait notices past the batch that no turn has told, which the turn's opening tells. The read
 // cursor moves only through an unbroken run of read records, so a notice past the batch stays

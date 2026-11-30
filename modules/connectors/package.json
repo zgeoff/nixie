@@ -4,7 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./code": "./src/entries/code/index.ts",
+    "./computer": "./src/entries/computer/index.ts",
+    "./connector": "./src/entries/connector/index.ts",
+    "./image": "./src/entries/image/index.ts",
+    "./search": "./src/entries/search/index.ts",
+    "./time": "./src/entries/time/index.ts",
+    "./web": "./src/entries/web/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "scripts": {

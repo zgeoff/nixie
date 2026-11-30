@@ -1,5 +1,5 @@
 import { withTrackedWork } from '@heynixie/clock';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Lease, TasksContext, TasksTables } from '../types';
 import { waitAtFaultPoint } from './wait-at-fault-point';
 

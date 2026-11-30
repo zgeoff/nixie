@@ -1,5 +1,5 @@
-import type { Log, LogRecord, LogTables } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogRecord, LogTables } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { contactMarkedKnownCodec } from '../contact/contact-marked-known-codec';

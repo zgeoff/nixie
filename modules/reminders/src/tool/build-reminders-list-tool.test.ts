@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { z } from 'zod';
 import { writeReminderSet } from '../reminder/write-reminder-set';

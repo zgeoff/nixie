@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecords } from '@heynixie/log';
+import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import { recallPageLimitBytes } from '@heynixie/wire';
+import { recallPageLimitBytes } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createConversationTask } from '../conversation/create-conversation-task';

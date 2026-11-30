@@ -1,6 +1,6 @@
 import type { HarnessProfile } from '@heynixie/models';
 import type { SpendContext } from '@heynixie/spend';
-import type { TurnProfile } from '@heynixie/wire';
+import type { TurnProfile } from '@heynixie/wire/guest';
 import { ChatGPTLoginError } from './chatgpt-login-error';
 import { pickPlanLogin } from './pick-plan-login';
 

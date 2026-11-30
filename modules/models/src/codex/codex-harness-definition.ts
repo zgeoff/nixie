@@ -1,6 +1,7 @@
 import type { GrantSpec } from '@heynixie/sandbox';
-import type { codexEfforts } from '@heynixie/wire';
-import { harnessCapabilities, listModelAPIGlobs } from '@heynixie/wire';
+import { listModelAPIGlobs } from '@heynixie/wire/gateway';
+import type { codexEfforts } from '@heynixie/wire/guest';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import type { HarnessDefinition } from '../model/harness';
 import type { ModelProfile } from '../types';
 import { codexProfileSchema } from './codex-profile-schema';

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import type { DataStorage } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
-import { parseBackupSetName, readBackupSets } from '@heynixie/wire';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { DataStorage } from '@heynixie/log/storage';
+import { parseBackupSetName, readBackupSets } from '@heynixie/wire/backup';
 import type { BackupContext, BackupSetState, BackupTables } from '../types';
 import { getBackupStagingDir } from './get-backup-staging-dir';
 import { removedSetSuffix } from './remove-recorded-set';

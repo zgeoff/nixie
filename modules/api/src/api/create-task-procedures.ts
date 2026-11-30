@@ -1,7 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { readTaskActions } from '@heynixie/actions';
-import type { TaskControl, TasksTables } from '@heynixie/tasks';
-import { readTaskDirectory } from '@heynixie/tasks';
+import type { TaskControl, TasksTables } from '@heynixie/tasks/task';
+import { readTaskDirectory } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import type { CheckedTaskControlResult } from '../kept/write-checked-task-control';
 import { writeCheckedTaskControl } from '../kept/write-checked-task-control';

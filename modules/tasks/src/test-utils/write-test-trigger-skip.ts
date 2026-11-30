@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { triggerSkippedCodec } from '../task/codec/trigger-skipped-codec';
 import type { TasksContext } from '../types';
 

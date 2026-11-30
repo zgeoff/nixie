@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { seedImage } from '../test-utils/seed-image';
 import { seedImageName } from '../test-utils/seed-image-name';
 import { startTestLog } from '../test-utils/start-test-log';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestLog } from '@heynixie/connectors/test-utils';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { buildCardAttachment } from '../gmail/gmail-card';
 import { buildTestToolkit } from '../test-utils/build-test-toolkit';
 import { buildEventCard } from './build-event-card';

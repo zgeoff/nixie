@@ -1,6 +1,6 @@
 import type { ActionsTables } from '@heynixie/actions';
 import type { PackageCallSource } from '@heynixie/devices';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 
 // The call record that queued an action, on the thread of that call, or null for an action that no
 // call made.

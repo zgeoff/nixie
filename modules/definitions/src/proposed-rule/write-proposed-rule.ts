@@ -1,5 +1,5 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
-import type { Rule } from '@heynixie/policy';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import type { Rule } from '@heynixie/policy/rules';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';

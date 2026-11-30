@@ -1,5 +1,5 @@
-import { defineRecordCodec } from '@heynixie/log';
-import { storedTriggerSchema } from '@heynixie/triggers';
+import { defineRecordCodec } from '@heynixie/log/records';
+import { storedTriggerSchema } from '@heynixie/triggers/source';
 import { z } from 'zod';
 
 // The name and the note are free text, so the record holds the hash of the version that has them.

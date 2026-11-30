@@ -1,5 +1,5 @@
-import type { Rule } from '@heynixie/policy';
-import { parseRule } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
+import { parseRule } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables } from '../types';
 

@@ -1,6 +1,8 @@
 import type { HostBackups } from '@heynixie/api';
-import type { Connections, DatabaseHeldBackend } from '@heynixie/connections';
-import type { ActionConnector, ComputerTools, RenderSandbox } from '@heynixie/connectors';
+import type { Connections, DatabaseHeldBackend } from '@heynixie/connections/runtime';
+import type { ComputerTools } from '@heynixie/connectors/computer';
+import type { ActionConnector } from '@heynixie/connectors/connector';
+import type { RenderSandbox } from '@heynixie/connectors/web';
 import type { DefinitionsExportSweep, SeedResult } from '@heynixie/definitions';
 import type { DeviceStreams } from '@heynixie/devices';
 import type { Mcp } from '@heynixie/mcp';

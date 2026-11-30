@@ -1,11 +1,6 @@
-import type { FetchReply, FetchRequest } from '@heynixie/wire';
-import {
-  decodeFetchRequest,
-  encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
-  maxFetchRequestBytes,
-} from '@heynixie/wire';
+import type { FetchReply, FetchRequest } from '@heynixie/wire/fetch';
+import { decodeFetchRequest, encodeFetchMessage, maxFetchRequestBytes } from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import type { StubGuest } from './build-stub-sandbox-adapter';
 
 export type StubFetcherAnswer =

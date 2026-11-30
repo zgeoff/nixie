@@ -1,9 +1,10 @@
 import type { ForgetBackupState } from '@heynixie/api';
 import { readForgetBackupState } from '@heynixie/api';
-import type { ErasureHandle } from '@heynixie/log';
-import { erasureFinishedCodec, readErasureFinishedSequence, readRecords } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import { erasureFinishedCodec, readErasureFinishedSequence } from '@heynixie/log/erasure';
+import { readRecords } from '@heynixie/log/records';
 import { toErrorFields } from '@heynixie/logger';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { ServerResetOptions } from '../utils/run-server-reset';
 import type { ConversationErasureRequest } from './build-conversation-erasable';

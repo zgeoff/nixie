@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { localDataStorage, withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { backupFloorSchema, parseBackupFile } from '@heynixie/wire';
+import { backupFloorSchema, parseBackupFile } from '@heynixie/wire/backup';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { writeBackupFloor } from './write-backup-floor';

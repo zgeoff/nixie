@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { startScriptedModel, waitForCondition } from '@heynixie/testing';
-import { capturePath } from '@heynixie/wire';
+import { capturePath } from '@heynixie/wire/fetch';
 import { startTestModelGateway } from './start-test-model-gateway';
 
 test('it counts the dollars of a Responses reply on a route that names its API and model', async () => {

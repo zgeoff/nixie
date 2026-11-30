@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import type { ErasureSessionCause } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { readRecords } from '@heynixie/log/records';
 import { startFaultPointFailure } from '@heynixie/tasks/test-utils';
 import { createMemoryItem } from '../test-utils/create-memory-item';
 import { startTestMemory } from '../test-utils/start-test-memory';

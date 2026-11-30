@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { readItemKeys } from '../item-key/read-item-keys';
 import { readRemovedSequences } from '../record/read-removed-sequences';

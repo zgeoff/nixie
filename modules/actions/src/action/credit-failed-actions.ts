@@ -1,6 +1,6 @@
 import type { BudgetsContext } from '@heynixie/budgets';
 import { creditBudgetChargesInTransaction } from '@heynixie/budgets';
-import type { RecordInput } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 
 // A failed action never spent what its lift charged, so it gives the charge back in the transaction

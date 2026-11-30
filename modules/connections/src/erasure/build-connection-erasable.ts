@@ -1,6 +1,6 @@
 import type { CredentialStore } from '@heynixie/credentials';
-import type { Erasable } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { Erasable } from '@heynixie/log/erasure';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { RevocationDependencies } from '../revocation/revoke-connection';
 import { revokeConnection } from '../revocation/revoke-connection';
 import type { ConnectionTables } from '../types';

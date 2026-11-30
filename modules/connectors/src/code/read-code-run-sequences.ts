@@ -1,4 +1,4 @@
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { codeRunToolName } from './code-run-tool-name';

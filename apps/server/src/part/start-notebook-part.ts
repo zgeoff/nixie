@@ -1,9 +1,9 @@
-import type { ErasureRegistry } from '@heynixie/log';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { toErrorFields } from '@heynixie/logger';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
 import { buildNotebookMemory, startNotebook } from '@heynixie/notebook';
-import { readRunningStep } from '@heynixie/tasks';
+import { readRunningStep } from '@heynixie/tasks/task';
 import type { ServerParts } from '../types';
 
 // Starts the notebook after memory: it reads item IDs and gists from memory, and its forget runs on

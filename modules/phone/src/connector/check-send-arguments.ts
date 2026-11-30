@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 const maxBodyLength = 640;
 const numberPattern = /^\+[1-9]\d{6,14}$/u;

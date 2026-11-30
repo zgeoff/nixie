@@ -1,4 +1,4 @@
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 
 // A page or image reply with no blocked reason is a rate limit at status 429 or 503, or at 403 when
 // its headers ask for a wait. An image reply carries no blocked reason.

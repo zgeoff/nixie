@@ -1,8 +1,8 @@
-import type { LogRecord } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
-import type { TasksContext } from '@heynixie/tasks';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { SessionCleanupCause } from '../types';
 

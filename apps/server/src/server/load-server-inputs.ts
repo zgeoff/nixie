@@ -1,5 +1,5 @@
 import { createCredentialStore, loadSecrets } from '@heynixie/credentials';
-import { resolveHostAddresses } from '@heynixie/egress';
+import { resolveHostAddresses } from '@heynixie/egress/address';
 import type { ONNXEncoder } from '@heynixie/encoder-onnx';
 import { startONNXEncoder } from '@heynixie/encoder-onnx';
 import { makeThresholdLogger } from '@heynixie/logger';

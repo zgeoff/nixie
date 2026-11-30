@@ -1,4 +1,4 @@
-import { DatabaseError, readQueryRows } from '@heynixie/db';
+import { DatabaseError, readQueryRows } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { DataStorage } from '../utils/data-storage';

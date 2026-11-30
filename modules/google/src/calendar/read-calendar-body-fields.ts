@@ -1,6 +1,6 @@
-import { readRecordAttachments } from '@heynixie/log';
-import type { JSONObject, Log } from '@heynixie/log';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import { readRecordAttachments } from '@heynixie/log/records';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import type { GmailCard } from '../gmail/gmail-card';
 import { joinCardList, parseCardAttachment } from '../gmail/gmail-card';
 import { readDestinationPermissions } from '../gmail/read-destination-permissions';

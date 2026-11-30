@@ -1,9 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import { writeTaskControl } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { buildScheduleSource, deliverTriggerBatch } from '@heynixie/triggers';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';
 import { buildTestDefineInput } from '../test-utils/build-test-define-input';
 import { readTestRuntimeTasks } from '../test-utils/read-test-runtime-tasks';

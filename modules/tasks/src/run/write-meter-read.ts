@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { TasksContext } from '../types';
 import type { TaskMeterReadReason } from './task-meter-read-codec';
 import { writeMeterReadInTransaction } from './write-meter-read-in-transaction';

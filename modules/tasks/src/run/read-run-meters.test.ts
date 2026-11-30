@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildTaskRunnerRegistry } from '../runner/build-task-runner-registry';
 import { conversationRunner } from '../runner/conversation-runner';

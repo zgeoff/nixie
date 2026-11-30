@@ -1,7 +1,7 @@
 import type { ParsedSkill } from '@heynixie/definitions';
 import { writeWrittenSkill } from '@heynixie/definitions';
-import type { Definitions, Log } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { skillsWriteAppliedCodec } from '../write/skills-write-applied-codec';
 import { readCurrentSkillHashes } from './read-current-skill-hashes';
 

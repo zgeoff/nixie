@@ -1,5 +1,5 @@
-import type { TaskRunnerDefinition, TaskRunnerRegistry } from '@heynixie/tasks';
-import { buildTaskRunnerRegistry, callRunner } from '@heynixie/tasks';
+import type { TaskRunnerDefinition, TaskRunnerRegistry } from '@heynixie/tasks/runner';
+import { buildTaskRunnerRegistry, callRunner } from '@heynixie/tasks/runner';
 import { defaultTaskRunner, taskRunnerDefinitions } from './task-runner-definitions';
 
 interface ServerTaskRunnersOptions {

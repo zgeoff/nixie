@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { readRemovedSequences } from '@heynixie/memory';
 import type { APIContext } from '../types';
 

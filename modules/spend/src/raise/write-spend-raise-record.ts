@@ -1,5 +1,5 @@
-import type { WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { spendLimitRaisedCodec } from '../record/spend-limit-raised-codec';
 import { readSpendProviderRaises } from '../stop/read-spend-provider-raises';
 import { readSpendRaise } from '../stop/read-spend-raise';

@@ -8,9 +8,13 @@ import {
   readRecordForgetProgress,
   runRecordForget,
 } from '@heynixie/api';
-import type { ActionAttempt, ActionConnector, ProviderResponse } from '@heynixie/connectors';
-import { CodeSandboxDestroyError } from '@heynixie/connectors';
-import type { JSONObject } from '@heynixie/log';
+import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
+import type {
+  ActionAttempt,
+  ActionConnector,
+  ProviderResponse,
+} from '@heynixie/connectors/connector';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';

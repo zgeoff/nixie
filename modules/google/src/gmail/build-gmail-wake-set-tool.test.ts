@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { eraseConnectionMailbox, readWakeRules } from '@heynixie/triggers';
 import { startTestTriggers } from '@heynixie/triggers/test-utils';
+import { eraseConnectionMailbox, readWakeRules } from '@heynixie/triggers/wake';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startGmailTools } from '../test-utils/start-gmail-tools';

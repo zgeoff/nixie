@@ -1,8 +1,8 @@
-import { readMessageTimeZone } from '@heynixie/connectors';
+import { readMessageTimeZone } from '@heynixie/connectors/time';
 import { mandateInputSchema, writeMandateProposal } from '@heynixie/definitions';
 import type { MandateRefusal } from '@heynixie/definitions';
-import { withWriteTransaction } from '@heynixie/log';
-import { listUncoveredMemoryWrites } from '@heynixie/policy';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { listUncoveredMemoryWrites } from '@heynixie/policy/rules';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';

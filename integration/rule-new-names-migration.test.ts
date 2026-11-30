@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { startTestAPI } from '@heynixie/api/test-utils';
-import { nixieSchema } from '@heynixie/db';
+import { nixieSchema } from '@heynixie/db/migration';
 import {
   createPathSource,
   readDefinitionsInForce,
@@ -12,9 +12,9 @@ import {
   runSeed,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log';
-import type { PolicyCall, RuleForm } from '@heynixie/policy';
-import { makeDecisionPoint } from '@heynixie/policy';
+import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
+import type { PolicyCall, RuleForm } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

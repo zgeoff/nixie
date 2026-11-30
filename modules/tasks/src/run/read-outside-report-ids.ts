@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import type { TasksContext, TasksTables } from '../types';
 import { taskRunReportRequestedCodec } from './task-run-report-requested-codec';

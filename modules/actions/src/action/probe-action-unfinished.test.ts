@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeTaskControl } from '@heynixie/tasks';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
 import { createTestStep } from '../test-utils/create-test-step';
 import { startTestActions } from '../test-utils/start-test-actions';

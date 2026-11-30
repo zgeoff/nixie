@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import type { TurnInputsTables } from './turn-inputs-tables';
 
 export function getTurnInputsDB(log: Pick<Log, 'writer'>) {

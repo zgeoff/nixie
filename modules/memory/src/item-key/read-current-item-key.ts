@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecordKeys } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecordKeys } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { MemoryTables } from '../types';
 import type { ItemValueKey } from './types';

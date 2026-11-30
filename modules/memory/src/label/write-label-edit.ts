@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readCurrentItemKey } from '../item-key/read-current-item-key';
 import type { VersionExtras } from '../memory/write-memory-version';
 import type { Labels, MemoryTables, Provenance, StoreParts, VersionRef } from '../types';

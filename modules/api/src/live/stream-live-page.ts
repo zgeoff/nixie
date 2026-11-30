@@ -4,8 +4,9 @@ import {
   startRecordWake,
   subscribeToChanged,
   subscribeToCommits,
-} from '@heynixie/log';
-import type { LogRecord, Writer } from '@heynixie/log';
+} from '@heynixie/log/records';
+import type { LogRecord } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { withEventMeta } from '@orpc/server';
 import type { APIContext, Identity } from '../types';
 import { sessionRevokedCodec } from '../utils/session-revoked-codec';

@@ -1,5 +1,5 @@
-import type { Effect, EffectOverride } from '@heynixie/policy';
-import { applyEffectOverride, effectNames } from '@heynixie/policy';
+import type { Effect, EffectOverride } from '@heynixie/policy/rules';
+import { applyEffectOverride, effectNames } from '@heynixie/policy/rules';
 import type { ToolDeclaration } from '../types';
 
 export interface SeedEffectsInput {

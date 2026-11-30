@@ -1,4 +1,5 @@
-import type { ImagesConfig, ProviderFetch } from '@heynixie/connectors';
+import type { ProviderFetch } from '@heynixie/connectors/connector';
+import type { ImagesConfig } from '@heynixie/connectors/image';
 import type { CredentialAccess } from '@heynixie/credentials';
 import invariant from 'tiny-invariant';
 import { imageProviderAPI, isImageProviderID } from '../part/image-provider-api';

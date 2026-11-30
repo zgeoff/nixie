@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import type { APIContext, APITables, SessionScope } from '../types';

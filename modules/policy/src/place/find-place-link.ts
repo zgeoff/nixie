@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { z } from 'zod';
 
 // The IDs of the place that a removal or an act record names, from its payload for a site or mail

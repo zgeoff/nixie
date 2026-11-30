@@ -1,12 +1,8 @@
-import {
-  listCodeFiles,
-  readCodeFileBytes,
-  readCodeFileEntry,
-  readImageEntry,
-} from '@heynixie/connectors';
+import { listCodeFiles, readCodeFileBytes, readCodeFileEntry } from '@heynixie/connectors/code';
+import { readImageEntry } from '@heynixie/connectors/image';
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { imageLimits } from '@heynixie/contract';
-import { readTaskNames } from '@heynixie/tasks';
+import { readTaskNames } from '@heynixie/tasks/task';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';

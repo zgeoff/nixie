@@ -1,9 +1,9 @@
 import type { ActionCall, ListedAction } from '@heynixie/actions';
-import { handoverAskedFieldsSchema } from '@heynixie/connectors';
+import { handoverAskedFieldsSchema } from '@heynixie/connectors/computer';
 import type { LogRecord as ContractRecord, DefinitionNotice } from '@heynixie/contract';
 import { spanSchema } from '@heynixie/contract';
-import type { JSONObject, JSONValue, LogRecord, RecordKind } from '@heynixie/log';
-import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log';
+import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
+import type { JSONObject, JSONValue, LogRecord, RecordKind } from '@heynixie/log/records';
 import { momentKeptCodec, recordForgetStartedCodec, recordForgottenCodec } from '@heynixie/memory';
 import {
   modelCompactedCodec,
@@ -15,24 +15,23 @@ import {
 import type { ReplyVoidReason } from '@heynixie/models';
 import { memoryRecalledCodec } from '@heynixie/sessions/records';
 import { skillsWriteAppliedCodec } from '@heynixie/skills';
-import type { TaskProfile } from '@heynixie/tasks';
+import { ownerMessageCodec, taskMessageCodec } from '@heynixie/tasks/inbox';
+import { taskStepStartedCodec } from '@heynixie/tasks/runner';
+import type { TaskProfile } from '@heynixie/tasks/task';
 import {
   conversationTaskID,
   findLateBySeconds,
   getTaskName,
-  ownerMessageCodec,
   parseTriggerFired,
   renderExchangeNotice,
   taskCreatedCodec,
   taskExchangeLimitedCodec,
   taskLeaseExpiredCodec,
-  taskMessageCodec,
   taskRevivedCodec,
   taskStepCommittedCodec,
   taskStepErroredCodec,
   taskStepInterruptedCodec,
-  taskStepStartedCodec,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 import { forgetToolName } from '../proposal/read-forget-body-fields';

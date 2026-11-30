@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { renderHeldMessages } from '../held/render-held-messages';
 import type { TaskMessageView } from '../task/render-task-message';
 import { renderTaskMessage } from '../task/render-task-message';

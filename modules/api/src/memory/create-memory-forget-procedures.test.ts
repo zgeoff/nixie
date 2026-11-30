@@ -1,6 +1,6 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import type { ErasureSessionCause } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { readRecords } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';

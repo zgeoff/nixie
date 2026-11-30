@@ -1,4 +1,4 @@
-import type { RunStep, StepResult } from '@heynixie/tasks';
+import type { RunStep, StepResult } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { codingSessionBoundCodec } from '../record/coding-session-bound-codec';
 import { readBinding } from '../session/read-binding';

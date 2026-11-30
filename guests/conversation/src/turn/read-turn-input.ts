@@ -1,5 +1,5 @@
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { LiveMessage } from '../types';
 import type { TurnFrame } from './build-query-options';

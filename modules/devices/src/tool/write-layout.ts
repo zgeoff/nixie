@@ -1,5 +1,5 @@
-import { createShortID } from '@heynixie/db';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { createShortID } from '@heynixie/db/database';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { deviceLayoutSetCodec } from '../record/device-layout-set-codec';
 import type { DeviceTables, LayoutGeometry } from '../types';

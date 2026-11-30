@@ -1,4 +1,4 @@
-import { formatLinkMark, stripLinkMarks } from '@heynixie/wire';
+import { formatLinkMark, stripLinkMarks } from '@heynixie/wire/text';
 import { decodeHTML, decodeHTMLAttribute } from 'entities';
 
 // An HTML page's readable text, with a mark where each link ends, and the target of each link by the

@@ -1,4 +1,4 @@
-import type { LogTables } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { readQuoteEvidence } from '../evidence/read-quote-evidence';
 import { runRetirementChecker } from '../retirement/run-retirement-checker';

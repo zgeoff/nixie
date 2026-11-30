@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { readRecords } from '@heynixie/log';
-import { writeTaskControl } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { readBinding } from '../session/read-binding';
 import { startTestCoding } from '../test-utils/start-test-coding';

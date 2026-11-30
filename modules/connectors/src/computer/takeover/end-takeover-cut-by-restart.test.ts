@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startTestLog } from '../../test-utils/start-test-log';
 import { endTakeoverCutByRestart } from './end-takeover-cut-by-restart';

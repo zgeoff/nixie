@@ -1,6 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import type { PromptOverrides } from '@heynixie/prompts';
-import type { TaskBrief, TaskRunOpened } from '@heynixie/tasks';
+import type { TaskRunOpened } from '@heynixie/tasks/runs';
+import type { TaskBrief } from '@heynixie/tasks/task';
 import { renderPinnedMemory } from '../memory/render-pinned-memory';
 import { formatMessageTime } from '../message/format-message-time';
 import type { BriefPlace } from '../session/pick-brief-place';

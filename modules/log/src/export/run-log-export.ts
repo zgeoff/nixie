@@ -1,5 +1,5 @@
-import type { ExportColumn, ExportValue } from '@heynixie/db';
-import { writeExportFile } from '@heynixie/db';
+import type { ExportColumn, ExportValue } from '@heynixie/db/database';
+import { writeExportFile } from '@heynixie/db/database';
 import { readRecords } from '../record/read-records';
 import type { Log, LogRecord, LogTables } from '../types';
 import { pickTextStatus } from './pick-text-status';

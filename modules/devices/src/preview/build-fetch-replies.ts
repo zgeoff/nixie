@@ -1,4 +1,4 @@
-import type { PageFetchReply } from '@heynixie/wire';
+import type { PageFetchReply } from '@heynixie/wire/fetch';
 import type { HeldResult } from '../stream/create-page-fetches';
 
 // What each page region's fetches returned, as a preview frame holds it: the response, or the

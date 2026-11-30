@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ActionRow } from '../types';
 import type { AttemptCheck, AttemptVerdict, ToolVersion } from './attempt-check';
 import type { AttemptStep } from './pick-attempt-step';

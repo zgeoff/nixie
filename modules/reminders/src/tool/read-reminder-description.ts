@@ -1,10 +1,6 @@
 import type { Trigger } from '@heynixie/contract';
-import {
-  buildReminderTriggerID,
-  formatZonedISO,
-  readDefinitionNextFires,
-  renderTrigger,
-} from '@heynixie/triggers';
+import { formatZonedISO, renderTrigger } from '@heynixie/triggers/schedule';
+import { buildReminderTriggerID, readDefinitionNextFires } from '@heynixie/triggers/source';
 import type { RemindersContext } from '../types';
 
 export interface DescribedReminder {

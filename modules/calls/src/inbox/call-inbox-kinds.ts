@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxKind, TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxKind, TasksContext } from '@heynixie/tasks/task';
 import { readHeardCut } from './read-heard-cut';
 import { readSmallTalk } from './read-small-talk';
 import { renderCallNotice } from './render-call-notice';

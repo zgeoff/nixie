@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { formatLinkMark } from '@heynixie/wire';
+import { formatLinkMark } from '@heynixie/wire/text';
 import { readHTML } from './read-html';
 
 function setupTest() {

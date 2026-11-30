@@ -1,5 +1,5 @@
 import type { CompactionRequest } from '@heynixie/compaction';
-import type { SessionPoint } from '@heynixie/wire';
+import type { SessionPoint } from '@heynixie/wire/guest';
 import { formatMessageTime } from '../message/format-message-time';
 import { renderSessionPrompt } from '../session/render-session-prompt';
 import type { SessionStep } from '../types';

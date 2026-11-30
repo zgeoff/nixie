@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import type { FetchLimits, FetchReply } from '@heynixie/wire';
+import type { FetchLimits, FetchReply } from '@heynixie/wire/fetch';
 import { decodeContent } from './decode-content';
 import { findRetryAfterMs } from './find-retry-after-ms';
 import { readLimitedBody } from './read-limited-body';

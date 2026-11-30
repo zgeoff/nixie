@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { MomentTables } from '../utils/moment-context';
 import type { MomentCursor, ShownReflection } from './page/pick-moment-page';
 import { pickMomentPage } from './page/pick-moment-page';

@@ -1,6 +1,6 @@
 import type { McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk';
-import type { AgentSDKTurnProfile, HostFrame } from '@heynixie/wire';
-import { toolOutputLimitTokens } from '@heynixie/wire';
+import type { AgentSDKTurnProfile, HostFrame } from '@heynixie/wire/guest';
+import { toolOutputLimitTokens } from '@heynixie/wire/text';
 import { buildToolServerEntry } from '../utils/build-tool-server-entry';
 import { findCLIPath } from '../utils/find-cli-path';
 import { getConfigDir } from './get-config-dir';

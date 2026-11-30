@@ -1,4 +1,4 @@
-import type { Erasable } from '@heynixie/log';
+import type { Erasable } from '@heynixie/log/erasure';
 import type { TextErasureRequest } from './start-text-erasure';
 import { startTextErasure } from './start-text-erasure';
 

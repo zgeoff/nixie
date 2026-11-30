@@ -1,4 +1,4 @@
-import type { TaskLimits, TaskUsage } from '@heynixie/tasks';
+import type { TaskLimits, TaskUsage } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 
 export interface ReachedLimit {

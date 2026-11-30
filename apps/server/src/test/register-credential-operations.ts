@@ -1,11 +1,12 @@
-import type { ConnectionTables } from '@heynixie/connections';
-import { startConnections } from '@heynixie/connections';
+import type { ConnectionTables } from '@heynixie/connections/runtime';
+import { startConnections } from '@heynixie/connections/runtime';
 import { createGoogleProvider } from '@heynixie/connector-google';
 import { buildHeldSpec } from '@heynixie/credentials/test-build';
 import { buildGoogleConnector } from '@heynixie/google';
-import type { ErasureRegistry, KeyStoreTables } from '@heynixie/log';
-import { readRecordKeys } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { ErasureRegistry } from '@heynixie/log/erasure';
+import type { KeyStoreTables } from '@heynixie/log/records';
+import { readRecordKeys } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { HarnessLink } from '@heynixie/testing';
 import { buildNixieOperationSchemas } from '../part/build-nixie-operation-schemas';
 import { createTestCredentialStore } from './create-test-credential-store';

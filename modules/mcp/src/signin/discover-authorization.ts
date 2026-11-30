@@ -1,5 +1,5 @@
 import type { CredentialFetch } from '@heynixie/credentials';
-import { isLoopbackHost } from '@heynixie/egress';
+import { isLoopbackHost } from '@heynixie/egress/address';
 import { z } from 'zod';
 
 export interface DiscoveredAuthorization {

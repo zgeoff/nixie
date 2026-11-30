@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { triggerDefinitionsProjection } from './trigger-definitions-projection';
 import { triggerKeysProjection } from './trigger-keys-projection';
 import { triggerSourcesProjection } from './trigger-sources-projection';

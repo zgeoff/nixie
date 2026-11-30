@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildProposalCoreDeps } from '@heynixie/api';
-import { buildTimeTool } from '@heynixie/connectors';
+import { buildTimeTool } from '@heynixie/connectors/time';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildPromptReadTool } from '@heynixie/prompts';

@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { writeSessionInvalidated } from '../session/write-session-invalidated';
 
 export function seedSessionInvalidated(

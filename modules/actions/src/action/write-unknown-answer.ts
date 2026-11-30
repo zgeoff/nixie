@@ -1,6 +1,6 @@
-import type { RecordInput } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
-import { writeInboxRecordsInTransaction } from '@heynixie/tasks';
+import type { RecordInput } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
+import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import type { Transaction } from 'kysely';
 import type { ActionsTables, UnknownChoice } from '../types';
 import type { ApprovedActionContext } from './create-approved-action';

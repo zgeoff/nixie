@@ -1,11 +1,11 @@
 import type { APIContext } from '@heynixie/api';
-import type { CodeSandboxLister } from '@heynixie/connectors';
-import { removeWebFetchThread } from '@heynixie/connectors';
-import type { Erasable } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { CodeSandboxLister } from '@heynixie/connectors/code';
+import { removeWebFetchThread } from '@heynixie/connectors/web';
+import type { Erasable } from '@heynixie/log/erasure';
+import { writeRecords } from '@heynixie/log/records';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { startConversationErasure } from './start-conversation-erasure';
 import { writeConversationReset } from './write-conversation-reset';

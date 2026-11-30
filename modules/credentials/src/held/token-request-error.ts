@@ -1,4 +1,4 @@
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 
 export type TokenRequestErrorCode =
   | 'refused'

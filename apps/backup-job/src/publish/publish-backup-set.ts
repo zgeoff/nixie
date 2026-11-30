@@ -1,11 +1,11 @@
 import { join } from 'node:path';
-import type { BackupReceipt, BackupSetEntry, BackupSetManifest } from '@heynixie/wire';
+import type { BackupReceipt, BackupSetEntry, BackupSetManifest } from '@heynixie/wire/backup';
 import {
   backupSetLayout,
   backupSetManifestSchema,
   parseBackupFile,
   restoreNoteSchema,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import type { JobFiles } from '../local-job-files';
 import type { JobConfig } from '../parse-job-config';
 import type { SnapshotTagValues } from '../restic/format-snapshot-tags';

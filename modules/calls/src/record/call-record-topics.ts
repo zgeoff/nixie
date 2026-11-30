@@ -1,4 +1,4 @@
-import type { LiveTopic } from '@heynixie/log';
+import type { LiveTopic } from '@heynixie/log/records';
 import type { CallRecordKind } from './call-record-kind';
 
 // The topics each record kind changes, which the server registers with the log. A call is a task,

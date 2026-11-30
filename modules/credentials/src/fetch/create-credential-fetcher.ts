@@ -1,17 +1,17 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { Readable } from 'node:stream';
-import type { AddressCheck, ValueForm } from '@heynixie/egress';
+import type { AddressCheck } from '@heynixie/egress/address';
+import { makeRangeCheck, toBareHost } from '@heynixie/egress/address';
+import type { ValueForm } from '@heynixie/egress/credential';
 import {
   CredentialRefusalError,
   buildValueForms,
   findRefusedHeader,
-  makeRangeCheck,
   planHop,
   scrubBytes,
   scrubText,
-  toBareHost,
   toCaseInsensitiveForms,
-} from '@heynixie/egress';
+} from '@heynixie/egress/credential';
 import type { CredentialFetch, CredentialSpec, FetchOptions } from '../types';
 import { cleanError } from './clean-error';
 import { findCredentialHeader, placeCredential } from './place-credential';

@@ -1,14 +1,14 @@
 /* oxlint-disable max-lines -- the import of the tools definition area wraps onto 6 lines, which puts the file 4 over */
 import { createHash } from 'node:crypto';
-import type { JSONObject } from '@heynixie/log';
-import { actionProposalLapseMs, buildActionHash } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import { actionProposalLapseMs, buildActionHash } from '@heynixie/policy/action';
 import type {
   DirectResult,
   Prepared,
   ToolDefinition,
   ToolResolveContext,
 } from '@heynixie/tools/definition';
-import type { ScreenAct, ScreenBinding } from '@heynixie/wire';
+import type { ScreenAct, ScreenBinding } from '@heynixie/wire/computer';
 import { z } from 'zod';
 import type { ComputerState, ScreenPrepared } from './computer-state';
 import { buildActionKey } from './computer-state';

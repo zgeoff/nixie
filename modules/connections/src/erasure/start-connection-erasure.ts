@@ -1,5 +1,6 @@
-import type { ErasureStart, WriteTransaction } from '@heynixie/log';
-import { ErasureRefusedError } from '@heynixie/log';
+import type { ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError } from '@heynixie/log/erasure';
+import type { WriteTransaction } from '@heynixie/log/records';
 import { advanceRemoval } from '../backend/advance-removal';
 import type { ConnectionTables } from '../types';
 import { readNextSequence } from './read-next-sequence';

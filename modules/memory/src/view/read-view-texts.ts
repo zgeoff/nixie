@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import type { VersionValueRow } from '../version/read-version-values';
 import { readVersionValues } from '../version/read-version-values';

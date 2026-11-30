@@ -1,5 +1,5 @@
 import { onTestFinished } from 'bun:test';
-import type { ErasureRunnerControl } from '@heynixie/log';
+import type { ErasureRunnerControl } from '@heynixie/log/erasure';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import type { APIContext } from '../types';

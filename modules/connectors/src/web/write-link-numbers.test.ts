@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { startTestLog } from '../test-utils/start-test-log';
 import type { LinkNumbering } from './write-link-numbers';

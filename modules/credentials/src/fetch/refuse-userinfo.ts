@@ -1,4 +1,4 @@
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 
 // A Request refuses a URL with userinfo in a TypeError of its own, so the text is checked first.
 export function refuseUserinfo(text: string, subject: string): void {

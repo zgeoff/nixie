@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { readRecordAttachments } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecordAttachments } from '@heynixie/log/records';
 import type { ImageRow } from './image-tables';
 import { readErasingImageUUIDs } from './read-erasing-image-uuids';
 import { readImageRow } from './read-image-row';

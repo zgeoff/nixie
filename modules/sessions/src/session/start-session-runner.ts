@@ -3,7 +3,7 @@ import type { Logger } from '@heynixie/logger';
 import { bindHarness, grantModelSecret } from '@heynixie/models';
 import type { Harness, ModelRole, ResolvedProfile } from '@heynixie/models';
 import type { GuestCommand, Sandbox, SandboxAdapter, SandboxLimits } from '@heynixie/sandbox';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import type { RunEndpoint, ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';

@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 
 export async function readNewestMessage(
   log: Pick<Log, 'writer'>,

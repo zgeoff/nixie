@@ -2,9 +2,9 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildTaskDefineTool, readDefinitionVersion } from '@heynixie/definitions';
 import { seedTaskVersions, startTestDefinitions } from '@heynixie/definitions/test-utils';
-import { parseJSONObject, readRecords } from '@heynixie/log';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
@@ -14,7 +14,8 @@ import {
   buildMockToolDefinition,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
-import { buildScheduleSource, deliverTriggerBatch } from '@heynixie/triggers';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 

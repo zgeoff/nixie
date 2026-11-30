@@ -1,4 +1,5 @@
-import type { ErasureBy, ErasureHandle, WriteTransaction } from '@heynixie/log';
+import type { ErasureBy, ErasureHandle } from '@heynixie/log/erasure';
+import type { WriteTransaction } from '@heynixie/log/records';
 import { readActiveNoteRow } from '../note/read-note-row';
 import { readNoteText } from '../note/read-note-text';
 import type { NotebookContext } from '../types';

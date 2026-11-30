@@ -1,4 +1,4 @@
-import { markChanged, withWriteTransaction } from '@heynixie/log';
+import { markChanged, withWriteTransaction } from '@heynixie/log/records';
 import { readClientByID } from '../client/read-client-by-id';
 import type { ServiceContext } from '../service-context';
 import type { ConnectionTables } from '../types';

@@ -1,12 +1,11 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { readPause, spendWaitNoticeCodec } from '@heynixie/log/pause';
 import {
-  readPause,
   readRecords,
-  spendWaitNoticeCodec,
   subscribeToChanged,
   withWriteTransaction,
   writeRecordsInTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { waitForCondition } from '@heynixie/testing';
 import { sql } from 'kysely';

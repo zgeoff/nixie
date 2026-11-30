@@ -1,4 +1,4 @@
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import type { MailHTMLReader } from '../types';
 
 export interface TestHTMLReader extends MailHTMLReader {

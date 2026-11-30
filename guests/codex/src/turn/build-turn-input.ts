@@ -1,4 +1,4 @@
-import type { InboxMessage } from '@heynixie/wire';
+import type { InboxMessage } from '@heynixie/wire/guest';
 
 type UserInput =
   | { readonly type: 'text'; readonly text: string; readonly text_elements: readonly never[] }

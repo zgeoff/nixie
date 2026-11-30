@@ -69,7 +69,7 @@ test('it maps each tracked file to a feature or to the ignore list', async () =>
 
 test.each([
   [
-    'modules/policy/src/index.ts',
+    'modules/policy/src/entries/rules/index.ts',
     ['sign-in-enrol', 'chat-turn', 'policy-proposal', 'rule-condition', 'rule-conflicts'],
   ],
   [

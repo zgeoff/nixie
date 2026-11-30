@@ -1,9 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { parseJSONObject, readRecords } from '@heynixie/log';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
 import { modelsConfigSchema, resolveRoleProfile } from '@heynixie/models';
-import type { EffectDeclaration } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildReminderSetTool, remindersProjections } from '@heynixie/reminders';
 import type { SandboxAdapter } from '@heynixie/sandbox';
@@ -20,17 +20,17 @@ import {
   runNextStep,
   startTestSessionHost,
 } from '@heynixie/sessions/test-utils';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { readOpenRun } from '@heynixie/tasks/runs';
 import {
   buildTaskMessageTool,
   claimTask,
   createConversationTask,
   readDefinitionTaskInTransaction,
-  readOpenRun,
   readTaskDirectory,
   runTaskStep,
   withdrawDefinitionTaskInTransaction,
-  writeStepCommit,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import {
   seedConversationStep,
   seedDefinitionTask,
@@ -49,7 +49,8 @@ import {
   sendTestToolCall,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
-import { buildScheduleSource, deliverTriggerBatch, triggersProjections } from '@heynixie/triggers';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { deliverTriggerBatch, triggersProjections } from '@heynixie/triggers/source';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 

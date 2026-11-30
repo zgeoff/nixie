@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import type { SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import type { GuestFrame, SessionPoint } from '@heynixie/wire';
+import type { GuestFrame, SessionPoint } from '@heynixie/wire/guest';
 import type { RequestRewriter } from '../rewrite/start-request-rewriter';
 import { startRequestRewriter } from '../rewrite/start-request-rewriter';
 import { waitForRefusal } from '../rewrite/wait-for-refusal';

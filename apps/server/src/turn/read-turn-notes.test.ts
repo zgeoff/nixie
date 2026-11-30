@@ -1,5 +1,5 @@
 import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { buildMemoryChangeKind } from '@heynixie/memory';
 import { startTestMemoryStore } from '@heynixie/memory/test-utils';
 import { buildEventRegistry } from '@heynixie/sessions/events';

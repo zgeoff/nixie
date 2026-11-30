@@ -1,16 +1,12 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  localDataStorage,
-  pauseNixieInTransaction,
-  resumeNixieInTransaction,
-  withWriteTransaction,
-  writeRecordsInTransaction,
-} from '@heynixie/log';
+import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log/pause';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { localDataStorage } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire';
+import { formatBackupFile, restoreCheckLayout } from '@heynixie/wire/backup';
 import type { Transaction } from 'kysely';
 import { sql } from 'kysely';
 import { readRestoreCheckRecord } from '../restore-check/read-restore-check-record';

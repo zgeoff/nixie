@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import type { ScreenBinding } from '@heynixie/wire';
+import type { JSONObject } from '@heynixie/log/records';
+import type { ScreenBinding } from '@heynixie/wire/computer';
 
 // The window a screen act was prepared for, with the part of the action hash that names it.
 export interface ScreenPrepared {

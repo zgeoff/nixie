@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { recoveryNoticeCodec } from '@heynixie/tasks';
-import { renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { recoveryNoticeCodec } from '@heynixie/tasks/task';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 

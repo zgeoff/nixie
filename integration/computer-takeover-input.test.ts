@@ -1,11 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
-import { startComputer } from '@heynixie/connectors';
+import { startComputer } from '@heynixie/connectors/computer';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
 import { sessionCookieName } from '@heynixie/contract';
 import { nativeWebSocket, waitForCondition } from '@heynixie/testing';
-import type { VNCFrame } from '@heynixie/wire';
-import { runComputerGuest } from '@heynixie/wire';
+import type { VNCFrame } from '@heynixie/wire/computer';
+import { runComputerGuest } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startTestComputer } from './test-utils/start-test-computer';
 

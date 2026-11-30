@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
 import { startTestLog } from '../test-utils/start-test-log';

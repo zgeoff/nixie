@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import { defineRecordCodec } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { ConnectionRecordKind } from './connection-record-kind';
 

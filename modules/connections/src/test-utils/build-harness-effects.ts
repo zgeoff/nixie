@@ -1,4 +1,4 @@
-import type { ErasureEffects, ErasureFaultPoint } from '@heynixie/log';
+import type { ErasureEffects, ErasureFaultPoint } from '@heynixie/log/erasure';
 import { pickForgottenInputs } from '@heynixie/turn-inputs';
 
 export interface HarnessEffects {

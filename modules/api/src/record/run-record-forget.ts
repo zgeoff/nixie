@@ -1,4 +1,4 @@
-import type { ErasureBy } from '@heynixie/log';
+import type { ErasureBy } from '@heynixie/log/erasure';
 import type { APIContext } from '../types';
 import { readRecordForget } from '../utils/read-record-forget';
 import { beginRecordForget, readRecordForgets } from './begin-record-forget';

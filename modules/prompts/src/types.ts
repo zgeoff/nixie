@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Log } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Log } from '@heynixie/log/records';
 import type { ProposalConfig, ProposalContext, ProposalOutcome } from '@heynixie/proposals';
 import type { promptsOverrideProposedCodec } from './override/prompts-override-proposed-codec';
 

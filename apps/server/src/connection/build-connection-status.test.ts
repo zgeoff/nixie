@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { AttentionConnection } from '@heynixie/connections';
+import type { AttentionConnection } from '@heynixie/connections/runtime';
 import { seedConnectionStatus, startGoogleConnections } from '@heynixie/connections/test-utils';
 import invariant from 'tiny-invariant';
 import { buildConnectionStatus } from './build-connection-status';

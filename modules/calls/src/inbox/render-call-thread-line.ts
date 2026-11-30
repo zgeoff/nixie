@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxRenderContext } from '@heynixie/tasks';
-import { renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxRenderContext } from '@heynixie/tasks/task';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { match } from 'ts-pattern';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';
 import { callHeardCutCodec } from '../record/call-heard-cut-codec';

@@ -1,6 +1,7 @@
-import type { JSONObject, LogRecord } from '@heynixie/log';
-import { JSON_OBJECT_SCHEMA } from '@heynixie/log';
-import { taskMessageCodec, triggerTaskInputCodec } from '@heynixie/tasks';
+import type { JSONObject, LogRecord } from '@heynixie/log/records';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
+import { taskMessageCodec } from '@heynixie/tasks/inbox';
+import { triggerTaskInputCodec } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { sessionStateSchema } from '../record/session-state-schema';

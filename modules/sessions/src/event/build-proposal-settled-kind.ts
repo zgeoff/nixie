@@ -1,5 +1,5 @@
-import type { Log, RecordWithChanges } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, RecordWithChanges } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { proposalsSettledCodec } from '@heynixie/proposals';
 import { renderSettledLine } from '../inbox/render-proposal-settled';
 import type { EventKind } from '../types';

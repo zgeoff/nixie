@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import { mintBlockID, renderFenced } from '@heynixie/wire';
+import type { JSONObject } from '@heynixie/log/records';
+import { mintBlockID, renderFenced } from '@heynixie/wire/text';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import type { ToolImage } from '../types';
 import type { Settled } from './types';

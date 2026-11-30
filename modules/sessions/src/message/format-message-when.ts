@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { MessageTimeOptions } from '../types';
 import { formatMessageTime } from './format-message-time';
 import { formatTypedTime } from './format-typed-time';

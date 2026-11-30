@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { isQueuedApproval } from '@heynixie/tasks';
+import type { LogRecord } from '@heynixie/log/records';
+import { isQueuedApproval } from '@heynixie/tasks/inbox';
 import { isSilentFire } from './is-silent-fire';
 
 // An inbox record that a turn takes and renders no text for. The speech layer's small talk shows in

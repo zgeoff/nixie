@@ -1,5 +1,5 @@
-import type { RuleNeed } from '@heynixie/policy';
-import { isNeedMet } from '@heynixie/policy';
+import type { RuleNeed } from '@heynixie/policy/rules';
+import { isNeedMet } from '@heynixie/policy/rules';
 import type { MemoryWriteVerdict } from '@heynixie/tools/definition';
 
 export interface CoveringRule {

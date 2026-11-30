@@ -1,4 +1,4 @@
-import { writeRecordsInTransaction } from '@heynixie/log';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { taskDefinitionSetCodec } from '../task/codec/task-definition-set-codec';
 import type { TasksContext, TasksTables } from '../types';

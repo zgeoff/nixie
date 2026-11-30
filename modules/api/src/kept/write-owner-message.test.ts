@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { getDataFilePath, getWALPath, readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import { getDataFilePath, getWALPath } from '@heynixie/log/storage';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
-import { createConversationTask } from '@heynixie/tasks';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { readTestTasks } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';

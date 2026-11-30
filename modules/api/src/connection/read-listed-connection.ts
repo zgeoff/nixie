@@ -1,4 +1,4 @@
-import type { ListedConnection } from '@heynixie/connections';
+import type { ListedConnection } from '@heynixie/connections/runtime';
 import type { APIContext } from '../types';
 import { readContractForgetStatus } from './read-contract-forget-status';
 

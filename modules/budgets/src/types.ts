@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
-import type { CheckedTables } from '@heynixie/db';
-import type { Definitions, Log } from '@heynixie/log';
-import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { Definitions, Log } from '@heynixie/log/records';
+import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy/budget';
 
 // What a budget limits: the limit in force, or a built-in limit of a paid tool.
 export interface BudgetLimit {

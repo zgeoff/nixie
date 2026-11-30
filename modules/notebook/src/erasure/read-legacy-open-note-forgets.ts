@@ -1,4 +1,5 @@
-import type { ErasureBy, LogTables } from '@heynixie/log';
+import type { ErasureBy } from '@heynixie/log/erasure';
+import type { LogTables } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { forgetBySchema } from '../record/forget-by-schema';
 import type { NotebookContext, NotebookTables } from '../types';

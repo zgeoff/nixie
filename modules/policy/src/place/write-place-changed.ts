@@ -1,5 +1,5 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
-import type { Log, WriteTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import type { Log, WriteTransaction } from '@heynixie/log/records';
 import type { PlaceKeyFault } from './check-place-key';
 import { checkPlaceKey } from './check-place-key';
 import type { PlaceContext } from './place-context';

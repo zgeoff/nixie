@@ -4,7 +4,7 @@ import type {
   ComputerRequest,
   ScreenAct,
   ScreenBinding,
-} from '@heynixie/wire';
+} from '@heynixie/wire/computer';
 import { match } from 'ts-pattern';
 import { displayHeight, displayWidth } from '../desktop/constants';
 import { parseChord } from './parse-chord';

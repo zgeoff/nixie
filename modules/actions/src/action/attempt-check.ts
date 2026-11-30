@@ -1,5 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
-import type { ActionProposalFacts, AskCause } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import type { ActionProposalFacts } from '@heynixie/policy/action';
+import type { AskCause } from '@heynixie/policy/rules';
 import type { ActionRow } from '../types';
 
 // The version of a tool that a decision covers: its pin and the snapshot that supplied its

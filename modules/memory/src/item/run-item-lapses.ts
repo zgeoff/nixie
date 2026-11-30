@@ -1,4 +1,4 @@
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import { writeRetirement } from '../retirement/write-retirement';
 import type { MemoryTables, StoreParts, VersionRef } from '../types';
 import { MemoryItemNotFoundError } from '../utils/error/memory-item-not-found-error';

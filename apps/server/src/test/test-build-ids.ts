@@ -1,4 +1,4 @@
-import type { FaultPointID } from '@heynixie/tasks';
+import type { FaultPointID } from '@heynixie/tasks/runner';
 
 const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'claim.before': 'claim.before',

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { readRecords } from '@heynixie/log';
-import type { TasksTables } from '@heynixie/tasks';
-import { buildTasksListTool, writeTaskControl } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksTables } from '@heynixie/tasks/task';
+import { buildTasksListTool, writeTaskControl } from '@heynixie/tasks/task';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';

@@ -1,8 +1,8 @@
-import { readImageState } from '@heynixie/connectors';
-import type { ImageState } from '@heynixie/connectors';
+import { readImageState } from '@heynixie/connectors/image';
+import type { ImageState } from '@heynixie/connectors/image';
 import { parsePackageSpec, regionContentSchema } from '@heynixie/contract';
 import type { RegionContent } from '@heynixie/contract';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';

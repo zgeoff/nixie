@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { clientRemovedCodec } from '../record/client-removed-codec';
 import type { ServiceContext } from '../service-context';
 import type { ConnectionTables, OperationAttempt, RemoveClientResult } from '../types';

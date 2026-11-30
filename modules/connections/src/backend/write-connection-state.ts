@@ -1,5 +1,5 @@
 import type { HeldState, WriteTokenResult } from '@heynixie/credentials';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 import type { BackendContext } from './backend-context';
 

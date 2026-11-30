@@ -1,7 +1,7 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
 import { formatEventTime } from '@heynixie/sessions/events';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { MemoryOrigin, MemoryStore } from '../types';
 import type { OutsideVersion } from '../version/read-outside-versions';

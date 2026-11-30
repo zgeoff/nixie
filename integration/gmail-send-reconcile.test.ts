@@ -6,9 +6,9 @@ import {
   queueTestAction,
   startTestActions,
 } from '@heynixie/actions/test-utils';
-import type { ActionConnector } from '@heynixie/connections';
+import type { ActionConnector } from '@heynixie/connections/connector';
 import { startGmailTools } from '@heynixie/google/test-utils';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 
 async function setupTest() {

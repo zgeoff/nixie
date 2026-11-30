@@ -1,5 +1,7 @@
-import type { EffectDeclaration, PlaceRef, RuleEntry } from '@heynixie/policy';
-import { effectNames, trustLevels } from '@heynixie/policy';
+import type { PlaceRef } from '@heynixie/policy/place';
+import { trustLevels } from '@heynixie/policy/place';
+import type { EffectDeclaration, RuleEntry } from '@heynixie/policy/rules';
+import { effectNames } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import { readSnapshotRules } from '../rule/read-rules-in-force';

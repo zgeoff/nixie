@@ -1,4 +1,4 @@
-import type { MarkedTextPart } from '@heynixie/wire';
+import type { MarkedTextPart } from '@heynixie/wire/text';
 
 export interface PageLinks {
   // the page's final URL, whose host a link on the same site leaves out

@@ -1,8 +1,8 @@
-import { readLiveAddressRefs } from '@heynixie/connections';
+import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { DefinitionsExportSweep } from '@heynixie/definitions';
 import { seedInForceInTransaction } from '@heynixie/definitions';
-import { queueCommitHook } from '@heynixie/log';
-import type { PlaceContext } from '@heynixie/policy';
+import { queueCommitHook } from '@heynixie/log/records';
+import type { PlaceContext } from '@heynixie/policy/place';
 import { readArmedReminders } from '@heynixie/reminders';
 import { recordSeedResult } from '../seed/record-seed-result';
 import type { SeedParts } from '../seed/run-queued-seed';

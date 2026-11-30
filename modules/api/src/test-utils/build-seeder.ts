@@ -1,7 +1,7 @@
 import { buildActionSeeder } from '@heynixie/actions/test-utils';
 import type { ActionSeederDeps } from '@heynixie/actions/test-utils';
 import { buildBackupSeeder } from '@heynixie/backup/test-utils';
-import { localDataStorage } from '@heynixie/log';
+import { localDataStorage } from '@heynixie/log/storage';
 import { buildMemorySeeder } from '@heynixie/memory/test-utils';
 import type { MemorySeederDeps } from '@heynixie/memory/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';

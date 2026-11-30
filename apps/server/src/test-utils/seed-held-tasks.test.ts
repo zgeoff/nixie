@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { systemClock } from '@heynixie/clock';
-import type { ListedTask } from '@heynixie/tasks';
-import { readInbox, readTaskList } from '@heynixie/tasks';
+import { readInbox } from '@heynixie/tasks/inbox';
+import type { ListedTask } from '@heynixie/tasks/task';
+import { readTaskList } from '@heynixie/tasks/task';
 import type { HeldTasks } from './seed-held-tasks';
 import { seedHeldTasks } from './seed-held-tasks';
 import { startDataLog } from './start-data-log';

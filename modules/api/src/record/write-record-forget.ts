@@ -1,4 +1,4 @@
-import { CodeSandboxDestroyError } from '@heynixie/connectors';
+import { CodeSandboxDestroyError } from '@heynixie/connectors/code';
 import { ORPCError } from '@orpc/server';
 import type { APIContext, Identity } from '../types';
 import { writeMemoryChange } from '../utils/write-memory-change';

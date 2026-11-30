@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildValueForms } from '@heynixie/egress';
+import { buildValueForms } from '@heynixie/egress/credential';
 import { eventBufferCapBytes, scrubEventStream } from './scrub-event-stream';
 
 function setupTest() {

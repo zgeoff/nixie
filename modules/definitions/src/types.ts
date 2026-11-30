@@ -1,15 +1,14 @@
-import type { CheckedTables } from '@heynixie/db';
-import type { JSONObject } from '@heynixie/log';
+import type { CheckedTables } from '@heynixie/db/migration';
+import type { JSONObject } from '@heynixie/log/records';
+import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy/budget';
+import type { McpOverrides } from '@heynixie/policy/mcp';
+import type { PlaceFileEntry } from '@heynixie/policy/place';
 import type {
-  BudgetCounts,
-  BudgetPeriod,
   EffectOverride,
-  McpOverrides,
-  PlaceFileEntry,
   RuleFileEntry,
   RuleFileWarning,
   RuleForm,
-} from '@heynixie/policy';
+} from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { Generated, Kysely, Transaction } from 'kysely';
 import type { TaskDefinition, TaskDefinitionWarning } from './task/types';
@@ -150,7 +149,7 @@ export interface RepoTask {
 
 export type SnapshotTasks = readonly SnapshotTask[];
 
-export type { DefinitionVersion } from '@heynixie/tasks';
+export type { DefinitionVersion } from '@heynixie/tasks/task';
 
 export interface SkillRef {
   readonly name: string;

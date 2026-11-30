@@ -1,5 +1,5 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
-import type { RunnerAction, RunnerEndCause } from '@heynixie/tasks';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
+import type { RunnerAction, RunnerEndCause } from '@heynixie/tasks/runner';
 import { codingToolNames } from '../connector/coding-tool-names';
 import { codingSessionUnboundCodec } from '../record/coding-session-unbound-codec';
 import type { Binding } from '../types';

@@ -1,5 +1,6 @@
-import type { EnvelopeRecord, Log } from '@heynixie/log';
-import { erasureFinishedCodec, readRecords } from '@heynixie/log';
+import { erasureFinishedCodec } from '@heynixie/log/erasure';
+import type { EnvelopeRecord, Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
 import { noteForgottenCodec } from '../record/note-forgotten-codec';
 

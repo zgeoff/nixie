@@ -10,16 +10,16 @@ import { readDevicePackages } from '@heynixie/devices';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
-import type { PlaceContext } from '@heynixie/policy';
+import { readPendingActionProposals } from '@heynixie/policy/action';
+import type { PlaceContext } from '@heynixie/policy/place';
 import {
   formatPlaceKey,
-  readPendingActionProposals,
   readPlaces,
   writePlaceAdded,
   writePlaceChanged,
-} from '@heynixie/policy';
-import type { TasksContext } from '@heynixie/tasks';
-import { createTask, writeInboxRecords, writeTaskControl } from '@heynixie/tasks';
+} from '@heynixie/policy/place';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { createTask, writeInboxRecords, writeTaskControl } from '@heynixie/tasks/task';
 import type { HarnessLink } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';

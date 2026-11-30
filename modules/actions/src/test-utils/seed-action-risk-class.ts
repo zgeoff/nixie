@@ -1,5 +1,5 @@
-import type { Writer } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import type { ActionRiskClass, ActionsTables } from '../types';
 
 // Puts an action in the risk class that an approval of an always-ask or lifting action leaves it in.

@@ -1,6 +1,6 @@
 import type { ActionsTables } from '@heynixie/actions';
-import type { Log, LogTables } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { codingToolNames } from '../connector/coding-tool-names';

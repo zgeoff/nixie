@@ -1,4 +1,4 @@
-import { readImageEntry } from '@heynixie/connectors';
+import { readImageEntry } from '@heynixie/connectors/image';
 import type { DeviceImage } from '../screen/read-device-image';
 import { readPageContent } from './read-page-content';
 import type { PageRequestSource } from './types';

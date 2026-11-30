@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { DestinationPermission } from '@heynixie/log';
+import type { DestinationPermission } from '@heynixie/log/records';
 import type { PlaceEntry } from '../place/types';
 import { useChatChannels } from '../test-utils/use-chat-channels';
 import type { FoundDestination } from './pick-destination-permissions';

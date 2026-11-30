@@ -1,8 +1,8 @@
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import {
   readDefinitionTaskInTransaction,
   withdrawDefinitionTaskInTransaction,
-} from '@heynixie/tasks';
+} from '@heynixie/tasks/task';
 import type { TriggerCoreContext } from '../types';
 
 // The trigger core over a tasks context, on the writer's clock, as the server wires it.

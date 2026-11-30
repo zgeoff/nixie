@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import type { InboxRenderContext } from '@heynixie/tasks';
-import { renderSystemMessage } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import type { InboxRenderContext } from '@heynixie/tasks/task';
+import { renderSystemMessage } from '@heynixie/wire/text';
 import { handoverClosedCodec } from './handover-closed-codec';
 
 // What the assistant reads when its ask closed: the ID of its own withdrawal, in the owner's name

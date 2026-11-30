@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { WakeCause } from '@heynixie/tasks';
+import type { WakeCause } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
 
 export interface StartingMessage {

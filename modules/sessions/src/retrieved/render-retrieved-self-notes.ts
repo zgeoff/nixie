@@ -1,4 +1,4 @@
-import { mintBlockID } from '@heynixie/wire';
+import { mintBlockID } from '@heynixie/wire/text';
 import { renderMemoryText } from '../memory/render-memory-text';
 import type { MemoryItem, MemoryLineOptions } from '../types';
 import { formatMemoryDay } from '../utils/format-memory-day';

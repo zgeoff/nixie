@@ -1,4 +1,4 @@
-import type { StatusEvent, StatusEventRange } from '@heynixie/connections';
+import type { StatusEvent, StatusEventRange } from '@heynixie/connections/runtime';
 import type { EventKind } from '@heynixie/sessions/events';
 import { renderConnectionEvent } from './render-connection-event';
 

@@ -1,4 +1,4 @@
-import type { PairRelation } from '@heynixie/wire';
+import type { PairRelation } from '@heynixie/wire/backup';
 import type { PublishedSnapshot } from '../publish/backup-repository';
 import { pickNewestKey } from '../publish/pick-newest-key';
 

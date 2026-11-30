@@ -1,4 +1,4 @@
-import type { GuestFrame } from '@heynixie/wire';
+import type { GuestFrame } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { StubSummaryScript } from './start-stub-guest';
 

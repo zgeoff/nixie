@@ -1,4 +1,4 @@
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import { buildCacheURL } from '../web/build-cache-url';
 import { readCachedWebFetchPage } from '../web/read-cached-web-fetch-page';
 import type { StoredPage } from '../web/write-web-fetch-page';

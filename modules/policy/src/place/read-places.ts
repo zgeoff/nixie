@@ -1,5 +1,5 @@
-import type { JSONObject, Log } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject, Log } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { PolicyTables } from '../policy/policy-tables';
 import { parsePlace } from './parse-place';

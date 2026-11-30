@@ -1,7 +1,7 @@
 import type { UnknownOutcome } from '@heynixie/actions';
 import { readUnknownOutcomes } from '@heynixie/actions';
-import { readMessageTimeZone } from '@heynixie/connectors';
-import { buildActionProposalSentence } from '@heynixie/policy';
+import { readMessageTimeZone } from '@heynixie/connectors/time';
+import { buildActionProposalSentence } from '@heynixie/policy/action';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
 import { pickPasskeyChoices, pickProposalChoices, readOpenProposals } from '@heynixie/proposals';
 import type { APIContext, ReadViewMemory } from '../types';

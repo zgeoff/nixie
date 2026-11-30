@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
-import { writeStepCommit, writeTaskControl } from '@heynixie/tasks';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { createTestStep } from '../test-utils/create-test-step';
 import { queueTestAction } from '../test-utils/queue-test-action';
 import { startTestActions } from '../test-utils/start-test-actions';

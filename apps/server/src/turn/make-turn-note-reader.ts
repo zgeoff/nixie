@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { CompactionSettings } from '@heynixie/compaction';
-import type { StatusEvent, StatusEventRange } from '@heynixie/connections';
-import type { Log } from '@heynixie/log';
+import type { StatusEvent, StatusEventRange } from '@heynixie/connections/runtime';
+import type { Log } from '@heynixie/log/records';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import {
   buildForgottenKind,
@@ -14,7 +14,7 @@ import { buildEventRegistry, buildProposalSettledKind } from '@heynixie/sessions
 import type { TurnNote, TurnNoteRequest } from '@heynixie/sessions/turn';
 import { buildCompactionHeadsUpKind, buildRetriedTurnKind } from '@heynixie/sessions/turn';
 import { buildSkillReloadKind } from '@heynixie/skills';
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ForgetNoticesConfig } from '../config/forget-notices-config-schema';
 import { buildConnectionStatusKind } from '../connection/build-connection-status-kind';
 import { buildPromptProposalAnswerKind } from '../prompt/build-prompt-proposal-answer-kind';

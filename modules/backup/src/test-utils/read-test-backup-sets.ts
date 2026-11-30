@@ -1,5 +1,5 @@
-import type { Writer } from '@heynixie/log';
-import type { BackupSetKind } from '@heynixie/wire';
+import type { Writer } from '@heynixie/log/storage';
+import type { BackupSetKind } from '@heynixie/wire/backup';
 import type { BackupSetState, BackupTables } from '../types';
 
 export interface TestBackupSet {

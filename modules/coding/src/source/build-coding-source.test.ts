@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import type { TriggerContext, TriggersTables } from '@heynixie/triggers';
-import { deliverTriggerBatch } from '@heynixie/triggers';
+import { readRecords } from '@heynixie/log/records';
+import type { TriggerContext, TriggersTables } from '@heynixie/triggers/source';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { waitFor } from '@zgeoff/testing';
 import { startTestCoding } from '../test-utils/start-test-coding';
 import type { SessionEvent } from '../types';

@@ -4,7 +4,7 @@ import {
   gboardPastedEvents,
   gboardTypedEvents,
 } from '@heynixie/contract/test-utils';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { makeChecker } from '@heynixie/sessions/checker';
 import { makeGatedCall, waitForCondition } from '@heynixie/testing';

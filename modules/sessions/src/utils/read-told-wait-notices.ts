@@ -1,7 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { modelTurnEndedCodec } from '@heynixie/models';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 
 // The wait notices in the inbox that a turn's opening told. Only a turn that ended after a notice
 // was written can have told it, so the read starts at the oldest notice in the inbox.

@@ -2,8 +2,8 @@ import {
   pauseNixieInTransaction,
   readPauseSince,
   resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+} from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { APIContext, Identity } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';

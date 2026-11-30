@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import type { Log } from '@heynixie/log/records';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import { z } from 'zod';
 import {
   buildScreenPictureID,

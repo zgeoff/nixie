@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { recordForgetStartedCodec } from '@heynixie/memory';
 import { sql } from 'kysely';
 import type { APIContext, APITables } from '../types';

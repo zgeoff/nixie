@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { readImageNames } from '../image/read-image-names';
 import { seedImage } from './seed-image';
 import { seedImageName } from './seed-image-name';

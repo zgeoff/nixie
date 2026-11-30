@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ToolRun } from '@heynixie/tools/definition';
-import { formatLinkMark } from '@heynixie/wire';
+import { formatLinkMark } from '@heynixie/wire/text';
 import { startTestLog } from '../test-utils/start-test-log';
 import { readLinkTarget } from './read-link-target';
 import { writeLinkedText } from './write-linked-text';

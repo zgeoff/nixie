@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { CredentialRefusalError } from '@heynixie/egress';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
 import { network } from '@heynixie/mock-server';
 import { HttpResponse, http } from 'msw';

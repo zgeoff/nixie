@@ -1,4 +1,4 @@
-import type { McpToolOverride } from '@heynixie/policy';
+import type { McpToolOverride } from '@heynixie/policy/mcp';
 import type { ProposalBody } from '@heynixie/proposals';
 import { buildToolDeclaration } from '../declaration/build-tool-declaration';
 import { formatCanonicalJSON } from '../pin/format-canonical-json';

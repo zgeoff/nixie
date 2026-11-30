@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { waitFor } from '@zgeoff/testing';
 import { removeDevice } from '../device/remove-device';
 import { startTestDevices } from '../test-utils';

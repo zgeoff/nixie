@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SessionPoint } from '@heynixie/wire';
+import type { SessionPoint } from '@heynixie/wire/guest';
 import { probeCompactionPastBoundary } from './probe-compaction-past-boundary';
 
 async function setupTest() {

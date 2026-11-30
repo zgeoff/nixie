@@ -1,5 +1,5 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
-import { taskStoppedCodec } from '@heynixie/tasks';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
+import { taskStoppedCodec } from '@heynixie/tasks/task';
 import type { ExpressionBuilder, Transaction, UpdateObject } from 'kysely';
 import { match } from 'ts-pattern';
 import type { ActionsTables } from '../types';

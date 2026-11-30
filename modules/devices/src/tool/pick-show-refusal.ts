@@ -1,4 +1,4 @@
-import type { ImageState } from '@heynixie/connectors';
+import type { ImageState } from '@heynixie/connectors/image';
 import type { Device } from '../types';
 
 export type ShowRefusal = 'UNKNOWN_DEVICE' | 'SCREEN_OFF' | 'UNKNOWN_IMAGE' | 'IMAGE_FORGOTTEN';

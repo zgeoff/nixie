@@ -1,5 +1,5 @@
 import { triggerSchema } from '@heynixie/contract';
-import type { ArmedDefinition } from '@heynixie/triggers';
+import type { ArmedDefinition } from '@heynixie/triggers/source';
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
 import type { DefinitionsTables, SnapshotTasks } from '../types';

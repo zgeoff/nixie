@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { seedTaskStartCall } from './seed-task-start-call';
 import { startTestAPI } from './start-test-api';
 

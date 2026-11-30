@@ -3,7 +3,7 @@ import type { ExecStream, StreamExit } from '@heynixie/sandbox';
 import { makeSecretFinder } from '@heynixie/secret-scan';
 import { buildKey } from '@heynixie/secret-scan/test-utils';
 import { waitForCondition } from '@heynixie/testing';
-import { encodeFetchMessage } from '@heynixie/wire';
+import { encodeFetchMessage } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { HopScan, HopVerdict, PageHop } from './gate-page-hops';
 import { gatePageHops } from './gate-page-hops';

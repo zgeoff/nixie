@@ -1,4 +1,4 @@
-import { startRecordWake, subscribeToCommits } from '@heynixie/log';
+import { startRecordWake, subscribeToCommits } from '@heynixie/log/records';
 import { runFetchPass } from './run-fetch-pass';
 import type { FetchSchedule, PageFetchesOptions } from './types';
 

@@ -1,4 +1,4 @@
-import { startedTaskBaseTools, startedTaskDefaultTools } from '@heynixie/tasks';
+import { startedTaskBaseTools, startedTaskDefaultTools } from '@heynixie/tasks/task';
 import { toSDKToolName } from '@heynixie/tools/names';
 
 // The tools of a definition's task, as a task.start sets them: the base tools of every task, then

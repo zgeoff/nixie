@@ -1,4 +1,4 @@
-import { StepFailedError } from '@heynixie/tasks';
+import { StepFailedError } from '@heynixie/tasks/runner';
 
 const chatgptLoginReason = 'model_auth.chatgpt_login';
 

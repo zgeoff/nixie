@@ -1,5 +1,5 @@
 import { listedSessionSchema } from '@heynixie/contract';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
 
 type ListedSession = z.output<typeof listedSessionSchema>;

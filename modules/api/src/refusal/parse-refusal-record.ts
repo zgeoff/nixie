@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import { identityRefusedCodec } from './identity-refused-codec';
 
 interface RefusalRecord {

@@ -1,5 +1,5 @@
 import type { BudgetsContext } from '@heynixie/budgets';
-import type { PolicyDecision } from '@heynixie/policy';
+import type { PolicyDecision } from '@heynixie/policy/rules';
 import { isMemoryRuleAsk } from '../policy-call/build-memory-verdict';
 import type { RegisteredTool, ToolCall, ToolRun } from '../types';
 import { preparePaidCall } from './prepare-paid-call';

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';
 import { startTestDefinitions } from '../../test-utils/start-test-definitions';

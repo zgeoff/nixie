@@ -1,5 +1,5 @@
-import type { Writer } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import type { BudgetsTables } from '../types';
 
 // Keeps the period kind that the migration gave a charge from before the ledger, or null for a

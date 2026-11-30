@@ -1,5 +1,5 @@
 import { findHeldToolName, findToolPins } from '@heynixie/tools/names';
-import type { HarnessCapability } from '@heynixie/wire';
+import type { HarnessCapability } from '@heynixie/wire/guest';
 import { checkReportShape } from '../../report/check-report-shape';
 import { taskReportToolName } from '../../report/task-report-tool-name';
 import type { ShapeFault } from '../../report/types';

@@ -1,10 +1,6 @@
-import type { WriteTransaction } from '@heynixie/log';
-import {
-  readPause,
-  resumeNixieInTransaction,
-  spendStopClearedCodec,
-  writeRecordsInTransaction,
-} from '@heynixie/log';
+import { readPause, resumeNixieInTransaction, spendStopClearedCodec } from '@heynixie/log/pause';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { SpendContext } from '../types';
 import type { ClearReason } from './pick-spend-move';
 import { readSpendStopRow } from './read-spend-stop-row';

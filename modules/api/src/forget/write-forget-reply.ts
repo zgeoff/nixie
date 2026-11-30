@@ -1,5 +1,5 @@
-import type { JSONObject } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { APIContext } from '../types';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';

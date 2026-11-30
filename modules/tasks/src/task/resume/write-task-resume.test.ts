@@ -1,10 +1,6 @@
 import { expect, test } from 'bun:test';
-import {
-  pauseNixieInTransaction,
-  readRecords,
-  resumeNixieInTransaction,
-  withWriteTransaction,
-} from '@heynixie/log';
+import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log/pause';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { readInbox } from '../../inbox/read-inbox';
 import { writeStepCommit } from '../../step/write-step-commit';
 import { createTestClaim } from '../../test-utils/create-test-claim';

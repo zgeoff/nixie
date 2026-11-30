@@ -1,4 +1,4 @@
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 
 type PageReply = Extract<FetchReply, { kind: 'page' }>;
 

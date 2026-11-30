@@ -1,7 +1,7 @@
 import { mcpSignInStatePrefix } from '@heynixie/contract';
 import type { CredentialStore, HeldBackend } from '@heynixie/credentials';
 import { TokenRequestError } from '@heynixie/credentials';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { mcpServerChangedCodec } from '../record/mcp-server-changed-codec';
 import { readServerRow } from '../rows/read-server-rows';

@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 // The erasable field of definition.changed: the body of the record's hash
 export interface StoredTaskDefinition {

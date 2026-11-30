@@ -1,4 +1,4 @@
-import { readRecordAttachments } from '@heynixie/log';
+import { readRecordAttachments } from '@heynixie/log/records';
 import type { StoreParts } from '../types';
 import { parseRetopicCard } from './parse-retopic-card';
 

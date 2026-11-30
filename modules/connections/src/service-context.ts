@@ -1,5 +1,6 @@
 import type { CredentialStore } from '@heynixie/credentials';
-import type { Definitions, ErasureHandle, Log } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { DatabaseHeldBackend } from './backend/create-database-held-backend';
 import type { Connector, OAuthSpec } from './connector/types';
 import type { ConnectionErasureRequest } from './erasure/start-connection-erasure';

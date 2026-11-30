@@ -1,4 +1,4 @@
-import type { RunningStep } from '@heynixie/tasks';
+import type { RunningStep } from '@heynixie/tasks/task';
 import { raceStop } from './race-stop';
 import { SessionInvalidatedError } from './session-invalidated-error';
 

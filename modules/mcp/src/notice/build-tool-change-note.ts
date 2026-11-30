@@ -1,5 +1,5 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
-import { toolChangedCodec } from '@heynixie/tasks';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
+import { toolChangedCodec } from '@heynixie/tasks/inbox';
 import type { PinMove } from '../types';
 
 export interface ToolChangeNoteTarget {

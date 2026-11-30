@@ -1,6 +1,6 @@
 import { devicePagePaths, parsePackageSpec } from '@heynixie/contract';
-import type { PageFrame } from '@heynixie/wire';
-import { buildPageFrame } from '@heynixie/wire';
+import type { PageFrame } from '@heynixie/wire/fetch';
+import { buildPageFrame } from '@heynixie/wire/fetch';
 import { readDevicePackage } from '../package/read-device-packages';
 import { readPageContent } from './read-page-content';
 import type { PageRequestSource } from './types';

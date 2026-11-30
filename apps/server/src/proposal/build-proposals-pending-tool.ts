@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { MemoryProposal } from '@heynixie/memory';
 import type { ProposalFamily, SharedProposal } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';

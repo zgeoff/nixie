@@ -1,5 +1,5 @@
-import type { ErasureHandle } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { ErasureHandle } from '@heynixie/log/erasure';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type {
   ItemErasureRequest,
   MemoryTables,

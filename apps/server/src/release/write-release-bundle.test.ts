@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { nixieSchema } from '@heynixie/db';
+import { nixieSchema } from '@heynixie/db/migration';
 import { readTestBundle } from '../test-utils/read-test-bundle';
 import { testBuildIDs } from '../test/test-build-ids';
 

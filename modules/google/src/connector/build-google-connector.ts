@@ -1,4 +1,4 @@
-import type { Connector, ConnectorAction } from '@heynixie/connections';
+import type { Connector, ConnectorAction } from '@heynixie/connections/connector';
 import type { GoogleProvider } from '../types';
 
 // The Google connector, with the tools that it holds.

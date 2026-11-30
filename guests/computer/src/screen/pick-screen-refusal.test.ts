@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ScreenBinding } from '@heynixie/wire';
+import type { ScreenBinding } from '@heynixie/wire/computer';
 import { parseChord } from './parse-chord';
 import { pickScreenRefusal } from './pick-screen-refusal';
 import type { ScreenTarget } from './types';

@@ -1,4 +1,4 @@
-import type { LogTables, WriteTransaction } from '@heynixie/log';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 
 // The sequence that the next record takes: past the last record of the log.
 export async function readNextSequence(tx: WriteTransaction): Promise<number> {

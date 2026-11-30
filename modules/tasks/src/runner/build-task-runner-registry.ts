@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { taskCreatedCodec } from '../task/codec/task-created-codec';

@@ -1,5 +1,5 @@
-import type { LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { StoreParts } from '../types';
 import type { WrittenItemsQuery } from './types';
 

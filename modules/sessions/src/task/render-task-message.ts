@@ -1,7 +1,7 @@
-import type { LogRecord } from '@heynixie/log';
-import type { StepWake, TaskMessaging } from '@heynixie/tasks';
-import { taskMessageCodec } from '@heynixie/tasks';
-import { mintBlockID } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { taskMessageCodec } from '@heynixie/tasks/inbox';
+import type { StepWake, TaskMessaging } from '@heynixie/tasks/task';
+import { mintBlockID } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import { pickEnvelopeLabel } from '../session/pick-envelope-label';
 import type { MessageTimeOptions } from '../types';

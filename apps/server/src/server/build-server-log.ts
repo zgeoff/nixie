@@ -10,18 +10,19 @@ import {
   suggestedRuleGroupsProjection,
   taskDefinitionExportsProjection,
 } from '@heynixie/definitions';
-import type { Log, Writer } from '@heynixie/log';
-import { logProjections } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { logProjections } from '@heynixie/log/records';
+import type { Writer } from '@heynixie/log/storage';
 import { mailMessagesProjection } from '@heynixie/mail';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { phoneSendClaimsProjection, phoneTextsProjection } from '@heynixie/phone';
-import { placesProjection } from '@heynixie/policy';
+import { placesProjection } from '@heynixie/policy/place';
 import { remindersProjections } from '@heynixie/reminders';
 import { sandboxesProjection } from '@heynixie/sandbox';
 import { spendProjections } from '@heynixie/spend';
-import { tasksProjections } from '@heynixie/tasks';
-import { triggersProjections } from '@heynixie/triggers';
+import { tasksProjections } from '@heynixie/tasks/task';
+import { triggersProjections } from '@heynixie/triggers/source';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {

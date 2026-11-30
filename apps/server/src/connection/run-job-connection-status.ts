@@ -1,4 +1,4 @@
-import type { Connections } from '@heynixie/connections';
+import type { Connections } from '@heynixie/connections/runtime';
 import { renderConnectionStatus } from './render-connection-status';
 
 // The status text of the connections a job run is pinned to, read as the run opens. A run that opens

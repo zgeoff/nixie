@@ -1,5 +1,5 @@
-import type { Log, LogRecord, RecordWithChanges } from '@heynixie/log';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
+import type { Log, LogRecord, RecordWithChanges } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { z } from 'zod';
 import { buildDefinitionHash } from '../task/build-definition-hash';
 import type { TaskDefinition } from '../task/types';

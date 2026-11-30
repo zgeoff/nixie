@@ -7,14 +7,15 @@ import {
   recordErasableDescriptor,
 } from '@heynixie/api';
 import { writeBackupFloor } from '@heynixie/backup';
-import { makeCodeRunCleanup } from '@heynixie/connectors';
-import type { ErasureHandle, ErasureRunnerControl } from '@heynixie/log';
-import { localDataStorage, makeErasureRunner } from '@heynixie/log';
+import { makeCodeRunCleanup } from '@heynixie/connectors/code';
+import type { ErasureHandle, ErasureRunnerControl } from '@heynixie/log/erasure';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import { localDataStorage } from '@heynixie/log/storage';
 import { buildExpiryErasable, expiryErasableDescriptor } from '@heynixie/memory';
 import type { ExpiryRequest } from '@heynixie/memory';
 import { buildTextErasable, phoneTextErasableDescriptor } from '@heynixie/phone';
 import { readCleanedTaskIDs } from '@heynixie/sessions/runner';
-import { waitAtFaultPoint } from '@heynixie/tasks';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 import invariant from 'tiny-invariant';
 import type { ServerPartValues } from '../part/server-part-values';
 import { makeStopWork } from '../server/make-stop-work';

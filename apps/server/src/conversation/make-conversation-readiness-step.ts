@@ -1,4 +1,4 @@
-import type { RunStep } from '@heynixie/tasks';
+import type { RunStep } from '@heynixie/tasks/task';
 import type { StartState } from '../utils/build-start-state';
 
 export function makeConversationReadinessStep(

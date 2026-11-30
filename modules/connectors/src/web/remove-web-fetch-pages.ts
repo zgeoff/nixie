@@ -1,5 +1,5 @@
-import type { LogTables } from '@heynixie/log';
-import { parseJSONObject } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { ModelsRecordKind } from '@heynixie/models';
 import { modelSessionOpenedCodec } from '@heynixie/models';
 import type { Transaction } from 'kysely';

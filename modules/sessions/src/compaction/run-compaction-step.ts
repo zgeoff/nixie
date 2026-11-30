@@ -1,6 +1,6 @@
 import { runSessionCompaction } from '@heynixie/compaction';
-import type { StepResult } from '@heynixie/tasks';
-import type { SessionPoint } from '@heynixie/wire';
+import type { StepResult } from '@heynixie/tasks/task';
+import type { SessionPoint } from '@heynixie/wire/guest';
 import { isToldWaitNotice } from '../inbox/is-told-wait-notice';
 import { runInboxStep } from '../inbox/run-inbox-step';
 import type { SessionStep } from '../types';

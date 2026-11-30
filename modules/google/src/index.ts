@@ -10,7 +10,7 @@ export type {
   MissingScope,
   OAuthSpec,
   SetupStep,
-} from '@heynixie/connections';
+} from '@heynixie/connections/connector';
 
 export type { GmailAccess, GmailDeps, GoogleToolkit } from './gmail/types';
 export { buildGmailActions } from './gmail/build-gmail-actions';

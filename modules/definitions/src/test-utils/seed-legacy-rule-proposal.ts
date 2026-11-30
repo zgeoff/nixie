@@ -1,5 +1,5 @@
-import type { Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { rulesChangeProposedCodec } from '../change/rules-change-proposed-codec';
 import type { RuleProposal } from '../utils/rule-proposal-schema';
 

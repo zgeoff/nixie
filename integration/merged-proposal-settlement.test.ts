@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { proposalsProjection } from '@heynixie/api';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import {
   defaultGateLimits,
   defaultOwnerPronouns,
@@ -8,8 +8,8 @@ import {
   startMemoryStore,
 } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
-import type { StartedClaim } from '@heynixie/tasks';
-import { writeStepError } from '@heynixie/tasks';
+import { writeStepError } from '@heynixie/tasks/runner';
+import type { StartedClaim } from '@heynixie/tasks/task';
 import {
   seedConversationStep,
   seedDefinitionTask,

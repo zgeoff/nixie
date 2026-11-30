@@ -1,4 +1,4 @@
-import type { Connector, OAuthSpec, SetupStep } from '@heynixie/connections';
+import type { Connector, OAuthSpec, SetupStep } from '@heynixie/connections/connector';
 import type { GmailDeps } from './gmail/types';
 
 // What the Calendar and Drive tools need of the server: the Google hosts, the live connections, the

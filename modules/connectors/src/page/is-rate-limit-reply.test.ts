@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { FetchReply } from '@heynixie/wire';
+import type { FetchReply } from '@heynixie/wire/fetch';
 import { isRateLimitReply } from './is-rate-limit-reply';
 
 test.each([

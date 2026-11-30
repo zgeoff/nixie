@@ -1,4 +1,4 @@
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { spendCountSetCodec } from '../record/spend-count-set-codec';
 import { readSpendFacts } from '../stop/read-spend-facts';
 import { settleSpendStop } from '../stop/settle-spend-stop';

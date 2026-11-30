@@ -1,5 +1,5 @@
-import type { Definitions, RecordInput } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Definitions, RecordInput } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import type { Harness, ModelPrices, ModelRecordSource } from '@heynixie/models';
 import {
   buildModelRecord,
@@ -9,7 +9,7 @@ import {
 } from '@heynixie/models';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
-import type { SessionPoint, TurnProfile } from '@heynixie/wire';
+import type { SessionPoint, TurnProfile } from '@heynixie/wire/guest';
 import { renderCompactionInstruction } from '../compaction/render-compaction-instruction';
 import { renderSummaryCut } from '../summary/render-summary-cut';
 import type { GuestSummary } from '../summary/run-guest-summary';

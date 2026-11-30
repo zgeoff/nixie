@@ -1,7 +1,7 @@
 import { readSnapshotPolicy } from '@heynixie/definitions';
-import type { Log } from '@heynixie/log';
-import type { PolicyPlace } from '@heynixie/policy';
-import { readPlaces } from '@heynixie/policy';
+import type { Log } from '@heynixie/log/records';
+import type { PolicyPlace } from '@heynixie/policy/place';
+import { readPlaces } from '@heynixie/policy/place';
 
 // The places of the directory that a definitions snapshot holds, each at the level and with the
 // name the snapshot gives it. A call decides under its snapshot, so a place you blocked, renamed or

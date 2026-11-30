@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { readConnectionRows } from '../connection/read-connection-rows';
 import { breakLastedCodec } from '../record/break-lasted-codec';
 import { statusReachedCodec } from '../record/status-reached-codec';

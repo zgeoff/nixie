@@ -1,5 +1,5 @@
-import type { LogRecord, LogTables } from '@heynixie/log';
-import type { TasksContext } from '@heynixie/tasks';
+import type { LogRecord, LogTables } from '@heynixie/log/records';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { sql } from 'kysely';
 
 // When the owner approved the action that an outcome settles, or null for any other record and for

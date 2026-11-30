@@ -1,9 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildActionSeeder } from '@heynixie/actions/test-utils';
-import type { JSONObject, LogTables } from '@heynixie/log';
-import { readRecords, removeRecordKey } from '@heynixie/log';
+import type { JSONObject, LogTables } from '@heynixie/log/records';
+import { readRecords, removeRecordKey } from '@heynixie/log/records';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
-import { readWakeRules, startTriggerSources } from '@heynixie/triggers';
+import { startTriggerSources } from '@heynixie/triggers/source';
+import { readWakeRules } from '@heynixie/triggers/wake';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildOutgoingMail } from '../parse/build-outgoing-mail';

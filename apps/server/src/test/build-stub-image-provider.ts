@@ -1,4 +1,5 @@
-import type { ImageProvider, ImageSize } from '@heynixie/connectors';
+import type { ImageProvider } from '@heynixie/connectors/connector';
+import type { ImageSize } from '@heynixie/connectors/image';
 import { match } from 'ts-pattern';
 
 // one red pixel and one blue pixel, which each reply stretches to the size asked

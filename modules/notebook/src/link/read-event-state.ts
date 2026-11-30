@@ -1,5 +1,5 @@
-import type { Log, RecordKind } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { Log, RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 
 // The records a note links to as events: a message or a tool result, as log.read lists them.
 export const linkableEventKinds: readonly RecordKind[] = [

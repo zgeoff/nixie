@@ -6,11 +6,12 @@ import {
   undoDefinitionChange,
 } from '@heynixie/definitions';
 import { startTestDefinitions } from '@heynixie/definitions/test-utils';
-import { parseJSONObject, readRecords } from '@heynixie/log';
-import { createConversationTask } from '@heynixie/tasks';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
-import { buildScheduleSource, deliverTriggerBatch } from '@heynixie/triggers';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 

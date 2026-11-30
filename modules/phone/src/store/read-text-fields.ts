@@ -1,5 +1,5 @@
-import { readRecords } from '@heynixie/log';
-import type { Log } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
+import type { Log } from '@heynixie/log/records';
 import { phoneTextFieldsSchema } from '../record/phone-text-received-codec';
 import type { PhoneTables } from '../types';
 

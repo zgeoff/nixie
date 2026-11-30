@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { runProjectionRebuild } from '@heynixie/log';
+import { runProjectionRebuild } from '@heynixie/log/records';
 import { startTestAPI } from '../test-utils/start-test-api';
 import type { APITables } from '../types';
 import { writeRefusal } from './write-refusal';

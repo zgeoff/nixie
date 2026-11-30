@@ -1,4 +1,4 @@
-import { parseJSONObject } from '@heynixie/log';
+import { parseJSONObject } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { DefinitionsInForce, DefinitionsTables } from '../types';

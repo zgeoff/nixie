@@ -3,9 +3,10 @@ import type { DefinitionsSource, SnapshotPolicy, TaskSeedContext } from '@heynix
 import { createPathSource, makeCheckTaskStart } from '@heynixie/definitions';
 import { buildCheckerRules } from '@heynixie/memory';
 import { resolveRoleProfile } from '@heynixie/models';
-import { consentCheckerPrompt, getFixedRules } from '@heynixie/policy';
+import { consentCheckerPrompt } from '@heynixie/policy/action';
+import { getFixedRules } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
-import type { TaskStartBounds } from '@heynixie/tasks';
+import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 import { buildSnapshotPolicy } from './build-snapshot-policy';

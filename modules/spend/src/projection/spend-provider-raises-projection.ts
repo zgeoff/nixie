@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import { spendLimitRaisedCodec } from '../record/spend-limit-raised-codec';
 import type { SpendTables } from '../types';
 

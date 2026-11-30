@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { network } from '@heynixie/mock-server';
-import { decodeCaptureTag } from '@heynixie/wire';
+import { decodeCaptureTag } from '@heynixie/wire/fetch';
 import { HttpResponse, http } from 'msw';
 import { createTurnInputs } from '../create-turn-inputs';
 import { startTestTurnInputs } from '../test-utils';

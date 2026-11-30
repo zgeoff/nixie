@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { startTestMemory } from '@heynixie/memory/test-utils';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import invariant from 'tiny-invariant';

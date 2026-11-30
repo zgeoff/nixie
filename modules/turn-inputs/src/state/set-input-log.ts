@@ -1,4 +1,4 @@
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { closeCaptures } from '../capture/close-captures';
 import { removeAllInputs } from '../removal/remove-all-inputs';
 import type { TurnInputsContext } from '../types';

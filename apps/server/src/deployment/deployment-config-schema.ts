@@ -3,14 +3,12 @@ import { apiConfigSchema } from '@heynixie/api';
 import { backupConfigSchema } from '@heynixie/backup';
 import { voiceConfigSchema } from '@heynixie/calls';
 import { codingConfigSchema } from '@heynixie/coding';
-import {
-  codeConfigSchema,
-  computerConfigSchema,
-  imagesConfigSchema,
-  searchConfigSchema,
-  timeConfigSchema,
-  webFetchConfigSchema,
-} from '@heynixie/connectors';
+import { codeConfigSchema } from '@heynixie/connectors/code';
+import { computerConfigSchema } from '@heynixie/connectors/computer';
+import { imagesConfigSchema } from '@heynixie/connectors/image';
+import { searchConfigSchema } from '@heynixie/connectors/search';
+import { timeConfigSchema } from '@heynixie/connectors/time';
+import { webFetchConfigSchema } from '@heynixie/connectors/web';
 import { definitionsConfigSchema } from '@heynixie/definitions';
 import { devicesConfigSchema } from '@heynixie/devices';
 import { googleConfigSchema } from '@heynixie/google';
@@ -19,13 +17,13 @@ import { mcpConfigSchema } from '@heynixie/mcp';
 import { memoryConfigSchema } from '@heynixie/memory';
 import { collectGatewayPriceIssues, collectMissingPriceIssues } from '@heynixie/models';
 import { notebookConfigSchema } from '@heynixie/notebook';
-import { policyConfigSchema } from '@heynixie/policy';
+import { policyConfigSchema } from '@heynixie/policy/rules';
 import { approvalsConfigSchema, quietHoursSchema } from '@heynixie/proposals';
 import { remindersConfigSchema } from '@heynixie/reminders';
 import { skillsConfigSchema } from '@heynixie/skills';
-import { tasksConfigSchema } from '@heynixie/tasks';
+import { tasksConfigSchema } from '@heynixie/tasks/task';
 import { toolsConfigSchema } from '@heynixie/tools/registry';
-import { wakeRulesConfigSchema } from '@heynixie/triggers';
+import { wakeRulesConfigSchema } from '@heynixie/triggers/wake';
 import { turnInputLogConfigSchema } from '@heynixie/turn-inputs';
 import { z } from 'zod';
 import { erasureConfigSchema } from '../config/erasure-config-schema';

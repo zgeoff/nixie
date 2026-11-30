@@ -1,4 +1,4 @@
-import type { ActionAttempt } from '@heynixie/connections';
+import type { ActionAttempt } from '@heynixie/connections/connector';
 import type { ActionMarker } from './build-action-marker';
 import { buildActionMarker } from './build-action-marker';
 

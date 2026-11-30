@@ -1,4 +1,4 @@
-import type { Log, LogTables } from '@heynixie/log';
+import type { Log, LogTables } from '@heynixie/log/records';
 import { sql } from 'kysely';
 
 // The sequence of the record that ended the note's forget, which the backup state reads. Null while

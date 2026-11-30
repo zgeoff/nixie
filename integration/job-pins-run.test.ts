@@ -18,7 +18,7 @@ import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ConnectionChoice } from '@heynixie/tools/run';
 import { buildMockToolDefinition, withTestToolClient } from '@heynixie/tools/test-utils';
-import { triggersProjections } from '@heynixie/triggers';
+import { triggersProjections } from '@heynixie/triggers/source';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 

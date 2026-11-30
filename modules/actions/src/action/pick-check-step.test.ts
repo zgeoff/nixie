@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { CheckResponse } from '@heynixie/connectors';
+import type { CheckResponse } from '@heynixie/connectors/connector';
 import type { CheckFacts, CheckStep } from './pick-check-step';
 import { pickCheckStep } from './pick-check-step';
 

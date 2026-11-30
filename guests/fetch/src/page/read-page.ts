@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
-import type { AddressCheck } from '@heynixie/egress';
-import { planHop } from '@heynixie/egress';
-import type { AskHop, FetchLimits, FetchMode, FetchReply } from '@heynixie/wire';
+import type { AddressCheck } from '@heynixie/egress/address';
+import { planHop } from '@heynixie/egress/credential';
+import type { AskHop, FetchLimits, FetchMode, FetchReply } from '@heynixie/wire/fetch';
 import { readResponseBody } from '../response/read-response-body';
 import { readResponsePackage } from '../response/read-response-package';
 import { readResponsePage } from '../response/read-response-page';

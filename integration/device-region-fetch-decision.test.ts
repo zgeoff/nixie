@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { buildDeviceTools, startPageFetches } from '@heynixie/devices';
 import { startTestDevices } from '@heynixie/devices/test-utils';
-import type { RuleEntry } from '@heynixie/policy';
-import { makeDecisionPoint } from '@heynixie/policy';
+import type { RuleEntry } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';

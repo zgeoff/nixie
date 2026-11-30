@@ -1,5 +1,5 @@
-import type { Definitions, Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
+import type { Definitions, Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
 import { contactMarkedKnownCodec } from '../contact/contact-marked-known-codec';
 import { contactUnmarkedCodec } from '../contact/contact-unmarked-codec';
 

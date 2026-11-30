@@ -1,5 +1,5 @@
-import type { LogTables } from '@heynixie/log';
-import { parseJSONObject, recoveryStartedCodec } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { parseJSONObject, recoveryStartedCodec } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 
 export type RecoveryStarted = ReturnType<typeof recoveryStartedCodec.decode>;

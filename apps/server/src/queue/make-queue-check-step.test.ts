@@ -3,16 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { actionsProjection, writeUnknownOutcomes } from '@heynixie/actions';
 import { readTestActions } from '@heynixie/actions/test-utils';
-import { logProjections, readRecords } from '@heynixie/log';
+import { logProjections, readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
-import {
-  tasksProjections,
-  writeInboxRecords,
-  writeStepCommit,
-  writeStepError,
-} from '@heynixie/tasks';
+import { writeStepCommit, writeStepError } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { tasksProjections, writeInboxRecords } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

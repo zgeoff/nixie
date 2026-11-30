@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/clock';
-import type { ContentSource } from '@heynixie/log';
-import type { RuleSource } from '@heynixie/policy';
+import type { ContentSource } from '@heynixie/log/records';
+import type { RuleSource } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { RunCheck } from '@heynixie/sessions/checker-types';
 import type { MemoryWriteVerdict } from '@heynixie/tools/definition';

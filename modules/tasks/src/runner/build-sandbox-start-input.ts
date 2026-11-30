@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { reportShapeKeywords } from '../report/check-report-shape';
 import type { TaskStartBounds } from '../types';
 import { buildModelChoiceSchema } from './build-model-choice-schema';

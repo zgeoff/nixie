@@ -1,4 +1,4 @@
-import { parseJSONOrNull } from '@heynixie/wire';
+import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import type { JobConfig, ResticRepository } from '../parse-job-config';
 import type { BackupRepository, PublishedSnapshot } from '../publish/backup-repository';

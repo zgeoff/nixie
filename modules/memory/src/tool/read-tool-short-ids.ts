@@ -1,4 +1,4 @@
-import type { Log, LogRecord } from '@heynixie/log';
+import type { Log, LogRecord } from '@heynixie/log/records';
 import type { MemoryTables } from '../types';
 import { getItemShortID } from '../utils/item/get-item-short-id';
 import type { ShortIDLookup } from '../utils/key/swapped-keys';

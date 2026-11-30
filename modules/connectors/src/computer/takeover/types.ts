@@ -1,4 +1,4 @@
-import type { TakeoverNow } from '@heynixie/wire';
+import type { TakeoverNow } from '@heynixie/wire/computer';
 import type { WatchConnection } from '../watch/types';
 
 // What ended a hold. A hold the assistant ends, which a later change builds, is `assistant`.

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { removeThreadKeys } from '@heynixie/log';
+import { removeThreadKeys } from '@heynixie/log/records';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { seedImage } from '../test-utils/seed-image';

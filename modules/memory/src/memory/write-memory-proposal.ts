@@ -1,5 +1,9 @@
-import type { JSONObject } from '@heynixie/log';
-import { removeRecordKey, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
+import {
+  removeRecordKey,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { buildProposeDeps, proposeInTransaction, readProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';

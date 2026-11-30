@@ -1,7 +1,7 @@
-import type { Log } from '@heynixie/log';
-import { writeRecords } from '@heynixie/log';
-import type { ownerImageMediaTypes } from '@heynixie/tasks';
-import { ownerMessageCodec } from '@heynixie/tasks';
+import type { Log } from '@heynixie/log/records';
+import { writeRecords } from '@heynixie/log/records';
+import type { ownerImageMediaTypes } from '@heynixie/tasks/inbox';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import invariant from 'tiny-invariant';
 import type { MessageSpan } from '../gate/gate-context';
 

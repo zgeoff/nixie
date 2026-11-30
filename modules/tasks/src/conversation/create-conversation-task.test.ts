@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { readRecords, withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import {
+  readRecords,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import type { TasksTables } from '../types';
 import { createConversationTask } from './create-conversation-task';

@@ -1,5 +1,5 @@
-import type { ErasableFields, Log, LogTables } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { ErasableFields, Log, LogTables } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { imageNamedCodec } from './image-named-codec';

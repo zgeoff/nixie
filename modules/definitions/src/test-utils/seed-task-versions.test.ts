@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { startTestLog } from '@heynixie/log/test-utils';
-import { startedTaskDefaultTools } from '@heynixie/tasks';
+import { startedTaskDefaultTools } from '@heynixie/tasks/task';
 import { readDefinitionVersion } from '../task/read-definition-version';
 import { seedTaskVersions } from './seed-task-versions';
 

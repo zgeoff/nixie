@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { migrationsPlugin } from '@heynixie/db';
+import { migrationsPlugin } from '@heynixie/db/migration';
 import type { Trust } from '../place/types';
 import { buildPolicyCall } from '../test-utils/build-policy-call';
 import { buildRuleEntry } from '../test-utils/build-rule-entry';
@@ -709,7 +709,7 @@ test('it asks about test.send and allows actions.log in the release bundle, whic
   onTestFinished(() => rm(outdir, { recursive: true, force: true }));
 
   const result = await Bun.build({
-    entrypoints: [join(import.meta.dir, '..', 'index.ts')],
+    entrypoints: [join(import.meta.dir, '..', 'entries', 'rules', 'index.ts')],
     outdir,
     target: 'bun',
     naming: 'policy.js',

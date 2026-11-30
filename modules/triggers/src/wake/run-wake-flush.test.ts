@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { readRecords, withWriteTransaction } from '@heynixie/log';
-import { writeTaskControl } from '@heynixie/tasks';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
+import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';
 import {

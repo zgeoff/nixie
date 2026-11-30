@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { sessionHooks, updateSessionLabel } from '@heynixie/api';
 import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestDevicesAPI } from '../test-utils/start-test-devices-api';
 import { readDeviceByIdentity } from './read-device-by-identity';
 import { reconcileDevices } from './reconcile-devices';

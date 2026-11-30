@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
-import type { Writer } from '@heynixie/log';
+import type { Writer } from '@heynixie/log/storage';
 import { startTestWriter } from '@heynixie/log/test-utils';
-import type { TasksContext } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
 import {
   buildTestDefinitionReaders,
   buildTestRunSettings,

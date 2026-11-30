@@ -1,4 +1,4 @@
-import type { EffectDeclaration } from '@heynixie/policy';
+import type { EffectDeclaration } from '@heynixie/policy/rules';
 
 // A steer and a note name their session as '<adapter ID>:<session ID>', filled from the task's bound
 // session, which the starter rules match.

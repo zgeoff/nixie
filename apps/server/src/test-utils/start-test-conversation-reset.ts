@@ -1,8 +1,8 @@
 import type { APIContext } from '@heynixie/api';
 import { conversationErasableDescriptor } from '@heynixie/api';
-import { makeCodeRunCleanup } from '@heynixie/connectors';
-import type { ErasureEffects, ErasureHandle, ErasureRunnerControl } from '@heynixie/log';
-import { makeErasureRunner } from '@heynixie/log';
+import { makeCodeRunCleanup } from '@heynixie/connectors/code';
+import type { ErasureEffects, ErasureHandle, ErasureRunnerControl } from '@heynixie/log/erasure';
+import { makeErasureRunner } from '@heynixie/log/erasure';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
 import type { Logger } from '@heynixie/logger';

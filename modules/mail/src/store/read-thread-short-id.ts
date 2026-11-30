@@ -1,4 +1,4 @@
-import { createShortID } from '@heynixie/db';
+import { createShortID } from '@heynixie/db/database';
 import type { Kysely, Transaction } from 'kysely';
 import type { MailTables } from '../types';
 

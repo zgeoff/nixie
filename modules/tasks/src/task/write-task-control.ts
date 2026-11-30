@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { waitAtFaultPoint } from '../lease/wait-at-fault-point';
 import { withRunEndSettled } from '../run/with-run-end-settled';
 import { runEndedHook } from '../runner/run-ended-hook';

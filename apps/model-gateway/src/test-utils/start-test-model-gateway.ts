@@ -2,7 +2,7 @@ import { onTestFinished } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ModelAPI } from '@heynixie/wire';
+import type { ModelAPI } from '@heynixie/wire/gateway';
 import type { LoginFile } from '../login/login-file-schema';
 import { writeLoginFile } from '../login/write-login-file';
 import { parsePeriodStore } from '../periods/parse-period-store';

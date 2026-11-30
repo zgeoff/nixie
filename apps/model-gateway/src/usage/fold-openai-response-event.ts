@@ -1,4 +1,4 @@
-import type { ReportedUsage } from '@heynixie/wire';
+import type { ReportedUsage } from '@heynixie/wire/text';
 import { z } from 'zod';
 
 const usageSchema = z.record(z.string(), z.unknown());

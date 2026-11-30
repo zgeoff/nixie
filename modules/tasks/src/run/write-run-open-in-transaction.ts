@@ -1,5 +1,5 @@
-import type { EnvelopeRecord } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { readLimitRecords } from '../limit/read-limit-records';
 import { pickWakeSource } from '../step/pick-wake-source';

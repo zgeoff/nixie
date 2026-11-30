@@ -1,4 +1,4 @@
-import type { Projection } from '@heynixie/log';
+import type { Projection } from '@heynixie/log/records';
 import type { MemoryTables } from '../types';
 import { readEvidenceSequences } from '../utils/read-evidence-sequences';
 import { parseMemoryRecord } from '../utils/record/parse-memory-record';

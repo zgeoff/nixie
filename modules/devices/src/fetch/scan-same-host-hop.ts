@@ -1,4 +1,4 @@
-import type { HopVerdict } from '@heynixie/connectors';
+import type { HopVerdict } from '@heynixie/connectors/web';
 
 interface HopTarget {
   readonly url: string;

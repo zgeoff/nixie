@@ -1,6 +1,6 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { DirectResult, ToolRun } from '@heynixie/tools/definition';
-import type { ComputerReply, ComputerRequest } from '@heynixie/wire';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { makeTypedExemption } from '../page/make-typed-exemption';
 import { refuseFetchURL } from '../page/refuse-fetch-url';
 import type { SecretScan } from '../page/secret-scan';

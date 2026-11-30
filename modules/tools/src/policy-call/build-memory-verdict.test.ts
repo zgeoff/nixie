@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { PolicyDecision } from '@heynixie/policy';
+import type { PolicyDecision } from '@heynixie/policy/rules';
 import { isMemoryRuleAsk } from './build-memory-verdict';
 
 test('it takes an ask rule on a memory write as a memory proposal', () => {

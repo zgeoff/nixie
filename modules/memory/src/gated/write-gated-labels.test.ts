@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildMockWriteCaller, startTestMemory } from '../test-utils';
 import { buildAllowVerdict } from '../test-utils/build-allow-verdict';

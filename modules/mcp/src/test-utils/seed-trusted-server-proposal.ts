@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildProposeDeps, proposeInTransaction } from '@heynixie/proposals';
 import { formatCanonicalJSON } from '../pin/format-canonical-json';
 import { makeMcpProposalHandler } from '../proposal/make-mcp-proposal-handler';

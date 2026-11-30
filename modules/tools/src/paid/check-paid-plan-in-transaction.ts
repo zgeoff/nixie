@@ -1,5 +1,5 @@
 import { checkBudgetRoom, formatBudgetRefusal } from '@heynixie/budgets';
-import type { WriteTransaction } from '@heynixie/log';
+import type { WriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { PaidGate, PaidPlan } from './types';
 

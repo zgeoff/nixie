@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 // The call record leaves out the free-text fields, so a note's forget leaves no readable copy of
 // them in a tool's records.

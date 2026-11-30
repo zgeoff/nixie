@@ -1,6 +1,7 @@
-import type { Erasable, ErasureStart, WriteTransaction } from '@heynixie/log';
-import { ErasureRefusedError } from '@heynixie/log';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { Erasable, ErasureStart } from '@heynixie/log/erasure';
+import { ErasureRefusedError } from '@heynixie/log/erasure';
+import type { WriteTransaction } from '@heynixie/log/records';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { Kysely } from 'kysely';
 import { readOrphanFoldOrderKeyIDs } from '../../fold/read-orphan-fold-order-key-ids';
 import { readForgetFloor } from '../../forget/read-forget-floor';

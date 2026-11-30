@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import { readGalleryImages } from './read-gallery-images';
 import { readImageRow } from './read-image-row';
 import type { GalleryImage } from './types';

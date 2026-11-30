@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
-import { triggerMailWokeCodec } from '@heynixie/tasks';
+import { triggerMailWokeCodec } from '@heynixie/tasks/task';
 import { renderMailWoke } from './render-mail-woke';
 
 function setupTest() {

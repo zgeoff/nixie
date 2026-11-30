@@ -1,6 +1,6 @@
-import type { LogRecord } from '@heynixie/log';
-import { ownerMessageCodec } from '@heynixie/tasks';
-import { mintBlockID } from '@heynixie/wire';
+import type { LogRecord } from '@heynixie/log/records';
+import { ownerMessageCodec } from '@heynixie/tasks/inbox';
+import { mintBlockID } from '@heynixie/wire/text';
 
 export function renderImageMarkers(
   record: LogRecord,

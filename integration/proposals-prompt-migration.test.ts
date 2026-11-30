@@ -2,15 +2,16 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { nixieSchema, readQueryRows } from '@heynixie/db';
-import type { JSONValue, Log, Projection } from '@heynixie/log';
+import { readQueryRows } from '@heynixie/db/database';
+import { nixieSchema } from '@heynixie/db/migration';
+import type { JSONValue, Log, Projection } from '@heynixie/log/records';
 import {
   logProjections,
   runProjectionRebuild,
-  startWriter,
   withWriteTransaction,
   writeRecords,
-} from '@heynixie/log';
+} from '@heynixie/log/records';
+import { startWriter } from '@heynixie/log/storage';
 import { mapPromptProposalRecord } from '@heynixie/prompts';
 import { buildProposalsProjection, proposeInTransaction } from '@heynixie/proposals';
 import { startTestProposals } from '@heynixie/proposals/test-utils';

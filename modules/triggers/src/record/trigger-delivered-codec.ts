@@ -1,4 +1,4 @@
-import type { JSONValue, RecordCodec } from '@heynixie/log';
+import type { JSONValue, RecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 const cursorSchema = z.custom<JSONValue>((value) => z.json().safeParse(value).success);

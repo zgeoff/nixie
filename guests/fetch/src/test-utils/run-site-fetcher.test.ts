@@ -1,13 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
 import { buildIntegrity, buildPackageTarball } from '@heynixie/testing';
-import {
-  decodeFetchReply,
-  encodeFetchMessage,
-  encodeFrame,
-  makeFrameDecoder,
-} from '@heynixie/wire';
-import type { FetchRequest } from '@heynixie/wire';
+import { decodeFetchReply, encodeFetchMessage } from '@heynixie/wire/fetch';
+import type { FetchRequest } from '@heynixie/wire/fetch';
+import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 
 function setupTest() {
   const entry = join(import.meta.dir, 'run-site-fetcher.ts');

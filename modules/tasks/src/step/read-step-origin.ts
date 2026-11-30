@@ -1,4 +1,4 @@
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { TasksContext, WakeCause } from '../types';
 import { readStepOwnerText } from './read-step-owner-text';

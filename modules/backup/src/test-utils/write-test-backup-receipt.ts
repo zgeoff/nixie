@@ -1,7 +1,7 @@
 import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BackupReceipt } from '@heynixie/wire';
-import { backupSetLayout, formatBackupFile, getBackupSetDir } from '@heynixie/wire';
+import type { BackupReceipt } from '@heynixie/wire/backup';
+import { backupSetLayout, formatBackupFile, getBackupSetDir } from '@heynixie/wire/backup';
 import { match } from 'ts-pattern';
 import { getBackupStagingDir } from '../backup/get-backup-staging-dir';
 

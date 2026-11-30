@@ -1,5 +1,7 @@
-import type { BudgetDefinition, EffectOverride, PlaceFileEntry } from '@heynixie/policy';
-import { parsePlaceFile } from '@heynixie/policy';
+import type { BudgetDefinition } from '@heynixie/policy/budget';
+import type { PlaceFileEntry } from '@heynixie/policy/place';
+import { parsePlaceFile } from '@heynixie/policy/place';
+import type { EffectOverride } from '@heynixie/policy/rules';
 import { parseRuleDefinitions } from '../rule/parse-rule-definitions';
 import { definitionSections } from '../section/definition-sections';
 import type { DefinitionSection } from '../section/definition-sections';

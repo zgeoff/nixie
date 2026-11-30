@@ -1,5 +1,9 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
-import { triggerFiredCodec, triggerSkippedCodec, triggerTaskInputCodec } from '@heynixie/tasks';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
+import {
+  triggerFiredCodec,
+  triggerSkippedCodec,
+  triggerTaskInputCodec,
+} from '@heynixie/tasks/task';
 import { triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
 import type { TriggersTables } from '../types';
 import { buildSourceKey } from '../utils/build-source-key';

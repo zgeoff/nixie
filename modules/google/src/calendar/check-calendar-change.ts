@@ -1,4 +1,4 @@
-import type { ActionAttempt, CheckResponse } from '@heynixie/connections';
+import type { ActionAttempt, CheckResponse } from '@heynixie/connections/connector';
 import { readCallContext } from '../gmail/read-call-context';
 import { isMarkerLossProvable } from '../marker/build-action-marker';
 import { buildAttemptMarker } from '../marker/build-attempt-marker';

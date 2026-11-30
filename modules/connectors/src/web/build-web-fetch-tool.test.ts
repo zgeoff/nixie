@@ -1,9 +1,9 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { writeRecords } from '@heynixie/log';
+import { writeRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolImage } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import type { PageReply } from '@heynixie/wire';
+import type { PageReply } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';

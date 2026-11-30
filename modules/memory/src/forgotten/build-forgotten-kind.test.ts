@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { erasureFinishedCodec, erasureStartedCodec, writeRecords } from '@heynixie/log';
+import { erasureFinishedCodec, erasureStartedCodec } from '@heynixie/log/erasure';
+import { writeRecords } from '@heynixie/log/records';
 import { buildEventRegistry, readEventsNote } from '@heynixie/sessions/events';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';

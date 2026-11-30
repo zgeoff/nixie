@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { MemoryContext } from '../../types';
 import { StaleCheckerError } from '../error/stale-checker-error';

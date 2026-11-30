@@ -1,5 +1,5 @@
-import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks';
-import { writeInboxRecords } from '@heynixie/tasks';
+import type { RunStep, StepErrored, TasksContext } from '@heynixie/tasks/task';
+import { writeInboxRecords } from '@heynixie/tasks/task';
 import { runClaimedTestStep } from './run-claimed-test-step';
 
 export async function sendTestMessage(

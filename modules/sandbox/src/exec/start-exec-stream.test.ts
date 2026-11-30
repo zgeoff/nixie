@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { FrameTooLargeError, encodeFrame } from '@heynixie/wire';
+import { FrameTooLargeError, encodeFrame } from '@heynixie/wire/guest';
 import { buildStubProcessIO } from '../test-utils/build-stub-process-io';
 import { startExecStream } from './start-exec-stream';
 

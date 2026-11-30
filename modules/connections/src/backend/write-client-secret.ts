@@ -1,6 +1,6 @@
 import type { HeldClient } from '@heynixie/credentials';
-import type { JSONObject, WriteTransaction } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { ConnectionTables } from '../types';
 import type { BackendContext } from './backend-context';
 import { mintKey, removeKey } from './mint-key';

@@ -1,5 +1,5 @@
 import type { RegionContent } from '@heynixie/contract';
-import type { RenderFile } from '@heynixie/wire';
+import type { RenderFile } from '@heynixie/wire/render';
 import { match } from 'ts-pattern';
 import { formatPreviewClock } from './format-preview-clock';
 import { formatPreviewCountdown } from './format-preview-countdown';

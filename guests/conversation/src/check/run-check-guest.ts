@@ -1,11 +1,11 @@
-import type { CheckReply, CheckRequest } from '@heynixie/wire';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
+import { checkRequestSchema } from '@heynixie/wire/fetch';
 import {
-  checkRequestSchema,
   decodeTurnFrame,
   encodeFrame,
   makeFrameDecoder,
   turnFrameLimitBytes,
-} from '@heynixie/wire';
+} from '@heynixie/wire/guest';
 import type { CheckDependencies } from './run-check-query';
 import { runCheckQuery } from './run-check-query';
 

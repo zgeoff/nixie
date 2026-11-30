@@ -12,12 +12,13 @@ import {
   readTestActions,
 } from '@heynixie/actions/test-utils';
 import { buildBuiltInBudgets } from '@heynixie/budgets';
-import type { JSONObject } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
-import type { RuleEntry } from '@heynixie/policy';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { RuleEntry } from '@heynixie/policy/rules';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
-import type { StepInput } from '@heynixie/tasks';
-import { buildStepRunID, tasksProjections } from '@heynixie/tasks';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { StepInput } from '@heynixie/tasks/task';
+import { tasksProjections } from '@heynixie/tasks/task';
 import { waitForCondition } from '@heynixie/testing';
 import type { ActionOutcome, ActionQueue, ToolSession } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';

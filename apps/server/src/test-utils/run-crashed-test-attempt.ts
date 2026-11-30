@@ -1,6 +1,6 @@
 import type { ActionAttemptOptions } from '@heynixie/actions';
-import type { TasksContext } from '@heynixie/tasks';
-import { setFaultPointHandler } from '@heynixie/tasks';
+import { setFaultPointHandler } from '@heynixie/tasks/runner';
+import type { TasksContext } from '@heynixie/tasks/task';
 import { runTestAttempt } from './run-test-attempt';
 
 export async function runCrashedTestAttempt(

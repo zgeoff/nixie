@@ -1,4 +1,4 @@
-import type { Connections } from '@heynixie/connections';
+import type { Connections } from '@heynixie/connections/runtime';
 import type { StartedMemoryStore } from '@heynixie/memory';
 import { buildMomentStatus, buildPinnedCoreStatus } from '@heynixie/memory';
 import { bindHarness, resolveRoleProfile } from '@heynixie/models';
@@ -9,8 +9,8 @@ import {
   buildStartTimeStatus,
   buildStatusRegistry,
 } from '@heynixie/sessions/status';
-import type { RunStep } from '@heynixie/tasks';
-import { getTaskName } from '@heynixie/tasks';
+import type { RunStep } from '@heynixie/tasks/task';
+import { getTaskName } from '@heynixie/tasks/task';
 import { makeInStepActions } from '../action/make-in-step-actions';
 import { makeSkillCatalogLoader } from '../cli/make-skill-catalog-loader';
 import { buildConnectionStatus } from '../connection/build-connection-status';

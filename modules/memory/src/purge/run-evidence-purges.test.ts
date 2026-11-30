@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { erasureFinishedCodec, writeRecords } from '@heynixie/log';
+import { erasureFinishedCodec } from '@heynixie/log/erasure';
+import { writeRecords } from '@heynixie/log/records';
 import { recordForgottenCodec } from '../record/record-forgotten-codec';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { readPurgeRows } from '../test-utils/read-purge-rows';

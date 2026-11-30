@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { encodeCaptureTag } from '@heynixie/wire';
+import { encodeCaptureTag } from '@heynixie/wire/fetch';
 import { createSpoolRecipient } from '@heynixie/wire/test-utils';
 import { buildStubContractEnv } from '../test-utils/build-stub-contract-env';
 import { startStubModel } from '../test-utils/start-stub-model';

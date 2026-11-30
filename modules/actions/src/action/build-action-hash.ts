@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { JSONObject, JSONValue } from '@heynixie/log';
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
 
 export function buildActionHash(tool: string, input: JSONObject): string {
   const canonical = renderCanonicalJSON({ tool, arguments: input });

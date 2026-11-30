@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getBackupStagingDir, writeSnapshotSet } from '@heynixie/backup';
 import { createStagedSet } from '@heynixie/backup-job/test-utils';
-import { startDatabase } from '@heynixie/db';
-import { getDataFilePath, localDataStorage, restoreDataBackup, writeRecords } from '@heynixie/log';
+import { startDatabase } from '@heynixie/db/database';
+import { writeRecords } from '@heynixie/log/records';
+import { getDataFilePath, localDataStorage, restoreDataBackup } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import {
   fetchedPairFile,
@@ -13,7 +14,7 @@ import {
   parseBackupFile,
   restoreNoteSchema,
   unfinishedBackupMarker,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 import { resolveProgram } from '@zgeoff/rig/e2e';
 import { run } from '@zgeoff/testing/process';
 import { $ } from 'bun';

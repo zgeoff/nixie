@@ -1,5 +1,5 @@
-import type { Rule } from '@heynixie/policy';
-import { toRuleForm } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
+import { toRuleForm } from '@heynixie/policy/rules';
 import type { RuleChanger, RuntimeRuleRow, StoredRule } from '../types';
 import { buildRuleHash } from '../utils/build-rule-hash';
 

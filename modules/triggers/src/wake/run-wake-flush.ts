@@ -1,5 +1,5 @@
-import { buildTransactionLog, readRecords, withWriteTransaction } from '@heynixie/log';
-import { writeInboxRecordsInTransaction } from '@heynixie/tasks';
+import { buildTransactionLog, readRecords, withWriteTransaction } from '@heynixie/log/records';
+import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import {
   mailArrivedFieldsSchema,
   triggerMailArrivedCodec,

@@ -4,8 +4,10 @@ import {
   startCredentialTestLog,
   startFakeOAuthProvider,
 } from '@heynixie/credentials/test-utils';
-import type { ErasureRunnerControl, KeyStoreTables, Log, RecordKind } from '@heynixie/log';
-import { makeErasureRunner, readRecords } from '@heynixie/log';
+import type { ErasureRunnerControl } from '@heynixie/log/erasure';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import type { KeyStoreTables, Log, RecordKind } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import type { Connector } from '../connector/types';

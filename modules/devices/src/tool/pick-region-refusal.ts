@@ -1,4 +1,4 @@
-import type { ImageState } from '@heynixie/connectors';
+import type { ImageState } from '@heynixie/connectors/image';
 import type { Device } from '../types';
 
 // What is wrong with the packages or fetches that a page names.

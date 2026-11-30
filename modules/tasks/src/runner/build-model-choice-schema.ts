@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { TaskStartBounds } from '../types';
 
 // The JSON schema of a `model` option whose choices are the selectable models, the same names and

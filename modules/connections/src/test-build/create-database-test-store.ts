@@ -5,7 +5,7 @@ import {
   createOwnValueSet,
   deriveFingerprintKey,
 } from '@heynixie/credentials';
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { DatabaseHeldBackend } from '../backend/create-database-held-backend';
 import { createDatabaseHeldBackend } from '../backend/create-database-held-backend';
 import type { BackendHooks } from '../types';

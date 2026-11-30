@@ -1,4 +1,4 @@
-import type { RuleCondition } from '@heynixie/policy';
+import type { RuleCondition } from '@heynixie/policy/rules';
 
 // The `condition` field of a rule's schema, left out for a rule with no condition.
 export function toConditionField(condition: RuleCondition | undefined): {

@@ -1,6 +1,6 @@
 import { buildTestClient } from '@heynixie/api/test-utils';
 import type { ContractClient } from '@heynixie/contract';
-import type { LogRecord } from '@heynixie/log';
+import type { LogRecord } from '@heynixie/log/records';
 import type { HostCommandRun } from './run-host-command';
 import { runHostCommand } from './run-host-command';
 import type { InProcessNixie } from './start-in-process-nixie';

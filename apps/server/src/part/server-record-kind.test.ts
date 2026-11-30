@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ErasableRecordKind } from '@heynixie/log';
+import type { ErasableRecordKind } from '@heynixie/log/records';
 import { erasableDescriptors } from '../erasure/erasable-descriptors';
 
 function setupTest() {

@@ -1,4 +1,4 @@
-import type { EnvelopeRecord, Projection } from '@heynixie/log';
+import type { EnvelopeRecord, Projection } from '@heynixie/log/records';
 import type { ControlledFields } from '@heynixie/task-control';
 import { buildControlledFields } from '@heynixie/task-control';
 import type { Transaction, UpdateObject } from 'kysely';

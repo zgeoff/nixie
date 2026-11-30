@@ -1,5 +1,5 @@
-import type { LogRecord, RecordInput } from '@heynixie/log';
-import { withWriteTransaction } from '@heynixie/log';
+import type { LogRecord, RecordInput } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeInboxRecordsInTransaction } from '../../inbox/write-inbox-records-in-transaction';
 import { waitAtFaultPoint } from '../../lease/wait-at-fault-point';
 import type { TasksContext } from '../../types';

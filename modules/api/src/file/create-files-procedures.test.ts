@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { seedCodeRunFiles, seedImage } from '@heynixie/connectors/test-utils';
 import { clientHeaderName } from '@heynixie/contract';
-import type { LogTables } from '@heynixie/log';
-import { removeRecordKey } from '@heynixie/log';
+import type { LogTables } from '@heynixie/log/records';
+import { removeRecordKey } from '@heynixie/log/records';
 import { seedDefinitionTask, seedEndedDefinitionRun } from '@heynixie/tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestClient } from '../test-utils/build-test-client';

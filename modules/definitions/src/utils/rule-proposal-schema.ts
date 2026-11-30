@@ -1,4 +1,5 @@
-import { budgetPeriods, effectNames, storedBudgetCountsSchema } from '@heynixie/policy';
+import { budgetPeriods, storedBudgetCountsSchema } from '@heynixie/policy/budget';
+import { effectNames } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
 const ruleSideSchema = z.object({ hash: z.string(), sentence: z.string() }).nullable();

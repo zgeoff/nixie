@@ -1,4 +1,4 @@
-import type { RuleChange } from '@heynixie/policy';
+import type { RuleChange } from '@heynixie/policy/rules';
 import type { DefinitionBudget } from '../types';
 
 // What a budget holds apart from its hash, which a built-in budget lacks

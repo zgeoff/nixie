@@ -5,15 +5,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { GuestFrame, HostFrame } from '@heynixie/wire';
-import {
-  decodeTurnFrame,
-  encodeFrame,
-  encodeHostFrame,
-  guestFrameSchema,
-  hostFrameLimitBytes,
-  makeFrameDecoder,
-} from '@heynixie/wire';
+import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
+import { decodeTurnFrame, encodeFrame, encodeHostFrame, guestFrameSchema, hostFrameLimitBytes, makeFrameDecoder } from '@heynixie/wire/guest';
 // @boundaries-ignore a spike imports the code it measures
 import { runCodexGuest } from '../../guests/codex/src/index';
 // @boundaries-ignore a spike imports the code it measures

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readPause, withWriteTransaction } from '@heynixie/log';
+import { readPause } from '@heynixie/log/pause';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { writeSpendRaiseRecord } from '../raise/write-spend-raise-record';
 import { readSpendStopRow } from '../stop/read-spend-stop-row';
 import { writeSpendTrip } from '../stop/write-spend-trip';

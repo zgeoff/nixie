@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
-import type { RecordKind } from '@heynixie/log';
-import {
-  exemptTaskInTransaction,
-  pauseNixieInTransaction,
-  readRecords,
-  withWriteTransaction,
-} from '@heynixie/log';
+import { exemptTaskInTransaction, pauseNixieInTransaction } from '@heynixie/log/pause';
+import type { RecordKind } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { writeTaskControl } from '../task/write-task-control';

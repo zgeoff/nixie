@@ -1,4 +1,4 @@
-import { exemptTaskInTransaction } from '@heynixie/log';
+import { exemptTaskInTransaction } from '@heynixie/log/pause';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';

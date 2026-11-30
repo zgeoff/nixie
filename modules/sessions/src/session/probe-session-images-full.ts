@@ -1,5 +1,5 @@
-import { isInboxRecord } from '@heynixie/tasks';
-import type { StepInput } from '@heynixie/tasks';
+import { isInboxRecord } from '@heynixie/tasks/inbox';
+import type { StepInput } from '@heynixie/tasks/task';
 import { isSilentRecord } from '../inbox/is-silent-record';
 import { isToldWaitNotice } from '../inbox/is-told-wait-notice';
 import { readInboxMessages } from '../inbox/read-inbox-messages';

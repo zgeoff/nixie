@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords, writeRecords } from '@heynixie/log';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import { requestDefinitionChange } from '../runtime-task/request-definition-change';

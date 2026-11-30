@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { runComputerGuest } from '@heynixie/wire';
+import { runComputerGuest } from '@heynixie/wire/computer';
 import { waitFor } from '@zgeoff/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';

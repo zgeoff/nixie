@@ -1,6 +1,6 @@
 import type { ToolOutcome } from '@heynixie/tools/definition';
-import { buildReminderTriggerID, readDefinitionNextFires } from '@heynixie/triggers';
-import type { DefinitionNextFire } from '@heynixie/triggers';
+import { buildReminderTriggerID, readDefinitionNextFires } from '@heynixie/triggers/source';
+import type { DefinitionNextFire } from '@heynixie/triggers/source';
 import type { FoundReminder } from '../reminder/read-reminder-by-short-id';
 import { readReminderByShortID } from '../reminder/read-reminder-by-short-id';
 import type { RemindersContext } from '../types';

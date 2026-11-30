@@ -1,12 +1,12 @@
-import type { ContentSource, Decision, Definitions, JSONObject } from '@heynixie/log';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log';
+import type { ContentSource, Decision, Definitions, JSONObject } from '@heynixie/log/records';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { writeActionProposal } from '@heynixie/policy/action';
 import type {
   CallDestination,
   EffectDeclaration,
   PolicyCall,
   PolicyDecision,
-} from '@heynixie/policy';
-import { writeActionProposal } from '@heynixie/policy';
+} from '@heynixie/policy/rules';
 import invariant from 'tiny-invariant';
 import type { ToolCallOptions } from '../call-record/tool-call-options';
 import { countCapCalls } from '../cap/count-cap-calls';

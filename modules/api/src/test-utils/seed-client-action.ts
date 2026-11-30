@@ -1,4 +1,4 @@
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import type { APIContext } from '../types';
 import { buildInputHash } from '../utils/build-input-hash';

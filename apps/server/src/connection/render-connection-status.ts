@@ -1,4 +1,4 @@
-import type { AttentionConnection } from '@heynixie/connections';
+import type { AttentionConnection } from '@heynixie/connections/runtime';
 import { formatEventTime } from '@heynixie/sessions/events';
 import { connectionStatusText } from './connection-status-text';
 import { fillStatusText } from './fill-status-text';

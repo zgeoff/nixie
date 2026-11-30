@@ -1,7 +1,7 @@
 import type { ParseProblem, ParsedSkill } from '@heynixie/definitions';
 import { checkSkillFiles, writeWrittenSkill } from '@heynixie/definitions';
-import type { RecordInput } from '@heynixie/log';
-import { writeRecordsInTransaction } from '@heynixie/log';
+import type { RecordInput } from '@heynixie/log/records';
+import { writeRecordsInTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
 import { SkillProposalCheckError } from '../proposal/skill-proposal-check-error';
 import type {

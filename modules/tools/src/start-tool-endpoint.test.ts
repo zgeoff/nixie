@@ -1,8 +1,8 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { join } from 'node:path';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import type { LogFields, LogLevel } from '@heynixie/logger';
-import { buildActionHash } from '@heynixie/policy';
+import { buildActionHash } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from './build-tool-registry';
 import { startToolEndpoint } from './start-tool-endpoint';

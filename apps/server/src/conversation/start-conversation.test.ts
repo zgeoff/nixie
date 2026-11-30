@@ -11,7 +11,7 @@ import {
 } from '@heynixie/notebook';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { sandboxCreatedCodec } from '@heynixie/sandbox';
-import { conversationTaskID, createConversationTask, readRunningStep } from '@heynixie/tasks';
+import { conversationTaskID, createConversationTask, readRunningStep } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildConversationDriver } from '../test-utils/build-conversation-driver';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';

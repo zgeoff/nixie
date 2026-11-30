@@ -1,4 +1,4 @@
-import { conversationTaskID } from '@heynixie/tasks';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import type { StepPolicyFrame, ToolContext } from '@heynixie/tools/definition';
 import type { TypedEvidenceFrame, WriteCaller } from '../gate/gate-context';
 

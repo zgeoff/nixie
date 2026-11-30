@@ -1,6 +1,6 @@
-import type { Rule } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
 import { pickNextMidnight } from '@heynixie/proposals';
-import { formatZonedISO } from '@heynixie/triggers';
+import { formatZonedISO } from '@heynixie/triggers/schedule';
 import type { MandateInput } from './mandate-input-schema';
 
 const hourMs = 60 * 60 * 1000;

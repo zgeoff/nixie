@@ -1,13 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BackupSetKind, BackupSetManifest } from '@heynixie/wire';
+import type { BackupSetKind, BackupSetManifest } from '@heynixie/wire/backup';
 import {
   backupSetFiles,
   backupSetLayout,
   formatBackupFile,
   getBackupSetDir,
   readFileSHA256,
-} from '@heynixie/wire';
+} from '@heynixie/wire/backup';
 
 export interface StagedSetOptions {
   readonly stagingDir: string;

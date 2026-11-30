@@ -1,4 +1,4 @@
-import type { Effect, EffectDeclaration } from '@heynixie/policy';
+import type { Effect, EffectDeclaration } from '@heynixie/policy/rules';
 import type { RegisteredTool } from '../types';
 
 // What the call charges: a plan for a paid tool that runs, a result that its check ended with, or

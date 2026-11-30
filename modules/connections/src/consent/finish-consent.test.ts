@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { connectedCodec } from '../record/connected-codec';
 import { consentDiscardedCodec } from '../record/consent-discarded-codec';

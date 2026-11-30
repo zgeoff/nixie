@@ -1,4 +1,4 @@
-import { reopenToOlderReaders } from '@heynixie/db';
+import { reopenToOlderReaders } from '@heynixie/db/migration';
 import type { Transaction } from 'kysely';
 import { nixieResumedCodec } from '../record/nixie-resumed-codec';
 import { writeRecordsInTransaction } from '../record/write-records-in-transaction';

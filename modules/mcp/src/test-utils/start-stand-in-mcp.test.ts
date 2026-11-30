@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { CredentialStore } from '@heynixie/credentials';
-import type { Log } from '@heynixie/log';
-import { readRecords, writeRecordsInTransaction } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
+import { readRecords, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildToolChangeNote } from '../notice/build-tool-change-note';
 import { readServerRows } from '../rows/read-server-rows';

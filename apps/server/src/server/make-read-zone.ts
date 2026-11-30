@@ -1,6 +1,6 @@
-import { readMessageTimeZone } from '@heynixie/connectors';
-import type { Log } from '@heynixie/log';
-import type { ReadZone } from '@heynixie/triggers';
+import { readMessageTimeZone } from '@heynixie/connectors/time';
+import type { Log } from '@heynixie/log/records';
+import type { ReadZone } from '@heynixie/triggers/source';
 
 // Resolves 'owner' to the zone of the newest owner message, or to the configured default when the
 // owner has sent none, and returns any other zone as it is. The database handle is the one that

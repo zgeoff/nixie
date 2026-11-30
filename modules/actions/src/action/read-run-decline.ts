@@ -1,5 +1,5 @@
 import { readDeclinedProposalSince } from '@heynixie/proposals';
-import { readOpenRun } from '@heynixie/tasks';
+import { readOpenRun } from '@heynixie/tasks/runs';
 import type { Kysely } from 'kysely';
 
 export interface RunDeclineQuery {

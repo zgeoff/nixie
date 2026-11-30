@@ -1,6 +1,6 @@
 import type { ModelView } from '@heynixie/actions';
 import { waitForActionOutcome } from '@heynixie/actions';
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';

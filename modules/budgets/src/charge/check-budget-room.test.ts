@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction } from '@heynixie/log';
+import { withWriteTransaction } from '@heynixie/log/records';
 import { readBudgetLedger } from '../read/read-budget-ledger';
 import { startTestBudgets } from '../test-utils';
 import { checkBudgetRoom } from './check-budget-room';

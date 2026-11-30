@@ -1,4 +1,4 @@
-import { readQueryRows, startDatabase } from '@heynixie/db';
+import { readQueryRows, startDatabase } from '@heynixie/db/database';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';

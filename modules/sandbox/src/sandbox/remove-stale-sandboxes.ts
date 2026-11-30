@@ -1,4 +1,4 @@
-import type { Log } from '@heynixie/log';
+import type { Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { Sandbox } from '../types';
 import { readSandboxOwners } from './read-sandbox-owners';

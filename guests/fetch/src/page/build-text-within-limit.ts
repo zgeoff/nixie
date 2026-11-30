@@ -1,4 +1,4 @@
-import { getLinkTargetLimit } from '@heynixie/wire';
+import { getLinkTargetLimit } from '@heynixie/wire/text';
 import type { ReadableText } from '../utils/build-readable-text';
 
 export interface TextWithinLimit extends ReadableText {

@@ -11,7 +11,7 @@ import {
   getHarnessImage,
   startConversationRunner,
 } from '@heynixie/sessions/runner';
-import type { TaskMessaging, TasksContext } from '@heynixie/tasks';
+import type { TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 

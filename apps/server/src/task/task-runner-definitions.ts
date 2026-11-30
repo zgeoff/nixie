@@ -1,5 +1,5 @@
-import type { TaskRunnerDefinition } from '@heynixie/tasks';
-import { conversationRunner, sandboxRunner } from '@heynixie/tasks';
+import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
+import { conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
 import { queueCheckRunner } from '../queue/queue-check-runner';
 
 // The one list of runner definitions. A task runs on the runner whose definition lists it, or

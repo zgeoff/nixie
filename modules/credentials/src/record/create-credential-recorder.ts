@@ -1,5 +1,5 @@
-import type { Definitions, JSONObject, Log } from '@heynixie/log';
-import { readRecords, writeRecords } from '@heynixie/log';
+import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { match } from 'ts-pattern';
 import type { CredentialEvent, CredentialRecorder, OpenRefresh } from '../held/types';
 import type { CredentialRecordKind } from './credential-record-kind';

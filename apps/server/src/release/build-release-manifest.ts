@@ -1,4 +1,4 @@
-import type { MigrationSummary } from '@heynixie/db';
+import type { MigrationSummary } from '@heynixie/db/migration';
 import type { SandboxImageKey } from '@heynixie/sandbox';
 import { sandboxImageKeys } from '@heynixie/sandbox';
 import type { z } from 'zod';

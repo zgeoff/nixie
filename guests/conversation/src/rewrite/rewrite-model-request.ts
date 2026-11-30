@@ -1,4 +1,4 @@
-import { buildProviderOrder } from '@heynixie/wire';
+import { buildProviderOrder } from '@heynixie/wire/gateway';
 import { z } from 'zod';
 
 export type RewriteResult =

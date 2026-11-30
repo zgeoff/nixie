@@ -1,5 +1,5 @@
-import type { JSONObject, Log, LogRecord } from '@heynixie/log';
-import { readRecords } from '@heynixie/log';
+import type { JSONObject, Log, LogRecord } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { z } from 'zod';
 import type { ActionRiskClass, ActionsTables, CheckAnswer, OwnerReason } from '../types';
 import { isJSONObject } from './is-json-object';

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { ActionConnector } from '@heynixie/connectors';
-import { readRecords } from '@heynixie/log';
+import type { ActionConnector } from '@heynixie/connectors/connector';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { buildStubConnector } from '../test-utils/build-stub-connector';
 import { claimTestAction } from '../test-utils/claim-test-action';

@@ -1,5 +1,5 @@
 import { taskMessageKindSchema } from '@heynixie/contract';
-import { defineRecordCodec } from '@heynixie/log';
+import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
 export const taskMessageCodec = defineRecordCodec(

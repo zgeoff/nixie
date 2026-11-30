@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log';
-import type { TasksTables } from '@heynixie/tasks';
+import { readRecords } from '@heynixie/log/records';
+import type { TasksTables } from '@heynixie/tasks/task';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import type { KyselyPlugin } from 'kysely';
 import { startTestAPI } from '../test-utils/start-test-api';

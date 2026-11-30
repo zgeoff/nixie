@@ -1,5 +1,6 @@
 import type { CredentialStore } from '@heynixie/credentials';
-import type { Definitions, ErasureHandle, ErasureRegistry, Log } from '@heynixie/log';
+import type { ErasureHandle, ErasureRegistry } from '@heynixie/log/erasure';
+import type { Definitions, Log } from '@heynixie/log/records';
 import type { DatabaseHeldBackend } from './backend/create-database-held-backend';
 import { registerClient } from './client/register-client';
 import type { RegisterClientInput } from './client/register-client';

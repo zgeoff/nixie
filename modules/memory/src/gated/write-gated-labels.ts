@@ -1,4 +1,4 @@
-import type { RuleNeed } from '@heynixie/policy';
+import type { RuleNeed } from '@heynixie/policy/rules';
 import { buildAskReview } from '../gate/build-ask-review';
 import { buildRuleGate } from '../gate/build-rule-gate';
 import { findMissingToken } from '../gate/find-missing-token';

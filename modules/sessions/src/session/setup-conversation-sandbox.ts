@@ -2,8 +2,8 @@ import type { Logger } from '@heynixie/logger';
 import type { Harness, ModelGrantSecret } from '@heynixie/models';
 import type { GuestCommand, Sandbox, SandboxAdapter, SandboxLimits } from '@heynixie/sandbox';
 import { buildSandboxSpec, findKeptSandbox, removeSandboxes } from '@heynixie/sandbox';
-import type { TasksContext } from '@heynixie/tasks';
-import { conversationTaskID } from '@heynixie/tasks';
+import type { TasksContext } from '@heynixie/tasks/task';
+import { conversationTaskID } from '@heynixie/tasks/task';
 import { writeReplacedSession } from './write-replaced-session';
 
 export interface ConversationSandboxSpec {

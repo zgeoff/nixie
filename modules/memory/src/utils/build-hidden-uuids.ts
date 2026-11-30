@@ -1,4 +1,4 @@
-import type { JSONObject } from '@heynixie/log';
+import type { JSONObject } from '@heynixie/log/records';
 
 // The UUIDs behind the short IDs a tool's record shows, keyed by short ID. The model never reads
 // them.

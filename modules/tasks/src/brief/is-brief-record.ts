@@ -1,4 +1,4 @@
-import type { EnvelopeRecord } from '@heynixie/log';
+import type { EnvelopeRecord } from '@heynixie/log/records';
 import { taskMessageCodec } from '../utils/task-message-codec';
 
 // A brief record is the one task_message at hop 0: a message that a task sends takes the sender's

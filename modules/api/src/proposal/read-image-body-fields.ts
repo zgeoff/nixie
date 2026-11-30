@@ -1,6 +1,6 @@
-import { readPhotoImageIDs } from '@heynixie/connectors';
-import type { Log } from '@heynixie/log';
-import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy';
+import { readPhotoImageIDs } from '@heynixie/connectors/image';
+import type { Log } from '@heynixie/log/records';
+import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import { z } from 'zod';
 
 const drawToolName = 'image.draw';

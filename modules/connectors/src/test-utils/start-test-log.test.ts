@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { logProjections, readRecords, writeRecords } from '@heynixie/log';
+import { logProjections, readRecords, writeRecords } from '@heynixie/log/records';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { startTestLog } from './start-test-log';
 

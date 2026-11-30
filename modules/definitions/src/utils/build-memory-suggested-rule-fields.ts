@@ -1,5 +1,5 @@
-import type { Rule } from '@heynixie/policy';
-import { listUncoveredMemoryWrites } from '@heynixie/policy';
+import type { Rule } from '@heynixie/policy/rules';
+import { listUncoveredMemoryWrites } from '@heynixie/policy/rules';
 
 // One card field per rule that reaches memory and leaves a kind of memory write uncovered, so the
 // user reads what each rule will not cover before approving it.

@@ -1,5 +1,5 @@
 import { systemClock } from '@heynixie/clock';
-import { readRecordKeys } from '@heynixie/log';
+import { readRecordKeys } from '@heynixie/log/records';
 import { startDataLog } from './start-data-log';
 import type { BootFiles } from './write-boot-files';
 

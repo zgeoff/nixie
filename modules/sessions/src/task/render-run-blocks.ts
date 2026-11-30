@@ -1,4 +1,5 @@
-import type { RunSince, TaskRun, TriggerDetails } from '@heynixie/tasks';
+import type { RunSince, TaskRun } from '@heynixie/tasks/runs';
+import type { TriggerDetails } from '@heynixie/tasks/task';
 import { renderSinceBlock } from './render-since-block';
 
 export interface RunBlocksTurn {

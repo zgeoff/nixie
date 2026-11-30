@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startDatabase } from '@heynixie/db';
+import { startDatabase } from '@heynixie/db/database';
 import { sql } from 'kysely';
 import { claimWriterEpoch } from '../record/claim-writer-epoch';
 import { requireWriterEpoch } from './require-writer-epoch';

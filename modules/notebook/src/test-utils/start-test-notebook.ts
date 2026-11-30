@@ -2,8 +2,10 @@ import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ErasureSessionCause, Log } from '@heynixie/log';
-import { logProjections, makeErasureRunner, readRecords } from '@heynixie/log';
+import type { ErasureSessionCause } from '@heynixie/log/erasure';
+import { makeErasureRunner } from '@heynixie/log/erasure';
+import type { Log } from '@heynixie/log/records';
+import { logProjections, readRecords } from '@heynixie/log/records';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
 import type { MomentTarget } from '@heynixie/memory';
 import {

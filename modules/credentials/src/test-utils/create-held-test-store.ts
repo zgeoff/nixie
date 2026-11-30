@@ -1,5 +1,5 @@
-import type { AddressCheck } from '@heynixie/egress';
-import type { Log } from '@heynixie/log';
+import type { AddressCheck } from '@heynixie/egress/address';
+import type { Log } from '@heynixie/log/records';
 import { createCredentialStore } from '../create-credential-store';
 import type { CredentialStore } from '../create-credential-store';
 import { deriveFingerprintKey } from '../fingerprint/derive-fingerprint-key';
