@@ -123,6 +123,10 @@ test.each([
   ['apps/server/src/rule/build-mandate-tool.ts', 'rule-condition'],
   ['apps/server/src/place/make-blocked-place-finder.ts', 'trusted-places'],
   ['guests/fetch/src/test-utils/run-site-fetcher.ts', 'device-layout'],
+  ['apps/server/src/feature/list-features-on.ts', 'coding-off'],
+  ['apps/server/src/deployment/deployment-config-schema.ts', 'coding-off'],
+  ['apps/server/src/part/work-part-declarations.ts', 'coding-off'],
+  ['apps/server/src/part/front-part-declarations.ts', 'coding-off'],
 ])('it flags %s, a file inside a core folder, for %s', async (path, feature) => {
   const ctx = await setupTest();
 

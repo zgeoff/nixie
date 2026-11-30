@@ -16,6 +16,9 @@ export interface RunnerOptions {
   readonly readMcp: () => Mcp | null;
   readonly stopCleanups: () => void;
   readonly hasCalls: boolean;
+
+  // runners that nothing here runs, whose tasks stay as they are
+  readonly unclaimedRunners: readonly string[];
 }
 
 export async function startRunners(
@@ -47,6 +50,7 @@ export async function startRunners(
           },
         }
       : {}),
+    unclaimedRunners: options.unclaimedRunners,
     onStepErrored: (errored) => {
       logStepError(errored);
       markConversationFailure(errored);

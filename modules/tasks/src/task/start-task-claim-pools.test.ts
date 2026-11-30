@@ -1,7 +1,8 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildRecordedCommits } from '@heynixie/log/test-utils';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
+import { writeCallTask } from '../call/write-call-task';
 import { writeStepCommit } from '../step/write-step-commit';
 import { seedConversationStep } from '../test-utils/seed-conversation-step';
 import { seedDefinitionTask } from '../test-utils/seed-definition-task';
@@ -86,6 +87,42 @@ test('it runs a claimed step and commits its result', async () => {
   });
 
   expect(runners).toBeObject();
+});
+
+test('it leaves a task of an unclaimed runner ready while it runs another task', async () => {
+  const ctx = await setupTest();
+
+  const callTaskID = await withWriteTransaction(ctx.context.log.writer, (tx) =>
+    writeCallTask(tx, ctx.context, { callID: 'c7q2', seedThrough: 4 }),
+  );
+
+  const otherTaskID = await createTask(ctx.context, 'tidy the inbox');
+
+  const runners = startTaskClaimPools(ctx.context, {
+    runStep: () => Promise.resolve<StepResult>({ next: 'done', records: [], acknowledged: [] }),
+    unclaimedRunners: ['call'],
+    onStepErrored: () => {},
+    onError: () => {},
+    logger: () => {},
+  });
+
+  onTestFinished(() => stopWithoutGrace(ctx.clock, runners));
+
+  const readStates = async () => {
+    const rows = await ctx.db.selectFrom('tasks').select(['task_id', 'state']).execute();
+
+    return Object.fromEntries(rows.map((row) => [row.task_id, row.state]));
+  };
+
+  await waitForCondition(async () => {
+    const states = await readStates();
+
+    return states[otherTaskID] === 'done';
+  });
+
+  const states = await readStates();
+
+  expect(states).toStrictEqual({ [otherTaskID]: 'done', [callTaskID]: 'ready' });
 });
 
 test('it runs a task created while every runner sleeps without waiting for the poll', async () => {

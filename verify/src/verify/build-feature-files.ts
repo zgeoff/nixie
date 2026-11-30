@@ -169,6 +169,15 @@ const coding = [
   ...tasks,
 ] as const;
 
+// What decides whether coding is on: the switch, the config section, and the parts that the switch
+// tags
+const codingSwitch = [
+  'apps/server/src/feature/list-features-on.ts',
+  'apps/server/src/deployment/deployment-config-schema.ts',
+  'apps/server/config.schema.json',
+  buildPartGlob('front-part-declarations,work-part-declarations'),
+] as const;
+
 const calls = [
   'modules/calls/**',
   'adapters/speech-gpt-live/**',
@@ -309,7 +318,7 @@ const ownPaths = {
   'task-control': ['libs/task-control/**', ...tasks, connectionStatus],
   'coding-session': coding,
   'coding-supervision': coding,
-  'coding-off': coding,
+  'coding-off': [...coding, ...codingSwitch],
   'call-hand-off': calls,
   'call-screen': calls,
   'call-device-show': [...calls, ...devices],

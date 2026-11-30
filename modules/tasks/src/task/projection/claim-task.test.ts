@@ -317,6 +317,24 @@ test('it claims a call task for the call tasks and for no other pool', async () 
   expect(asCall?.lease.workID).toBe(callTaskID);
 });
 
+test('it claims no task that names an unclaimed runner, and claims it again once the runner is claimed', async () => {
+  const ctx = await setupTest();
+
+  const callTaskID = await withWriteTransaction(ctx.context.log.writer, (tx) =>
+    writeCallTask(tx, ctx.context, { callID: 'c7q2', seedThrough: 4 }),
+  );
+
+  const skipped = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    unclaimedRunners: ['call'],
+  });
+
+  const claimed = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  expect([skipped, claimed?.lease.workID]).toStrictEqual([null, callTaskID]);
+});
+
 test.each<[string, Pick<ClaimTaskOptions, 'tasks'>]>([
   ['started', { tasks: 'started' }],
   ['unstarted', { tasks: 'unstarted' }],

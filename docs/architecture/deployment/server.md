@@ -127,11 +127,14 @@ A deployment that already has a `voice` section keeps calls on. A deployment wit
 turns MCP off, so keep the `mcp` section of a deployment that lists MCP servers when it updates. A
 deployment with no `coding` section turns coding off, so keep the `coding` section of a deployment
 that runs coding sessions, and move its gateway token from the top-level `atc_token` entry of the
-secrets file to the `atc_token` entry of `connector_credentials`. A feature that is off starts none
-of its parts, needs none of its images and offers none of its tools or pages. Read
-[the design](../../design/queue/feature-switches.md) for the full rules. The code still breaks them
-in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
-[the ports doc](../ports.md).
+secrets file to the `atc_token` entry of `connector_credentials`. If the
+`web_fetch.secret_own_values` list names `atc_token`, remove that name: the selector takes only the
+entry names of the secrets file, and nixie refuses to start on a name it does not know. The
+`connector_credentials` name scans every value of that group, so the moved token stays in the scan.
+A feature that is off starts none of its parts, needs none of its images and offers none of its
+tools or pages. Read [the design](../../design/queue/feature-switches.md) for the full rules. The
+code still breaks them in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`,
+or as a table in [the ports doc](../ports.md).
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.
@@ -197,7 +200,9 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
   is a devices part. A session that is revoked or renamed while devices are off leaves its device
-  row behind, so the devices part brings the rows in step with the sessions at each start.
+  row behind, so the devices part brings the rows in step with the sessions at each start. The
+  coding sweep is a coding part. With coding off, no claim pool takes a task that names the coding
+  runner, so such a task stays as it was left until coding is on again.
 - List each leak that the code still holds in `apps/server/src/leak/leak-exceptions.ts`, with the
   work item whose retrofit removes it. Read the file for the retrofits still open. Only the leak
   test reads the file, and the test fails when an exception matches nothing.

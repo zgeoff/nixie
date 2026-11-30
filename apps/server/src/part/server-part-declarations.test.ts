@@ -80,6 +80,7 @@ test.each([
   { part: 'device_wakes', feature: 'devices' },
   { part: 'device_show_clocks', feature: 'devices' },
   { part: 'render', feature: 'devices' },
+  { part: 'coding_sweep', feature: 'coding' },
 ])('it tags the $part part with the $feature feature', (row) => {
   const ctx = setupTest();
 

@@ -4,6 +4,7 @@ import {
   runProposalStartChecks,
 } from '@heynixie/api';
 import { buildCodingSource, startCodingSweep } from '@heynixie/coding';
+import { atcAdapterID } from '@heynixie/coding-atc';
 import {
   endTakeoverCutByRestart,
   makeTakeoverRecords,
@@ -279,6 +280,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           reader.get('sandbox_runner').stopCleanups();
         },
         hasCalls: reader.find('calls') !== null,
+        unclaimedRunners: coding === null ? [atcAdapterID] : [],
       });
 
       parts.state.update({ areRunnersStarted: true });
@@ -288,6 +290,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     // A stopped, closed or failed coding task that still binds its session lets go of it here, as
     // after a crash or a failed stop.
     name: 'coding_sweep',
+    feature: 'coding',
     needs: ['server_parts', 'context', 'runners'],
     start: async (reader) => {
       const coding = reader.get('context').coding;
