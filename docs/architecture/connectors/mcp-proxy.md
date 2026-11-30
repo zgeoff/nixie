@@ -330,7 +330,9 @@ start, and a definition's task counts while it has an open task run. The record 
 and wakes no task. A tool that no task could list, such as one whose name or form the registry
 refused, writes no record when it drops, and neither does the accept of a form for a tool its server
 dropped. A dropped tool that an override file names stays in the tool list, stopped, in the form it
-was pinned, and its drop writes its record once.
+was pinned, so its drop writes no record. A tool that was dropped and then comes under an override
+file writes the return record, and the drop record follows when the file goes while the server still
+lacks the tool.
 
 The next step reads the record as a system message of type `mcp`. For a change it names the tool
 with the first 12 hex digits of its old and new hash, and says the tool list holds the new form. For

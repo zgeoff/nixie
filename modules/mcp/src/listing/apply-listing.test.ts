@@ -18,6 +18,15 @@ async function setupTest() {
         required: ['id'],
       },
     }),
+    sendOverride: {
+      item_get: {
+        effects: ['send'],
+        destinations: [],
+        amount: null,
+        content: null,
+        reconcile: null,
+      },
+    } as const,
     readTool: (tool: string) => readToolRow(mcp.log.writer.db, tool),
   };
 }
@@ -319,35 +328,67 @@ test('it reports no drop for a tool that no task could hold, because the registr
   expect(notices).toHaveLength(1);
 });
 
-test('it reports the drop of a pinned tool that an override names, once', async () => {
+test('it reports no drop for a pinned tool that an override keeps in the tool list', async () => {
   const ctx = await setupTest();
-
-  const overrides = {
-    item_get: {
-      effects: ['send'],
-      destinations: [],
-      amount: null,
-      content: null,
-      reconcile: null,
-    },
-  } as const;
 
   await ctx.mcp.addServer('tracker', buildServerFacts());
   await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
 
-  const dropped = await ctx.mcp.list('tracker', { forms: [], overrides });
-  const repeated = await ctx.mcp.list('tracker', { forms: [], overrides });
+  const dropped = await ctx.mcp.list('tracker', { forms: [], overrides: ctx.sendOverride });
 
-  expect([dropped, repeated]).toStrictEqual([
-    [
-      {
-        tool: 'tracker.item_get',
-        fromHash: hashToolForm(buildToolForm()),
-        toHash: null,
-        cause: 'dropped',
-      },
-    ],
-    [],
+  expect(dropped).toStrictEqual([]);
+});
+
+test('it reports no return for a tool that an override kept in the tool list while its server lost it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [], overrides: ctx.sendOverride });
+
+  const returned = await ctx.mcp.list('tracker', {
+    forms: [buildToolForm()],
+    overrides: ctx.sendOverride,
+  });
+
+  expect(returned).toStrictEqual([]);
+});
+
+test('it reports as returned a dropped tool that an override file then keeps in the tool list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [] });
+
+  const kept = await ctx.mcp.list('tracker', { forms: [], overrides: ctx.sendOverride });
+
+  expect(kept).toStrictEqual([
+    {
+      tool: 'tracker.item_get',
+      fromHash: null,
+      toHash: hashToolForm(buildToolForm()),
+      cause: 'returned',
+    },
+  ]);
+});
+
+test('it reports the drop of a kept tool once its override file goes while its server still lacks it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [], overrides: ctx.sendOverride });
+
+  const dropped = await ctx.mcp.list('tracker', { forms: [] });
+
+  expect(dropped).toStrictEqual([
+    {
+      tool: 'tracker.item_get',
+      fromHash: hashToolForm(buildToolForm()),
+      toHash: null,
+      cause: 'dropped',
+    },
   ]);
 });
 

@@ -260,14 +260,23 @@ function planUnfitMissing(
     proposeAllow: null,
     withdrawProposalID: row?.proposal_id ?? null,
     keptProposalID: null,
-    holderMove:
-      row !== undefined && row.hidden_reason === hiddenReason ? null : pickDroppedMove(row),
+    holderMove: pickOverriddenMove(row),
     isChanged:
       row === undefined ||
       row.state !== 'stopped_unfit' ||
       row.hidden_reason !== hiddenReason ||
       isMoot,
   };
+}
+
+// A tool that an override file keeps stays in the tool list in its pinned form, so its drop tells
+// the tasks nothing. It reads as returned only when the tool was gone from the list before.
+function pickOverriddenMove(row: McpToolRow | undefined): Omit<PinMove, 'tool'> | null {
+  if (row?.state !== 'removed' || row.pinned_hash === null) {
+    return null;
+  }
+
+  return { fromHash: null, toHash: row.pinned_hash, cause: 'returned' };
 }
 
 function pickDroppedMove(row: McpToolRow | undefined): Omit<PinMove, 'tool'> | null {
