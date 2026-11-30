@@ -1,9 +1,10 @@
 import { Database } from 'bun:sqlite';
-import { expect, onTestFinished, test } from 'bun:test';
-import { chmod, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { expect, mock, onTestFinished, test } from 'bun:test';
+import { mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportPathExistsError } from './export-path-exists-error';
+import type { ExportFileDependencies } from './write-export-file';
 import { writeExportFile } from './write-export-file';
 
 async function setupTest() {
@@ -19,15 +20,20 @@ async function setupTest() {
       rows:
         | AsyncIterable<readonly (string | number | null)[]>
         | Iterable<readonly (string | number | null)[]>,
+      dependencies?: ExportFileDependencies,
     ) =>
-      writeExportFile(path, {
-        table: 'notes',
-        columns: [
-          { name: 'id', type: 'integer' },
-          { name: 'text', type: 'text' },
-        ],
-        rows,
-      }),
+      writeExportFile(
+        path,
+        {
+          table: 'notes',
+          columns: [
+            { name: 'id', type: 'integer' },
+            { name: 'text', type: 'text' },
+          ],
+          rows,
+        },
+        dependencies,
+      ),
     rows: [
       [1, 'alpha'],
       [2, null],
@@ -158,16 +164,16 @@ test('it refuses a link at the path and leaves its target alone', async () => {
 test('it removes the file and fails when the directory refuses a sync', async () => {
   const ctx = await setupTest();
 
-  await chmod(ctx.directory, 0o300);
+  const failure = new Error('sync failed');
 
-  const write = ctx.write(ctx.path, ctx.rows);
+  const syncDirectory = mock(() => Promise.reject(failure));
+  const write = ctx.write(ctx.path, ctx.rows, { syncDirectory });
 
   await Promise.allSettled([write]);
 
-  await chmod(ctx.directory, 0o700);
-
   const names = await readdir(ctx.directory);
 
-  expect(write).rejects.toBeInstanceOf(Error);
+  expect(write).rejects.toBe(failure);
+  expect(syncDirectory).toHaveBeenCalledWith(ctx.directory);
   expect(names).toStrictEqual([]);
 });
