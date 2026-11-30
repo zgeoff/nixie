@@ -1,16 +1,8 @@
 import type { JSONObject } from '@heynixie/log/records';
-
-export interface SkillVendorSource {
-  readonly owner: string;
-  readonly name: string;
-  readonly repository: string;
-
-  readonly path: string;
-  readonly commit: string;
-}
+import type { SkillSourceRequest } from './skill-source';
 
 export type SkillVendorInput =
-  | { readonly status: 'ok'; readonly source: SkillVendorSource }
+  | { readonly status: 'ok'; readonly source: SkillSourceRequest }
   | { readonly status: 'refused'; readonly reason: string };
 
 export function parseSkillVendorInput(input: JSONObject): SkillVendorInput {
@@ -20,14 +12,6 @@ export function parseSkillVendorInput(input: JSONObject): SkillVendorInput {
 
   if (typeof repository !== 'string' || typeof path !== 'string' || typeof commit !== 'string') {
     return buildRefusal('give the repository, the path and the commit, each as a string');
-  }
-
-  const repo = parseRepository(repository);
-
-  if (repo === null) {
-    return buildRefusal(
-      `${repository} is not a GitHub repository URL; give one such as https://github.com/example/skills`,
-    );
   }
 
   const folder = parseFolderPath(path);
@@ -47,9 +31,7 @@ export function parseSkillVendorInput(input: JSONObject): SkillVendorInput {
   return {
     status: 'ok',
     source: {
-      owner: repo.owner,
-      name: repo.name,
-      repository: `https://github.com/${repo.owner}/${repo.name}`,
+      repository: repository.trim(),
       path: folder,
       commit,
     },
@@ -58,37 +40,6 @@ export function parseSkillVendorInput(input: JSONObject): SkillVendorInput {
 
 function buildRefusal(reason: string): SkillVendorInput {
   return { status: 'refused', reason };
-}
-
-function parseRepository(text: string): { readonly owner: string; readonly name: string } | null {
-  const url = URL.parse(text.trim());
-
-  const isPlain =
-    url !== null &&
-    url.protocol === 'https:' &&
-    url.hostname === 'github.com' &&
-    url.port === '' &&
-    url.username === '' &&
-    url.password === '' &&
-    url.search === '' &&
-    url.hash === '';
-
-  if (!isPlain) {
-    return null;
-  }
-
-  const groups = /^\/(?<owner>[A-Za-z\d-]{1,39})\/(?<name>[\w.-]{1,100}?)(?:\.git)?\/?$/u.exec(
-    url.pathname,
-  )?.groups;
-
-  const owner = groups?.['owner'];
-  const name = groups?.['name'];
-
-  if (owner === undefined || name === undefined || name === '.' || name === '..') {
-    return null;
-  }
-
-  return { owner, name };
 }
 
 function parseFolderPath(text: string): string | null {

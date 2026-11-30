@@ -1,25 +1,13 @@
-import type { SizeLimits } from '@heynixie/definitions';
+import type { CommitSignature, SkillSourceLimits, SourcedSkill } from '@heynixie/skills';
 import type { PageReply } from '@heynixie/wire/fetch';
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { z } from 'zod';
-import type { SkillVendorSource } from './parse-skill-vendor-input';
+import type { GitHubSource } from './parse-github-repository';
 
 export type ReadPage = (url: string) => Promise<PageReply>;
 
-export type CommitSignature =
-  | { readonly status: 'unsigned' }
-  | { readonly status: 'verified' }
-  | { readonly status: 'unverified'; readonly reason: string };
-
-interface GitHubSkill {
-  readonly files: readonly { readonly path: string; readonly text: string }[];
-  readonly skipped: readonly string[];
-
-  readonly signature: CommitSignature;
-}
-
 export type GitHubSkillRead =
-  | { readonly status: 'ok'; readonly skill: GitHubSkill }
+  | { readonly status: 'ok'; readonly skill: SourcedSkill }
   | { readonly status: 'refused'; readonly reason: string };
 
 const commitSchema = z.object({
@@ -40,8 +28,8 @@ const treeSchema = z.object({ tree: z.array(treeEntrySchema), truncated: z.boole
 
 export async function readGitHubSkill(
   readPage: ReadPage,
-  source: SkillVendorSource,
-  limits: SizeLimits,
+  source: GitHubSource,
+  limits: SkillSourceLimits,
 ): Promise<GitHubSkillRead> {
   const api = `https://api.github.com/repos/${source.owner}/${source.name}/git`;
 
@@ -160,7 +148,7 @@ function buildRefusal(reason: string): Refusal {
 
 type TreeEntry = z.infer<typeof treeEntrySchema>;
 
-function findBlobProblem(blobs: readonly TreeEntry[], limits: SizeLimits): string | null {
+function findBlobProblem(blobs: readonly TreeEntry[], limits: SkillSourceLimits): string | null {
   const odd = blobs.find((entry) => entry.type !== 'blob' || entry.mode === '120000');
 
   if (odd !== undefined) {
@@ -186,7 +174,7 @@ function isDotPath(entry: TreeEntry): boolean {
 
 async function readBlobText(
   readPage: ReadPage,
-  source: SkillVendorSource,
+  source: GitHubSource,
   blob: TreeEntry,
 ): Promise<{ readonly status: 'ok'; readonly text: string } | Refusal> {
   const path = `${source.path}/${blob.path}`

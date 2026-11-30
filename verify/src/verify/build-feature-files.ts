@@ -84,7 +84,7 @@ export const ignoredPaths = [
   //    that the server's test build or the harness bundles: a change to one changes the app a
   //    journey drives. A new package's test helpers stay unmapped until you choose.
   'modules/{api,budgets,compaction,connections,devices,models,notebook,ops,phone,prompts,proposals,reminders,sessions,skills,spend,tools,triggers,turn-inputs}/src/test-utils/**',
-  'adapters/{connector-google,definitions-repo-github,encoder-onnx,image-gemini,image-openai,phone-twilio,rates-frankfurter,sandbox-imp,search-kagi,speech-gpt-live,spend-model-gateway}/src/test-utils/**',
+  'adapters/{connector-google,definitions-repo-github,encoder-onnx,image-gemini,image-openai,phone-twilio,rates-frankfurter,sandbox-imp,search-kagi,skill-source-github,speech-gpt-live,spend-model-gateway}/src/test-utils/**',
   'guests/{codex,conversation}/src/test-utils/**',
   'libs/{async,clock,contract,db,logger,periods,retry,secret-scan,task-control,wire}/src/test-utils/**',
   '{modules,adapters}/*/src/mocks/**',
@@ -371,7 +371,12 @@ const ownPaths = {
   'mcp-servers': mcp,
   'mcp-off': mcp,
   'live-updates': pause,
-  'job-skills': ['modules/skills/**', 'apps/server/src/skill/**', ...definitions],
+  'job-skills': [
+    'modules/skills/**',
+    'adapters/skill-source-github/**',
+    'apps/server/src/skill/**',
+    ...definitions,
+  ],
   'spend-routes': [
     ...spend,
     'apps/model-gateway/**',

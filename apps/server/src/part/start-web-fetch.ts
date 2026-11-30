@@ -21,7 +21,7 @@ import type { Logger } from '@heynixie/logger';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import { isTestSandbox } from '@heynixie/sandbox';
 import type { SecretFinder } from '@heynixie/secret-scan';
-import type { ReadPage } from '@heynixie/skills';
+import type { ReadPage } from '@heynixie/skill-source-github';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 
 export interface WebFetchOptions {

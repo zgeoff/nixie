@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { PageReply } from '@heynixie/wire/fetch';
 import { $ } from 'bun';
-import type { ReadPage } from '../skill/read-github-skill';
+import type { ReadPage } from '../read-github-skill';
 
 export interface StubGitHubRepoOptions {
   readonly owner: string;

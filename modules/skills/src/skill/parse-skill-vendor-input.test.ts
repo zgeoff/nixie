@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { parseSkillVendorInput } from './parse-skill-vendor-input';
 
-test('it reads a GitHub URL, a folder path and a full commit SHA', () => {
+test('it passes on the repository address and reads a folder path and a full commit SHA', () => {
   expect(
     parseSkillVendorInput({
       repository: 'https://github.com/example/skills.git',
@@ -11,9 +11,7 @@ test('it reads a GitHub URL, a folder path and a full commit SHA', () => {
   ).toStrictEqual({
     status: 'ok',
     source: {
-      owner: 'example',
-      name: 'skills',
-      repository: 'https://github.com/example/skills',
+      repository: 'https://github.com/example/skills.git',
       path: 'skills/pdf-forms',
       commit: '3f6c1a528e0b4d7a9c215b7e4f0d9a133f6c1a52',
     },
@@ -35,25 +33,6 @@ test.each([
   ).toStrictEqual({
     status: 'refused',
     reason: `${commit} is not a full commit SHA. Give all 40 lowercase hex characters of the commit, never a branch, a tag or a short SHA, because only a full SHA pins a version that cannot move.`,
-  });
-});
-
-test.each([
-  ['plain http', 'http://github.com/example/skills'],
-  ['another host', 'https://gitlab.example/example/skills'],
-  ['a tree URL', 'https://github.com/example/skills/tree/main'],
-  ['a URL with a query', 'https://github.com/example/skills?tab=readme'],
-  ['a URL with a user', 'https://someone@github.com/example/skills'],
-])('it refuses %s as the repository', (_label, repository) => {
-  expect(
-    parseSkillVendorInput({
-      repository,
-      path: 'skills/pdf-forms',
-      commit: '3f6c1a528e0b4d7a9c215b7e4f0d9a133f6c1a52',
-    }),
-  ).toStrictEqual({
-    status: 'refused',
-    reason: `${repository} is not a GitHub repository URL; give one such as https://github.com/example/skills`,
   });
 });
 

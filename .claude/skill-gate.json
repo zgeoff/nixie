@@ -22,6 +22,7 @@
     { "match": "adapters/image-openai/**", "skills": ["verify"] },
     { "match": "adapters/phone-twilio/**", "skills": ["verify"] },
     { "match": "adapters/search-kagi/**", "skills": ["verify"] },
+    { "match": "adapters/skill-source-github/**", "skills": ["verify"] },
     { "match": "adapters/speech-gpt-live/**", "skills": ["verify"] },
     { "match": "adapters/spend-model-gateway/**", "skills": ["verify"] },
     { "match": "adapters/rates-frankfurter/**", "skills": ["verify"] },

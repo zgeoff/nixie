@@ -5,7 +5,7 @@ import type { CheckerAnswer } from '@heynixie/sessions/checker-types';
 import { match } from 'ts-pattern';
 import type { ScriptCommand } from './collect-script-commands';
 import { collectScriptCommands } from './collect-script-commands';
-import type { CommitSignature } from './read-github-skill';
+import type { CommitSignature } from './skill-source';
 
 export interface SkillVendorReport {
   readonly files: ReadonlyMap<string, string>;
