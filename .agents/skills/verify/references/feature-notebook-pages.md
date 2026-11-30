@@ -2,7 +2,7 @@
 
 Contents: [Journey](#journey), [End state](#end-state).
 
-Read what the assistant wrote with the notebook tools on the notebook pages. The pages never change
+On the notebook pages, read what the assistant wrote with the notebook tools. The pages never change
 a note's text. `/notebook` lists the notes, newest edit first. A note's page at
 `/notebook/<note ID>` shows its body, links and backlinks. A private note is absent until the user
 ticks "Show private", which sets `?private=1` and writes nothing. The private note's body stays
@@ -117,12 +117,14 @@ Before you start:
    bun verify browser snapshot --until-text 'Boiler notes'
    ```
 
-   Expect: `conversation turn` exits 0. The first query's `retired` is 1 and `records` is 1. The
-   first snapshot shows "Winter diary", the ticked "Show private", the unticked "Show retired" and
-   no link "Boiler notes". The second shows the link "Boiler notes" with "Retired" in its line, both
-   checkboxes ticked, and an address that holds `private=1` and `retired=1`. The second and third
-   queries give the same `records`, so the list and the checkbox wrote nothing. The screenshots are
-   the evidence of the list with "Show retired" unticked and ticked.
+   Expect: `data.replies` is 2, the retire call and the reply. `conversation turn` exits 0. The
+   first query's `retired` is 1 and `records` is 1. The first snapshot shows "Winter diary", the
+   ticked "Show private", the unticked "Show retired" and no link "Boiler notes". The second shows
+   the link "Boiler notes" with "Retired" in its line, both checkboxes ticked, and an address that
+   holds `private=1` and `retired=1`. The second and third queries give the same `records`, so the
+   list and the checkbox wrote nothing. The screenshots are the evidence of the list with "Show
+   retired" unticked and ticked. The last snapshot shows the private note's page, with the link
+   "Boiler notes" under Links.
 
 6. Follow the link to the retired first note, and forget it with no unretire first:
 
@@ -137,8 +139,8 @@ Before you start:
    ```
 
    Expect: the first snapshot shows "Version 1 of 1 · Retired" and "Winter diary" under Backlinks,
-   and the page kept the private toggle. The second shows the line "The model provider keeps
-   anything nixie already sent it.". The last shows "The note is forgotten." and the line "Key
+   and the page's address still holds `private=1`. The second shows the line "The model provider
+   keeps anything nixie already sent it.". The last shows "The note is forgotten." and the line "Key
    backups: off", because the local test build keeps backups disabled and stages no set. A
    deployment with backups on reads "Key backups: pending" there, until a backup set at or after the
    forget publishes. The query lists `erasure.started` and then `erasure.finished`, both with
@@ -170,10 +172,11 @@ Before you start:
    bun verify db query "select json_extract(payload, '$.by') as by, count(*) as n from records where kind = 'erasure.finished' and json_extract(payload, '$.kind') = 'note' and json_extract(payload, '$.shortID') in ('<first id>', '<private id>') group by by order by by"
    ```
 
-   Expect: `conversation turn` exits 0, and the turn replies once, because the note's session
-   cleanup starts only after the step that forgets the note commits. The list shows no link "Winter
-   diary" and no link "Boiler notes". It shows "No notes yet" when no earlier journey wrote a note.
-   The last query lists `assistant` with `n` 1 and `user` with `n` 1.
+   Expect: `data.replies` is 2, the forget call and the reply. `conversation turn` exits 0, and the
+   turn replies once, because the note's session cleanup starts only after the step that forgets the
+   note commits. The list shows no link "Winter diary" and no link "Boiler notes". It shows "No
+   notes yet" when no earlier journey wrote a note. The last query lists `assistant` with `n` 1 and
+   `user` with `n` 1.
 
 ## End state
 

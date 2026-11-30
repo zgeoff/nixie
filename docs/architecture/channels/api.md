@@ -487,11 +487,10 @@ private note answers its ID alone. `readNote` never returns a private note's bod
 
 `listNotes` also takes `showRetired`, which defaults to off. With it off, the list leaves out every
 retired note, and a link from one still counts in a listed note's `backlinkCount`. Every listed note
-carries `isRetired`. `readNote` opens a retired note whatever the list shows, and carries
-`isRetired` and `retiredAt`, except for a private note read with `showPrivate` off, which still
-answers its ID alone. `readCheck` never lists a retired note as an orphan. A call that runs before
-the notebook starts answers `NOTEBOOK_NOT_STARTED`, and an unknown or forgotten note answers
-`UNKNOWN_NOTE`.
+carries `isRetired`. `readNote` opens a retired note whatever the list shows, and its answer carries
+`isRetired` and `retiredAt`. A private note read with `showPrivate` off still answers its ID alone.
+`readCheck` never lists a retired note as an orphan. A call that runs before the notebook starts
+answers `NOTEBOOK_NOT_STARTED`, and an unknown or forgotten note answers `UNKNOWN_NOTE`.
 
 `notebook.openPrivate` is a checked action that returns a private note's body and the version before
 it, and appends one `notebook.private_opened`. A retry answers with the same body and appends
@@ -506,8 +505,9 @@ opening a private note. `notebook.forget` is a checked action that binds to that
 backup state that a [memory forget](../memory/store.md#forgetting) reports, read fresh on every
 answer. A retry of the action finishes a cleanup that a failed call left.
 
-The `conversation.previewForget` answer also lists the active notes that link to the record, with a
-private note's title left out, so the confirmation can show that those notes keep their text.
+The `conversation.previewForget` answer also lists the notes that link to the record, retired ones
+included, with a private note's title left out, so the confirmation can show that those notes keep
+their text.
 
 ## Reading and forgetting images
 
