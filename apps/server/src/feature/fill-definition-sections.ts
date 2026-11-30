@@ -17,4 +17,5 @@ export function fillDefinitionSections(config: DefinitionSectionsConfig): void {
   ];
 
   definitionSections.set(sections);
+  definitionSections.setKeptFolders([mcpDefinitionSection.folder]);
 }

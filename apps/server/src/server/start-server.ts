@@ -103,7 +103,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   fillBodyFieldReaders(inputs.config);
   fillDefinitionSections(inputs.config);
   fillInboxKinds(inputs.config);
-  fillProposalKinds(inputs.config);
+  fillProposalKinds();
   fillPhoneLists(inputs.config);
 
   const cleanup = buildCleanup();

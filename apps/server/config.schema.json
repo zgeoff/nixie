@@ -1921,14 +1921,15 @@
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
+            },
+            "mcp": {
+              "description": "Days an MCP proposal waits before it lapses, 14 when unset.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
-          "additionalProperties": {
-            "type": "integer",
-            "exclusiveMinimum": 0,
-            "maximum": 9007199254740991,
-            "description": "Days a proposal of a feature that adds its own kind waits before it lapses."
-          }
+          "additionalProperties": false
         },
         "passkey_window_minutes": {
           "default": 10,

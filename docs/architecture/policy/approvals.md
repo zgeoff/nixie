@@ -88,10 +88,10 @@ thread of a proposer that left.
 A family's handler supplies `lapseIntervalMs(config, cause)`, which reads `approvals.lapse_days`
 from the server config, and `discard`, which undoes what the proposal held for a decline, a lapse or
 a withdrawal. `approvals.lapse_days` holds the days per family: 3 for an action and 14 for each
-other family, and a family that a feature adds reads its days under its own name, 14 when the config
-sets none. A cause that lapses only at its deadline, such as a mandate, returns no interval and
-ignores those days. The key `memory.proposal_lapse_days` is no longer accepted, and the server
-refuses to start while a config holds it.
+other family, and the `mcp` family reads `approvals.lapse_days.mcp`, 14 when the config sets none. A
+cause that lapses only at its deadline, such as a mandate, returns no interval and ignores those
+days. The key `memory.proposal_lapse_days` is no longer accepted, and the server refuses to start
+while a config holds it.
 
 A prompt override takes the `prompt` family, risk class `always_ask`, so approving it needs a
 passkey. Its action hash is the override's hash, and `readHashes` folds in the base it replaces, so

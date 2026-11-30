@@ -95,8 +95,9 @@ these files, and the seed lists as unapplied each file from a format later than 
 - Format 6: each `mcp/<server>.yaml` file as the
   [overrides](../connectors/mcp-proxy-declarations.md#override-files) of one MCP server's tools. The
   seed reads the folder only when the config has an `mcp` section, and it refuses the repo over an
-  override file with a fault, because a dropped override leaves its tool under the declaration its
-  annotations make. With no `mcp` section, the files in the folder stay unapplied.
+  override file with a fault, or one that is not UTF-8 text, because a dropped override leaves its
+  tool under the declaration its annotations make. With no `mcp` section, the files in the folder
+  stay unapplied, and a manifest can still keep a prompt part under `mcp/`.
 - Format 7: `places.yaml`, a list of `place`, `trust` (`blocked`, `known`, `read` or `act`) and an
   optional `name`. A `place` is a site or a mail domain, with a leading `*.` for its subdomains. The
   seed adds each listed place to the [directory](../policy/places.md), removes one that it added and

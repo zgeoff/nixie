@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { definitionSections } from '../section/definition-sections';
 import { isDefinitionsPath } from './is-definitions-path';
 
 test.each([
@@ -31,4 +32,14 @@ test.each([
   ['tasks/skills/fill.py', false],
 ])('it reads %s as a definitions path: %p', (path, expected) => {
   expect(isDefinitionsPath(path)).toBe(expected);
+});
+
+test('it reads a file under a kept folder as a definitions path while no section reads the folder', () => {
+  definitionSections.setKeptFolders(['mcp']);
+
+  onTestFinished(() => {
+    definitionSections.setKeptFolders([]);
+  });
+
+  expect(isDefinitionsPath('mcp/part.md')).toBe(true);
 });

@@ -8,11 +8,11 @@ export function createHostMcpOffProcedures() {
 
   return {
     notices: mcp.notices.handler((options) => {
-      throw options.errors.MCP_NOT_CONFIGURED();
+      throw options.errors.FEATURE_OFF();
     }),
 
     allow: mcp.allow.handler((options) => {
-      throw options.errors.MCP_NOT_CONFIGURED();
+      throw options.errors.FEATURE_OFF();
     }),
   };
 }

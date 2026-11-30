@@ -163,7 +163,7 @@ a table in [the ports doc](../ports.md).
   on an owned path that holds none.
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
   server fills each list in a function that runs before any part starts, and each function leaves
-  its list empty when its feature is off:
+  its list empty when its feature is off, except `fillProposalKinds`:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
   - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
@@ -171,9 +171,11 @@ a table in [the ports doc](../ports.md).
   - `fillBodyFieldReaders` fills the API module's body-field readers, which word the card of a
     Gmail, Calendar, Drive or package-install call, from the google and devices sections.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
-    folders.
+    folders. It also keeps `mcp/` a definitions folder while MCP is off, so a prompt part that a
+    manifest keeps there still loads.
   - `fillProposalKinds` fills the proposals module's added kinds with the `mcp` family, which the
-    inbox note of a settled proposal names "MCP change".
+    inbox note of a settled proposal names "MCP change". It adds the family whether MCP is on or
+    off, so a rebuild of the proposals table keeps the MCP rows that an earlier run wrote.
 
   The root also fills the API's session hooks, which keep each feature's rows in step with a
   session, and its feature procedures, which supply the calls, devices and MCP procedures and the

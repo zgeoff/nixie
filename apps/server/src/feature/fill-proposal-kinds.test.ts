@@ -8,24 +8,16 @@ function setupTest() {
   });
 }
 
-test('it adds the mcp family to the kinds of proposal when the mcp section is there', () => {
+test('it adds the mcp family to the kinds of proposal', () => {
   setupTest();
-  fillProposalKinds({ mcp: {} });
+  fillProposalKinds();
 
   expect(addedProposalKinds.list().map((kind) => kind.family)).toStrictEqual(['mcp']);
 });
 
-test('it names the mcp family for the notes of the inbox when the mcp section is there', () => {
+test('it names the mcp family for the notes of the inbox', () => {
   setupTest();
-  fillProposalKinds({ mcp: {} });
+  fillProposalKinds();
 
   expect(addedProposalKinds.findLabel('mcp')).toBe('MCP change');
-});
-
-test('it leaves out the mcp family when the mcp section is absent', () => {
-  setupTest();
-  fillProposalKinds({ mcp: {} });
-  fillProposalKinds({});
-
-  expect(addedProposalKinds.list()).toStrictEqual([]);
 });

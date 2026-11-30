@@ -186,7 +186,13 @@ function decodeFiles(
   const unreadable = decoded.filter((file) => file.text === null);
 
   const problems = unreadable
-    .filter((file) => !sections.some((section) => file.path.startsWith(`${section.folder}/`)))
+    .filter(
+      (file) =>
+        !sections.some(
+          (section) =>
+            section.refusesUnreadable !== true && file.path.startsWith(`${section.folder}/`),
+        ),
+    )
     .map((file) => toNotTextProblem(file.path));
 
   if (problems.length > 0) {

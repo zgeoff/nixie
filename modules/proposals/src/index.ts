@@ -9,7 +9,13 @@ export type {
 } from './answer/types';
 
 export { answerProposal } from './answer/answer-proposal';
-export { approvalsConfigSchema, quietHoursSchema } from './settings/approvals-config-schema';
+
+export {
+  approvalsConfigSchema,
+  lapseDaysSchema,
+  quietHoursSchema,
+} from './settings/approvals-config-schema';
+
 export type { AddedProposalKind } from './rows/added-proposal-kinds';
 export { addedProposalKinds } from './rows/added-proposal-kinds';
 export { buildProposalsProjection } from './rows/build-proposals-projection';

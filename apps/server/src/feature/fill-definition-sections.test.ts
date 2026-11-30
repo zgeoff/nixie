@@ -5,6 +5,7 @@ import { fillDefinitionSections } from './fill-definition-sections';
 function setupTest() {
   onTestFinished(() => {
     definitionSections.set([]);
+    definitionSections.setKeptFolders([]);
   });
 }
 
@@ -38,4 +39,11 @@ test('it leaves the definitions with no feature folder when no section is there'
   fillDefinitionSections({});
 
   expect(definitionSections.list()).toStrictEqual([]);
+});
+
+test('it keeps the mcp folder a definitions folder when no mcp section is there', () => {
+  setupTest();
+  fillDefinitionSections({});
+
+  expect(definitionSections.listKeptFolders()).toStrictEqual(['mcp']);
 });

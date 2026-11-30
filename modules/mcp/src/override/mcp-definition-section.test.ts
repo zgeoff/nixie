@@ -111,3 +111,9 @@ test('it keeps the overrides in the form and gives a changed override another sn
     3,
   ]);
 });
+
+test('it refuses the seed over an override file that is not UTF-8 text', () => {
+  setupTest();
+
+  expect(mcpDefinitionSection.refusesUnreadable).toBe(true);
+});

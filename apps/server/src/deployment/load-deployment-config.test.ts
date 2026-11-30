@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { loadDeploymentConfig } from './load-deployment-config';
+import { readDeploymentConfig } from './read-deployment-config';
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-config-'));
@@ -805,4 +806,71 @@ test('it reads an mcp section with no server as on, with the default listing tim
   const config = await loadDeploymentConfig(ctx.path);
 
   expect(config.mcp).toStrictEqual({ listingTimeoutSeconds: 10, servers: {} });
+});
+
+test('it reports a key under approvals.lapse_days that names no family, and keeps the default days', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    chat-direct:',
+      '      harness: agent-sdk',
+      '      base_url: https://api.anthropic.com',
+      '      credential: deployment:anthropic',
+      '      auth_header: x-api-key',
+      '      model: claude-test-1',
+      '      effort: medium',
+      '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
+      '  roles:',
+      '    conversation: chat-direct',
+      'imp:',
+      '  url: http://127.0.0.1:7070',
+      'definitions:',
+      '  source: { kind: path, path: /etc/nixie/definitions }',
+      'approvals:',
+      '  lapse_days: { actoin: 5 }',
+    ].join('\n'),
+  );
+
+  const loaded = await readDeploymentConfig(ctx.path);
+
+  expect([loaded.unknownKeys, loaded.config.approvals.lapse_days.action]).toStrictEqual([
+    ['approvals.lapse_days.actoin'],
+    3,
+  ]);
+});
+
+test('it reads the days of an mcp proposal under approvals.lapse_days', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(
+    ctx.path,
+    [
+      'models:',
+      '  profiles:',
+      '    chat-direct:',
+      '      harness: agent-sdk',
+      '      base_url: https://api.anthropic.com',
+      '      credential: deployment:anthropic',
+      '      auth_header: x-api-key',
+      '      model: claude-test-1',
+      '      effort: medium',
+      '      prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 }',
+      '  roles:',
+      '    conversation: chat-direct',
+      'imp:',
+      '  url: http://127.0.0.1:7070',
+      'definitions:',
+      '  source: { kind: path, path: /etc/nixie/definitions }',
+      'approvals:',
+      '  lapse_days: { mcp: 5 }',
+    ].join('\n'),
+  );
+
+  const config = await loadDeploymentConfig(ctx.path);
+
+  expect(config.approvals.lapse_days.mcp).toBe(5);
 });

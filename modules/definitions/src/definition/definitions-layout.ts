@@ -7,5 +7,7 @@ export const definitionsLayout = {
 
   // the core folders and the folder of each section that a feature adds
   isFolder: (name: string): boolean =>
-    coreFolders.has(name) || definitionSections.list().some((section) => section.folder === name),
+    coreFolders.has(name) ||
+    definitionSections.list().some((section) => section.folder === name) ||
+    definitionSections.listKeptFolders().includes(name),
 };

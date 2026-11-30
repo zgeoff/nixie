@@ -16,6 +16,7 @@ export const mcpDefinitionSection: DefinitionSection = {
   folder: 'mcp',
   minFormat: 6,
   problemEvent: 'definitions.mcp_file_skipped',
+  refusesUnreadable: true,
   parse: (texts) => {
     const files = new Map([...texts].filter(([path]) => filePattern.test(path)));
 

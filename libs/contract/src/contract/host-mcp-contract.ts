@@ -1,9 +1,15 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { featureOffErrors } from './feature-off-errors';
 import { mcpNoticeSchema } from './mcp-notice-schema';
 
+// The host's own answer for a feature that is off carries no feature, because only nixie's user
+// reaches it, and each of its procedures names the feature.
 const mcp = oc.errors({
-  MCP_NOT_CONFIGURED: { message: 'the config sets no mcp section', status: 409 },
+  FEATURE_OFF: {
+    message: featureOffErrors.FEATURE_OFF.message,
+    status: featureOffErrors.FEATURE_OFF.status,
+  },
   MCP_NOT_STARTED: {
     message: 'nixie has not started its MCP proxy yet; try again in a moment',
     status: 503,

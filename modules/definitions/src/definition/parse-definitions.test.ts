@@ -897,3 +897,24 @@ test('it refuses the whole seed when a section reports a fault that refuses', ()
     ),
   ).toThrow('extras/extras.yaml');
 });
+
+test('it refuses a file under a section that is not UTF-8 text when the section refuses unreadable files', () => {
+  definitionSections.set([{ ...buildStubSection(), refusesUnreadable: true }]);
+
+  onTestFinished(() => {
+    definitionSections.set([]);
+  });
+
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    ['extras/extras.yaml', new Uint8Array([0xff])],
+  ]);
+
+  expect(() =>
+    parseDefinitions(
+      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+      buildTestTaskSeed(),
+    ),
+  ).toThrowWithMessage(Error, 'extras/extras.yaml: the file is not UTF-8 text');
+});

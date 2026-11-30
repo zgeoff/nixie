@@ -27,6 +27,7 @@ function setupTest() {
       thread: 'conversation',
       payload: { wake: true },
     },
+    toolChanged: { kind: 'tool_changed' as const, thread: 'conversation', payload: {} },
     pageEventUnkept: {
       kind: 'device.page_event' as const,
       thread: 'conversation',
@@ -119,4 +120,27 @@ test('it keeps the kinds of every feature that is on', () => {
     inboxKinds.byKind('call.started') === null,
     inboxKinds.byKind('device.status_changed') === null,
   ]).toStrictEqual([false, false, false]);
+});
+
+test('it adds the changed tool to the inbox, and no wake for it, when mcp is on', () => {
+  const ctx = setupTest();
+
+  fillInboxKinds({ mcp: {} });
+
+  expect({
+    inbox: isInboxRecord(ctx.toolChanged),
+    wakes: isWakingRecord(ctx.toolChanged),
+  }).toStrictEqual({ inbox: true, wakes: false });
+});
+
+test('it leaves the changed tool out of the inbox when mcp is off', () => {
+  const ctx = setupTest();
+
+  fillInboxKinds({ mcp: {} });
+  fillInboxKinds({});
+
+  expect({
+    inbox: isInboxRecord(ctx.toolChanged),
+    kind: inboxKinds.byKind('tool_changed'),
+  }).toStrictEqual({ inbox: false, kind: null });
 });
