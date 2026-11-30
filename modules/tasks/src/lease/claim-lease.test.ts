@@ -1,11 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
 import invariant from 'tiny-invariant';
 import { writeTaskControl } from '../task/write-task-control';
 import { createTestTaskInState } from '../test-utils/create-test-task-in-state';
 import { startTestTasks } from '../test-utils/start-test-tasks';
+import { useStubHold } from '../test-utils/use-stub-hold';
 import type { FaultPointContext, FaultPointID, TasksTables } from '../types';
 import { resetLease } from '../utils/reset-lease';
 import { claimLease } from './claim-lease';
@@ -250,7 +250,7 @@ test('it throws under the test build when a candidate query returns the work of 
 test('it throws under the test build when a task claim returns a task at a standing spending stop', async () => {
   const ctx = await setupTest();
 
-  await buildLogSeeder(ctx.context).spendStop();
+  useStubHold('spend').hold();
 
   const claim = claimLease(ctx.context, {
     kind: 'task',

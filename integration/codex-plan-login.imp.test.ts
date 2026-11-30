@@ -135,7 +135,7 @@ async function setupTest() {
   const runTurn = async (options: TurnOptions) => {
     const toolToken = crypto.randomUUID();
 
-    const logins = await spend.readChatGPTLogins();
+    const logins = await spend.readPlanLogins();
 
     invariant(logins.kind === 'ok', 'the gateway answered for its plan logins');
 

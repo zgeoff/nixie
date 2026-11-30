@@ -13,7 +13,7 @@ export interface DefinitionHoldFacts {
 }
 
 // A failed task holds no fire of its own, so one failed task run never stops the schedule. Nixie's
-// pause and the spending stop hold every task, so they are no hold of the definition's.
+// pause and the holds that features add hold every task, so they are no hold of the definition's.
 export function pickDefinitionHold(facts: DefinitionHoldFacts): DefinitionHold | null {
   const isFailed = facts.state === 'failed';
 

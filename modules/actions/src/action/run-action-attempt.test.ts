@@ -5,11 +5,10 @@ import {
   resumeNixieInTransaction,
 } from '@heynixie/log/pause';
 import { readRecordAttachments, readRecords, withWriteTransaction } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { defaultProposalConfig, readOpenProposals, readProposal } from '@heynixie/proposals';
 import { setFaultPointHandler, writeStepCommit } from '@heynixie/tasks/runner';
 import { writeTaskControl } from '@heynixie/tasks/task';
-import { buildTaskSeeder, readTestLeases } from '@heynixie/tasks/test-utils';
+import { buildTaskSeeder, readTestLeases, useStubHold } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { claimAction, runActionAttempt } from '../index';
@@ -1245,7 +1244,7 @@ test('it starts no attempt for an action whose task the spending stop holds afte
 
   const stub = buildStubConnector(() => ({ kind: 'success', result: {} }));
 
-  await buildLogSeeder(ctx.context).spendStop();
+  useStubHold('spend').hold();
 
   await runActionAttempt(ctx.context, lease, {
     connectors: new Map([['test.send', stub.connector]]),
@@ -1372,6 +1371,9 @@ test('it starts the next attempt of an action with a started attempt when its ta
 
 test('it settles nothing when a spending stop lands while the policy check runs, and frees the lease', async () => {
   const ctx = await setupTest();
+
+  const stop = useStubHold('spend');
+
   const step = await createTestStep(ctx.context);
   const queued = await ctx.seed.action({ step });
   const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
@@ -1381,14 +1383,14 @@ test('it settles nothing when a spending stop lands while the policy check runs,
   await runActionAttempt(ctx.context, lease, {
     connectors: new Map([['test.send', stub.connector]]),
     leaseMs: 60_000,
-    checkAttempt: async () => {
-      await buildLogSeeder(ctx.context).spendStop();
+    checkAttempt: () => {
+      stop.hold();
 
-      return {
+      return Promise.resolve({
         kind: 'deny',
         rule: { id: 'owner.no-team', revision: 2 },
         message: 'rule owner.no-team (r2)',
-      };
+      });
     },
   });
 

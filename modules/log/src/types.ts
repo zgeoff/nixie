@@ -327,51 +327,6 @@ interface NixiePauseRow {
   readonly paused_sequence: number;
 }
 
-interface SpendStopRow {
-  readonly id: number;
-  readonly reason: string;
-  readonly period: string | null;
-  readonly measure: string | null;
-  readonly limit_amount: number | null;
-  readonly spent_amount: number | null;
-  readonly at: number;
-  readonly resets_at: number | null;
-  readonly updated_sequence: number;
-}
-
-interface SpendRouteStopRow {
-  readonly route_id: string;
-  readonly period: string;
-  readonly limit_amount: number;
-  readonly spent_amount: number;
-  readonly at: number;
-  readonly resets_at: number;
-  readonly updated_sequence: number;
-}
-
-interface SpendProviderStopRow {
-  readonly provider_id: string;
-  readonly period: string;
-  readonly limit_amount: number;
-  readonly spent_amount: number;
-  readonly at: number;
-  readonly resets_at: number;
-  readonly routes: string;
-  readonly updated_sequence: number;
-}
-
-interface SpendProviderHoldRow {
-  readonly task_id: string;
-  readonly provider_id: string;
-  readonly updated_sequence: number;
-}
-
-interface SpendRouteHoldRow {
-  readonly task_id: string;
-  readonly route_id: string;
-  readonly updated_sequence: number;
-}
-
 interface PauseExemptionRow {
   readonly task_id: string;
   readonly exempt_sequence: number;
@@ -410,11 +365,6 @@ export type LogTables = CheckedTables<
     record_attachments: RecordAttachmentRow;
     nixie_pause: NixiePauseRow;
     pause_exemptions: PauseExemptionRow;
-    spend_stop: SpendStopRow;
-    spend_route_stops: SpendRouteStopRow;
-    spend_route_holds: SpendRouteHoldRow;
-    spend_provider_stops: SpendProviderStopRow;
-    spend_provider_holds: SpendProviderHoldRow;
     recoveries: RecoveryRow;
     expired_keys: ExpiredKeyRow;
   }>

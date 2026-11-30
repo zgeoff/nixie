@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createTestClient, sendClientMessage, startE2ENixie } from '@heynixie/server/test-utils';
+import {
+  createTestClient,
+  seedSpendRouteHold,
+  sendClientMessage,
+  startE2ENixie,
+} from '@heynixie/server/test-utils';
 
 async function setupTest() {
   // a config with no spendStop section
@@ -55,4 +60,27 @@ test('it answers FEATURE_OFF to spend.raise when the config has no spendStop sec
   await Promise.allSettled([raised]);
 
   expect(raised).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
+});
+
+test('it answers the owner while the log holds a standing route hold of the conversation, when the config has no spendStop section', async () => {
+  const nixie = await startE2ENixie({});
+
+  await seedSpendRouteHold(nixie, { taskID: 'conversation', route: 'plum-route' });
+
+  const server = nixie.harness.start();
+
+  const api = await createTestClient(server);
+
+  nixie.model.addReplies({ text: 'Plum-reply-6SP3' });
+
+  const reply = await sendClientMessage(
+    api.client,
+    { text: 'Quince-message-9SP4' },
+    'Plum-reply-6SP3',
+    {
+      timeoutMs: 30_000,
+    },
+  );
+
+  expect(reply).toBeDefined();
 });

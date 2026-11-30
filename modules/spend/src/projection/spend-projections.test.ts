@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import { spendStopClearedCodec } from '@heynixie/log/pause';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { sql } from 'kysely';
 import { spendLimitRaisedCodec } from '../record/spend-limit-raised-codec';
+import { spendStopClearedCodec } from '../record/spend-stop-cleared-codec';
 import { startTestSpend } from '../test-utils';
 import { spendProjections } from './spend-projections';
 
@@ -26,8 +26,13 @@ async function setupTest() {
   };
 }
 
-test('it lists the 4 projections by their tables', () => {
+test('it lists the 9 projections by their tables, the stops and holds first', () => {
   expect(spendProjections.map((projection) => projection.table)).toStrictEqual([
+    'spend_stop',
+    'spend_route_stops',
+    'spend_route_holds',
+    'spend_provider_stops',
+    'spend_provider_holds',
     'spend_raises',
     'spend_route_raises',
     'spend_provider_raises',

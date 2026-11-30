@@ -194,12 +194,13 @@ those reads stop, once a stream opens again.
 The page also says when nixie is failing to answer: the conversation's last step failed and its
 errors in a row reached the limit at which another task would fail. A turn that
 [the model API refused](../core/conversation-turns.md#a-call-the-model-api-refuses) shows the notice
-at its first failure, with the cause in plain words, such as "Claude quota reached". The notice
+at its first failure, with the cause in plain words, such as "Claude quota reached", which the model
+provider writes under its own name and the failed step's record carries as its `cause`. The notice
 gives the time of the next try, or says that the turn waits for the user's retry. It sits below the
 conversation, next to the newest message, with a Retry button that runs the failed turn again at
 once. The notice goes once a step commits or the user retries. The page reads all of it from the
-failed step's record, which holds the errors in a row, the limit, the reason and the retry time, or
-that the step waits for a retry.
+failed step's record, which holds the errors in a row, the limit, the reason, the cause and the
+retry time, or that the step waits for a retry.
 
 A long step can push that record off the newest page, so the page read also returns the thread's
 newest step end, and the notice reads it beside the records.
@@ -699,12 +700,13 @@ when the task joined one or has let go of it at a stop. A coding task offers no 
 interrupt, so a stopped one offers only Close.
 
 While nixie is paused, every signed-in page shows a banner with the cause in words, a restore, you
-or the spending limit, and since when, beside a Resume nixie button that acts at once. A restore
-pause also lists each task that the restore left to check, with a link to the task, its state at the
-backup, whether a step was running, and its actions without an outcome. The client reads the pause
-state again when the `nixie` topic changes, and reads the task list again when that state changes.
-The dashboard shows a Pause nixie button while nothing pauses nixie, and neither button asks to
-confirm.
+or the spending limit, and since when, beside a Resume nixie button that acts at once. A pause with
+the cause `spending` shows no Resume nixie button, because
+[the spending stop](../policy/spending-stop.md) refuses `nixie.resume`. A restore pause also lists
+each task that the restore left to check, with a link to the task, its state at the backup, whether
+a step was running, and its actions without an outcome. The client reads the pause state again when
+the `nixie` topic changes, and reads the task list again when that state changes. The dashboard
+shows a Pause nixie button while nothing pauses nixie, and neither button asks to confirm.
 
 A ready, running, waiting or paused task that nixie's pause stops shows as paused by nixie, and its
 listed state is `paused`. It offers its own Resume, which runs that task alone. A done, stopped,

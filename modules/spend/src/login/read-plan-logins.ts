@@ -5,7 +5,7 @@ import type { PlanLogins, SpendContext } from '../types';
 export async function readPlanLogins(
   source: Pick<SpendContext, 'gateway' | 'planLogins'>,
 ): Promise<PlanLogins> {
-  const answer = await source.gateway.readChatGPTLogins();
+  const answer = await source.gateway.readPlanLogins();
 
   const logins: PlanLogins =
     answer.kind === 'ok' ? { state: 'read', routes: answer.value } : { state: 'unreachable' };

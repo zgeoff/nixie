@@ -1,5 +1,5 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
-import { readSpendLedger } from '@heynixie/budgets';
+import { readLedger } from '@heynixie/budgets';
 import { readLinkTarget } from '@heynixie/connectors/web';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { Definitions, JSONObject, RecordInput } from '@heynixie/log/records';
@@ -3770,7 +3770,7 @@ test('it counts the dollars of a task run as the count of its sandbox less its c
 
   const reads = await ctx.readKinds('task.meter_read');
   const usage = await readRunUsage(ctx.context, run);
-  const ledger = await readSpendLedger(ctx.context.log.writer.db);
+  const ledger = await readLedger(ctx.context.log.writer.db);
 
   expect(reads.map((read) => read.payload)).toStrictEqual([
     { taskRunID: run.runID, sandbox: sandbox.id, reason: 'run_start', countMicros: 500_000 },

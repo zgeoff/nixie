@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readSpendLedger } from '@heynixie/budgets';
+import { readLedger } from '@heynixie/budgets';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { claimTask } from '../task/projection/claim-task';
@@ -41,7 +41,7 @@ async function setupTest() {
         reason,
         countMicros,
       }),
-    readLedger: () => readSpendLedger(tasks.writer.db),
+    readLedger: () => readLedger(tasks.writer.db),
   };
 }
 

@@ -681,6 +681,9 @@
                           "task": {
                             "type": "object",
                             "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
                               "error": {
                                 "type": "string"
                               },
@@ -1613,6 +1616,9 @@
                             "task": {
                               "type": "object",
                               "properties": {
+                                "cause": {
+                                  "type": "string"
+                                },
                                 "error": {
                                   "type": "string"
                                 },
@@ -46345,6 +46351,9 @@
                                     "task": {
                                       "type": "object",
                                       "properties": {
+                                        "cause": {
+                                          "type": "string"
+                                        },
                                         "error": {
                                           "type": "string"
                                         },

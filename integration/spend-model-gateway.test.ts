@@ -445,7 +445,7 @@ test('it returns unreachable when the listener sends a reply that is not the gat
 
 test('it reads the plan logins of the gateway without a token or an email', async () => {
   const ctx = await setupTest();
-  const logins = await ctx.spend.readChatGPTLogins();
+  const logins = await ctx.spend.readPlanLogins();
 
   expect(logins).toStrictEqual({
     kind: 'ok',
@@ -461,7 +461,7 @@ test('it reads the plan logins as unreachable when the token is wrong', async ()
     fetch: makeKeyedFetch('authorization', 'Bearer wrong'),
   });
 
-  const logins = await spend.readChatGPTLogins();
+  const logins = await spend.readPlanLogins();
 
   expect(logins).toStrictEqual({ kind: 'unreachable', reason: 'the gateway answered 401' });
 });

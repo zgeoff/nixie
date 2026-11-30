@@ -12,13 +12,12 @@ import {
 } from '@heynixie/connectors/web';
 import type { FileCredentialRef } from '@heynixie/credentials';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { spendWaitNoticeCodec } from '@heynixie/log/pause';
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec, resolveRoleProfile } from '@heynixie/models';
 import { buildMockModelsConfig, buildStubModelMeter } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { inboxKinds, waitNoticeCodec, writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
   createConversationTask,
@@ -30,6 +29,7 @@ import { waitForCondition } from '@heynixie/testing';
 import type { InboxMessage } from '@heynixie/wire/guest';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { renderSpendWaitNotice } from '../inbox/render-spend-wait-notice';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildStubLiveTurnScript } from '../test-utils/build-stub-live-turn-script';
 import { buildStubSessionScript } from '../test-utils/build-stub-session-script';
@@ -64,6 +64,19 @@ type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
 async function setupTest() {
   const tasks = await startTestTasks();
+
+  // the spend module adds the wait notice in a running nixie, and sessions depends on no feature
+  inboxKinds.set([
+    {
+      kind: waitNoticeCodec.kind,
+      wakes: () => false,
+      render: (record, context) => renderSpendWaitNotice(record, context.at),
+    },
+  ]);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
 
   const testDefinitions = {
     persona: 'You are nixie.',
@@ -2704,6 +2717,7 @@ test('it fails the step, records no reply and leaves the message unread when the
         errors: 1,
         errorLimit: 3,
         reason: 'model_api.rate_limit',
+        cause: 'Claude rate limit reached',
         claimableAt: expect.toBeNumber(),
       },
       {
@@ -3175,7 +3189,7 @@ test("it tells a wait notice past a full batch in the first turn's opening, with
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3219,7 +3233,7 @@ test('it tells a wait notice once, and takes it with no turn when it is all the 
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3261,7 +3275,7 @@ test('it tells a wait notice in no later turn, while later batches still fall sh
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3310,7 +3324,7 @@ test("it tells a wait notice that sits behind more images than a turn takes in t
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3351,7 +3365,7 @@ test('it tells a wait notice again when the turn whose opening told it read none
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3395,7 +3409,7 @@ test('it tells a wait notice in the batch again when the turn read only the open
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3440,7 +3454,7 @@ test('it tells a wait notice once though a message before it stays unread across
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3506,7 +3520,7 @@ test('it rebuilds a full session for an image that sits behind a told wait notic
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,
@@ -3546,7 +3560,7 @@ test('it runs no model turn for a wake of told wait notices alone when the summa
       kind: 'spend.wait_notice',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',
-      payload: spendWaitNoticeCodec.encode({
+      payload: waitNoticeCodec.encode({
         shortID: 'k3vq8m2xpa',
         taskID: 'conversation',
         sinceMs: 0,

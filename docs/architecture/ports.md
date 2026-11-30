@@ -91,8 +91,6 @@ The code breaks a rule in these places. New code follows the rules.
 - Two harness unions are written by hand: the wire lib's turn profile schema in `host-frame.ts` and
   its session point schema in `session-point.ts`. Each names only an `agent-sdk` member, and neither
   derives from `harnessIDs` (rule 10).
-- `pickCapturePlan` in the turn-inputs module checks `profile.harness === 'codex'` to skip the
-  capture for a Codex step (rule 9).
 
 The wire lib's `harnessIDs` is a second list of the models module's `harnesses`, which rule 10
 allows: a test in the models module fails when the two lists differ.
@@ -108,13 +106,8 @@ Remove a row and its entries together when the row's work item lands.
 | `libs/contract`    | `coding`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/actions`  | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/api`      | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/budgets`  | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/log`      | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/models`   | `openai`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/policy`   | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/sessions` | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 | `modules/skills`   | `github`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/tasks`    | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
@@ -132,7 +125,7 @@ procedures in `modules/api/src/image`, and the images contract, the contract's `
 The spend feature's own code holds its name in the same 3 core packages: the spend contract, the
 host contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
 feature procedures and the answers of the spend procedures while the feature is off in
-`modules/api`; and the wait notice and the refusal of a worker in `modules/sessions`. A Resume
+`modules/api`; and the wait notice text and the refusal of a worker in `modules/sessions`. A Resume
 handler of `modules/api` throws the refusal that the spend module reads, and names nothing of spend.
 
 The mcp feature's own code holds its name in the same 2 core packages: the MCP and host MCP
@@ -153,5 +146,7 @@ feature. Each one stays, with its reason in the exceptions file:
 - `images` for the photos the user attaches to a message in `modules/api`, a model that reads images
   in `modules/models`, and a model session rebuilt because the images in its input filled it, in
   `modules/models` and `modules/sessions`.
+- `spend` for the stored name of the ledger table in `modules/budgets`, and for the purchase effect
+  and the budget counts value in the rule and budget files of `modules/policy`;
 - `mail` for the word that shows the model a wake of a connection's mailbox or of an own mailbox, in
   `modules/sessions`.

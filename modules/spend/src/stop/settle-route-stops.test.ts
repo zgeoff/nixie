@@ -1,5 +1,4 @@
-import { expect, test } from 'bun:test';
-import { spendWaitNoticeCodec } from '@heynixie/log/pause';
+import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import {
   buildMockGatewayStatus,
@@ -8,8 +7,10 @@ import {
 } from '@heynixie/models/test-utils';
 import { buildMockTaskMessageView } from '@heynixie/sessions/test-utils';
 import { readTurnBatch, renderToldWaitNotices } from '@heynixie/sessions/turn';
+import { inboxKinds, waitNoticeCodec } from '@heynixie/tasks/inbox';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { spendInboxKinds } from '../notice/spend-inbox-kinds';
 import { holdTaskOnRoute } from '../route/hold-task-on-route';
 import { startTestSpend } from '../test-utils';
 import { readSpendFacts } from './read-spend-facts';
@@ -20,6 +21,12 @@ import { readSpendRouteStops } from './read-spend-route-stops';
 import { settleRouteStops } from './settle-route-stops';
 
 async function setupTest() {
+  inboxKinds.set(spendInboxKinds);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
+
   const spend = await startTestSpend();
 
   // the mock gateway counts the day of 13 Nov 2026
@@ -125,7 +132,7 @@ test('it writes a wait notice on the thread of each task that waited when the ro
   expect(
     notices.map((notice) => ({
       thread: notice.record.thread,
-      payload: spendWaitNoticeCodec.decode(notice.record.payload),
+      payload: waitNoticeCodec.decode(notice.record.payload),
     })),
   ).toStrictEqual([
     {
@@ -350,9 +357,9 @@ test('it writes a wait notice for each task that waited when the provider clears
   const holds = await readSpendProviderHolds(ctx.writer.db, 'main');
   const cleared = await ctx.readRecords('spend.provider_cleared');
 
-  expect(notices.map((notice) => spendWaitNoticeCodec.decode(notice.record.payload))).toStrictEqual(
-    [{ shortID: expect.any(String), taskID: 'task-a', sinceMs: heldAt, untilMs: ctx.clock.now() }],
-  );
+  expect(notices.map((notice) => waitNoticeCodec.decode(notice.record.payload))).toStrictEqual([
+    { shortID: expect.any(String), taskID: 'task-a', sinceMs: heldAt, untilMs: ctx.clock.now() },
+  ]);
 
   expect([holds, cleared]).toStrictEqual([
     [],
@@ -471,7 +478,7 @@ test('it tells the model its next wake that it waited about so many minutes for 
 
   invariant(notices[0] !== undefined, 'the notice was written');
 
-  const shortID = spendWaitNoticeCodec.decode(notices[0].record.payload).shortID;
+  const shortID = waitNoticeCodec.decode(notices[0].record.payload).shortID;
 
   const again = await ctx.readInbox(notices.map((notice) => notice.record));
 

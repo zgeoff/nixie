@@ -178,10 +178,13 @@ const featureSwitch = [
   buildPartGlob('front-part-declarations,work-part-declarations'),
 ] as const;
 
-// What the spending feature is made of: its module, the answers of the API while it is off, the
+// What the spending feature is made of: its module, the hold list of the tasks it fills, the plan
+// login of the models, the answers of the API while it is off, the
 // server's spend inputs and the web client's spending page
 const spend = [
   'modules/spend/**',
+  'modules/tasks/src/gate/hold-sources.ts',
+  'modules/models/src/codex/plan-login.ts',
   'modules/api/src/session/{create-spend-off-procedures,create-host-spend-off-procedures}.ts',
   'apps/server/src/spend/**',
   'apps/web/src/spend/**',

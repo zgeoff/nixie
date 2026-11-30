@@ -1,4 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
+import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 import { renderSpendWaitNotice } from './render-spend-wait-notice';
 
@@ -12,5 +13,9 @@ export function renderToldWaitNotices(
     return null;
   }
 
-  return records.map((record) => renderSpendWaitNotice(record, times)).join('\n\n');
+  return records
+    .map((record) =>
+      renderSpendWaitNotice(record, formatMessageTime(record.recordedAt, null, times)),
+    )
+    .join('\n\n');
 }

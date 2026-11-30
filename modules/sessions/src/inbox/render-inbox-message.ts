@@ -19,7 +19,6 @@ import { renderProposalSettled } from './render-proposal-settled';
 import { renderRecoveryNotice } from './render-recovery-notice';
 import type { ReminderRead } from './render-reminder-notice';
 import { renderReminderNotice } from './render-reminder-notice';
-import { renderSpendWaitNotice } from './render-spend-wait-notice';
 
 // What the inbox read fetched beside the record, for the kinds that show it.
 interface RenderedExtras {
@@ -63,10 +62,6 @@ export function renderInboxMessage(
 
   if (record.kind === 'task.limit_notice') {
     return renderLimitNotice(record, times);
-  }
-
-  if (record.kind === 'spend.wait_notice') {
-    return renderSpendWaitNotice(record, times);
   }
 
   if (record.kind === 'recovery.notice') {

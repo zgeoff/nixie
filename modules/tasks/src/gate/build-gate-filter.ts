@@ -1,7 +1,7 @@
 import type { Expression, ExpressionBuilder, ExpressionWrapper, SqlBool } from 'kysely';
 import { match } from 'ts-pattern';
 import type { GateCaller } from '../types';
-import { buildHoldChecks, holdReasons } from './build-hold-checks';
+import { buildHoldChecks } from './build-hold-checks';
 import { pickGateRule } from './pick-gate-rule';
 
 export interface GateFilterWork {
@@ -21,12 +21,10 @@ export function buildGateFilter<Tables, Table extends keyof Tables>(
 ): ExpressionWrapper<Tables, Table, SqlBool> {
   const checks = buildHoldChecks(work.taskID);
 
-  const barred = holdReasons.flatMap((reason) =>
+  const barred = [...checks].flatMap(([reason, check]) =>
     match(pickGateRule(caller, reason))
-      .with('skip', () => [eb(checks[reason], '=', 1)])
-      .with('skip_unstarted', () => [
-        eb.and([eb(checks[reason], '=', 1), eb(work.isStarted, '=', 0)]),
-      ])
+      .with('skip', () => [eb(check, '=', 1)])
+      .with('skip_unstarted', () => [eb.and([eb(check, '=', 1), eb(work.isStarted, '=', 0)])])
       .with('pass', () => [])
       .exhaustive(),
   );

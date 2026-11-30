@@ -340,7 +340,7 @@ test('it puts back no route stop that a raise of the route cleared while a raise
 test('it holds the plan logins that the gateway reports', async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'failing', accountID: 'acct-test-1', planType: 'plus' } },
   });

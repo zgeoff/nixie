@@ -66,7 +66,7 @@ test('it starts when the gateway gave no answer, and logs it', async () => {
 test('it holds the plan logins that the gateway reports at start', async () => {
   const ctx = setupTest();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'needs_login', accountID: null, planType: null } },
   });

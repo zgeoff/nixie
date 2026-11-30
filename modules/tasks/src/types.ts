@@ -12,7 +12,7 @@ import type {
 } from '@heynixie/log/records';
 import type { ResumeState, TaskState } from '@heynixie/task-control';
 import type { HarnessCapability } from '@heynixie/wire/guest';
-import type { Kysely, Transaction } from 'kysely';
+import type { Expression, Kysely, RawBuilder, Transaction } from 'kysely';
 import type { z } from 'zod';
 import type { ReportShape } from './report/types';
 import type { RunLimits, RunSettings, TaskRun } from './run/types';
@@ -129,10 +129,26 @@ export type {
 
 export type LeaseKind = 'task' | 'action';
 
+// The holds that the core owns. A feature adds more through holdSources.
+export type CoreHoldReason = 'ended' | 'nixie' | 'limit' | 'task';
+
 // In order of precedence: the first that holds is the reason of the gate. ended: done, stopped,
-// failed or closed. spend: the spending stop's row stands, whatever the exemptions. nixie: nixie is
+// failed or closed. A hold that a feature adds follows, whatever the exemptions. nixie: nixie is
 // paused and the task isn't exempt. limit: a limit was reached and nothing raised it. task: paused.
-export type TaskHoldReason = 'ended' | 'spend' | 'nixie' | 'limit' | 'task';
+export type TaskHoldReason = string;
+
+// A hold that a feature adds to the gate: the feature fills the list, and the gate names none. A
+// task it holds waits, whatever the exemptions of nixie's pause.
+export interface HoldSource {
+  readonly reason: string;
+
+  // 1 when the hold stands on the task and 0 when it does not, as an SQL expression over the
+  // column that holds the task's ID
+  readonly check: (taskID: Expression<unknown>) => RawBuilder<unknown>;
+
+  // the recorded time of the record that put the task in the hold, or null when none stands
+  readonly readSince: (db: Kysely<unknown>, taskID: string) => Promise<number | null>;
+}
 
 // since: the recorded time, in epoch ms, of the record that put the task in its present hold
 export type TaskGate =
@@ -141,7 +157,8 @@ export type TaskGate =
 
 // Which holds stand on a task, each read on its own, so a caller whose rule differs by reason sees
 // a hold that an earlier reason outranks.
-export type TaskHolds = Readonly<Record<TaskHoldReason, boolean>>;
+export type TaskHolds = Readonly<Record<CoreHoldReason, boolean>> &
+  Readonly<Record<string, boolean>>;
 
 // task_claim: a claim of a task. action: the claim of an action and each attempt it starts.
 // conversation_trigger: a trigger that targets the conversation, which heeds only nixie's pause and

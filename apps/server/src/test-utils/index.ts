@@ -51,3 +51,4 @@ export { seedOpenTakeover } from './seed-open-takeover';
 export { seedMemoryItems } from './seed-memory-items';
 export { startDeviceTestSite } from './start-device-test-site';
 export type { DeviceTestSite } from './start-device-test-site';
+export { seedSpendRouteHold } from './seed-spend-route-hold';

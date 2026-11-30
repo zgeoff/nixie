@@ -519,6 +519,12 @@ The step's error depends on the kind of refusal:
   each retry fails the same way until the user changes something outside nixie. The conversation's
   next step runs once the user sends a message or retries the turn.
 
+The step's error record also holds a `cause`: one line of plain words that names the refusal under
+the name of the model provider that refused it, such as "Claude quota reached". The harness of the
+turn supplies the provider's name, so the client shows no provider name of its own. A plan profile
+whose login the gateway does not hold waits for the user the same way, with a cause that asks the
+operator to sign the plan in.
+
 A retry of the failed turn runs it at once, whether the turn waited for the user or for its backoff
 ([tasks](./tasks.md#retrying-the-conversations-failed-turn)).
 

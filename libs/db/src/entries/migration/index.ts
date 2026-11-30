@@ -12,6 +12,7 @@ export { readMemorySubjectCounts } from '../../migration/read-memory-subject-cou
 export type { SubjectMigrationReport } from '../../migration/run-subject-migration-dry-run';
 export { runSubjectMigrationDryRun } from '../../migration/run-subject-migration-dry-run';
 export { pauseMigrationVersion } from '../../migration/pause-migration-version';
+export { pickPauseReaderVersion } from '../../migration/pick-pause-reader-version';
 export { spendMigrationVersion } from '../../migration/spend-migration-version';
 export { spendLedgerMigrationVersion } from '../../migration/spend-ledger-migration-version';
 export { reopenToOlderReaders } from '../../migration/reopen-to-older-readers';

@@ -78,7 +78,7 @@ export function buildStepResult(
   }
 
   if (failure?.reason === 'model_api') {
-    throw new ModelAPIError(failure.error, failure.detail);
+    throw new ModelAPIError(failure.error, failure.detail, completed.harness.providerName);
   }
 
   if (failure !== null || last === undefined) {

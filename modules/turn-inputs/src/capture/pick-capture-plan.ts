@@ -1,5 +1,6 @@
 import type { ModelRole } from '@heynixie/models';
 import type { HarnessID } from '@heynixie/wire/guest';
+import { harnessCapabilities } from '@heynixie/wire/guest';
 import type { TurnInputLogConfig } from '../turn-input-log-config-schema';
 import { pickCaptureSource } from './pick-capture-source';
 
@@ -16,7 +17,8 @@ export interface CapturePlanInput {
   readonly answers: ReadonlyMap<string, boolean>;
 }
 
-// A Codex step has no capture until the Codex CLI is known to keep the tag segment.
+// A step on a harness that lacks the input-capture capability has no capture, because the harness is
+// not known to keep the tag segment.
 export function pickCapturePlan(input: CapturePlanInput): CapturePlan {
   const config = input.config;
 
@@ -28,7 +30,7 @@ export function pickCapturePlan(input: CapturePlanInput): CapturePlan {
 
   if (
     picked === null ||
-    input.profile.harness === 'codex' ||
+    !harnessCapabilities[input.profile.harness].has('input-capture') ||
     input.answers.get(picked.name) !== true
   ) {
     return { kind: 'miss' };

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readSpendLedger } from '@heynixie/budgets';
+import { readLedger } from '@heynixie/budgets';
 import type { RecordKind } from '@heynixie/log/records';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
@@ -89,7 +89,7 @@ test('it sets no ledger row at the end of a task run that carries a meter', asyn
     run: { activity: 'worked', report: { summary: 'High tide is at 06:42.' } },
   });
 
-  const ledger = await readSpendLedger(ctx.writer.db);
+  const ledger = await readLedger(ctx.writer.db);
 
   expect(ledger).toStrictEqual([]);
 });
@@ -138,7 +138,7 @@ test('it sets the ledger row of a task run that began before the meter from the 
     },
   ]);
 
-  const ledger = await readSpendLedger(ctx.writer.db);
+  const ledger = await readLedger(ctx.writer.db);
 
   expect(ledger).toStrictEqual([
     {
@@ -206,7 +206,7 @@ test('it leaves the ledger row of a task run that began before the meter, and ha
     },
   ]);
 
-  const ledger = await readSpendLedger(ctx.writer.db);
+  const ledger = await readLedger(ctx.writer.db);
 
   expect(ledger).toStrictEqual([
     {

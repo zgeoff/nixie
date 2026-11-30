@@ -75,7 +75,7 @@ interface BudgetChargeRow {
   readonly ledger_key: string | null;
 }
 
-interface SpendLedgerRow {
+interface LedgerRow {
   readonly ledger_key: string;
   readonly counter: string;
   readonly unit: string;
@@ -101,7 +101,7 @@ interface BudgetInForceRow {
 export type BudgetsTables = CheckedTables<
   Readonly<{
     budget_charges: BudgetChargeRow;
-    spend_ledger: SpendLedgerRow;
+    spend_ledger: LedgerRow;
     budgets_in_force: BudgetInForceRow;
     legacy_charge_kinds: LegacyChargeKindRow;
   }>

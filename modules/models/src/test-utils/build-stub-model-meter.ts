@@ -33,7 +33,7 @@ export function buildStubModelMeter() {
     readStatus: mock<ModelMeter['readStatus']>(() =>
       Promise.resolve({ kind: 'ok', value: buildMockGatewayStatus() }),
     ),
-    readChatGPTLogins: mock<ModelMeter['readChatGPTLogins']>(() =>
+    readPlanLogins: mock<ModelMeter['readPlanLogins']>(() =>
       Promise.resolve({ kind: 'ok', value: {} }),
     ),
     postRaise: mock<ModelMeter['postRaise']>(() => Promise.resolve({ kind: 'ok' })),

@@ -7,7 +7,7 @@ import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { claimTask, createConversationTask, runTaskStep } from '@heynixie/tasks/task';
-import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
+import { readTestTaskProgress, useStubHold } from '@heynixie/tasks/test-utils';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedRun } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
@@ -187,16 +187,20 @@ async function setupTest() {
     });
 
   // a stop that trips from its second check, like a turn limit of 1, until the stop is cleared
+  const stop = useStubHold('spend');
+
   const buildTripAtSecondCheck = (): TurnStop => {
     const checks = { count: 0 };
 
     return buildStubTurnStop({
-      checkTurns: async () => {
+      checkTurns: () => {
         checks.count += 1;
 
         if (checks.count === 2) {
-          await buildLogSeeder(context).spendStop();
+          stop.hold();
         }
+
+        return Promise.resolve();
       },
     });
   };
@@ -205,6 +209,7 @@ async function setupTest() {
     ...tasks,
     context,
     buildTripAtSecondCheck,
+    stop,
     seed: buildLogSeeder(context),
     sandboxes,
     tools,
@@ -518,7 +523,7 @@ test('it ends the step at the turn limit before the approved call runs, and runs
   const progress = await ctx.readProgress();
   const commitsAtStop = await ctx.readStepCommitCount();
 
-  await ctx.seed.spendStopCleared();
+  ctx.stop.release();
 
   await runNextStep(ctx.context, runner.runStep);
 
@@ -587,9 +592,7 @@ test('it runs no approved call and no turn while the stop stands, and the next s
   await ctx.startRunner(buildStubTurnStop());
 
   ctx.sandboxes.setGuestScript(buildStubTurnScript(() => ({ reply: 'Done.' })));
-
-  await ctx.seed.spendStop();
-
+  ctx.stop.hold();
   ctx.state.pending.push({ text: 'ready' });
 
   await ctx.writeMessage('Export my memory.');
