@@ -41,8 +41,9 @@ Follow the Tool descriptions reference of the code-style skill, and these rules 
 tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
 
 - Describe what the tool does, and leave out whose words or action it carries. When a description
-  says "typed by the user", the assistant doubts that it may use the tool. When it says "your own
-  instruction", the assistant wonders why it is told. Describe a steer as a steer:
+  contains "typed by the user", the assistant doubts that it may use the tool. When it contains
+  "your own instruction", the assistant wonders why it is told. For a tool that steers a session,
+  describe the steer:
 
   ```diff
   - Types text into a coding task's session and presses Enter, as a line typed by the user.
