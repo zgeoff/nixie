@@ -3,8 +3,11 @@
 Contents: [Journey](#journey), [End state](#end-state).
 
 A nixie whose config has no `coding` section has no coding runner. It offers the model no `coding.`
-tool, and leaves `coding` out of the features that `nixie.read` reports. The web client shows no
-"Coding sessions" group on the tasks page.
+tool, and leaves `coding` out of the features that `nixie.read` reports. The web client has no entry
+or page that the coding flag alone changes: it shows the "Coding sessions" group only when a
+supervised coding task exists, and a nixie with no coding runner has none. A journey cannot read the
+feature list, so the coding-off e2e suite checks it, and this journey checks the model's tool list,
+which differs with the flag.
 
 Run this journey on `local` only. A plain `bun verify up` leaves the `coding` section out of the
 config, because only a start with `NIXIE_VERIFY_CODING=1` adds it:
@@ -20,7 +23,8 @@ Before you start, run that `up` and `bun verify doctor`, then do
 
 ## Journey
 
-1. Record every later command of this journey under this feature, and open the tasks page:
+1. Record every later command of this journey under this feature, and open the tasks page to check
+   that the web client loads against this nixie:
 
    ```bash
    bun verify use --feature coding-off
@@ -28,7 +32,7 @@ Before you start, run that `up` and `bun verify doctor`, then do
    bun verify browser snapshot --until-text 'Tasks'
    ```
 
-   Expect: all three commands exit 0. The snapshot shows no group named "Coding sessions".
+   Expect: all three commands exit 0. The snapshot shows the Tasks page.
 
 2. Check that nixie gave the model no coding tool:
 
@@ -40,7 +44,7 @@ Before you start, run that `up` and `bun verify doctor`, then do
 
 ## End state
 
-- In step 1, the tasks page held no "Coding sessions" group.
+- In step 1, the tasks page loaded.
 - In step 2, the model's tool list held no `coding.` tool.
 
 Once the end state matches, run `bun verify done`. When a command fails, follow its row in
