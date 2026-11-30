@@ -64,8 +64,12 @@ pins the versions the component's tests run against. These rules don't cover the
 A library package is consumed as source, and nothing builds it before use. Its `exports` map lists a
 few subpaths, one per area, each pointing at a small entry file that re-exports only that area:
 `@heynixie/tools/registry` is `modules/tools/src/entries/registry/index.ts`. A package that is one
-area keeps `.`, pointing at `./src/index.ts`, and a package with several areas that has not been
-split yet does the same until its split.
+area, such as `libs/retry`, keeps `.`, pointing at `./src/index.ts`. A package with several areas
+has no `.`: `@heynixie/log`, `@heynixie/wire`, `@heynixie/tasks`, `@heynixie/policy`,
+`@heynixie/connectors`, `@heynixie/triggers`, `@heynixie/connections`, `@heynixie/db`,
+`@heynixie/egress`, `@heynixie/tools` and `@heynixie/sessions` expose a subpath per area. A module
+that adds record kinds augments `@heynixie/log/record-kinds`, the one subpath that points at the
+file declaring the registry, because TypeScript merges an augmentation only into a declaration.
 [Decision 0058](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md) gives the reason.
 A package whose helpers other packages' tests use exports them as a second entry, `./test-utils`. A
 package that nothing imports, such as the fetch guest or the root suites, has no `exports` map. An
