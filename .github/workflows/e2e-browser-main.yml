@@ -1,6 +1,6 @@
-# Drives the user's core journeys on each push to main, as journeys.yml drives them on a pull
-# request. A push to main keeps each run, so every merged commit gets its journeys run.
-name: Journeys main
+# Runs the e2e browser tests on each push to main, as e2e-browser.yml runs them on a pull request. A
+# push to main keeps each run, so every merged commit gets its tests run.
+name: E2E browser main
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
     uses: zgeoff/tools/.github/workflows/paths-changed.yml@3c23a77f165bf3c69c026bb035bfaed14ee0f9d1 # main
     with:
       paths: |
-        .github/workflows/journeys-main.yml
+        .github/workflows/e2e-browser-main.yml
         .bun-version
         bun.lock
         bunfig.toml
@@ -31,9 +31,9 @@ jobs:
         libs/**
         modules/**
 
-  journeys:
+  e2e-browser:
     needs: changes
-    # != 'false', so a failed changes job still runs the journeys
+    # != 'false', so a failed changes job still runs the tests
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -55,9 +55,9 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
-      # the test build's computer drives a real Chromium, which a journey of its desktop needs
+      # the test build's computer drives a real Chromium, which a test of its desktop needs
       - name: Install the computer's browser
         run: bun run --silent ci:install-browser
 
-      - name: Journeys
-        run: bun run test:journeys
+      - name: E2E browser tests
+        run: bun run test:e2e-browser
