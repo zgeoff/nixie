@@ -54,6 +54,9 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 
 - Speak to the assistant as "you". Never write its name or a pronoun for it, such as "she" or "it",
   because each deployment sets them.
+- Name the person nixie works for with the owner's name that the tool's builder receives from the
+  config. Write no fallback in the tool, because the config schema defaults the name to "your
+  human".
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 
