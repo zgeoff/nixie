@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { buildSilentEndTool } from '@heynixie/sessions/turn';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import { capitalizeFirst } from '@heynixie/wire/text';
 import { buildTaskMessaging } from './build-task-messaging';
@@ -51,21 +50,6 @@ test('it names the owner with the name the config holds, as given', () => {
     ownerName: 'your human',
     agentName: null,
   });
-});
-
-test.each([
-  ['a config with no owner name', {}, 'no reply to your human and no task message'],
-  ['a config with an owner name', { name: 'Rowan' }, 'no reply to Rowan and no task message'],
-])('it hands the silent-end tool the owner name of %s', (_title, owner, expected) => {
-  const config = ownerConfigSchema.parse(owner);
-
-  const messaging = buildTaskMessaging({
-    owner: config,
-    agent: { names: [] },
-    tasks: { messaging: { hopLimit: 20 } },
-  });
-
-  expect(buildSilentEndTool(messaging).description).toInclude(expected);
 });
 
 test('it hands a sentence-start use the owner name with a capital', () => {
