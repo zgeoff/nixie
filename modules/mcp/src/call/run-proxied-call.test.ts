@@ -1629,5 +1629,9 @@ test('it refuses a call shaped for the old form once a trusted change moved the 
 
   const result = await ctx.callTool('tracker.item_get', { id: 'item-1' });
 
-  expect([result.isError, ctx.site.calls.length]).toStrictEqual([true, 0]);
+  expect([result.isError, JSON.stringify(result.content), ctx.site.calls.length]).toStrictEqual([
+    true,
+    expect.stringContaining('data/id must be equal to one of the allowed values'),
+    0,
+  ]);
 });

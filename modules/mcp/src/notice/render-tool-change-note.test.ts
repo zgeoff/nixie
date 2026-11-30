@@ -48,7 +48,31 @@ test('it renders a dropped tool as gone', () => {
   ).toBe(
     [
       '<system-message type="mcp" id="a1b2c3d4e5f6" at="Tue 3 Mar, 09:12, London">',
-      '[#92] tracker.item_get is gone: its server no longer lists it.',
+      '[#92] tracker.item_get is gone (was a1a1a1a1a1a1): its server no longer lists it.',
+      '</system-message id="a1b2c3d4e5f6">',
+    ].join('\n'),
+  );
+});
+
+test('it renders a tool that its server lists again as back in the tool list', () => {
+  const record = buildMockLogRecord({
+    sequence: 93,
+    kind: 'tool_changed',
+    thread: 'conversation',
+    recordedAt: new Date('2026-03-03T09:12:30Z'),
+    payload: { tool: 'tracker.item_get', fromHash: null, toHash: `sha256:${'b2'.repeat(32)}` },
+  });
+
+  expect(
+    renderToolChangeNote(record, {
+      at: 'Tue 3 Mar, 09:12, London',
+      ownerName: null,
+      mint: () => 'a1b2c3d4e5f6',
+    }),
+  ).toBe(
+    [
+      '<system-message type="mcp" id="a1b2c3d4e5f6" at="Tue 3 Mar, 09:12, London">',
+      '[#93] tracker.item_get is listed again on its server (b2b2b2b2b2b2). The tool list holds it.',
       '</system-message id="a1b2c3d4e5f6">',
     ].join('\n'),
   );

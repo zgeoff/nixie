@@ -7,7 +7,7 @@ import type { PinDecision } from '../pin/decide-pin';
 import { hashToolForm } from '../pin/hash-tool-form';
 import { pickFormRefusal } from '../registry/pick-form-refusal';
 import type { McpToolRow } from '../rows/mcp-tables';
-import type { ToolForm } from '../types';
+import type { PinMove, PinState, ToolForm } from '../types';
 import type { ListingState } from './types';
 
 export interface ListingRequest {
@@ -50,6 +50,10 @@ export interface ToolPlan {
 
   // whether the tool's row changes
   readonly isChanged: boolean;
+
+  // The drop or return of a tool that tasks hold, which each of them reads at its next step. A
+  // refused or hidden tool never reached a task, so its drop is none.
+  readonly holderMove: Omit<PinMove, 'tool'> | null;
 }
 
 // Decides what a listing that passed does to every tool the server has held. It writes nothing: a
@@ -97,6 +101,7 @@ export function planListing(request: ListingRequest, state: ListingState): ToolP
           withdrawProposalID: row.proposal_id,
           keptProposalID: null,
           isChanged: true,
+          holderMove: pickDroppedMove(row),
         },
       ];
     });
@@ -177,6 +182,7 @@ function planListedTool(
     proposeAllow,
     withdrawProposalID,
     keptProposalID: isMoot ? null : (row?.proposal_id ?? null),
+    holderMove: pickReturnedMove(row, decision),
     isChanged:
       row === undefined ||
       row.pinned_hash !== decision.pinnedHash ||
@@ -195,6 +201,29 @@ function findOwnOverride(
   return overrides !== undefined && Object.hasOwn(overrides, name)
     ? (overrides[name] ?? null)
     : null;
+}
+
+// A removed tool that the listing holds again, with no change note of its own to tell the tasks
+// that read it gone.
+function pickReturnedMove(
+  row: McpToolRow | undefined,
+  decision: PinDecision,
+): Omit<PinMove, 'tool'> | null {
+  if (
+    row?.state !== 'removed' ||
+    decision.pinnedHash === null ||
+    !isServedState(decision.state) ||
+    (decision.move !== null && decision.move.cause !== 'forgotten')
+  ) {
+    return null;
+  }
+
+  return { fromHash: null, toHash: decision.pinnedHash, cause: 'returned' };
+}
+
+// A tool is in a task's tool list in each of these states, with its pinned form.
+function isServedState(state: PinState): boolean {
+  return state === 'exposed' || state === 'stopped_changed' || state === 'stopped_unfit';
 }
 
 function toServerName(request: ListingRequest, tool: string): string {
@@ -231,10 +260,20 @@ function planUnfitMissing(
     proposeAllow: null,
     withdrawProposalID: row?.proposal_id ?? null,
     keptProposalID: null,
+    holderMove:
+      row !== undefined && row.hidden_reason === hiddenReason ? null : pickDroppedMove(row),
     isChanged:
       row === undefined ||
       row.state !== 'stopped_unfit' ||
       row.hidden_reason !== hiddenReason ||
       isMoot,
   };
+}
+
+function pickDroppedMove(row: McpToolRow | undefined): Omit<PinMove, 'tool'> | null {
+  if (row === undefined || row.pinned_hash === null || !isServedState(row.state)) {
+    return null;
+  }
+
+  return { fromHash: row.pinned_hash, toHash: null, cause: 'dropped' };
 }

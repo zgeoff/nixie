@@ -15,7 +15,7 @@ test('it builds the inbox note of a tool whose form changed', () => {
   });
 });
 
-test.each(['allowed', 'listed', 'forgotten'] as const)(
+test.each(['listed', 'forgotten'] as const)(
   'it builds no note for a pin that moved by %s',
   (cause) => {
     const note = buildToolChangeNote(
@@ -40,3 +40,20 @@ test('it builds the inbox note of a tool that its server dropped', () => {
     payload: { tool: 'tracker.item_get', fromHash: 'old', toHash: null },
   });
 });
+
+test.each(['allowed', 'returned'] as const)(
+  'it builds the inbox note of a pin that moved by %s',
+  (cause) => {
+    const note = buildToolChangeNote(
+      { tool: 'tracker.item_get', fromHash: 'old', toHash: 'new', cause },
+      { definitions: { snapshotHash: 'sha256:test' }, thread: 'conversation' },
+    );
+
+    expect(note).toStrictEqual({
+      kind: 'tool_changed',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { tool: 'tracker.item_get', fromHash: 'old', toHash: 'new' },
+    });
+  },
+);

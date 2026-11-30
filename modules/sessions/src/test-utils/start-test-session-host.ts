@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { budgetProjections } from '@heynixie/budgets';
 import type { Clock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
-import type { Log, Projection } from '@heynixie/log/records';
+import type { Definitions, Log, Projection } from '@heynixie/log/records';
 import { logProjections } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
@@ -67,6 +67,14 @@ export interface TestSessionHostOptions {
 
   // the sources the registry reads besides its own tools, such as a proxy's servers
   readonly sources?: readonly ToolSource[];
+
+  // A log that another part of the test already writes, such as a proxy's, which the host then
+  // shares with its own tasks. The log's projections must hold the tasks, budget and sandbox ones.
+  readonly shared?: {
+    readonly log: Log;
+    readonly clock: Clock;
+    readonly definitions: () => Definitions;
+  };
 }
 
 export async function startTestSessionHost(
@@ -80,36 +88,17 @@ export async function startTestSessionHost(
 
   stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const writer = await startTestWriter({
-    dataDir,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
-  });
+  const log: Log =
+    options.shared === undefined ? await startOwnLog(stack, dataDir, options) : options.shared.log;
 
-  stack.defer(() => writer.stop());
-
-  const deploymentKey = await crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, [
-    'wrapKey',
-    'unwrapKey',
-  ]);
-
-  const log: Log = {
-    writer,
-    deploymentKey,
-    projections: [
-      ...logProjections,
-      ...budgetProjections,
-      ...tasksProjections,
-      sandboxesProjection,
-      ...(options.projections ?? []),
-    ],
-  };
-
+  const clock = options.shared?.clock ?? log.writer.clock;
+  const definitions = options.shared?.definitions ?? (() => ({ snapshotHash: 'sha256:test' }));
   const definitionStore = buildTestDefinitionStore();
 
   const context: TasksContext = {
     log,
-    clock: writer.clock,
-    definitions: () => ({ snapshotHash: 'sha256:test' }),
+    clock,
+    definitions,
     runSettings: options.runSettings ?? buildTestRunSettings(),
     runners: buildTestTaskRunners(),
     readDefinitionVersion: definitionStore.readDefinitionVersion,
@@ -181,6 +170,36 @@ export async function startTestSessionHost(
     defer: (stop) => {
       stack.defer(stop);
     },
+  };
+}
+
+async function startOwnLog(
+  stack: AsyncDisposableStack,
+  dataDir: string,
+  options: TestSessionHostOptions,
+): Promise<Log> {
+  const writer = await startTestWriter({
+    dataDir,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+  });
+
+  stack.defer(() => writer.stop());
+
+  const deploymentKey = await crypto.subtle.generateKey({ name: 'AES-KW', length: 256 }, false, [
+    'wrapKey',
+    'unwrapKey',
+  ]);
+
+  return {
+    writer,
+    deploymentKey,
+    projections: [
+      ...logProjections,
+      ...budgetProjections,
+      ...tasksProjections,
+      sandboxesProjection,
+      ...(options.projections ?? []),
+    ],
   };
 }
 

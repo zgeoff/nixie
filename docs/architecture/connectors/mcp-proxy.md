@@ -321,16 +321,22 @@ A change that moves a tool's pin, and a tool that a listing drops, each write an
 record, which marks the `mcp` live topic. `mcp.readNotices` returns the newest notices to a
 signed-in client, and `nixie mcp notices` prints them for the host.
 
-A pin that moves by a change, and a tool that a listing drops, each also write a `tool_changed`
-record in the same transaction. The record goes to the conversation's thread and to the thread of
-each task that is ready, running, waiting, paused or stopped and whose tool list names the tool, or
-the whole server with `<serverID>.*`. A task that is done, failed or closed gets none. A started
-task counts from its start, and a definition's task counts while it has an open task run. The record
-sits in the inbox and wakes no task.
+A pin that moves by a change, your accept of a changed form, a tool that a listing drops and a
+dropped tool that comes back each also write a `tool_changed` record in the same transaction. The
+record goes to the conversation's thread and to the thread of each task that is ready, running,
+waiting, paused or stopped and whose tool list names the tool, or the whole server with
+`<serverID>.*`. A task that is done, failed or closed gets none. A started task counts from its
+start, and a definition's task counts while it has an open task run. The record sits in the inbox
+and wakes no task. A tool that no task could list, such as one whose name or form the registry
+refused, writes no record when it drops, and neither does the accept of a form for a tool its server
+dropped. A dropped tool that an override file names stays in the tool list, stopped, in the form it
+was pinned, and its drop writes its record once.
 
 The next step reads the record as a system message of type `mcp`. For a change it names the tool
 with the first 12 hex digits of its old and new hash, and says the tool list holds the new form. For
-a drop it says the tool is gone. A first pin and the accept of a stopped tool write no such record.
+a drop it says the tool is gone, with the first 12 digits of the hash it had. For a tool that its
+server lists again it says the tool list holds it, so a task that reads the drop and the return
+together sees both in order. A first pin and a forget write no such record.
 
 Each step lists the tools again, so a step that starts after the change lists the new form. A worker
 keeps the form it started with, because its model loop lists the tools once, and its caller takes

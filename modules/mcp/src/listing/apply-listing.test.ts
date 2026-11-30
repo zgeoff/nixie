@@ -303,3 +303,83 @@ test('it reports a tool that the next listing drops as a pin move with no new ha
     [],
   ]);
 });
+
+test('it reports no drop for a tool that no task could hold, because the registry refused its form', async () => {
+  const ctx = await setupTest();
+
+  const refused = buildToolForm({ inputSchema: { type: 'string' } });
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [refused] });
+
+  const dropped = await ctx.mcp.list('tracker', { forms: [] });
+  const notices = await ctx.mcp.readNotices();
+
+  expect(dropped).toStrictEqual([]);
+  expect(notices).toHaveLength(1);
+});
+
+test('it reports the drop of a pinned tool that an override names, once', async () => {
+  const ctx = await setupTest();
+
+  const overrides = {
+    item_get: {
+      effects: ['send'],
+      destinations: [],
+      amount: null,
+      content: null,
+      reconcile: null,
+    },
+  } as const;
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+
+  const dropped = await ctx.mcp.list('tracker', { forms: [], overrides });
+  const repeated = await ctx.mcp.list('tracker', { forms: [], overrides });
+
+  expect([dropped, repeated]).toStrictEqual([
+    [
+      {
+        tool: 'tracker.item_get',
+        fromHash: hashToolForm(buildToolForm()),
+        toHash: null,
+        cause: 'dropped',
+      },
+    ],
+    [],
+  ]);
+});
+
+test('it reports a dropped tool that its server lists again with the same form as returned', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [] });
+
+  const returned = await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+
+  expect(returned).toStrictEqual([
+    {
+      tool: 'tracker.item_get',
+      fromHash: null,
+      toHash: hashToolForm(buildToolForm()),
+      cause: 'returned',
+    },
+  ]);
+});
+
+test('it reports a dropped tool that its server lists again changed as changed, with no return', async () => {
+  const ctx = await setupTest();
+
+  const changed = buildToolForm({ description: 'Read one item, and say who owns it.' });
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [] });
+
+  const returned = await ctx.mcp.list('tracker', { forms: [changed] });
+
+  expect(returned.map((move) => move.cause)).toStrictEqual(['changed']);
+});

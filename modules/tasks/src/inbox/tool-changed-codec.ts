@@ -1,8 +1,9 @@
 import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
 
-// A tool of an outside source changed and its change applied with no allow. The note sits in the
-// inbox of the conversation, which reads it with its next turn and wakes nothing.
+// A tool of an outside source changed, was dropped or came back, which applies at once. The note
+// sits in the inbox of the conversation and of each task that holds the tool, which read it at
+// their next step and wake on nothing. A null new hash is a drop, and a null old hash a return.
 export const toolChangedCodec = defineRecordCodec(
   'tool_changed',
   z.object({
