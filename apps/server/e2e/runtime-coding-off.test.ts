@@ -47,6 +47,8 @@ test('it leaves coding out of the features that nixie.read reports when the conf
   expect(read.features).not.toContain('coding');
 });
 
+// The API has no procedure of its own for coding, so there is none to answer FEATURE_OFF. The
+// approval chain is the one place that API output names a coding session.
 test('it names the supervising task, and no coding session, in the approval chain of a coding task when the config has no coding section', async () => {
   const ctx = await setupTest();
   const seed = await seedCodingApproval(ctx.nixie);

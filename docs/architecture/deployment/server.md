@@ -128,13 +128,15 @@ turns MCP off, so keep the `mcp` section of a deployment that lists MCP servers 
 deployment with no `coding` section turns coding off, so keep the `coding` section of a deployment
 that runs coding sessions, and move its gateway token from the top-level `atc_token` entry of the
 secrets file to the `atc_token` entry of `connector_credentials`. If the
-`web_fetch.secret_own_values` list names `atc_token`, remove that name: the selector takes only the
-entry names of the secrets file, and nixie refuses to start on a name it does not know. The
-`connector_credentials` name scans every value of that group, so the moved token stays in the scan.
-A feature that is off starts none of its parts, needs none of its images and offers none of its
-tools or pages. Read [the design](../../design/queue/feature-switches.md) for the full rules. The
-code still breaks them in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`,
-or as a table in [the ports doc](../ports.md).
+`web_fetch.secret_own_values` list names `atc_token`, replace that name with `connector_credentials`
+unless the list already has it: the selector takes only the entry names of the secrets file, nixie
+refuses to start on a name it does not know, and a list that names only `atc_token` would scan
+nothing once the name is gone. The `connector_credentials` name scans every value of that group, so
+the moved token stays in the scan. A feature that is off starts none of its parts, needs none of its
+images and offers none of its tools or pages. Read
+[the design](../../design/queue/feature-switches.md) for the full rules. The code still breaks them
+in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
+[the ports doc](../ports.md).
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.
