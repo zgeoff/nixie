@@ -185,9 +185,6 @@ test('it retires and unretires a note in a conversation with no approval', async
 
   const stopped = await ctx.waitForExit();
 
-  expect([
-    retired?.['isRetired'],
-    unretired?.['isRetired'],
-    stopped.records.map((record) => record.kind),
-  ]).toStrictEqual([true, false, expect.not.arrayContaining(['policy.action_proposed'])]);
+  expect([retired?.['isRetired'], unretired?.['isRetired']]).toStrictEqual([true, false]);
+  expect(stopped.records.map((record) => record.kind)).not.toContain('policy.action_proposed');
 });

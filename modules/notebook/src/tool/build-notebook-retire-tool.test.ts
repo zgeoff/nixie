@@ -144,14 +144,11 @@ test('it answers the current state and appends no notebook record for a retire o
 
   invariant(first.status === 'ok' && read.status === 'ok');
 
-  expect({
-    records: after,
-    second,
-    readRetiredAt: read.result['retiredAt'],
-  }).toStrictEqual({
+  expect(second).toStrictEqual(first);
+
+  expect({ records: after, retiredAt: read.result['retiredAt'] }).toStrictEqual({
     records: before,
-    second: first,
-    readRetiredAt: first.result['retiredAt'],
+    retiredAt: first.result['retiredAt'],
   });
 });
 
@@ -165,14 +162,16 @@ test('it answers the current state and appends no notebook record for an unretir
 
   invariant(outcome.status === 'ok' && read.status === 'ok');
 
-  expect({
-    records: after,
-    result: outcome.result,
-    readRetiredAt: read.result['retiredAt'],
-  }).toStrictEqual({
+  expect(outcome.result).toStrictEqual({
+    note,
+    title: 'Boiler notes',
+    isRetired: false,
+    retiredAt: null,
+  });
+
+  expect({ records: after, retiredAt: read.result['retiredAt'] }).toStrictEqual({
     records: before,
-    result: { note, title: 'Boiler notes', isRetired: false, retiredAt: null },
-    readRetiredAt: null,
+    retiredAt: null,
   });
 });
 
@@ -211,15 +210,14 @@ test.each([
     const outcome = await ctx.call(row.tool, { note });
     const after = await ctx.readNotebookRecords();
 
-    expect({ outcome, records: after }).toStrictEqual({
-      outcome: {
-        status: 'ok',
-        result: { refused: 'UNKNOWN_NOTE', message: `no note has the ID ${note}` },
-        record: { refused: 'UNKNOWN_NOTE' },
-        refusalCode: 'UNKNOWN_NOTE',
-      },
-      records: before,
+    expect(outcome).toStrictEqual({
+      status: 'ok',
+      result: { refused: 'UNKNOWN_NOTE', message: `no note has the ID ${note}` },
+      record: { refused: 'UNKNOWN_NOTE' },
+      refusalCode: 'UNKNOWN_NOTE',
     });
+
+    expect(after).toStrictEqual(before);
   },
 );
 
