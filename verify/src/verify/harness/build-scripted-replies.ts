@@ -203,6 +203,10 @@ export function buildScriptedReplies(
 
   const { reply: taskReply, memory: taskMemory, ...task } = reply.task;
 
+  // A task writes memory only when its start grants the read and the tool
+  const taskStart =
+    taskMemory === undefined ? task : { ...task, memory: 'read', tools: ['memory.remember'] };
+
   const taskProposal =
     taskMemory === undefined
       ? []
@@ -235,7 +239,7 @@ export function buildScriptedReplies(
     ...driveCreate,
     ...forgetNote,
     ...handover,
-    { toolUse: { name: 'mcp__nixie__task_start', input: task }, ...forConversation },
+    { toolUse: { name: 'mcp__nixie__task_start', input: taskStart }, ...forConversation },
     { text: reply.text, ...forCost, ...forConversation },
     ...handoverAnswer,
     ...taskProposal,
@@ -267,6 +271,7 @@ function isGmailWakeTurn(body: ScriptedBody): boolean {
   return body.tools?.some((tool) => tool.name === 'mcp__nixie__gmail_wake_set') === true;
 }
 
+// A draw, an edit of the picture it made, and a list of the pictures. The edit names the picture
 // by the ID the draw's result gave the model.
 function buildDrawingReplies(
   draw: NonNullable<z.output<typeof controlRoutes.addReply.input>['draw']>,

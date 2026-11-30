@@ -245,8 +245,9 @@ reaches the step at once.
   they never fire, releases each message wait that the task has open on another task, and withdraws
   each open proposal the task made, of every kind, in the transaction of the stop, so no card for a
   stopped task waits for an answer that can no longer act. A proposal that another task merged into
-  stays open, as [memory writes](../memory/writes.md) describe. A stopped task takes inbox input and
-  leaves it unread.
+  stays open, as [memory writes](../memory/writes.md) describe, and its card then names no task. A
+  call that asks after the stop fails, because its step no longer holds its lease. A stopped task
+  takes inbox input and leaves it unread.
 - **Restart** of a stopped task returns it to the ready or waiting state that the task saved when it
   last left one of them, the state that a pause keeps. A task paused before the stop therefore comes
   back ready or waiting, never paused. A restart of a failed task returns it to ready. Either goes

@@ -3,7 +3,12 @@ import { readUnknownOutcomes } from '@heynixie/actions';
 import { readMessageTimeZone } from '@heynixie/connectors/time';
 import { buildActionProposalSentence } from '@heynixie/policy/action';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
-import { pickPasskeyChoices, pickProposalChoices, readOpenProposals } from '@heynixie/proposals';
+import {
+  pickPasskeyChoices,
+  pickProposalChoices,
+  readLeftProposalIDs,
+  readOpenProposals,
+} from '@heynixie/proposals';
 import type { APIContext, ReadViewMemory } from '../types';
 import { defaultApprovalSettings } from '../utils/default-api-settings';
 import { collectOrderedRows, pickApprovalGroup } from './collect-ordered-rows';
@@ -25,6 +30,16 @@ export async function readApprovalItems(
 
   const directory = new Map(context.settings.taskDirectory.map((task) => [task.taskID, task.name]));
 
+  const proposers = [...new Set(rows.flatMap((row) => row.taskID ?? row.thread ?? []))];
+
+  const leftByProposer = new Map<string, ReadonlySet<string>>();
+
+  for (const proposer of proposers) {
+    const left = await readLeftProposalIDs(db, [proposer]);
+
+    leftByProposer.set(proposer, left);
+  }
+
   const items = rows.flatMap((row) => {
     const body = bodies.get(row.id);
 
@@ -32,7 +47,11 @@ export async function readApprovalItems(
       return [];
     }
 
-    const taskID = row.taskID ?? row.thread;
+    const proposer = row.taskID ?? row.thread;
+
+    // A card that stays open after its first proposer took its stake back names no one task
+    const taskID =
+      proposer !== null && leftByProposer.get(proposer)?.has(row.id) === true ? null : proposer;
 
     return [
       {

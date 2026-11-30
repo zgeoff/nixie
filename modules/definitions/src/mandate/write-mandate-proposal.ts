@@ -18,6 +18,9 @@ export interface MandateProposalOptions {
 export interface MandateProposal {
   readonly input: MandateInput;
   readonly proposedBy: 'owner' | 'nixie';
+
+  // the thread of the task that proposes it, or null for the owner
+  readonly thread: string | null;
 }
 
 export type MandateProposalResult =
@@ -70,7 +73,7 @@ export async function writeMandateProposal(
       riskClass: facts.riskClass,
       actionHash: facts.actionHash,
       ruleHash: null,
-      thread: null,
+      thread: proposal.thread,
       taskID: null,
       deadlineAt: picked.expires,
       sameThing: null,

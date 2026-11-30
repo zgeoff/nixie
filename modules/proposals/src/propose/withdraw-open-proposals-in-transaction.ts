@@ -1,4 +1,5 @@
 import type { Transaction } from 'kysely';
+import invariant from 'tiny-invariant';
 import type { ProposeDeps } from '../answer/types';
 import type { ProposalTables } from '../rows/proposal-tables';
 import { withdrawInTransaction } from './withdraw-in-transaction';
@@ -28,7 +29,14 @@ export async function withdrawOpenProposalsInTransaction(
 
   for (const row of open) {
     if (!options.skipFamilies.includes(row.family)) {
-      await withdrawInTransaction(deps, tx, row.proposal_id, { byProposer: false });
+      const withdrawal = await withdrawInTransaction(deps, tx, row.proposal_id, {
+        byProposer: false,
+      });
+
+      invariant(
+        withdrawal.status !== 'refused',
+        `the stop has no handler for the ${row.family} proposal ${row.proposal_id}`,
+      );
     }
   }
 }

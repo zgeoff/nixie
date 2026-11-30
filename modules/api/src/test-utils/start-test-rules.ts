@@ -298,7 +298,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
           tx,
           context,
           { maxHours: 24, readZone: () => Promise.resolve('Australia/Sydney') },
-          { input, proposedBy },
+          { input, proposedBy, thread: null },
         ),
       ),
   };

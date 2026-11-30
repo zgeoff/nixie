@@ -10,6 +10,7 @@ import { buildBuiltInBudgets } from '@heynixie/budgets';
 import { callBudgetName } from '@heynixie/calls';
 import type { FeatureID } from '@heynixie/contract';
 import {
+  checkPromptProposal,
   makeReadDefinitionRunPolicy,
   readDefinitionNotices,
   readDefinitionVersion,
@@ -128,6 +129,10 @@ export async function createServerContext(
     withdrawTaskProposals: async (tx, taskID) => {
       const deps = buildProposalCoreDeps(apiContext, {
         readMemory: () => null,
+        findPrompts: () => ({
+          readInForce: () => inForce.read(),
+          checkProposal: checkPromptProposal,
+        }),
         runInForceSeed: () => Promise.resolve(),
       });
 

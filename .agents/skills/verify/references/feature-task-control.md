@@ -11,10 +11,11 @@ button and a Stop button:
 | ------ | ------------------ | ------------------------------- | ------------------------- |
 | Pause  | `paused`           | `waiting`, the state to restore | `task.paused`             |
 | Resume | `waiting`          | `null`                          | `task.resumed`            |
-| Stop   | `stopped`          | `waiting`, the state to restore | `task.stopped`            |
+| Stop   | `stopped`          | `waiting`, the state to restore | `task.run_ended`          |
 
 The task also proposes a memory in its first turn. A stop withdraws that proposal, so no card for
-the stopped task waits on the approvals page.
+the stopped task waits on the approvals page. The stop writes `task.stopped`, then
+`proposals.settled` for the withdrawn proposal, then `task.run_ended`, which is the last record.
 
 Run this journey on `local` only. It needs a scripted model to start the task, and the `task`
 command, which reads the list of tasks from the harness that runs nixie on `local`. `preview` has
@@ -143,7 +144,7 @@ Before you start:
 11. Check the stopped task and its proposal:
 
     ```bash
-    bun verify task --name 'Tide tables' --state stopped --record task.stopped
+    bun verify task --name 'Tide tables' --state stopped --record task.run_ended
     bun verify db query "select state from proposals where family = 'memory' and thread = '<taskID>'"
     bun verify browser goto /proposals
     bun verify browser snapshot
@@ -161,5 +162,5 @@ The feature works when all 3 checks hold:
   `task.paused`, and its page shows "Paused".
 - After Resume, in step 8: the task is `waiting`, its `resume_state` is `null`, and its last record
   is `task.resumed`.
-- After Stop, in step 11: the task is `stopped`, its last record is `task.stopped`, its memory
+- After Stop, in step 11: the task is `stopped`, its last record is `task.run_ended`, its memory
   proposal is `withdrawn`, and the approvals page shows no card for it.

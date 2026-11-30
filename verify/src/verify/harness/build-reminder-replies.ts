@@ -46,5 +46,3 @@ function readRelatedShortID(body: ScriptedBody): string {
 
   return shortID;
 }
-
-// A draw, an edit of the picture it made, and a list of the pictures. The edit names the picture

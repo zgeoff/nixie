@@ -832,6 +832,46 @@ test('it calls the named tool of an MCP server before the closing reply', () => 
   ]);
 });
 
+test('it starts the task with the memory read and the remember tool when it proposes a memory', () => {
+  const replies = buildScriptedReplies({
+    text: 'I started the tide tables.',
+    task: {
+      name: 'Tide tables',
+      brief: 'Write down the tides.',
+      reply: 'Tides noted.',
+      memory: 'The harbour wall floods at spring tides',
+    },
+  });
+
+  const start = replies.find(
+    (reply) => 'toolUse' in reply && reply.toolUse.name === 'mcp__nixie__task_start',
+  );
+
+  expect(start).toMatchObject({
+    toolUse: {
+      input: {
+        name: 'Tide tables',
+        brief: 'Write down the tides.',
+        memory: 'read',
+        tools: ['memory.remember'],
+      },
+    },
+  });
+});
+
+test('it starts the task with no memory grant when it proposes none', () => {
+  const replies = buildScriptedReplies({
+    text: 'I started the tide tables.',
+    task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
+  });
+
+  const start = replies.find(
+    (reply) => 'toolUse' in reply && reply.toolUse.name === 'mcp__nixie__task_start',
+  );
+
+  expect(start).not.toMatchObject({ toolUse: { input: { memory: 'read' } } });
+});
+
 test('it queues the memory proposal of a started task before its reply, for the task alone', () => {
   const replies = buildScriptedReplies({
     text: 'I started the tide tables.',
