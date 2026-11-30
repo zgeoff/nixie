@@ -35,6 +35,8 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/host/create-host-router.ts',
     ],
     images: [
+      'modules/connectors/src/image',
+      'modules/connectors/src/entries/image',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/images-contract.ts',
       'libs/contract/src/contract/live-topic-schema.ts',
@@ -55,7 +57,14 @@ export const leakExceptions: LeakExceptions = {
       'modules/sessions/src/worker/create-worker-stops.ts',
       'modules/sessions/src/worker/run-worker.ts',
     ],
+    search: [
+      'modules/connectors/src/search',
+      'modules/connectors/src/entries/search',
+      'modules/connectors/src/types.ts',
+    ],
     computer: [
+      'modules/connectors/src/computer',
+      'modules/connectors/src/entries/computer',
       'libs/contract/src/contract/computer-contract.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/live-topic-schema.ts',
@@ -67,6 +76,9 @@ export const leakExceptions: LeakExceptions = {
       'modules/sandbox/src/types.ts',
     ],
     code: [
+      'modules/connectors/src/code',
+      'modules/connectors/src/entries/code',
+      'modules/connectors/src/computer/build-shell-tools.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/file/code-file-schema.ts',
       'modules/api/src/image/write-image-forget.ts',
@@ -306,9 +318,5 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'GEO-2881',
     },
   ],
-  imports: [
-    { where: 'modules/actions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/sessions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-  ],
+  imports: [],
 };

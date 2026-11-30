@@ -97,42 +97,42 @@ allows: a test in the models module fails when the two lists differ.
 
 Each row of this table is a place where a core module names a feature ID or an outside service, or
 depends on a feature module. In the middle column, a name in code font is a feature ID or an outside
-service that the place names, and a phrase such as "the connectors module" is a feature module that
-the place imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`.
-Remove a row and its entries together when the row's work item lands.
+service that the place names, and a module's name in plain words is a feature module that the place
+imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`. Remove a row
+and its entries together when the row's work item lands.
 
-| Place              | Names or depends on   | Work item                                            |
-| ------------------ | --------------------- | ---------------------------------------------------- |
-| `libs/contract`    | `coding`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/actions`  | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/api`      | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sessions` | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills`   | `github`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place            | Names or depends on | Work item                                            |
+| ---------------- | ------------------- | ---------------------------------------------------- |
+| `libs/contract`  | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/skills` | `github`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
 `GoogleProvider` interface. The `connector-google` adapter fills that interface with Google's hosts,
 its OAuth consent, its setup steps and its scope check, and depends on the `google` module alone.
 
-The memory, notebook and skills modules reach a feature module only through another leaking module,
-such as the sessions module. They have no import entry, and carry the `leaking` tag until the
-entries of the modules they depend on go.
+The connectors module is a core module, though it holds the computer, code, search and images tools.
+Its `computer`, `code`, `search` and `image` folders hold their feature's own name, so the
+exceptions file lists them under `owned`. The computer feature's own code holds its name in 4
+packages: the computer tools in `modules/connectors`, the computer procedures in `modules/api`, the
+image keys in `modules/sandbox`, and the computer contract and live topic in `libs/contract`.
 
-The images feature's own code holds its name in 2 core packages, as the computer's does: the images
-procedures in `modules/api/src/image`, and the images contract, the contract's `images` key and the
-`images` live topic in `libs/contract`. The exceptions file lists each path under `owned`.
+The images feature's own code holds its name in 3 core packages: the image tools in
+`modules/connectors`, the images procedures in `modules/api/src/image`, and the images contract, the
+contract's `images` key and the `images` live topic in `libs/contract`. The exceptions file lists
+each path under `owned`.
 
-The spend feature's own code holds its name in the same 3 core packages: the spend contract, the
-host contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
+The spend feature's own code holds its name in 3 core packages: the spend contract, the host
+contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
 feature procedures and the answers of the spend procedures while the feature is off in
 `modules/api`; and the wait notice text and the refusal of a worker in `modules/sessions`. A Resume
 handler of `modules/api` throws the refusal that the spend module reads, and names nothing of spend.
 
-The mcp feature's own code holds its name in the same 2 core packages: the MCP and host MCP
-contracts, the notice schema, the sign-in state prefix and the `mcp` key and live topic in
-`libs/contract`, and the answers of the MCP procedures while the feature is off in `modules/api`.
-The MCP procedures, the override files of the definitions, the `tool_changed` inbox note and the
-`mcp` family of proposals live in `modules/mcp`, and the root fills the core lists with them.
+The mcp feature's own code holds its name in 2 core packages: the MCP and host MCP contracts, the
+notice schema, the sign-in state prefix and the `mcp` key and live topic in `libs/contract`, and the
+answers of the MCP procedures while the feature is off in `modules/api`. The MCP procedures, the
+override files of the definitions, the `tool_changed` inbox note and the `mcp` family of proposals
+live in `modules/mcp`, and the root fills the core lists with them.
 
 These ordinary words match a feature ID, but none of them means the code, web search, images or mail
 feature. Each one stays, with its reason in the exceptions file:

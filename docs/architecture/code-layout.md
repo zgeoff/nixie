@@ -113,21 +113,21 @@ dependency against the rules in the root `turbo.json`. The check fails on a depe
 deny, an import of a workspace package that the importer does not declare, an import of a file
 outside the importer's package, and a cycle between packages.
 
-| Tag           | Packages                                           | May depend on                                                         |
-| ------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
-| `app`         | `apps/server`, `apps/model-gateway`                | the other apps, the client, the backup job, modules, adapters, libs   |
-| `client`      | `apps/web`                                         | libs without `server-only`                                            |
-| `sidecar`     | `apps/backup-job`                                  | modules, libs                                                         |
-| `core`        | the core modules                                   | core modules, libs                                                    |
-| `feature`     | the feature modules                                | modules, libs                                                         |
-| `leaking`     | the core modules that still reach a feature module | modules, libs                                                         |
-| `adapter`     | `adapters/*`                                       | modules, libs                                                         |
-| `guest`       | `guests/*`                                         | libs without `server-only`                                            |
-| `lib`         | `libs/*`                                           | libs                                                                  |
-| `deploy`      | `deploy/pulumi-k8s`                                | no workspace package                                                  |
-| `verify`      | `verify/`                                          | the apps, the client, the backup job, modules, adapters, libs         |
-| `integration` | `integration/`                                     | the apps, the client, the backup job, modules, adapters, libs         |
-| `eval`        | `evals/`                                           | the apps, the client, the backup job, modules, adapters, guests, libs |
+| Tag           | Packages                            | May depend on                                                         |
+| ------------- | ----------------------------------- | --------------------------------------------------------------------- |
+| `app`         | `apps/server`, `apps/model-gateway` | the other apps, the client, the backup job, modules, adapters, libs   |
+| `client`      | `apps/web`                          | libs without `server-only`                                            |
+| `sidecar`     | `apps/backup-job`                   | modules, libs                                                         |
+| `core`        | the core modules                    | core modules, libs                                                    |
+| `feature`     | the feature modules                 | modules, libs                                                         |
+| `leaking`     | no module today                     | modules, libs                                                         |
+| `adapter`     | `adapters/*`                        | modules, libs                                                         |
+| `guest`       | `guests/*`                          | libs without `server-only`                                            |
+| `lib`         | `libs/*`                            | libs                                                                  |
+| `deploy`      | `deploy/pulumi-k8s`                 | no workspace package                                                  |
+| `verify`      | `verify/`                           | the apps, the client, the backup job, modules, adapters, libs         |
+| `integration` | `integration/`                      | the apps, the client, the backup job, modules, adapters, libs         |
+| `eval`        | `evals/`                            | the apps, the client, the backup job, modules, adapters, guests, libs |
 
 The backup job's own source imports libs alone, so it never reaches the modules that hold the
 deployment key; its `e2e/` suites seed real log data, so its dev dependencies reach the modules. An
