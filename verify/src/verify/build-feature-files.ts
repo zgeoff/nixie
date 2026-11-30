@@ -169,9 +169,9 @@ const coding = [
   ...tasks,
 ] as const;
 
-// What decides whether coding is on: the switch, the config section, and the parts that the switch
-// tags
-const codingSwitch = [
+// What decides whether a feature is on: the switch, the config section, and the parts that the
+// switch tags
+const featureSwitch = [
   'apps/server/src/feature/list-features-on.ts',
   'apps/server/src/deployment/deployment-config-schema.ts',
   'apps/server/config.schema.json',
@@ -318,12 +318,13 @@ const ownPaths = {
   'task-control': ['libs/task-control/**', ...tasks, connectionStatus],
   'coding-session': coding,
   'coding-supervision': coding,
-  'coding-off': [...coding, ...codingSwitch],
+  'coding-off': [...coding, ...featureSwitch],
   'call-hand-off': calls,
   'call-screen': calls,
   'call-device-show': [...calls, ...devices],
   'device-view': devices,
   'mail-wake': ['modules/mail/**', 'apps/server/src/mail/**'],
+  'mail-off': ['modules/mail/**', 'apps/server/src/mail/**', ...featureSwitch],
   'phone-text': ['modules/phone/**', 'adapters/phone-twilio/**', 'apps/server/src/phone/**'],
   drawing: images,
   'images-page': images,

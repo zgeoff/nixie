@@ -127,6 +127,7 @@ test.each([
   ['apps/server/src/deployment/deployment-config-schema.ts', 'coding-off'],
   ['apps/server/src/part/work-part-declarations.ts', 'coding-off'],
   ['apps/server/src/part/front-part-declarations.ts', 'coding-off'],
+  ['apps/server/src/feature/list-features-on.ts', 'mail-off'],
 ])('it flags %s, a file inside a core folder, for %s', async (path, feature) => {
   const ctx = await setupTest();
 

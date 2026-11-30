@@ -24,7 +24,7 @@ fails a PR that changes a feature with no verdict.
 - [Targets](#targets): check a change on a launch target.
 - [Commands](#commands): read `--help` before you guess a flag.
 - [Edit the skill and the registry](#edit-the-skill-and-the-registry): map each new file that no
-  feature's entry imports, read the reference before you edit the skill, and run `lint`.
+  feature's entry imports, and run `lint`.
 
 ## References
 
@@ -70,6 +70,7 @@ fails a PR that changes a feature with no verdict.
 | devices-off        | Turn devices off                                 | [references/feature-devices-off.md](references/feature-devices-off.md)               |
 | mcp-off            | Turn MCP off                                     | [references/feature-mcp-off.md](references/feature-mcp-off.md)                       |
 | coding-off         | Turn coding off                                  | [references/feature-coding-off.md](references/feature-coding-off.md)                 |
+| mail-off           | Turn mail off                                    | [references/feature-mail-off.md](references/feature-mail-off.md)                     |
 | search-images-off  | Turn search and images off                       | [references/feature-search-images-off.md](references/feature-search-images-off.md)   |
 | spend-routes       | Read each route's counts                         | [references/feature-spend-routes.md](references/feature-spend-routes.md)             |
 | device-in-browser  | Open the browser's own device full screen        | [references/feature-device-in-browser.md](references/feature-device-in-browser.md)   |

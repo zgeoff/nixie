@@ -30,6 +30,11 @@ export const lastFeatures = [
     ...buildFeatureFiles('coding-off'),
   },
   {
+    name: 'mail-off',
+    summary: 'Turn mail off',
+    ...buildFeatureFiles('mail-off'),
+  },
+  {
     name: 'search-images-off',
     summary: 'Turn search and images off',
     ...buildFeatureFiles('search-images-off'),
