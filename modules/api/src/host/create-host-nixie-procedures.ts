@@ -1,4 +1,3 @@
-// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import {
   pauseNixieInTransaction,
   readPauseSince,
