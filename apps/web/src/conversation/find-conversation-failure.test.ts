@@ -126,6 +126,26 @@ test('it finds a turn that waits for your retry with no retry time', () => {
   });
 });
 
+test('it finds a turn that waits for your retry when its stored record has a reason and no cause', () => {
+  const errored = buildMockLogRecord({
+    kind: 'task.step_errored',
+    task: {
+      errorLimit: 3,
+      errors: 1,
+      isWaitingForRetry: true,
+      reason: 'model_api.quota',
+      stepKey: 'conversation:4',
+      taskID: 'conversation',
+    },
+  });
+
+  expect(findConversationFailure([errored])).toStrictEqual({
+    errors: 1,
+    cause: 'The model provider refused the call',
+    retryAt: null,
+  });
+});
+
 test('it finds no failure once you retried the failed turn', () => {
   const errored = buildMockLogRecord({
     kind: 'task.step_errored',

@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { spendStopClearedCodec } from '../record/spend-stop-cleared-codec';
 import { buildSpendSeeder } from '../test-utils/build-spend-seeder';
 import { startTestSpend } from '../test-utils/start-test-spend';
 import { readSpendStopSince } from './read-spend-stop-since';
@@ -8,7 +6,7 @@ import { readSpendStopSince } from './read-spend-stop-since';
 async function setupTest() {
   const spend = await startTestSpend();
 
-  return { ...spend, seed: buildSpendSeeder(spend) };
+  return { ...spend, seed: buildSpendSeeder(spend.context) };
 }
 
 test('it reads null while no stop stands', async () => {
@@ -18,10 +16,11 @@ test('it reads null while no stop stands', async () => {
   expect(since).toBeNull();
 });
 
-test('it reads the time of the record that set the stop, and the time of a later trip that replaces it', async () => {
+test('it reads the time of a later trip once the earlier stop has cleared', async () => {
   const ctx = await setupTest();
 
   await ctx.seed.stop();
+  await ctx.seed.stopCleared();
 
   ctx.clock.advance(60_000);
 
@@ -38,16 +37,7 @@ test('it reads null after the stop clears', async () => {
   const ctx = await setupTest();
 
   await ctx.seed.stop();
-
-  await withWriteTransaction(ctx.writer, (tx) =>
-    writeRecordsInTransaction(tx, ctx.log, [
-      {
-        kind: 'spend.stop_cleared',
-        definitions: { snapshotHash: 'sha256:test' },
-        payload: spendStopClearedCodec.encode({ reason: 'reset' }),
-      },
-    ]),
-  );
+  await ctx.seed.stopCleared();
 
   const since = await readSpendStopSince(ctx.writer.db);
 

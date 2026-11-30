@@ -7,7 +7,7 @@ import { startTestSpend } from './start-test-spend';
 test('it seeds a standing stop that the stop read finds', async () => {
   const spend = await startTestSpend();
 
-  await buildSpendSeeder(spend).stop();
+  await buildSpendSeeder(spend.context).stop();
 
   const since = await readSpendStopSince(spend.writer.db);
 
@@ -17,7 +17,7 @@ test('it seeds a standing stop that the stop read finds', async () => {
 test('it seeds a clear that ends the standing stop', async () => {
   const spend = await startTestSpend();
 
-  const seed = buildSpendSeeder(spend);
+  const seed = buildSpendSeeder(spend.context);
 
   await seed.stop();
   await seed.stopCleared();
@@ -30,7 +30,7 @@ test('it seeds a clear that ends the standing stop', async () => {
 test('it seeds a route hold that the gate of the task reads', async () => {
   const spend = await startTestSpend();
 
-  await buildSpendSeeder(spend).routeHold('task-a', 'plum-route');
+  await buildSpendSeeder(spend.context).routeHold('task-a', 'plum-route');
 
   const holds = await readSpendRouteHolds(spend.writer.db, 'plum-route');
 

@@ -15,7 +15,7 @@ async function setupTest() {
 
   const spend = await startTestSpend();
 
-  return { ...spend, seed: buildSpendSeeder(spend) };
+  return { ...spend, seed: buildSpendSeeder(spend.context) };
 }
 
 test('it holds a task while the spending stop stands, and reads the time of the stop', async () => {

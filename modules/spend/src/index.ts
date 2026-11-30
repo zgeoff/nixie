@@ -20,6 +20,7 @@ export { readSpendRouteRaises } from './stop/read-spend-route-raises';
 export { readSpendProviderRaises } from './stop/read-spend-provider-raises';
 export { readSpendProviderStops } from './stop/read-spend-provider-stops';
 export type { SpendProviderStopRow } from './stop/read-spend-provider-stops';
+export { spendInboxKinds } from './notice/spend-inbox-kinds';
 export { spendHoldSource } from './gate/spend-hold-source';
 export { spendProjections } from './projection/spend-projections';
 export { writeMissedTurns } from './projection/write-missed-turns';

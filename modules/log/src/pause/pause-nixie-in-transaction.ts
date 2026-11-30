@@ -10,6 +10,9 @@ export interface PauseNixieRequest {
   readonly recoveryID: string | null;
   readonly by: string | null;
   readonly definitions: Definitions;
+
+  // a pause that keeps any pause already standing, and writes none beside it
+  readonly yieldsToStandingPause?: boolean;
 }
 
 export async function pauseNixieInTransaction(
@@ -21,7 +24,7 @@ export async function pauseNixieInTransaction(
 
   const pause = await readPause(tx);
 
-  if (pause !== null && request.cause === 'spending') {
+  if (pause !== null && request.yieldsToStandingPause === true) {
     return;
   }
 

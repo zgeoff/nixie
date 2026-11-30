@@ -26,4 +26,5 @@ export type {
 } from '../../types';
 
 export { readTurnBatch } from '../../turn/read-turn-batch';
+export { renderSpendWaitNotice } from '../../inbox/render-spend-wait-notice';
 export { renderToldWaitNotices } from '../../inbox/render-told-wait-notices';

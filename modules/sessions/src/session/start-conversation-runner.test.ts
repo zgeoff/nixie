@@ -17,7 +17,7 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec, resolveRoleProfile } from '@heynixie/models';
 import { buildMockModelsConfig, buildStubModelMeter } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { waitNoticeCodec, writeInboxRecords } from '@heynixie/tasks/inbox';
+import { inboxKinds, waitNoticeCodec, writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
   createConversationTask,
@@ -29,6 +29,7 @@ import { waitForCondition } from '@heynixie/testing';
 import type { InboxMessage } from '@heynixie/wire/guest';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { renderSpendWaitNotice } from '../inbox/render-spend-wait-notice';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildStubLiveTurnScript } from '../test-utils/build-stub-live-turn-script';
 import { buildStubSessionScript } from '../test-utils/build-stub-session-script';
@@ -63,6 +64,19 @@ type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
 
 async function setupTest() {
   const tasks = await startTestTasks();
+
+  // the spend module adds the wait notice in a running nixie, and sessions depends on no feature
+  inboxKinds.set([
+    {
+      kind: waitNoticeCodec.kind,
+      wakes: () => false,
+      render: (record, context) => renderSpendWaitNotice(record, context.at),
+    },
+  ]);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
 
   const testDefinitions = {
     persona: 'You are nixie.',

@@ -12,7 +12,6 @@ const coreInboxKinds: ReadonlySet<string> = new Set([
   'trigger.mail_woke',
   'task.limit_notice',
   'recovery.notice',
-  'spend.wait_notice',
   'policy.action_answered',
   'proposals.settled',
   'proposals.deferred',

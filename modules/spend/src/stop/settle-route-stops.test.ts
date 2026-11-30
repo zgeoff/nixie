@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
 import {
   buildMockGatewayStatus,
@@ -7,9 +7,10 @@ import {
 } from '@heynixie/models/test-utils';
 import { buildMockTaskMessageView } from '@heynixie/sessions/test-utils';
 import { readTurnBatch, renderToldWaitNotices } from '@heynixie/sessions/turn';
-import { waitNoticeCodec } from '@heynixie/tasks/inbox';
+import { inboxKinds, waitNoticeCodec } from '@heynixie/tasks/inbox';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { spendInboxKinds } from '../notice/spend-inbox-kinds';
 import { holdTaskOnRoute } from '../route/hold-task-on-route';
 import { startTestSpend } from '../test-utils';
 import { readSpendFacts } from './read-spend-facts';
@@ -20,6 +21,12 @@ import { readSpendRouteStops } from './read-spend-route-stops';
 import { settleRouteStops } from './settle-route-stops';
 
 async function setupTest() {
+  inboxKinds.set(spendInboxKinds);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
+
   const spend = await startTestSpend();
 
   // the mock gateway counts the day of 13 Nov 2026

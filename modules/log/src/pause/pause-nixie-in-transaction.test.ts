@@ -41,7 +41,7 @@ test('it records a pause on no thread, and reads it back', async () => {
   ]);
 });
 
-test('it leaves a restore pause in place when the spending stop pauses', async () => {
+test('it leaves a restore pause in place when a pause that yields follows', async () => {
   const ctx = await setupTest();
 
   await withWriteTransaction(ctx.writer, async (tx) => {
@@ -57,6 +57,7 @@ test('it leaves a restore pause in place when the spending stop pauses', async (
       recoveryID: null,
       by: null,
       definitions: ctx.definitions,
+      yieldsToStandingPause: true,
     });
   });
 
@@ -67,7 +68,7 @@ test('it leaves a restore pause in place when the spending stop pauses', async (
   expect(records.rows).toStrictEqual([{ kind: 'nixie.paused' }]);
 });
 
-test('it leaves an owner pause in place when the spending stop pauses', async () => {
+test('it leaves an owner pause in place when a pause that yields follows', async () => {
   const ctx = await setupTest();
 
   await withWriteTransaction(ctx.writer, async (tx) => {
@@ -83,6 +84,7 @@ test('it leaves an owner pause in place when the spending stop pauses', async ()
       recoveryID: null,
       by: null,
       definitions: ctx.definitions,
+      yieldsToStandingPause: true,
     });
   });
 

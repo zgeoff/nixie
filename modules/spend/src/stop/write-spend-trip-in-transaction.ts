@@ -33,6 +33,7 @@ export async function writeSpendTripInTransaction(
     recoveryID: null,
     by: null,
     definitions,
+    yieldsToStandingPause: true,
   });
 
   return true;
