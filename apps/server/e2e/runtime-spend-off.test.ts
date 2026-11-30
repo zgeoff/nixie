@@ -34,31 +34,25 @@ test('it still runs a turn when the config has no spendStop section', async () =
   expect(reply).toBeDefined();
 });
 
-test('it answers spend.read with no stop when the config has no spendStop section', async () => {
+test.each(['read', 'counts'] as const)(
+  'it answers FEATURE_OFF to spend.%s when the config has no spendStop section',
+  async (procedure) => {
+    const ctx = await setupTest();
+
+    const answer = ctx.api.client.spend[procedure]({});
+
+    await Promise.allSettled([answer]);
+
+    expect(answer).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
+  },
+);
+
+test('it answers FEATURE_OFF to spend.raise when the config has no spendStop section', async () => {
   const ctx = await setupTest();
-  const read = await ctx.api.client.spend.read({});
 
-  expect(read).toStrictEqual({
-    state: 'clear',
-    routes: [],
-    providers: [],
-  });
-});
+  const raised = ctx.api.client.spend.raise({ start: '2026-11-13', turns: 10 });
 
-test('it answers spend.counts with no counts when the config has no spendStop section', async () => {
-  const ctx = await setupTest();
-  const counts = await ctx.api.client.spend.counts({});
+  await Promise.allSettled([raised]);
 
-  expect(counts).toStrictEqual({
-    providers: [],
-    routes: [],
-    display: null,
-  });
-});
-
-test('it answers spend.raise with no stop when the config has no spendStop section', async () => {
-  const ctx = await setupTest();
-  const raised = await ctx.api.client.spend.raise({ start: '2026-11-13', turns: 10 });
-
-  expect(raised).toStrictEqual({ state: 'clear' });
+  expect(raised).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
 });

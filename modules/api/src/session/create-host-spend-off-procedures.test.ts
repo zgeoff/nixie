@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { createRouterClient } from '@orpc/server';
 import { createHostSpendOffProcedures } from './create-host-spend-off-procedures';
 
-test('#raise answers SPEND_NOT_CONFIGURED while the config sets no spendStop', () => {
+test('#raise answers FEATURE_OFF while the spend feature is off', () => {
   const spend = createRouterClient(createHostSpendOffProcedures());
 
-  expect(spend.raise({ turns: 5 })).rejects.toMatchObject({ code: 'SPEND_NOT_CONFIGURED' });
+  expect(spend.raise({ turns: 5 })).rejects.toMatchObject({ code: 'FEATURE_OFF' });
 });

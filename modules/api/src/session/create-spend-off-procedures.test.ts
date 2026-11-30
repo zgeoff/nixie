@@ -10,46 +10,49 @@ async function setupTest() {
   return { api, client: buildTestClient(api.url, owner.token, 'https://nixie.example.org') };
 }
 
-test('#read answers that no stop stands when no spend feature is mounted', async () => {
+test('#read answers FEATURE_OFF when no spend feature is mounted', async () => {
   const ctx = await setupTest();
-  const read = await ctx.client.spend.read({});
 
-  expect(read).toStrictEqual({
-    state: 'clear',
-    routes: [],
-    providers: [],
-  });
+  const read = ctx.client.spend.read({});
+
+  await Promise.allSettled([read]);
+
+  expect(read).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
 });
 
-test('#counts answers no counts when no spend feature is mounted', async () => {
+test('#counts answers FEATURE_OFF when no spend feature is mounted', async () => {
   const ctx = await setupTest();
-  const counts = await ctx.client.spend.counts({});
 
-  expect(counts).toStrictEqual({
-    providers: [],
-    routes: [],
-    display: null,
-  });
+  const counts = ctx.client.spend.counts({});
+
+  await Promise.allSettled([counts]);
+
+  expect(counts).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
 });
 
-test('#raise answers that no stop stands when no spend feature is mounted', async () => {
+test('#raise answers FEATURE_OFF when no spend feature is mounted', async () => {
   const ctx = await setupTest();
-  const raised = await ctx.client.spend.raise({ start: '2026-11-13', turns: 5 });
 
-  expect(raised).toStrictEqual({ state: 'clear' });
+  const raised = ctx.client.spend.raise({ start: '2026-11-13', turns: 5 });
+
+  await Promise.allSettled([raised]);
+
+  expect(raised).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
 });
 
-test('#setCount answers that no stop stands when no spend feature is mounted', async () => {
+test('#setCount answers FEATURE_OFF when no spend feature is mounted', async () => {
   const ctx = await setupTest();
 
-  const counted = await ctx.client.spend.setCount({
+  const counted = ctx.client.spend.setCount({
     route: 'plan',
     period: 'day',
     start: '2026-11-13',
     dollars: 1,
   });
 
-  expect(counted).toStrictEqual({ state: 'clear' });
+  await Promise.allSettled([counted]);
+
+  expect(counted).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'spend' } });
 });
 
 test('it refuses spend.read from a caller with no session when no spend feature is mounted', async () => {

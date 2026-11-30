@@ -7,14 +7,9 @@ import {
   startTestBudgetedActions,
 } from '@heynixie/actions/test-utils';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { spendRouteHeldCodec, spendRouteStoppedCodec } from '@heynixie/log/pause';
 import type { RecordKind } from '@heynixie/log/records';
-import {
-  readRecords,
-  withWriteTransaction,
-  writeRecords,
-  writeRecordsInTransaction,
-} from '@heynixie/log/records';
+import { readRecords, writeRecords } from '@heynixie/log/records';
+import { buildLogSeeder } from '@heynixie/log/test-utils';
 import type { Harness } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
@@ -1035,27 +1030,7 @@ test('it holds a step that the stop holds on the route of its profile, with no c
     holdOnRoute: async (taskID, profileID) => {
       asked.push([taskID, profileID]);
 
-      await withWriteTransaction(ctx.context.log.writer, (tx) =>
-        writeRecordsInTransaction(tx, ctx.context.log, [
-          {
-            kind: spendRouteStoppedCodec.kind,
-            definitions: ctx.context.definitions(),
-            payload: spendRouteStoppedCodec.encode({
-              route: profileID,
-              period: 'day',
-              limit: 40,
-              spent: 41,
-              at: 1,
-              resetsAt: Date.parse('2099-01-01T00:00:00Z'),
-            }),
-          },
-          {
-            kind: spendRouteHeldCodec.kind,
-            definitions: ctx.context.definitions(),
-            payload: spendRouteHeldCodec.encode({ taskID, route: profileID }),
-          },
-        ]),
-      );
+      await buildLogSeeder(ctx.context).spendRouteHold({ taskID, route: profileID });
 
       return true;
     },

@@ -30,11 +30,11 @@ export function createHostNixieProcedures(context: APIContext) {
       }),
     ),
 
-    resume: nixie.resume.handler(async (options) => {
+    resume: nixie.resume.handler(async () => {
       const refusal = await readResumeRefusal(context);
 
       if (refusal !== null) {
-        throw options.errors.SPEND_STOP_STANDS({ message: refusal });
+        throw refusal;
       }
 
       return withWriteTransaction(context.log.writer, async (tx) => {

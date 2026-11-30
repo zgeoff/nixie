@@ -3,8 +3,8 @@
 Contents: [Journey](#journey), [End state](#end-state).
 
 A nixie whose config has no `spendStop` section has no spending stop. It counts no model turn
-against a limit, never pauses for spending, answers each `spend` procedure as if no stop stood and
-no limit were set, and leaves `spend` out of the features that `nixie.read` reports. The web client
+against a limit, never pauses for spending, answers each `spend` procedure with the error that the
+feature is off, and leaves `spend` out of the features that `nixie.read` reports. The web client
 hides the Spending entry of its menu, and a direct visit to `/spend` shows the page that says the
 feature is off in this nixie.
 

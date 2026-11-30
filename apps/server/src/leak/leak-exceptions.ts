@@ -49,7 +49,7 @@ export const leakExceptions: LeakExceptions = {
       'libs/contract/src/contract/spend-set-count-output-schema.ts',
       'libs/contract/src/contract/spend-stop-schema.ts',
       'libs/contract/src/index.ts',
-      'modules/api/src/session/create-host-spend-off-procedures.ts',
+      'modules/api/src/session/create-spend-off-procedures.ts',
       'modules/api/src/session/feature-procedures.ts',
       'modules/sessions/src/inbox/format-spend-wait.ts',
       'modules/sessions/src/inbox/render-spend-wait-notice.ts',
@@ -200,26 +200,6 @@ export const leakExceptions: LeakExceptions = {
       names: ['search'],
       removedBy: 'never',
       reason: 'the search mode of the memory view, and not the web search feature',
-    },
-    {
-      where: 'modules/api/src/api/create-task-procedures.ts',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/api/src/host/create-host-nixie-procedures.ts',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/api/src/host/create-host-task-procedures.ts',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/api/src/pause/create-nixie-procedures.ts',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'libs/contract/src/contract/approval-contract.ts',

@@ -26,21 +26,26 @@ test('#spend.raise writes the host as the actor and answers the turns in force',
   });
 });
 
-test('#readSpendResumeRefusal gives the message of the stop while the gateway does not answer', async () => {
+test('#readSpendResumeRefusal gives the error of the stop while the gateway does not answer', async () => {
   const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
-  const message = await readSpendResumeRefusal(ctx.spend);
+  const refusal = await readSpendResumeRefusal(ctx.spend);
 
-  expect(message).toStrictEqual(expect.stringContaining('does not answer'));
+  expect(refusal).toMatchObject({
+    code: 'SPEND_STOP_STANDS',
+    status: 409,
+    defined: true,
+    message: expect.stringContaining('does not answer'),
+  });
 });
 
 test('#readSpendResumeRefusal gives null when the stop does not stand', async () => {
   const ctx = await setupTest();
-  const message = await readSpendResumeRefusal(ctx.spend);
+  const refusal = await readSpendResumeRefusal(ctx.spend);
 
-  expect(message).toBeNull();
+  expect(refusal).toBeNull();
 });
 
 test('#nixie.resume is refused while the stop stands', async () => {

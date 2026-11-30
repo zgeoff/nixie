@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { pauseNixieInTransaction, spendStopClearedCodec } from '@heynixie/log/pause';
+import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
@@ -518,13 +518,7 @@ test('it ends the step at the turn limit before the approved call runs, and runs
   const progress = await ctx.readProgress();
   const commitsAtStop = await ctx.readStepCommitCount();
 
-  await writeRecords(ctx.context.log, [
-    {
-      kind: spendStopClearedCodec.kind,
-      definitions: ctx.context.definitions(),
-      payload: spendStopClearedCodec.encode({ reason: 'raised' }),
-    },
-  ]);
+  await ctx.seed.spendStopCleared();
 
   await runNextStep(ctx.context, runner.runStep);
 

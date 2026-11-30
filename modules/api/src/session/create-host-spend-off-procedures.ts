@@ -2,11 +2,11 @@
 import { hostImplementer } from '../host/host-implementer';
 
 // The answers of the host's spending procedures while the spend feature is off: the config sets no
-// spendStop.
+// spendStop section.
 export function createHostSpendOffProcedures() {
   return {
     raise: hostImplementer.spend.raise.handler((options) => {
-      throw options.errors.SPEND_NOT_CONFIGURED();
+      throw options.errors.FEATURE_OFF();
     }),
   };
 }
