@@ -1,11 +1,14 @@
 import { Client } from '@modelcontextprotocol/client';
 import type { jsonSchemaValidator } from '@modelcontextprotocol/client';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv';
 
-// The proxy checks each result against the pinned output schema itself, so the client accepts every
-// result and never reads a listing's schema as a check of its own.
+const provider = new AjvJsonSchemaValidator();
+
+// The proxy checks each result against the pinned output schema itself, so the client holds each
+// result to the empty schema, which accepts every result, and never reads a listing's schema as a
+// check of its own.
 const acceptAnyResult: jsonSchemaValidator = {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the validator's result type is generic over the schema, and this one passes the input through
-  getValidator: () => (input) => ({ valid: true, data: input as never, errorMessage: undefined }),
+  getValidator: () => provider.getValidator({}),
 };
 
 // The MCP client of one request: no sampling, roots, logging or input-request capability, and an
