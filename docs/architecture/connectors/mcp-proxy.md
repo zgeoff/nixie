@@ -329,10 +329,10 @@ waiting, paused or stopped and whose tool list names the tool, or the whole serv
 start, and a definition's task counts while it has an open task run. The record sits in the inbox
 and wakes no task. A tool that no task could list, such as one whose name or form the registry
 refused, writes no record when it drops, and neither does the accept of a form for a tool its server
-dropped. A dropped tool that an override file names stays in the tool list, stopped, in the form it
-was pinned, so its drop writes no record. A tool that was dropped and then comes under an override
-file writes the return record, and the drop record follows when the file goes while the server still
-lacks the tool.
+dropped. A drop has no exception for an override: a dropped tool leaves the tool list whatever its
+pin state, an overridden or `stopped_unfit` pin included, and each holder task reads it gone. A tool
+that returns after any drop, overridden or not, writes the return record, under the normal pin rules
+for the form it returns in.
 
 The next step reads the record as a system message of type `mcp`. For a change it names the tool
 with the first 12 hex digits of its old and new hash, and says the tool list holds the new form. For

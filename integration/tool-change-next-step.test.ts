@@ -574,3 +574,81 @@ test('it keeps the session of the conversation across a tool change, and gives i
     /tracker\.item_get changed on its server \([0-9a-f]{12} to [0-9a-f]{12}\)\. The tool list holds the new form\./u,
   );
 });
+
+test('it tells a task that an overridden tool is gone when its server drops it, and listed again when the server returns it', async () => {
+  const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Chase items',
+    brief: 'Chase the open items.',
+    options: { tools: ['tracker.item_get'] },
+  });
+
+  ctx.setOverrides({
+    tracker: {
+      item_get: {
+        effects: ['read'],
+        destinations: [],
+        amount: null,
+        content: null,
+        reconcile: null,
+      },
+    },
+  });
+
+  await ctx.mcp.list('tracker');
+
+  const listed: unknown[] = [];
+
+  const listTools = {
+    gate: async () => {
+      const tools = await ctx.readTurnTools();
+
+      listed.push(tools);
+    },
+  };
+
+  ctx.host.guest.addKindReplies(
+    'worker',
+    { text: 'Chased.' },
+    { text: 'Chased again.', ...listTools },
+    { text: 'Chased once more.', ...listTools },
+    { text: 'Chased at last.', ...listTools },
+  );
+
+  await ctx.runNextStep();
+  await ctx.dropTool();
+  await ctx.writeMessage(taskID, 'Chase them again.');
+  await ctx.runNextStep();
+
+  const goneInput = ctx.host.guest.turns.at(-1)?.input.map((message) => message.text) ?? [];
+
+  ctx.site.setTools([
+    {
+      name: 'item_get',
+      description: 'Read one item.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      annotations: { readOnlyHint: true },
+    },
+  ]);
+
+  await ctx.mcp.list('tracker');
+  await ctx.mcp.tools.refresh();
+  await ctx.writeMessage(taskID, 'Chase them once more.');
+  await ctx.runNextStep();
+
+  const backInput = ctx.host.guest.turns.at(-1)?.input.map((message) => message.text) ?? [];
+
+  expect([listed.at(0), listed.at(-1)]).toStrictEqual([
+    [],
+    [{ name: 'tracker.item_get', description: 'Read one item.' }],
+  ]);
+
+  expect(goneInput.join('\n')).toMatch(
+    /tracker\.item_get is gone \(was [0-9a-f]{12}\): its server no longer lists it\./u,
+  );
+
+  expect(backInput.join('\n')).toMatch(/tracker\.item_get is listed again on its server/u);
+});

@@ -75,8 +75,9 @@ export function planListing(request: ListingRequest, state: ListingState): ToolP
     .flatMap((row): ToolPlan[] => {
       const name = toServerName(request, row.tool);
 
-      // a file that names a tool the server lacks stops it, whether or not it was pinned
-      if (isOverridden(name)) {
+      // A file that names a tool the server lacks stops it when it never held a pin. A pinned tool
+      // drops like any other, so its tasks read it gone and the tool list stops holding it.
+      if (isOverridden(name) && row.pinned_hash === null) {
         return [planUnfitMissing(request, name, row)];
       }
 
@@ -230,8 +231,8 @@ function toServerName(request: ListingRequest, tool: string): string {
   return tool.slice(request.serverID.length + 1);
 }
 
-// The plan for a tool that the override names and the listing lacks. The tool keeps its pin, if it
-// had one, and waits stopped until the override or the server changes.
+// The plan for a tool that the override names and the listing lacks, and that no listing ever
+// pinned. It waits stopped until the override or the server changes.
 function planUnfitMissing(
   request: ListingRequest,
   name: string,
@@ -260,23 +261,13 @@ function planUnfitMissing(
     proposeAllow: null,
     withdrawProposalID: row?.proposal_id ?? null,
     keptProposalID: null,
-    holderMove: pickOverriddenMove(row),
+    holderMove: null,
     isChanged:
       row === undefined ||
       row.state !== 'stopped_unfit' ||
       row.hidden_reason !== hiddenReason ||
       isMoot,
   };
-}
-
-// A tool that an override file keeps stays in the tool list in its pinned form, so its drop tells
-// the tasks nothing. It reads as returned only when the tool was gone from the list before.
-function pickOverriddenMove(row: McpToolRow | undefined): Omit<PinMove, 'tool'> | null {
-  if (row?.state !== 'removed' || row.pinned_hash === null) {
-    return null;
-  }
-
-  return { fromHash: null, toHash: row.pinned_hash, cause: 'returned' };
 }
 
 function pickDroppedMove(row: McpToolRow | undefined): Omit<PinMove, 'tool'> | null {
