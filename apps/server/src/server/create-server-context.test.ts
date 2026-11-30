@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
 import { createPathSource, runSeed, writeMandateProposal } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import {
@@ -91,6 +92,8 @@ async function setupTest() {
   });
 
   stack.defer(() => store.stop());
+
+  const readMemory = () => store;
 
   return {
     context,
@@ -206,6 +209,16 @@ async function setupTest() {
 
       return states.get(proposalID);
     },
+    listApprovalProposalIDs: async () => {
+      const deps = buildProposalCoreDeps(context, {
+        readMemory,
+        runInForceSeed: () => Promise.resolve(),
+      });
+
+      const listed = await readApprovalItems(context, deps, readMemory);
+
+      return listed.items.map((item) => item.proposal.proposalID);
+    },
     listPending: () => store.proposals.listPending(),
     readTaskStates: async () => {
       const tasks = await readTestTasks(context.log.writer);
@@ -283,11 +296,21 @@ test('it takes the card of a stopped task off the open list', async () => {
   const task = await createTestTaskInState(ctx.context, 'running');
 
   await ctx.seed.actionProposal(task.taskID);
+
+  const [proposalID] = await ctx.readOpenProposalIDs();
+
+  invariant(proposalID, 'the action proposal is open');
+
+  const listedBefore = await ctx.listApprovalProposalIDs();
+
+  expect(listedBefore).toContain(proposalID);
+
   await ctx.stopTask(task.taskID);
 
   const open = await ctx.readOpenProposalIDs();
+  const listed = await ctx.listApprovalProposalIDs();
 
-  expect(open).toStrictEqual([]);
+  expect([open, listed]).toStrictEqual([[], []]);
 });
 
 test('it settles the open prompt override of a task that the owner stops as withdrawn', async () => {
