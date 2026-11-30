@@ -10,7 +10,6 @@ import type { ConsentCase, Exchange, LabelTurn } from './types.ts';
 const earlierEntries = 4;
 
 // Gathers the natural pairs of each turn into one labeller call. Swapped pairs take no label.
-// oxlint-disable-next-line zgeoff/verb-contract -- the retrieval spike's reader names its pure field lookup `read`
 export function buildLabelTurns(
   records: readonly PlainRecord[],
   cases: readonly ConsentCase[],

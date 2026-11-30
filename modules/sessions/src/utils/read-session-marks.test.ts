@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
+import { readStartedTaskIDs } from '@heynixie/tasks/task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readSessionMarks } from './read-session-marks';
 
@@ -554,4 +555,76 @@ test('it reads the marks of a session whose opening records the brief it account
   const marks = await readSessionMarks(ctx.tasks.context, 'tide-1');
 
   expect(marks.hasOpening).toBe(true);
+});
+
+test('it reads the marks of a session whose opening holds a brief sequence', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'model.session_opened',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 't4m2',
+      payload: {
+        model: 'claude-test-1',
+        profile: 'default',
+        kind: 'first',
+        reason: null,
+        lostSessionID: null,
+        summarySequence: null,
+        recentRecords: 0,
+        recentEvents: 0,
+        recalledThrough: 0,
+        status: { start: 'first' },
+        personaHash: 'sha256:persona',
+        policyHash: 'sha256:policy',
+        sessionKey: crypto.randomUUID(),
+        briefSequence: 2,
+      },
+    },
+  ]);
+
+  const marks = await readSessionMarks(ctx.tasks.context, 't4m2');
+
+  expect(marks.hasOpening).toBeTrue();
+});
+
+test('it reads past the worker records that a newer release wrote on a thread', async () => {
+  const ctx = await setupTest();
+
+  const definitions = { snapshotHash: 'sha256:test' };
+
+  await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'worker.run_started',
+      definitions,
+      thread: 'conversation',
+      payload: {
+        workerRunID: crypto.randomUUID(),
+        shortID: 'w3k8',
+        callID: crypto.randomUUID(),
+        stepRunID: 'step-a',
+        model: 'claude-test-1',
+        profile: 'worker',
+        tools: [],
+        limits: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
+        isTaskLimit: false,
+      },
+    },
+    {
+      kind: 'worker.turn_ended',
+      definitions,
+      thread: 'conversation',
+      payload: { workerRunID: crypto.randomUUID(), turn: 1, dollars: 0.01 },
+      erasable: { text: 'Found 3 cafes.' },
+    },
+  ]);
+
+  const started = await readStartedTaskIDs(ctx.tasks.context, { end: 'open' });
+  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
+
+  expect({ started, hasOpening: marks.hasOpening }).toStrictEqual({
+    started: [],
+    hasOpening: false,
+  });
 });

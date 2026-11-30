@@ -13,7 +13,7 @@ import { runCLI } from '@wringer/gunshi';
 import { updateEnv } from '@zgeoff/testing';
 import { $ } from 'bun';
 import { z } from 'zod';
-import { createVerifyRegistry } from '../create-verify-registry';
+import { createVerifyRegistry } from './create-verify-registry';
 
 // The prod target reads a cluster through kubectl, so the test puts a kubectl on PATH that answers
 // for a ready nixie, and serves the web origin from a loopback server. wringer keys each run to the
@@ -66,7 +66,7 @@ async function setupTest() {
   const registry = createVerifyRegistry();
 
   // The supervisor runs as its own process, so it starts the repo's verify script, as the CLI does.
-  const selfCommand = [process.execPath, join(import.meta.dir, '..', 'verify.ts')];
+  const selfCommand = [process.execPath, join(import.meta.dir, 'verify.ts')];
 
   const envelopeSchema = z.looseObject({
     ok: z.boolean(),

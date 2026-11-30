@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, truncate, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-// oxlint-disable-next-line zgeoff/import-zones -- the spike runs the check guest's options through the SDK's query, with the labeller's answer shape in place of the verdict
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 // @boundaries-ignore the spike reads the export the retrieval spike reads

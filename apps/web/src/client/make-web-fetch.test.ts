@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { store } from '../mocks/store';
 import { startStubAPI } from '../test-utils/start-stub-api';
@@ -162,9 +163,17 @@ test('it serves each icon the manifest lists at its listed size', async () => {
 
   const manifestJSON: unknown = await Bun.file(join(publicDir, 'manifest.webmanifest')).json();
 
-  // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the web app manifest names an icon's URL `src`
-  const iconSchema = z.object({ sizes: z.string(), src: z.string() });
+  const iconSchema = z.record(z.string(), z.string());
   const manifest = z.object({ icons: z.array(iconSchema) }).parse(manifestJSON);
+
+  const icons = manifest.icons.map((icon) => {
+    const sizes = icon['sizes'];
+    const path = icon['src'];
+
+    invariant(sizes !== undefined && path !== undefined, 'an icon lists its size and its path');
+
+    return { sizes, path };
+  });
 
   const webFetch = makeWebFetch({
     apiURL: 'http://127.0.0.1:9',
@@ -173,8 +182,8 @@ test('it serves each icon the manifest lists at its listed size', async () => {
   });
 
   const sizes = await Promise.all(
-    manifest.icons.map(async (icon) => {
-      const response = await webFetch(new Request(`http://web.test${icon.src}`));
+    icons.map(async (icon) => {
+      const response = await webFetch(new Request(`http://web.test${icon.path}`));
       const bytes = await response.arrayBuffer();
 
       const view = new DataView(bytes);
@@ -183,7 +192,7 @@ test('it serves each icon the manifest lists at its listed size', async () => {
     }),
   );
 
-  expect(sizes).toStrictEqual(manifest.icons.map((icon) => icon.sizes));
+  expect(sizes).toStrictEqual(icons.map((icon) => icon.sizes));
 });
 
 test('it sends any other file at the root of the browser assets to Start', async () => {
