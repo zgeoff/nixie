@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.135.0](https://github.com/zgeoff/nixie/compare/v0.134.0...v0.135.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** keep spend and plan providers out of the core ([#1660](https://github.com/zgeoff/nixie/issues/1660))
+* **server:** switch spend's procedures by config ([#1654](https://github.com/zgeoff/nixie/issues/1654))
+
+### Features
+
+* **memory:** read only the conversation in log.read by default ([#1604](https://github.com/zgeoff/nixie/issues/1604)) ([0f1240d](https://github.com/zgeoff/nixie/commit/0f1240d191af11b7ef2a158b79d3a88a1f6931e4))
+* **server:** switch mail on with the mail config section ([#1630](https://github.com/zgeoff/nixie/issues/1630)) ([253479b](https://github.com/zgeoff/nixie/commit/253479bae936258e48b2ef85e8da4f4a5937a54a))
+* **server:** switch spend's procedures by config ([#1654](https://github.com/zgeoff/nixie/issues/1654)) ([ecac404](https://github.com/zgeoff/nixie/commit/ecac404249bf6d1bc6027ec57dc0b8c28e217526))
+* **web:** say the model provider keeps what nixie already sent ([#1664](https://github.com/zgeoff/nixie/issues/1664)) ([4486a2e](https://github.com/zgeoff/nixie/commit/4486a2e8ece144481e39e01177771bb2d3ddb3b0))
+
+
+### Bug Fixes
+
+* **api:** end open streams before the test server stops ([4f3f78a](https://github.com/zgeoff/nixie/commit/4f3f78a8d4222735fd7b66b29026815a2624d1c7))
+
+
+### Performance Improvements
+
+* **db:** start migration tests from a migrated template ([#1632](https://github.com/zgeoff/nixie/issues/1632)) ([45566ce](https://github.com/zgeoff/nixie/commit/45566ce96c6ca7a62e104801dfc5ed3137430f18))
+
+
+### Code Refactoring
+
+* **server:** keep spend and plan providers out of the core ([#1660](https://github.com/zgeoff/nixie/issues/1660)) ([07406c1](https://github.com/zgeoff/nixie/commit/07406c1b512634948486e7c085d131c5a188bb10))
+
 ## [0.134.0](https://github.com/zgeoff/nixie/compare/v0.133.0...v0.134.0) (2026-11-30)
 
 
