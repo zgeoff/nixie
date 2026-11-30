@@ -3,132 +3,275 @@ import { startActionRunners } from '@heynixie/actions';
 import { createTestStep, queueTestAction } from '@heynixie/actions/test-utils';
 import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
 import type { TakeOverResult } from '@heynixie/connectors/computer';
-import { makeTakeoverRecords, startComputer } from '@heynixie/connectors/computer';
+import {
+  buildComputerTools,
+  makeHandoverRecords,
+  makeTakeoverRecords,
+  readOpenHandover,
+  startComputer,
+} from '@heynixie/connectors/computer';
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
 import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
 import { readRecords } from '@heynixie/log/records';
+import { createConversationTask } from '@heynixie/tasks/task';
+import { readTestTasks } from '@heynixie/tasks/test-utils';
 import { stopWithoutGrace, waitForCondition } from '@heynixie/testing';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { runComputerGuest } from '@heynixie/wire/computer';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
 import { startTestComputer } from '../test-utils/start-test-computer';
 
-async function setupTest() {
-  const api = await startTestComputer();
-  const laptop = await createDeviceSession(api.context, 'laptop');
-
-  const clock = createFakeClock({ startMs: 0 });
-
-  const records = makeTakeoverRecords({
-    log: api.context.log,
-    definitions: () => api.context.definitions(),
-  });
-
-  const startDesktop = () => {
-    const adapter = buildStubSandboxAdapter(async (stdin, stdout) => {
-      await runComputerGuest(
-        { input: stdin, write: (bytes) => stdout.write(bytes) },
-        () => Promise.resolve({ kind: 'closed', ok: true }),
-        1_000_000,
-        { onReady: () => {}, onVNCFrame: () => {} },
-      );
-
-      return 0;
-    });
-
-    const computer = startComputer({
-      adapter,
-      image: 'computer-image',
-      argv: ['guest'],
-      homeEnv: { HOME: '/home/computer' },
-      legacyHomeEnv: { HOME: '/home/bun' },
-      scans: {
-        scan: () => Promise.resolve({ kind: 'pass' as const }),
-        scanText: () => Promise.resolve({ kind: 'pass' as const }),
-      },
-      deniedRanges: [],
-      timeZone: 'Pacific/Auckland',
-      logger: () => {},
-      clock,
-      turnWaitMs: 100,
-      takeover: { idleMs: 30 * 60 * 1000, records },
-    });
-
-    onTestFinished(async () => {
-      await computer.stop();
-    });
-
-    api.setTakeover(computer.takeover);
-
-    return computer;
-  };
-
-  const calls: ActionAttempt[] = [];
-  const claims = { reads: 0 };
-
-  const queueRun = async () => {
-    const step = await createTestStep(api.context);
-
-    await queueTestAction(api.context, {
-      step,
-      tool: 'computer.run',
-      actionHash: 'sha256:run-1',
-      arguments: { command: 'ls' },
-      decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
-    });
-  };
-
+function setupTest() {
   return {
-    api,
-    laptop,
-    records,
-    startDesktop,
-    calls,
-    claims,
-    clock,
-    queueRun,
-    client: buildTestClient(api.url, laptop.token),
-    startAdmittingRunner: (
-      computer: ReturnType<typeof startDesktop>,
-      run: (call: ActionAttempt) => Promise<ProviderResponse>,
-    ) =>
-      startActionRunners(api.context, {
-        connectors: new Map([['computer.run', { reconcile: { kind: 'none' as const }, run }]]),
-        readHeldToolPrefixes: () => (computer.takeover.isHeld() ? ['computer.'] : []),
-        admitTool: () => computer.takeover.admit(),
-        onError: () => {},
-      }),
-    startRunner: (isHeld: () => boolean) =>
-      startActionRunners(api.context, {
-        connectors: new Map([
-          [
-            'computer.run',
-            {
-              reconcile: { kind: 'none' as const },
-              run: (call: ActionAttempt) => {
-                calls.push(call);
+    startTakeover: async () => {
+      const api = await startTestComputer();
+      const laptop = await createDeviceSession(api.context, 'laptop');
 
-                return Promise.resolve({ kind: 'success' as const, result: {} });
-              },
+      const clock = createFakeClock({ startMs: 0 });
+
+      const records = makeTakeoverRecords({
+        log: api.context.log,
+        definitions: () => api.context.definitions(),
+      });
+
+      const startDesktop = () => {
+        const adapter = buildStubSandboxAdapter(async (stdin, stdout) => {
+          await runComputerGuest(
+            { input: stdin, write: (bytes) => stdout.write(bytes) },
+            () => Promise.resolve({ kind: 'closed', ok: true }),
+            1_000_000,
+            { onReady: () => {}, onVNCFrame: () => {} },
+          );
+
+          return 0;
+        });
+
+        const computer = startComputer({
+          adapter,
+          image: 'computer-image',
+          argv: ['guest'],
+          homeEnv: { HOME: '/home/computer' },
+          legacyHomeEnv: { HOME: '/home/bun' },
+          scans: {
+            scan: () => Promise.resolve({ kind: 'pass' as const }),
+            scanText: () => Promise.resolve({ kind: 'pass' as const }),
+          },
+          deniedRanges: [],
+          timeZone: 'Pacific/Auckland',
+          logger: () => {},
+          clock,
+          turnWaitMs: 100,
+          takeover: { idleMs: 30 * 60 * 1000, records },
+        });
+
+        onTestFinished(async () => {
+          await computer.stop();
+        });
+
+        api.setTakeover(computer.takeover);
+
+        return computer;
+      };
+
+      const calls: ActionAttempt[] = [];
+      const claims = { reads: 0 };
+
+      const queueRun = async () => {
+        const step = await createTestStep(api.context);
+
+        await queueTestAction(api.context, {
+          step,
+          tool: 'computer.run',
+          actionHash: 'sha256:run-1',
+          arguments: { command: 'ls' },
+          decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+        });
+      };
+
+      return {
+        api,
+        laptop,
+        records,
+        startDesktop,
+        calls,
+        claims,
+        clock,
+        queueRun,
+        client: buildTestClient(api.url, laptop.token),
+        startAdmittingRunner: (
+          computer: ReturnType<typeof startDesktop>,
+          run: (call: ActionAttempt) => Promise<ProviderResponse>,
+        ) =>
+          startActionRunners(api.context, {
+            connectors: new Map([['computer.run', { reconcile: { kind: 'none' as const }, run }]]),
+            readHeldToolPrefixes: () => (computer.takeover.isHeld() ? ['computer.'] : []),
+            admitTool: () => computer.takeover.admit(),
+            onError: () => {},
+          }),
+        startRunner: (isHeld: () => boolean) =>
+          startActionRunners(api.context, {
+            connectors: new Map([
+              [
+                'computer.run',
+                {
+                  reconcile: { kind: 'none' as const },
+                  run: (call: ActionAttempt) => {
+                    calls.push(call);
+
+                    return Promise.resolve({ kind: 'success' as const, result: {} });
+                  },
+                },
+              ],
+            ]),
+            readHeldToolPrefixes: () => {
+              claims.reads += 1;
+
+              return isHeld() ? ['computer.'] : [];
             },
-          ],
-        ]),
-        readHeldToolPrefixes: () => {
-          claims.reads += 1;
+            onError: () => {},
+          }),
+        readKinds: async () => {
+          const entries = await readRecords(api.context.log, { afterSequence: 0, limit: 100 });
 
-          return isHeld() ? ['computer.'] : [];
+          return entries.map((entry) => entry.record.kind);
         },
-        onError: () => {},
-      }),
-    readKinds: async () => {
-      const entries = await readRecords(api.context.log, { afterSequence: 0, limit: 100 });
+      };
+    },
+    startHandover: async () => {
+      const api = await startTestComputer();
 
-      return entries.map((entry) => entry.record.kind);
+      await createConversationTask(api.context);
+
+      const clock = createFakeClock({ startMs: 1_000_000 });
+      const definitions = () => api.context.definitions();
+
+      const adapter = buildStubSandboxAdapter(async (stdin, stdout) => {
+        await runComputerGuest(
+          { input: stdin, write: (bytes) => stdout.write(bytes) },
+          () => Promise.resolve({ kind: 'closed', ok: true }),
+          1_000_000,
+          { onReady: () => {}, onVNCFrame: () => {} },
+        );
+
+        return 0;
+      });
+
+      const computer = startComputer({
+        adapter,
+        image: 'computer-image',
+        argv: ['guest'],
+        homeEnv: { HOME: '/home/computer' },
+        legacyHomeEnv: { HOME: '/home/bun' },
+        scans: {
+          scan: () => Promise.resolve({ kind: 'pass' as const }),
+          scanText: () => Promise.resolve({ kind: 'pass' as const }),
+        },
+        deniedRanges: [],
+        timeZone: 'UTC',
+        logger: () => {},
+        clock,
+        takeover: {
+          idleMs: 30 * 60 * 1000,
+          records: makeTakeoverRecords({ log: api.context.log, definitions }),
+        },
+        handover: {
+          expiryMs: 60 * 60 * 1000,
+          records: makeHandoverRecords({ log: api.context.log, definitions }),
+        },
+      });
+
+      onTestFinished(async () => {
+        await computer.stop();
+      });
+
+      const built = buildComputerTools({
+        computer,
+        log: api.context.log,
+        findSecret: () => null,
+        isOwnerTyped: () => Promise.resolve(false),
+        logger: () => {},
+        deniedRanges: [],
+        fetch: {
+          limits: {
+            bodyBytes: 100,
+            timeoutMs: 1000,
+            redirects: 2,
+            textBytes: 20_000,
+            imageBytes: 100,
+          },
+          linkPathChars: 24,
+          pageStoreBytes: 20_971_520,
+          imageLongEdge: 1568,
+          secretTypedURLCovers: 'redirects',
+        },
+      });
+
+      const toolContext = {
+        callSequence: 1,
+        run: {
+          runID: 'run-1',
+          thread: 'conversation',
+          logThread: 'conversation',
+          tools: [],
+          model: { model: 'model-a', profile: 'chat-direct' },
+          session: { key: 'session-a', invalidatedThrough: 0 },
+        },
+      };
+
+      return {
+        clock,
+        computer,
+        readInbox: async () => {
+          const tasks = await readTestTasks(api.writer);
+
+          return tasks.find((task) => task.id === 'conversation')?.lastInboxSequence ?? null;
+        },
+        readOpenAsk: () => readOpenHandover(api.context.log),
+        call: (name: string, input: Record<string, string> = {}) => {
+          const tool = built.tools.find(
+            (candidate): candidate is ToolDefinition => candidate.name === name,
+          );
+
+          invariant(tool, `no tool ${name}`);
+
+          return tool.run({ callID: 'call-1', tool: name, input, toolUseID: null }, toolContext);
+        },
+        readPayloads: async (kind: string) => {
+          const entries = await readRecords(api.context.log, { afterSequence: 0, limit: 50 });
+
+          return entries
+            .filter((entry) => entry.record.kind === kind)
+            .map((entry) => entry.record.payload);
+        },
+      };
+    },
+    startTakeoverWakes: async () => {
+      const api = await startTestComputer();
+
+      await createConversationTask(api.context);
+
+      const records = makeTakeoverRecords({
+        log: api.context.log,
+        definitions: () => api.context.definitions(),
+      });
+
+      return {
+        records,
+        readInbox: async () => {
+          const tasks = await readTestTasks(api.writer);
+
+          return tasks.find((task) => task.id === 'conversation')?.lastInboxSequence ?? null;
+        },
+      };
     },
   };
 }
 
 test('it keeps a queued act pending through a hold with no attempt, and runs it after the hand-back', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startTakeover();
 
   const computer = ctx.startDesktop();
 
@@ -167,7 +310,9 @@ test('it keeps a queued act pending through a hold with no attempt, and runs it 
 });
 
 test('it makes a take-over that starts during an admitted act wait for it, and give up past its limit', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startTakeover();
 
   const computer = ctx.startDesktop();
 
@@ -193,7 +338,9 @@ test('it makes a take-over that starts during an admitted act wait for it, and g
 });
 
 test('it starts a take-over called during an admitted act once the act has settled', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startTakeover();
 
   const computer = ctx.startDesktop();
 
@@ -220,5 +367,134 @@ test('it starts a take-over called during an admitted act once the act has settl
   ]).toStrictEqual([
     { kind: 'started', takenOverAt: 0 },
     ['action.attempt_started', 'computer.takeover_started'],
+  ]);
+});
+
+test('it wakes the conversation when an ask expires, and not when it is asked', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startHandover();
+  const before = await ctx.readInbox();
+
+  await ctx.computer.handover.ask('a CAPTCHA');
+
+  const afterAsk = await ctx.readInbox();
+
+  ctx.clock.advance(60 * 60 * 1000);
+
+  await waitForCondition(async () => {
+    const closed = await ctx.readPayloads('computer.handover_closed');
+
+    return closed.length === 1;
+  });
+
+  const afterExpiry = await ctx.readInbox();
+  const closed = await ctx.readPayloads('computer.handover_closed');
+
+  expect([afterAsk === before, afterExpiry !== null && afterExpiry !== afterAsk]).toStrictEqual([
+    true,
+    true,
+  ]);
+
+  expect(closed).toMatchObject([{ by: 'expired' }]);
+});
+
+test('it wakes nothing when the assistant cancels its ask', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startHandover();
+
+  await ctx.computer.handover.ask('a CAPTCHA');
+
+  const afterAsk = await ctx.readInbox();
+
+  await ctx.computer.handover.cancel();
+
+  const afterCancel = await ctx.readInbox();
+  const closed = await ctx.readPayloads('computer.handover_closed');
+
+  expect([afterCancel, closed]).toMatchObject([afterAsk, [{ by: 'assistant' }]]);
+});
+
+test('it clears the ask the client reads when the assistant cancels it with its tool', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startHandover();
+
+  await ctx.call('computer.handover', { reason: 'a CAPTCHA' });
+
+  const whileOpen = await ctx.readOpenAsk();
+
+  await ctx.call('computer.handover_cancel');
+
+  const afterCancel = await ctx.readOpenAsk();
+  const closed = await ctx.readPayloads('computer.handover_closed');
+
+  expect([whileOpen?.reason, afterCancel, closed]).toMatchObject([
+    'a CAPTCHA',
+    null,
+    [{ by: 'assistant' }],
+  ]);
+});
+
+test('it clears the ask the client reads when the ask expires on the clock', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startHandover();
+
+  await ctx.call('computer.handover', { reason: 'a CAPTCHA' });
+
+  ctx.clock.advance(60 * 60 * 1000);
+
+  await waitForCondition(async () => (await ctx.readOpenAsk()) === null);
+
+  const closed = await ctx.readPayloads('computer.handover_closed');
+
+  expect(closed).toMatchObject([{ by: 'expired' }]);
+});
+
+test('it writes the end of a hold as the assistant when its take_back tool runs', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startHandover();
+
+  await ctx.computer.takeover.start('laptop');
+  await ctx.call('computer.take_back');
+
+  const ended = await ctx.readPayloads('computer.takeover_ended');
+
+  expect(ended).toMatchObject([{ by: 'assistant' }]);
+});
+
+test('it reads no open ask once a take-over answers it', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startHandover();
+
+  await ctx.call('computer.handover', { reason: 'a CAPTCHA' });
+  await ctx.computer.takeover.start('laptop');
+
+  const open = await ctx.readOpenAsk();
+
+  expect(open).toBeNull();
+});
+
+test('it wakes the conversation when a hold ends, and not when it starts', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startTakeoverWakes();
+  const before = await ctx.readInbox();
+
+  await ctx.records.writeStarted({ device: 'laptop' });
+
+  const afterStart = await ctx.readInbox();
+
+  await ctx.records.writeEnded({ by: 'user', durationSeconds: 5, read: null });
+
+  const afterEnd = await ctx.readInbox();
+
+  expect([afterStart === before, afterEnd !== null && afterEnd !== afterStart]).toStrictEqual([
+    true,
+    true,
   ]);
 });
