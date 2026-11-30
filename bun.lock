@@ -187,7 +187,7 @@
       "name": "@heynixie/spend-model-gateway",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/spend": "workspace:*",
+        "@heynixie/models": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -691,7 +691,6 @@
         "@heynixie/reminders": "workspace:*",
         "@heynixie/sessions": "workspace:*",
         "@heynixie/skills": "workspace:*",
-        "@heynixie/spend": "workspace:*",
         "@heynixie/tasks": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/triggers": "workspace:*",
@@ -1066,15 +1065,18 @@
       "dependencies": {
         "@heynixie/credentials": "workspace:*",
         "@heynixie/log": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {
         "@faker-js/faker": "catalog:",
+        "@heynixie/testing": "workspace:*",
       },
     },
     "modules/notebook": {
@@ -1246,7 +1248,6 @@
         "@heynixie/proposals": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
-        "@heynixie/spend": "workspace:*",
         "@heynixie/tasks": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
@@ -1293,12 +1294,15 @@
       "name": "@heynixie/spend",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/api": "workspace:*",
         "@heynixie/clock": "workspace:*",
         "@heynixie/db": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
+        "@heynixie/models": "workspace:*",
         "@heynixie/periods": "workspace:*",
-        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/sessions": "workspace:*",
+        "@heynixie/tasks": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
@@ -1306,6 +1310,7 @@
       "devDependencies": {
         "@heynixie/testing": "workspace:*",
         "@heynixie/triggers": "workspace:*",
+        "@orpc/server": "catalog:",
         "@zgeoff/testing": "catalog:",
       },
     },

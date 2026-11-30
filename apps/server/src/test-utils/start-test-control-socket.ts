@@ -3,6 +3,7 @@ import type { HostRouterOptions } from '@heynixie/api';
 import { makeHostResponder } from '@heynixie/api';
 import { startTestAPI } from '@heynixie/api/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
+import { startTestSpendAPI } from '@heynixie/spend/test-utils';
 import { startControlSocket } from '../part/start-control-socket';
 import { buildAPIGate } from '../utils/build-api-gate';
 
@@ -21,7 +22,7 @@ export interface TestControlSocketOptions {
 type TestAPI = Awaited<ReturnType<typeof startTestAPI>>;
 
 export async function startTestControlSocket(options: TestControlSocketOptions): Promise<TestAPI> {
-  const api = await startTestAPI(undefined, { isSpendOn: options.isSpendOn === true });
+  const api = await (options.isSpendOn === true ? startTestSpendAPI() : startTestAPI());
 
   const socket = await startControlSocket({
     path: options.path,

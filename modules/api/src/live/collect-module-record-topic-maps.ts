@@ -15,7 +15,6 @@ import { remindersRecordTopics } from '@heynixie/reminders';
 import { sessionsRecordTopics } from '@heynixie/sessions/records';
 import { workerRecordTopics } from '@heynixie/sessions/worker-records';
 import { skillsRecordTopics } from '@heynixie/skills';
-import { spendRecordTopics } from '@heynixie/spend';
 import { tasksRecordTopics } from '@heynixie/tasks/task';
 import { toolsRecordTopics } from '@heynixie/tools/records';
 import { triggersRecordTopics } from '@heynixie/triggers/source';
@@ -40,7 +39,6 @@ export function collectModuleRecordTopicMaps() {
     rulesRecordTopics,
     sessionsRecordTopics,
     skillsRecordTopics,
-    spendRecordTopics,
     tasksRecordTopics,
     toolsRecordTopics,
     triggersRecordTopics,

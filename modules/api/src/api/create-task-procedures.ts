@@ -7,10 +7,10 @@ import type { CheckedTaskControlResult } from '../kept/write-checked-task-contro
 import { writeCheckedTaskControl } from '../kept/write-checked-task-control';
 import { writeCheckedTaskMark } from '../kept/write-checked-task-mark';
 import { requireCaller } from '../memory/require-caller';
-import { readResumeRefusal } from '../spend/read-resume-refusal';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { readHeadSequence } from '../utils/read-head-sequence';
+import { readResumeRefusal } from '../utils/resume-refusals';
 import { pickListChangesAt } from './pick-list-changes-at';
 import { readListedTasks } from './read-listed-tasks';
 

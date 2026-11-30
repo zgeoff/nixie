@@ -9,6 +9,7 @@ import {
   buildStartTimeStatus,
   buildStatusRegistry,
 } from '@heynixie/sessions/status';
+import { buildTurnStop } from '@heynixie/spend';
 import type { RunStep } from '@heynixie/tasks/task';
 import { getTaskName } from '@heynixie/tasks/task';
 import { makeInStepActions } from '../action/make-in-step-actions';
@@ -107,7 +108,7 @@ export async function startConversationImp(
     messaging,
     turnInputs: parts.turnInputs,
     ...(parts.spend === null ? {} : { gateway: parts.spend.gateway }),
-    ...(parts.apiContext.spend === undefined ? {} : { spend: parts.apiContext.spend }),
+    ...(parts.spendContext === null ? {} : { spend: buildTurnStop(parts.spendContext) }),
     clearFetchPauses: parts.tools.webFetch.clearPauses,
     inStepActions: makeInStepActions(parts),
     log: parts.log,

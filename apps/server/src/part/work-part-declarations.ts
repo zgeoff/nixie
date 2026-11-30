@@ -332,14 +332,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'spend_watcher',
+    feature: 'spend',
     needs: ['server_parts', 'start_record'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
-      const spend = parts.apiContext.spend;
+      const spend = parts.spendContext;
 
-      if (spend === undefined) {
-        return;
-      }
+      invariant(spend !== null, 'the spend watcher starts only with a spendStop section');
 
       const watcher = startSpendWatcher({
         context: spend,

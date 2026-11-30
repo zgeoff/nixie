@@ -31,7 +31,7 @@ import type { Tools } from './tools';
 export interface ServerPartValues {
   readonly inputs: ServerInputs;
   readonly state: ServerParts['state'];
-  readonly context: Pick<ServerParts, 'apiContext' | 'inForce'> & {
+  readonly context: Pick<ServerParts, 'apiContext' | 'inForce' | 'spendContext'> & {
     readonly coding: ServerCoding | null;
     readonly mail: ServerMail | null;
   };

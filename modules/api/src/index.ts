@@ -83,3 +83,8 @@ export type { FeatureForgettableRecordKind } from './utils/feature-forgettable-r
 export { buildInputHash } from './utils/build-input-hash';
 export { readClientAction } from './utils/read-client-action';
 export { writeClientAction } from './utils/write-client-action';
+export { resumeRefusals } from './utils/resume-refusals';
+export type { ResumeRefusalReader } from './utils/resume-refusals';
+export { taskRaiseHooks } from './utils/task-raise-hooks';
+export type { TaskRaiseHook } from './utils/task-raise-hooks';
+export { createHostTaskProcedures } from './host/create-host-task-procedures';

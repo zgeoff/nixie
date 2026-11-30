@@ -2,9 +2,9 @@
 import { readPauseSince } from '@heynixie/log/pause';
 import { match } from 'ts-pattern';
 import { requireCaller } from '../memory/require-caller';
-import { readResumeRefusal } from '../spend/read-resume-refusal';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { readResumeRefusal } from '../utils/resume-refusals';
 import { toPauseResponse } from './to-pause-response';
 import { toPauseState } from './to-pause-state';
 import type { CheckedNixieControlResult, NixieControl } from './write-checked-nixie-control';

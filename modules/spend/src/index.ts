@@ -1,7 +1,3 @@
-export { buildGatewayBaseURL } from './route/build-gateway-base-url';
-export { withSandboxCounts } from './sandbox/with-sandbox-counts';
-export { SandboxCountsUnreachableError } from './sandbox/sandbox-counts-unreachable-error';
-export { createPlanLoginsHolder } from './login/create-plan-logins-holder';
 export { readPlanLogins } from './login/read-plan-logins';
 export { checkSpendStart } from './start/check-spend-start';
 export type { SpendStartOptions } from './start/check-spend-start';
@@ -12,11 +8,7 @@ export type {
   SandboxLimitPatch,
 } from './limit/patch-limit-until-set';
 
-export type { SandboxLimitFacts } from './limit/pick-sandbox-limit';
-export { pickSandboxLimit } from './limit/pick-sandbox-limit';
 export { patchLimitUntilSet } from './limit/patch-limit-until-set';
-export { withSandboxLimitLock } from './limit/with-sandbox-limit-lock';
-export { writeSandboxLimit } from './limit/write-sandbox-limit';
 export { holdTaskOnRefusal } from './route/hold-task-on-refusal';
 export { holdTaskOnRoute } from './route/hold-task-on-route';
 export { settleRouteStops } from './stop/settle-route-stops';
@@ -94,7 +86,7 @@ export type {
   SandboxCount,
   SandboxLimit,
   SpendContext,
-  SpendGateway,
+  ModelMeter,
   SpendMeasure,
   SpendStop,
   SpendTables,
@@ -109,3 +101,7 @@ export { readSpendCounts } from './counts/read-spend-counts';
 export type { SpendCounts } from './counts/read-spend-counts';
 export type { PeriodCount, ProviderCounts, RouteCounts } from './counts/types';
 export { createDisplayRates } from './rate/create-display-rates';
+export { makeRaisedLimitHook } from './api/make-raised-limit-hook';
+export { buildSpendFeatureProcedures } from './api/build-spend-feature-procedures';
+export { readSpendResumeRefusal } from './api/read-spend-resume-refusal';
+export { buildTurnStop } from './api/build-turn-stop';

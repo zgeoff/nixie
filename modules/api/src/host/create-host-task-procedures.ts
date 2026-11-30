@@ -1,16 +1,10 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { toErrorFields } from '@heynixie/logger';
-import { patchLimitUntilSet, pickSandboxLimit } from '@heynixie/spend';
 import type { RaisedSandboxLimit, TaskControl } from '@heynixie/tasks/task';
-import {
-  readRaisedSandboxLimit,
-  writeTaskControl,
-  writeTaskLimitRaise,
-  writeTaskResume,
-} from '@heynixie/tasks/task';
+import { writeTaskControl, writeTaskLimitRaise, writeTaskResume } from '@heynixie/tasks/task';
 import { match } from 'ts-pattern';
-import { readResumeRefusal } from '../spend/read-resume-refusal';
 import type { APIContext } from '../types';
+import { readResumeRefusal } from '../utils/resume-refusals';
+import { taskRaiseHooks } from '../utils/task-raise-hooks';
 import { hostImplementer } from './host-implementer';
 
 export function createHostTaskProcedures(context: APIContext) {
@@ -136,59 +130,17 @@ function toHostControlled(
     .exhaustive();
 }
 
-// The raise has committed. The sandbox's limit follows it off the call that raised, and goes again
-// until the gateway takes it, because a raise the gateway cannot hear still resumes the task, and the
-// next task run's start sets the limit too.
+// The raise has committed. Each hook of a feature that is on follows it, off the call that raised.
 function startRaisedLimitPatch(
   context: APIContext,
   taskID: string,
   sandboxLimit: RaisedSandboxLimit | null,
 ): void {
-  if (sandboxLimit === null || context.spend === undefined) {
+  if (sandboxLimit === null) {
     return;
   }
 
-  void runRaisedLimitPatch(context, context.spend, sandboxLimit, taskID);
-}
-
-const raisedLimitRetryMs = 5000;
-
-async function runRaisedLimitPatch(
-  context: APIContext,
-  spend: NonNullable<APIContext['spend']>,
-  raised: RaisedSandboxLimit,
-  taskID: string,
-): Promise<void> {
-  const logger = context.logger ?? (() => {});
-
-  // A step that began after the raise reads a newer count, and sets the limit itself from the same
-  // log, so this patch goes only while no newer read exists.
-  const readLimit = async () => {
-    const current = await readRaisedSandboxLimit(context, taskID);
-
-    if (
-      current === null ||
-      current.sandbox !== raised.sandbox ||
-      current.readCount !== raised.readCount
-    ) {
-      return null;
-    }
-
-    return {
-      limit: pickSandboxLimit({
-        startMicros: current.countMicros,
-        leftDollars: current.leftDollars,
-      }),
-    };
-  };
-
-  try {
-    await patchLimitUntilSet(
-      spend,
-      { sandbox: raised.sandbox, readLimit },
-      { retryMs: raisedLimitRetryMs, logger },
-    );
-  } catch (error) {
-    logger('spend.sandbox_limit_patch_failed', toErrorFields(error), 'error');
+  for (const hook of taskRaiseHooks.list()) {
+    hook(context, taskID, sandboxLimit);
   }
 }

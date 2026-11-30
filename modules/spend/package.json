@@ -11,12 +11,15 @@
     "typecheck": "tsrs --fast --noEmit"
   },
   "dependencies": {
+    "@heynixie/api": "workspace:*",
     "@heynixie/clock": "workspace:*",
     "@heynixie/db": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
+    "@heynixie/models": "workspace:*",
     "@heynixie/periods": "workspace:*",
-    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/sessions": "workspace:*",
+    "@heynixie/tasks": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "zod": "catalog:"
@@ -24,6 +27,7 @@
   "devDependencies": {
     "@heynixie/testing": "workspace:*",
     "@heynixie/triggers": "workspace:*",
+    "@orpc/server": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

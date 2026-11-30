@@ -1,30 +1,23 @@
-import {
-  readSpendCounts,
-  readSpendStop,
-  readSpendTrips,
-  writeSpendCountSet,
-  writeSpendRaise,
-} from '@heynixie/spend';
-import { requireCaller } from '../memory/require-caller';
-import type { APIContext } from '../types';
-import { apiImplementer } from '../utils/api-implementer';
+import type { APIContext } from '@heynixie/api';
+import { apiImplementer, requireCaller } from '@heynixie/api';
+import { readSpendCounts } from '../counts/read-spend-counts';
+import { writeSpendCountSet } from '../raise/write-spend-count-set';
+import { writeSpendRaise } from '../raise/write-spend-raise';
+import { readSpendStop } from '../stop/read-spend-stop';
+import { readSpendTrips } from '../stop/read-spend-trips';
+import type { SpendContext } from '../types';
 import { toSpendStopResponse } from './to-spend-stop-response';
 
-// A deployment with no spendStop has no stop to read and no limit to raise, and its answers say so
-// without calling a gateway.
-export function createSpendProcedures(context: APIContext) {
+// The spend procedures of a nixie that has the spendStop section, over its gateway and its limits.
+export function createSpendProcedures(context: APIContext, spendContext: SpendContext) {
   const spend = apiImplementer.spend;
 
   return {
     read: spend.read.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      if (context.spend === undefined) {
-        return { state: 'clear' as const, routes: [], providers: [] };
-      }
-
-      const stop = await readSpendStop(context.spend);
-      const trips = await readSpendTrips(context.spend);
+      const stop = await readSpendStop(spendContext);
+      const trips = await readSpendTrips(spendContext);
 
       return toSpendStopResponse(stop, trips);
     }),
@@ -32,11 +25,7 @@ export function createSpendProcedures(context: APIContext) {
     counts: spend.counts.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      if (context.spend === undefined) {
-        return { providers: [], routes: [], display: null };
-      }
-
-      return readSpendCounts(context.spend);
+      return readSpendCounts(spendContext);
     }),
 
     raise: spend.raise.handler(async (options) => {
@@ -46,13 +35,9 @@ export function createSpendProcedures(context: APIContext) {
         options.errors.UNAUTHORIZED,
       );
 
-      if (context.spend === undefined) {
-        return { state: 'clear' as const };
-      }
-
       const input = options.input;
 
-      return writeSpendRaise(context.spend, {
+      return writeSpendRaise(spendContext, {
         start: input.start,
         ...(input.route === undefined ? {} : { route: input.route }),
         ...(input.provider === undefined ? {} : { provider: input.provider }),
@@ -69,13 +54,9 @@ export function createSpendProcedures(context: APIContext) {
         options.errors.UNAUTHORIZED,
       );
 
-      if (context.spend === undefined) {
-        return { state: 'clear' as const };
-      }
-
       const input = options.input;
 
-      return writeSpendCountSet(context.spend, {
+      return writeSpendCountSet(spendContext, {
         target:
           'route' in input
             ? { kind: 'route', id: input.route }

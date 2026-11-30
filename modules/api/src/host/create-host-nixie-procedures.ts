@@ -7,8 +7,8 @@ import {
 import { withWriteTransaction } from '@heynixie/log/records';
 import { toPauseResponse } from '../pause/to-pause-response';
 import { toPauseState } from '../pause/to-pause-state';
-import { readResumeRefusal } from '../spend/read-resume-refusal';
 import type { APIContext } from '../types';
+import { readResumeRefusal } from '../utils/resume-refusals';
 import { hostImplementer } from './host-implementer';
 
 export function createHostNixieProcedures(context: APIContext) {

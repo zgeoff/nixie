@@ -13,6 +13,7 @@ import { mailRecordTopics } from '@heynixie/mail';
 import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
+import { spendRecordTopics } from '@heynixie/spend';
 import { readDeclaredRecordKinds } from '../test-utils/read-declared-record-kinds';
 import { registerServerRecordTopics } from './register-server-record-topics';
 import { serverRecordTopics } from './server-record-topics';
@@ -30,6 +31,7 @@ async function setupTest() {
       mailRecordTopics,
       mcpRecordTopics,
       phoneRecordTopics,
+      spendRecordTopics,
       connectionRecordTopics,
       credentialRecordTopics,
       sandboxRecordTopics,
