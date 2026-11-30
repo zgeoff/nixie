@@ -681,7 +681,6 @@
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/mail": "workspace:*",
-        "@heynixie/mcp": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/models": "workspace:*",
         "@heynixie/notebook": "workspace:*",
@@ -1001,10 +1000,12 @@
       "name": "@heynixie/mcp",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/api": "workspace:*",
         "@heynixie/connectors": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/credentials": "workspace:*",
         "@heynixie/db": "workspace:*",
+        "@heynixie/definitions": "workspace:*",
         "@heynixie/egress": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
@@ -1017,6 +1018,7 @@
         "@modelcontextprotocol/client": "catalog:",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {

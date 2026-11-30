@@ -1,6 +1,6 @@
+import type { ProposalAPIContext } from '@heynixie/api';
+import { answerLegacyProposal } from '@heynixie/api';
 import { readOpenProposals } from '@heynixie/proposals';
-import { answerLegacyProposal } from './answer-legacy-proposal';
-import type { ProposalAPIContext } from './build-proposal-core-deps';
 
 export interface McpProposalAnswers {
   readonly approved: number;

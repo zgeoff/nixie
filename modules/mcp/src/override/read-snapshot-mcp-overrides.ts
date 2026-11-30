@@ -1,8 +1,11 @@
-import type { McpOverrides } from '@heynixie/policy/mcp';
-import { mcpOverridesFormSchema } from '@heynixie/policy/mcp';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
-import type { DefinitionsTables } from '../types';
+import { mcpOverridesFormSchema } from './mcp-overrides-file-schema';
+import type { McpOverrides } from './types';
+
+type SnapshotTables = Readonly<{
+  definition_snapshots: { readonly snapshot_hash: string; readonly form: string };
+}>;
 
 const formSchema = z.object({ mcp: mcpOverridesFormSchema.default({}) });
 
@@ -13,7 +16,7 @@ export async function readSnapshotMcpOverrides(
   snapshotHash: string,
 ): Promise<McpOverrides> {
   const row = await db
-    .$extendTables<DefinitionsTables>()
+    .$extendTables<SnapshotTables>()
     .selectFrom('definition_snapshots')
     .select('form')
     .where('snapshot_hash', '=', snapshotHash)

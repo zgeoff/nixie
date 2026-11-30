@@ -1,8 +1,8 @@
-import { findMcpToolOverride } from '@heynixie/policy/mcp';
 import type { ProposalBody, ProposalKindHandler } from '@heynixie/proposals';
 import { buildDiscardedOutcome } from '@heynixie/proposals';
 import invariant from 'tiny-invariant';
 import { pickActionHash } from '../operation/pick-action-hash';
+import { findMcpToolOverride } from '../override/find-mcp-tool-override';
 import { readFormsByHash } from '../rows/read-forms-by-hash';
 import type { McpOperation } from '../types';
 import { answerMcpProposal } from './answer-mcp-proposal';
@@ -11,6 +11,7 @@ import { buildMcpProposalBody } from './build-mcp-proposal-body';
 import { readOperation } from './read-operation';
 
 const dayMs = 24 * 60 * 60 * 1000;
+const defaultLapseDays = 14;
 
 // The handler of the mcp family. It recomputes the operation from the facts and the tool's latest
 // hash at each answer, so an answer from a card that showed older facts or an older form fails as
@@ -18,7 +19,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 export function makeMcpProposalHandler(context: AnswerContext): ProposalKindHandler {
   return {
     family: 'mcp',
-    lapseIntervalMs: (config) => config.lapseDays.mcp * dayMs,
+    lapseIntervalMs: (config) => (config.lapseDays['mcp'] ?? defaultLapseDays) * dayMs,
     ownsTransaction: false,
     readBodies: async (db, rows) => {
       const bodies = new Map<string, ProposalBody | null>();

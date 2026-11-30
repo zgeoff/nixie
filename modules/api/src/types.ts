@@ -7,7 +7,6 @@ import type { DefinitionsContext } from '@heynixie/definitions';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { RecordKind } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { McpPort } from '@heynixie/mcp';
 import type {
   HostMemoryStore,
   ItemIDStore,
@@ -19,7 +18,12 @@ import type { NotebookStore } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { PromptsInForce } from '@heynixie/prompts';
-import type { ProposalConfig, QuietHours } from '@heynixie/proposals';
+import type {
+  ProposalConfig,
+  ProposalContext,
+  ProposalKindHandler,
+  QuietHours,
+} from '@heynixie/proposals';
 import type { SpendContext } from '@heynixie/spend';
 import type { TaskProfile, TasksContext } from '@heynixie/tasks/task';
 import type { ReadZone } from '@heynixie/triggers/source';
@@ -162,6 +166,10 @@ export interface APIContext extends TasksContext {
   // feature that is off. The server reads it as the API starts, after the features start.
   readonly readFeatureProcedures?: () => FeatureProcedures;
 
+  // The handlers of the kinds of proposal that the features that are on add, which join those of the
+  // core kinds.
+  readonly collectProposalHandlers?: (context: ProposalContext) => readonly ProposalKindHandler[];
+
   // absent, the server holds no computer to watch
   readonly computerWatch?: ComputerWatchPort;
 
@@ -183,10 +191,6 @@ export interface APIContext extends TasksContext {
     connection: string,
     files: readonly string[],
   ) => Promise<readonly PickedFile[] | null>;
-
-  // The MCP proxy, which starts after the API context. Null before it starts, and absent where the
-  // server holds none.
-  readonly readMcp?: () => McpPort | null;
 
   // The notebook, which starts after the API context. Null before it starts, and absent where the
   // server holds none.

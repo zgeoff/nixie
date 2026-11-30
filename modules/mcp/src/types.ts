@@ -1,8 +1,8 @@
 import type { Definitions, JSONObject, Log } from '@heynixie/log/records';
-import type { McpOverrides, McpReconcile } from '@heynixie/policy/mcp';
 import type { EffectDeclaration } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Kysely, Transaction } from 'kysely';
+import type { McpOverrides, McpReconcile } from './override/types';
 
 // The facts in use for one server, folded from records into the mcp_servers projection.
 export interface ServerFacts {

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { featureOffErrors } from './feature-off-errors';
 import { mcpNoticeSchema } from './mcp-notice-schema';
 import { signedIn } from './signed-in';
 
-const mcpProcedure = signedIn.errors({
+const mcpProcedure = signedIn.errors(featureOffErrors).errors({
   MCP_NOT_STARTED: {
     message: 'nixie has not started its MCP proxy yet; try again in a moment',
     status: 503,

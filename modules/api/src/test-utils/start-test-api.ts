@@ -22,7 +22,6 @@ import { logProjections, registerRecordTopics } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
-import type { McpPort } from '@heynixie/mcp';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy/place';
@@ -84,9 +83,6 @@ interface TestAPI {
 
   // the read of a Drive pick that a running nixie sets once its Google tools start
   readonly setPickedFiles: (read: NonNullable<APIContext['readPickedFiles']>) => void;
-
-  // the MCP proxy that a running nixie sets once it starts
-  readonly setMcp: (port: McpPort) => void;
 
   // the session cleanup that a running nixie gives a record forget once memory starts
   readonly setSessionCleanup: (cleanup: CleanupRecordSessions) => void;
@@ -152,7 +148,7 @@ interface TestAPIOptions {
   // context holds.
   readonly extend?: (
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
-  ) => Pick<APIContext, 'readFeatureProcedures'>;
+  ) => Pick<APIContext, 'readFeatureProcedures' | 'collectProposalHandlers'>;
 
   // the features that nixie.read reports as on, none when unset
   readonly features?: APIContext['features'];
@@ -195,7 +191,6 @@ export async function startTestAPI(
   const erasure: { port: ErasureStuckPort | null } = { port: null };
   const connections: { port: ConnectionsPort | null } = { port: null };
   const picked: { read: APIContext['readPickedFiles'] } = { read: undefined };
-  const mcp: { port: McpPort | null } = { port: null };
   const forgets: { handles: RecordForgets | null } = { handles: null };
   const spendGateway = buildStubSpendGateway();
 
@@ -215,7 +210,6 @@ export async function startTestAPI(
     readConnections: () => connections.port,
     readPickedFiles: (connection, files) =>
       picked.read === undefined ? Promise.resolve(null) : picked.read(connection, files),
-    readMcp: () => mcp.port,
     readWatch: () => watching.open,
     readTakeover: () => {
       watching.takeoverReads += 1;
@@ -293,9 +287,6 @@ export async function startTestAPI(
     setPickedFiles: (read) => {
       picked.read = read;
     },
-    setMcp: (port) => {
-      mcp.port = port;
-    },
     setSessionCleanup: (cleanup) => {
       sessions.cleanup = cleanup;
     },
@@ -322,7 +313,6 @@ interface TestContextDeps {
   readonly readErasure: NonNullable<APIContext['readErasure']>;
   readonly readConnections: NonNullable<APIContext['readConnections']>;
   readonly readPickedFiles?: APIContext['readPickedFiles'];
-  readonly readMcp: NonNullable<APIContext['readMcp']>;
   readonly readWatch: ComputerWatchPort['readWatch'];
   readonly readTakeover: ComputerWatchPort['readTakeover'];
   readonly readIsActing: ComputerWatchPort['readIsActing'];
@@ -424,7 +414,6 @@ async function createTestContext(
     ...(deps.extend === null ? {} : deps.extend({ log, clock: writer.clock, contextClock: clock })),
     readConnections: deps.readConnections,
     ...(deps.readPickedFiles === undefined ? {} : { readPickedFiles: deps.readPickedFiles }),
-    readMcp: deps.readMcp,
   };
 
   const coding = deps.isCodingOn ? wireTestCoding(base) : null;

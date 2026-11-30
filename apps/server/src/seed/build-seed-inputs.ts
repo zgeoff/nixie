@@ -28,7 +28,7 @@ export interface SeedTools {
 
 export function buildSeedInputs(
   config: Pick<DeploymentConfig, 'definitions' | 'models' | 'owner'> & {
-    readonly mcp?: Pick<DeploymentConfig['mcp'], 'servers'>;
+    readonly mcp?: Pick<NonNullable<DeploymentConfig['mcp']>, 'servers'> | undefined;
   },
   tools: SeedTools,
 ): SeedInputs {

@@ -1,5 +1,6 @@
 import type { Kysely, Transaction } from 'kysely';
 import type {
+  CoreProposalFamily,
   ProposalFamily,
   ProposalKind,
   ProposalRiskClass,
@@ -257,5 +258,6 @@ export type DiscardOutcome = 'declined' | 'lapsed' | 'withdrawn';
 
 export interface ProposalConfig {
   // days a proposal of each family waits before it lapses
-  readonly lapseDays: Readonly<Record<ProposalFamily, number>>;
+  readonly lapseDays: Readonly<Record<CoreProposalFamily, number>> &
+    Readonly<Record<string, number | undefined>>;
 }

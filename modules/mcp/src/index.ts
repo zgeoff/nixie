@@ -1,3 +1,12 @@
+export { buildMcpProposalHandlers } from './api/build-mcp-proposal-handlers';
+export { buildMcpFeatureProcedures } from './api/build-mcp-feature-procedures';
+export type { McpProposalAnswers } from './api/run-mcp-proposal-answer';
+export { runMcpProposalAnswer } from './api/run-mcp-proposal-answer';
+export { mcpDefinitionSection } from './override/mcp-definition-section';
+export { readSnapshotMcpOverrides } from './override/read-snapshot-mcp-overrides';
+export type { McpOverrides, McpReconcile, McpToolOverride } from './override/types';
+export { mcpProposalKinds } from './proposal/mcp-proposal-kinds';
+export { mcpInboxKinds } from './notice/mcp-inbox-kinds';
 export type { McpConfig, McpServerConfig } from './config/mcp-config-schema';
 export { buildMcpConfigSchema, mcpConfigSchema, serverIDPattern } from './config/mcp-config-schema';
 export { findServerIDClash } from './config/find-server-id-clash';

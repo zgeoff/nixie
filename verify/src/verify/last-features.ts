@@ -20,6 +20,11 @@ export const lastFeatures = [
     ...buildFeatureFiles('devices-off'),
   },
   {
+    name: 'mcp-off',
+    summary: 'Turn MCP off',
+    ...buildFeatureFiles('mcp-off'),
+  },
+  {
     name: 'search-images-off',
     summary: 'Turn search and images off',
     ...buildFeatureFiles('search-images-off'),

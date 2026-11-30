@@ -1,5 +1,5 @@
-import type { McpToolOverride } from '@heynixie/policy/mcp';
 import { pickFitFault } from '../declaration/pick-fit-fault';
+import type { McpToolOverride } from '../override/types';
 import type { PinMoveCause, PinState, ToolForm } from '../types';
 import { hasWidenedInput } from './has-widened-input';
 

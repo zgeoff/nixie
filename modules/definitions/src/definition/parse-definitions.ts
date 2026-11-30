@@ -23,7 +23,6 @@ import type { ManifestPrompts } from '../utils/parse-prompt-overrides';
 import { parsePromptOverrides } from '../utils/parse-prompt-overrides';
 import { parseBudgetDefinitions } from './parse-budget-definitions';
 import { parseEffectDefinitions } from './parse-effect-definitions';
-import { parseMcpDefinitions } from './parse-mcp-definitions';
 
 const personaPath = 'persona.md';
 const placesPath = 'places.yaml';
@@ -67,11 +66,6 @@ export function parseDefinitions(
       ? parseEffectDefinitions(texts, overrides.partFiles)
       : { effects: new Map<string, EffectOverride>(), paths: new Set<string>() };
 
-  const mcp =
-    formatVersion >= definitionsFormats.mcp
-      ? parseMcpDefinitions(texts, overrides.partFiles)
-      : { overrides: {}, paths: new Set<string>() };
-
   const placesText = formatVersion >= definitionsFormats.places ? texts.get(placesPath) : undefined;
   const places = parsePlaces(placesText);
   const readSections = sections.filter((section) => formatVersion >= section.minFormat);
@@ -86,6 +80,12 @@ export function parseDefinitions(
       ),
     ),
   }));
+
+  const sectionRefusals = parsedSections.flatMap((entry) => entry.parsed.refusals ?? []);
+
+  if (sectionRefusals.length > 0) {
+    throw new DefinitionsParseError(sectionRefusals);
+  }
 
   const sectionProblems: SectionFileProblem[] = parsedSections.flatMap((entry) =>
     entry.parsed.problems.map((problem) => toSectionProblem(entry.section.problemEvent, problem)),
@@ -121,7 +121,6 @@ export function parseDefinitions(
     .filter((path) => !budgets.paths.has(path))
     .filter((path) => !rules.paths.has(path))
     .filter((path) => !effects.paths.has(path))
-    .filter((path) => !mcp.paths.has(path))
     .filter((path) => path !== placesPath || formatVersion < definitionsFormats.places)
     .filter((path) => !taskDefinitions.paths.has(path))
     .filter((path) => !parsedSections.some((entry) => entry.parsed.paths.has(path)))
@@ -150,7 +149,6 @@ export function parseDefinitions(
     retiredPromptKeys: manifest.retiredPromptKeys,
     effects: effects.effects,
     places,
-    mcp: mcp.overrides,
     tasks: taskDefinitions.definitions,
     taskWarnings: taskDefinitions.warnings,
     sections: Object.fromEntries(
@@ -188,7 +186,13 @@ function decodeFiles(
   const unreadable = decoded.filter((file) => file.text === null);
 
   const problems = unreadable
-    .filter((file) => !sections.some((section) => file.path.startsWith(`${section.folder}/`)))
+    .filter(
+      (file) =>
+        !sections.some(
+          (section) =>
+            section.refusesUnreadable !== true && file.path.startsWith(`${section.folder}/`),
+        ),
+    )
     .map((file) => toNotTextProblem(file.path));
 
   if (problems.length > 0) {

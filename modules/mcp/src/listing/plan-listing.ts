@@ -1,7 +1,7 @@
-import type { McpToolOverride } from '@heynixie/policy/mcp';
 import { toSDKToolName } from '@heynixie/tools/names';
 import { buildMissingToolFault } from '../declaration/build-missing-tool-fault';
 import { buildProxiedToolName, pickNameRefusal } from '../name/pick-name-refusal';
+import type { McpToolOverride } from '../override/types';
 import { decideMissingPin, decidePin } from '../pin/decide-pin';
 import type { PinDecision } from '../pin/decide-pin';
 import { hashToolForm } from '../pin/hash-tool-form';

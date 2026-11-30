@@ -93,7 +93,11 @@ these files, and the seed lists as unapplied each file from a format later than 
   [voice settings](../channels/calls.md#configuration). The seed leaves a voice file with a fault
   unapplied, and never refuses the repo over it.
 - Format 6: each `mcp/<server>.yaml` file as the
-  [overrides](../connectors/mcp-proxy-declarations.md#override-files) of one MCP server's tools.
+  [overrides](../connectors/mcp-proxy-declarations.md#override-files) of one MCP server's tools. The
+  seed reads the folder only when the config has an `mcp` section, and it refuses the repo over an
+  override file with a fault, or one that is not UTF-8 text, because a dropped override leaves its
+  tool under the declaration its annotations make. With no `mcp` section, the files in the folder
+  stay unapplied, and a manifest can still keep a prompt part under `mcp/`.
 - Format 7: `places.yaml`, a list of `place`, `trust` (`blocked`, `known`, `read` or `act`) and an
   optional `name`. A `place` is a site or a mail domain, with a leading `*.` for its subdomains. The
   seed adds each listed place to the [directory](../policy/places.md), removes one that it added and
@@ -736,9 +740,10 @@ them end a markdown line with a break. Each skill enters by its name, its conten
 it is vendored, sorted by name, so a change to any skill gives a new snapshot hash. Each task
 definition enters as its ID, its definition hash and its origin, sorted by ID, whether or not it is
 enabled. The policy enters as the rules sorted by ID and the tool declarations sorted by name, each
-tool's effects sorted and without duplicates. The MCP overrides enter by server and tool name, so an
-edit to an override changes the snapshot hash. Every object serialises as canonical JSON, with
-sorted keys and no whitespace, so the same definitions always give the same bytes.
+tool's effects sorted and without duplicates. The MCP overrides, when the config has an `mcp`
+section, enter by server and tool name, so an edit to an override changes the snapshot hash. Every
+object serialises as canonical JSON, with sorted keys and no whitespace, so the same definitions
+always give the same bytes.
 
 The policy holds the rules in code, the rules in force and every tool declaration in the build's
 registry. A rule enters with its revision, as [rules in force](../policy/rules.md#rules-in-force)

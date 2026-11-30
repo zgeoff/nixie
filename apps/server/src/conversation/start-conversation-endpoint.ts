@@ -430,7 +430,7 @@ export async function startConversationEndpoint(
       : [tools.buildCodingStart({ messaging, bounds, relatedMemory })]),
     ...tools.mail,
     ...tools.phone,
-    buildMcpServersTool(tools.readMcp),
+    ...(options.config.mcp === undefined ? [] : [buildMcpServersTool(tools.readMcp)]),
     ...tools.google,
     ...search,
     ...images,
@@ -456,7 +456,7 @@ export async function startConversationEndpoint(
   ];
 
   const clash = findServerIDClash(
-    Object.keys(options.config.mcp.servers),
+    Object.keys(options.config.mcp?.servers ?? {}),
     [...definitions, ...tools.callTools, ...tools.testTools].map((definition) => definition.name),
   );
 

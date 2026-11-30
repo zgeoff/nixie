@@ -130,6 +130,9 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_NO_DEVICES=1 leaves the devices section out of the config.
   const isDevicesOff = process.env['NIXIE_VERIFY_NO_DEVICES'] === '1';
 
+  // A start with NIXIE_VERIFY_NO_MCP=1 leaves the mcp section out of the config.
+  const isMcpOff = process.env['NIXIE_VERIFY_NO_MCP'] === '1';
+
   // A start with NIXIE_VERIFY_NO_IMAGES=1 leaves the images section out of the config.
   const isImagesOff = process.env['NIXIE_VERIFY_NO_IMAGES'] === '1';
 
@@ -149,6 +152,7 @@ export async function runVerifyHarness(): Promise<void> {
     ...(isJobSkillsOn ? jobSkillDefinitions : {}),
     ...(isComputerOff ? { isComputerOff: true } : {}),
     ...(isDevicesOff ? { isDevicesOff: true } : {}),
+    ...(isMcpOff ? { isMcpOff: true } : {}),
     ...(isCallsOn ? { voicePricePerMinute: 0.05 } : { isVoiceOff: true }),
     googleURL: google.url,
     fetchSiteURL: deviceSite.url,

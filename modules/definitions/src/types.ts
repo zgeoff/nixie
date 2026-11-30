@@ -1,7 +1,6 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { JSONObject } from '@heynixie/log/records';
 import type { BudgetCounts, BudgetPeriod } from '@heynixie/policy/budget';
-import type { McpOverrides } from '@heynixie/policy/mcp';
 import type { PlaceFileEntry } from '@heynixie/policy/place';
 import type {
   EffectOverride,
@@ -119,8 +118,6 @@ export interface ParsedDefinitions {
   // the sites and mail domains that places.yaml sets, with their levels
   readonly places: readonly PlaceFileEntry[];
 
-  // the override files of the MCP proxy, by server ID
-  readonly mcp: McpOverrides;
   readonly tasks: readonly TaskDefinition[];
   readonly taskWarnings: readonly TaskDefinitionWarning[];
 

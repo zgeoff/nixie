@@ -6,6 +6,7 @@ export interface FeatureConfig {
   readonly computer?: unknown;
   readonly code?: unknown;
   readonly google?: unknown;
+  readonly mcp?: unknown;
   readonly voice?: unknown;
   readonly devices?: unknown;
   readonly images: unknown;
@@ -24,7 +25,7 @@ export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
     code: config.code !== undefined,
     devices: config.devices !== undefined,
     google: config.google !== undefined,
-    mcp: true,
+    mcp: config.mcp !== undefined,
     voice: config.voice !== undefined,
     images: config.images !== null,
     mail: config.mail !== undefined,

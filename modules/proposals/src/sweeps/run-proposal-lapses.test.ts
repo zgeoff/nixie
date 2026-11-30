@@ -71,7 +71,7 @@ test('it leaves a proposal open before its wait passed', async () => {
   ]).toStrictEqual([0, 'pending']);
 });
 
-test('it leaves a proposal of a family with no handler open', async () => {
+test('it lapses a proposal of a family with no handler past its wait', async () => {
   const ctx = await setupTest();
   const proposed = await ctx.propose({ family: 'mcp', cause: 'mcp_allow', thread: null });
 
@@ -80,7 +80,7 @@ test('it leaves a proposal of a family with no handler open', async () => {
   expect([
     await runProposalLapses(ctx.deps),
     await ctx.readState(proposed.proposalID),
-  ]).toStrictEqual([0, 'pending']);
+  ]).toStrictEqual([1, 'lapsed']);
 });
 
 test('it takes the lapse of a family from the config', async () => {

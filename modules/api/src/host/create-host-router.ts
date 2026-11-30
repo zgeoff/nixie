@@ -1,5 +1,6 @@
 import { checkPromptProposal } from '@heynixie/definitions';
 import { ORPCError, os } from '@orpc/server';
+import { createHostMcpOffProcedures } from '../session/create-host-mcp-off-procedures';
 import type { HostRouterOptions } from '../types';
 import { createHostActionProcedures } from './create-host-action-procedures';
 import { createHostBackupProcedures } from './create-host-backup-procedures';
@@ -8,7 +9,6 @@ import { createHostDefinitionProcedures } from './create-host-definition-procedu
 import { createHostItemProcedures } from './create-host-item-procedures';
 import { createHostLogProcedures } from './create-host-log-procedures';
 import { createHostMandateProcedures } from './create-host-mandate-procedures';
-import { createHostMcpProcedures } from './create-host-mcp-procedures';
 import { createHostNixieProcedures } from './create-host-nixie-procedures';
 import { createHostPasskeyProcedures } from './create-host-passkey-procedures';
 import { createHostPlaceProcedures } from './create-host-place-procedures';
@@ -87,7 +87,13 @@ export function createHostRouter(options: HostRouterOptions) {
       .router(
         createHostMandateProcedures({ ...options.context, runInForceSeed: options.runInForceSeed }),
       ),
-    mcp: hostImplementer.mcp.use(gated).router(createHostMcpProcedures(options.context)),
+    mcp: hostImplementer.mcp
+      .use(gated)
+      .router(
+        (options.context.readFeatureProcedures?.().hostMcp ?? createHostMcpOffProcedures)(
+          options.context,
+        ),
+      ),
     budgets: hostImplementer.budgets.use(gated).router(createHostBudgetProcedures(options.context)),
     definitions: hostImplementer.definitions
       .use(gated)

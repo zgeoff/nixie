@@ -14,6 +14,7 @@ import type { Log } from '@heynixie/log/records';
 import { logProjections } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import { mailMessagesProjection } from '@heynixie/mail';
+import { mcpProjections } from '@heynixie/mcp';
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { phoneSendClaimsProjection, phoneTextsProjection } from '@heynixie/phone';
@@ -41,6 +42,7 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       callsProjection,
       sandboxesProjection,
       ...apiProjections,
+      ...mcpProjections,
       ...memoryProjections,
       ...notebookProjections,
       ruleFiresProjection,

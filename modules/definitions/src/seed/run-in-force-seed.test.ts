@@ -14,9 +14,9 @@ import { createPathSource } from '../definition/create-path-source';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import { runSeed } from '../rule/run-seed';
 import { checkSkillFiles } from '../skill/check-skill-files';
-import { readSnapshotMcpOverrides } from '../snapshot/read-snapshot-mcp-overrides';
 import { readSnapshotPolicy } from '../snapshot/read-snapshot-policy';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
+import { useStubSection } from '../test-utils/use-stub-section';
 import { writeWrittenSkill } from '../written/write-written-skill';
 import { writeWrittenSkillState } from '../written/write-written-skill-state';
 import { runInForceSeed } from './run-in-force-seed';
@@ -486,13 +486,15 @@ test('it withdraws a one-shot that fired between 2 seeds from both hooks', async
   });
 });
 
-test('it keeps the MCP overrides of the repo in the snapshot of a seed that only adopts a skill', async () => {
+test('it keeps the section of a feature in the snapshot of a seed that only adopts a skill', async () => {
   const ctx = await setupTest();
+
+  useStubSection();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 6\n');
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
-  await mkdir(join(ctx.root, 'mcp'));
-  await writeFile(join(ctx.root, 'mcp', 'tracker.yaml'), 'item_get:\n  effects: [read]\n');
+  await mkdir(join(ctx.root, 'extras'));
+  await writeFile(join(ctx.root, 'extras', 'extras.yaml'), 'count: 3\n');
 
   const policy = { rules: [], tools: [] };
 
@@ -523,23 +525,11 @@ test('it keeps the MCP overrides of the repo in the snapshot of a seed that only
 
   invariant(second.status === 'seeded');
 
-  const overrides = {
-    tracker: {
-      item_get: {
-        effects: ['read' as const],
-        destinations: [],
-        amount: null,
-        content: null,
-        reconcile: null,
-      },
-    },
-  };
-
   expect([
     first.inForce.snapshotHash === second.inForce.snapshotHash,
-    await readSnapshotMcpOverrides(ctx.writer.db, first.inForce.snapshotHash),
-    await readSnapshotMcpOverrides(ctx.writer.db, second.inForce.snapshotHash),
-  ]).toStrictEqual([false, overrides, overrides]);
+    first.inForce.sections,
+    second.inForce.sections,
+  ]).toStrictEqual([false, { extras: { count: 3 } }, { extras: { count: 3 } }]);
 });
 
 test('it lists each account that is you in the snapshot as a place at self, and a new account needs a new snapshot', async () => {

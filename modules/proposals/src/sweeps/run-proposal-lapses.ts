@@ -1,13 +1,14 @@
 import { withWriteTransaction } from '@heynixie/log/records';
 import type { Transaction } from 'kysely';
-import type { SharedProposal } from '../answer/proposal-kind-handler';
+import type { ProposalKindHandler, SharedProposal } from '../answer/proposal-kind-handler';
 import type { ProposalCoreDeps } from '../answer/types';
 import { buildApplyRun } from '../propose/build-apply-run';
+import { buildDiscardedOutcome } from '../propose/build-discarded-outcome';
 import { readDueProposals } from './read-due-proposals';
 
-// One sweep lapses every family's open rows that passed their lapse, through each family's
-// discard. A row with no handler stays open. A family that owns its transaction lapses one row at a
-// time in its own, and a row whose lapse throws stays open for the next sweep.
+// One sweep lapses every family's open rows that passed their lapse, through each family's discard,
+// or with nothing to undo for a family with no handler. A row whose lapse throws stays open for the
+// next sweep, and a family that owns its transaction lapses one row at a time in its own.
 export async function runProposalLapses(deps: ProposalCoreDeps): Promise<number> {
   const due = await withWriteTransaction(deps.log.writer, (tx) =>
     readDueProposals(tx, deps.clock.now()),
@@ -18,12 +19,8 @@ export async function runProposalLapses(deps: ProposalCoreDeps): Promise<number>
   for (const row of due) {
     const handler = deps.handlers.get(row.family);
 
-    if (handler === undefined) {
-      continue;
-    }
-
     const lapsed = await lapseRow(deps, row.id).catch((error: unknown) => {
-      if (handler.ownsTransaction) {
+      if (handler?.ownsTransaction === true) {
         return false;
       }
 
@@ -36,6 +33,12 @@ export async function runProposalLapses(deps: ProposalCoreDeps): Promise<number>
   return counted.lapsed;
 }
 
+// What a family with no handler undoes on a lapse: nothing, because only its own records hold it.
+const holdsNothingHandler = {
+  ownsTransaction: false,
+  discard: (_run, row, outcome) => Promise.resolve(buildDiscardedOutcome(row, outcome)),
+} satisfies Pick<ProposalKindHandler, 'ownsTransaction' | 'discard'>;
+
 class NoLongerDueError extends Error {
   override readonly name = 'NoLongerDueError';
 }
@@ -47,12 +50,11 @@ async function lapseRow(deps: ProposalCoreDeps, proposalID: string): Promise<boo
     readDueRow(deps, tx, proposalID),
   );
 
-  const handler = loaded === null ? undefined : deps.handlers.get(loaded.family);
-
-  if (loaded === null || handler === undefined) {
+  if (loaded === null) {
     return false;
   }
 
+  const handler = deps.handlers.get(loaded.family) ?? holdsNothingHandler;
   const facts = { row: loaded, outcome: 'lapsed', answer: null, byProposer: false } as const;
 
   if (handler.ownsTransaction) {

@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import { startMemory } from '../cli/start-memory';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import { startErasureRunner } from '../erasure/start-erasure-runner';
@@ -66,16 +67,16 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   {
     // The MCP proxy: the servers of the config, their sign-ins and the tools their pins allow.
     name: 'mcp',
+    feature: 'mcp',
     needs: ['inputs', 'server_parts', 'held_credentials'],
     uses: ['tools'],
-    start: makeRetriedStart('mcp', (parts, reader) =>
-      startMcpPart(
-        parts,
-        reader.get('inputs').options.config.mcp,
-        reader,
-        buildProposalConfig(reader.get('inputs').options.config),
-      ),
-    ),
+    start: makeRetriedStart('mcp', (parts, reader) => {
+      const config = reader.get('inputs').options.config;
+
+      invariant(config.mcp !== undefined, 'the mcp part starts only with an mcp section');
+
+      return startMcpPart(parts, config.mcp, reader, buildProposalConfig(config));
+    }),
   },
   {
     name: 'memory',

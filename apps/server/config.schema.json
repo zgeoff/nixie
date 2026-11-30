@@ -1712,10 +1712,6 @@
       "additionalProperties": false
     },
     "mcp": {
-      "default": {
-        "listingTimeoutSeconds": 10,
-        "servers": {}
-      },
       "type": "object",
       "properties": {
         "listingTimeoutSeconds": {
@@ -1845,8 +1841,7 @@
           "memory": 14,
           "skill": 14,
           "rule_change": 14,
-          "prompt": 14,
-          "mcp": 14
+          "prompt": 14
         },
         "passkey_window_minutes": 10
       },
@@ -1888,8 +1883,7 @@
             "memory": 14,
             "skill": 14,
             "rule_change": 14,
-            "prompt": 14,
-            "mcp": 14
+            "prompt": 14
           },
           "type": "object",
           "properties": {
@@ -1929,8 +1923,7 @@
               "maximum": 9007199254740991
             },
             "mcp": {
-              "default": 14,
-              "description": "Days an MCP proposal waits before it lapses.",
+              "description": "Days an MCP proposal waits before it lapses, 14 when unset.",
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991

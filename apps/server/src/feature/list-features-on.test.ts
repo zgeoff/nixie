@@ -7,71 +7,71 @@ test.each<{ feature: FeatureID; config: FeatureConfig; on: FeatureID[] }>([
   {
     feature: 'computer',
     config: { images: null, computer: {} },
-    on: ['computer', 'mcp'],
+    on: ['computer'],
   },
   {
     feature: 'code',
     config: { images: null, code: {} },
-    on: ['code', 'mcp'],
+    on: ['code'],
   },
   {
     feature: 'devices',
     config: { images: null, devices: {} },
-    on: ['devices', 'mcp'],
+    on: ['devices'],
   },
   {
     feature: 'google',
     config: { images: null, google: {} },
-    on: ['google', 'mcp'],
+    on: ['google'],
   },
   {
     feature: 'mcp',
-    config: { images: null },
+    config: { images: null, mcp: {} },
     on: ['mcp'],
   },
   {
     feature: 'voice',
     config: { images: null, voice: {} },
-    on: ['voice', 'mcp'],
+    on: ['voice'],
   },
   {
     feature: 'coding',
     config: { images: null, coding: { atc: {} } },
-    on: ['mcp', 'coding'],
+    on: ['coding'],
   },
   {
     feature: 'search',
     config: { images: null, search: {} },
-    on: ['mcp', 'search'],
+    on: ['search'],
   },
   {
     feature: 'images',
     config: { images: {} },
-    on: ['mcp', 'images'],
+    on: ['images'],
   },
   {
     feature: 'mail',
     config: { images: null, mail: {} },
-    on: ['mcp', 'mail'],
+    on: ['mail'],
   },
   {
     feature: 'phone',
     config: { images: null, phone: {} },
-    on: ['mcp', 'phone'],
+    on: ['phone'],
   },
   {
     feature: 'spend',
     config: { images: null, spendStop: {} },
-    on: ['mcp', 'spend'],
+    on: ['spend'],
   },
-])('it turns $feature on by its rule, and no other feature beyond the always-on ones', (row) => {
+])('it turns $feature on by its rule, and no other feature', (row) => {
   expect(listFeaturesOn(row.config)).toStrictEqual(row.on);
 });
 
 test('it leaves coding off when its section holds no atc', () => {
   const features = listFeaturesOn({ images: null, coding: {} });
 
-  expect(features).toStrictEqual(['mcp']);
+  expect(features).toStrictEqual([]);
 });
 
 test('it leaves google off when the config has no google section', () => {
@@ -102,4 +102,10 @@ test('it leaves images off when the config sets no images section', () => {
   const features = listFeaturesOn({ images: null });
 
   expect(features).not.toContain('images');
+});
+
+test('it leaves mcp off when the config has no mcp section', () => {
+  const features = listFeaturesOn({ images: null });
+
+  expect(features).not.toContain('mcp');
 });

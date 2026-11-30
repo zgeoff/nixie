@@ -18,7 +18,7 @@ import { memoryConfigSchema } from '@heynixie/memory';
 import { collectGatewayPriceIssues, collectMissingPriceIssues } from '@heynixie/models';
 import { notebookConfigSchema } from '@heynixie/notebook';
 import { policyConfigSchema } from '@heynixie/policy/rules';
-import { approvalsConfigSchema, quietHoursSchema } from '@heynixie/proposals';
+import { quietHoursSchema } from '@heynixie/proposals';
 import { remindersConfigSchema } from '@heynixie/reminders';
 import { skillsConfigSchema } from '@heynixie/skills';
 import { tasksConfigSchema } from '@heynixie/tasks/task';
@@ -36,6 +36,7 @@ import { sandboxSections } from '../sandbox/sandbox-sections';
 import { displayConfigSchema } from '../spend/display-config-schema';
 import { spendStopSchema } from '../spend/spend-stop-schema';
 import { ownerConfigSchema } from '../utils/owner-config-schema';
+import { approvalsSectionSchema } from './approvals-section-schema';
 import { modelSections } from './model-sections';
 
 export const deploymentConfigSchema = z
@@ -61,9 +62,9 @@ export const deploymentConfigSchema = z
     forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
     model_credential: modelCredentialConfigSchema.optional(),
     erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),
-    mcp: mcpConfigSchema.default(mcpConfigSchema.parse({})),
+    mcp: mcpConfigSchema.optional(),
     policy: policyConfigSchema.default(policyConfigSchema.parse({})),
-    approvals: approvalsConfigSchema.default(approvalsConfigSchema.parse({})),
+    approvals: approvalsSectionSchema.default(approvalsSectionSchema.parse({})),
     quiet_hours: quietHoursSchema.optional(),
     skills: skillsConfigSchema.default(skillsConfigSchema.parse({})),
     backup: backupConfigSchema.default(backupConfigSchema.parse({})),

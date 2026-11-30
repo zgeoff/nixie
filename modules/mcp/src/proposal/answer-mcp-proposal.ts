@@ -1,10 +1,10 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
-import { findMcpToolOverride } from '@heynixie/policy/mcp';
 import type { ApplyOutcome, ProposalAnswerInput, SharedProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import { pickFitFault } from '../declaration/pick-fit-fault';
 import { pickNameRefusal } from '../name/pick-name-refusal';
+import { findMcpToolOverride } from '../override/find-mcp-tool-override';
 import { mcpAnsweredCodec } from '../record/mcp-answered-codec';
 import { mcpPinMovedCodec } from '../record/mcp-pin-moved-codec';
 import { mcpServerChangedCodec } from '../record/mcp-server-changed-codec';

@@ -48,6 +48,8 @@ data:
         - 10.43.0.0/16
     # the assistant's computer, which is on only while this section is here
     computer: {}
+    # the MCP proxy, which is on only while this section is here
+    mcp: {}
     definitions:
       source:
         kind: path

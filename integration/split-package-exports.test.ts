@@ -51,7 +51,7 @@ test.each([
     ],
   ],
   ['modules/log', ['./erasure', './pause', './records', './storage', './test-utils']],
-  ['modules/policy', ['./action', './budget', './mcp', './place', './rules', './test-utils']],
+  ['modules/policy', ['./action', './budget', './place', './rules', './test-utils']],
   [
     'modules/sessions',
     [

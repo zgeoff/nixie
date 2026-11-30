@@ -1,4 +1,4 @@
-import type { McpReconcile } from '@heynixie/policy/mcp';
+import type { McpReconcile } from '../override/types';
 
 // The argument the proxy fills with the action ID, or null when the declaration names none.
 export function pickIdempotencyKey(reconcile: McpReconcile | null): string | null {

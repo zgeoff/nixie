@@ -6,6 +6,7 @@ import { proposalsReturnedCodec } from '../records/proposals-returned-codec';
 import { proposalsSeenCodec } from '../records/proposals-seen-codec';
 import { proposalsSettledCodec } from '../records/proposals-settled-codec';
 import { proposalsWithdrawnCodec } from '../records/proposals-withdrawn-codec';
+import { addedProposalKinds } from './added-proposal-kinds';
 import type { ProposalChange, ProposalRecordMapper } from './proposal-change';
 import type { ProposalTables } from './proposal-tables';
 
@@ -120,7 +121,10 @@ export function buildProposalsProjection(mappers: readonly ProposalRecordMapper[
         return [withdrawn.proposalID];
       }
 
-      for (const mapper of mappers) {
+      for (const mapper of [
+        ...mappers,
+        ...addedProposalKinds.list().map((kind) => kind.mapRecord),
+      ]) {
         const change = mapper(record);
 
         if (change !== null) {

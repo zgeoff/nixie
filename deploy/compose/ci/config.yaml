@@ -36,6 +36,8 @@ sandbox:
 # the assistant's computer and its code tool, which each need their sandbox image
 computer: {}
 code: {}
+# the MCP proxy
+mcp: {}
 definitions:
   source:
     kind: path

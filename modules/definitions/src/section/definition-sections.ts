@@ -11,6 +11,9 @@ export interface ParsedSection {
   readonly value: unknown;
   readonly problems: readonly SectionProblem[];
 
+  // faults that refuse the seed, for a section whose files must all apply; absent, none
+  readonly refusals?: readonly SectionProblem[];
+
   // the files that the parse applied
   readonly paths: ReadonlySet<string>;
 }
@@ -28,7 +31,12 @@ export interface DefinitionSection {
   // the log event that reports each file the parse left unapplied
   readonly problemEvent: string;
 
-  // Never throws: a file that fails counts as absent, and its fault goes in `problems`.
+  // true when a file of the folder that is not UTF-8 text refuses the seed, for a section whose
+  // files must all apply; absent, such a file is reported in place of a refusal
+  readonly refusesUnreadable?: boolean;
+
+  // Never throws: a file that fails counts as absent, and its fault goes in `problems`, or in
+  // `refusals` when the seed must stop.
   readonly parse: (texts: ReadonlyMap<string, string>) => ParsedSection;
   readonly toForm: (value: unknown) => JSONObject;
 
@@ -37,6 +45,7 @@ export interface DefinitionSection {
 }
 
 let added: readonly DefinitionSection[] = [];
+let kept: readonly string[] = [];
 
 // The server sets the list at the start of each server, before any part starts. A feature that is
 // off adds none.
@@ -45,4 +54,11 @@ export const definitionSections = {
     added = sections;
   },
   list: (): readonly DefinitionSection[] => added,
+
+  // The folders that stay definitions folders while their feature is off, because a manifest may
+  // keep a prompt part there. No section reads them, and their files stay unapplied.
+  setKeptFolders: (folders: readonly string[]): void => {
+    kept = folders;
+  },
+  listKeptFolders: (): readonly string[] => kept,
 };

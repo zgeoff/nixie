@@ -208,6 +208,7 @@ export interface SpawnedNixieOptions {
   readonly isCodeOff?: boolean;
   readonly isGoogleOff?: boolean;
   readonly isDevicesOff?: boolean;
+  readonly isMcpOff?: boolean;
 
   // leaves the voice section out of the config, which turns calls off
   readonly isVoiceOff?: boolean;
@@ -384,6 +385,7 @@ function buildBootExtras(options: SpawnedNixieOptions, doubles: TestDoubles) {
     ...(options.isCodeOff === true ? { isCodeOff: true } : {}),
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
+    ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
   };
 }
 

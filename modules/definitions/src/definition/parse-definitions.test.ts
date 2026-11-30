@@ -1,4 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { definitionSections } from '../section/definition-sections';
+import { buildStubSection } from '../test-utils/build-stub-section';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
 import { useStubSection } from '../test-utils/use-stub-section';
 import { buildContentHash } from '../utils/build-content-hash';
@@ -20,7 +22,6 @@ test('it reads the format version and the persona, and lists every other file un
     ),
   ).toStrictEqual({
     effects: new Map(),
-    mcp: {},
     places: [],
     formatVersion: 2,
     persona: '# Persona\n',
@@ -195,7 +196,6 @@ test('it ignores the prompts map under format 2 and lists its part files as unap
     ),
   ).toStrictEqual({
     effects: new Map(),
-    mcp: {},
     places: [],
     formatVersion: 2,
     persona: '# Persona\n',
@@ -252,7 +252,6 @@ test('it reads each skill under format 2, and lists none of its files as unappli
     ),
   ).toStrictEqual({
     effects: new Map(),
-    mcp: {},
     places: [],
     formatVersion: 2,
     persona: '# Persona\n',
@@ -424,7 +423,6 @@ test('it reads a part override from its file and a template inline under format 
     ),
   ).toStrictEqual({
     effects: new Map(),
-    mcp: {},
     places: [],
     formatVersion: 3,
     persona: '# Persona\n',
@@ -674,69 +672,6 @@ test.each([
   ).toThrowWithMessage(Error, message);
 });
 
-test('it parses the override files of the MCP proxy in a format 6 repo', () => {
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 6\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    [
-      'mcp/tracker.yaml',
-      new TextEncoder().encode(
-        'item_notify:\n  effects: [send]\n  destinations: [assignee_email]\n  content: [message]\n',
-      ),
-    ],
-  ]);
-
-  const parsed = parseDefinitions(
-    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-    buildTestTaskSeed(),
-  );
-
-  expect([parsed.mcp, parsed.unapplied]).toStrictEqual([
-    {
-      tracker: {
-        item_notify: {
-          effects: ['send'],
-          destinations: ['assignee_email'],
-          amount: null,
-          content: ['message'],
-          reconcile: null,
-        },
-      },
-    },
-    [],
-  ]);
-});
-
-test('it leaves override files unapplied in a format 5 repo', () => {
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    ['mcp/tracker.yaml', new TextEncoder().encode('item_get:\n  effects: [read]\n')],
-  ]);
-
-  const parsed = parseDefinitions(
-    { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-    buildTestTaskSeed(),
-  );
-
-  expect([parsed.mcp, parsed.unapplied]).toStrictEqual([{}, ['mcp/tracker.yaml']]);
-});
-
-test('it refuses the whole seed when an override file fails to parse', () => {
-  const files = new Map([
-    ['nixie.yaml', new TextEncoder().encode('format: 6\n')],
-    ['persona.md', new TextEncoder().encode('# Persona\n')],
-    ['mcp/tracker.yaml', new TextEncoder().encode('item_get:\n  effects: []\n')],
-  ]);
-
-  expect(() =>
-    parseDefinitions(
-      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
-      buildTestTaskSeed(),
-    ),
-  ).toThrow('mcp/tracker.yaml');
-});
-
 test('it reads the section that a feature adds from its format', () => {
   useStubSection();
 
@@ -930,4 +865,56 @@ test('it still refuses an unknown prompt key beside a retired one, and names onl
       buildTestTaskSeed(),
     ),
   ).toThrow(/^(?!.*writer).*greeter/u);
+});
+
+test('it refuses the whole seed when a section reports a fault that refuses', () => {
+  definitionSections.set([
+    {
+      ...buildStubSection(),
+      parse: () => ({
+        value: null,
+        problems: [],
+        refusals: [{ path: 'extras/extras.yaml', reason: 'the count is no number' }],
+        paths: new Set<string>(),
+      }),
+    },
+  ]);
+
+  onTestFinished(() => {
+    definitionSections.set([]);
+  });
+
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    ['extras/extras.yaml', new TextEncoder().encode('count: 5\n')],
+  ]);
+
+  expect(() =>
+    parseDefinitions(
+      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+      buildTestTaskSeed(),
+    ),
+  ).toThrow('extras/extras.yaml');
+});
+
+test('it refuses a file under a section that is not UTF-8 text when the section refuses unreadable files', () => {
+  definitionSections.set([{ ...buildStubSection(), refusesUnreadable: true }]);
+
+  onTestFinished(() => {
+    definitionSections.set([]);
+  });
+
+  const files = new Map([
+    ['nixie.yaml', new TextEncoder().encode('format: 5\n')],
+    ['persona.md', new TextEncoder().encode('# Persona\n')],
+    ['extras/extras.yaml', new Uint8Array([0xff])],
+  ]);
+
+  expect(() =>
+    parseDefinitions(
+      { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+      buildTestTaskSeed(),
+    ),
+  ).toThrowWithMessage(Error, 'extras/extras.yaml: the file is not UTF-8 text');
 });

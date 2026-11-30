@@ -29,7 +29,8 @@ Settings → MCP servers lists each server with its state, its sign-in, its heal
 
 ## Add the server to the config
 
-Add the server under `mcp.servers` in `config.yaml`, then restart nixie:
+Add the server under `mcp.servers` in `config.yaml`, then restart nixie. A config with no `mcp`
+section turns MCP off, so add the section with your first server:
 
 ```yaml
 mcp:

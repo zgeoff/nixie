@@ -1,6 +1,6 @@
 # Feature switches
 
-- **Status:** agreed
+- **Status:** agreed. Built: `mcp`.
 - **Decision records:** [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
 - **Work items:** [feature switches](https://linear.app/zgeoff/issue/GEO-2877)
 
@@ -23,7 +23,7 @@ flowchart LR
 
 ## Contracts
 
-| Feature    | Config key  | Today                                   | With its switch                         |
+| Feature    | Config key  | Before its switch                       | With its switch                         |
 | ---------- | ----------- | --------------------------------------- | --------------------------------------- |
 | `computer` | `computer`  | defaulted, always on                    | on when present                         |
 | `code`     | `code`      | no key; the code tool always runs       | on when present; a new key              |

@@ -8,7 +8,6 @@ import { createErasureProcedures } from '../erasure/create-erasure-procedures';
 import { createFilesProcedures } from '../file/create-files-procedures';
 import { createImagesProcedures } from '../image/create-images-procedures';
 import { createLiveProcedures } from '../live/create-live-procedures';
-import { createMcpProcedures } from '../mcp/create-mcp-procedures';
 import { createMemoryProcedures } from '../memory/create-memory-procedures';
 import { createMemoryViewRouter } from '../memory/create-memory-view-router';
 import { createNotebookProcedures } from '../notebook/create-notebook-procedures';
@@ -24,6 +23,7 @@ import { createMandateProcedures } from '../rule/create-mandate-procedures';
 import { createRuleProcedures } from '../rule/create-rule-procedures';
 import { createCallsOffProcedures } from '../session/create-calls-off-procedures';
 import { createDevicesOffProcedures } from '../session/create-devices-off-procedures';
+import { createMcpOffProcedures } from '../session/create-mcp-off-procedures';
 import { createSessionProcedures } from '../session/create-session-procedures';
 import { createSpendProcedures } from '../spend/create-spend-procedures';
 import type { APIContext } from '../types';
@@ -47,7 +47,7 @@ export function createAPIRouter(
     calls: (context.readFeatureProcedures?.().calls ?? createCallsOffProcedures)(context),
     computer: createComputerProcedures(context),
     connections: createConnectionProcedures(context),
-    mcp: createMcpProcedures(context),
+    mcp: (context.readFeatureProcedures?.().mcp ?? createMcpOffProcedures)(context),
     conversation: createConversationProcedures(context),
     definitions: { ...createDefinitionProcedures(context, readDefinitions), ...views.definitions },
     devices: (context.readFeatureProcedures?.().devices ?? createDevicesOffProcedures)(context),

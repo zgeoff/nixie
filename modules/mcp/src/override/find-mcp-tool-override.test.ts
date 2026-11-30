@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { McpToolOverride } from '../types';
 import { findMcpToolOverride } from './find-mcp-tool-override';
+import type { McpToolOverride } from './types';
 
 test('it finds the override a file names', () => {
   const override: McpToolOverride = {

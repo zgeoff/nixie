@@ -5,14 +5,5 @@ import type { DeploymentConfig } from './deployment-config-schema';
 export function buildProposalConfig(config: Pick<DeploymentConfig, 'approvals'>): ProposalConfig {
   const days = config.approvals.lapse_days;
 
-  return {
-    lapseDays: {
-      action: days.action,
-      memory: days.memory,
-      skill: days.skill,
-      rule_change: days.rule_change,
-      prompt: days.prompt,
-      mcp: days.mcp,
-    },
-  };
+  return { lapseDays: { ...days } };
 }

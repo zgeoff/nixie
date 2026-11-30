@@ -2,6 +2,7 @@ import type { ProposalConfig, ProposalKindHandler } from '../answer/proposal-kin
 import type { ProposalFamily } from '../rows/proposal-tables';
 
 const dayMs = 24 * 60 * 60 * 1000;
+const defaultLapseDays = 14;
 
 export interface LapseRequest {
   readonly family: ProposalFamily;
@@ -19,7 +20,7 @@ export function pickLapsesAt(
 ): number {
   const intervalMs =
     handler === undefined
-      ? config.lapseDays[request.family] * dayMs
+      ? (config.lapseDays[request.family] ?? defaultLapseDays) * dayMs
       : handler.lapseIntervalMs(config, request.cause);
 
   const byInterval = intervalMs === null ? Number.POSITIVE_INFINITY : request.fromMs + intervalMs;

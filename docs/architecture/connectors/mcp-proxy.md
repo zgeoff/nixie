@@ -9,6 +9,15 @@ through the same rules as a call of nixie's own tool: a read runs, and a write a
 allows it. The [credential store](./credentials.md) holds the tokens, and
 [tool calls](./tool-calls.md) covers the endpoint that serves the registered tools.
 
+MCP is on only when the config has an `mcp` section, even one that lists no server. With no `mcp`
+section nixie starts no proxy and offers the model no `mcp.servers` tool. Each `mcp.*` procedure
+answers `FEATURE_OFF`, `nixie mcp allow` and `nixie mcp notices` refuse because the config sets no
+`mcp` section, the web client hides Settings → MCP servers, and the definitions' `mcp/` folder stays
+unapplied. A deployment that lists servers already has the section, so it keeps MCP on. The server
+fills the core lists that the proxy adds to: the `mcp` folder of the definitions, the `tool_changed`
+inbox kind, and the `mcp` family of proposals. The mcp module holds the procedures too, and the API
+module mounts them through its feature procedures.
+
 ```mermaid
 flowchart LR
   C["config entry"] --> S["start: compare with facts in use"]
@@ -319,8 +328,9 @@ its inbox that names the tool.
 A pin that moves by a change also writes a `tool_changed` record in the same transaction, on the
 conversation's thread. It sits in the conversation's inbox without waking the model, and the next
 turn reads it as a system message of type `mcp` that names the tool with its old and new hash. The
-tasks module owns that record kind, because the `mcp.` records sit off every thread. A first pin and
-the accept of a stopped tool write no such record.
+tasks module owns that record kind, because the `mcp.` records sit off every thread. The server adds
+the kind to the inbox only when the config has an `mcp` section, so a nixie without one reads none.
+A first pin and the accept of a stopped tool write no such record.
 
 ## Tests
 

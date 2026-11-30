@@ -3,6 +3,7 @@ import { createCallsProcedures } from '@heynixie/calls';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
 import { buildDevicesFeatureProcedures } from '@heynixie/devices';
+import { buildMcpFeatureProcedures, buildMcpProposalHandlers } from '@heynixie/mcp';
 import { buildTaskRunLimits } from '@heynixie/models';
 import { findLogExportDeclaration } from '@heynixie/policy/action';
 import { writeChatChannels } from '@heynixie/policy/place';
@@ -128,7 +129,14 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readConnections: () => parts.find('connections') ?? null,
           readPickedFiles: (connection, files) =>
             parts.find('google_tools')?.readPickedFiles(connection, files) ?? Promise.resolve(null),
-          readMcp: () => parts.find('mcp') ?? null,
+          collectProposalHandlers: (proposals) =>
+            options.config.mcp === undefined
+              ? []
+              : buildMcpProposalHandlers(() => parts.find('mcp') ?? null)(proposals),
+          readFeatureProcedures: () =>
+            options.config.mcp === undefined
+              ? {}
+              : buildMcpFeatureProcedures(() => parts.find('mcp') ?? null),
           readErasure: makeReadErasureStuckPort(() => parts.find('erasure'), {
             nowMs: () => context.apiContext.clock.now(),
             stuckAfterMs: options.config.erasure.stuckAfterMs,
@@ -182,6 +190,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             const streams = parts.find('device_streams');
 
             return {
+              ...parts.get('context').apiContext.readFeatureProcedures?.(),
               ...(calls === null
                 ? {}
                 : { calls: (api) => createCallsProcedures(calls.context, api) }),
