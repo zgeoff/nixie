@@ -23,7 +23,7 @@ flowchart LR
 
 ## Contracts
 
-| Feature    | Config key  | Today                                   | With its switch                         |
+| Feature    | Config key  | Before its switch                       | With its switch                         |
 | ---------- | ----------- | --------------------------------------- | --------------------------------------- |
 | `computer` | `computer`  | defaulted, always on                    | on when present                         |
 | `code`     | `code`      | no key; the code tool always runs       | on when present; a new key              |

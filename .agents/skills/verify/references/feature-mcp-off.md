@@ -7,7 +7,8 @@ tool, answers each MCP procedure with `FEATURE_OFF`, and leaves `mcp` out of the
 `nixie.read` reports. The web client hides the MCP servers entry of its menu, and a direct visit to
 `/settings/mcp` shows the page that says the feature is off in this nixie.
 
-Run this journey on `local` only, on an `up` of its own, because the MCP journey needs the section:
+Run this journey on `local` only, on an `up` of its own, because the MCP servers journey needs MCP
+on:
 
 - On `local`, run `bun verify use --target local`, then
   `NIXIE_VERIFY_NO_MCP=1 bun verify up --restart` to start a test build of nixie with the `mcp`

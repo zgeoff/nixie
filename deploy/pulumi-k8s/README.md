@@ -44,13 +44,11 @@ provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each valu
 `args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
 [Deployment configuration](../../docs/architecture/deployment/configuration.md) describes the file,
 and the [Kubernetes guide](../../docs/guides/kubernetes.md) walks through the secrets and keys. A
-feature is on only when its section is in that text. To turn on the assistant's computer, its code
-tool, Google, devices and the MCP proxy, add the sections `computer`, `code`, `google`, `devices`
-and `mcp`, each empty as `{}`. Keep your `voice` section as it is, because calls stay on through it
-and it needs a `provider` and a `credential`. A deployment that lists MCP servers already has an
-`mcp` section and keeps MCP on. A deployment with no `mcp` section turns MCP off. Bump to a release
-that reads a section before you rely on it, because a release that does not know a section ignores
-it and leaves that feature off.
+feature is on only when its section is in that text. To turn on the computer, the code tool, Google,
+devices and the MCP proxy, add the sections `computer`, `code`, `google`, `devices` and `mcp`, each
+empty as `{}`. A deployment with no `mcp` section turns MCP off. Keep your `voice` section as it is,
+because calls stay on through it and it needs a `provider` and a `credential`. Bump to a release
+that reads a section first, because an older release ignores it.
 
 ```ts
 import { createNixie, nixieAPIPort, nixieWebPort } from '@heynixie/pulumi-k8s';

@@ -328,9 +328,9 @@ its inbox that names the tool.
 A pin that moves by a change also writes a `tool_changed` record in the same transaction, on the
 conversation's thread. It sits in the conversation's inbox without waking the model, and the next
 turn reads it as a system message of type `mcp` that names the tool with its old and new hash. The
-tasks module owns that record kind, because the `mcp.` records sit off every thread. The mcp module
-adds the kind to the inbox, so a nixie with no `mcp` section reads none. A first pin and the accept
-of a stopped tool write no such record.
+tasks module owns that record kind, because the `mcp.` records sit off every thread. The server adds
+the kind to the inbox only when the config has an `mcp` section, so a nixie without one reads none.
+A first pin and the accept of a stopped tool write no such record.
 
 ## Tests
 

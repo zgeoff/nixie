@@ -14,11 +14,12 @@ what each means for the row, so the proposals module imports no kind module and 
 from the log. The migration that creates the table folds the records that already exist, and a test
 holds that fold equal to the live one.
 
-A row's family is `action`, `memory`, `skill`, `rule_change` or `prompt`, or the `mcp` family, which
-the MCP proxy adds when the config has an `mcp` section. A proposal of a family with no handler, as
-an `mcp` proposal is while MCP is off, stays listed and lapses with no handler to undo it. A
-`rule_change` row takes one of 3 causes, and its cause picks the handler: `rule_widening` for a
-change from the definitions repo, and `proposed_rule` and `mandate`, which the
+A row's family is `action`, `memory`, `skill`, `rule_change`, `prompt` or `mcp`. The server always
+registers the `mcp` family, so a rebuild of the table keeps the rows of an earlier run, but the MCP
+proxy adds its handler only when the config has an `mcp` section. While MCP is off, an `mcp` row
+stays out of the list, the host refuses each answer to it, and the sweep lapses it with nothing to
+undo. A `rule_change` row takes one of 3 causes, and its cause picks the handler: `rule_widening`
+for a change from the definitions repo, and `proposed_rule` and `mandate`, which the
 [rules](rules.md#proposed-rules) doc covers. The 3 share one family so the release before still
 reads the proposals table. That release lapses every `rule_change` row with `rules.change_lapsed`,
 and refuses an answer to a row it has no record for. The host's rule answer route answers only a
@@ -43,9 +44,9 @@ Every family goes through the same steps, in the proposals module:
    key: the core withdraws the old one in the same transaction. A proposal with no proposer, and a
    family with no key (memory, action), never replaces.
 3. One sweep lapses the open rows of every family once their lapse time passes, through each
-   family's `discard`. A row whose family has no handler stays open. When a family's writes open
-   their own transaction, as memory's do, the sweep hands each of its rows to that family, which
-   lapses the row in a transaction of its own.
+   family's `discard`. A row whose family has no handler lapses with nothing to undo. When a
+   family's writes open their own transaction, as memory's do, the sweep hands each of its rows to
+   that family, which lapses the row in a transaction of its own.
 4. An approve or a discard that succeeds writes `proposals.settled` in the same transaction, on the
    thread of each proposer. A refusal writes none, and the row stays open.
 5. Each proposer hears the settlement. A conversation reads it in the note of its next turn, and a
