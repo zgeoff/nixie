@@ -24,6 +24,8 @@ Before you start:
   journey's notes by their titles on the pages, and by the link between them in the database.
 - Before you run the journey again, even after a failed pass, run `bun verify up --restart` and
   `bun verify doctor`. Then run sign-in-enrol. `up --restart` starts nixie on a new, empty database.
+- When a command exits 0 but its Expect line fails, skip `bun verify done`, and list in your reply
+  the end state you expected and the `data` you got.
 
 ## Journey
 
@@ -97,17 +99,19 @@ Before you start:
    bun verify browser click --role link --name 'Boiler notes'
    bun verify browser snapshot --until-text 'Winter diary'
    bun verify browser click --role button --name Forget
+   bun verify browser snapshot --until-text 'Forget for good'
    bun verify browser click --role button --name 'Forget for good'
    bun verify browser snapshot --until-text 'Key backups: off'
    bun verify db query "select kind, json_extract(payload, '$.kind') as target, json_extract(payload, '$.by') as by, json_extract(payload, '$.removedKeys') as removed from records where kind like 'erasure.%' and json_extract(payload, '$.kind') = 'note' and json_extract(payload, '$.shortID') = '<first id>' order by sequence"
    ```
 
    Expect: the first snapshot shows "Winter diary" under Backlinks, and the page kept the private
-   toggle. The last shows "The note is forgotten." and the line "Key backups: off", because the
-   local test build keeps backups disabled and stages no set. A deployment with backups on reads
-   "Key backups: pending" there, until a backup set at or after the forget publishes. The query
-   lists `erasure.started` and then `erasure.finished`, both with `target` `note` and `by` `user`,
-   and `removed` above 0 on the finish record.
+   toggle. The second shows the line "The model provider keeps anything nixie already sent it.". The
+   last shows "The note is forgotten." and the line "Key backups: off", because the local test build
+   keeps backups disabled and stages no set. A deployment with backups on reads "Key backups:
+   pending" there, until a backup set at or after the forget publishes. The query lists
+   `erasure.started` and then `erasure.finished`, both with `target` `note` and `by` `user`, and
+   `removed` above 0 on the finish record.
 
 6. Open the notebook again, and the private note that linked to the forgotten one:
 
