@@ -43,7 +43,7 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 - Describe what the tool does, and leave out whose words or action it carries. When a description
   contains "typed by the user", the assistant doubts that it may use the tool. When it contains
   "your own instruction", the assistant wonders why it is told. For a tool that steers a session,
-  describe the steer:
+  say what the tool tells the session:
 
   ```diff
   - Types text into a coding task's session and presses Enter, as a line typed by the user.
