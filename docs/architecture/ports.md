@@ -103,19 +103,18 @@ service that the place names, and a phrase such as "the connectors module" is a 
 the place imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`.
 Remove a row and its entries together when the row's work item lands.
 
-| Place              | Names or depends on                                     | Work item                                            |
-| ------------------ | ------------------------------------------------------- | ---------------------------------------------------- |
-| `libs/contract`    | `coding`, `spend`                                       | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/actions`  | the connectors module                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/api`      | `mail`, `spend`; the connectors, mail and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/budgets`  | `spend`                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/log`      | `spend`                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/models`   | `openai`                                                | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/policy`   | `spend`                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sessions` | `mail`, `spend`; the connectors and spend modules       | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills`   | `github`                                                | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/tasks`    | `mail`, `spend`                                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/triggers` | `mail`                                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place              | Names or depends on                       | Work item                                            |
+| ------------------ | ----------------------------------------- | ---------------------------------------------------- |
+| `libs/contract`    | `coding`, `spend`                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/actions`  | the connectors module                     | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/api`      | `spend`; the connectors and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/budgets`  | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/log`      | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/models`   | `openai`                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/policy`   | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/sessions` | `spend`; the connectors and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/skills`   | `github`                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/tasks`    | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
