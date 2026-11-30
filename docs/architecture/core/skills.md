@@ -238,7 +238,10 @@ merge and the next seed. The model passes the repository URL, the path of the sk
 full commit SHA in the call. The tool refuses a branch, a tag or a short SHA before it fetches
 anything, because only a full SHA pins content that cannot move.
 
-The tool reads the commit, walks its trees to the folder and reads each file through a
+The skills module owns the `SkillSource` interface that reads a skill's folder at one commit, and
+the `skill-source-github` adapter fills it. The adapter refuses an address that is not a GitHub
+repository URL, and gives the plain address that the lock entry records. It reads the commit, walks
+its trees to the folder and reads each file through a
 [fetch sandbox](../connectors/web-fetch.md#the-fetch-sandbox) of its own. That sandbox keeps the
 public-address checks of the web fetch, and allows a file up to the definitions size limit. The tool
 declares `fetch`, with the repository as its destination. Each file's text must hash to the git blob

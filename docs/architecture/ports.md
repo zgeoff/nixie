@@ -101,10 +101,9 @@ service that the place names, and a module's name in plain words is a feature mo
 imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`. Remove a row
 and its entries together when the row's work item lands.
 
-| Place            | Names or depends on | Work item                                            |
-| ---------------- | ------------------- | ---------------------------------------------------- |
-| `libs/contract`  | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills` | `github`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place           | Names or depends on | Work item                                            |
+| --------------- | ------------------- | ---------------------------------------------------- |
+| `libs/contract` | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the

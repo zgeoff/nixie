@@ -60,7 +60,7 @@ flowchart LR
 
 ```ts
 // channels module: what the notifier hands the adapter
-const result = await telegram.push(
+const result = await adapter.push(
   { identityID, externalID: '81234567:81234567' },
   {
     level: 'loud',
@@ -123,7 +123,7 @@ interface ChannelContext {
 }
 
 interface PairingClaim {
-  channel: 'telegram';
+  channel: string; // the adapter's channel ID; the channels module names no channel
   code: string; // the /start payload
   externalID: string; // `${from.id}:${chat.id}`, from a private chat only
 }
@@ -197,11 +197,11 @@ create table pairing_codes (
 type ChannelsRecord =
   | {
       kind: 'channels.code_issued';
-      payload: { channel: 'telegram'; expiresAt: number; issuedBy: string | null };
+      payload: { channel: string; expiresAt: number; issuedBy: string | null };
     }
   | {
       kind: 'channels.paired';
-      payload: { identityID: string; channel: 'telegram'; externalID: string };
+      payload: { identityID: string; channel: string; externalID: string };
     }
   | {
       kind: 'channels.revoked';
@@ -239,6 +239,9 @@ channels:
 
 - With `channels.telegram` left out, no Telegram adapter starts, and `channels.pair` answers
   `NOT_CONFIGURED`.
+- The channels module names no channel, because nixie's core names no optional feature or outside
+  service. The Telegram adapter holds the channel ID `telegram` and the other Telegram literals, and
+  the composition root registers the adapter with the module.
 - The config schema accepts only the `deployment:<name>` form for `credential`, which names an entry
   in the secrets file, as
   [configuration and secrets](../../architecture/deployment/server.md#configuration-and-secrets)
