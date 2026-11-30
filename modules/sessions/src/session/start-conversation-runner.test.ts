@@ -16,9 +16,8 @@ import { spendWaitNoticeCodec } from '@heynixie/log/pause';
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { modelSessionSummarizedCodec, resolveRoleProfile } from '@heynixie/models';
-import { buildMockModelsConfig } from '@heynixie/models/test-utils';
+import { buildMockModelsConfig, buildStubModelMeter } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import {
   claimTask,
@@ -174,7 +173,7 @@ test("it sends the conversation's turn to the base URL with the sandbox name and
     }),
     credential: buildMockCredentialRef(),
     toolNames: ['notes_read'],
-    gateway: buildStubSpendGateway(),
+    gateway: buildStubModelMeter(),
   });
 
   await ctx.sendMessage(runner, 'Hi.');

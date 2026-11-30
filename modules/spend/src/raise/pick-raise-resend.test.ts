@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildMockGatewayStatus } from '../test-utils';
+import { buildMockGatewayStatus } from '@heynixie/models/test-utils';
 import type { GatewayRaise } from '../types';
 import { pickRaiseResend } from './pick-raise-resend';
 

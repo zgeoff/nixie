@@ -7,6 +7,7 @@ import {
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
+import { buildMockGatewayStatus, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -18,7 +19,7 @@ import { holdTaskOnRoute } from '../route/hold-task-on-route';
 import type { SpendRaise } from '../stop/read-spend-raise';
 import { readSpendRouteStops } from '../stop/read-spend-route-stops';
 import { readSpendStopRow } from '../stop/read-spend-stop-row';
-import { buildMockGatewayStatus, buildTrippedGatewayStatus, startTestSpend } from '../test-utils';
+import { startTestSpend } from '../test-utils';
 import type { GatewayStatus } from '../types';
 import { runSpendPoll, startSpendWatcher } from './start-spend-watcher';
 

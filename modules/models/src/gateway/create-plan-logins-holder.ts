@@ -1,4 +1,4 @@
-import type { PlanLogins, PlanLoginsHolder } from '../types';
+import type { PlanLogins, PlanLoginsHolder } from './types';
 
 // Holds `unreachable` until the first read, so a step that starts before any read fails closed.
 export function createPlanLoginsHolder(): PlanLoginsHolder {

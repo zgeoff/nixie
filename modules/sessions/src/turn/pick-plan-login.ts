@@ -1,4 +1,4 @@
-import type { PlanLogins } from '@heynixie/spend';
+import type { PlanLogins } from '@heynixie/models';
 
 export type PlanLoginPick =
   | { readonly kind: 'found'; readonly accountID: string; readonly planType: string }

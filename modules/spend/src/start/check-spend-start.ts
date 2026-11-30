@@ -1,10 +1,10 @@
 import type { Logger } from '@heynixie/logger';
 import { readPlanLogins } from '../login/read-plan-logins';
-import type { PlanLoginsHolder, SpendGateway } from '../types';
+import type { ModelMeter, PlanLoginsHolder } from '../types';
 import { pickStartRefusal } from './pick-start-refusal';
 
 export interface SpendStartOptions {
-  readonly gateway: SpendGateway;
+  readonly gateway: ModelMeter;
 
   // where the read of the plan logins is held, which the spend context shares
   readonly planLogins: PlanLoginsHolder;

@@ -1,28 +1,24 @@
 import { expect, test } from 'bun:test';
+import { createHostNixieProcedures, createHostTaskProcedures } from '@heynixie/api';
 import { createRouterClient } from '@orpc/server';
-import { startTestAPI } from '../test-utils/start-test-api';
-import { createHostNixieProcedures } from './create-host-nixie-procedures';
+import { startTestSpendAPI } from '../test-utils/start-test-spend-api';
 import { createHostSpendProcedures } from './create-host-spend-procedures';
-import { createHostTaskProcedures } from './create-host-task-procedures';
+import { readSpendResumeRefusal } from './read-spend-resume-refusal';
 
-interface TestOptions {
-  readonly isSpendOn: boolean;
-}
-
-async function setupTest(options: TestOptions) {
-  const api = await startTestAPI(undefined, options);
+async function setupTest() {
+  const api = await startTestSpendAPI();
 
   return {
     ...api,
-    spend: createRouterClient(createHostSpendProcedures(api.context)),
+    client: createRouterClient(createHostSpendProcedures(api.spend)),
     nixie: createRouterClient(createHostNixieProcedures(api.context)),
     tasks: createRouterClient(createHostTaskProcedures(api.context)),
   };
 }
 
 test('#spend.raise writes the host as the actor and answers the turns in force', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
-  const raised = await ctx.spend.raise({ turns: 9 });
+  const ctx = await setupTest();
+  const raised = await ctx.client.raise({ turns: 9 });
 
   expect(raised).toStrictEqual({
     start: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
@@ -30,18 +26,30 @@ test('#spend.raise writes the host as the actor and answers the turns in force',
   });
 });
 
-test('#spend.raise refuses a config with no spendStop', async () => {
-  const ctx = await setupTest({ isSpendOn: false });
+test('#readSpendResumeRefusal gives the error of the stop while the gateway does not answer', async () => {
+  const ctx = await setupTest();
 
-  const raise = ctx.spend.raise({ turns: 9 });
+  ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
-  await Promise.allSettled([raise]);
+  const refusal = await readSpendResumeRefusal(ctx.spend);
 
-  expect(raise).rejects.toMatchObject({ code: 'SPEND_NOT_CONFIGURED' });
+  expect(refusal).toMatchObject({
+    code: 'SPEND_STOP_STANDS',
+    status: 409,
+    defined: true,
+    message: expect.stringContaining('does not answer'),
+  });
+});
+
+test('#readSpendResumeRefusal gives null when the stop does not stand', async () => {
+  const ctx = await setupTest();
+  const refusal = await readSpendResumeRefusal(ctx.spend);
+
+  expect(refusal).toBeNull();
 });
 
 test('#nixie.resume is refused while the stop stands', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
@@ -53,7 +61,7 @@ test('#nixie.resume is refused while the stop stands', async () => {
 });
 
 test('#tasks.resume is refused while the stop stands', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 

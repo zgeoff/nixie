@@ -103,18 +103,18 @@ service that the place names, and a phrase such as "the connectors module" is a 
 the place imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`.
 Remove a row and its entries together when the row's work item lands.
 
-| Place              | Names or depends on                       | Work item                                            |
-| ------------------ | ----------------------------------------- | ---------------------------------------------------- |
-| `libs/contract`    | `coding`, `spend`                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/actions`  | the connectors module                     | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/api`      | `spend`; the connectors and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/budgets`  | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/log`      | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/models`   | `openai`                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/policy`   | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sessions` | `spend`; the connectors and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills`   | `github`                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/tasks`    | `spend`                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place              | Names or depends on   | Work item                                            |
+| ------------------ | --------------------- | ---------------------------------------------------- |
+| `libs/contract`    | `coding`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/actions`  | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/api`      | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/budgets`  | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/log`      | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/models`   | `openai`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/policy`   | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/sessions` | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/skills`   | `github`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/tasks`    | `spend`               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
@@ -128,6 +128,12 @@ entries of the modules they depend on go.
 The images feature's own code holds its name in 2 core packages, as the computer's does: the images
 procedures in `modules/api/src/image`, and the images contract, the contract's `images` key and the
 `images` live topic in `libs/contract`. The exceptions file lists each path under `owned`.
+
+The spend feature's own code holds its name in the same 3 core packages: the spend contract, the
+host contract's spend commands and the `spend` live topic in `libs/contract`; the spend slots of the
+feature procedures and the answers of the spend procedures while the feature is off in
+`modules/api`; and the wait notice and the refusal of a worker in `modules/sessions`. A Resume
+handler of `modules/api` throws the refusal that the spend module reads, and names nothing of spend.
 
 The mcp feature's own code holds its name in the same 2 core packages: the MCP and host MCP
 contracts, the notice schema, the sign-in state prefix and the `mcp` key and live topic in

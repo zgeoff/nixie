@@ -1,5 +1,4 @@
 import { modelTurnEndedCodec } from '@heynixie/models';
-import { checkSpendTurns, holdTaskOnRefusal, holdTaskOnRoute } from '@heynixie/spend';
 import { buildStepRunID, markSpendRefusal } from '@heynixie/tasks/runner';
 import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import {
@@ -94,11 +93,11 @@ async function runSpendCheck(
   input: StepInput,
 ): Promise<StepResult | null> {
   if (conversation.spend !== undefined) {
-    await checkSpendTurns(conversation.spend);
+    await conversation.spend.checkTurns();
   }
 
   if (conversation.spend !== undefined) {
-    await holdTaskOnRoute(conversation.spend, input.taskID, conversation.profile.profile.id);
+    await conversation.spend.holdOnRoute(input.taskID, conversation.profile.profile.id);
   }
 
   const gate = await readTaskGateSnapshot(conversation.context, input.taskID);
@@ -304,7 +303,7 @@ function holdTaskAfterFailure(
     return Promise.resolve(false);
   }
 
-  return holdTaskOnRefusal(conversation.spend, {
+  return conversation.spend.holdOnRefusal({
     taskID,
     route: conversation.profile.profile.id,
     sandboxName: conversation.sandbox.id,

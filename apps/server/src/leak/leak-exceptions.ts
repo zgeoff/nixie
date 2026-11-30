@@ -41,6 +41,22 @@ export const leakExceptions: LeakExceptions = {
       'libs/contract/src/contract/record-schema.ts',
       'modules/api/src/image',
     ],
+    spend: [
+      'libs/contract/src/contract/contract.ts',
+      'libs/contract/src/contract/host-contract.ts',
+      'libs/contract/src/contract/live-topic-schema.ts',
+      'libs/contract/src/contract/spend-set-count-input-schema.ts',
+      'libs/contract/src/contract/spend-set-count-output-schema.ts',
+      'libs/contract/src/contract/spend-stop-schema.ts',
+      'libs/contract/src/index.ts',
+      'modules/api/src/session/create-spend-off-procedures.ts',
+      'modules/api/src/session/feature-procedures.ts',
+      'modules/sessions/src/inbox/format-spend-wait.ts',
+      'modules/sessions/src/inbox/render-spend-wait-notice.ts',
+      'modules/sessions/src/step/run-conversation-step.ts',
+      'modules/sessions/src/worker/create-worker-stops.ts',
+      'modules/sessions/src/worker/run-worker.ts',
+    ],
     computer: [
       'libs/contract/src/contract/computer-contract.ts',
       'libs/contract/src/contract/contract.ts',
@@ -150,11 +166,6 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the search mode of the memory view, and not the web search feature',
     },
     {
-      where: 'libs/contract',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/api/src/enrolment/claim-enrolment-code.ts',
       names: ['code'],
       removedBy: 'never',
@@ -189,11 +200,6 @@ export const leakExceptions: LeakExceptions = {
       names: ['search'],
       removedBy: 'never',
       reason: 'the search mode of the memory view, and not the web search feature',
-    },
-    {
-      where: 'modules/api',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'libs/contract/src/contract/approval-contract.ts',
@@ -271,11 +277,6 @@ export const leakExceptions: LeakExceptions = {
         'the phone kind of a place key, a phone number of any channel and not the phone feature',
     },
     {
-      where: 'modules/sessions',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/sessions/src/inbox/render-mail-woke.ts',
       names: ['mail'],
       removedBy: 'never',
@@ -321,8 +322,6 @@ export const leakExceptions: LeakExceptions = {
   imports: [
     { where: 'modules/actions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },
     { where: 'modules/sessions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/sessions', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },
   ],
 };

@@ -4,7 +4,6 @@ import type { Logger } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixie/models';
 import { sandboxSizes } from '@heynixie/sandbox';
-import type { SpendContext } from '@heynixie/spend';
 import type { TaskStartBounds, WorkerRunsConfig } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
@@ -12,6 +11,7 @@ import { buildGuestCommand } from '../task/build-guest-command';
 import { getHarnessImage } from '../task/get-harness-image';
 import type { SystemTaskOptions } from '../task/make-system-task-runner';
 import { makeSystemTaskRunner } from '../task/make-system-task-runner';
+import type { TurnStop } from '../types';
 import { buildWorkerRunTool } from './build-worker-run-tool';
 import { makeWorkerSlots } from './make-worker-slots';
 import type { WorkerDeps, WorkerSkills, WorkerTarget } from './types';
@@ -29,7 +29,7 @@ export interface WorkerToolOptions extends SystemTaskOptions {
   readonly workerRuns?: WorkerRunsConfig;
 
   // set with the spending stop, which refuses a worker while it stands
-  readonly spend?: SpendContext;
+  readonly spend?: TurnStop;
 
   // set where skills are loaded; without it a worker holds none
   readonly skills?: WorkerSkills;

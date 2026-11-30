@@ -1,12 +1,8 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
 import { startTestModelGateway } from '@heynixie/model-gateway/test-utils';
-import {
-  patchLimitUntilSet,
-  pickSandboxLimit,
-  withSandboxLimitLock,
-  writeSandboxLimit,
-} from '@heynixie/spend';
+import { pickSandboxLimit, withSandboxLimitLock, writeSandboxLimit } from '@heynixie/models';
+import { patchLimitUntilSet } from '@heynixie/spend';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import { startScriptedModel } from '@heynixie/testing';
 import { createFakeClock } from '@zgeoff/testing/clock';

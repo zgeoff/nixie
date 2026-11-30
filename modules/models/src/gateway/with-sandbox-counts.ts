@@ -1,11 +1,11 @@
 import type { Logger } from '@heynixie/logger';
 import type { Sandbox, SandboxAdapter, SandboxSpec } from '@heynixie/sandbox';
 import { sandboxKinds, workerRunOwnerPrefix } from '@heynixie/sandbox';
-import type { Done, NotFound, RevisionChanged, SpendGateway, Unreachable } from '../types';
 import { SandboxCountsUnreachableError } from './sandbox-counts-unreachable-error';
+import type { Done, ModelMeter, NotFound, RevisionChanged, Unreachable } from './types';
 
 export interface SandboxCountsOptions {
-  readonly gateway: SpendGateway;
+  readonly gateway: ModelMeter;
   readonly log: Logger;
 }
 
@@ -107,7 +107,7 @@ function isCounted(spec: SandboxSpec): boolean {
 }
 
 async function registerKept(
-  gateway: SpendGateway,
+  gateway: ModelMeter,
   name: string,
 ): Promise<Done | NotFound | RevisionChanged | Unreachable> {
   const read = await gateway.readSandbox(name);

@@ -518,6 +518,10 @@ gateway's client calls the control URL through a fetcher of
 [the credential store](../connectors/credentials.md#the-fetcher), which adds the token on the host.
 The control URL is the one address that fetcher reaches over `http` and at a private address.
 
+The models module owns the gateway's `ModelMeter` interface and its status and count types, so the
+sessions module counts a step's model calls without the spend module, and the client implements the
+interface.
+
 The [spending stop](spending-stop.md) adds the turn count, the pause and the raise.
 
 ### The start checks

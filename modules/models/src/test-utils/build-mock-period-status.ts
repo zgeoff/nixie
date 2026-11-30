@@ -1,4 +1,4 @@
-import type { RoutePeriodStatus } from '../types';
+import type { RoutePeriodStatus } from '../gateway/types';
 
 // A day of the default gateway: a limit of 40 dollars under a cap of 80, with nothing spent.
 export function buildMockPeriodStatus(

@@ -1,6 +1,6 @@
 import { mock } from 'bun:test';
 import invariant from 'tiny-invariant';
-import type { GatewayStatus, SpendGateway } from '../types';
+import type { GatewayStatus, ModelMeter } from '../gateway/types';
 import { buildMockPeriodStatus } from './build-mock-period-status';
 
 export function buildMockGatewayStatus(overrides: Partial<GatewayStatus> = {}): GatewayStatus {
@@ -28,28 +28,28 @@ export function buildMockGatewayStatus(overrides: Partial<GatewayStatus> = {}): 
 }
 
 // Every call answers ok until a test sets another answer with `mockResolvedValue`.
-export function buildStubSpendGateway() {
+export function buildStubModelMeter() {
   return {
-    readStatus: mock<SpendGateway['readStatus']>(() =>
+    readStatus: mock<ModelMeter['readStatus']>(() =>
       Promise.resolve({ kind: 'ok', value: buildMockGatewayStatus() }),
     ),
-    readChatGPTLogins: mock<SpendGateway['readChatGPTLogins']>(() =>
+    readChatGPTLogins: mock<ModelMeter['readChatGPTLogins']>(() =>
       Promise.resolve({ kind: 'ok', value: {} }),
     ),
-    postRaise: mock<SpendGateway['postRaise']>(() => Promise.resolve({ kind: 'ok' })),
-    postCount: mock<SpendGateway['postCount']>(() =>
+    postRaise: mock<ModelMeter['postRaise']>(() => Promise.resolve({ kind: 'ok' })),
+    postCount: mock<ModelMeter['postCount']>(() =>
       Promise.resolve({ kind: 'ok', value: { replacedDollars: 0 } }),
     ),
-    putSandbox: mock<SpendGateway['putSandbox']>(() => Promise.resolve({ kind: 'ok' })),
-    patchSandbox: mock<SpendGateway['patchSandbox']>(() => Promise.resolve({ kind: 'ok' })),
-    readSandbox: mock<SpendGateway['readSandbox']>(() =>
+    putSandbox: mock<ModelMeter['putSandbox']>(() => Promise.resolve({ kind: 'ok' })),
+    patchSandbox: mock<ModelMeter['patchSandbox']>(() => Promise.resolve({ kind: 'ok' })),
+    readSandbox: mock<ModelMeter['readSandbox']>(() =>
       Promise.resolve({
         kind: 'ok',
         value: { dollars: 0, tokens: 0, tripped: false, lastRefusal: null, limitRevision: 0 },
       }),
     ),
-    removeSandbox: mock<SpendGateway['removeSandbox']>(() => Promise.resolve({ kind: 'ok' })),
-  } satisfies SpendGateway;
+    removeSandbox: mock<ModelMeter['removeSandbox']>(() => Promise.resolve({ kind: 'ok' })),
+  } satisfies ModelMeter;
 }
 
 // The route `plan` passed its day limit of 40 dollars, and the route `metered` is under its own.

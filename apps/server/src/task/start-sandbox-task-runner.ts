@@ -4,6 +4,7 @@ import type { StartedMemoryStore } from '@heynixie/memory';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
 import { startSandboxRunner } from '@heynixie/sessions/runner';
 import { joinListedSkills } from '@heynixie/skills';
+import { buildTurnStop } from '@heynixie/spend';
 import { makeInStepActions } from '../action/make-in-step-actions';
 import { runJobConnectionStatus } from '../connection/run-job-connection-status';
 import type { CallsPart } from '../part/start-calls-part';
@@ -45,7 +46,7 @@ export async function startSandboxTaskRunner(
     messaging: buildTaskMessaging(parts.config),
     turnInputs: parts.turnInputs,
     ...(parts.spend === null ? {} : { gateway: parts.spend.gateway }),
-    ...(parts.apiContext.spend === undefined ? {} : { spend: parts.apiContext.spend }),
+    ...(parts.spendContext === null ? {} : { spend: buildTurnStop(parts.spendContext) }),
     skills: {
       join: (input) =>
         joinListedSkills(parts.context.log, {

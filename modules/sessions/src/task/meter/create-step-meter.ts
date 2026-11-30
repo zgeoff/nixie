@@ -1,8 +1,7 @@
 import { toMicrosUp } from '@heynixie/budgets';
 import type { Logger } from '@heynixie/logger';
-import type { ModelPrices } from '@heynixie/models';
-import type { SpendGateway } from '@heynixie/spend';
-import { pickSandboxLimit } from '@heynixie/spend';
+import type { ModelMeter, ModelPrices } from '@heynixie/models';
+import { pickSandboxLimit } from '@heynixie/models';
 import type { TaskMeterReadReason, TaskRun } from '@heynixie/tasks/runs';
 import { readMeterReads, writeMeterRead } from '@heynixie/tasks/runs';
 import type { TaskUsage, TasksContext } from '@heynixie/tasks/task';
@@ -16,7 +15,7 @@ import { patchSandboxLimit } from './patch-sandbox-limit';
 
 export interface StepMeterDeps {
   readonly context: TasksContext;
-  readonly gateway: SpendGateway | undefined;
+  readonly gateway: ModelMeter | undefined;
   readonly logger: Logger;
 }
 
@@ -79,7 +78,7 @@ export function createStepMeter(deps: StepMeterDeps, facts: StepMeterFacts): Ste
 }
 
 interface GatewayMeterDeps extends StepMeterDeps {
-  readonly gateway: SpendGateway;
+  readonly gateway: ModelMeter;
 }
 
 function createGatewayStepMeter(deps: GatewayMeterDeps, facts: StepMeterFacts): StepMeter {

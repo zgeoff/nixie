@@ -13,6 +13,7 @@ import { mailRecordTopics } from '@heynixie/mail';
 import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
+import { spendRecordTopics } from '@heynixie/spend';
 import { serverRecordTopics } from './server-record-topics';
 
 // Gives the log the topics of every record kind a module owns, so each committed record marks them.
@@ -31,6 +32,7 @@ export function registerServerRecordTopics(
     ...(features.includes('mail') ? [mailRecordTopics] : []),
     ...(features.includes('mcp') ? [mcpRecordTopics] : []),
     ...(features.includes('phone') ? [phoneRecordTopics] : []),
+    ...(features.includes('spend') ? [spendRecordTopics] : []),
     connectionRecordTopics,
     credentialRecordTopics,
     sandboxRecordTopics,

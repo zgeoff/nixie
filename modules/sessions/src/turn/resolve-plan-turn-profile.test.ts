@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile } from '@heynixie/models/test-utils';
-import { startTestSpend } from '@heynixie/spend/test-utils';
+import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { ChatGPTLoginError } from './chatgpt-login-error';
 import { resolvePlanTurnProfile } from './resolve-plan-turn-profile';
 
-async function setupTest() {
-  const spend = await startTestSpend();
+function setupTest() {
+  const spend = buildStubTurnStop();
 
   return {
     spend,
@@ -16,19 +16,18 @@ async function setupTest() {
   };
 }
 
-test('it passes a turn profile on an API key profile through unchanged', async () => {
-  const ctx = await setupTest();
-
+test('it passes a turn profile on an API key profile through unchanged', () => {
+  const ctx = setupTest();
   const profile = buildMockCodexProfile({ id: 'codex-key', chatgptLogin: false });
   const turnProfile = ctx.buildTurnProfile(profile);
 
   expect(resolvePlanTurnProfile({ turnProfile, profile, spend: undefined })).toBe(turnProfile);
 });
 
-test('it puts the account and plan of an active login in the turn profile', async () => {
-  const ctx = await setupTest();
+test('it puts the account and plan of an active login in the turn profile', () => {
+  const ctx = setupTest();
 
-  ctx.spend.context.planLogins.write({
+  ctx.spend.planLogins.write({
     state: 'read',
     routes: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
   });
@@ -36,7 +35,7 @@ test('it puts the account and plan of an active login in the turn profile', asyn
   const resolved = resolvePlanTurnProfile({
     turnProfile: ctx.buildTurnProfile(ctx.planProfile),
     profile: ctx.planProfile,
-    spend: ctx.spend.context,
+    spend: ctx.spend,
   });
 
   expect(resolved).toMatchObject({
@@ -57,24 +56,24 @@ test.each([
     } as const,
   ],
   ['a route with no entry', { state: 'read', routes: {} } as const],
-])('it throws a ChatGPT login error for %s, which waits for the owner', async (_name, logins) => {
-  const ctx = await setupTest();
+])('it throws a ChatGPT login error for %s, which waits for the owner', (_name, logins) => {
+  const ctx = setupTest();
 
-  ctx.spend.context.planLogins.write(logins);
+  ctx.spend.planLogins.write(logins);
 
   const resolve = () =>
     resolvePlanTurnProfile({
       turnProfile: ctx.buildTurnProfile(ctx.planProfile),
       profile: ctx.planProfile,
-      spend: ctx.spend.context,
+      spend: ctx.spend,
     });
 
   expect(resolve).toThrow(ChatGPTLoginError);
   expect(resolve).toThrow(/model-gateway chatgpt-login/u);
 });
 
-test('it fails a plan profile when the server has no spend context', async () => {
-  const ctx = await setupTest();
+test('it fails a plan profile when the server has no spend context', () => {
+  const ctx = setupTest();
 
   expect(() =>
     resolvePlanTurnProfile({
@@ -85,8 +84,8 @@ test('it fails a plan profile when the server has no spend context', async () =>
   ).toThrow(ChatGPTLoginError);
 });
 
-test('it fails with the reason that the client maps and a wait for the owner', async () => {
-  const ctx = await setupTest();
+test('it fails with the reason that the client maps and a wait for the owner', () => {
+  const ctx = setupTest();
 
   const error = new ChatGPTLoginError(ctx.planProfile.id, 'its login is needs_login');
 

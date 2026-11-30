@@ -1,8 +1,7 @@
 import type { CompactionSettings } from '@heynixie/compaction';
 import type { CredentialStore } from '@heynixie/credentials';
 import { bindHarness, grantModelSecret } from '@heynixie/models';
-import type { Harness, ResolvedProfile } from '@heynixie/models';
-import type { SpendGateway } from '@heynixie/spend';
+import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
@@ -59,7 +58,7 @@ export interface ConversationRunnerOptions {
   readonly turnInputs?: StepCapturePort;
 
   // set when every model request goes through the gateway, which counts it under its sandbox
-  readonly gateway?: SpendGateway;
+  readonly gateway?: ModelMeter;
 
   readonly clearFetchPauses: ConversationRun['clearFetchPauses'];
 

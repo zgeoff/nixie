@@ -1,7 +1,7 @@
 import type { Clock } from '@heynixie/clock';
 import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
-import type { Harness, ResolvedProfile, WorkerRunLimits } from '@heynixie/models';
+import type { Harness, ModelMeter, ResolvedProfile, WorkerRunLimits } from '@heynixie/models';
 import type {
   GrantSpec,
   GuestCommand,
@@ -9,9 +9,8 @@ import type {
   SandboxAdapter,
   SandboxLimits,
 } from '@heynixie/sandbox';
-import type { SpendContext, SpendGateway } from '@heynixie/spend';
 import type { ToolEndpoint, ToolRun, ToolStepHold } from '@heynixie/tools/definition';
-import type { SkillCatalogInput } from '../types';
+import type { SkillCatalogInput, TurnStop } from '../types';
 import type { WorkerUsed } from './worker-used';
 
 // Everything about a call that runWorker needs, which planWorkerRun made from the call and the
@@ -148,9 +147,9 @@ export interface WorkerDeps {
   readonly cleanups: Set<Promise<void>>;
 
   // set when every model request goes through the gateway, which counts the worker's sandbox
-  readonly gateway?: SpendGateway;
+  readonly gateway?: ModelMeter;
 
   // set with the spending stop; the gateway counts no turns, so a worker that started while the stop
   // stands or at a turn limit would make turns past it
-  readonly spend?: SpendContext;
+  readonly spend?: TurnStop;
 }

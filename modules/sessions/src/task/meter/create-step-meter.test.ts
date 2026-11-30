@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { modelTurnEndedCodec } from '@heynixie/models';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import { readMeterReads, readOpenRun } from '@heynixie/tasks/runs';
 import { claimTask } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
@@ -43,7 +43,7 @@ async function setupTest() {
 
   // a task run that began before its start record named a meter
   const { meter: _, ...legacyOpened } = run.opened;
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   const context = {
     ...tasks.context,

@@ -28,8 +28,10 @@ export { getHarnessImage } from '../../task/get-harness-image';
 export { readCleanedTaskIDs } from '../../task/read-cleaned-task-ids';
 
 export type {
+  RefusedStep,
   SessionCleanupCause,
   SessionDefinitions,
   SessionHeld,
   SessionIndex,
+  TurnStop,
 } from '../../types';

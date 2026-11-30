@@ -1,4 +1,4 @@
-import type { SandboxLimit } from '../types';
+import type { SandboxLimit } from './types';
 
 const maxMicros = 1_000_000_000_000_000;
 

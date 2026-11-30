@@ -1,5 +1,5 @@
-import type { SandboxLimit, SpendGateway } from '@heynixie/spend';
-import { withSandboxLimitLock, writeSandboxLimit } from '@heynixie/spend';
+import type { ModelMeter, SandboxLimit } from '@heynixie/models';
+import { withSandboxLimitLock, writeSandboxLimit } from '@heynixie/models';
 
 const attempts = 3;
 
@@ -7,7 +7,7 @@ const attempts = 3;
 // attempt, so no newer limit lands between a call that timed out and its retry. A call that the
 // gateway did not take goes again; the result says whether it took the limit.
 export function patchSandboxLimit(
-  gateway: SpendGateway,
+  gateway: ModelMeter,
   sandboxID: string,
   limit: SandboxLimit | null,
 ): Promise<boolean> {

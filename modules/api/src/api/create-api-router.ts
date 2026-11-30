@@ -25,7 +25,7 @@ import { createCallsOffProcedures } from '../session/create-calls-off-procedures
 import { createDevicesOffProcedures } from '../session/create-devices-off-procedures';
 import { createMcpOffProcedures } from '../session/create-mcp-off-procedures';
 import { createSessionProcedures } from '../session/create-session-procedures';
-import { createSpendProcedures } from '../spend/create-spend-procedures';
+import { createSpendOffProcedures } from '../session/create-spend-off-procedures';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { createBackupProcedures } from './create-backup-procedures';
@@ -60,7 +60,7 @@ export function createAPIRouter(
     },
     nixie: createNixieProcedures(context),
     notebook: createNotebookProcedures(context),
-    spend: createSpendProcedures(context),
+    spend: (context.readFeatureProcedures?.().spend ?? createSpendOffProcedures)(context),
     live: createLiveProcedures(context),
     records: createRecordProcedures(context),
     passkeys: createPasskeyProcedures(context),

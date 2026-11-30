@@ -7,6 +7,7 @@ import type { Logger } from '@heynixie/logger';
 import type { Encoder } from '@heynixie/memory';
 import type { ModelCredentials } from '@heynixie/models';
 import type { SandboxAdapter, SandboxImageKey } from '@heynixie/sandbox';
+import type { SpendContext } from '@heynixie/spend';
 import type { TasksContext } from '@heynixie/tasks/task';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import type { TurnInputs } from '@heynixie/turn-inputs';
@@ -56,6 +57,9 @@ export interface ServerParts {
 
   // the gateway that counts every model request, or null when the config sets no spendStop
   readonly spend: SpendInputs | null;
+
+  // the spending stop's context, or null without spendStop
+  readonly spendContext: SpendContext | null;
 
   // whether the start checks left the gateway without its limits
   readonly isSpendUnanswered: boolean;

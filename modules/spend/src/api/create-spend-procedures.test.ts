@@ -1,28 +1,23 @@
 import { expect, test } from 'bun:test';
+import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
 import {
   readRecords,
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
-import { spendCountSetCodec, spendLimitRaisedCodec } from '@heynixie/spend';
 import {
   buildMockGatewayStatus,
   buildProviderTrippedGatewayStatus,
   buildTrippedGatewayStatus,
-} from '@heynixie/spend/test-utils';
+} from '@heynixie/models/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { buildTestClient } from '../test-utils/build-test-client';
-import { createDeviceSession } from '../test-utils/create-device-session';
-import { startTestAPI } from '../test-utils/start-test-api';
+import { spendCountSetCodec } from '../record/spend-count-set-codec';
+import { spendLimitRaisedCodec } from '../record/spend-limit-raised-codec';
+import { startTestSpendAPI } from '../test-utils/start-test-spend-api';
 
-interface TestOptions {
-  readonly isSpendOn: boolean;
-}
-
-async function setupTest(options: TestOptions) {
+async function setupTest() {
   // the stub gateway counts the day of 13 Nov 2026
-  const api = await startTestAPI(undefined, {
-    ...options,
+  const api = await startTestSpendAPI(undefined, {
     writerClock: createFakeClock({ startMs: Date.parse('2026-11-13T09:00:00Z') }),
   });
 
@@ -48,28 +43,8 @@ async function setupTest(options: TestOptions) {
   };
 }
 
-test('#spend.read gives clear with no route and calls no gateway when the config sets no spendStop', async () => {
-  const ctx = await setupTest({ isSpendOn: false });
-  const read = await ctx.client.spend.read({});
-
-  expect([read, ctx.spendGateway.readStatus.mock.calls]).toStrictEqual([
-    { state: 'clear', routes: [], providers: [] },
-    [],
-  ]);
-});
-
-test('#spend.counts gives no route and no display, and calls no gateway when the config sets no spendStop', async () => {
-  const ctx = await setupTest({ isSpendOn: false });
-  const counts = await ctx.client.spend.counts({});
-
-  expect([counts, ctx.spendGateway.readStatus.mock.calls]).toStrictEqual([
-    { providers: [], routes: [], display: null },
-    [],
-  ]);
-});
-
 test('#spend.counts gives each route its day and month count in US dollars, with the display rate', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
 
@@ -102,7 +77,7 @@ test('#spend.counts gives each route its day and month count in US dollars, with
 });
 
 test('#spend.counts refuses a caller with no session', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   const counts = buildTestClient(ctx.url).spend.counts({});
 
@@ -112,7 +87,7 @@ test('#spend.counts refuses a caller with no session', async () => {
 });
 
 test('#spend.read refuses a caller with no session', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   const read = buildTestClient(ctx.url).spend.read({});
 
@@ -122,7 +97,7 @@ test('#spend.read refuses a caller with no session', async () => {
 });
 
 test('#spend.read lists the route at its day limit and leaves nixie clear', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
 
@@ -148,7 +123,7 @@ test('#spend.read lists the route at its day limit and leaves nixie clear', asyn
 });
 
 test('#spend.read gives the trip of the turn count with its limit, its count and its cap', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   await ctx.writeTurns(3);
 
@@ -168,7 +143,7 @@ test('#spend.read gives the trip of the turn count with its limit, its count and
 });
 
 test('#spend.read gives unreachable when the gateway does not answer', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
@@ -178,7 +153,7 @@ test('#spend.read gives unreachable when the gateway does not answer', async () 
 });
 
 test('#spend.raise lifts a route with one call, and writes the session as the actor', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
 
@@ -207,7 +182,7 @@ test('#spend.raise lifts a route with one call, and writes the session as the ac
 });
 
 test('#spend.raise answers above_cap with the route and its cap, and writes nothing', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildTrippedGatewayStatus() });
 
@@ -220,14 +195,14 @@ test('#spend.raise answers above_cap with the route and its cap, and writes noth
 });
 
 test('#spend.raise answers unknown_route for a route the gateway does not hold', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
   const raised = await ctx.client.spend.raise({ start: '2026-11-13', route: 'ghost', dollars: 5 });
 
   expect(raised).toStrictEqual({ error: 'unknown_route' });
 });
 
 test('#spend.read lists the provider at its day limit with its routes and leaves nixie clear', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({
     kind: 'ok',
@@ -257,7 +232,7 @@ test('#spend.read lists the provider at its day limit with its routes and leaves
 });
 
 test('#spend.raise lifts a provider with one call, and writes the provider on the record', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({
     kind: 'ok',
@@ -289,7 +264,7 @@ test('#spend.raise lifts a provider with one call, and writes the provider on th
 });
 
 test('#spend.raise refuses a raise that names both a route and a provider', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   const raised = ctx.client.spend.raise({
     start: '2026-11-13',
@@ -304,7 +279,7 @@ test('#spend.raise refuses a raise that names both a route and a provider', asyn
 });
 
 test('#spend.setCount resets a count, records it with the session as the actor and clears the stop', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({
     kind: 'ok',
@@ -343,28 +318,8 @@ test('#spend.setCount resets a count, records it with the session as the actor a
   ]);
 });
 
-test('#spend.setCount gives clear and calls no gateway when the config sets no spendStop', async () => {
-  const ctx = await setupTest({ isSpendOn: false });
-
-  const set = await ctx.client.spend.setCount({
-    route: 'plan',
-    period: 'day',
-    start: '2026-11-13',
-    dollars: 0,
-  });
-
-  expect([set, ctx.spendGateway.postCount.mock.calls]).toStrictEqual([{ state: 'clear' }, []]);
-});
-
-test('#spend.raise gives clear and calls no gateway when the config sets no spendStop', async () => {
-  const ctx = await setupTest({ isSpendOn: false });
-  const raised = await ctx.client.spend.raise({ start: '2026-11-13', route: 'plan', dollars: 60 });
-
-  expect([raised, ctx.spendGateway.postRaise.mock.calls]).toStrictEqual([{ state: 'clear' }, []]);
-});
-
 test('#nixie.resume is refused while the stop stands, with the way it clears', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   await ctx.writeTurns(3);
 
@@ -381,7 +336,7 @@ test('#nixie.resume is refused while the stop stands, with the way it clears', a
 });
 
 test('#nixie.resume resumes when the stop does not stand', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   const resumed = await ctx.client.nixie.resume({
     clientActionID: '4b2d6f8a-1c3e-4a5b-9d7f-0e2c4a6b8d1f',
@@ -391,7 +346,7 @@ test('#nixie.resume resumes when the stop does not stand', async () => {
 });
 
 test('#tasks.resume is refused while the stop stands', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
+  const ctx = await setupTest();
 
   ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 

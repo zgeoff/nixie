@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant';
-import type { GatewayStatus } from '../types';
-import { buildMockGatewayStatus } from './build-stub-spend-gateway';
+import type { GatewayStatus } from '../gateway/types';
+import { buildMockGatewayStatus } from './build-stub-model-meter';
 
 // The provider `main` passed its day limit of 100 dollars, and each route of it is under its own.
 export function buildProviderTrippedGatewayStatus(): GatewayStatus {

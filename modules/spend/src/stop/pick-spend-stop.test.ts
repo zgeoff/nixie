@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
+import { buildMockGatewayStatus } from '@heynixie/models/test-utils';
 import invariant from 'tiny-invariant';
-import { buildMockGatewayStatus, buildSpendFacts, buildTrippedStop } from '../test-utils';
+import { buildSpendFacts, buildTrippedStop } from '../test-utils';
 import { pickSpendStop } from './pick-spend-stop';
 
 test('it reports an unreachable gateway', () => {

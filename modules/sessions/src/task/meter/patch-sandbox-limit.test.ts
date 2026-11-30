@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { patchSandboxLimit } from './patch-sandbox-limit';
 
 test('it patches the limit once when the gateway answers', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   const isPatched = await patchSandboxLimit(gateway, 's1', { dollars: 2 });
 
@@ -13,7 +13,7 @@ test('it patches the limit once when the gateway answers', async () => {
 });
 
 test('it patches on the revision it read, and goes again when a newer write changed it', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.readSandbox
     .mockResolvedValueOnce({
@@ -38,7 +38,7 @@ test('it patches on the revision it read, and goes again when a newer write chan
 });
 
 test('it goes again after a call the gateway did not answer', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.patchSandbox.mockResolvedValueOnce({ kind: 'unreachable', reason: 'no answer' });
 
@@ -49,7 +49,7 @@ test('it goes again after a call the gateway did not answer', async () => {
 });
 
 test('it gives up after 3 calls that the gateway did not answer', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.patchSandbox.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
 
@@ -60,7 +60,7 @@ test('it gives up after 3 calls that the gateway did not answer', async () => {
 });
 
 test('it does not go again for a sandbox the gateway lacks', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   gateway.patchSandbox.mockResolvedValue({ kind: 'not_found' });
 
@@ -71,7 +71,7 @@ test('it does not go again for a sandbox the gateway lacks', async () => {
 });
 
 test('it sends a newer limit only after every retry of an earlier one, so no retry lands on top of it', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
   const timeout = Promise.withResolvers<{ kind: 'unreachable'; reason: string }>();
 
   gateway.patchSandbox.mockImplementationOnce(() => timeout.promise);
@@ -94,7 +94,7 @@ test('it sends a newer limit only after every retry of an earlier one, so no ret
 });
 
 test('it sends a limit only after the write in flight for the sandbox was answered', async () => {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
   const answer = Promise.withResolvers<{ kind: 'ok' }>();
   const events: string[] = [];
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import { buildMockGatewayStatus, buildTrippedGatewayStatus } from '@heynixie/models/test-utils';
 import invariant from 'tiny-invariant';
-import { buildMockGatewayStatus, buildTrippedGatewayStatus } from '../test-utils';
 import type { GatewayStatus } from '../types';
 import { collectRouteTrips } from './collect-route-trips';
 

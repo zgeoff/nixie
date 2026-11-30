@@ -182,6 +182,10 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
   - `fillMailLists` fills the triggers module's list of own mailboxes with the assistant's, from the
     `mail` section. With no `mail` section the list is empty, so the core refuses an arrival from an
     own mailbox and keeps its held matches held.
+  - `fillSpendLists` fills the API's resume refusals with the refusal while the spending stop
+    stands, and its raise hooks with the follow-up that sets the sandbox's limit after a raise, from
+    the `spendStop` section. With no `spendStop` section both lists are empty, so a Resume or a
+    raise never reads the spend module.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
     folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
     manifest keeps there still loads.
@@ -196,20 +200,21 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
     decision, a rules file or a sandbox spec that names `coding` still parses.
 
   The root also fills the API's session hooks, which keep each feature's rows in step with a
-  session, and its feature procedures, which supply the calls, devices and MCP procedures and the
-  proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
+  session, and its feature procedures, which supply the calls, devices, MCP and spend procedures and
+  the proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
   sessions, which name the coding session that a task in an approval chain binds, and the coding
   record topics are registered only then. The mail record topics are registered only when mail is
-  on. Core names no inbox kind of calls or devices: the root fills in which of their records are in
-  the inbox and which wake a task. A list is global to the process, so reset each list that a test
-  sets when the test ends.
+  on, and the spend record topics only when the `spendStop` section is there. Core names no inbox
+  kind of calls or devices: the root fills in which of their records are in the inbox and which wake
+  a task. A list is global to the process, so reset each list that a test sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
   is a devices part. A session that is revoked or renamed while devices are off leaves its device
   row behind, so the devices part brings the rows in step with the sessions at each start. The
-  coding sweep is a coding part. With coding off, no claim pool takes a task that names the coding
-  runner, so such a task stays as it was left until coding is on again.
+  coding sweep is a coding part, and the spend watcher is a spend part. With coding off, no claim
+  pool takes a task that names the coding runner, so such a task stays as it was left until coding
+  is on again.
 - List each leak that the code still holds in `apps/server/src/leak/leak-exceptions.ts`, with the
   work item whose retrofit removes it. Read the file for the retrofits still open. Only the leak
   test reads the file, and the test fails when an exception matches nothing.

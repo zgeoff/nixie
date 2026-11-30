@@ -2,7 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { CredentialStore } from '@heynixie/credentials';
 import type { Logger } from '@heynixie/logger';
 import { bindHarness, grantModelSecret } from '@heynixie/models';
-import type { ResolvedProfile } from '@heynixie/models';
+import type { ModelMeter, ResolvedProfile } from '@heynixie/models';
 import type {
   GuestCommand,
   Sandbox,
@@ -11,7 +11,6 @@ import type {
   SandboxSpec,
 } from '@heynixie/sandbox';
 import { buildSandboxSpec, findKeptSandbox, removeSandboxes } from '@heynixie/sandbox';
-import type { SpendGateway } from '@heynixie/spend';
 import invariant from 'tiny-invariant';
 import { runSandboxCheck } from '../sandbox/run-sandbox-check';
 import { buildRoutedModel } from '../utils/build-routed-model';
@@ -30,7 +29,7 @@ export interface CheckerRunnerOptions {
   readonly clock: Clock;
 
   // set when every model request goes through the gateway, which counts it under its sandbox
-  readonly gateway?: SpendGateway;
+  readonly gateway?: ModelMeter;
 
   readonly log: Logger;
 }

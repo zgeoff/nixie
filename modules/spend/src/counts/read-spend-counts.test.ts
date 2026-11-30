@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildMockGatewayStatus } from '../test-utils/build-stub-spend-gateway';
+import { buildMockGatewayStatus } from '@heynixie/models/test-utils';
 import { startTestSpend } from '../test-utils/start-test-spend';
 import { readSpendCounts } from './read-spend-counts';
 

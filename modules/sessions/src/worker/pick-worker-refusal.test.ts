@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { SandboxCount } from '@heynixie/spend';
+import type { SandboxCount } from '@heynixie/models';
 import { pickWorkerRefusal } from './pick-worker-refusal';
 
 function setupTest() {

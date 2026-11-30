@@ -1,9 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
+import { withSandboxLimitLock } from '@heynixie/models';
 import { waitForCondition } from '@heynixie/testing';
 import { startTestSpend } from '../test-utils';
 import { patchLimitUntilSet } from './patch-limit-until-set';
-import { withSandboxLimitLock } from './with-sandbox-limit-lock';
 
 async function setupTest() {
   const spend = await startTestSpend();

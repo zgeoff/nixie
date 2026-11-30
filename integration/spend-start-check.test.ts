@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { makeKeyedFetch } from '@heynixie/egress/test-utils';
 import { startTestModelGateway } from '@heynixie/model-gateway/test-utils';
-import { checkSpendStart, createPlanLoginsHolder } from '@heynixie/spend';
+import { createPlanLoginsHolder } from '@heynixie/models';
+import { checkSpendStart } from '@heynixie/spend';
 import { createSpendGateway } from '@heynixie/spend-model-gateway';
 import { startScriptedModel } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
