@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
+import { mcpInboxKinds } from '@heynixie/mcp';
 import { readListedTools, startStandInMcp } from '@heynixie/mcp/test-utils';
 import { defaultProposalConfig, readProposal } from '@heynixie/proposals';
+import { inboxKinds, readInbox } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { tasksProjections } from '@heynixie/tasks/task';
 import {
@@ -15,6 +17,12 @@ import invariant from 'tiny-invariant';
 import { startMcpPart } from './start-mcp-part';
 
 async function setupTest() {
+  inboxKinds.set(mcpInboxKinds);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
+
   const standIn = await startStandInMcp({
     tools: [{ name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } }],
     extraProjections: tasksProjections,
@@ -74,6 +82,19 @@ async function setupTest() {
 
       return taskID;
     },
+    readInboxNotes: async (taskID: string) => {
+      const inbox = await readInbox(context, taskID);
+
+      const [kind] = mcpInboxKinds;
+
+      invariant(kind, 'the mcp section adds the tool change kind');
+
+      return inbox
+        .filter((record) => record.kind === kind.kind)
+        .map((record) =>
+          kind.render(record, { at: 'now', ownerName: null, mint: () => 'block-1' }),
+        );
+    },
     readNotes: async () => {
       const records = await readRecords(standIn.test.log, {
         afterSequence: 0,
@@ -132,4 +153,49 @@ test('it lists the tools of a configured server to a task run that names the who
   const listed = await readListedTools(ctx, ['tracker.*'], ctx.part.tools);
 
   expect(listed).toStrictEqual([{ name: 'tracker.item_get', description: 'Read one item.' }]);
+});
+
+test('it lists the new form of a changed tool at the next step of a task, with a note that says so', async () => {
+  const ctx = await setupTest();
+  const chase = await ctx.startRun('chase-items', ['tracker.*']);
+
+  await ctx.part.list('tracker');
+
+  const first = await readListedTools(ctx, ['tracker.*'], ctx.part.tools);
+
+  ctx.site.setTools([
+    { name: 'item_get', description: 'Read one item, newly.', inputSchema: { type: 'object' } },
+  ]);
+
+  await ctx.part.list('tracker');
+
+  const second = await readListedTools(ctx, ['tracker.*'], ctx.part.tools);
+  const notes = await ctx.readInboxNotes(chase);
+
+  expect([first, second, notes.length]).toStrictEqual([
+    [{ name: 'tracker.item_get', description: 'Read one item.' }],
+    [{ name: 'tracker.item_get', description: 'Read one item, newly.' }],
+    1,
+  ]);
+
+  expect(notes[0]).toContain('tracker.item_get changed on its server');
+  expect(notes[0]).toContain('The tool list holds the new form.');
+});
+
+test('it leaves a note that says a dropped tool is gone in each task that holds it, and lists the tool no more', async () => {
+  const ctx = await setupTest();
+  const chase = await ctx.startRun('chase-items', ['tracker.*']);
+
+  await ctx.part.list('tracker');
+
+  ctx.site.setTools([]);
+
+  await ctx.part.list('tracker');
+
+  const listed = await readListedTools(ctx, ['tracker.*'], ctx.part.tools);
+  const notes = await ctx.readInboxNotes(chase);
+
+  expect(listed).toStrictEqual([]);
+  expect(notes).toHaveLength(1);
+  expect(notes[0]).toContain('tracker.item_get is gone');
 });

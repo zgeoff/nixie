@@ -321,16 +321,27 @@ A change that moves a tool's pin, and a tool that a listing drops, each write an
 record, which marks the `mcp` live topic. `mcp.readNotices` returns the newest notices to a
 signed-in client, and `nixie mcp notices` prints them for the host.
 
-A pin that moves by a change also reaches the tasks that hold the tool. Each task with an open run
-whose tool list names the tool, or the whole server with `<serverID>.*`, gets a system message in
-its inbox that names the tool.
+A pin that moves by a change, and a tool that a listing drops, each also write a `tool_changed`
+record in the same transaction. The record goes to the conversation's thread and to the thread of
+each task that is ready, running, waiting, paused or stopped and whose tool list names the tool, or
+the whole server with `<serverID>.*`. A task that is done, failed or closed gets none. A started
+task counts from its start, and a definition's task counts while it has an open task run. The record
+sits in the inbox and wakes no task.
 
-A pin that moves by a change also writes a `tool_changed` record in the same transaction, on the
-conversation's thread. It sits in the conversation's inbox without waking the model, and the next
-turn reads it as a system message of type `mcp` that names the tool with its old and new hash. The
-tasks module owns that record kind, because the `mcp.` records sit off every thread. The server adds
-the kind to the inbox only when the config has an `mcp` section, so a nixie without one reads none.
-A first pin and the accept of a stopped tool write no such record.
+The next step reads the record as a system message of type `mcp`. For a change it names the tool
+with the first 12 hex digits of its old and new hash, and says the tool list holds the new form. For
+a drop it says the tool is gone. A first pin and the accept of a stopped tool write no such record.
+
+Each step lists the tools again, so a step that starts after the change lists the new form. A worker
+keeps the form it started with, because its model loop lists the tools once, and its caller takes
+the new form at the caller's next step. The proxy checks each call of a running step or worker
+against the current pin, so a call shaped for the old form fails with a schema error. The
+conversation keeps its SDK session across the change and takes the new form on its next turn, with
+the same note.
+
+The tasks module owns the record kind, because the `mcp.` records sit off every thread. The server
+adds the kind to the inbox only when the config has an `mcp` section, so a nixie without one reads
+none.
 
 ## Tests
 
