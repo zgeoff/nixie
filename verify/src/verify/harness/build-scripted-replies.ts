@@ -137,6 +137,11 @@ export function buildScriptedReplies(
   const driveCreate =
     reply.driveCreate === undefined ? [] : buildDriveCreateReplies(reply.driveCreate);
 
+  const retireNote =
+    reply.retireNote === undefined
+      ? []
+      : [{ toolUse: { name: 'mcp__nixie__notebook_retire', input: { note: reply.retireNote } } }];
+
   const forgetNote =
     reply.forgetNote === undefined
       ? []
@@ -193,6 +198,7 @@ export function buildScriptedReplies(
       ...gmailReply,
       ...calendarInvite,
       ...driveCreate,
+      ...retireNote,
       ...forgetNote,
       ...handover,
       ...codingStart,
@@ -237,6 +243,7 @@ export function buildScriptedReplies(
     ...gmailReply,
     ...calendarInvite,
     ...driveCreate,
+    ...retireNote,
     ...forgetNote,
     ...handover,
     { toolUse: { name: 'mcp__nixie__task_start', input: taskStart }, ...forConversation },

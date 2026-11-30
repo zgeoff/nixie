@@ -2,9 +2,10 @@
 
 The assistant keeps a notebook for thinking that is too long or too unsettled for memory: research,
 a diary, an argument with one of its own memory items. A note has a short ID, a title, a markdown
-body of up to 50,000 characters, tags, versions and a private flag. The assistant reads a note only
-when it opens or searches the notebook, because nixie never puts a note in the context it builds for
-a turn. The `modules/notebook` package holds the notebook beside the memory store.
+body of up to 50,000 characters, tags, versions, a private flag and a retired mark. The assistant
+reads a note only when it opens or searches the notebook, because nixie never puts a note in the
+context it builds for a turn. The `modules/notebook` package holds the notebook beside the memory
+store.
 
 [The event log](../core/event-log.md) covers the records a note is made of, and
 [erasable fields](../core/erasable-fields.md) covers the keys that hold its text.
@@ -15,19 +16,21 @@ links to.
 
 A note is made of log records on no thread: `notebook.note_written` for the first version,
 `notebook.note_edited` for each later one, `notebook.linked` and `notebook.unlinked` for its links,
-and `notebook.note_read`, `notebook.private_opened`, `notebook.note_forgetting` and
-`notebook.note_forgotten` for what happens to it. A version record holds the whole title, body and
-tags in its erasable fields, so reading any version decrypts one record, and nixie never rewrites a
-version. A link record holds its reason in an erasable field. Because the records sit on no thread,
-a reset of the conversation leaves every note readable, as it leaves memory items, and forgetting a
-message never erases a note's records.
+and `notebook.note_read`, `notebook.private_opened`, `notebook.note_retired`,
+`notebook.note_unretired`, `notebook.note_forgetting` and `notebook.note_forgotten` for what happens
+to it. A version record holds the whole title, body and tags in its erasable fields, so reading any
+version decrypts one record, and nixie never rewrites a version. A link record holds its reason in
+an erasable field. Because the records sit on no thread, a reset of the conversation leaves every
+note readable, as it leaves memory items, and forgetting a message never erases a note's records.
 
 Three tables hold the structure and never any free text: `notebook_notes` (the state, the current
-version, the record that holds the current text, the private flag and the times of the last read and
-the last opening by the user), `notebook_versions` and `notebook_links`. The log's projection builds
-them. A link stores the UUID of its target and the kind of table to look in, because a short ID
-alone does not show whether it belongs to a note, an item or a moment. Every result shows the short
-ID. A link to an event stores the event's decimal ID, since events have no short ID.
+version, the record that holds the current text, the private flag, the time the note was retired or
+null, and the times of the last read and the last opening by the user), `notebook_versions` and
+`notebook_links`. A retired note keeps the state `active`, so every read that looks for an active
+note still finds it. The log's projection builds them. A link stores the UUID of its target and the
+kind of table to look in, because a short ID alone does not show whether it belongs to a note, an
+item or a moment. Every result shows the short ID. A link to an event stores the event's decimal ID,
+since events have no short ID.
 
 ## The indexes
 
@@ -39,20 +42,23 @@ notebook encodes the notes written or edited since the last one and waits a shor
 encoding to end.
 
 The `notebook` section of the deployment config holds `note_chars`, the most characters of one body
-(50,000), `max_notes`, the active notes, where a write past it is `NOTEBOOK_FULL`, and
-`check_reason_repeats`, which defaults to 3 and makes the check report a reason only when more links
-than that number repeat it. The default `notebook.max_notes` sits below the 1,000 notes of the first
-design, because a start with that many full notes encoded for longer and held more memory than the
-notebook's budget allows. The measurement and the budget sit in a comment beside the default in the
-code. A deployment with more cores or shorter notes can raise the limit.
+(50,000), `max_notes`, the active notes with the retired ones included, where a write past it is
+`NOTEBOOK_FULL`, and `check_reason_repeats`, which defaults to 3 and makes the check report a reason
+only when more links than that number repeat it. The default `notebook.max_notes` sits below the
+1,000 notes of the first design, because a start with that many full notes encoded for longer and
+held more memory than the notebook's budget allows. The measurement and the budget sit in a comment
+beside the default in the code. A deployment with more cores or shorter notes can raise the limit. A
+retired note counts toward `max_notes`, because the start encodes it like any other note so that a
+search with `includeRetired` finds it. Retiring a note frees no room, so the `NOTEBOOK_FULL` message
+suggests forgetting one.
 
 ## The tools
 
-The 10 tools are `notebook.write`, `edit`, `read`, `history`, `find`, `check`, `link`, `unlink`,
-`walk` and `forget`. The 5 that change a note declare the `note` effect, so the starter rule
-`allow-notes` allows them with no approval, and the other 5 declare `read`. Notes skip the memory
-gate, which checks claims about the user, because a note is the assistant's own writing. The
-conversation holds all 10, and a task holds one only when its tool list names it.
+The 12 tools are `notebook.write`, `edit`, `read`, `history`, `find`, `check`, `link`, `unlink`,
+`walk`, `forget`, `retire` and `unretire`. The 7 that change a note declare the `note` effect, so
+the starter rule `allow-notes` allows them with no approval, and the other 5 declare `read`. Notes
+skip the memory gate, which checks claims about the user, because a note is the assistant's own
+writing. The conversation holds all 12, and a task holds one only when its tool list names it.
 
 - An edit binds to the version it read, and the check and the record commit in one write
   transaction. An edit that sets only `append` binds to the current version at commit, so 2 tasks
@@ -69,11 +75,21 @@ conversation holds all 10, and a task holds one only when its tool list names it
   `read_at` into its result, then appends `notebook.note_read` with the note's UUID alone, so
   `readAt` shows the read before this one. A refused read appends no record. Its `find` matches as
   `web_fetch` does: case-insensitive plain text over the body as stored, returning the part where
-  the text first appears and up to 10 matches.
+  the text first appears and up to 10 matches. Every part carries `isRetired` and `retiredAt`.
 - `notebook.history` lists versions newest first, 50 a call. `notebook.find` returns at most 20
   notes a call: its words search matches any query word, its meaning search ranks a note by its best
   chunk above the floor of `memory.recall`, and reciprocal rank fusion merges the two. A walk stops
   at 200 nodes, or sooner when its result would pass the tool output limit, and sets `isCut`.
+- `notebook.find` leaves retired notes out of a list and of both searches unless the call sets
+  `includeRetired`, which marks each retired note `isRetired: true`. A search drops the retired
+  notes it hides before the 5,000-match limit of each index, so they never push an active note out.
+- `notebook.retire` and `notebook.unretire` take a note's short ID and answer its short ID, title,
+  `isRetired` and `retiredAt`. Each appends `notebook.note_retired` or `notebook.note_unretired`,
+  and neither writes a version or changes a link. A retire of a retired note, or an unretire of a
+  note that is not retired, answers the current state, keeps the first `retiredAt` and appends no
+  notebook record. A UUID, an unknown ID or a forgotten note is refused with `UNKNOWN_NOTE`.
+  `notebook.edit`, `link`, `unlink`, `read`, `walk` and `forget` treat a retired note as any other,
+  and an edit leaves it retired.
 - `notebook.forget` takes a note's short ID and forgets the note for good, with no approval, because
   the notebook is the assistant's. It answers the short ID, the title, the status `forgetting` and a
   message that the note is hidden and its erasure finishes in the background, or `UNKNOWN_NOTE` for
@@ -90,11 +106,15 @@ conversation holds all 10, and a task holds one only when its tool list names it
   `notebook.readNote` shows every target's title or gist.
 - A walk follows links both ways and visits each node once. It returns only references and labels,
   such as a title or a gist, with no note body and no full text of an item, a moment or a record. A
-  target that was forgotten is listed as gone and the walk goes no further from it.
-- The check is built when it is read. An orphan is an active note that holds no link and that no
-  active note links to, and a note named only in another note's text counts as one. Two reasons are
-  the same when they match after trimming, collapsing runs of spaces and ignoring case, and the
-  check reports a related reason that more than `check_reason_repeats` links hold.
+  target that was forgotten is listed as gone and the walk goes no further from it. Each note node
+  shows its `state`, `active` or `retired`, and the walk goes on past a retired note.
+- The check is built when it is read. An orphan is an active note that is not retired, holds no link
+  and that no active note links to, and a note named only in another note's text counts as one. A
+  retired note's own links count as before: a note that only a retired note links to is no orphan,
+  and a link from a retired note to a forgotten target is dangling. A link to a retired note is
+  never dangling. Two reasons are the same when they match after trimming, collapsing runs of spaces
+  and ignoring case, and the check reports a related reason that more than `check_reason_repeats`
+  links hold.
 
 The call record of every notebook tool leaves out the free text of the call, and the result record
 holds short IDs and versions only, with each UUID under `hidden.uuids`
@@ -135,6 +155,19 @@ returns it, with the version before it, and appends `notebook.private_opened`, s
 retry never moves the mark. Opening a note that is not private writes nothing.
 `notebook.previewForget` and the client's `notebook.forget` work on a private note without opening
 it, and the `notebook.forget` tool forgets one as it forgets any other.
+
+## Retired notes
+
+The notebook page in the web client hides retired notes until the user ticks "Show retired", which
+sets `?retired=1` beside `?private=1` and writes nothing. A retired note in the list shows
+"Retired", and its own page shows "Retired" in the version line. The note's page opens a retired
+note from a direct link or a backlink, and the check page builds over every note, so neither page
+reads the `retired` parameter.
+
+Retiring hides a note from the default find and the list, and from nothing else. Memory's
+`disputedBy` and `supersededBy` counts and the list of notes that link to a record in a record
+forget's confirmation include retired notes, because retiring is not unlinking: the assistant
+unlinks a note when its argument with an item is over.
 
 ## Forgetting a note
 

@@ -178,6 +178,9 @@ export const controlRoutes = {
       // a link from the second to the first
       notebook: writtenNotesSchema.optional(),
 
+      // the short ID of a note the model retires with the notebook tool before its reply
+      retireNote: z.string().min(1).optional(),
+
       // the short ID of a note the model forgets with the notebook tool before its reply
       forgetNote: z.string().min(1).optional(),
     }),

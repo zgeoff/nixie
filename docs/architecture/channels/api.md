@@ -483,8 +483,14 @@ run that made the call. A worker's own tool calls carry the worker run's ID.
 The web client reads the [notebook](../memory/notebook.md) with `notebook.listNotes`,
 `notebook.readNote` and `notebook.readCheck`. Each takes `showPrivate`, which defaults to off. With
 it off, the calls leave out every private note and every link to or from one, and `readNote` of a
-private note answers its ID alone. `readNote` never returns a private note's body. A call that runs
-before the notebook starts answers `NOTEBOOK_NOT_STARTED`, and an unknown or forgotten note answers
+private note answers its ID alone. `readNote` never returns a private note's body.
+
+`listNotes` also takes `showRetired`, which defaults to off. With it off, the list leaves out every
+retired note, and a link from one still counts in a listed note's `backlinkCount`. Every listed note
+carries `isRetired`. `readNote` opens a retired note whatever the list shows, and carries
+`isRetired` and `retiredAt`, except for a private note read with `showPrivate` off, which still
+answers its ID alone. `readCheck` never lists a retired note as an orphan. A call that runs before
+the notebook starts answers `NOTEBOOK_NOT_STARTED`, and an unknown or forgotten note answers
 `UNKNOWN_NOTE`.
 
 `notebook.openPrivate` is a checked action that returns a private note's body and the version before
