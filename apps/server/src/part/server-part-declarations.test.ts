@@ -122,3 +122,21 @@ test('it lists no part of calls or devices in the needs of a core part', () => {
       .map((declaration) => declaration.name),
   ).toStrictEqual([]);
 });
+
+test('it tags the mail_source part with the mail feature', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('mail_source')?.feature).toBe('mail');
+});
+
+test('it leaves the mail source out of the plan when the config has no mail section', () => {
+  const plan = planParts(['devices', 'mcp'], serverPartDeclarations);
+
+  expect([...plan.leftOut].filter((name) => name === 'mail_source')).toStrictEqual(['mail_source']);
+});
+
+test('it plans the mail source when the config has a mail section', () => {
+  const plan = planParts(['devices', 'mail', 'mcp'], serverPartDeclarations);
+
+  expect(plan.parts.map((part) => part.name)).toContain('mail_source');
+});

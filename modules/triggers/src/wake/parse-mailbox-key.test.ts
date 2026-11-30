@@ -9,3 +9,7 @@ test.each([
 ] as const)('#parseMailboxKey reads back the key of the $kind mailbox', (mailbox) => {
   expect(parseMailboxKey(buildMailboxKey(mailbox))).toStrictEqual(mailbox);
 });
+
+test('#buildMailboxKey refuses the key of an own mailbox that holds a colon, which would read back as a connection', () => {
+  expect(() => buildMailboxKey({ kind: 'own', key: 'inbox:alerts' })).toThrow('holds no colon');
+});
