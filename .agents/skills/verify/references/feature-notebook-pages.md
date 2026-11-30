@@ -24,6 +24,8 @@ Before you start:
   journey's notes by their titles on the pages, and by the link between them in the database.
 - Before you run the journey again, even after a failed pass, run `bun verify up --restart` and
   `bun verify doctor`. Then run sign-in-enrol. `up --restart` starts nixie on a new, empty database.
+- When a command exits 0 but its Expect line fails, skip `bun verify done`, and list in your reply
+  the end state you expected and the `data` you got.
 
 ## Journey
 

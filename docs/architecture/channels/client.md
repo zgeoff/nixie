@@ -248,8 +248,10 @@ another reason, such as a
 [reset of the conversation](../core/event-log.md#resetting-the-conversation) or a key that fails to
 decrypt, leaves the view with no placeholder.
 
-The confirmation of a message, a memory item and a note ends with a line about
-[what the model provider keeps](../memory/context.md#forgetting-and-the-live-session).
+The confirmation of a message, a memory item and a note ends with the line "The model provider keeps
+anything nixie already sent it.", because a forget cannot recall a request that already reached the
+provider. [The context doc](../memory/context.md#forgetting-and-the-live-session) states what the
+provider keeps.
 
 The view drops a message's text when a forget record that names it arrives, and shows the message as
 removed on every device, such as "nixie — removed", with no text and no forget control. A read shows
