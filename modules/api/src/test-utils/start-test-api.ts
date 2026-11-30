@@ -493,11 +493,13 @@ function startTestApp(
     stop: async () => {
       stopping.abort();
 
-      const ended = waitFor(() => {
-        invariant(server.pendingRequests === 0, 'a request is still open');
-      });
-
-      await ended.finally(() => server.stop(true));
+      try {
+        await waitFor(() => {
+          invariant(server.pendingRequests === 0, 'a request is still open');
+        });
+      } finally {
+        await server.stop(true);
+      }
     },
     url: `http://127.0.0.1:${server.port}`,
     setMemory: (store) => {
