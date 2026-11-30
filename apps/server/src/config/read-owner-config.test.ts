@@ -54,8 +54,10 @@ test('it keeps plain pronouns beside a referenced name', () => {
 test('it keeps the default they and their', () => {
   const ctx = setupTest({ they: 'he' });
 
-  expect(readOwnerConfig({ name: null, pronouns: defaultOwnerPronouns }, ctx.read)).toStrictEqual({
-    name: null,
+  expect(
+    readOwnerConfig({ name: 'Avery', pronouns: defaultOwnerPronouns }, ctx.read),
+  ).toStrictEqual({
+    name: 'Avery',
     pronouns: { they: 'they', their: 'their' },
   });
 });
@@ -66,16 +68,6 @@ test('it keeps a plain name', () => {
 
   expect(readOwnerConfig({ name: 'Avery', pronouns }, ctx.read)).toStrictEqual({
     name: 'Avery',
-    pronouns,
-  });
-});
-
-test('it keeps no name when the configuration sets none', () => {
-  const ctx = setupTest({ owner_name: 'Wren Halloway' });
-  const pronouns = { they: 'they', their: 'their' };
-
-  expect(readOwnerConfig({ name: null, pronouns }, ctx.read)).toStrictEqual({
-    name: null,
     pronouns,
   });
 });

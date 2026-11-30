@@ -41,7 +41,7 @@ export function renderReviewReason(
   gate: Pick<GateContext, 'ownerName' | 'ownerPronouns' | 'limits'>,
 ): string {
   const words: ReviewWords = {
-    owner: gate.ownerName ?? 'the owner',
+    owner: gate.ownerName,
     they: gate.ownerPronouns.they,
     their: gate.ownerPronouns.their,
     window: gate.limits.evidenceWindow,

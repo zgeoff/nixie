@@ -85,7 +85,7 @@ export async function startTestStore(
       clock: options.gate?.clock ?? { now: () => Date.now() },
       defaultZone: options.gate?.defaultZone ?? 'UTC',
       limits: options.gate?.limits ?? defaultGateLimits,
-      ownerName: options.gate?.ownerName ?? null,
+      ownerName: options.gate?.ownerName ?? 'the owner',
       ownerPronouns: options.gate?.ownerPronouns ?? defaultOwnerPronouns,
       getPromptsInForce:
         options.gate?.getPromptsInForce ?? (() => ({ snapshotHash: 'sha256:test', prompts: {} })),

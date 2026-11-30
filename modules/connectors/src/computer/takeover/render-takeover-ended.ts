@@ -3,11 +3,10 @@ import type { InboxRenderContext } from '@heynixie/tasks/inbox';
 import { capitalizeFirst, renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { takeoverEndedCodec, takeoverEndedFieldsSchema } from './takeover-ended-codec';
 
-// What the assistant reads when the desktop comes back, in the owner's name, or "the user" when none
-// is set.
+// What the assistant reads when the desktop comes back, in the owner's name.
 export function renderTakeoverEnded(record: LogRecord, context: InboxRenderContext): string {
   const ended = takeoverEndedCodec.decode(record.payload);
-  const name = context.ownerName ?? 'the user';
+  const name = context.ownerName;
   const duration = formatDuration(ended.durationSeconds);
 
   const first = {

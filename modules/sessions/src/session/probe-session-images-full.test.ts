@@ -10,7 +10,13 @@ async function setupTest() {
     run: {
       context: tasks.context,
       defaultZone: 'Australia/Sydney',
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       imageBudget: { bytes: 24 * 1024 * 1024, count: 100 },
     },
   };

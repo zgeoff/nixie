@@ -100,7 +100,7 @@ test('it lists the web fetch tool, the time tool, the log readers, the skill too
     {
       readStore: () => null,
       clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'Australia/Sydney',
       proposals: ctx.proposals,
     },
@@ -232,7 +232,7 @@ test('it fails a memory call that runs before the memory store starts', async ()
     {
       readStore: () => null,
       clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'Australia/Sydney',
       proposals: ctx.proposals,
     },
@@ -295,7 +295,7 @@ test('it allows the time tool, the log reader and each memory tool but export an
       {
         readStore: () => null,
         clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-        ownerName: null,
+        ownerName: 'the owner',
         defaultZone: 'Australia/Sydney',
         proposals: ctx.proposals,
       },
@@ -399,7 +399,7 @@ test('it offers no tool that takes an action hash, which only the owner approves
     {
       readStore: () => null,
       clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'Australia/Sydney',
       proposals: ctx.proposals,
     },
@@ -452,7 +452,7 @@ test('it asks about a model call to memory.export under the starter rules, so no
       {
         readStore: () => null,
         clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-        ownerName: null,
+        ownerName: 'the owner',
         defaultZone: 'Australia/Sydney',
         proposals: ctx.proposals,
       },

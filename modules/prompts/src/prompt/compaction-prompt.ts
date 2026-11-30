@@ -1,3 +1,4 @@
+import { capitalizeFirst } from '@heynixie/wire/text';
 import type { PromptContexts, PromptEntry, PromptValues } from '../types';
 
 type CompactionContext = PromptContexts['compaction'];
@@ -37,11 +38,11 @@ Answer with the summary alone.`,
 };
 
 function buildCompactionValues(context: CompactionContext): PromptValues<typeof compactionPaths> {
-  const owner = context.owner.name ?? 'the owner';
+  const owner = context.owner.name;
 
   return {
     'owner.name': owner,
-    'owner.nameAtSentenceStart': `${owner.charAt(0).toUpperCase()}${owner.slice(1)}`,
+    'owner.nameAtSentenceStart': capitalizeFirst(owner),
     'summary.words': String(context.summary.words),
   };
 }

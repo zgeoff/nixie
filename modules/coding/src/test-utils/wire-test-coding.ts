@@ -77,7 +77,7 @@ export async function seedJoinedSession(
     [
       ...buildCodingTools(toolContext, wired.adapter),
       buildCodingStartTool(toolContext, wired.adapter, {
-        messaging: { hopLimit: context.runSettings.hopLimit, ownerName: null },
+        messaging: { hopLimit: context.runSettings.hopLimit, ownerName: 'the owner' },
         bounds: buildMockTaskStartBounds(),
       }),
     ].map((tool) => [tool.name, tool]),

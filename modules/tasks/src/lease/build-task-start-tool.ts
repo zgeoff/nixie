@@ -15,7 +15,7 @@ export function buildTaskStartTool(
   // it, the result carries no `related`
   relatedMemory?: RelatedMemoryLookup,
 ): ToolDefinition {
-  const owner = messaging.ownerName ?? 'the owner';
+  const owner = messaging.ownerName;
   const runner = context.runners.defaultRunner.key;
 
   const tool = buildRunnerStartTool(context, messaging, bounds, {

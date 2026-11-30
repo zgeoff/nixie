@@ -24,10 +24,7 @@ export async function readTurnMemory(
   const result = await run.memory().readTurnMemory({
     text: collectQueryText(run, query),
     thread: query.taskID,
-    excludedWords: [
-      ...settings.agentNames,
-      ...(settings.ownerName === null ? [] : [settings.ownerName]),
-    ],
+    excludedWords: [...settings.agentNames, settings.ownerName],
     held: {
       readVersions: async () => {
         if (query.isNewSession) {

@@ -14,7 +14,7 @@ async function setupTest() {
 
   const memorySettings = {
     rebuildTokens: 1000,
-    ownerName: null,
+    ownerName: 'the owner',
     agentNames: [],
   };
 
@@ -36,7 +36,13 @@ test('it renders the system prompt with the session prompt override in force', a
         readTurnMemory: () => Promise.resolve({ kind: 'none' as const }),
       }),
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -100,7 +106,7 @@ test("it puts no task board in the conversation's turn, with a started task in t
         ],
         unlisted: [],
         hopLimit: 20,
-        ownerName: null,
+        ownerName: 'the owner',
         agentName: null,
       },
     },
@@ -159,7 +165,13 @@ test('it reads the pinned figures for no turn whose pinned core is unchanged', a
       frame: { kind: 'conversation' } as const,
       memory: () => memory,
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -217,7 +229,13 @@ test('it reads the pinned figures once for a turn whose pinned core changed, and
       frame: { kind: 'conversation' } as const,
       memory: () => memory,
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -296,7 +314,13 @@ test('it puts the brief that a task of the release before holds in its creation 
       context: ctx.tasks.context,
       frame: { kind: 'task', startedBy: 'conversation', report: 'none' },
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -336,7 +360,13 @@ test('it leaves the brief of a task of the release before out of the preamble on
       context: ctx.tasks.context,
       frame: { kind: 'task', startedBy: 'conversation', report: 'none' },
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -372,7 +402,13 @@ test("it gives a started task's rebuilt session no preamble block", async () => 
       context: ctx.tasks.context,
       frame: { kind: 'task', startedBy: 'conversation', report: 'wake' },
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -401,7 +437,13 @@ test('it tells a started task whose cut work it carries on to continue that work
       context: ctx.tasks.context,
       frame: { kind: 'task', startedBy: 'conversation', report: 'wake' },
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -449,7 +491,13 @@ test('it asks the memory once with the message text, and places nothing when it 
       frame: { kind: 'conversation' } as const,
       memory: () => memory,
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -486,7 +534,13 @@ test('it hands the memory held lists that read nothing until called, and none fo
       frame: { kind: 'conversation' } as const,
       memory: () => memory,
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -529,7 +583,13 @@ test('it hands the memory the start of the session that its writes belong to, an
         frame: { kind: 'conversation' } as const,
         memory: () => memory,
         memorySettings: ctx.memorySettings,
-        messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+        messaging: {
+          directory: [],
+          unlisted: [],
+          hopLimit: 20,
+          ownerName: 'the owner',
+          agentName: null,
+        },
         defaultZone: 'UTC',
       },
       {
@@ -564,7 +624,13 @@ test('it asks nothing of a run with no memory', async () => {
       context: ctx.tasks.context,
       frame: { kind: 'conversation' } as const,
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -639,7 +705,13 @@ test('it places the items that the memory answers with, whatever the index showe
       frame: { kind: 'conversation' } as const,
       memory: () => memory,
       memorySettings: ctx.memorySettings,
-      messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+      messaging: {
+        directory: [],
+        unlisted: [],
+        hopLimit: 20,
+        ownerName: 'the owner',
+        agentName: null,
+      },
       defaultZone: 'UTC',
     },
     {
@@ -780,7 +852,13 @@ test.each(['pinned', 'none'] as const)(
         context: ctx.tasks.context,
         frame: { kind: 'task', startedBy: 'conversation', report: 'none' },
         memorySettings: ctx.memorySettings,
-        messaging: { directory: [], unlisted: [], hopLimit: 20, ownerName: null, agentName: null },
+        messaging: {
+          directory: [],
+          unlisted: [],
+          hopLimit: 20,
+          ownerName: 'the owner',
+          agentName: null,
+        },
         defaultZone: 'UTC',
       },
       {

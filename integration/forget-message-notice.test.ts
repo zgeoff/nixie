@@ -70,7 +70,7 @@ test("it lists the owner's forget of a message in the next turn's events by the 
 
   const turn = await ctx.readNextTurn();
 
-  expect(turn).toInclude(`the owner forgot message ${String(ctx.message)}`);
+  expect(turn).toInclude(`your human forgot message ${String(ctx.message)}`);
   expect(turn).not.toInclude('blue pot');
 });
 

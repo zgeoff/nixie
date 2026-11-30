@@ -4,7 +4,7 @@ import { renderCallNotice } from './render-call-notice';
 
 function setupTest() {
   return {
-    buildContext: (ownerName: string | null) => ({
+    buildContext: (ownerName: string) => ({
       at: 'Tue 3 Mar, 09:12, London',
       ownerName,
       mint: () => 'abcdef123456',
@@ -37,10 +37,12 @@ test('it tells the conversation that nixie rang when nixie started the call', ()
     payload: { callID: 'c7q2', taskID: 't9k1', startedBy: 'nixie', carryingSession: 'session-1' },
   });
 
-  expect(renderCallNotice(record, ctx.buildContext(null))).toInclude('[#c7q2] You rang the user.');
+  expect(renderCallNotice(record, ctx.buildContext('your human'))).toInclude(
+    '[#c7q2] You rang your human.',
+  );
 });
 
-test('it names the user when an unnamed owner answers', () => {
+test('it starts a sentence with a capital when a name is lowercase', () => {
   const ctx = setupTest();
 
   const record = buildMockLogRecord({
@@ -49,8 +51,8 @@ test('it names the user when an unnamed owner answers', () => {
     payload: { callID: 'c7q2', carryingSession: 'session-1' },
   });
 
-  expect(renderCallNotice(record, ctx.buildContext(null))).toInclude(
-    '[#c7q2] The user answered the call.',
+  expect(renderCallNotice(record, ctx.buildContext('your human'))).toInclude(
+    '[#c7q2] Your human answered the call.',
   );
 });
 

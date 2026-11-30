@@ -61,7 +61,7 @@ test('it says only that a turn failed and was retried when the log holds no erro
   const events = await kind.read({ after: 0, through: failure.sequence });
 
   expect(
-    events.map((event) => kind.render(event.detail, { ownerName: null, timeZone: 'UTC' })),
+    events.map((event) => kind.render(event.detail, { ownerName: 'the owner', timeZone: 'UTC' })),
   ).toStrictEqual(['One of your turns failed and was retried.']);
 });
 

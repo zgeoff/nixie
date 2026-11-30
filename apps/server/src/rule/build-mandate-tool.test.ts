@@ -177,7 +177,7 @@ test('it names in its description each argument of a memory tool that a rule can
 
   const tools = buildMemoryTools(memory.store, {
     clock: { now: () => Date.now() },
-    ownerName: null,
+    ownerName: 'the owner',
     defaultZone: 'UTC',
   });
 

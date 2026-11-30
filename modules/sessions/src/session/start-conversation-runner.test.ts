@@ -159,7 +159,7 @@ test('it asks memory once for what the turn brings, with the message text and no
 
   expect(ctx.readTurnMemory.mock.calls[0]?.[0]).toMatchObject({
     text: 'Where is the bike pump?',
-    excludedWords: [],
+    excludedWords: ['the owner'],
   });
 });
 

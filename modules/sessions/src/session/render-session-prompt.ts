@@ -11,7 +11,7 @@ export interface SessionPromptValues {
 
   readonly persona: string;
   readonly skillCatalog: string | null;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   readonly messaging: Pick<TaskMessaging, 'agentName' | 'directory' | 'ownerName' | 'unlisted'>;
   readonly prompts: PromptOverrides;

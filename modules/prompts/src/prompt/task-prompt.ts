@@ -46,7 +46,7 @@ function buildTaskValues(context: TaskContext): PromptValues<typeof taskPaths> {
   return {
     persona: context.persona.trim(),
     skillCatalog: context.skillCatalog ?? '',
-    'owner.name': context.owner.name ?? 'the owner',
+    'owner.name': context.owner.name,
     'task.name': context.task.name,
     'task.brief': context.task.brief,
     'task.reportTargetSentence': context.task.reportTargetSentence,

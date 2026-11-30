@@ -57,7 +57,7 @@ export function buildTestConversationTools(reply: PageReply): TestConversationTo
         {
           readStore: () => stores.current,
           clock: context.clock,
-          ownerName: null,
+          ownerName: 'the owner',
           defaultZone: 'UTC',
           proposals: {
             log: context.log,

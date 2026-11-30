@@ -11,7 +11,7 @@ export type SkillExportResult = DefinitionsExportResult;
 
 export function runSkillExports(options: SkillExportOptions): Promise<SkillExportResult> {
   const {
-    text = { title: null, message: null, agentName: null, ownerName: null },
+    text = { title: null, message: null, agentName: null, ownerName: 'the owner' },
     ...exportOptions
   } = options;
 

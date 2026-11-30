@@ -13,7 +13,7 @@ export interface TurnNotesOptions {
 
   readonly clock: Pick<Clock, 'now'>;
 
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   readonly defaultZone: string;
 }

@@ -50,5 +50,5 @@ test('#renderTaskState renders each answer the owner left a proposal with', () =
 });
 
 test('#renderTaskState renders nothing for a task with no proposal and no action', () => {
-  expect(renderTaskState({ proposals: [], actions: [] }, null)).toBeNull();
+  expect(renderTaskState({ proposals: [], actions: [] }, 'Rowan')).toBeNull();
 });

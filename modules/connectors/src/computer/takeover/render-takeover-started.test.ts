@@ -4,7 +4,7 @@ import { renderTakeoverStarted } from './render-takeover-started';
 
 function setupTest() {
   return {
-    buildContext: (ownerName: string | null) => ({
+    buildContext: (ownerName: string) => ({
       at: 'Tue 3 Mar, 09:12, London',
       ownerName,
       mint: () => 'fence-1',
@@ -28,7 +28,7 @@ test('it tells the assistant that the owner took over and that its calls wait', 
   );
 });
 
-test('it names the user when the owner has no name', () => {
+test('it starts a sentence with a capital when a name is lowercase', () => {
   const ctx = setupTest();
 
   const record = buildMockLogRecord({
@@ -38,7 +38,7 @@ test('it names the user when the owner has no name', () => {
     payload: { shortID: '88', device: 'session-1' },
   });
 
-  expect(renderTakeoverStarted(record, ctx.buildContext(null))).toInclude(
-    'The user took over the computer.',
+  expect(renderTakeoverStarted(record, ctx.buildContext('your human'))).toInclude(
+    'Your human took over the computer.',
   );
 });

@@ -113,7 +113,7 @@ test('#readTurnTaskState reads nothing for a resumed turn of a step that no rest
   const body = await readTurnTaskState(ctx.context, {
     taskID: ctx.taskID,
     stepKey: ctx.step.stepKey,
-    ownerName: null,
+    ownerName: 'the owner',
     start: null,
   });
 

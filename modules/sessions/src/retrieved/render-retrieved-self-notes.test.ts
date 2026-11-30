@@ -4,7 +4,7 @@ import { renderRetrievedSelfNotes } from './render-retrieved-self-notes';
 test('it renders nothing when no self-note matched', () => {
   expect(
     renderRetrievedSelfNotes([], {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
     }),
@@ -57,7 +57,7 @@ test('it names the owner as the owner when no name is configured', () => {
         model: 'claude-opus-5-5',
       },
     ],
-    { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+    { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
     () => 'f00000000001',
   );
 

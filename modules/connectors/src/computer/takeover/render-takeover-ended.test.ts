@@ -10,7 +10,7 @@ interface EndedPayload {
 
 function setupTest() {
   return {
-    buildContext: (ownerName: string | null) => ({
+    buildContext: (ownerName: string) => ({
       at: 'Tue 3 Mar, 09:12, London',
       ownerName,
       mint: () => 'fence-1',

@@ -3,6 +3,7 @@ import { readRecords } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
 import type { TurnNoteRange } from '@heynixie/sessions/turn';
 import { conversationTaskID } from '@heynixie/tasks/task';
+import { capitalizeFirst } from '@heynixie/wire/text';
 import type { MomentTables } from '../../utils/moment-context';
 import { momentKeptCodec } from '../codec/moment-kept-codec';
 import { readWeekCount } from '../read-week-count';
@@ -32,7 +33,7 @@ export function buildMomentKeptKind(
     render: (detail, settings) => {
       const keeper =
         detail.taskName === null
-          ? (settings.ownerName ?? 'The owner')
+          ? capitalizeFirst(settings.ownerName)
           : `Another of your tasks (${detail.taskName})`;
 
       return `${keeper} kept a moment: "${detail.title}". Moment ${detail.shortID}. Moments kept this week: ${String(detail.keptThisWeek)}.`;

@@ -28,7 +28,7 @@ async function setupTest() {
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
       clock: systemClock,
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
   );

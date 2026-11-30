@@ -87,7 +87,7 @@ async function setupTest() {
     }),
   };
 
-  const messaging = { hopLimit: 20, ownerName: null };
+  const messaging = { hopLimit: 20, ownerName: 'the owner' };
   const tool = buildTaskStartTool(context, messaging, buildMockTaskStartBounds());
 
   const watcherTool = buildRunnerStartTool(context, messaging, buildMockTaskStartBounds(), {

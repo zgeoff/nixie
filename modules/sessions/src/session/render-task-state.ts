@@ -9,12 +9,12 @@ export interface TaskState {
 
 // The task's pending proposals, approvals and action outcomes, as the stores hold them. An action
 // whose outcome is unknown never reads as done.
-export function renderTaskState(state: TaskState, ownerName: string | null): string | null {
+export function renderTaskState(state: TaskState, ownerName: string): string | null {
   if (state.proposals.length === 0 && state.actions.length === 0) {
     return null;
   }
 
-  const owner = ownerName ?? 'the owner';
+  const owner = ownerName;
 
   const proposals = state.proposals.map(
     (proposal) =>

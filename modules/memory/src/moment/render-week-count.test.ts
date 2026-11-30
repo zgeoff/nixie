@@ -20,12 +20,3 @@ test.each([
 ])('it renders the week of %s', (_, count, line) => {
   expect(renderWeekCount(count, 'Wren')).toBe(line);
 });
-
-test('it names the owner as the owner when the deployment gives no name', () => {
-  expect(
-    renderWeekCount(
-      { total: 1, byConversation: 0, byTasks: 0, byOwner: 1, waitingForReflection: 1 },
-      null,
-    ),
-  ).toBe('Moments kept this week: 1 (1 by the owner). 1 is waiting for a reflection.');
-});

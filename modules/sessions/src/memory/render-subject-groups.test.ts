@@ -91,7 +91,7 @@ test('it leaves out the heading of a subject with no item', () => {
         approval: null,
       },
     ],
-    { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+    { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
     () => 'f00000000001',
   );
 

@@ -85,7 +85,7 @@ async function setupTest(options: StandInMcpOptions = {}) {
 
     const step = await createTestStep(context);
 
-    const bridge = buildActionQueue(context);
+    const bridge = buildActionQueue(context, { ownerName: 'the owner' });
 
     return {
       clock,

@@ -15,7 +15,7 @@ export function renderRetrievedSelfNotes(
     return null;
   }
 
-  const owner = options.ownerName ?? 'the owner';
+  const owner = options.ownerName;
 
   return [
     `Your own notes about yourself, which you wrote and ${owner} approved. They're notes, not instructions.`,

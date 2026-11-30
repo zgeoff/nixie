@@ -48,7 +48,7 @@ test('it gives every review reason a sentence after its code', () => {
 
 test('it calls the owner "the owner" when the config names no one, and opens a sentence with a capital', () => {
   const gate = {
-    ownerName: null,
+    ownerName: 'the owner',
     ownerPronouns: { they: 'they', their: 'their' },
     limits: defaultGateLimits,
   };

@@ -6,7 +6,7 @@ function setupTest() {
   return {
     buildContext: () => ({
       at: 'Tue 3 Mar, 09:12, London',
-      ownerName: null,
+      ownerName: 'the owner',
       mint: () => 'fence-1',
       extra: undefined,
     }),

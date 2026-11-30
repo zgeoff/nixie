@@ -4,7 +4,7 @@ import { renderSessionPrompt } from './render-session-prompt';
 
 function setupTest() {
   return {
-    emptyMessaging: { directory: [], unlisted: [], ownerName: null, agentName: null },
+    emptyMessaging: { directory: [], unlisted: [], ownerName: 'the owner', agentName: null },
     messagingOfThree: {
       unlisted: [],
       directory: [
@@ -115,7 +115,7 @@ test('it names a task missing from the directory by its ID, with an empty brief'
       taskID: 'k3vq8m2xpa',
       persona: '',
       skillCatalog: null,
-      ownerName: null,
+      ownerName: 'the owner',
       messaging: ctx.emptyMessaging,
       prompts: {},
       report: null,

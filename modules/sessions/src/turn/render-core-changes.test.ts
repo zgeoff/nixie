@@ -19,7 +19,7 @@ test('it renders no note before the first turn', () => {
       },
     ],
     {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
       unpinnedShortIDs: new Map(),
@@ -49,7 +49,7 @@ test('it renders no note when the pinned core is unchanged', () => {
       },
     ],
     {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
       unpinnedShortIDs: new Map(),
@@ -94,7 +94,7 @@ test('it notes each item pinned and edited since the last turn in full, and each
       },
     ],
     {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
       unpinnedShortIDs: new Map([['7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001', 'r2vd6t0jmy']]),
@@ -125,7 +125,7 @@ test('it gives the count and the tokens of an empty core after the last item is 
     [{ itemID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001', version: 3 }],
     [],
     {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
       unpinnedShortIDs: new Map([['7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001', 'r2vd6t0jmy']]),
@@ -155,7 +155,7 @@ test('it counts a core of one item as 1 item', () => {
       },
     ],
     {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
       unpinnedShortIDs: new Map(),
@@ -184,7 +184,7 @@ test('it keeps where a changed item came from, so an unconfirmed edit still read
       },
     ],
     {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
       unpinnedShortIDs: new Map(),

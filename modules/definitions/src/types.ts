@@ -443,7 +443,7 @@ export interface SkillExportText {
   readonly message: string | null;
 
   readonly agentName: string | null;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 }
 
 export interface PullRequestRef {

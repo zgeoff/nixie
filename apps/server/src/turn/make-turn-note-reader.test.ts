@@ -76,7 +76,7 @@ async function setupTest() {
         {
           log: server.context.log,
           clock: server.context.clock,
-          ownerName: null,
+          ownerName: 'the owner',
           defaultZone: 'UTC',
           compaction: { threshold: 0.8, headsUp: 0.7 },
           forgetNotices: {

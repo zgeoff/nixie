@@ -25,6 +25,7 @@ test('it shows a done action with the connector result', () => {
       payload: { actionID: 'action-1', status: 'done', attempt: 1, reason: null },
       erasable: { status: 'readable', fields: { result: { messageID: 'm-1' } } },
     },
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({
@@ -58,6 +59,7 @@ test('it shows a done action whose result was forgotten with no result', () => {
       payload: { actionID: 'action-1', status: 'done', attempt: 1, reason: null },
       erasable: { status: 'shredded' },
     },
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({ status: 'done', actionID: 'action-1', result: null });
@@ -87,6 +89,7 @@ test('it shows a failed action with the provider reason', () => {
       payload: { actionID: 'action-1', status: 'failed', attempt: 1, reason: 'refused' },
       erasable: { status: 'readable', fields: { message: 'no such recipient' } },
     },
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({
@@ -106,6 +109,7 @@ test('it shows a failed action with no provider text by its reason code', () => 
       isCancelled: false,
     },
     null,
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({ status: 'failed', actionID: 'action-1', reason: 'unknown_tool' });
@@ -121,6 +125,7 @@ test('it shows a pending action as queued under its ID', () => {
       isCancelled: false,
     },
     null,
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({
@@ -150,26 +155,6 @@ test('it shows an unknown action that reached the owner as a question put to the
   });
 });
 
-test('it names the owner as the owner when the config holds no name', () => {
-  const view = buildModelView(
-    {
-      action_id: 'action-1',
-      status: 'unknown',
-      reason: 'ambiguous',
-      outcome_sequence: 9,
-      isCancelled: false,
-    },
-    null,
-    { ownerName: null },
-  );
-
-  expect(view).toStrictEqual({
-    status: 'unknown',
-    actionID: 'action-1',
-    message: 'the owner was asked whether this happened',
-  });
-});
-
 test('it shows an unknown action that nixie still reconciles as pending', () => {
   const view = buildModelView(
     {
@@ -180,6 +165,7 @@ test('it shows an unknown action that nixie still reconciles as pending', () => 
       isCancelled: false,
     },
     null,
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({
@@ -199,6 +185,7 @@ test('it shows a cancelled action as cancelled unsent by a stop, never as queued
       isCancelled: true,
     },
     null,
+    { ownerName: 'Robin' },
   );
 
   expect(view).toStrictEqual({

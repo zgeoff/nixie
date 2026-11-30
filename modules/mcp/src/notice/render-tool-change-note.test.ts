@@ -13,7 +13,7 @@ test('it renders a tool change as a system message that names the tool with its 
 
   const rendered = renderToolChangeNote(record, {
     at: 'Tue 3 Mar, 09:12, London',
-    ownerName: null,
+    ownerName: 'the owner',
     mint: () => 'a1b2c3d4e5f6',
   });
 

@@ -131,12 +131,12 @@ export async function startTestCodingOn<Adapter extends CodingAdapter>(
 
   const startTool = buildTaskStartTool(
     context,
-    { hopLimit: context.runSettings.hopLimit, ownerName: null },
+    { hopLimit: context.runSettings.hopLimit, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
   const codingStartTool = buildCodingStartTool({ ...coding, tasks: context }, adapter, {
-    messaging: { hopLimit: context.runSettings.hopLimit, ownerName: null },
+    messaging: { hopLimit: context.runSettings.hopLimit, ownerName: 'the owner' },
     bounds: buildMockTaskStartBounds(),
   });
 

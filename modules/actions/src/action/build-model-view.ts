@@ -4,8 +4,8 @@ import type { ActionRow, ModelView } from '../types';
 import { isJSONObject } from './is-json-object';
 
 export interface ModelViewOptions {
-  // the owner's name from the config, or null when it is unset
-  readonly ownerName: string | null;
+  // the owner's name from the config
+  readonly ownerName: string;
 
   // the pictures of the outcome, which a read of its attachments supplies
   readonly images?: readonly ToolImage[];
@@ -16,7 +16,7 @@ export function buildModelView(
     readonly isCancelled: boolean;
   },
   outcome: LogRecord | null,
-  options?: ModelViewOptions,
+  options: ModelViewOptions,
 ): ModelView {
   const fields = outcome?.erasable.status === 'readable' ? outcome.erasable.fields : null;
   const actionID = action.action_id;
@@ -26,7 +26,7 @@ export function buildModelView(
   }
 
   if (action.status === 'done') {
-    const images = options?.images ?? [];
+    const images = options.images ?? [];
 
     return {
       status: 'done',
@@ -49,7 +49,7 @@ export function buildModelView(
   return {
     status: 'unknown',
     actionID,
-    message: `${options?.ownerName ?? 'the owner'} was asked whether this happened`,
+    message: `${options.ownerName} was asked whether this happened`,
   };
 }
 

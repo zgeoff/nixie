@@ -26,10 +26,10 @@ test('it lists the conversation with the owner and agent names', () => {
   });
 });
 
-test('it names an unnamed owner as the owner', () => {
+test('it names the owner with the name the config holds, as given', () => {
   expect(
     buildTaskMessaging({
-      owner: { name: null },
+      owner: { name: 'your human' },
       agent: { names: [] },
       tasks: { messaging: { hopLimit: 20 } },
     }),
@@ -38,14 +38,14 @@ test('it names an unnamed owner as the owner', () => {
       {
         taskID: conversationTaskID,
         name: 'Conversation',
-        brief: 'Talks with the owner and answers each message.',
+        brief: 'Talks with your human and answers each message.',
         wakeable: true,
         speaker: 'conversation',
       },
     ],
     unlisted: [],
     hopLimit: 20,
-    ownerName: null,
+    ownerName: 'your human',
     agentName: null,
   });
 });

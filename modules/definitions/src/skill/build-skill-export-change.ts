@@ -66,7 +66,7 @@ export function buildSkillExportChange(skillExport: SkillExport): DefinitionsCha
     skill: name,
     operation: skillExport.beneath === null ? 'add' : 'update',
     agent: skillExport.text.agentName ?? 'nixie',
-    owner: skillExport.text.ownerName ?? 'the owner',
+    owner: skillExport.text.ownerName,
     approval: skillExport.approvalID,
     proposal: skillExport.proposalID,
   };

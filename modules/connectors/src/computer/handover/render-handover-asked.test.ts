@@ -5,7 +5,7 @@ import { renderHandoverAsked } from './render-handover-asked';
 
 function setupTest() {
   return {
-    buildContext: (ownerName: string | null) => ({
+    buildContext: (ownerName: string) => ({
       at: 'Tue 3 Mar, 09:12, London',
       ownerName,
       mint: () => 'fence-1',
@@ -32,12 +32,12 @@ test('it shows the assistant its ask with the ID and the reason inside the page 
   );
 });
 
-test('it names the user when the owner has no name', () => {
+test('it keeps a lowercase owner name as given mid-sentence', () => {
   const ctx = setupTest();
   const record = ctx.buildAsked({ reason: 'a CAPTCHA' });
 
-  expect(renderHandoverAsked(record, ctx.buildContext(null))).toInclude(
-    '[#91] You asked the user to take over the computer.',
+  expect(renderHandoverAsked(record, ctx.buildContext('your human'))).toInclude(
+    '[#91] You asked your human to take over the computer.',
   );
 });
 

@@ -8,11 +8,11 @@ export interface HeldMessage {
   readonly name: string;
   readonly messageID: string;
   readonly hop: number;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 }
 
 export function renderHeldNote(message: HeldMessage): string | null {
-  const owner = message.ownerName ?? 'the owner';
+  const owner = message.ownerName;
 
   return match(message.hold)
     .with('none', () => null)

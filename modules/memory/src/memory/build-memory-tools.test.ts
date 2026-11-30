@@ -35,7 +35,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
       clock: { now: () => Date.now() },
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
   );
@@ -898,7 +898,7 @@ test('it returns a full proposal cap to the model as an error', async () => {
   const tool = buildToolRegistry(
     buildMemoryTools(memory.store, {
       clock: { now: () => Date.now() },
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
   ).findTool('memory.remember');

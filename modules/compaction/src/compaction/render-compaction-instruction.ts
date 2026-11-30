@@ -8,7 +8,7 @@ export interface CompactionInstruction {
 
   readonly summaryTokens: number;
 
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly prompts: PromptOverrides;
 }
 

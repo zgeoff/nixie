@@ -6,11 +6,10 @@ import { callAnsweredCodec } from '../record/call-answered-codec';
 import { callStartedCodec } from '../record/call-started-codec';
 import { callEndedCodec } from '../utils/call-ended-codec';
 
-// What the conversation reads when a call opens, is answered or ends, in the owner's name, or "the
-// user" when none is set. The call runs on a thread of its own, so the notice tells the model that
+// What the conversation reads when a call opens, is answered or ends, in the owner's name. The call runs on a thread of its own, so the notice tells the model that
 // task.message briefs it and that the conversation may end the turn silently.
 export function renderCallNotice(record: LogRecord, context: InboxRenderContext): string {
-  const name = context.ownerName ?? 'the user';
+  const name = context.ownerName;
 
   const body = match(record.kind)
     .with('call.started', () => {

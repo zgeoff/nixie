@@ -71,8 +71,7 @@ export function buildForgottenKind(
         after = last.record.sequence;
       }
     },
-    render: (detail, settings) =>
-      `${settings.ownerName ?? 'the owner'} forgot ${detail.kind} ${detail.id}`,
+    render: (detail, settings) => `${settings.ownerName} forgot ${detail.kind} ${detail.id}`,
   };
 }
 

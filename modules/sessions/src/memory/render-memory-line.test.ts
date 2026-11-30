@@ -90,7 +90,7 @@ test('it names the owner as the owner when no name is set', () => {
         source: 'owner',
         approval: { isQuotePasted: false },
       },
-      { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+      { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
     ),
   ).toBe('h4ns8w1cpe v2 · 13 Oct · you noted it · the owner said this · the owner approved');
 });

@@ -37,7 +37,7 @@ test('it names the owner as the owner when the configuration names nobody', () =
       name: 'Planner',
       messageID: 'k3vq8m2xpa',
       hop: 4,
-      ownerName: null,
+      ownerName: 'the owner',
     }),
   ).toInclude('with no message from the owner, timer or outside event');
 });

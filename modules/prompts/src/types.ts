@@ -5,7 +5,7 @@ import type { ProposalConfig, ProposalContext, ProposalOutcome } from '@heynixie
 import type { promptsOverrideProposedCodec } from './override/prompts-override-proposed-codec';
 
 interface PromptOwner {
-  readonly name: string | null;
+  readonly name: string;
 }
 
 export interface PromptContexts {

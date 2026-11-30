@@ -26,7 +26,7 @@ async function setupTest(pageSize?: number) {
     const note = await readEventsNote(
       buildEventRegistry([buildForgottenKind(memory.log, notices, pageSize)]),
       { after: 0, through: 100_000 },
-      { ownerName: null, timeZone: 'UTC' },
+      { ownerName: 'the owner', timeZone: 'UTC' },
     );
 
     return note === null ? [] : note.split('\n').slice(1);

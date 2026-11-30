@@ -55,7 +55,7 @@ test('it exports a skill approved after it started once woken', async () => {
         title: 'skills: {operation} {skill}',
         message: null,
         agentName: null,
-        ownerName: null,
+        ownerName: 'the owner',
       }),
     ],
     onError: () => {},
@@ -99,7 +99,9 @@ test('it passes a failed run to onError, and runs again each interval', async ()
   const sweep = startDefinitionsExportSweep({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildSkillChangeKind({ title: null, message: null, agentName: null, ownerName: null })],
+    kinds: [
+      buildSkillChangeKind({ title: null, message: null, agentName: null, ownerName: 'the owner' }),
+    ],
     intervalMs: 3_600_000,
     clock: ctx.clock,
     onError,

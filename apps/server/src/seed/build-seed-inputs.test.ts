@@ -61,7 +61,7 @@ test("it puts the coding runner's queued actions in the policy and the task tool
 
 test.each([
   ['Marisol', '5992c8fb7f4cdcd0cf11bb468fde07ca8e2871cfb383164cd40f509b5d9c5673'],
-  [null, '963b739c5ad572789ee2bd1cf45a2e6cd05456762f4af11bd86389346a1607f3'],
+  ['your human', '25f867ec7d4e05f2b1e94cb9dd5191523b7733f6d86ad818d0af0a22d7daeae1'],
 ])(
   'it builds the pinned policy hash from the built-in checker prompts for the owner name %s when no prompt has an override',
   (name, policyHash) => {

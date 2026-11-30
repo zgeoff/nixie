@@ -195,7 +195,7 @@ export interface CodingContext {
   readonly settings: CodingSettings;
   readonly logEvent: Logger;
 
-  // how the step's messages name the user: the configured name, or "the user"
+  // how the step's messages name the user: the configured name
   readonly ownerName: string;
 }
 

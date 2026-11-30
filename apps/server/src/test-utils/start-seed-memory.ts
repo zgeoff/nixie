@@ -20,7 +20,7 @@ export function startSeedMemory(context: DataLog['context']): Promise<StartedMem
       clock: systemClock,
       defaultZone: 'UTC',
       limits: defaultGateLimits,
-      ownerName: null,
+      ownerName: 'the owner',
       ownerPronouns: defaultOwnerPronouns,
       getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
     },

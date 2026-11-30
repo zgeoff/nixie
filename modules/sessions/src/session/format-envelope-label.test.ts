@@ -4,7 +4,7 @@ import { formatEnvelopeLabel } from './format-envelope-label';
 test('#formatEnvelopeLabel fills the id slot with the task ID', () => {
   const label = formatEnvelopeLabel(
     'task: {name} ({id})',
-    { agentName: null, ownerName: null },
+    { agentName: null, ownerName: 'the owner' },
     'Sweeper',
     'k3vq8m2xpa',
   );

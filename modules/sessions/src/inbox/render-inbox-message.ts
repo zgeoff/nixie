@@ -112,13 +112,13 @@ export function renderInboxMessage(
 function renderOwnerMessage(
   record: LogRecord,
   times: MessageTimeOptions,
-  ownerName: string | null,
+  ownerName: string,
 ): string {
   const label = findSessionLabel(record);
 
   const attributes = [
     ['id', String(record.sequence)],
-    ['from', ownerName ?? 'the owner'],
+    ['from', ownerName],
     ['sent', formatMessageWhen(record, times)],
     ...(label === null ? [] : [['session', label]]),
   ];

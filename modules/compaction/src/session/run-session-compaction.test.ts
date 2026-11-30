@@ -271,7 +271,7 @@ test('it asks once, on the summary fork, to cut a summary past the cap', async (
       signal: new AbortController().signal,
       systemPrompt: 'You sort the receipts of a trip.',
       at: 'Tue 14 Oct, 22:50, Sydney',
-      ownerName: null,
+      ownerName: 'the owner',
       prompts: {},
     },
   );
@@ -360,7 +360,7 @@ test('it keeps the long summary and its call usage when the cut fails', async ()
       signal: new AbortController().signal,
       systemPrompt: 'You sort the receipts of a trip.',
       at: 'Tue 14 Oct, 22:50, Sydney',
-      ownerName: null,
+      ownerName: 'the owner',
       prompts: {},
     },
   );
@@ -427,7 +427,7 @@ test('it returns a failure record with the count in a row when the summary call 
       signal: new AbortController().signal,
       systemPrompt: 'You sort the receipts of a trip.',
       at: 'Tue 14 Oct, 22:50, Sydney',
-      ownerName: null,
+      ownerName: 'the owner',
       prompts: {},
     },
   );
@@ -489,7 +489,7 @@ test('it throws the abort reason instead of a failure record when the signal abo
       signal: AbortSignal.abort(new Error('the task lost its lease')),
       systemPrompt: 'You sort the receipts of a trip.',
       at: 'Tue 14 Oct, 22:50, Sydney',
-      ownerName: null,
+      ownerName: 'the owner',
       prompts: {},
     },
   );

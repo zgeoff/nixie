@@ -75,7 +75,7 @@ test("it refuses the conversation's silent end on a turn that holds your message
       _meta: {
         'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
       },
-      content: [{ type: 'text', text: 'this turn has a message from the owner, so reply' }],
+      content: [{ type: 'text', text: 'this turn has a message from your human, so reply' }],
       isError: true,
     },
   });

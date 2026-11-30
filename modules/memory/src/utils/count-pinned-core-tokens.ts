@@ -20,7 +20,7 @@ export interface CorePin {
 }
 
 export interface CoreCountContext {
-  readonly gate: { readonly ownerName: string | null };
+  readonly gate: { readonly ownerName: string };
 }
 
 const widestDay = Date.UTC(2000, 8, 30);

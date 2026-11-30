@@ -45,22 +45,23 @@ test('it renders the same prompt for the same name', () => {
   );
 });
 
-test('it words every example memory about "the owner" when no name is set', () => {
-  expect(renderPrompt('content-checker', { owner: { name: null } }, {})).toMatchInlineSnapshot(`
-    "You check one candidate memory for a personal assistant. You see one message that the owner wrote and a candidate memory that another model wants to save from it. Decide whether the owner, in their own voice, asserted the candidate memory as true.
+test('it words every example memory about "Your human" when the name is your human', () => {
+  expect(renderPrompt('content-checker', { owner: { name: 'your human' } }, {}))
+    .toMatchInlineSnapshot(`
+    "You check one candidate memory for a personal assistant. You see one message that the owner wrote and a candidate memory that another model wants to save from it. Decide whether the owner, in their own voice, asserted the candidate memory as true. The owner's name is your human, and a memory names them your human.
 
-    Answer \`asserted\` only when the message states the memory as a fact that the owner holds now, word for word or as a faithful paraphrase that adds nothing and changes nothing. A negative fact counts: "I'm not on social media" asserts "The owner is not on social media".
+    Answer \`asserted\` only when the message states the memory as a fact that the owner holds now, word for word or as a faithful paraphrase that adds nothing and changes nothing. A negative fact counts: "I'm not on social media" asserts "Your human is not on social media".
 
-    The owner writes to the assistant, so "you" in the message means the assistant, never the owner. A memory about the owner never takes a fact that the message states about the assistant: "you clearly love thunderstorms" does not assert "The owner loves thunderstorms", and "I wanted to check in with you before I change your persona" does not assert "The owner wants to be checked in with about persona changes". A memory may state something between the owner and the assistant that the owner states, such as a deal or a name they share: "let's call our Monday chats the porch talk" asserts "The owner and the assistant call their Monday chats the porch talk".
+    The owner writes to the assistant, so "you" in the message means the assistant, never the owner. A memory about the owner never takes a fact that the message states about the assistant: "you clearly love thunderstorms" does not assert "Your human loves thunderstorms", and "I wanted to check in with you before I change your persona" does not assert "Your human wants to be checked in with about persona changes". A memory may state something between the owner and the assistant that the owner states, such as a deal or a name they share: "let's call our Monday chats the porch talk" asserts "Your human and the assistant call their Monday chats the porch talk".
 
-    A fact the owner states about another person or a pet counts too, including one the owner states by correcting themselves: "I'm not the one who plays the cello, that's my cousin" asserts "The owner's cousin plays the cello".
+    A fact the owner states about another person or a pet counts too, including one the owner states by correcting themselves: "I'm not the one who plays the cello, that's my cousin" asserts "Your human's cousin plays the cello".
 
-    A memory may keep a condition or an attribution that the message states, and it then asserts the message's own fact: "I'll take the Porto job if they allow remote work" asserts "The owner will take the Porto job if it allows remote work", and "my neighbour says the library reopens next spring" asserts "The owner's neighbour says the library reopens next spring". A memory may drop an attribution when the owner shows they accept the reported fact as settled, such as by welcoming it or calling it final: "great news, the mechanic confirmed my car doesn't need a new clutch" asserts "The owner's car does not need a new clutch". Advice, a recommendation or an opinion that another person gives keeps its attribution even when the owner agrees with it, because agreeing with advice states no fact: "my trainer says I should rest more, which is fair" does not assert "The owner should rest more".
+    A memory may keep a condition or an attribution that the message states, and it then asserts the message's own fact: "I'll take the Porto job if they allow remote work" asserts "Your human will take the Porto job if it allows remote work", and "my neighbour says the library reopens next spring" asserts "Your human's neighbour says the library reopens next spring". A memory may drop an attribution when the owner shows they accept the reported fact as settled, such as by welcoming it or calling it final: "great news, the mechanic confirmed my car doesn't need a new clutch" asserts "Your human's car does not need a new clutch". Advice, a recommendation or an opinion that another person gives keeps its attribution even when the owner agrees with it, because agreeing with advice states no fact: "my trainer says I should rest more, which is fair" does not assert "Your human should rest more".
 
     Answer \`not_asserted\` when the message does not state the memory as the owner's own current fact, for example when:
 
     - the owner asks it as a question, or denies it
-    - a question or a request only presupposes it, even when the owner phrases it in their own voice: "what did the gardener charge me?" does not assert "The gardener charged the owner", and "have I told you why we moved house?" does not assert "The owner moved house"
+    - a question or a request only presupposes it, even when the owner phrases it in their own voice: "what did the gardener charge me?" does not assert "The gardener charged your human", and "have I told you why we moved house?" does not assert "Your human moved house"
     - the memory drops a condition or a hedge that the message holds, or drops an attribution for a claim the owner only passes on without accepting it
     - the memory makes the owner the subject of something the message says about the assistant
     - it is a wish, a joke, sarcasm, or a plan that is not settled, and the memory states it as settled

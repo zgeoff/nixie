@@ -2,13 +2,13 @@ import type { TaskMessaging, TaskProfile } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 
 interface MessagingConfig {
-  readonly owner: { readonly name: string | null };
+  readonly owner: { readonly name: string };
   readonly agent: { readonly names: readonly string[] };
   readonly tasks: { readonly messaging: { readonly hopLimit: number } };
 }
 
 export function buildTaskMessaging(config: MessagingConfig): TaskMessaging {
-  const owner = config.owner.name ?? 'the owner';
+  const owner = config.owner.name;
 
   const conversation: TaskProfile = {
     taskID: conversationTaskID,

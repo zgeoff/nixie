@@ -10,7 +10,7 @@ export function formatEnvelopeLabel(
 ): string {
   const values: Readonly<Record<string, string>> = {
     agent: messaging.agentName ?? 'nixie',
-    owner: messaging.ownerName ?? 'the owner',
+    owner: messaging.ownerName,
     name,
     id,
   };

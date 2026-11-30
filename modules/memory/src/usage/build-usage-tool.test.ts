@@ -43,7 +43,7 @@ async function setupTest() {
   });
 
   const registry = buildToolRegistry(
-    buildMemoryTools(memory.store, { clock, ownerName: null, defaultZone: 'UTC' }),
+    buildMemoryTools(memory.store, { clock, ownerName: 'the owner', defaultZone: 'UTC' }),
   );
 
   const toolCallOptions = {
@@ -92,7 +92,7 @@ async function setupTest() {
             return new Promise<typeof recalled>(() => {});
           },
         },
-        { clock, ownerName: null, defaultZone: 'UTC' },
+        { clock, ownerName: 'the owner', defaultZone: 'UTC' },
       ),
     );
 

@@ -46,7 +46,7 @@ export function buildPromptExportChange(promptExport: PromptExportInput): Defini
   }
 
   const agent = promptExport.text.agentName ?? 'nixie';
-  const owner = promptExport.text.ownerName ?? 'the owner';
+  const owner = promptExport.text.ownerName;
 
   const written = promptExport.files.map((file): [string, string] => [
     toExportedPath(file.path),

@@ -83,7 +83,7 @@ export interface ConversationRunner {
 
 const defaultMemorySettings: ConversationMemorySettings = {
   rebuildTokens: 30_000,
-  ownerName: null,
+  ownerName: 'the owner',
   agentNames: [],
 };
 
@@ -97,7 +97,7 @@ const defaultMessaging: TaskMessaging = {
   directory: [],
   unlisted: [],
   hopLimit: 20,
-  ownerName: null,
+  ownerName: 'the owner',
   agentName: null,
 };
 
