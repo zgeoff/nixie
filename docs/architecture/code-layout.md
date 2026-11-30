@@ -270,13 +270,14 @@ The other packages each hold one piece the modules and apps share:
 
 Tests run on `bun test`, and each unit test sits beside the module it tests, as `x.test.ts` beside
 `x.ts`. A lint rule refuses a test file outside `e2e/` with no module of its name beside it. A test
-that runs one flow across several packages sits beside the module in `apps/server/src/` that wires
-them. The only test folder at the root is `evals/`, which checks committed evaluation reports
-against the code. Each app that a test starts as a program holds its whole-program suites in its own
-`e2e/` folder, such as the [crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers
-live in packages: the spawned-nixie harness in the server's test utilities, the helpers that build
-the web client and the backup job in those apps' test utilities, and the eval helpers in the memory
-module and the conversation guest.
+that runs one flow across several packages sits beside the module that wires those packages, in the
+package that wires them, which is mostly the server in `apps/server/src/`. The only test folder at
+the root is `evals/`, which checks committed evaluation reports against the code. Each app that a
+test starts as a program holds its whole-program suites in its own `e2e/` folder, such as the
+[crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in packages: the
+spawned-nixie harness in the server's test utilities, the helpers that build the web client and the
+backup job in those apps' test utilities, and the eval helpers in the memory module and the
+conversation guest.
 
 The product tests that run the Agent SDK's `query()` live in `guests/conversation`, the one product
 package that imports the SDK. They run against the guest's own stub model, so none of them needs an

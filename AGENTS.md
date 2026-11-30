@@ -44,8 +44,7 @@ says.
 
 ```text
 apps/              deployables
-  server/          composition root: wires each adapter into the module that owns its interface;
-                   a test that spans packages sits in src/ beside the module that wires them
+  server/          composition root: wires each adapter into the module that owns its interface
 modules/           domain modules, one per design area
 adapters/          one outside system each, named <interface>-<system> (sandbox-imp)
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
@@ -65,6 +64,9 @@ docs/
   runbooks/        operator and contributor procedures
   reference/       generated reference
 ```
+
+Put a test that spans packages beside the module that wires those packages, in the package that
+wires them. That package is mostly the server, so most of these tests sit in `apps/server/src/`.
 
 ## Packages
 
