@@ -141,9 +141,9 @@ Before you start:
    Expect: the first snapshot shows "Version 1 of 1 · Retired" and "Winter diary" under Backlinks,
    and the page's address still holds `private=1`. The second shows the line "The model provider
    keeps anything nixie already sent it.". The last shows "The note is forgotten." and the line "Key
-   backups: off", because the local test build keeps backups disabled and stages no set. A
-   deployment with backups on reads "Key backups: pending" there, until a backup set at or after the
-   forget publishes. The query lists `erasure.started` and then `erasure.finished`, both with
+   backups: off", because the local test build turns backups off and stages no backup set. With
+   backups on, the page shows "Key backups: pending" there until nixie publishes a backup set taken
+   at or after the forget. The query lists `erasure.started` and then `erasure.finished`, both with
    `target` `note` and `by` `user`, and `removed` above 0 on the finish record.
 
 7. Open the notebook again, and the private note that linked to the forgotten one:
