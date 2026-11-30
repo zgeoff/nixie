@@ -101,22 +101,19 @@ service that the place names, and a phrase such as "the connectors module" is a 
 the place imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`.
 Remove a row and its entries together when the row's work item lands.
 
-| Place              | Names or depends on   | Work item                                            |
-| ------------------ | --------------------- | ---------------------------------------------------- |
-| `libs/contract`    | `coding`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/actions`  | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/api`      | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sessions` | the connectors module | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills`   | `github`              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place            | Names or depends on | Work item                                            |
+| ---------------- | ------------------- | ---------------------------------------------------- |
+| `libs/contract`  | `coding`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/skills` | `github`            | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
 `GoogleProvider` interface. The `connector-google` adapter fills that interface with Google's hosts,
 its OAuth consent, its setup steps and its scope check, and depends on the `google` module alone.
 
-The memory, notebook and skills modules reach a feature module only through another leaking module,
-such as the sessions module. They have no import entry, and carry the `leaking` tag until the
-entries of the modules they depend on go.
+The connectors module is a core module, though it holds the computer, code, search and images tools.
+Its `computer`, `code`, `search` and `image` folders hold their feature's own name, so the
+exceptions file lists them under `owned`.
 
 The images feature's own code holds its name in 2 core packages, as the computer's does: the images
 procedures in `modules/api/src/image`, and the images contract, the contract's `images` key and the
