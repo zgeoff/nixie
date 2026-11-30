@@ -39,6 +39,8 @@ imp:
     - 192.168.0.0/16
 # the assistant's computer, which is on only while this section is here
 computer: {}
+# the MCP proxy, which is on only while this section is here; list each server under `servers`
+mcp: {}
 definitions:
   source:
     kind: path

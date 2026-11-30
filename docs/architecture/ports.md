@@ -103,24 +103,21 @@ service that the place names, and a phrase such as "the connectors module" is a 
 the place imports. Each row comes from the entries in `apps/server/src/leak/leak-exceptions.ts`.
 Remove a row and its entries together when the row's work item lands.
 
-| Place                 | Names or depends on                                                                   | Work item                                            |
-| --------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `libs/contract`       | `mcp`, `spend`                                                                        | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/actions`     | the connectors module                                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/api`         | `coding`, `mail`, `mcp`, `spend`; the coding, connectors, mail, MCP and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/budgets`     | `spend`                                                                               | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/credentials` | `atc`                                                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/definitions` | `mcp`                                                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/log`         | `coding`, `spend`                                                                     | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/models`      | `openai`                                                                              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/policy`      | `coding`, `mcp`, `spend`                                                              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/proposals`   | `mcp`                                                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sandbox`     | `coding`                                                                              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/sessions`    | `mail`, `mcp`, `spend`; the connectors and spend modules                              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/skills`      | `github`                                                                              | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/tasks`       | `mail`, `spend`                                                                       | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/tools`       | `mcp`                                                                                 | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
-| `modules/triggers`    | `mail`                                                                                | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| Place                 | Names or depends on                                                       | Work item                                            |
+| --------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `libs/contract`       | `spend`                                                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/actions`     | the connectors module                                                     | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/api`         | `coding`, `mail`, `spend`; the coding, connectors, mail and spend modules | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/budgets`     | `spend`                                                                   | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/credentials` | `atc`                                                                     | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/log`         | `coding`, `spend`                                                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/models`      | `openai`                                                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/policy`      | `coding`, `spend`                                                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/sandbox`     | `coding`                                                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/sessions`    | `mail`, `spend`; the connectors and spend modules                         | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/skills`      | `github`                                                                  | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/tasks`       | `mail`, `spend`                                                           | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
+| `modules/triggers`    | `mail`                                                                    | [GEO-2881](https://linear.app/zgeoff/issue/GEO-2881) |
 
 The connections module owns the core `Connector` interface. The `google` feature module builds
 Google's connector, with its tools, its record reads and writes and its Gmail poll, and owns the
@@ -134,6 +131,12 @@ entries of the modules they depend on go.
 The images feature's own code holds its name in 2 core packages, as the computer's does: the images
 procedures in `modules/api/src/image`, and the images contract, the contract's `images` key and the
 `images` live topic in `libs/contract`. The exceptions file lists each path under `owned`.
+
+The mcp feature's own code holds its name in the same 2 core packages: the MCP and host MCP
+contracts, the notice schema, the sign-in state prefix and the `mcp` key and live topic in
+`libs/contract`, and the answers of the MCP procedures while the feature is off in `modules/api`.
+The MCP procedures, the override files of the definitions, the `tool_changed` inbox note and the
+`mcp` family of proposals live in `modules/mcp`, and the root fills the core lists with them.
 
 These ordinary words match a feature ID, but none of them means the code, web search or images
 feature. Each one stays, with its reason in the exceptions file:

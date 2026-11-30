@@ -117,20 +117,19 @@ sidecar's first checkout can, therefore seeds within seconds.
 ## Feature switches
 
 A feature is an optional part of nixie, such as the computer, calls, devices or Google. A feature is
-on only when its section is in the deployment config: `computer`, `google`, `devices`, `search` and
-`images` switch the feature of the same name, the `voice` section switches calls, whose feature ID
-is `voice`, and the `spendStop` section switches `spend`. A `search` section needs a `credential`,
-and an `images` section needs a `default`. `apps/server/src/feature/list-features-on.ts` holds 2
-exceptions:
+on only when its section is in the deployment config: `computer`, `google`, `devices`, `mcp`,
+`search` and `images` switch the feature of the same name, the `voice` section switches calls, whose
+feature ID is `voice`, and the `spendStop` section switches `spend`. A `search` section needs a
+`credential`, and an `images` section needs a `default`.
+`apps/server/src/feature/list-features-on.ts` holds 1 exception: `coding` is on only when the
+`coding` section holds `atc`.
 
-- `mcp` is always on.
-- `coding` is on only when the `coding` section holds `atc`.
-
-A deployment that already has a `voice` section keeps calls on. A feature that is off starts none of
-its parts, needs none of its images and offers none of its tools or pages. Read
-[the design](../../design/queue/feature-switches.md) for the full rules. The code still breaks them
-in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
-[the ports doc](../ports.md).
+A deployment that already has a `voice` section keeps calls on. A deployment with no `mcp` section
+turns MCP off, so a deployment that lists MCP servers keeps its `mcp` section when it updates. A
+feature that is off starts none of its parts, needs none of its images and offers none of its tools
+or pages. Read [the design](../../design/queue/feature-switches.md) for the full rules. The code
+still breaks them in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as
+a table in [the ports doc](../ports.md).
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.
@@ -166,17 +165,21 @@ in a few places. Find each one in `apps/server/src/leak/leak-exceptions.ts`, or 
   server fills each list in a function that runs before any part starts, and each function leaves
   its list empty when its feature is off:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
-  - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls and
-    devices, from the `computer`, `voice` and `devices` sections.
+  - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
+    and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
+    kind, which wakes no task.
   - `fillBodyFieldReaders` fills the API module's body-field readers, which word the card of a
     Gmail, Calendar, Drive or package-install call, from the google and devices sections.
-  - `fillCallsLists` fills the definitions module's sections with the voice folder.
+  - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
+    folders.
+  - `fillProposalKinds` fills the proposals module's added kinds with the `mcp` family, which the
+    inbox note of a settled proposal names "MCP change".
 
   The root also fills the API's session hooks, which keep each feature's rows in step with a
-  session, and its feature procedures, which supply the calls and devices procedures. Core names no
-  inbox kind of calls or devices: the root fills in which of their records are in the inbox and
-  which wake a task. A list is global to the process, so reset each list that a test sets when the
-  test ends.
+  session, and its feature procedures, which supply the calls, devices and MCP procedures and the
+  proposal handler of the `mcp` family. Core names no inbox kind of calls or devices: the root fills
+  in which of their records are in the inbox and which wake a task. A list is global to the process,
+  so reset each list that a test sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox

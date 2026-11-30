@@ -58,6 +58,8 @@ code: {}
 google: {}
 # the device screens and their pages
 devices: {}
+# the MCP proxy
+mcp: {}
 definitions:
   source:
     kind: path

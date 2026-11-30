@@ -14,13 +14,15 @@ what each means for the row, so the proposals module imports no kind module and 
 from the log. The migration that creates the table folds the records that already exist, and a test
 holds that fold equal to the live one.
 
-A row's family is `action`, `memory`, `skill`, `rule_change`, `mcp` or `prompt`. A `rule_change` row
-takes one of 3 causes, and its cause picks the handler: `rule_widening` for a change from the
-definitions repo, and `proposed_rule` and `mandate`, which the [rules](rules.md#proposed-rules) doc
-covers. The 3 share one family so the release before still reads the proposals table. That release
-lapses every `rule_change` row with `rules.change_lapsed`, and refuses an answer to a row it has no
-record for. The host's rule answer route answers only a `rule_widening` row, because the other 2
-take the passkey.
+A row's family is `action`, `memory`, `skill`, `rule_change` or `prompt`, or the `mcp` family, which
+the MCP proxy adds when the config has an `mcp` section. A proposal of a family with no handler, as
+an `mcp` proposal is while MCP is off, stays listed and lapses with no handler to undo it. A
+`rule_change` row takes one of 3 causes, and its cause picks the handler: `rule_widening` for a
+change from the definitions repo, and `proposed_rule` and `mandate`, which the
+[rules](rules.md#proposed-rules) doc covers. The 3 share one family so the release before still
+reads the proposals table. That release lapses every `rule_change` row with `rules.change_lapsed`,
+and refuses an answer to a row it has no record for. The host's rule answer route answers only a
+`rule_widening` row, because the other 2 take the passkey.
 
 A closed row never reopens. A row is pending, deferred, approved, declined, lapsed or withdrawn.
 
@@ -86,7 +88,8 @@ thread of a proposer that left.
 A family's handler supplies `lapseIntervalMs(config, cause)`, which reads `approvals.lapse_days`
 from the server config, and `discard`, which undoes what the proposal held for a decline, a lapse or
 a withdrawal. `approvals.lapse_days` holds the days per family: 3 for an action and 14 for each
-other family. A cause that lapses only at its deadline, such as a mandate, returns no interval and
+other family, and a family that a feature adds reads its days under its own name, 14 when the config
+sets none. A cause that lapses only at its deadline, such as a mandate, returns no interval and
 ignores those days. The key `memory.proposal_lapse_days` is no longer accepted, and the server
 refuses to start while a config holds it.
 
