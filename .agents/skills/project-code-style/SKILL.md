@@ -37,7 +37,7 @@ metadata:
 
 ## Tool descriptions
 
-Follow the Tool descriptions reference of the code-style skill, and these rules for nixie's own
+Follow `references/tool-descriptions.md` in the code-style skill, and these rules for nixie's own
 tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
 
 - Describe what the tool does, and leave out whose words or action it carries. When a description
@@ -50,8 +50,10 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   + Tells a coding task's session what to work on next.
   ```
 
-- Never write the assistant's name or its pronouns. Each deployment sets them.
-- Describe memory, self-notes included, as what informs the assistant and can steer how it acts:
+- Speak to the assistant as "you". Never write its name, or a pronoun such as "she" or "it" for it,
+  because each deployment sets them.
+- Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
+  the assistant acts on what it remembers as well as quoting it:
 
   ```diff
   - Returns stored memory items that match the query.
