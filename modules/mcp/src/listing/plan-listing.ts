@@ -145,7 +145,7 @@ function planListedTool(
     taken.add(toSDKToolName(tool));
   }
 
-  const decision = decidePin({
+  const decided = decidePin({
     existing:
       row === undefined
         ? null
@@ -157,6 +157,13 @@ function planListedTool(
     override: findOwnOverride(request.overrides, form.name),
     serverToolNames: listed.names,
   });
+
+  // A refused form leaves a dropped tool dropped, so the return that follows a valid listing still
+  // tells the tasks that read it gone.
+  const decision: PinDecision =
+    row?.state === 'removed' && decided.state === 'hidden_new'
+      ? { ...decided, state: 'removed' }
+      : decided;
 
   const isNewForm =
     decision.propose !== null &&
@@ -204,8 +211,9 @@ function findOwnOverride(
     : null;
 }
 
-// A removed tool that the listing holds again, with no change note of its own to tell the tasks
-// that read it gone.
+// A removed tool that the listing holds again in the form its pin names, with no change note of its
+// own to tell the tasks that read it gone. A form that waits for your accept is no return: the
+// accept tells the tasks.
 function pickReturnedMove(
   row: McpToolRow | undefined,
   decision: PinDecision,
@@ -213,6 +221,7 @@ function pickReturnedMove(
   if (
     row?.state !== 'removed' ||
     decision.pinnedHash === null ||
+    decision.pinnedHash !== decision.latestHash ||
     !isServedState(decision.state) ||
     (decision.move !== null && decision.move.cause !== 'forgotten')
   ) {

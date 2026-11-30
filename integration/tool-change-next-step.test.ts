@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { budgetProjections } from '@heynixie/budgets';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
-import { readRecords, writeRecords } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { makeToolChangeNotifier, mcpInboxKinds } from '@heynixie/mcp';
 import { startStandInMcp } from '@heynixie/mcp/test-utils';
 import { modelsConfigSchema, resolveRoleProfile } from '@heynixie/models';
@@ -20,6 +20,7 @@ import {
 } from '@heynixie/sessions/test-utils';
 import { startWorkerTool } from '@heynixie/sessions/worker';
 import { inboxKinds, writeInboxRecords } from '@heynixie/tasks/inbox';
+import { readOpenRun } from '@heynixie/tasks/runs';
 import { createConversationTask, tasksProjections } from '@heynixie/tasks/task';
 import { buildMockToolContext, withTestToolClient } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
@@ -121,7 +122,11 @@ async function setupTest() {
       (client) => client.listTools(),
     );
 
-    return listed.tools.map((tool) => ({ name: tool.name, description: tool.description }));
+    return listed.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+    }));
   };
 
   return {
@@ -206,6 +211,11 @@ async function setupTest() {
 
       await standIn.mcp.list('tracker');
     },
+    readRunID: async (taskID: string) => {
+      const run = await readOpenRun(host.context.log.writer.db, taskID);
+
+      return run?.runID ?? null;
+    },
     readOpenings: async () => {
       const entries = await readRecords(host.context.log, {
         afterSequence: 0,
@@ -257,6 +267,7 @@ test('it lists the new form of a changed tool at the next step of a task that ho
   });
 
   const listed: unknown[] = [];
+  const runs: unknown[] = [];
 
   ctx.host.guest.addKindReplies(
     'worker',
@@ -264,16 +275,20 @@ test('it lists the new form of a changed tool at the next step of a task that ho
       text: 'Chased.',
       gate: async () => {
         const tools = await ctx.readTurnTools();
+        const runID = await ctx.readRunID(taskID);
 
         listed.push(tools);
+        runs.push(runID);
       },
     },
     {
       text: 'Chased again.',
       gate: async () => {
         const tools = await ctx.readTurnTools();
+        const runID = await ctx.readRunID(taskID);
 
         listed.push(tools);
+        runs.push(runID);
       },
     },
   );
@@ -286,9 +301,27 @@ test('it lists the new form of a changed tool at the next step of a task that ho
   const input = ctx.host.guest.turns.at(-1)?.input.map((message) => message.text) ?? [];
 
   expect(listed).toStrictEqual([
-    [{ name: 'tracker.item_get', description: 'Read one item.' }],
-    [{ name: 'tracker.item_get', description: 'Read one item, newly.' }],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      },
+    ],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item, newly.',
+        inputSchema: {
+          type: 'object',
+          properties: { id: { type: 'string', enum: ['other'] } },
+          required: ['id'],
+        },
+      },
+    ],
   ]);
+
+  expect(runs).toStrictEqual([expect.any(String), runs[0]]);
 
   expect(input.join('\n')).toMatch(
     /tracker\.item_get changed on its server \([0-9a-f]{12} to [0-9a-f]{12}\)\. The tool list holds the new form\./u,
@@ -426,7 +459,17 @@ test('it tells the next step of a task about a changed tool that you allowed, an
   const input = ctx.host.guest.turns.at(-1)?.input.map((message) => message.text) ?? [];
 
   expect(listed).toStrictEqual([
-    [{ name: 'tracker.item_get', description: 'Read one item, and who owns it.' }],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item, and who owns it.',
+        inputSchema: {
+          type: 'object',
+          properties: { id: { type: 'string' }, owner: { type: 'string' } },
+          required: ['id'],
+        },
+      },
+    ],
   ]);
 
   expect(input.join('\n')).toMatch(
@@ -436,15 +479,16 @@ test('it tells the next step of a task about a changed tool that you allowed, an
 
 test('it refuses a worker call shaped for the form it started with once a change moved the pin, and sends nothing to the server', async () => {
   const ctx = await setupTest();
+  const starter = await ctx.seed.conversationStep();
 
-  await writeRecords(ctx.host.context.log, [
-    {
-      kind: 'owner_message',
-      definitions: ctx.host.context.definitions(),
-      thread: 'task-1',
-      erasable: { text: 'Find items.' },
-    },
-  ]);
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Find items',
+    brief: 'Find the open items.',
+    options: { tools: ['tracker.item_get'] },
+  });
+
+  await ctx.writeMessage(taskID, 'Find items.');
 
   const [parent] = await readRecords(ctx.host.context.log, {
     afterSequence: 0,
@@ -489,8 +533,8 @@ test('it refuses a worker call shaped for the form it started with once a change
     buildMockToolContext({
       callSequence: parent.record.sequence,
       run: {
-        thread: 'task-1',
-        logThread: 'task-1',
+        thread: taskID,
+        logThread: taskID,
         tools: ['tracker.item_get'],
         stepRunID: 'step-a',
         session: {
@@ -513,8 +557,14 @@ test('it refuses a worker call shaped for the form it started with once a change
     (received) => received.owner.startsWith('worker_run:') && received.frame.type === 'turn',
   );
 
+  const oldForm = {
+    name: 'tracker.item_get',
+    description: 'Read one item.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  };
+
   expect(outcome).toMatchObject({ status: 'ok', result: { answer: 'Done.' } });
-  expect(started).toStrictEqual([[{ name: 'tracker.item_get', description: 'Read one item.' }]]);
+  expect(started).toStrictEqual([[oldForm]]);
   expect(ctx.site.calls.map((call) => call.tool)).toStrictEqual(['item_get']);
   expect(results[0]).toInclude('called item_get');
   expect(results[1]).toInclude('data/id must be equal to one of the allowed values');
@@ -554,6 +604,16 @@ test('it keeps the session of the conversation across a tool change, and gives i
   await ctx.writeMessage('conversation', 'Look up the tide tables.');
   await ctx.runConversationStep(conversation);
   await ctx.changeTool();
+
+  const [firstSession] = ctx.host.guest
+    .collectFilesWithText('Look up the tide tables.')
+    .map((path) =>
+      path
+        .split('/')
+        .at(-1)
+        ?.replace(/\.jsonl$/u, ''),
+    );
+
   await ctx.writeMessage('conversation', 'And the sunrise?');
   await ctx.runConversationStep(conversation);
 
@@ -562,13 +622,29 @@ test('it keeps the session of the conversation across a tool change, and gives i
   const openings = await ctx.readOpenings();
 
   expect(listed).toStrictEqual([
-    [{ name: 'tracker.item_get', description: 'Read one item.' }],
-    [{ name: 'tracker.item_get', description: 'Read one item, newly.' }],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      },
+    ],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item, newly.',
+        inputSchema: {
+          type: 'object',
+          properties: { id: { type: 'string', enum: ['other'] } },
+          required: ['id'],
+        },
+      },
+    ],
   ]);
 
   expect(openings).toHaveLength(1);
   expect(first?.resume ?? null).toBeNull();
-  expect(second?.resume?.sessionID).toBeString();
+  expect(second?.resume?.sessionID).toBe(firstSession);
 
   expect(second?.input.map((message) => message.text).join('\n')).toMatch(
     /tracker\.item_get changed on its server \([0-9a-f]{12} to [0-9a-f]{12}\)\. The tool list holds the new form\./u,
@@ -643,7 +719,13 @@ test('it tells a task that an overridden tool is gone when its server drops it, 
 
   expect([listed.at(0), listed.at(-1)]).toStrictEqual([
     [],
-    [{ name: 'tracker.item_get', description: 'Read one item.' }],
+    [
+      {
+        name: 'tracker.item_get',
+        description: 'Read one item.',
+        inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      },
+    ],
   ]);
 
   expect(goneInput.join('\n')).toMatch(

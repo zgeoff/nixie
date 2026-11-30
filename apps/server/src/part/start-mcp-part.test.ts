@@ -82,6 +82,19 @@ async function setupTest() {
 
       return records.map((entry) => entry.record.thread);
     },
+    readTaskNotes: async (taskID: string) => {
+      const records = await readRecords(standIn.test.log, {
+        afterSequence: 0,
+        kinds: ['tool_changed'],
+      });
+
+      return records
+        .filter((entry) => entry.record.thread === taskID)
+        .map((entry) => ({
+          toHash: entry.record.payload['toHash'],
+          isFromHashNull: entry.record.payload['fromHash'] === null,
+        }));
+    },
   };
 }
 
@@ -148,4 +161,40 @@ test('it leaves a note that says a dropped tool is gone in the conversation and 
   const notes = await ctx.readNotes();
 
   expect(notes).toStrictEqual(['conversation', chase]);
+});
+
+test('it leaves a gone note and then a listed again note in a task that holds an overridden tool, when a listing drops it and a later one returns it', async () => {
+  const ctx = await setupTest();
+  const chase = await ctx.startRun('chase-items', ['tracker.item_get']);
+
+  ctx.setOverrides({
+    tracker: {
+      item_get: {
+        effects: ['read'],
+        destinations: [],
+        amount: null,
+        content: null,
+        reconcile: null,
+      },
+    },
+  });
+
+  await ctx.part.list('tracker');
+
+  ctx.site.setTools([]);
+
+  await ctx.part.list('tracker');
+
+  ctx.site.setTools([
+    { name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } },
+  ]);
+
+  await ctx.part.list('tracker');
+
+  const notes = await ctx.readTaskNotes(chase);
+
+  expect(notes).toStrictEqual([
+    { toHash: null, isFromHashNull: false },
+    { toHash: expect.stringMatching(/^sha256:/u), isFromHashNull: true },
+  ]);
 });

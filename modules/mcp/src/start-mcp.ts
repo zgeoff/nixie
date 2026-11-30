@@ -285,7 +285,11 @@ export function startMcp(options: McpOptions): Mcp {
     const inForce = await readOverrides(options.log.writer.db);
 
     const plans = await applyListing(
-      { context, ...(options.onPinMoved === undefined ? {} : { onPinMoved: options.onPinMoved }) },
+      {
+        context,
+        ...(options.onPinMoved === undefined ? {} : { onPinMoved: options.onPinMoved }),
+        beforeCommit: (tx) => tools.refresh(tx),
+      },
       {
         serverID,
         forms: outcome.forms,
@@ -297,7 +301,6 @@ export function startMcp(options: McpOptions): Mcp {
     );
 
     await health.record(serverID, { kind: 'passed' });
-    await tools.refresh();
 
     return {
       status: 'listed',
@@ -485,7 +488,14 @@ export function startMcp(options: McpOptions): Mcp {
         ...context,
         removeCredentials,
         readOverrides,
-        ...(options.onPinMoved === undefined ? {} : { onPinMoved: options.onPinMoved }),
+        ...(options.onPinMoved === undefined
+          ? {}
+          : {
+              onPinMoved: async (tx, move) => {
+                await options.onPinMoved?.(tx, move);
+                await tools.refresh(tx);
+              },
+            }),
       }),
     start: async () => {
       const steps = await runServerStart(context, {

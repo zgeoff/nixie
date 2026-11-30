@@ -17,6 +17,10 @@ import type { ListingRequest, ToolPlan } from './plan-listing';
 export interface ListingWriter {
   readonly context: McpContext;
   readonly onPinMoved?: OnPinMoved;
+
+  // Runs in the write transaction once every plan is written, so the catalog that a step lists from
+  // holds the change by the time a step can read its note.
+  readonly beforeCommit?: (tx: Transaction<unknown>) => Promise<void>;
 }
 
 export type ListingWritten =
@@ -43,6 +47,8 @@ export function writeListing(
     for (const plan of plans.filter((candidate) => candidate.isChanged || candidate.isListed)) {
       await writePlan(writer, tx, plan);
     }
+
+    await writer.beforeCommit?.(tx);
 
     return { kind: 'written', plans };
   });

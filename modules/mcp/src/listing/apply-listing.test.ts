@@ -439,3 +439,47 @@ test('it reports a dropped tool that its server lists again changed as changed, 
 
   expect(returned.map((move) => move.cause)).toStrictEqual(['changed']);
 });
+
+test('it reports as returned a dropped tool whose form a listing refused in between', async () => {
+  const ctx = await setupTest();
+
+  const refused = buildToolForm({ inputSchema: { type: 'string' } });
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [] });
+
+  const hidden = await ctx.mcp.list('tracker', { forms: [refused] });
+  const tool = await ctx.readTool('tracker.item_get');
+  const returned = await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+
+  expect(hidden).toStrictEqual([]);
+  expect(tool?.state).toBe('removed');
+
+  expect(returned).toStrictEqual([
+    {
+      tool: 'tracker.item_get',
+      fromHash: null,
+      toHash: hashToolForm(buildToolForm()),
+      cause: 'returned',
+    },
+  ]);
+});
+
+test('it reports no return for a dropped tool that its server lists again with a wider input, and leaves the pin on the old form', async () => {
+  const ctx = await setupTest();
+
+  await ctx.mcp.addServer('tracker', buildServerFacts());
+  await ctx.mcp.list('tracker', { forms: [buildToolForm()] });
+  await ctx.mcp.list('tracker', { forms: [] });
+
+  const returned = await ctx.mcp.list('tracker', { forms: [ctx.widened] });
+  const tool = await ctx.readTool('tracker.item_get');
+
+  expect(returned).toStrictEqual([]);
+
+  expect([tool?.state, tool?.pinned_hash]).toStrictEqual([
+    'stopped_changed',
+    hashToolForm(buildToolForm()),
+  ]);
+});

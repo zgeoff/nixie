@@ -3,11 +3,13 @@ import { hashToolForm } from '../pin/hash-tool-form';
 import type { McpContext, OnPinMoved } from '../types';
 import type { ListingRequest, ToolPlan } from './plan-listing';
 import { readListingForms } from './read-listing-forms';
+import type { ListingWriter } from './write-listing';
 import { writeListing } from './write-listing';
 
 export interface ListingApplication {
   readonly context: McpContext;
   readonly onPinMoved?: OnPinMoved;
+  readonly beforeCommit?: ListingWriter['beforeCommit'];
 
   // runs after the forms are read and before the write transaction opens
   readonly afterRead?: () => Promise<void>;
@@ -36,6 +38,9 @@ export async function applyListing(
       {
         context: application.context,
         ...(application.onPinMoved === undefined ? {} : { onPinMoved: application.onPinMoved }),
+        ...(application.beforeCommit === undefined
+          ? {}
+          : { beforeCommit: application.beforeCommit }),
       },
       request,
       forms,

@@ -332,7 +332,9 @@ refused, writes no record when it drops, and neither does the accept of a form f
 dropped. A drop has no exception for an override: a dropped tool leaves the tool list whatever its
 pin state, an overridden or `stopped_unfit` pin included, and each holder task reads it gone. A tool
 that returns after any drop, overridden or not, writes the return record, under the normal pin rules
-for the form it returns in.
+for the form it returns in. A listing that refuses the form in between leaves the tool dropped, so
+the return still writes it. A return in a form that widens the input writes none, because the tool
+waits for your accept, and the accept tells the tasks.
 
 The next step reads the record as a system message of type `mcp`. For a change it names the tool
 with the first 12 hex digits of its old and new hash, and says the tool list holds the new form. For
