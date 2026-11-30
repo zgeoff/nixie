@@ -14,20 +14,21 @@ metadata:
 
 ## Departures
 
-- Keep the name of a method that a library calls by that name, such as `executeQuery`, which Kysely
-  calls on a database connection. [Function names](../code-style/SKILL.md#function-names) in
-  code-style bans names that start with `execute`, but a renamed method never gets called.
-  [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts) in the SQLite worker
-  dialect keeps its name for this reason. Exempt each kept name from the `zgeoff/function-verb` lint
-  rule, as [The function-verb lint rule](#the-function-verb-lint-rule) says.
+- Keep the name of a method that a library calls by that name, such as
+  [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts), which Kysely calls
+  on the database connection in the SQLite worker dialect. Keep it even when it starts with a verb
+  that you may not use under [Function names](../code-style/SKILL.md#function-names) in code-style,
+  such as `execute`, because the library never calls a renamed method. When the
+  `zgeoff/function-verb` lint rule rejects a kept name, exempt it as
+  [The function-verb lint rule](#the-function-verb-lint-rule) says.
 
 ## The function-verb lint rule
 
 - When the `zgeoff/function-verb` lint rule rejects the name of a method that a library calls, add
   that exact name to the `exemptNames` array under `zgeoff/function-verb` in
-  [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. The array matches
-  exact names, so your own helper `executeQueryBatch` still fails. Name a helper with a verb that
-  code-style allows.
+  [`.oxlintrc.json`](../../../.oxlintrc.json), in the commit that adds the method. For a handler you
+  pass under a key such as `fetch`, follow the next rule instead. The array matches exact names, so
+  your own helper `executeQueryBatch` still fails. Name a helper with a verb that code-style allows.
 - When a library takes a handler under a key it names, such as `fetch` on Bun's server or on oRPC's
   `RPCLink`, declare the handler as a named function and pass it by name: `fetch: answerRequest`,
   where `function answerRequest` is declared in the same file. The lint rule takes the name of an
@@ -37,19 +38,34 @@ metadata:
 
 ## Tool descriptions
 
-The assistant, the model nixie runs, reads each tool's description on every turn and treats each
-line as something to act on or to worry about. Write each description for the assistant.
+Follow `references/tool-descriptions.md` in the code-style skill, and these rules for nixie's own
+tools. The assistant, the model nixie runs, reads every loaded tool's description on each turn.
 
-- Say what the tool is for and when to reach for it, in a sentence or two.
-- Say what the tool does, and leave out whose words or action it carries. If you write "typed by the
-  user", the assistant doubts that it may use the tool. If you write "your own instruction", it
-  wonders why it's told. Describe a steer as a steer, as in "Tells a coding task's session what to
-  work on next."
-- Leave out how the tool works, such as how text reaches a session, and the cases where it is
-  refused. The assistant learns from the tool's result when a call fails, and why.
-- Never list everything the assistant can do with the tool, or with nixie. It picks only from a list
-  it sees, and stops trying anything the list leaves out.
-- Refer to the assistant as "the assistant" or "it". Its name and pronouns belong to each
-  deployment.
-- Name the tool for its intent, as `coding.steer` does, so the description needs no warning about
-  misuse.
+- When a tool passes text or an action on to a session or a person, describe what it does, and leave
+  out who the text or the action comes from. When a description contains "typed by the user", the
+  assistant doubts that it may use the tool. When one contains "your own instruction", the assistant
+  wonders why it needs to know where the text came from. For a tool that steers a session, say what
+  the tool tells the session:
+
+  ```diff
+  - Types text into a coding task's session and presses Enter, as a line typed by the user.
+  + Tells a coding task's session what to work on next.
+  ```
+
+- Speak to the assistant as "you". Never write its name or a pronoun for it, such as "she" or "it",
+  because each deployment sets them.
+- Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
+  the assistant acts on what it remembers as well as quoting it:
+
+  ```diff
+  - Returns stored memory items that match the query.
+  + Recalls what you know about the topic, your self-notes included. Let it inform your answer and how you act.
+  ```
+
+- Describe the notebook as the assistant's own workspace, which it opens on purpose. nixie never
+  puts a note in a turn, so the assistant sees a note only when it opens one:
+
+  ```diff
+  - Reads a notebook entry by ID.
+  + Opens a note from your notebook, where you keep thinking that is too long or too unsettled for memory.
+  ```
