@@ -7,7 +7,6 @@ import {
   rulesRecordTopics,
 } from '@heynixie/definitions';
 import { mailRecordTopics } from '@heynixie/mail';
-import { mcpRecordTopics } from '@heynixie/mcp';
 import { memoryRecordTopics } from '@heynixie/memory';
 import { modelsRecordTopics } from '@heynixie/models';
 import { notebookRecordTopics } from '@heynixie/notebook';
@@ -34,7 +33,6 @@ export function collectModuleRecordTopicMaps() {
     codingRecordTopics,
     definitionTaskRecordTopics,
     definitionsSeededRecordTopics,
-    mcpRecordTopics,
     mailRecordTopics,
     memoryRecordTopics,
     modelsRecordTopics,

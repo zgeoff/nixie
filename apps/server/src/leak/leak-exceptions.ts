@@ -19,6 +19,21 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/live/create-live-procedures.ts',
       'modules/api/src/session/create-session-procedures.ts',
     ],
+    mcp: [
+      'libs/contract/src/contract/contract.ts',
+      'libs/contract/src/contract/host-contract.ts',
+      'libs/contract/src/contract/host-mcp-contract.ts',
+      'libs/contract/src/contract/live-topic-schema.ts',
+      'libs/contract/src/contract/mcp-contract.ts',
+      'libs/contract/src/contract/mcp-notice-schema.ts',
+      'libs/contract/src/contract/mcp-sign-in-state-prefix.ts',
+      'libs/contract/src/index.ts',
+      'modules/api/src/session/create-host-mcp-off-procedures.ts',
+      'modules/api/src/session/create-mcp-off-procedures.ts',
+      'modules/api/src/session/feature-procedures.ts',
+      'modules/api/src/api/create-api-router.ts',
+      'modules/api/src/host/create-host-router.ts',
+    ],
     images: [
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/images-contract.ts',
@@ -137,7 +152,7 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'libs/contract',
-      names: ['mcp', 'spend'],
+      names: ['spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -178,7 +193,7 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/api',
-      names: ['coding', 'mail', 'mcp', 'spend'],
+      names: ['coding', 'mail', 'spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -212,11 +227,6 @@ export const leakExceptions: LeakExceptions = {
     {
       where: 'modules/credentials',
       names: ['atc'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/definitions',
-      names: ['mcp'],
       removedBy: 'GEO-2881',
     },
     {
@@ -256,7 +266,7 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/policy',
-      names: ['coding', 'mcp', 'spend'],
+      names: ['coding', 'spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -267,18 +277,13 @@ export const leakExceptions: LeakExceptions = {
         'the phone kind of a place key, a phone number of any channel and not the phone feature',
     },
     {
-      where: 'modules/proposals',
-      names: ['mcp'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/sandbox',
       names: ['coding'],
       removedBy: 'GEO-2881',
     },
     {
       where: 'modules/sessions',
-      names: ['mail', 'mcp', 'spend'],
+      names: ['mail', 'spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -317,11 +322,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'GEO-2881',
     },
     {
-      where: 'modules/tools',
-      names: ['mcp'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/triggers',
       names: ['mail'],
       removedBy: 'GEO-2881',
@@ -332,7 +332,6 @@ export const leakExceptions: LeakExceptions = {
     { where: 'modules/api', imports: ['@heynixie/coding'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/mail'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/mcp'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },
     { where: 'modules/sessions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
     { where: 'modules/sessions', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },

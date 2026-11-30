@@ -1,4 +1,4 @@
-import type { McpToolOverride } from '@heynixie/policy/mcp';
+import type { McpToolOverride } from '../override/types';
 import { collectArgumentPaths } from '../registry/collect-argument-paths';
 import { collectTopLevelArguments } from '../registry/collect-top-level-arguments';
 import type { ToolForm } from '../types';

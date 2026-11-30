@@ -8,6 +8,7 @@ import { credentialRecordTopics } from '@heynixie/credentials';
 import { devicesRecordTopics } from '@heynixie/devices';
 import { getRecordTopics } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
+import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
 import { readDeclaredRecordKinds } from '../test-utils/read-declared-record-kinds';
@@ -23,6 +24,7 @@ async function setupTest() {
       imagesRecordTopics,
       callRecordTopics,
       devicesRecordTopics,
+      mcpRecordTopics,
       phoneRecordTopics,
       connectionRecordTopics,
       credentialRecordTopics,
@@ -135,7 +137,7 @@ test('it registers every module on one writer without two owners for a kind', as
   const testLog = await startTestLog();
 
   expect(() => {
-    registerServerRecordTopics(testLog.writer, ['computer', 'voice', 'devices', 'images']);
+    registerServerRecordTopics(testLog.writer, ['computer', 'voice', 'devices', 'images', 'mcp']);
   }).not.toThrow();
 });
 

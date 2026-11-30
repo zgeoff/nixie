@@ -17,11 +17,6 @@ export function isWakingRecord(
     return false;
   }
 
-  // A change to a tool applies at once, so its note waits for the conversation's next turn.
-  if (record.kind === 'tool_changed') {
-    return false;
-  }
-
   // A kind that a feature adds says for itself whether it wakes.
   const added = inboxKinds.byKind(record.kind);
 

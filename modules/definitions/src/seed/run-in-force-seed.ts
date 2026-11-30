@@ -1,6 +1,5 @@
 import type { Log } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { mcpOverridesFormSchema } from '@heynixie/policy/mcp';
 import { effectNames } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { Transaction } from 'kysely';
@@ -115,7 +114,6 @@ export async function seedInForceInTransaction(
     conversationSkills: overlay.conversationSkills,
     tasks: taskPlan.tasks,
     budgets: budgets.inForce,
-    mcp: lists.mcp,
     sections: inForce.sections,
   });
 
@@ -157,7 +155,6 @@ export async function seedInForceInTransaction(
     },
     formatVersion: inForce.formatVersion,
     effects: lists.effects,
-    mcp: lists.mcp,
     unapplied: lists.unapplied,
     skipped: lists.skipped,
     versions: [],
@@ -197,7 +194,6 @@ const seedLists = z.object({
     .record(z.string(), overrideSchema)
     .default({})
     .transform((overrides) => new Map(Object.entries(overrides))),
-  mcp: mcpOverridesFormSchema.default({}),
 });
 
 type SeedRecordTables = Readonly<{

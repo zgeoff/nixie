@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { mcpNoticeSchema } from './mcp-notice-schema';
 
 const mcp = oc.errors({
+  MCP_NOT_CONFIGURED: { message: 'the config sets no mcp section', status: 409 },
   MCP_NOT_STARTED: {
     message: 'nixie has not started its MCP proxy yet; try again in a moment',
     status: 503,

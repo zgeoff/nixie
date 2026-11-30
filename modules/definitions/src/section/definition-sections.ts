@@ -11,6 +11,9 @@ export interface ParsedSection {
   readonly value: unknown;
   readonly problems: readonly SectionProblem[];
 
+  // faults that refuse the seed, for a section whose files must all apply; absent, none
+  readonly refusals?: readonly SectionProblem[];
+
   // the files that the parse applied
   readonly paths: ReadonlySet<string>;
 }
@@ -28,7 +31,8 @@ export interface DefinitionSection {
   // the log event that reports each file the parse left unapplied
   readonly problemEvent: string;
 
-  // Never throws: a file that fails counts as absent, and its fault goes in `problems`.
+  // Never throws: a file that fails counts as absent, and its fault goes in `problems`, or in
+  // `refusals` when the seed must stop.
   readonly parse: (texts: ReadonlyMap<string, string>) => ParsedSection;
   readonly toForm: (value: unknown) => JSONObject;
 

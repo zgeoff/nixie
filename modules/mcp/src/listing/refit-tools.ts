@@ -1,8 +1,8 @@
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import { findMcpToolOverride } from '@heynixie/policy/mcp';
 import { buildMissingToolFault } from '../declaration/build-missing-tool-fault';
 import { pickFitFault } from '../declaration/pick-fit-fault';
+import { findMcpToolOverride } from '../override/find-mcp-tool-override';
 import { mcpToolChangedCodec } from '../record/mcp-tool-changed-codec';
 import { readFormsByHash } from '../rows/read-forms-by-hash';
 import { readToolRows } from '../rows/read-tool-rows';

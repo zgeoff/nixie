@@ -11,7 +11,7 @@ test.each([
   ['trigger.fired', 'task-1', true],
   ['trigger.skipped', 'task-1', false],
   ['recovery.notice', 'conversation', true],
-  ['tool_changed', 'conversation', true],
+  ['tool_changed', 'conversation', false],
   ['task.limit_reached', 'task-1', false],
   ['turn_finished', 'task-1', false],
   ['task.step_committed', 'task-1', false],

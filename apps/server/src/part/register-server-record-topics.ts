@@ -8,6 +8,7 @@ import { credentialRecordTopics } from '@heynixie/credentials';
 import { devicesRecordTopics } from '@heynixie/devices';
 import { registerRecordTopics } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
+import { mcpRecordTopics } from '@heynixie/mcp';
 import { phoneRecordTopics } from '@heynixie/phone';
 import { sandboxRecordTopics } from '@heynixie/sandbox';
 import { serverRecordTopics } from './server-record-topics';
@@ -24,6 +25,7 @@ export function registerServerRecordTopics(
     ...(features.includes('images') ? [imagesRecordTopics] : []),
     ...(features.includes('voice') ? [callRecordTopics] : []),
     ...(features.includes('devices') ? [devicesRecordTopics] : []),
+    ...(features.includes('mcp') ? [mcpRecordTopics] : []),
     ...(features.includes('phone') ? [phoneRecordTopics] : []),
     connectionRecordTopics,
     credentialRecordTopics,

@@ -89,7 +89,7 @@ interface RunEndpointSpec {
   readonly onStop: () => void;
 }
 
-type McpHandler = ReturnType<typeof createMcpHandler>;
+type EndpointHandler = ReturnType<typeof createMcpHandler>;
 
 function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
   const token = randomBytes(32).toString('base64url');
@@ -97,7 +97,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
   const stepRuns = new Map<string, GuestToolRun>();
 
-  const handlers = new Map<string, McpHandler>([
+  const handlers = new Map<string, EndpointHandler>([
     [token, createMcpHandler(() => createRunServer(spec.run, spec.options))],
   ]);
 
@@ -156,7 +156,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
   };
 }
 
-type FindHandler = (authorization: string | null) => McpHandler | null;
+type FindHandler = (authorization: string | null) => EndpointHandler | null;
 
 // The MCP handler's response goes back unread, so each chunk of a stream reaches the guest as the
 // server writes it: Claude Code waits for the listen stream's acknowledgement before it lists tools.
@@ -179,9 +179,9 @@ function makeRunFetch(findHandler: FindHandler): (request: Request) => Promise<R
 }
 
 function findTokenHandler(
-  handlers: ReadonlyMap<string, McpHandler>,
+  handlers: ReadonlyMap<string, EndpointHandler>,
   authorization: string | null,
-): McpHandler | null {
+): EndpointHandler | null {
   for (const [token, handler] of handlers) {
     if (isRunToken(authorization, token)) {
       return handler;
@@ -199,7 +199,7 @@ function isRunToken(authorization: string | null, token: string): boolean {
 }
 
 interface StepTokens {
-  readonly handlers: Map<string, McpHandler>;
+  readonly handlers: Map<string, EndpointHandler>;
   readonly stepRuns: Map<string, GuestToolRun>;
 }
 

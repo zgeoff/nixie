@@ -7,7 +7,8 @@ export type FeatureForgettableRecordKind =
   | 'device.idle_set'
   | 'device.page_event'
   | 'device.region_shown'
-  | 'device.shown';
+  | 'device.shown'
+  | 'mcp.tool_listed';
 
 declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry

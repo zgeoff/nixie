@@ -1,6 +1,6 @@
 import { definitionSections } from '../section/definition-sections';
 
-const coreFolders = new Set(['budgets', 'effects', 'mcp', 'prompts', 'rules', 'skills', 'tasks']);
+const coreFolders = new Set(['budgets', 'effects', 'prompts', 'rules', 'skills', 'tasks']);
 
 export const definitionsLayout = {
   files: new Set(['nixie.yaml', 'persona.md', 'places.yaml']),

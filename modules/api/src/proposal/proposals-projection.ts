@@ -3,7 +3,6 @@ import {
   mapProposedRuleRecord,
   mapRuleProposalRecord,
 } from '@heynixie/definitions';
-import { mapMcpProposalRecord } from '@heynixie/mcp';
 import { mapMemoryProposalRecord } from '@heynixie/memory';
 import { mapActionProposalRecord } from '@heynixie/policy/action';
 import { mapPromptProposalRecord } from '@heynixie/prompts';
@@ -18,6 +17,5 @@ export const proposalsProjection = buildProposalsProjection([
   mapRuleProposalRecord,
   mapProposedRuleRecord,
   mapMandateRecord,
-  mapMcpProposalRecord,
   mapPromptProposalRecord,
 ]);

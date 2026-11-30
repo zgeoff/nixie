@@ -1,13 +1,11 @@
 import { closeSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
-import {
-  runActionProposalAnswer,
-  runMandateProposalAnswer,
-  runMcpProposalAnswer,
-} from '@heynixie/api';
+import type { APIContext } from '@heynixie/api';
+import { runActionProposalAnswer, runMandateProposalAnswer } from '@heynixie/api';
 import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { readDevicePackages } from '@heynixie/devices';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
+import { runMcpProposalAnswer } from '@heynixie/mcp';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { FakePhoneProvider } from '@heynixie/phone/fake';
 import { readPendingActionProposals } from '@heynixie/policy/action';
@@ -34,6 +32,7 @@ export interface HarnessParts {
   readonly mail: MemoryMailHost | null;
   readonly phone: FakePhoneProvider | null;
   readonly notebook: NotebookStore;
+  readonly apiContext: APIContext;
   readonly runInForceSeed: () => Promise<unknown>;
   readonly runInForce: PlaceContext['runInForce'];
   readonly readToolNames: () => readonly string[];
@@ -131,7 +130,7 @@ export function registerHarnessOperations(
   });
 
   link.registerOperation('approveMcp', schemas.approveMcp, async () => {
-    const answers = await runMcpProposalAnswer(context);
+    const answers = await runMcpProposalAnswer(parts.apiContext);
 
     if (answers.refused.length > 0) {
       throw new Error(`an MCP server proposal was refused: ${answers.refused.join(', ')}`);

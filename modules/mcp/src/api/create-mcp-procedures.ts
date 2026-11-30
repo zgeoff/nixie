@@ -1,17 +1,17 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import type { APIContext } from '@heynixie/api';
+import { apiImplementer, requireCaller } from '@heynixie/api';
 import { match } from 'ts-pattern';
-import { requireCaller } from '../memory/require-caller';
-import type { APIContext } from '../types';
-import { apiImplementer } from '../utils/api-implementer';
+import type { McpPort } from '../start-mcp';
 
-export function createMcpProcedures(context: APIContext) {
+export function createMcpProcedures(context: APIContext, readMcp: () => McpPort | null) {
   const mcp = apiImplementer.mcp;
 
   return {
     listServers: mcp.listServers.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      const port = context.readMcp?.() ?? null;
+      const port = readMcp();
 
       if (port === null) {
         throw options.errors.MCP_NOT_STARTED();
@@ -23,7 +23,7 @@ export function createMcpProcedures(context: APIContext) {
     connect: mcp.connect.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      const port = context.readMcp?.() ?? null;
+      const port = readMcp();
 
       if (port === null) {
         throw options.errors.MCP_NOT_STARTED();
@@ -51,7 +51,7 @@ export function createMcpProcedures(context: APIContext) {
     finishSignIn: mcp.finishSignIn.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      const port = context.readMcp?.() ?? null;
+      const port = readMcp();
 
       if (port === null) {
         throw options.errors.MCP_NOT_STARTED();
@@ -79,7 +79,7 @@ export function createMcpProcedures(context: APIContext) {
     readNotices: mcp.readNotices.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
-      const port = context.readMcp?.() ?? null;
+      const port = readMcp();
 
       if (port === null) {
         throw options.errors.MCP_NOT_STARTED();

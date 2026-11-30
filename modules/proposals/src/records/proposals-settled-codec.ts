@@ -6,7 +6,7 @@ export const proposalsSettledCodec = defineRecordCodec(
   z.object({
     proposalID: z.string(),
     shortID: z.string(),
-    family: z.enum(['action', 'memory', 'skill', 'rule_change', 'mcp', 'prompt']),
+    family: z.string(),
     outcome: z.enum(['approved', 'declined', 'lapsed', 'withdrawn']),
     answeredBy: z.string().nullable(),
     usedBy: z.string().nullable(),

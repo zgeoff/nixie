@@ -61,7 +61,7 @@ export const deploymentConfigSchema = z
     forget_notices: forgetNoticesConfigSchema.default(forgetNoticesConfigSchema.parse({})),
     model_credential: modelCredentialConfigSchema.optional(),
     erasure: erasureConfigSchema.default(erasureConfigSchema.parse({})),
-    mcp: mcpConfigSchema.default(mcpConfigSchema.parse({})),
+    mcp: mcpConfigSchema.optional(),
     policy: policyConfigSchema.default(policyConfigSchema.parse({})),
     approvals: approvalsConfigSchema.default(approvalsConfigSchema.parse({})),
     quiet_hours: quietHoursSchema.optional(),

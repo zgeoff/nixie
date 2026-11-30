@@ -12,11 +12,16 @@ test('it renders a tool change as a system message that names the tool with its 
   });
 
   const rendered = renderToolChangeNote(record, {
-    defaultZone: 'Europe/London',
-    now: new Date('2026-03-03T09:13:00Z'),
+    at: 'Tue 3 Mar, 09:12, London',
+    ownerName: null,
+    mint: () => 'a1b2c3d4e5f6',
   });
 
-  expect(rendered).toMatch(
-    /^<system-message type="mcp" id="[\da-f]{12}" at="Tue 3 Mar, 09:12, London">\n\[#91\] tracker\.item_get changed on its server \(aaa111 to bbb222\)\. This turn lists the new form\.\n<\/system-message id="[\da-f]{12}">$/u,
+  expect(rendered).toBe(
+    [
+      '<system-message type="mcp" id="a1b2c3d4e5f6" at="Tue 3 Mar, 09:12, London">',
+      '[#91] tracker.item_get changed on its server (aaa111 to bbb222). This turn lists the new form.',
+      '</system-message id="a1b2c3d4e5f6">',
+    ].join('\n'),
   );
 });

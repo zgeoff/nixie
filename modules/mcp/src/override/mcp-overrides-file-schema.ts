@@ -1,5 +1,5 @@
+import { effectNames } from '@heynixie/policy/rules';
 import { z } from 'zod';
-import { effectNames } from '../utils/effect-names';
 
 const argumentSchema = z.string().min(1);
 
@@ -8,7 +8,7 @@ const reconcileSchema = z.union([
   z.strictObject({ check: z.string().min(1) }),
 ]);
 
-export const mcpToolOverrideSchema = z.strictObject({
+const mcpToolOverrideSchema = z.strictObject({
   effects: z.array(z.enum(effectNames)).min(1),
   destinations: z.array(argumentSchema).default([]),
   amount: argumentSchema.nullable().default(null),

@@ -1,4 +1,4 @@
-import type { McpOverrides, McpToolOverride } from '../types';
+import type { McpOverrides, McpToolOverride } from './types';
 
 // The override of one tool of one server, or null. A name such as `constructor` is no override
 // unless the file names it, so only own entries count.

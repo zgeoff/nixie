@@ -17,7 +17,6 @@ const coreInboxKinds: ReadonlySet<string> = new Set([
   'proposals.settled',
   'proposals.deferred',
   'proposals.returned',
-  'tool_changed',
 ]);
 
 export function isInboxRecord(

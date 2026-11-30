@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { startStandInMcp } from '@heynixie/mcp/test-utils';
+import { startStandInMcp } from '../test-utils/start-stand-in-mcp';
+import { buildMcpProposalHandlers } from './build-mcp-proposal-handlers';
 import { runMcpProposalAnswer } from './run-mcp-proposal-answer';
 
 async function setupTest() {
@@ -11,6 +12,7 @@ async function setupTest() {
     log: standIn.test.log,
     clock: standIn.test.clock,
     definitions: standIn.test.context.definitions,
+    collectProposalHandlers: buildMcpProposalHandlers(() => standIn.mcp),
   };
 
   return {

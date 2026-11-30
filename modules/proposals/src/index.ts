@@ -10,6 +10,8 @@ export type {
 
 export { answerProposal } from './answer/answer-proposal';
 export { approvalsConfigSchema, quietHoursSchema } from './settings/approvals-config-schema';
+export type { AddedProposalKind } from './rows/added-proposal-kinds';
+export { addedProposalKinds } from './rows/added-proposal-kinds';
 export { buildProposalsProjection } from './rows/build-proposals-projection';
 export { renderSeen } from './rows/render-seen';
 export { pickPasskeyChoices } from './answer/pick-passkey-choices';
@@ -42,6 +44,7 @@ export type {
 
 export type {
   ProposalTables,
+  CoreProposalFamily,
   ProposalFamily,
   ProposalKind,
   ProposalRiskClass,

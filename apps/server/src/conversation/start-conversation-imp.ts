@@ -50,7 +50,7 @@ export async function startConversationImp(
     tools: parts.tools.endpoint,
     toolNames: collectConversationToolNames(
       parts.tools.definitions.map((definition) => definition.name),
-      Object.keys(parts.config.mcp.servers),
+      Object.keys(parts.config.mcp?.servers ?? {}),
     ),
     images: toImageNames(parts.images),
     getDefinitions: () => toSessionDefinitions(parts.inForce.read()),

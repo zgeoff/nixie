@@ -1,17 +1,16 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { proposalsSettledCodec } from '@heynixie/proposals';
+import { addedProposalKinds, proposalsSettledCodec } from '@heynixie/proposals';
 import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
 import type { MessageTimeOptions } from '../types';
 
-const familyNames = {
+const familyNames: Readonly<Record<string, string>> = {
   action: 'action',
   memory: 'memory proposal',
   skill: 'skill write',
   rule_change: 'rule change',
-  mcp: 'MCP change',
   prompt: 'prompt override',
-} as const;
+};
 
 const outcomeWords = {
   approved: 'was approved',
@@ -40,7 +39,10 @@ export function renderSettledLine(record: LogRecord): string {
   const settled = proposalsSettledCodec.decode(record.payload);
   const reason = pickField(record, 'reason');
   const sentence = pickField(record, 'sentence');
-  const family = familyNames[settled.family];
+
+  const family =
+    familyNames[settled.family] ?? addedProposalKinds.findLabel(settled.family) ?? 'proposal';
+
   const outcome = outcomeWords[settled.outcome];
 
   const lead =

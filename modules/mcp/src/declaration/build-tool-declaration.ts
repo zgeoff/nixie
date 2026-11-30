@@ -1,4 +1,4 @@
-import type { McpToolOverride } from '@heynixie/policy/mcp';
+import type { McpToolOverride } from '../override/types';
 import { collectStringArguments } from '../registry/collect-string-arguments';
 import type { ToolDeclaration, ToolForm } from '../types';
 import { pickAnnotationEffects } from './pick-annotation-effects';

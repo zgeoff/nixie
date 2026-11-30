@@ -73,7 +73,7 @@ export async function startTestProposals(options: TestProposalsOptions = {}) {
 function buildHandler(family: ProposalKindHandler['family']): ProposalKindHandler {
   return {
     family,
-    lapseIntervalMs: (config) => config.lapseDays[family] * 24 * 60 * 60 * 1000,
+    lapseIntervalMs: (config) => (config.lapseDays[family] ?? 14) * 24 * 60 * 60 * 1000,
     ownsTransaction: false,
     readBodies: () => Promise.resolve(new Map()),
     readHashes: (_db, row) => Promise.resolve({ action: row.actionHash, rule: null }),

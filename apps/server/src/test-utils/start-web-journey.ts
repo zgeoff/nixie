@@ -30,6 +30,7 @@ export interface WebJourneyOptions {
   readonly isCodeOff?: boolean;
   readonly isGoogleOff?: boolean;
   readonly isDevicesOff?: boolean;
+  readonly isMcpOff?: boolean;
 
   // leaves the voice section out of nixie's config
   readonly isVoiceOff?: boolean;
@@ -47,6 +48,7 @@ export async function startWebJourney(options: WebJourneyOptions = {}): Promise<
     ...(options.isCodeOff === true ? { isCodeOff: true } : {}),
     ...(options.isGoogleOff === true ? { isGoogleOff: true } : {}),
     ...(options.isDevicesOff === true ? { isDevicesOff: true } : {}),
+    ...(options.isMcpOff === true ? { isMcpOff: true } : {}),
     ...(options.isVoiceOff === true ? { isVoiceOff: true } : {}),
   };
 

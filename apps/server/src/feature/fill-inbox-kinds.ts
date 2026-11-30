@@ -1,6 +1,7 @@
 import { callInboxKinds } from '@heynixie/calls';
 import { computerInboxKinds } from '@heynixie/connectors/computer';
 import { deviceInboxKinds } from '@heynixie/devices';
+import { mcpInboxKinds } from '@heynixie/mcp';
 import { inboxKinds } from '@heynixie/tasks/inbox';
 import type { InboxKind } from '@heynixie/tasks/inbox';
 
@@ -8,6 +9,7 @@ interface InboxKindsConfig {
   readonly computer?: unknown;
   readonly voice?: unknown;
   readonly devices?: unknown;
+  readonly mcp?: unknown;
 }
 
 // Fills the inbox kinds that the features add, and leaves out those of a feature that is off. It runs
@@ -17,6 +19,7 @@ export function fillInboxKinds(config: InboxKindsConfig): void {
     ...(config.computer === undefined ? [] : computerInboxKinds),
     ...(config.voice === undefined ? [] : callInboxKinds),
     ...(config.devices === undefined ? [] : deviceInboxKinds),
+    ...(config.mcp === undefined ? [] : mcpInboxKinds),
   ];
 
   inboxKinds.set(kinds);

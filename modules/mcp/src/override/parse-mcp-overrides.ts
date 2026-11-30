@@ -1,8 +1,8 @@
 import type { z } from 'zod';
-import type { McpOverrides, McpToolOverride } from '../types';
 import { mcpOverridesFileSchema } from './mcp-overrides-file-schema';
+import type { McpOverrides, McpToolOverride } from './types';
 
-export interface McpOverrideProblem {
+interface McpOverrideProblem {
   readonly path: string;
   readonly reason: string;
 }

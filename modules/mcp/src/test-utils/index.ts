@@ -19,3 +19,4 @@ export type {
 export { startStandInMcpSite } from './start-stand-in-mcp-site';
 export type { ListInput, TestMcp, TestMcpOptions } from './start-test-mcp';
 export { startTestMcp } from './start-test-mcp';
+export { startTestMcpAPI } from './start-test-mcp-api';

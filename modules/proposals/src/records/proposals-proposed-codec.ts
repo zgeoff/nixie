@@ -6,7 +6,7 @@ export const proposalsProposedCodec = defineRecordCodec(
   z.object({
     proposalID: z.string(),
     shortID: z.string(),
-    family: z.enum(['action', 'memory', 'skill', 'rule_change', 'mcp', 'prompt']),
+    family: z.string(),
     kind: z.enum(['action', 'memory_write', 'internal_change']),
     cause: z.string(),
     riskClass: z.enum(['routine', 'always_ask', 'lifting']),

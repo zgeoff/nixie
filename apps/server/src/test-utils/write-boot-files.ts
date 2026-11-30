@@ -59,6 +59,7 @@ export interface BootFileExtras {
   readonly isCodeOff?: boolean;
   readonly isGoogleOff?: boolean;
   readonly isDevicesOff?: boolean;
+  readonly isMcpOff?: boolean;
 
   // the text of voice/voice.yaml, which puts the definitions at format 5
   readonly voiceYaml?: string;
@@ -288,6 +289,7 @@ function buildConfigLines(
     ...(extras.isCodeOff === true ? [] : ['code: {}']),
     ...(extras.isGoogleOff === true || extras.config.includes('google:') ? [] : ['google: {}']),
     ...(extras.isDevicesOff === true || extras.config.includes('devices:') ? [] : ['devices: {}']),
+    ...(extras.isMcpOff === true || extras.config.includes('mcp:') ? [] : ['mcp: {}']),
     'definitions:',
     `  source: { kind: path, path: ${join(directory, 'definitions')} }`,
   ];

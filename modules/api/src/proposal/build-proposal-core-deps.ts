@@ -10,8 +10,6 @@ import {
   writeSuggestedRuleWithdrawal,
 } from '@heynixie/definitions';
 import type { RecordInput } from '@heynixie/log/records';
-import { makeMcpProposalHandler } from '@heynixie/mcp';
-import type { McpPort } from '@heynixie/mcp';
 import { makeMemoryProposalHandler } from '@heynixie/memory';
 import { makeActionProposalHandler } from '@heynixie/policy/action';
 import type { PlaceContext } from '@heynixie/policy/place';
@@ -22,8 +20,7 @@ import { makeSkillProposalHandler } from '@heynixie/skills';
 import { readSettlementTarget, writeThreadRecordInTransaction } from '@heynixie/tasks/inbox';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
-import invariant from 'tiny-invariant';
-import type { APISettings, ReadViewMemory } from '../types';
+import type { APIContext, APISettings, ReadViewMemory } from '../types';
 import { defaultApprovalSettings, defaultPolicySettings } from '../utils/default-api-settings';
 import { buildApprovalsProposalConfig } from './build-approvals-proposal-config';
 import { proposalsProjection } from './proposals-projection';
@@ -32,8 +29,8 @@ import { readActionBodyFields } from './read-action-body-fields';
 export type ProposalAPIContext = ProposalContext & {
   readonly settings?: Pick<APISettings, 'approvals' | 'mail' | 'policy'>;
 
-  // Null before the MCP proxy starts. A server's removal waits for it.
-  readonly readMcp?: () => McpPort | null;
+  // The handlers of the kinds of proposal that the features that are on add
+  readonly collectProposalHandlers?: APIContext['collectProposalHandlers'];
 };
 
 export interface ProposalParts {
@@ -116,18 +113,7 @@ export function buildProposalCoreDeps(
             };
       },
     }),
-    makeMcpProposalHandler({
-      log: context.log,
-      definitions: context.definitions,
-      now: () => context.clock.now(),
-      removeCredentials: async (credentialIDs) => {
-        const port = context.readMcp?.() ?? null;
-
-        invariant(port, 'an mcp proposal that removes credentials answers after the proxy starts');
-
-        await port.forgetGrants(credentialIDs);
-      },
-    }),
+    ...(context.collectProposalHandlers?.(context) ?? []),
     ...buildPromptHandlers(context, parts),
     makeSkillProposalHandler({
       log: context.log,

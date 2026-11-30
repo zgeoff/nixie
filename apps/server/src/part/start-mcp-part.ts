@@ -1,9 +1,8 @@
 import type { HeldWiring } from '@heynixie/credentials';
-import { readSnapshotMcpOverrides } from '@heynixie/definitions';
 import { toErrorFields } from '@heynixie/logger';
 import type { Logger } from '@heynixie/logger';
 import type { Mcp, McpConfig } from '@heynixie/mcp';
-import { makeToolChangeNotifier, startMcp } from '@heynixie/mcp';
+import { makeToolChangeNotifier, readSnapshotMcpOverrides, startMcp } from '@heynixie/mcp';
 import type { ModelCredentials } from '@heynixie/models';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { TasksContext } from '@heynixie/tasks/task';

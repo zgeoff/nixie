@@ -421,6 +421,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           mail: reader.get('context').mail?.memory ?? null,
           phone: reader.find('phone')?.fake ?? null,
           notebook: reader.get('notebook'),
+          apiContext: parts.apiContext,
           runInForceSeed: () => runInForceSeedAndWake(parts, null),
           runInForce: makePlaceSeed(parts, null),
           readToolNames: reader.get('tool_endpoint').readToolNames,

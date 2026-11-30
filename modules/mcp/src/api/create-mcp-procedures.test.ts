@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
-import { startStandInMcp } from '@heynixie/mcp/test-utils';
-import { buildTestClient } from '../test-utils/build-test-client';
-import { createDeviceSession } from '../test-utils/create-device-session';
-import { startTestAPI } from '../test-utils/start-test-api';
+import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
+import { startStandInMcp } from '../test-utils/start-stand-in-mcp';
+import { startTestMcpAPI } from '../test-utils/start-test-mcp-api';
 
 async function setupTest() {
-  const api = await startTestAPI();
+  const api = await startTestMcpAPI();
 
   const standIn = await startStandInMcp({
     tools: [{ name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } }],

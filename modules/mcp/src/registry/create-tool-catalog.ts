@@ -1,11 +1,11 @@
 import type { JSONObject, Log } from '@heynixie/log/records';
-import { findMcpToolOverride } from '@heynixie/policy/mcp';
 import { buildSchemaParser } from '@heynixie/tools/definition';
 import type { RegisteredTool, SchemaCheck, ToolSource } from '@heynixie/tools/definition';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxiedCallResult } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';
 import { buildToolDeclaration } from '../declaration/build-tool-declaration';
+import { findMcpToolOverride } from '../override/find-mcp-tool-override';
 import { readFormsByHash } from '../rows/read-forms-by-hash';
 import { readServerRows } from '../rows/read-server-rows';
 import { readToolRows } from '../rows/read-tool-rows';
