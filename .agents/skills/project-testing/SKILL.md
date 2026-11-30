@@ -127,14 +127,11 @@ test file, run each one that the file needs, from the repo root:
 - Keep a `*.imp.test.ts` suite for what only a real impd shows, such as an imp that reaches the
   model host through the broker. Test every other case of the imp adapter in the unit tests, on
   `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
-- Run the model API tests inside an imp, with the steps in the
-  [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md). Outside an imp they
-  fail: only the imp's broker supplies the model credential. To run one file, add its path to the
-  table's command. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes with no
-  test run.
-- Run the GPT-Live test, which needs `OPENAI_API_KEY` and the headless browser from
-  `bun run test:chromium`, with `NIXIE_GPT_LIVE=1 bun run test:gpt-live`. Without
-  `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
+- Run the model API tests inside an imp. Outside one they fail, because only the imp's broker
+  supplies the model credential. To run one file, add its path to the table's command. Without
+  `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes with no test run.
+- Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.
+  Without `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
 
 ### The userns lane
 
