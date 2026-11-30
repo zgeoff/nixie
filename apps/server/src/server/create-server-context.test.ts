@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
+import { writeActionProposal } from '@heynixie/policy/action';
+import { readOpenProposals } from '@heynixie/proposals';
 import { isInboxRecord } from '@heynixie/tasks/inbox';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import {
@@ -116,6 +118,29 @@ async function setupTest() {
         { taskID, control: 'stop' },
       );
     },
+    proposeAction: async (taskID: string) => {
+      await withWriteTransaction(context.log.writer, (tx) =>
+        writeActionProposal(
+          tx,
+          { log: context.log, clock: context.clock, definitions: context.definitions },
+          {
+            definitions: context.definitions(),
+            thread: taskID,
+            callSequence: 1,
+            tool: 'mail.send',
+            effects: ['send'],
+            cause: 'no_rule',
+            input: { to: 'harbour@example.org' },
+            destinations: [{ value: 'harbour@example.org', replyTarget: false }],
+          },
+        ),
+      );
+    },
+    readOpenProposalFamilies: async () => {
+      const open = await readOpenProposals(context.log.writer.db, context.clock.now());
+
+      return open.map((proposal) => proposal.family);
+    },
     listPending: () => store.proposals.listPending(),
     readTaskStates: async () => {
       const tasks = await readTestTasks(context.log.writer);
@@ -169,4 +194,16 @@ test('it leaves the task running and its proposal open when the stop fails after
   const states = await ctx.readTaskStates();
 
   expect([pending.length, states]).toStrictEqual([1, ['running']]);
+});
+
+test('it withdraws the open action proposal of a task that the owner stops', async () => {
+  const ctx = await setupTest();
+  const task = await createTestTaskInState(ctx.context, 'running');
+
+  await ctx.proposeAction(task.taskID);
+  await ctx.stopTask(task.taskID);
+
+  const families = await ctx.readOpenProposalFamilies();
+
+  expect(families).toStrictEqual([]);
 });

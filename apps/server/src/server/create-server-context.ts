@@ -18,6 +18,7 @@ import {
 import type { Writer } from '@heynixie/log/storage';
 import { withdrawTaskProposalsInTransaction } from '@heynixie/memory';
 import type { ModelMeter, PlanLoginsHolder } from '@heynixie/models';
+import { withdrawOpenProposalsInTransaction } from '@heynixie/proposals';
 import type { DisplayRates, SpendContext, SpendTurnLimits } from '@heynixie/spend';
 import type { TaskRunnerRegistry } from '@heynixie/tasks/runner';
 import type { RunSettings } from '@heynixie/tasks/runs';
@@ -124,15 +125,15 @@ export async function createServerContext(
     passkeys: createPasskeyState(),
     clients: createClientRegistry({ clock: writer.clock }),
     readZone: makeReadZone(writer, writer.db, options.defaultZone),
-    withdrawTaskProposals: (tx, taskID) =>
-      withdrawTaskProposalsInTransaction(
-        buildProposalCoreDeps(apiContext, {
-          readMemory: () => null,
-          runInForceSeed: () => Promise.resolve(),
-        }),
-        tx,
-        taskID,
-      ),
+    withdrawTaskProposals: async (tx, taskID) => {
+      const deps = buildProposalCoreDeps(apiContext, {
+        readMemory: () => null,
+        runInForceSeed: () => Promise.resolve(),
+      });
+
+      await withdrawTaskProposalsInTransaction(deps, tx, taskID);
+      await withdrawOpenProposalsInTransaction(deps, tx, taskID, { skipFamilies: ['memory'] });
+    },
   };
 
   return { inForce, spendContext, apiContext };

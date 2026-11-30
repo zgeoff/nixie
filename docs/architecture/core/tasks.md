@@ -242,8 +242,11 @@ reaches the step at once.
   host and the web client pause and resume nixie. A raise of a limit never exempts a task.
 - **Stop** ends the current task run. It frees the lease, so the running step's commit fails as a
   lost lease, and the runner aborts the step at once. A stop withdraws the task's pending timers, so
-  they never fire, and releases each message wait that the task has open on another task. A stopped
-  task takes inbox input and leaves it unread.
+  they never fire, releases each message wait that the task has open on another task, and withdraws
+  each open proposal the task made, of every kind, in the transaction of the stop, so no card for a
+  stopped task waits for an answer that can no longer act. A proposal that another task merged into
+  stays open, as [memory writes](../memory/writes.md) describe. A stopped task takes inbox input and
+  leaves it unread.
 - **Restart** of a stopped task returns it to the ready or waiting state that the task saved when it
   last left one of them, the state that a pause keeps. A task paused before the stop therefore comes
   back ready or waiting, never paused. A restart of a failed task returns it to ready. Either goes
