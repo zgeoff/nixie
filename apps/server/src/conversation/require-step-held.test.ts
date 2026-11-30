@@ -69,10 +69,11 @@ async function setupTest() {
       },
     },
     stopTask: (taskID: string) => writeTaskControl(context, { taskID, control: 'stop' }),
-    requireStepHeld: (run: Pick<ToolRun, 'thread' | 'stepRunID'>) =>
-      withWriteTransaction(context.log.writer, (tx) =>
-        requireStepHeld(tx, run, context.clock.now()),
-      ),
+    requireStepHeld: async (run: Pick<ToolRun, 'thread' | 'stepRunID'>): Promise<void> => {
+      await withWriteTransaction(context.log.writer, async (tx) => {
+        await requireStepHeld(tx, run, context.clock.now());
+      });
+    },
   };
 }
 
