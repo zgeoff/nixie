@@ -1,13 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
 import { SchemaTooNewError } from '../schema/schema-too-new-error';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { clientDevicesMigration } from './0096-client-devices-migration';
 
 interface IdentityRow {
@@ -25,42 +21,23 @@ interface DeviceRowInput {
 }
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: clientDevicesMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-client-devices-migration-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(clientDevicesMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
+  const db = testDB.db;
 
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
     values (1, 1767225600000, 'identity.paired', 'snapshot-a', '{}')`.execute(db);
 
   return {
     db,
-    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
+    migrate: () => db.transaction().execute((tx) => clientDevicesMigration.up(tx)),
+    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: testDB.directory }),
     startPreviousRelease: () =>
       runMigrations(db, {
         schema: { migrations: nixieSchema.migrations.slice(0, 95), oldestReader: 0 },
-        copyDir: directory,
+        copyDir: testDB.directory,
       }),
     runAgain: () => db.transaction().execute((tx) => clientDevicesMigration.up(tx)),
     writeIdentity: (identity: IdentityRow) =>
@@ -97,7 +74,7 @@ test('it gives a full session with no row a client row named with its label and 
   const ctx = await setupTest();
 
   await ctx.writeIdentity({ id: 'full-1', scope: 'full', label: 'Kitchen laptop' });
-  await ctx.upgrade();
+  await ctx.migrate();
 
   const devices = await ctx.readDevices();
 
@@ -123,7 +100,7 @@ test('it makes the row that a full session registered a client row that keeps it
     screen: false,
   });
 
-  await ctx.upgrade();
+  await ctx.migrate();
 
   const devices = await ctx.readDevices();
 
@@ -150,7 +127,7 @@ test('it keeps the row of a device session a screen row and gives a revoked sess
   });
 
   await ctx.writeIdentity({ id: 'gone-1', scope: 'full', label: 'Old phone', revokedAt: 9 });
-  await ctx.upgrade();
+  await ctx.migrate();
 
   const devices = await ctx.readDevices();
 
@@ -168,7 +145,7 @@ test('it writes no second row when it runs again', async () => {
   const ctx = await setupTest();
 
   await ctx.writeIdentity({ id: 'full-1', scope: 'full', label: 'Kitchen laptop' });
-  await ctx.upgrade();
+  await ctx.migrate();
   await ctx.runAgain();
 
   const devices = await ctx.readDevices();

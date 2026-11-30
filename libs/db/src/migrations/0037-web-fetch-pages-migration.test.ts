@@ -1,41 +1,18 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { webFetchPagesMigration } from './0037-web-fetch-pages-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: webFetchPagesMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-web-fetch-pages-'));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  // the schema the release before leaves, which the migration starts from
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(webFetchPagesMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db, directory: testDB.directory };
 }
 
 test('it moves the schema to version 37', () => {
@@ -81,7 +58,7 @@ test('it keeps the links of a database it upgrades, and stores a page', async ()
 test('it keeps each page when it runs again', async () => {
   const ctx = await setupTest();
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => webFetchPagesMigration.up(tx));
 
   await sql`insert into web_fetch_pages (session_key, page_id, thread, url, status, content_type,
     is_truncated, blocked, parts, bytes, stored_at)

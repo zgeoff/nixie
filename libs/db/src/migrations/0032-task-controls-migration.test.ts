@@ -1,40 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { taskControlsMigration } from './0032-task-controls-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: taskControlsMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-task-controls-'));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(taskControlsMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db };
 }
 
 test('it moves the schema to version 32', () => {
@@ -56,7 +33,7 @@ test('it keeps each task and timer of a database it upgrades, with no pause aske
     ctx.db,
   );
 
-  await runMigrations(ctx.db, { schema: nixieSchema, copyDir: ctx.directory });
+  await ctx.db.transaction().execute((tx) => taskControlsMigration.up(tx));
 
   const tasks = await sql`select task_id, state, pause_requested, resume_state from tasks`.execute(
     ctx.db,

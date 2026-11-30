@@ -1,45 +1,20 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { z } from 'zod';
-import { runMigrations } from '../migration/run-migrations';
 import { readQueryRows } from '../read-query-rows';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { remindersMigration } from './0072-reminders-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB();
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-reminders-migration-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, { schema: nixieSchema, copyDir: directory });
+  const db = testDB.db;
 
   return {
     db,
-    convHash: 'c'.repeat(64),
-    taskHash: 'd'.repeat(64),
-    conversationForm: {
-      name: 'Water the tomatoes',
-      brief: 'Water the tomatoes.',
-      target: 'conversation',
-      enabled: true,
-      trigger: { at: '2027-01-01T00:00:00Z' },
-    },
     writeVersion: async (hash: string, id: string, form: object, files: object = {}) => {
       await sql`insert into task_definition_versions (definition_hash, definition_id, form, files)
         values (${hash}, ${id}, ${JSON.stringify(form)}, ${JSON.stringify(files)})`.execute(db);
@@ -105,7 +80,14 @@ test('it moves the schema to version 72, which the release before cannot read', 
 test('it keeps the version of a conversation definition as a reminder version and removes it from the definitions', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeVersion(ctx.convHash, 'water-the-tomatoes', ctx.conversationForm);
+  await ctx.writeVersion('c'.repeat(64), 'water-the-tomatoes', {
+    name: 'Water the tomatoes',
+    brief: 'Water the tomatoes.',
+    target: 'conversation',
+    enabled: true,
+    trigger: { at: '2027-01-01T00:00:00Z' },
+  });
+
   await ctx.runMigration();
 
   const versions = await ctx.readReminderVersions();
@@ -113,7 +95,7 @@ test('it keeps the version of a conversation definition as a reminder version an
 
   expect(versions).toStrictEqual([
     {
-      reminder_hash: ctx.convHash,
+      reminder_hash: 'c'.repeat(64),
       name: 'Water the tomatoes',
       note: 'Water the tomatoes.',
       trigger: '{"at":"2027-01-01T00:00:00Z"}',
@@ -126,8 +108,15 @@ test('it keeps the version of a conversation definition as a reminder version an
 test('it stages a repo move for an armed conversation definition with no runtime change', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeVersion(ctx.convHash, 'water-the-tomatoes', ctx.conversationForm);
-  await ctx.writeArmed('water-the-tomatoes', ctx.convHash, 'conversation');
+  await ctx.writeVersion('c'.repeat(64), 'water-the-tomatoes', {
+    name: 'Water the tomatoes',
+    brief: 'Water the tomatoes.',
+    target: 'conversation',
+    enabled: true,
+    trigger: { at: '2027-01-01T00:00:00Z' },
+  });
+
+  await ctx.writeArmed('water-the-tomatoes', 'c'.repeat(64), 'conversation');
   await ctx.runMigration();
 
   const moves = await ctx.readMoves();
@@ -147,9 +136,16 @@ test('it stages a repo move for an armed conversation definition with no runtime
 test('it stages a runtime move with the change that holds the definition in force', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeVersion(ctx.convHash, 'water-the-tomatoes', ctx.conversationForm);
-  await ctx.writeArmed('water-the-tomatoes', ctx.convHash, 'conversation');
-  await ctx.writeRuntimeChange('change-1', 'water-the-tomatoes', ctx.convHash, 'in_force');
+  await ctx.writeVersion('c'.repeat(64), 'water-the-tomatoes', {
+    name: 'Water the tomatoes',
+    brief: 'Water the tomatoes.',
+    target: 'conversation',
+    enabled: true,
+    trigger: { at: '2027-01-01T00:00:00Z' },
+  });
+
+  await ctx.writeArmed('water-the-tomatoes', 'c'.repeat(64), 'conversation');
+  await ctx.writeRuntimeChange('change-1', 'water-the-tomatoes', 'c'.repeat(64), 'in_force');
   await ctx.runMigration();
 
   const [move] = await ctx.readMoves();
@@ -160,9 +156,16 @@ test('it stages a runtime move with the change that holds the definition in forc
 test('it stages no move for a withdrawn or a task-target definition', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeVersion(ctx.convHash, 'water-the-tomatoes', ctx.conversationForm);
+  await ctx.writeVersion('c'.repeat(64), 'water-the-tomatoes', {
+    name: 'Water the tomatoes',
+    brief: 'Water the tomatoes.',
+    target: 'conversation',
+    enabled: true,
+    trigger: { at: '2027-01-01T00:00:00Z' },
+  });
+
   await ctx.writeArmed('water-the-tomatoes', null, 'conversation');
-  await ctx.writeArmed('feed-the-cat', ctx.taskHash, 'task');
+  await ctx.writeArmed('feed-the-cat', 'd'.repeat(64), 'task');
   await ctx.runMigration();
 
   const moves = await ctx.readMoves();
@@ -173,8 +176,15 @@ test('it stages no move for a withdrawn or a task-target definition', async () =
 test('it removes a conversation definition from a seed record and a snapshot form', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeVersion(ctx.convHash, 'water-the-tomatoes', ctx.conversationForm);
-  await ctx.writeVersion(ctx.taskHash, 'feed-the-cat', { name: 'Feed', target: 'task' });
+  await ctx.writeVersion('c'.repeat(64), 'water-the-tomatoes', {
+    name: 'Water the tomatoes',
+    brief: 'Water the tomatoes.',
+    target: 'conversation',
+    enabled: true,
+    trigger: { at: '2027-01-01T00:00:00Z' },
+  });
+
+  await ctx.writeVersion('d'.repeat(64), 'feed-the-cat', { name: 'Feed', target: 'task' });
 
   await sql`insert into personas (persona_version, instructions) values ('p1', 'persona')`.execute(
     ctx.db,
@@ -184,16 +194,16 @@ test('it removes a conversation definition from a seed record and a snapshot for
     (snapshot_hash, persona_version, policy_hash, form, label, created_at)
     values ('snap', 'p1', 'policy', ${JSON.stringify({
       tasks: [
-        { hash: ctx.convHash, id: 'water-the-tomatoes', origin: 'definitions' },
-        { hash: ctx.taskHash, id: 'feed-the-cat', origin: 'definitions' },
+        { hash: 'c'.repeat(64), id: 'water-the-tomatoes', origin: 'definitions' },
+        { hash: 'd'.repeat(64), id: 'feed-the-cat', origin: 'definitions' },
       ],
     })}, 'label', 1)`.execute(ctx.db);
 
   await sql`insert into records (recorded_at, kind, snapshot_hash, payload)
     values (1, 'definitions_seeded', 'snap', ${JSON.stringify({
       repoTasks: [
-        { id: 'water-the-tomatoes', hash: ctx.convHash },
-        { id: 'feed-the-cat', hash: ctx.taskHash },
+        { id: 'water-the-tomatoes', hash: 'c'.repeat(64) },
+        { id: 'feed-the-cat', hash: 'd'.repeat(64) },
       ],
     })})`.execute(ctx.db);
 
@@ -213,7 +223,7 @@ test('it removes a conversation definition from a seed record and a snapshot for
 
   const [newHash] = await ctx.readTaskVersionHashes();
 
-  expect(newHash).not.toBe(ctx.taskHash);
+  expect(newHash).not.toBe('d'.repeat(64));
 
   expect(records.map((row) => z.unknown().parse(JSON.parse(row.payload)))).toStrictEqual([
     { repoTasks: [{ id: 'feed-the-cat', hash: newHash }] },
@@ -228,7 +238,7 @@ test('it leaves no stored form or text of a definition with a target key', async
   const ctx = await setupTest();
 
   await ctx.writeVersion(
-    ctx.taskHash,
+    'd'.repeat(64),
     'feed-the-cat',
     { name: 'Feed', brief: 'Feed the cat.', target: 'task' },
     { 'tasks/feed-the-cat/task.yaml': 'name: Feed\ntarget: task\nbrief: x\n' },
@@ -254,7 +264,7 @@ test('it drops the target line of a rendered task.yaml whose brief holds a lone 
   const ctx = await setupTest();
 
   await ctx.writeVersion(
-    ctx.taskHash,
+    'd'.repeat(64),
     'feed-the-cat',
     { name: 'Feed', brief: 'note\uD800end', target: 'task' },
     { 'tasks/feed-the-cat/task.yaml': 'name: Feed\nbrief: note\uD800end\ntarget: task\n' },
@@ -277,7 +287,7 @@ test('it keeps the text of a hand-written task.yaml that holds a target line', a
   const ctx = await setupTest();
 
   await ctx.writeVersion(
-    ctx.taskHash,
+    'd'.repeat(64),
     'feed-the-cat',
     { name: 'Feed', brief: 'Feed the cat.', target: 'task' },
     { 'tasks/feed-the-cat/task.yaml': '# the morning feed\nname: Feed\ntarget: task\nbrief: x\n' },
@@ -301,8 +311,15 @@ test('it keeps the text of a hand-written task.yaml that holds a target line', a
 test('it runs twice with the same outcome', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeVersion(ctx.convHash, 'water-the-tomatoes', ctx.conversationForm);
-  await ctx.writeVersion(ctx.taskHash, 'feed-the-cat', { name: 'Feed', target: 'task' });
+  await ctx.writeVersion('c'.repeat(64), 'water-the-tomatoes', {
+    name: 'Water the tomatoes',
+    brief: 'Water the tomatoes.',
+    target: 'conversation',
+    enabled: true,
+    trigger: { at: '2027-01-01T00:00:00Z' },
+  });
+
+  await ctx.writeVersion('d'.repeat(64), 'feed-the-cat', { name: 'Feed', target: 'task' });
   await ctx.runMigration();
 
   const first = await ctx.readTaskVersionHashes();

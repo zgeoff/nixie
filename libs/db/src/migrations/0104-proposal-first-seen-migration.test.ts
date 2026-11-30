@@ -1,38 +1,19 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
+import { sql } from 'kysely';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { proposalFirstSeenMigration } from './0104-proposal-first-seen-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: proposalFirstSeenMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-first-seen-migration-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
+  const db = testDB.db;
 
   return {
     db,
-    startPreviousRelease: () =>
-      runMigrations(db, {
-        schema: { migrations: nixieSchema.migrations.slice(0, 103), oldestReader: 0 },
-        copyDir: directory,
-      }),
-    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: directory }),
+    upgrade: () => db.transaction().execute((tx) => proposalFirstSeenMigration.up(tx)),
     writeRecord: async (kind: string, payload: unknown) => {
       await sql`insert into records (recorded_at, kind, snapshot_hash, payload)
         values (1000, ${kind}, 'snapshot', ${JSON.stringify(payload)})`.execute(db);
@@ -56,7 +37,6 @@ test('it is the migration of version 104', () => {
 test('it adds the column to a populated database of the release before and fills it', async () => {
   const ctx = await setupTest();
 
-  await ctx.startPreviousRelease();
   await ctx.writeProposal('seen-twice', 'pending');
   await ctx.writeProposal('never-seen', 'pending');
   await ctx.writeRecord('proposals.seen', { proposalID: 'seen-twice', seenAt: 1500 });

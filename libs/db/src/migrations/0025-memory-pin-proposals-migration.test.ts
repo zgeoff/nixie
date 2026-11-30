@@ -1,42 +1,20 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
 import { buildSchemaBefore } from '../test-utils/build-schema-before';
+import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { memoryPinProposalsMigration } from './0025-memory-pin-proposals-migration';
 import { proposalsPromptFamilyMigration } from './0097-proposals-prompt-family-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: memoryPinProposalsMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const directory = await mkdtemp(join(tmpdir(), 'nixie-memory-pin-'));
+  const db = testDB.db;
 
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
-
-  await runMigrations(db, {
-    schema: {
-      migrations: nixieSchema.migrations.slice(
-        0,
-        nixieSchema.migrations.indexOf(memoryPinProposalsMigration),
-      ),
-      oldestReader: 0,
-    },
-    copyDir: directory,
-  });
-
-  return { db, directory };
+  return { db, directory: testDB.directory };
 }
 
 test('it moves the schema to version 25, which the release before cannot read', () => {
@@ -114,10 +92,7 @@ test('it keeps each proposal of a database it upgrades, and the merges that name
 test('it stores a pin proposal, and keeps the indexes by status and by cap group', async () => {
   const ctx = await setupTest();
 
-  await runMigrations(ctx.db, {
-    schema: buildSchemaBefore(nixieSchema, proposalsPromptFamilyMigration),
-    copyDir: ctx.directory,
-  });
+  await ctx.db.transaction().execute((tx) => memoryPinProposalsMigration.up(tx));
 
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
     values (1, 1767225600000, 'memory.proposed', 'snapshot-a', '{}')`.execute(ctx.db);
@@ -147,10 +122,7 @@ test('it stores a pin proposal, and keeps the indexes by status and by cap group
 test('it keeps each proposal when it runs again', async () => {
   const ctx = await setupTest();
 
-  await runMigrations(ctx.db, {
-    schema: buildSchemaBefore(nixieSchema, proposalsPromptFamilyMigration),
-    copyDir: ctx.directory,
-  });
+  await ctx.db.transaction().execute((tx) => memoryPinProposalsMigration.up(tx));
 
   await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
     values (1, 1767225600000, 'memory.proposed', 'snapshot-a', '{}')`.execute(ctx.db);
