@@ -11,15 +11,15 @@ metadata:
 
 # Verify nixie
 
-Use `bun verify` to start the app, use each feature your change touches the way a user would, and
-record a verdict that it works. Put the report in the PR with `bun verify publish`. Leave
-`bun verify gate` to CI: it fails a PR that changes a feature with no verdict in the report.
+Use `bun verify` to start the app, use each feature your change touches as a user would, and record
+a verdict. Put the report in the PR with `bun verify publish`. Leave `bun verify gate` to CI, which
+fails a PR that changes a feature with no verdict.
 
 ## Key rules
 
 - [Check a change](#check-a-change): for each changed feature, run its journey, check the end state,
   then `done`.
-- [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, never on the
+- [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, not the
   message.
 - [Targets](#targets): check a change on a launch target.
 - [Commands](#commands): read `--help` before you guess a flag.
@@ -69,6 +69,7 @@ record a verdict that it works. Put the report in the PR with `bun verify publis
 | calls-off          | Turn calls off                                   | [references/feature-calls-off.md](references/feature-calls-off.md)                   |
 | devices-off        | Turn devices off                                 | [references/feature-devices-off.md](references/feature-devices-off.md)               |
 | mcp-off            | Turn MCP off                                     | [references/feature-mcp-off.md](references/feature-mcp-off.md)                       |
+| coding-off         | Turn coding off                                  | [references/feature-coding-off.md](references/feature-coding-off.md)                 |
 | search-images-off  | Turn search and images off                       | [references/feature-search-images-off.md](references/feature-search-images-off.md)   |
 | spend-routes       | Read each route's counts                         | [references/feature-spend-routes.md](references/feature-spend-routes.md)             |
 | device-in-browser  | Open the browser's own device full screen        | [references/feature-device-in-browser.md](references/feature-device-in-browser.md)   |

@@ -309,6 +309,7 @@ const ownPaths = {
   'task-control': ['libs/task-control/**', ...tasks, connectionStatus],
   'coding-session': coding,
   'coding-supervision': coding,
+  'coding-off': coding,
   'call-hand-off': calls,
   'call-screen': calls,
   'call-device-show': [...calls, ...devices],
