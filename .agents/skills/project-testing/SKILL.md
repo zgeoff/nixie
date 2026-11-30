@@ -192,4 +192,5 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
 - Put a helper that `e2e/` suites share in `src/test-utils/` of the package that owns what it
   starts, with its own test beside it, such as
   [`start-web-journey.ts`](../../../apps/server/src/test-utils/start-web-journey.ts).
-- Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`.
+- Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`,
+  and start it with `startWebJourney`, which starts nixie and the web app together.

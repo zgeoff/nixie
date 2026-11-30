@@ -38,7 +38,7 @@ bundle lane first, then `rig e2e`.
 
 | Build                   | Build command                         | Read it in a test with                                        |
 | ----------------------- | ------------------------------------- | ------------------------------------------------------------- |
-| nixie's test bundle     | `bun run test:bundles`                | `startE2ENixie` from `@heynixie/server/test-utils`            |
+| nixie's test bundle     | `bun run test:bundles`                | `startWebJourney` in `apps/server/src/test-utils/`            |
 | the previous release    | `bun run test:previous-release-build` | `readPreviousReleaseBuild` from `@heynixie/server/test-utils` |
 | the web build           | `bun run test:web-build`              | `readWebBuild` from `@heynixie/web/test-utils`                |
 | the backup job's bundle | `bun run test:backup-job-build`       | `readBackupJobBundle` from `@heynixie/backup-job/test-utils`  |
@@ -96,10 +96,10 @@ nixie's test bundle. `bun run test:e2e-browser` runs them with rig's browser run
 which reads the test bundle that `bun run test:bundles` made, because the browser lane builds no
 program.
 
-- **Run one journey with `bun run test:e2e-browser --test-name-pattern='<test name>'`.** Do not
-  use `-t '<test name>'`: rig reads the name as a path, so the filter selects no test. The script builds nixie's
-  test bundle, then runs the browser lane, which makes its own web build and starts Chrome. A journey
-  never calls `readWebBuild`.
+- **Run one journey with `bun run test:e2e-browser --test-name-pattern='<test name>'`.** Do not use
+  `-t '<test name>'`: rig reads the name as a path, so the filter selects no test. The script builds
+  nixie's test bundle, then runs the browser lane, which makes its own web build and starts Chrome.
+  A journey never calls `readWebBuild`.
 - **Add a path to the `changes` job of
   [`e2e-browser.yml`](../../../../.github/workflows/e2e-browser.yml) and
   [`e2e-browser-main.yml`](../../../../.github/workflows/e2e-browser-main.yml) when a journey reads
@@ -121,7 +121,7 @@ program.
 - **Wait on the page with `waitForPage(view, expression)`** from `@heynixie/web/test-utils`. It runs
   the expression, a string of JavaScript, in the page until it gives `true`. After 5 s it throws an
   error that holds the expression, so you see a failed wait before the 10 s limit ends the test.
-  Keep any `timeoutMs` you pass under that limit too.
+  Keep any `timeoutMs` you pass under the 10 s test limit too.
 - **In a journey that resets during a turn, hold the model reply only until the reset starts.** Pass
   the reply as `{ text, gate }` to `journey.nixie.model.addReplies`, where `gate` is a promise.
   Resolve it once `journey.server.waitForLogEvent('reset.started')` returns. The reset command waits
