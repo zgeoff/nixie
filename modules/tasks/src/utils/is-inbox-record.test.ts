@@ -17,10 +17,14 @@ test.each([
   ['task.step_committed', 'task-1', false],
   ['owner_message', null, false],
 ] as const)('it reads a %s record on thread %s as inbox: %p', (kind, thread, expected) => {
+  inboxKinds.set([]);
+
   expect(isInboxRecord({ kind, thread })).toBe(expected);
 });
 
 test('it reads a record of a kind no module registered as outside the inbox', () => {
+  inboxKinds.set([]);
+
   expect(
     isInboxRecord({
       // @ts-expect-error -- a misspelled kind is no registered kind, so it fails type-checking
