@@ -11,8 +11,9 @@ import {
   seedWakeRule,
   startTestTriggers,
 } from '../test-utils';
-import type { MailArrivalEvent, TextArrivalEvent } from '../types';
+import type { MessageArrivalEvent, TextArrivalEvent } from '../types';
 import { textSources } from './text-sources';
+import { wakeMailSources } from './wake-mail-sources';
 
 async function setupTest() {
   const triggers = await startTestTriggers();
@@ -23,7 +24,7 @@ async function setupTest() {
     ...triggers,
     text,
     taskSeed: buildTaskSeeder({ context: triggers.context }),
-    deliverMail: (events: readonly MailArrivalEvent[]) =>
+    deliverMail: (events: readonly MessageArrivalEvent[]) =>
       deliverTriggerBatch(triggers.core, 'mail', { cursor: null, events }),
     deliverTexts: (events: readonly TextArrivalEvent[], sourceID = 'test-texts') => {
       textSources.set([text.source]);
@@ -483,7 +484,7 @@ test('it does not take a mail rule for a text of the same words', async () => {
 
   await ctx.taskSeed.conversationStep();
 
-  await seedWakeRule(ctx, { mailbox: { kind: 'mail' }, match: {} });
+  await seedWakeRule(ctx, { mailbox: { kind: 'own', key: 'mail' }, match: {} });
 
   ctx.clock.advance(1000);
 
@@ -571,4 +572,28 @@ test('it ignores a text that arrived before the second of the rule', async () =>
   ]);
 
   expect(result).toStrictEqual({ delivered: 0 });
+});
+
+test('it drops a mail that arrives while the list of own mailboxes is empty, and wakes nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.taskSeed.conversationStep();
+
+  await seedWakeRule(ctx, { match: {} });
+
+  ctx.clock.advance(1000);
+  wakeMailSources.set([]);
+
+  const result = await ctx.deliverMail([
+    buildTestMailEvent({ payload: { receivedAt: ctx.clock.now() } }),
+  ]);
+
+  const arrived = await ctx.readKinds('trigger.mail_arrived');
+  const woke = await ctx.readKinds('trigger.mail_woke');
+
+  expect({ result, arrived, woke }).toStrictEqual({
+    result: { delivered: 0 },
+    arrived: [],
+    woke: [],
+  });
 });

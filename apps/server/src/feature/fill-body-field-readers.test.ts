@@ -36,3 +36,10 @@ test('it leaves no reader when both sections are absent', () => {
 
   expect(bodyFieldReaders.list()).toStrictEqual([]);
 });
+
+test('it adds the reader of a mail send card when the mail section is there', () => {
+  setupTest();
+  fillBodyFieldReaders({ mail: {}, wake_rules: { reply_expiry: 604_800_000 } });
+
+  expect(bodyFieldReaders.list()).toHaveLength(1);
+});

@@ -3,7 +3,7 @@ import { collectLiveHeld } from './collect-live-held';
 import type { LiveWakeRule } from './read-live-wake-rules';
 
 test.each([
-  { name: 'the assistant mailbox', mailbox: { kind: 'mail' }, sources: [], count: 1 },
+  { name: 'the assistant mailbox', mailbox: { kind: 'own', key: 'mail' }, sources: [], count: 1 },
   {
     name: 'a connection at a source that runs',
     mailbox: { kind: 'connection', source: 'example', connectionID: 'c1' },

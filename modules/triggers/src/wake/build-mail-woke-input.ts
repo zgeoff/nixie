@@ -19,7 +19,7 @@ export interface WokeMail {
   readonly body?: string;
 }
 
-export interface MailWake {
+export interface MessageWake {
   readonly targetTaskID: string;
   readonly rules: readonly WakeRule[];
 
@@ -30,7 +30,7 @@ export interface MailWake {
 // The inbox record of one wake. The sender and the subject of each mail go in its erasable fields.
 export function buildMailWokeInput(
   core: Pick<TriggerCoreContext, 'definitions'>,
-  wake: MailWake,
+  wake: MessageWake,
 ): RecordInput {
   return {
     kind: triggerMailWokeCodec.kind,

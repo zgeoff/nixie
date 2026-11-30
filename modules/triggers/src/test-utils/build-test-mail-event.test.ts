@@ -5,8 +5,8 @@ test('it applies the overrides over a mail arrival and its payload', () => {
   const event = buildTestMailEvent({ dedupeKey: 'host-9', payload: { subject: 'Your new code' } });
 
   expect(event).toStrictEqual({
-    kind: 'mail',
-    mailbox: { kind: 'mail' },
+    kind: 'message',
+    mailbox: { kind: 'own', key: 'mail' },
     dedupeKey: 'host-9',
     occurredAt: '2027-03-09T00:00:00.000Z',
     payload: {

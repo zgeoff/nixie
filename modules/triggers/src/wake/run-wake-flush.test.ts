@@ -14,6 +14,7 @@ import {
 import { endWakeRuleInTransaction } from './end-wake-rule-in-transaction';
 import { runWakeFlush } from './run-wake-flush';
 import { textSources } from './text-sources';
+import { wakeMailSources } from './wake-mail-sources';
 import { writeMailArrival } from './write-mail-arrival';
 
 async function setupTest() {
@@ -451,4 +452,31 @@ test('#runWakeFlush wakes a target apart for its held mail and its held texts', 
     [expect.objectContaining({ mailbox: 'mail' })],
     [expect.objectContaining({ mailbox: 'source:test-texts' })],
   ]);
+});
+
+test('#runWakeFlush keeps the held mail of an own mailbox that is off, and wakes with it once it is on', async () => {
+  const ctx = await setupTest();
+
+  await ctx.taskSeed.conversationStep();
+
+  await seedWakeRule(ctx, { windowMs: 60_000 });
+
+  ctx.clock.advance(1000);
+
+  await ctx.deliverMail('m1', 'First');
+
+  ctx.clock.advance(1000);
+
+  await ctx.deliverMail('m2', 'Second');
+
+  ctx.clock.advance(60_000);
+  wakeMailSources.set([]);
+
+  const whileOff = await runWakeFlush(ctx.core, { liveSources: [] });
+
+  wakeMailSources.set([{ source: 'mail', key: 'mail' }]);
+
+  const whileOn = await runWakeFlush(ctx.core, { liveSources: [] });
+
+  expect([whileOff, whileOn]).toStrictEqual([0, 1]);
 });

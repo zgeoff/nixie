@@ -17,7 +17,7 @@ const ruleSchema = z.object({
 
 // `arrived` is the sequence of the mail's arrival record, and `mailbox` is the mailbox's key, so a
 // forget of one mailbox finds the wakes that show its mail
-const mailSchema = z.object({
+const wokeMessageSchema = z.object({
   arrived: z.int(),
   mailbox: z.string(),
   messageID: z.string(),
@@ -25,20 +25,20 @@ const mailSchema = z.object({
   receivedAt: z.number(),
 });
 
-const mailWokeSchema = z.object({
+const wokeSchema = z.object({
   taskID: z.string(),
   rules: z.array(ruleSchema),
 
   // oldest first
-  mails: z.array(mailSchema),
+  mails: z.array(wokeMessageSchema),
 });
 
 // One wake of a target by the mail that its wake rules matched, on the target's thread. It carries
 // what its render needs, so the render reads no other record. The sender and the subject of each
 // mail sit in the record's erasable fields, so a forget destroys them.
-export const triggerMailWokeCodec = defineRecordCodec('trigger.mail_woke', mailWokeSchema);
+export const triggerMailWokeCodec = defineRecordCodec('trigger.mail_woke', wokeSchema);
 
-const erasableMailSchema = z.object({
+const erasableMessageSchema = z.object({
   arrived: z.int(),
   from: z.string(),
   subject: z.string(),
@@ -48,4 +48,4 @@ const erasableMailSchema = z.object({
 });
 
 // The erasable part of a wake: one entry per mail, in the order of the payload's mails.
-export const mailWokeFieldsSchema = z.object({ mails: z.array(erasableMailSchema) });
+export const wokeFieldsSchema = z.object({ mails: z.array(erasableMessageSchema) });

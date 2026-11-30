@@ -2,11 +2,17 @@ import type { BodyFieldReader } from '@heynixie/api';
 import { bodyFieldReaders } from '@heynixie/api';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
+import { readMailBodyFields } from '@heynixie/mail';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
+import { buildMailFileReader } from '../mail/build-mail-file-reader';
 
 interface BodyFieldReadersConfig {
   readonly google?: unknown;
   readonly devices?: unknown;
+  readonly mail?: unknown;
+
+  // the reply rule that a mail send shows when it sets none
+  readonly wake_rules?: { readonly reply_expiry: number };
 }
 
 // Fills the list of readers that add fields to an action's card with the readers of the features
@@ -20,7 +26,14 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
             readGoogleBodyFields(buildGoogleToolkit(), ...args),
         ]),
     ...(config.devices === undefined ? [] : [readPackageBodyFields]),
+    ...(config.mail === undefined || config.wake_rules === undefined
+      ? []
+      : [buildMailBodyFieldReader(config.wake_rules.reply_expiry)]),
   ];
 
   bodyFieldReaders.set(readers);
+}
+
+function buildMailBodyFieldReader(replyExpiryMs: number): BodyFieldReader {
+  return (log, request) => readMailBodyFields(buildMailFileReader(log), request, replyExpiryMs);
 }

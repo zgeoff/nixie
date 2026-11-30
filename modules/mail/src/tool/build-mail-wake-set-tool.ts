@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
 import { mailToolNames } from '../connector/mail-tool-names';
+import { mailMailbox } from '../source/mail-wake-source';
 import { readMailPage } from '../store/read-mail-page';
 import type { MailToolContext } from '../types';
 import { renderOutsideText } from './render-outside-text';
@@ -117,7 +118,7 @@ export function buildMailWakeSetTool(context: MailToolContext): ToolDefinition {
 
       const rule = await withWriteTransaction(context.log.writer, (tx) =>
         setWakeRuleInTransaction(tx, context, {
-          mailbox: { kind: 'mail' },
+          mailbox: mailMailbox,
           match,
           target: resolved.target,
           setBy: toolContext.run.thread === '' ? conversationTaskID : toolContext.run.thread,

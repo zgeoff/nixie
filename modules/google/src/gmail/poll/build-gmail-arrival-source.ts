@@ -13,7 +13,7 @@ export function buildGmailArrivalSource(input: GmailArrivalSourceInput): Trigger
 
   return {
     id: gmailSourceID,
-    kind: 'mail',
+    kind: 'message',
     start: (trigger) => {
       const running = new AbortController();
 

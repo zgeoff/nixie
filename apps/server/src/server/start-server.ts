@@ -19,6 +19,7 @@ import { fillDefinitionSections } from '../feature/fill-definition-sections';
 import { fillInboxKinds } from '../feature/fill-inbox-kinds';
 import { fillProposalKinds } from '../feature/fill-proposal-kinds';
 import { listFeaturesOn } from '../feature/list-features-on';
+import { fillMailLists } from '../mail/fill-mail-lists';
 import { registerServerRecordTopics } from '../part/register-server-record-topics';
 import type { PhoneInputs } from '../phone/create-phone-inputs';
 import { fillPhoneLists } from '../phone/fill-phone-lists';
@@ -106,6 +107,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   fillInboxKinds(inputs.config);
   fillProposalKinds();
   fillPhoneLists(inputs.config);
+  fillMailLists(inputs.config);
   fillCodingVocabulary();
 
   const cleanup = buildCleanup();

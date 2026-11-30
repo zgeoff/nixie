@@ -1,9 +1,7 @@
 import { buildTransactionLog, readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
-import {
-  mailArrivedFieldsSchema,
-  triggerMailArrivedCodec,
-} from '../record/trigger-mail-arrived-codec';
+import { match } from 'ts-pattern';
+import { arrivedFieldsSchema, triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
 import type { TriggerCoreContext, TriggersTables } from '../types';
 import { buildMailWokeInput } from './build-mail-woke-input';
 import type { WokeMail } from './build-mail-woke-input';
@@ -15,6 +13,7 @@ import { readHeldWakeRules } from './read-held-wake-rules';
 import { removeSpentArrivalKeys } from './remove-spent-arrival-keys';
 import type { TransactionLog } from './text-sources';
 import { textSources } from './text-sources';
+import { wakeMailSources } from './wake-mail-sources';
 
 export interface WakeFlushOptions {
   // The IDs of the sources of connection mailboxes that run. A held match of a connection at a
@@ -51,11 +50,19 @@ export async function runWakeFlush(
     const allRows = await db.selectFrom('wake_held').selectAll().orderBy('arrived_seq').execute();
     const rules = await readHeldWakeRules(tx, [...new Set(allRows.map((row) => row.rule_id))]);
 
-    // A match on a text source that is off stays held, and wakes its target once the source is on.
+    // A match on a mailbox of a feature that is off stays held, and wakes its target once the
+    // feature is on.
     const rows = allRows.filter((row) => {
       const mailbox = rules.get(row.rule_id)?.rule.mailbox;
 
-      return mailbox?.kind !== 'source' || textSources.has(mailbox.sourceID);
+      return (
+        mailbox === undefined ||
+        match(mailbox)
+          .with({ kind: 'own' }, (own) => wakeMailSources.hasKey(own.key))
+          .with({ kind: 'connection' }, () => true)
+          .with({ kind: 'source' }, (text) => textSources.has(text.sourceID))
+          .exhaustive()
+      );
     });
 
     // Read in this transaction, so an arrival whose text was forgotten after the flush began
@@ -129,7 +136,7 @@ async function readArrivals(
     }
 
     const arrived = triggerMailArrivedCodec.decode(record.payload);
-    const fields = mailArrivedFieldsSchema.parse(record.erasable.fields);
+    const fields = arrivedFieldsSchema.parse(record.erasable.fields);
 
     if (!(await probeTextHeld(log, arrived.mailbox, arrived.messageID))) {
       continue;

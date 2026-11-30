@@ -1,14 +1,16 @@
-import type { MailArrival, MailArrivalEvent } from '../types';
+import type { MessageArrival, MessageArrivalEvent } from '../types';
 
 // An arrival of the library's sign-in code, over the fields that a test sets.
 export function buildTestMailEvent(
-  overrides: Partial<Omit<MailArrivalEvent, 'payload'>> & { payload?: Partial<MailArrival> } = {},
-): MailArrivalEvent {
+  overrides: Partial<Omit<MessageArrivalEvent, 'payload'>> & {
+    payload?: Partial<MessageArrival>;
+  } = {},
+): MessageArrivalEvent {
   const { payload, ...event } = overrides;
 
   return {
-    kind: 'mail',
-    mailbox: { kind: 'mail' },
+    kind: 'message',
+    mailbox: { kind: 'own', key: 'mail' },
     dedupeKey: 'host-1',
     occurredAt: '2027-03-09T00:00:00.000Z',
     ...event,

@@ -1,9 +1,10 @@
 import { toErrorFields } from '@heynixie/logger';
-import type { MailArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers/source';
+import type { MessageArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers/source';
 import { withHostLock } from '../host/with-host-lock';
 import { parseMail } from '../parse/parse-mail';
 import { writeReceivedMail } from '../store/write-received-mail';
 import type { HostCursor, HostMail, MailContext, MailHost } from '../types';
+import { mailMailbox, mailWakeSource } from './mail-wake-source';
 
 interface MailRun {
   readonly context: MailContext;
@@ -27,8 +28,8 @@ export function buildMailSource(context: MailContext, host: MailHost): TriggerSo
   let loops: Promise<unknown> | null = null;
 
   return {
-    id: 'mail',
-    kind: 'mail',
+    id: mailWakeSource.source,
+    kind: 'message',
     start: (trigger) => {
       const running = new AbortController();
 
@@ -122,7 +123,7 @@ async function readHostOnce(run: MailRun): Promise<HostRead> {
     return { kind: 'failed', reason: changes.reason, afterMs: changes.after };
   }
 
-  const events: MailArrivalEvent[] = [];
+  const events: MessageArrivalEvent[] = [];
 
   for (const mail of changes.mails) {
     const event = await writeArrival(run.context, mail);
@@ -137,14 +138,14 @@ async function readHostOnce(run: MailRun): Promise<HostRead> {
   return { kind: 'read' };
 }
 
-async function writeArrival(context: MailContext, mail: HostMail): Promise<MailArrivalEvent> {
+async function writeArrival(context: MailContext, mail: HostMail): Promise<MessageArrivalEvent> {
   const parsed = parseMail(mail.raw);
 
   const stored = await writeReceivedMail(context, mail, parsed);
 
   return {
-    kind: 'mail',
-    mailbox: { kind: 'mail' },
+    kind: 'message',
+    mailbox: mailMailbox,
     dedupeKey: mail.hostMessageID,
     occurredAt: new Date(context.clock.now()).toISOString(),
     payload: {

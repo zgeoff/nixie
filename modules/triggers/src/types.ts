@@ -73,10 +73,11 @@ export interface TaskInputEvent {
   readonly payload: JSONObject;
 }
 
-// A mailbox that a mail source reads: the assistant's own, or one connection's at the source that
-// the connection belongs to. A mail source takes the mailbox's source as its ID.
+// A mailbox that a mail source reads: one that a feature owns, or one connection's at the source
+// that the connection belongs to. A mail source takes the mailbox's source as its ID. An own mailbox
+// takes mail while its key is in the core's list of own mailboxes.
 export type Mailbox =
-  | { readonly kind: 'mail' }
+  | { readonly kind: 'own'; readonly key: string }
   | { readonly kind: 'connection'; readonly source: string; readonly connectionID: string }
 
   // a feature's own source of texts, which names its ID in the core's list of text sources
@@ -136,7 +137,7 @@ export interface WakeRule extends WakeRuleInput {
 export type WakeRuleEndReason = 'cancelled' | 'task_ended' | 'connection_forgotten';
 
 // One new mail in one mailbox, as the source read it from the host.
-export interface MailArrival {
+export interface MessageArrival {
   // the short ID of the stored mail, or the ID that the source's tools take for a connection's mail
   readonly messageID: string;
   readonly threadID: string;
@@ -149,8 +150,8 @@ export interface MailArrival {
   readonly subject: string;
 }
 
-export interface MailArrivalEvent {
-  readonly kind: 'mail';
+export interface MessageArrivalEvent {
+  readonly kind: 'message';
   readonly mailbox: Mailbox;
 
   // the source's part of the key: the host's message ID, or the connection and the source's own ID for a connection's
@@ -158,11 +159,11 @@ export interface MailArrivalEvent {
 
   // ISO instant: when the source read it
   readonly occurredAt: string;
-  readonly payload: MailArrival;
+  readonly payload: MessageArrival;
 }
 
 // One new mail in a connection's mailbox, as the source of that connection read it.
-export type ConnectionArrivalEvent = MailArrivalEvent & { readonly mailbox: ConnectionMailbox };
+export type ConnectionArrivalEvent = MessageArrivalEvent & { readonly mailbox: ConnectionMailbox };
 
 // One new text from a text source, as the source read it from its provider.
 export interface TextArrivalEvent {
@@ -195,7 +196,7 @@ export interface TextArrival {
 export type TriggerEvent =
   | ScheduleTriggerEvent
   | TaskInputEvent
-  | MailArrivalEvent
+  | MessageArrivalEvent
   | TextArrivalEvent;
 
 export interface TriggerBatch {
@@ -220,7 +221,7 @@ export interface TriggerContext {
 export interface TriggerSource {
   // stable across restarts, such as 'schedule'
   readonly id: string;
-  readonly kind: 'schedule' | 'stream' | 'mail' | 'text';
+  readonly kind: 'schedule' | 'stream' | 'message' | 'text';
 
   // resolves once the source runs
   readonly start: (context: TriggerContext) => Promise<void>;

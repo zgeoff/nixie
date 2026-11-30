@@ -1,12 +1,10 @@
 import { buildTransactionLog, writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeInboxRecordsInTransaction } from '@heynixie/tasks/inbox';
 import type { Transaction } from 'kysely';
-import {
-  mailArrivedFieldsSchema,
-  triggerMailArrivedCodec,
-} from '../record/trigger-mail-arrived-codec';
+import { match } from 'ts-pattern';
+import { arrivedFieldsSchema, triggerMailArrivedCodec } from '../record/trigger-mail-arrived-codec';
 import type {
-  MailArrivalEvent,
+  MessageArrivalEvent,
   TextArrivalEvent,
   TriggerCoreContext,
   TriggersTables,
@@ -19,10 +17,10 @@ import { buildTargetTaskID } from './build-target-task-id';
 import { collectArrivalMatches } from './collect-arrival-matches';
 import { endRulesOfEndedTasks } from './end-rules-of-ended-tasks';
 import { pickArrivalPlan } from './pick-arrival-plan';
-import { pickMailboxSource } from './pick-mailbox-source';
 import { readLiveWakeRules } from './read-live-wake-rules';
 import type { StoredTextFields } from './text-sources';
 import { textSources } from './text-sources';
+import { wakeMailSources } from './wake-mail-sources';
 
 // One mail arrival in the deliver transaction. It is dropped when its key is held, its mailbox is not
 // its source's, or no rule takes it. Otherwise the core writes one arrival record, and one wake for
@@ -31,7 +29,7 @@ export async function writeMailArrival(
   tx: Transaction<unknown>,
   core: TriggerCoreContext,
   sourceID: string,
-  event: MailArrivalEvent | TextArrivalEvent,
+  event: MessageArrivalEvent | TextArrivalEvent,
 ): Promise<boolean> {
   const sourceKey = buildSourceKey(sourceID, event.dedupeKey);
 
@@ -51,10 +49,10 @@ export async function writeMailArrival(
   const matches = collectArrivalMatches(live, event.payload);
 
   const ended = await endRulesOfEndedTasks(tx, core, [
-    ...new Set(matches.map((match) => buildTargetTaskID(match.rule.target))),
+    ...new Set(matches.map((entry) => buildTargetTaskID(entry.rule.target))),
   ]);
 
-  const kept = matches.filter((match) => !ended.has(buildTargetTaskID(match.rule.target)));
+  const kept = matches.filter((entry) => !ended.has(buildTargetTaskID(entry.rule.target)));
 
   if (kept.length === 0) {
     return false;
@@ -94,7 +92,7 @@ export async function writeMailArrival(
           })),
         ),
       }),
-      erasable: mailArrivedFieldsSchema.parse({
+      erasable: arrivedFieldsSchema.parse({
         from: mail.from,
         subject: mail.subject,
         ...(mail.body === undefined ? {} : { body: mail.body }),
@@ -131,12 +129,22 @@ export async function writeMailArrival(
   return true;
 }
 
-// A mail source takes the mailbox of its own kind, and a text source the mailbox of its own ID,
-// which a feature filled in the core's list of text sources.
-function isMailboxOfSource(event: MailArrivalEvent | TextArrivalEvent, sourceID: string): boolean {
-  return event.kind === 'mail'
-    ? event.mailbox.kind !== 'source' && pickMailboxSource(event.mailbox) === sourceID
-    : event.mailbox.sourceID === sourceID && textSources.has(sourceID);
+// A source of an own mailbox takes it while a feature has put it in the core's list of own
+// mailboxes, a connection's source takes its connections' mailboxes, and a text source takes the
+// mailbox of its own ID, which a feature filled in the core's list of text sources.
+function isMailboxOfSource(
+  event: MessageArrivalEvent | TextArrivalEvent,
+  sourceID: string,
+): boolean {
+  if (event.kind === 'text') {
+    return event.mailbox.sourceID === sourceID && textSources.has(sourceID);
+  }
+
+  return match(event.mailbox)
+    .with({ kind: 'own' }, (own) => wakeMailSources.has(sourceID, own.key))
+    .with({ kind: 'connection' }, (connection) => connection.source === sourceID)
+    .with({ kind: 'source' }, () => false)
+    .exhaustive();
 }
 
 function readHeldText(
@@ -152,10 +160,10 @@ function readHeldText(
 }
 
 // A text has no thread and no subject, and its body takes their place in the wake.
-function toArrivalFields(event: MailArrivalEvent | TextArrivalEvent): Omit<WokeMail, 'arrived'> {
+function toArrivalFields(event: MessageArrivalEvent | TextArrivalEvent): Omit<WokeMail, 'arrived'> {
   const mailbox = buildMailboxKey(event.mailbox);
 
-  if (event.kind === 'mail') {
+  if (event.kind === 'message') {
     return { mailbox, ...event.payload };
   }
 

@@ -11,7 +11,10 @@ async function setupTest() {
   return {
     ...triggers,
     readRules: () =>
-      readWakeRules(triggers.writer.db, { mailbox: { kind: 'mail' }, at: triggers.clock.now() }),
+      readWakeRules(triggers.writer.db, {
+        mailbox: { kind: 'own', key: 'mail' },
+        at: triggers.clock.now(),
+      }),
   };
 }
 

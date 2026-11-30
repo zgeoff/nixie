@@ -14,6 +14,8 @@ export { readWakeRules } from '../../wake/read-wake-rules';
 export { isWakeMatch } from '../../wake/is-wake-match';
 export type { StoredTextFields, TextSource, TransactionLog } from '../../wake/text-sources';
 export { textSources } from '../../wake/text-sources';
+export type { WakeMailSource } from '../../wake/wake-mail-sources';
+export { wakeMailSources } from '../../wake/wake-mail-sources';
 export { runWakeFlush } from '../../wake/run-wake-flush';
 export { startWakeFlush } from '../../wake/start-wake-flush';
 export type { WakeRulesConfig } from '../../wake/wake-rules-config-schema';

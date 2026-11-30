@@ -7,7 +7,7 @@ const matchSchema = z.object({
   isHeld: z.boolean(),
 });
 
-const mailArrivedSchema = z.object({
+const arrivedSchema = z.object({
   source: z.string(),
   dedupeKey: z.string(),
   mailbox: z.string(),
@@ -20,9 +20,9 @@ const mailArrivedSchema = z.object({
 // One arrival that matched a rule. Each match says whether its target woke with the arrival or the
 // match was held for a later wake. The sender and the subject sit in the erasable fields, and the
 // core deletes the record's key once no held match names it.
-export const triggerMailArrivedCodec = defineRecordCodec('trigger.mail_arrived', mailArrivedSchema);
+export const triggerMailArrivedCodec = defineRecordCodec('trigger.mail_arrived', arrivedSchema);
 
-export const mailArrivedFieldsSchema = z.object({
+export const arrivedFieldsSchema = z.object({
   from: z.string(),
   subject: z.string(),
 

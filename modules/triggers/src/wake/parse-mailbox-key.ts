@@ -12,7 +12,7 @@ export function parseMailboxKey(key: string): Mailbox {
   const separator = key.indexOf(':');
 
   if (separator === -1) {
-    return { kind: 'mail' };
+    return { kind: 'own', key };
   }
 
   return {
