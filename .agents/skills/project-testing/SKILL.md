@@ -26,10 +26,10 @@ metadata:
 
 ## Facts
 
-| Fact          | Where                                                                                                                                                                                                                                         |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the `testing` skill |
-| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                     |
+| Fact          | Where                                                                                                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the `testing` skill's "Slow tests" reference |
+| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                                              |
 
 Count as a server package any package the nixie server runs: the server app, a module, an adapter or
 a lib.
@@ -37,9 +37,9 @@ a lib.
 ## Departures
 
 - Run the `*.model-api.test.ts` and `*.gpt-live.test.ts` files by hand. CI never runs them: nixie's
-  CI holds no model credential. This replaces the `testing` skill's rule to run the `model-api` lane
-  nightly and on an SDK bump. For when to run them and where their output goes, read the Agent SDK
-  bump rule in [AGENTS.md](../../../AGENTS.md).
+  CI holds no model credential. This replaces the `testing` skill's "Where each test runs" rule to
+  run the `model-api` lane nightly and on an SDK bump. For when to run them and where their output
+  goes, read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
 - Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
   in one process, and `@heynixie/mock-server` builds one test network for all of them, with
   `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
@@ -58,8 +58,9 @@ a lib.
   whose preload comes last in [`bunfig.toml`](../../../bunfig.toml) wins. Each preload's
   `addMockHandlers` calls `network.use` before each test, and `network.use` puts the handlers it
   gets in front.
-- For one test's handler, call `network.use(...)`, as the `testing` skill says. After each test,
-  `@heynixie/mock-server` resets the handlers to those that `addMockHandlers` added.
+- For one test's handler, call `network.use(...)`, as the `testing` skill's "Per-test handlers"
+  section says. After each test, `@heynixie/mock-server` resets the handlers to those that
+  `addMockHandlers` added.
 - When the code under test takes a resolver for host names, as the code in `guests/fetch/` does, use
   a `.test` host. Map it to a loopback address with
   [`buildStubResolver`](../../../libs/egress/src/test-utils/build-stub-resolver.ts), and serve the
@@ -93,7 +94,7 @@ test file, run each one that the file needs, from the repo root:
 
 - Run `bun run models` to fetch the memory encoder's model files, for a file in
   `adapters/encoder-onnx/` or one that loads the encoder. Without them, `bun test` skips the
-  encoder's suites, and a skipped suite has not passed.
+  encoder's suites.
 - Run `bun run test:chromium` to install the headless browser that the render guest starts, for a
   file in `guests/render/` or one that draws a preview. Without it, the file fails at the browser
   launch. When the browser driver of `bun verify` starts a different build of the browser, the
