@@ -503,8 +503,8 @@ for a take-over that is not coming. The inbox passes each of the three on as a m
 short ID. The assistant reads its ask as "You asked Sam to take over the computer." with the reason
 inside the untrusted-content markers, escaped as a page read is, and a cancel as "You withdrew your
 ask for Sam to take over the computer." It reads an expiry as "Your handover ask lapsed after
-`<time>` with no take-over." Each message names the user by the configured name, which defaults to
-"your human".
+`<time>` with no take-over." The ask and the cancel name the user by the configured name, which
+defaults to "your human".
 
 Every connected [web client](../channels/client.md#the-handover-banner) shows the ask on a banner
 until a take-over starts or the ask closes.

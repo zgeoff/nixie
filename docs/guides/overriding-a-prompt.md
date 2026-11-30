@@ -112,5 +112,6 @@ Each path holds one value:
 wrote it, so a configured `river` reads as `River`. With no name set, it reads "Your human".
 
 A part with a condition renders as empty text when its condition fails, whatever its text: `persona`
-when no persona is in force or the task runs without one, `nameRule` when no name is configured, and
-`skillCatalog` when the conversation or the job run has no skills.
+when no persona is in force or the task runs without one, `nameRule` when no name is configured or
+the name is the default "your human", and `skillCatalog` when the conversation or the job run has no
+skills.

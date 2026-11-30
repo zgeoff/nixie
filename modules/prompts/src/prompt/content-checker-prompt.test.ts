@@ -48,7 +48,7 @@ test('it renders the same prompt for the same name', () => {
 test('it words every example memory about "Your human" when the name is your human', () => {
   expect(renderPrompt('content-checker', { owner: { name: 'your human' } }, {}))
     .toMatchInlineSnapshot(`
-    "You check one candidate memory for a personal assistant. You see one message that the owner wrote and a candidate memory that another model wants to save from it. Decide whether the owner, in their own voice, asserted the candidate memory as true. The owner's name is your human, and a memory names them your human.
+    "You check one candidate memory for a personal assistant. You see one message that the owner wrote and a candidate memory that another model wants to save from it. Decide whether the owner, in their own voice, asserted the candidate memory as true.
 
     Answer \`asserted\` only when the message states the memory as a fact that the owner holds now, word for word or as a faithful paraphrase that adds nothing and changes nothing. A negative fact counts: "I'm not on social media" asserts "Your human is not on social media".
 
