@@ -11,3 +11,4 @@ export type { TestCoding } from './start-test-coding';
 export { startTestCoding, startTestCodingOn } from './start-test-coding';
 export type { JoinedSessionSeed, WiredTestCoding } from './wire-test-coding';
 export { seedJoinedSession, startTestCodingSource, wireTestCoding } from './wire-test-coding';
+export { startTestCodingAPI } from './start-test-coding-api';

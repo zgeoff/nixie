@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sandboxKinds } from './sandbox-kinds';
 
 const egressSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('none') }),
@@ -29,17 +30,7 @@ const limitsSchema = z.object({
 });
 
 export const sandboxSpecSchema = z.object({
-  kind: z.enum([
-    'conversation',
-    'checker',
-    'worker',
-    'code_run',
-    'fetch',
-    'coding',
-    'computer',
-    'browser',
-    'shell',
-  ]),
+  kind: z.string().refine((kind) => sandboxKinds.has(kind), { message: 'no such sandbox kind' }),
   image: z.string(),
   owner: z.string(),
   egress: egressSchema,

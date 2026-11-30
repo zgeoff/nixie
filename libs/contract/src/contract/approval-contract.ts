@@ -10,6 +10,7 @@ import { conditionErrorSchema, ruleConditionSchema } from './rule-condition-sche
 import { signedIn } from './signed-in';
 import { tickedPlacesSchema } from './ticked-places-schema';
 
+export const approvalChainKinds = ['message', 'task', 'coding'] as const;
 const stateSchema = z.enum(['pending', 'deferred', 'approved', 'declined', 'lapsed', 'withdrawn']);
 const hashesSchema = z.object({ actionHash: z.string(), ruleHash: z.string().nullable() });
 const versionSchema = z.int().positive();
@@ -18,7 +19,7 @@ const taskSchema = z.object({ id: z.string(), name: z.string() });
 // One step of the chain that led to a proposal, first the message or task that started it, last
 // the task that asked. `id` is the short ID that the step is known by.
 const chainStepSchema = z.object({
-  kind: z.enum(['message', 'task', 'coding']),
+  kind: z.enum(approvalChainKinds),
   id: z.string(),
   name: z.string(),
 });

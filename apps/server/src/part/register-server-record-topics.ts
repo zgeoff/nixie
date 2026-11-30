@@ -1,5 +1,6 @@
 import { collectModuleRecordTopicMaps } from '@heynixie/api';
 import { callRecordTopics } from '@heynixie/calls';
+import { codingRecordTopics } from '@heynixie/coding';
 import { connectionRecordTopics } from '@heynixie/connections/runtime';
 import { computerTakeoverRecordTopics } from '@heynixie/connectors/computer';
 import { imagesRecordTopics } from '@heynixie/connectors/image';
@@ -25,6 +26,7 @@ export function registerServerRecordTopics(
     ...(features.includes('images') ? [imagesRecordTopics] : []),
     ...(features.includes('voice') ? [callRecordTopics] : []),
     ...(features.includes('devices') ? [devicesRecordTopics] : []),
+    ...(features.includes('coding') ? [codingRecordTopics] : []),
     ...(features.includes('mcp') ? [mcpRecordTopics] : []),
     ...(features.includes('phone') ? [phoneRecordTopics] : []),
     connectionRecordTopics,

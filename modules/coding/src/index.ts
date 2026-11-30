@@ -42,3 +42,4 @@ export type { CodingConfig } from './config/coding-config-schema';
 export { codingConfigSchema } from './config/coding-config-schema';
 export { buildStartCursorStore } from './start/build-start-cursor-store';
 export { buildCodingSettings } from './config/build-coding-settings';
+export { clearCodingVocabulary, fillCodingVocabulary } from './vocabulary/fill-coding-vocabulary';

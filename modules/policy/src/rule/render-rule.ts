@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { Rule, RuleCheck, RuleContext, RuleSource } from '../types';
+import { ruleContexts } from './rule-contexts';
 
 export function renderRule(rule: Rule): string {
   const isAllow = rule.outcome === 'allow';
@@ -68,14 +69,8 @@ function renderEffects(effects: readonly string[], isAllow: boolean): string {
   return isAllow ? `every effect it has is ${listed}` : `it has the effect ${listed}`;
 }
 
-const contextNames: Readonly<Record<RuleContext, string>> = {
-  conversation: 'a conversation',
-  task: 'a task',
-  coding: 'a coding session',
-};
-
 function renderContexts(contexts: readonly RuleContext[]): string {
-  return `it runs in ${joinOr(contexts.map((context) => contextNames[context]))}`;
+  return `it runs in ${joinOr(contexts.map((context) => ruleContexts.getLabel(context)))}`;
 }
 
 function renderCheck(check: RuleCheck): string {

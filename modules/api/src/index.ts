@@ -80,7 +80,7 @@ export { collectModuleRecordTopicMaps } from './live/collect-module-record-topic
 export type { ClientRegistry, Presence } from './live/create-client-registry';
 export { createClientRegistry } from './live/create-client-registry';
 export { buildMailFileReader } from './proposal/build-mail-file-reader';
-export type { FeatureForgettableRecordKind } from './erasable/feature-forgettable-record-kind';
+export type { FeatureForgettableRecordKind } from './utils/feature-forgettable-record-kind';
 export { buildInputHash } from './utils/build-input-hash';
 export { readClientAction } from './utils/read-client-action';
 export { writeClientAction } from './utils/write-client-action';

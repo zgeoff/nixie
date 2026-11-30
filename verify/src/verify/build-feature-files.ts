@@ -105,7 +105,8 @@ export const ignoredPaths = [
   'modules/definitions/src/skill/build-manifest-json-schema.ts',
   'modules/definitions/src/runtime-task/write-task-yaml-samples.ts',
   'modules/policy/definitions-*.schema.json',
-  'modules/policy/src/{budget/build-budgets-json-schema,rule/build-rules-json-schema,run-rules-json-schema}.ts',
+  'modules/policy/src/{budget/build-budgets-json-schema,rule/build-rules-json-schema}.ts',
+  'apps/server/src/run-policy-json-schemas.ts',
 ] as const;
 
 // The code under every turn, the app's wiring and the harness: a change here runs only the smoke

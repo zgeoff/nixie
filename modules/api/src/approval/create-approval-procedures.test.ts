@@ -3,8 +3,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ApprovedCall } from '@heynixie/actions';
 import { claimAction, runActionAttempt } from '@heynixie/actions';
-import { writeTaskSessionNames } from '@heynixie/coding';
-import { seedJoinedSession } from '@heynixie/coding/test-utils';
 import type { ProviderResponse } from '@heynixie/connectors/connector';
 import { encodeTestImage, seedImage } from '@heynixie/connectors/test-utils';
 import { checkPromptProposal, createPathSource, runSeed } from '@heynixie/definitions';
@@ -52,7 +50,7 @@ interface PasskeyTarget {
 }
 
 async function setupTest() {
-  const api = await startTestAPI(undefined, { isCodingOn: true });
+  const api = await startTestAPI();
 
   const root = join(api.dataDir, 'definitions');
 
@@ -1396,32 +1394,6 @@ test('#approvals.listItems gives the starting message alone for a call that the 
 
   expect(item.chain).toStrictEqual([
     { kind: 'message', id: 'conversation', name: 'Your message: Please look into this for me.' },
-  ]);
-});
-
-test('#approvals.listItems names the coding session that a task in the chain binds by its short ID', async () => {
-  const ctx = await setupTest();
-
-  invariant(ctx.api.coding, 'the test turns coding on');
-
-  const codingTaskID = await seedJoinedSession(ctx.api.coding, ctx.api.context, {
-    id: 'cloud.3f9a1c2e.00000001',
-    name: 'login fix',
-    state: 'idle',
-  });
-
-  const sessionNames = await writeTaskSessionNames(ctx.api.context, [codingTaskID]);
-  const shortID = await ctx.proposeMailSend(codingTaskID);
-  const listed = await ctx.client.approvals.listItems();
-
-  const item = listed.items.find((entry) => entry.proposal.shortID === shortID);
-  const sessionShortID = sessionNames.get(codingTaskID);
-
-  invariant(item !== undefined && sessionShortID !== undefined);
-
-  expect(item.chain).toStrictEqual([
-    { kind: 'message', id: 'conversation', name: 'Your message: Join my session.' },
-    { kind: 'coding', id: sessionShortID, name: 'login fix' },
   ]);
 });
 

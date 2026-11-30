@@ -152,7 +152,7 @@ test.each([
 test.each([
   ['public egress with a grant', 'fetch', { kind: 'public' }],
   [
-    'a grant with egress outside a coding session (worker)',
+    'a grant with egress outside a session that holds them (worker)',
     'worker',
     { kind: 'allow', hosts: ['github.com'] },
   ],

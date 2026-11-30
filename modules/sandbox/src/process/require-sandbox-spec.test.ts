@@ -32,7 +32,7 @@ test.each(['conversation', 'worker', 'code_run', 'fetch', 'coding'] as const)(
 );
 
 test.each(['conversation', 'worker', 'code_run', 'fetch'] as const)(
-  'it refuses a grant with allowed egress outside a coding session, for a %s sandbox',
+  'it refuses a grant with allowed egress outside a kind that holds extra grants, for a %s sandbox',
   (kind) => {
     const spec = buildMockSandboxSpec({
       kind,
@@ -43,7 +43,9 @@ test.each(['conversation', 'worker', 'code_run', 'fetch'] as const)(
     expect(() => {
       requireSandboxSpec(spec);
     }).toThrow(
-      new SandboxSpecRefusedError(`a grant with egress outside a coding session (${kind})`),
+      new SandboxSpecRefusedError(
+        `a grant with egress outside a session that holds them (${kind})`,
+      ),
     );
   },
 );

@@ -10,7 +10,6 @@ import type {
 import type { z } from 'zod';
 import type { PlaceEntry } from './place/types';
 import type { ruleBodySchema } from './rule/rule-body-schema';
-import type { ruleContexts } from './rule/rule-contexts';
 import type { ruleSources } from './rule/rule-sources';
 import type { effectNames } from './utils/effect-names';
 
@@ -26,7 +25,7 @@ export type RuleOutcome = Rule['outcome'];
 
 export type RuleCheck = NonNullable<Rule['checks']>[number];
 
-export type RuleContext = (typeof ruleContexts)[number];
+export type RuleContext = string;
 
 export type RuleSource = (typeof ruleSources)[number];
 

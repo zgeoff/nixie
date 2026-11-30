@@ -50,7 +50,6 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/place/create-place-procedures.ts',
       'modules/api/src/types.ts',
       'modules/sandbox/src/sandbox/sandbox-image-keys.ts',
-      'modules/sandbox/src/sandbox/sandbox-spec-schema.ts',
       'modules/sandbox/src/types.ts',
     ],
     code: [
@@ -193,7 +192,7 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/api',
-      names: ['coding', 'mail', 'spend'],
+      names: ['mail', 'spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -225,13 +224,8 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the OAuth code verifier, and no sandbox',
     },
     {
-      where: 'modules/credentials',
-      names: ['atc'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/log',
-      names: ['coding', 'spend'],
+      names: ['spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -266,7 +260,7 @@ export const leakExceptions: LeakExceptions = {
     },
     {
       where: 'modules/policy',
-      names: ['coding', 'spend'],
+      names: ['spend'],
       removedBy: 'GEO-2881',
     },
     {
@@ -275,11 +269,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason:
         'the phone kind of a place key, a phone number of any channel and not the phone feature',
-    },
-    {
-      where: 'modules/sandbox',
-      names: ['coding'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/sessions',
@@ -329,7 +318,6 @@ export const leakExceptions: LeakExceptions = {
   ],
   imports: [
     { where: 'modules/actions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/coding'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/mail'], removedBy: 'GEO-2881' },
     { where: 'modules/api', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },

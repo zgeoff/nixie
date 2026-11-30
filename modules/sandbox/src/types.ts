@@ -1,14 +1,17 @@
 import type { CheckedTables } from '@heynixie/db/migration';
 
-export type SandboxKind =
+// The kinds of sandbox that nixie builds in every deployment.
+export type CoreSandboxKind =
   | 'conversation'
   | 'checker'
   | 'worker'
   | 'code_run'
   | 'fetch'
-  | 'coding'
   | 'computer'
   | LegacySandboxKind;
+
+// A core kind, or one that a feature lists in `sandboxKinds` before any part starts.
+export type SandboxKind = string;
 
 // The kinds of the assistant's browser and shell sandboxes, which the computer kind replaced. A
 // stored spec can still hold one until the move to the computer destroys its sandbox, so a spec

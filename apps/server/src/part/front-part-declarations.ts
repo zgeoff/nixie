@@ -1,5 +1,6 @@
 import { createWatchTickets, defaultAPISettings } from '@heynixie/api';
 import { createCallsProcedures } from '@heynixie/calls';
+import { writeTaskSessionNames } from '@heynixie/coding';
 import { readOwnerAddress } from '@heynixie/connections/runtime';
 import { checkPromptProposal } from '@heynixie/definitions';
 import { buildDevicesFeatureProcedures } from '@heynixie/devices';
@@ -133,6 +134,16 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
             options.config.mcp === undefined
               ? []
               : buildMcpProposalHandlers(() => parts.find('mcp') ?? null)(proposals),
+          ...(coding === null
+            ? {}
+            : {
+                readChainSessions: async (taskIDs: readonly string[]) =>
+                  new Map(
+                    [...(await writeTaskSessionNames(context.apiContext, taskIDs))].map(
+                      ([taskID, id]) => [taskID, { kind: 'coding', id }] as const,
+                    ),
+                  ),
+              }),
           readFeatureProcedures: () =>
             options.config.mcp === undefined
               ? {}

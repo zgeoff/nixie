@@ -1,6 +1,6 @@
 import { defineRecordCodec } from '@heynixie/log/records';
 import { z } from 'zod';
-import { ruleContexts } from '../rule/rule-contexts';
+import { ruleContextSchema } from '../rule/rule-contexts';
 import { ruleSources } from '../rule/rule-sources';
 import { effectNames } from '../utils/effect-names';
 
@@ -42,7 +42,7 @@ export const actionProposedCodec = defineRecordCodec(
     // Only an ask with the cause no_rule holds the facts below, and a record without them never
     // joins a gap group. None is a destination or an argument value.
     groupHash: z.string().exactOptional(),
-    context: z.enum(ruleContexts).exactOptional(),
+    context: ruleContextSchema.exactOptional(),
     definitionID: z.string().nullable().exactOptional(),
     sources: z.enum(ruleSources).array().exactOptional(),
     content: z.string().array().exactOptional(),

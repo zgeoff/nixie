@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Decision } from '../types';
+import { decisionContexts } from './decision-contexts';
 
 const legacyPermissionSchema = z.enum(['owner', 'reply_target', 'known_contact', 'task', 'rule']);
 
@@ -21,7 +22,10 @@ const destinationSchema = z.object({
   permission: permissionSchema.nullable(),
 });
 
-const contextSchema = z.enum(['conversation', 'task', 'coding']);
+const contextSchema = z
+  .string()
+  .refine((name) => decisionContexts.has(name), { message: 'no such decision context' });
+
 const sourceSchema = z.enum(['owner', 'own_data', 'task', 'outside']);
 
 export const decisionSchema = z.object({

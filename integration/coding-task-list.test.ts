@@ -1,16 +1,15 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { seedJoinedSession, startTestCodingSource } from '@heynixie/coding/test-utils';
+import { buildTestClient, createDeviceSession } from '@heynixie/api/test-utils';
+import {
+  seedJoinedSession,
+  startTestCodingAPI,
+  startTestCodingSource,
+} from '@heynixie/coding/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { waitFor } from '@zgeoff/testing';
-import invariant from 'tiny-invariant';
-import { buildTestClient } from '../test-utils/build-test-client';
-import { createDeviceSession } from '../test-utils/create-device-session';
-import { startTestAPI } from '../test-utils/start-test-api';
 
 async function setupTest() {
-  const api = await startTestAPI(undefined, { isCodingOn: true });
-
-  invariant(api.coding, 'the test turns coding on');
+  const api = await startTestCodingAPI();
 
   const coding = api.coding;
 
