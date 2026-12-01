@@ -15,25 +15,57 @@ and [erasable fields](./erasable-fields.md) for what a forget destroys.
 The mail module reaches a mail system only through the `MailHost` interface, so one module serves
 every host.
 
-| Call                      | Does                                                                                                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `begin()`                 | returns the cursor of the host's present state, so a first start reads no older mail                                                                                           |
-| `readChanges(cursor)`     | returns the mail after the cursor with a new cursor, `resynced` with every mail when the cursor is not the host's own, or `failed` with the reason and an optional retry delay |
-| `send(mail)`              | sends one built message and returns the host's ID for it                                                                                                                       |
-| `findSent(messageID)`     | finds a sent mail by the Message-ID header that the send set, or null                                                                                                          |
-| `watch(signal)`, optional | yields a hint when mail may have arrived, so the source reads at once                                                                                                          |
+| Call                       | Does                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `begin()`                  | returns the cursor of the host's present state, so a first start reads no older mail                                                                                           |
+| `readChanges(cursor)`      | returns the mail after the cursor with a new cursor, `resynced` with every mail when the cursor is not the host's own, or `failed` with the reason and an optional retry delay |
+| `send(mail)`               | sends one built message and returns the host's ID for it                                                                                                                       |
+| `readSentTexts(messageID)` | finds a sent mail by the Message-ID header that the send set, or null                                                                                                          |
+| `watch(signal)`, optional  | yields a hint when mail may have arrived, so the source reads at once                                                                                                          |
 
-A test build serves the one host built so far, the host in memory. The server starts it when the
-config holds a `mail` section, and the harness operation `deliverMail` puts a mail in it. A release
-build with a `mail` section refuses to start, and a deployment with no `mail` section starts with no
-mailbox, as it does without a coding runner. The `mail` section holds the assistant's `address` and
-`host_poll_interval`. The host in memory keeps its mail, its sent mail and its IDs in a file in the
-data folder, so a restart of nixie loses none of them, and a cursor from before the restart still
-reads only the mail after it.
+The `mail` section of the config holds the assistant's `address`, the `host` that serves it and
+`host_poll_interval`. `host` is `memory` or `fastmail`, and defaults to `memory`.
+
+- **`memory`.** The host in memory serves a test build, and the harness operation `deliverMail` puts
+  a mail in it. It keeps its mail, its sent mail and its IDs in a file in the data folder, so a
+  restart of nixie loses none of them, and a cursor from before the restart still reads only the
+  mail after it. A release build with `host: memory` refuses to start.
+- **`fastmail`.** The [Fastmail host](#the-fastmail-host) serves a test build or a release build. It
+  needs `credential`, a `deployment:<name>` reference to an entry in `connector_credentials` of the
+  secrets file, which holds a Fastmail API token. `session_url` replaces the adapter's JMAP session
+  URL, `https://api.fastmail.com/jmap/session`. The server registers the token with the
+  [credential store](../connectors/credentials.md), and the adapter reaches Fastmail only through
+  the store's fetcher, so the adapter, the logs and the records never hold the token.
+
+A deployment with no `mail` section starts with no mailbox, as it does without a coding runner.
 
 The mail module never imports the connectors module, which owns the web tools and the code files. It
 takes the files of a thread, the link IDs of a session and the stored file of an attachment as ports
 in its context, and the server wires each to the connectors module.
+
+## The Fastmail host
+
+`adapters/mailhost-fastmail` implements `MailHost` on Fastmail's JMAP API, with plain `fetch` and
+JSON, for the one address that the account serves.
+
+- **Cursor.** `begin` reads the state of the account's mail. `readChanges` asks `Email/changes`
+  since that state and delivers the created mail that lies in the inbox, oldest first, each as the
+  raw message that Fastmail holds, which the mail module parses. Mail in another mailbox, such as
+  junk, is never delivered. When Fastmail no longer holds the changes since a cursor, or the cursor
+  is not its own, the host answers `resynced` with every inbox mail.
+- **Failures.** An answer that is not a success, a JMAP method error or a reply the adapter cannot
+  read makes `readChanges` answer `failed`, with the `Retry-After` time when Fastmail names one. A
+  reason holds the status or the JMAP error type and nothing that Fastmail wrote, so no reason
+  carries the token.
+- **Send.** `send` uploads the message, imports it as a draft, and submits it under the identity of
+  the assistant's address, which moves it to the sent mailbox. Fastmail keeps the Message-ID header
+  that the mail module set, so `readSentTexts` finds a sent mail by searching the sent mailbox for
+  that header.
+- **No push hint and no delete.** The host has no `watch`, so the source reads on its poll interval.
+  It never deletes mail at Fastmail.
+
+Mail that arrives through any host is untrusted, as [the tools](#the-tools) describe: the adapter
+hands over raw bytes, and only the mail module parses them and marks each field.
 
 ## The source
 
@@ -153,9 +185,9 @@ sender as the reply target only when that mail is one that woke the turn.
 
 The Message-ID of a send is the action's ID at the assistant's domain, so a retry builds the same
 message. The connector sends the mail and writes the `mail.sent` record. Its reconcile check asks
-the host with `findSent`, and writes the same record when the host holds the mail. Both writes are
-idempotent on the host's ID for the sent mail, so a mail that went out and lost its outcome still
-gets its record and its reply rule.
+the host with `readSentTexts`, and writes the same record when the host holds the mail. Both writes
+are idempotent on the host's ID for the sent mail, so a mail that went out and lost its outcome
+still gets its record and its reply rule.
 
 ### The reply rule
 
@@ -250,10 +282,3 @@ each arrival to `wake_arrival_cleanup` when it writes it. After each batch that 
 each flush, the core removes the key of each such arrival that no held match refers to, and then
 removes its row. A crash between a commit and the removal leaves the row, so a later flush still
 destroys the arrival's sender and subject.
-
-## What is not built
-
-Read the [mail host design](../../design/queue/mail-host.md) for the rest.
-[The mail issue](https://linear.app/zgeoff/issue/GEO-2816) tracks it.
-
-- A mail host other than the host in memory, so a release build has no mailbox.
