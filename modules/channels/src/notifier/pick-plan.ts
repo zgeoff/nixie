@@ -42,9 +42,9 @@ export function mergeWindow(window: Window | null, trigger: Trigger): Window {
   };
 }
 
-// Decides what a closed window does. A loud window waits while a client shows nixie, and waits out
-// quiet hours unless one of its triggers breaks through, then sends only when an item or the stop
-// still stands. A quiet window replaces the live notice, and only a new item starts one.
+// Decides what a closed window does. A loud window waits out quiet hours unless one of its triggers
+// breaks through, and sends only when an item or the stop still stands. A quiet window replaces the
+// live notice, or starts one for a new item. Either waits while a client shows nixie.
 export function pickPlan(facts: PlanFacts): Plan {
   if (facts.window.level === 'loud') {
     return pickLoudPlan(facts);
@@ -54,8 +54,11 @@ export function pickPlan(facts: PlanFacts): Plan {
     return isSame(facts) ? { kind: 'skip' } : { kind: 'send', level: 'quiet' };
   }
 
-  if (facts.window.isNew && facts.count > 0 && !facts.isPresent) {
-    return { kind: 'send', level: 'quiet' };
+  if (facts.window.isNew && facts.count > 0) {
+    // a client that shows nixie holds the notice back, and the window stays open for the recheck
+    return facts.isPresent
+      ? { kind: 'wait', untilMs: facts.nowMs + facts.recheckMs }
+      : { kind: 'send', level: 'quiet' };
   }
 
   return { kind: 'skip' };

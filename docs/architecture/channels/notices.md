@@ -22,7 +22,10 @@ themselves. `push.readKey` gives the public key, or `null` when the config has n
 The `push_subscriptions` table keeps one row for each endpoint, which names the browser, with the
 session that subscribed. A browser that subscribes again replaces its row. A revoke or a sign-out of
 the session removes its rows in the same transaction, through the session hooks, so a revoked
-browser gets no more notices. Only https endpoints are accepted.
+browser gets no more notices. A `subscribe` call stores its row only if the session is still live in
+the same write transaction, so a revoke that lands mid-call leaves no row. Only https endpoints are
+accepted, and the page hands its subscription over again each time it loads, so a failed write or a
+sign-out never leaves the page saying notices are on.
 
 The service worker is a plain file, `service-worker.js`, because the browser loads it by its own
 URL. On a push it shows the notice, and on a tap it opens or focuses a window of the app at the
@@ -73,7 +76,10 @@ the window gathered.
 - A loud window that quiet hours hold waits for their end, and sends then if an item still waits.
   Quiet hours are the `quiet_hours` setting that deferred proposals also use.
 - A quiet window replaces the notice on screen, and only a new item starts one when none is on
-  screen. A quiet window never starts a notice while a client shows nixie.
+  screen. A quiet window that would start a notice waits while a client shows nixie, and checks
+  again each `batch_seconds`.
+- A record that breaks through quiet hours, and arrives while the notifier reads what waits, makes
+  it plan again at once rather than sleep to the end of the quiet hours.
 - nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless
   it returns from a defer.
 
@@ -82,14 +88,18 @@ The notifier remembers the notice on screen, and a restart forgets it.
 ## When a push fails
 
 The `push-webpush` adapter answers each send with a status. A 404 or a 410 means the subscription is
-gone, and the notifier removes its row. A 429, a 5xx or no answer is a retry, after the wait the
-push service names or 30 seconds, and the notifier tries again up to 3 times in all. Every other
-answer is a failure, which the notifier logs by status alone.
+gone, and the notifier removes the row that holds the same endpoint and keys, so an answer about an
+old subscription never deletes the one that replaced it. A 429, a 5xx or no answer is a retry, after
+the wait the push service names or a default wait, and the notifier tries again up to 3 times in
+all, sending only to the subscriptions that are still stored. Every other answer is a failure, which
+the notifier logs by status alone.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
-imports, and sends the request through the `fetch` the composition root passes in. The private key
-never appears in a record, a log line, an error or a notice: the adapter turns every error into a
-status and returns nothing else.
+imports, and sends the request through the `fetch` the composition root passes in. An endpoint is
+the browser's word, so the adapter posts only to a host that the composition root's check finds to
+resolve to public addresses alone, and answers `failed` for any other. The private key never appears
+in a record, a log line, an error or a notice: the adapter turns every error into a status and
+returns nothing else.
 
 ## Settings
 

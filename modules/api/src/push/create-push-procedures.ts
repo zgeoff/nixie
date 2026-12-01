@@ -4,6 +4,7 @@ import { withWriteTransaction } from '@heynixie/log/records';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { probeLiveIdentity } from '../utils/probe-live-identity';
 
 export function createPushProcedures(context: APIContext) {
   return {
@@ -26,15 +27,27 @@ export function createPushProcedures(context: APIContext) {
 
       const subscription = options.input;
 
-      await withWriteTransaction(context.log.writer, (tx) =>
-        writePushSubscription(tx, {
+      // the session is probed in the write transaction, so a revoke that commits after the check
+      // above, and deleted this session's subscriptions, leaves no row behind
+      const isStored = await withWriteTransaction(context.log.writer, async (tx) => {
+        if (!(await probeLiveIdentity(tx, context, caller.identityID))) {
+          return false;
+        }
+
+        await writePushSubscription(tx, {
           identityID: caller.identityID,
           endpoint: subscription.endpoint,
           p256dh: subscription.keys.p256dh,
           auth: subscription.keys.auth,
           nowMs: context.clock.now(),
-        }),
-      );
+        });
+
+        return true;
+      });
+
+      if (!isStored) {
+        throw options.errors.UNAUTHORIZED();
+      }
 
       return {};
     }),

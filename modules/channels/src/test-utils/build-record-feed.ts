@@ -4,6 +4,7 @@ import type { NoticeRecord } from '../notifier/pick-trigger';
 export function buildRecordFeed() {
   const queue: NoticeRecord[] = [];
   const waiting: { wake: (() => void) | null } = { wake: null };
+  const handled = { count: 0 };
 
   const waitForRecord = (signal: AbortSignal): Promise<void> =>
     new Promise<void>((resolve) => {
@@ -19,6 +20,9 @@ export function buildRecordFeed() {
       queue.push(record);
       waiting.wake?.();
     },
+
+    // how many records the follower has taken and finished with
+    readHandledCount: (): number => handled.count,
     follow: async function* follow(signal: AbortSignal): AsyncGenerator<NoticeRecord> {
       while (!signal.aborted) {
         const next = queue.shift();
@@ -27,6 +31,7 @@ export function buildRecordFeed() {
           await waitForRecord(signal);
         } else {
           yield next;
+          handled.count += 1;
         }
       }
     },

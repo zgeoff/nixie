@@ -44,6 +44,9 @@ async function setupTest() {
   await view.cdp('Browser.grantPermissions', { permissions: ['notifications'], origin: app.url });
 
   onTestFinished(async () => {
+    // a page of this origin, because a blank page has no service worker API
+    await view.navigate(`${app.url}/service-worker.js`);
+
     await view.evaluate(
       `navigator.serviceWorker.getRegistrations().then((all) => Promise.all(all.map((one) => one.unregister())))`,
     );
@@ -91,9 +94,15 @@ async function setupTest() {
         data: JSON.stringify(pushNoticePayloadSchema.parse(payload)),
       }),
 
-    // The user's tap on the notice on screen. The service worker's notificationclick handler runs
-    // as it does for a tap.
-    tapNotice: async () => {
+    // The user's tap on the notice on screen. Chrome refuses waitUntil on an event that a script
+    // creates, but the handler's work still starts, so the worker's focus and openWindow calls are
+    // recorded in place of calls that only a real tap may make. Answers the calls the tap made.
+    tapNotice: async (): Promise<unknown> => {
+      const workerMessageSchema = z.object({ sessionId: z.string(), message: z.string() });
+      const valueSchema = z.object({ value: z.string() });
+      const evaluationSchema = z.object({ result: valueSchema });
+      const workerAnswerSchema = z.object({ result: evaluationSchema });
+
       const targets = await view.cdp<{ targetInfos: { targetId: string; url: string }[] }>(
         'Target.getTargets',
       );
@@ -105,6 +114,22 @@ async function setupTest() {
         flatten: false,
       });
 
+      const answered = new Promise<unknown>((resolve) => {
+        view.addEventListener('Target.receivedMessageFromTarget', (event) => {
+          const received = workerMessageSchema.safeParse(Reflect.get(event, 'data'));
+
+          if (!received.success || received.data.sessionId !== attached.sessionId) {
+            return;
+          }
+
+          const message: unknown = JSON.parse(received.data.message);
+
+          if (workerAnswerSchema.safeParse(message).success) {
+            resolve(message);
+          }
+        });
+      });
+
       await view.cdp('Target.sendMessageToTarget', {
         sessionId: attached.sessionId,
         message: JSON.stringify({
@@ -112,13 +137,43 @@ async function setupTest() {
           method: 'Runtime.evaluate',
           params: {
             awaitPromise: true,
+            returnByValue: true,
             expression: `(async () => {
+              const calls = [];
+
+              WindowClient.prototype.focus = function () {
+                calls.push(['focus', this.url]);
+
+                return Promise.resolve(this);
+              };
+
+              clients.openWindow = (url) => {
+                calls.push(['openWindow', url]);
+
+                return Promise.resolve(null);
+              };
+
               const [notification] = await registration.getNotifications();
+
               dispatchEvent(new NotificationEvent('notificationclick', { notification }));
+
+              const deadline = Date.now() + 5000;
+
+              while (calls.length === 0 && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 25));
+              }
+
+              return JSON.stringify(calls);
             })()`,
           },
         }),
       });
+
+      const message = await answered;
+
+      const answer = workerAnswerSchema.parse(message);
+
+      return JSON.parse(answer.result.result.value);
     },
     readNotices: () =>
       view.evaluate(
@@ -185,7 +240,71 @@ test('it shows the notice that a subscribed browser receives, and a tap opens th
     { timeout: 8000 },
   );
 
-  await ctx.tapNotice();
+  const calls = await ctx.tapNotice();
 
   await waitForPage(ctx.view, "location.pathname === '/proposals'");
+
+  expect(calls).toStrictEqual([['focus', `${ctx.appURL}/proposals`]]);
+});
+
+test('it opens the proposals in a window when a tap finds no tab of nixie open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.view.navigate(`${ctx.appURL}/notices`);
+  await ctx.stubPushService();
+
+  await clickPageButton(ctx.view, 'Turn on notices');
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('Notices are on for this browser.')",
+  );
+
+  await ctx.deliverPush({
+    text: 'nixie has 3 things for you.',
+    link: `${ctx.appURL}/proposals`,
+    isLoud: true,
+  });
+
+  await waitFor(
+    async () => {
+      const notices = await ctx.readNotices();
+
+      expect(JSON.parse(String(notices))).toHaveLength(1);
+    },
+    { timeout: 8000 },
+  );
+
+  await ctx.view.navigate('about:blank');
+
+  const calls = await ctx.tapNotice();
+
+  expect(calls).toStrictEqual([['openWindow', `${ctx.appURL}/proposals`]]);
+});
+
+test('it offers the button again when nixie fails to store the subscription', async () => {
+  const ctx = await setupTest();
+
+  // the click's own write fails, and so does the page's write after it, which hands the
+  // subscription over again
+  pushStore.calls.failuresLeft = 2;
+
+  await ctx.view.navigate(`${ctx.appURL}/notices`);
+  await ctx.stubPushService();
+
+  await clickPageButton(ctx.view, 'Turn on notices');
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('Notices did not turn on. Try again.')",
+  );
+
+  await clickPageButton(ctx.view, 'Turn on notices');
+
+  await waitForPage(
+    ctx.view,
+    "document.body.innerText.includes('Notices are on for this browser.')",
+  );
+
+  expect(ctx.readSubscriptions()).toHaveLength(1);
 });

@@ -22,3 +22,24 @@ test('it hands out the records written before and after the follow starts, in or
 
   expect(followed).toStrictEqual(['first', 'second']);
 });
+
+test('it counts the records that the follower has finished with', async () => {
+  const feed = buildRecordFeed();
+
+  const stop = new AbortController();
+
+  feed.write({ kind: 'first', payload: {} });
+  feed.write({ kind: 'second', payload: {} });
+
+  const counts: number[] = [];
+
+  for await (const record of feed.follow(stop.signal)) {
+    counts.push(feed.readHandledCount());
+
+    if (record.kind === 'second') {
+      stop.abort();
+    }
+  }
+
+  expect(counts).toStrictEqual([0, 1]);
+});

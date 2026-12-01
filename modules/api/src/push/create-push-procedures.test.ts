@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readPushSubscriptions } from '@heynixie/channels';
+import { registerFaultPointAction } from '@heynixie/memory/test-utils';
 import { buildTestClient, createDeviceSession, startTestAPI } from '../test-utils';
 import type { APISettings } from '../types';
 import { defaultAPISettings } from '../utils/default-api-settings';
@@ -10,6 +11,7 @@ async function setupTest(settings: APISettings) {
 
   return {
     api,
+    owner,
     client: buildTestClient(api.url, owner.token),
     subscription: {
       endpoint: 'https://push.example.test/send/abc',
@@ -73,4 +75,21 @@ test('#subscribe refuses a call with no session', async () => {
     .catch((error_: unknown) => error_);
 
   expect(error).toMatchObject({ code: 'UNAUTHORIZED' });
+});
+
+test('#subscribe stores nothing when the session is revoked after its check passed', async () => {
+  const ctx = await setupTest({ ...defaultAPISettings, push: { publicKey: 'vapid-public' } });
+
+  registerFaultPointAction('session.checked', () =>
+    ctx.client.sessions.revoke({
+      clientActionID: crypto.randomUUID(),
+      sessionID: ctx.owner.sessionID,
+    }),
+  );
+
+  const error = await ctx.client.push
+    .subscribe(ctx.subscription)
+    .catch((error_: unknown) => error_);
+
+  expect([error, await ctx.readStored()]).toMatchObject([{ code: 'UNAUTHORIZED' }, []]);
 });

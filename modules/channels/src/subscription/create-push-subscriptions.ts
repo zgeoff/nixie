@@ -5,10 +5,11 @@ import { readPushSubscriptions } from './read-push-subscriptions';
 import { removePushSubscription } from './remove-push-subscription';
 
 // The notifier's view of the stored subscriptions: it reads every one and removes the ones that a
-// push service says are gone.
+// push service says are gone. A removal names the keys too, so an answer about an old subscription
+// never deletes the one that replaced it under the same endpoint.
 export interface PushSubscriptions {
   readonly read: () => Promise<readonly PushTarget[]>;
-  readonly remove: (endpoint: string) => Promise<void>;
+  readonly remove: (target: PushTarget) => Promise<void>;
 }
 
 export function createPushSubscriptions(
@@ -16,7 +17,6 @@ export function createPushSubscriptions(
 ): PushSubscriptions {
   return {
     read: () => readPushSubscriptions(writer.db),
-    remove: (endpoint) =>
-      withWriteTransaction(writer, (tx) => removePushSubscription(tx, endpoint)),
+    remove: (target) => withWriteTransaction(writer, (tx) => removePushSubscription(tx, target)),
   };
 }

@@ -1,13 +1,19 @@
 import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
-import type { NoticeRecord, NoticeState } from '@heynixie/channels';
+import type { NoticeRecord } from '@heynixie/channels';
 import { createPushSubscriptions, startNotifier } from '@heynixie/channels';
-import { readOpenHandover } from '@heynixie/connectors/computer';
+import {
+  makeAddressCheck,
+  pickConnectAddress,
+  resolveHostAddresses,
+  toBareHost,
+} from '@heynixie/egress/address';
 import { readRecords, subscribeToRecords } from '@heynixie/log/records';
 import { pickReturnAt } from '@heynixie/proposals';
 import { buildWebPushSender } from '@heynixie/push-webpush';
-import { readSpendStopRow } from '@heynixie/spend';
+import { resolveTestHostAddresses } from '../server/resolve-test-host-addresses';
 import type { ServerParts } from '../types';
 import type { PushSection } from './channels-section-schema';
+import { readNoticeState } from './read-notice-state';
 
 export interface PushNoticesOptions {
   readonly parts: ServerParts;
@@ -33,6 +39,8 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
     limit: 1,
   });
 
+  const resolveHost = NIXIE_TEST_BUILD ? resolveTestHostAddresses : resolveHostAddresses;
+
   const notifier = startNotifier({
     clock: context.clock,
     log: parts.log,
@@ -46,21 +54,20 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
         privateKey: options.vapidPrivateKey,
       },
       fetch: globalThis.fetch,
+      isPublicHost: makePublicHostCheck(resolveHost),
     }),
     subscriptions: createPushSubscriptions(context.log.writer),
     followRecords: (signal) => followNoticeRecords(parts, newest?.record.sequence ?? 0, signal),
-    readState: async (): Promise<NoticeState> => {
-      const listed = await readApprovalItems(context, deps, options.proposalParts.readMemory);
-      const handover = await readOpenHandover(context.log);
+    readState: () =>
+      readNoticeState({
+        log: context.log,
+        readApprovalCount: async () => {
+          const listed = await readApprovalItems(context, deps, options.proposalParts.readMemory);
 
-      const stop =
-        parts.spendContext === null ? null : await readSpendStopRow(context.log.writer.db);
-
-      return {
-        count: listed.items.length + listed.unknownOutcomes.length + (handover === null ? 0 : 1),
-        isStopStanding: stop !== null,
-      };
-    },
+          return listed.items.length + listed.unknownOutcomes.length;
+        },
+        isSpendOn: parts.spendContext !== null,
+      }),
     isPresent: (withinMs) => context.clients.presence.isPresent(withinMs),
     readQuietEndMs: async (nowMs) => {
       const quietHours = parts.config.quiet_hours;
@@ -78,6 +85,25 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
   });
 
   await parts.cleanup.defer(() => notifier.stop());
+}
+
+// A subscription's endpoint comes from the browser that subscribed, so the notifier posts only to a
+// host whose every address is public.
+function makePublicHostCheck(
+  resolveHost: (host: string) => Promise<readonly string[]>,
+): (host: string) => Promise<boolean> {
+  const checkAddress = makeAddressCheck([]);
+
+  return async (host) => {
+    const bareHost = toBareHost(host);
+
+    const addresses = await resolveHost(bareHost);
+
+    return (
+      pickConnectAddress(bareHost, addresses, checkAddress, { allowIPv6Only: true }).kind ===
+      'connect'
+    );
+  };
 }
 
 async function* followNoticeRecords(

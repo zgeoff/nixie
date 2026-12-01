@@ -1,3 +1,4 @@
+import type { PushSubscriptionInput } from '@heynixie/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { routeDataStaleTimeMs } from '../conversation/read-route-session';
@@ -33,14 +34,13 @@ export function NoticePage(props: NoticePageProps): ReactNode {
     staleTime: routeDataStaleTimeMs,
   });
 
-  const state = useQuery({ queryKey: stateKey, queryFn: readNoticeState });
+  const writeSubscription = (subscription: PushSubscriptionInput) =>
+    nixie.client.push.subscribe(subscription);
+
+  const state = useQuery({ queryKey: stateKey, queryFn: () => readNoticeState(writeSubscription) });
 
   const turnOn = useMutation({
-    mutationFn: (publicKey: string) =>
-      enableNotices({
-        publicKey,
-        writeSubscription: (subscription) => nixie.client.push.subscribe(subscription),
-      }),
+    mutationFn: (publicKey: string) => enableNotices({ publicKey, writeSubscription }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: stateKey }),
   });
 

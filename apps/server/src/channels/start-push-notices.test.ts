@@ -1,8 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { createECDH, randomBytes } from 'node:crypto';
+import { createServer } from 'node:net';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
 import { HttpResponse, http } from 'msw';
+import invariant from 'tiny-invariant';
 import { createTestClient } from '../test-utils/create-test-client';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
@@ -14,7 +16,12 @@ async function setupTest() {
   vapid.generateKeys();
   browser.generateKeys();
 
-  const privateKey = vapid.getPrivateKey().toString('base64url');
+  // getPrivateKey drops a leading zero byte, and a VAPID private key is always 32 bytes
+  const privateKey = Buffer.from(
+    vapid.getPrivateKey().toString('hex').padStart(64, '0'),
+    'hex',
+  ).toString('base64url');
+
   const endpoint = 'https://push.example.test/send/browser-one';
   const requests: { headers: Headers; body: Uint8Array }[] = [];
 
@@ -112,4 +119,36 @@ test('it offers the public key to a client that asks for it', async () => {
   const key = await ctx.api.client.push.readKey();
 
   expect(key).toStrictEqual({ publicKey: ctx.vapidPublicKey });
+});
+
+test('it connects to no subscription whose host is a private address', async () => {
+  const ctx = await setupTest();
+
+  const connections: number[] = [];
+
+  const inside = createServer((socket) => {
+    connections.push(1);
+    socket.destroy();
+  });
+
+  await new Promise<void>((resolve) => {
+    inside.listen(0, '127.0.0.1', resolve);
+  });
+
+  onTestFinished(() => {
+    inside.close();
+  });
+
+  const address = inside.address();
+
+  invariant(address !== null && typeof address === 'object', 'the server listens on a port');
+
+  await ctx.api.client.push.subscribe({
+    endpoint: `https://127.0.0.1:${String(address.port)}/send/inside`,
+    keys: { p256dh: 'browser-key', auth: 'browser-secret' },
+  });
+
+  await ctx.askToRemember();
+
+  expect([connections.length, ctx.requests.length]).toStrictEqual([0, 1]);
 });

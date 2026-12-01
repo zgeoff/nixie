@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { buildPushSessionHook } from '../subscription/build-push-session-hook';
 import { createPushSubscriptions } from '../subscription/create-push-subscriptions';
 import { readPushSubscriptions } from '../subscription/read-push-subscriptions';
 import { writePushSubscription } from '../subscription/write-push-subscription';
@@ -26,11 +27,15 @@ async function setupTest() {
     isStopStanding: boolean;
     isPresent: boolean;
     quietEndMs: number | null;
+
+    // runs once, as the notifier reads the quiet hours, so a record can arrive during the read
+    onRead: (() => Promise<void>) | null;
   } = {
     count: 0,
     isStopStanding: false,
     isPresent: false,
     quietEndMs: null,
+    onRead: null,
   };
 
   const notifier = startNotifier({
@@ -43,7 +48,15 @@ async function setupTest() {
     followRecords: feed.follow,
     readState: () => Promise.resolve({ count: world.count, isStopStanding: world.isStopStanding }),
     isPresent: () => world.isPresent,
-    readQuietEndMs: () => Promise.resolve(world.quietEndMs),
+    readQuietEndMs: async () => {
+      const onRead = world.onRead;
+
+      world.onRead = null;
+
+      await onRead?.();
+
+      return world.quietEndMs;
+    },
     sender: {
       send: (target: PushTarget, notice: PushNotice) => {
         sent.push({ endpoint: target.endpoint, notice });
@@ -55,6 +68,11 @@ async function setupTest() {
 
   onTestFinished(() => notifier.stop());
 
+  const memoryProposal: NoticeRecord = {
+    kind: 'proposals.proposed',
+    payload: { kind: 'memory_write', riskClass: 'routine' },
+  };
+
   const alwaysAsk: NoticeRecord = {
     kind: 'proposals.proposed',
     payload: { kind: 'action', riskClass: 'always_ask' },
@@ -65,6 +83,7 @@ async function setupTest() {
   return {
     batchMs,
     alwaysAsk,
+    memoryProposal,
     unknownOutcome,
     clock: testLog.clock,
     sent,
@@ -72,10 +91,10 @@ async function setupTest() {
     answerWith: (endpoint: string, results: PushResult[]) => {
       answers.set(endpoint, results);
     },
-    subscribe: (endpoint: string) =>
+    subscribe: (endpoint: string, identityID = 'session-a') =>
       withWriteTransaction(testLog.writer, (tx) =>
         writePushSubscription(tx, {
-          identityID: 'session-a',
+          identityID,
           endpoint,
           p256dh: 'key',
           auth: 'secret',
@@ -85,6 +104,11 @@ async function setupTest() {
     write: (record: NoticeRecord) => {
       feed.write(record);
     },
+    readHandledCount: () => feed.readHandledCount(),
+    revoke: (identityID: string) =>
+      withWriteTransaction(testLog.writer, (tx) =>
+        buildPushSessionHook().onRevoked(tx, identityID),
+      ),
     readEndpoints: async () => {
       const targets = await readPushSubscriptions(testLog.writer.db);
 
@@ -360,4 +384,96 @@ test('it sends again after the wait that the push service names', async () => {
   });
 
   expect(afterFirstTry).toBe(1);
+});
+
+test('it sends an unknown outcome that arrives while the quiet hours are read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+  ctx.world.quietEndMs = ctx.clock.now() + 3_600_000;
+
+  ctx.world.onRead = async () => {
+    ctx.write(ctx.unknownOutcome);
+
+    // the first record and this one, so the notifier has taken both before the read ends
+    await waitFor(() => {
+      expect(ctx.readHandledCount()).toBe(2);
+    });
+  };
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect(ctx.sent[0]?.notice.level).toBe('loud');
+});
+
+test('it starts a quiet notice for a proposal that still waits when a client stops showing nixie', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+  ctx.world.isPresent = true;
+
+  ctx.write(ctx.memoryProposal);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  const whilePresent = ctx.sent.length;
+
+  ctx.world.isPresent = false;
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect([whilePresent, ctx.sent[0]?.notice.level]).toStrictEqual([0, 'quiet']);
+});
+
+test('it sends no retry to a subscription that was revoked during the wait', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/revoked', 'session-b');
+  await ctx.subscribe('https://push.example.test/kept');
+
+  ctx.answerWith('https://push.example.test/revoked', [{ status: 'retry', afterMs: 3000 }]);
+  ctx.answerWith('https://push.example.test/kept', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 1;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+  await ctx.revoke('session-b');
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.sent.length).toBeGreaterThanOrEqual(3);
+  });
+
+  expect(ctx.sent.map((entry) => entry.endpoint).toSorted()).toStrictEqual([
+    'https://push.example.test/kept',
+    'https://push.example.test/kept',
+    'https://push.example.test/revoked',
+  ]);
 });

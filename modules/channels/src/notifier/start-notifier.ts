@@ -131,9 +131,15 @@ async function settle(
 
     if (plan.kind === 'wait') {
       // triggers that came in during the read join the window that waits
-      state.pending = state.pending === null ? window : mergeWindow(window, state.pending);
+      const arrived = findPendingWindow(state);
 
-      await waitUntil(options, state, signal, plan.untilMs);
+      state.pending = arrived === null ? window : mergeWindow(window, arrived);
+
+      // no wait was open to wake while the read ran, so a trigger that breaks through during it
+      // plans again now, where the wait would sleep through it
+      if (arrived?.breaksThrough !== true) {
+        await waitUntil(options, state, signal, plan.untilMs);
+      }
 
       continue;
     }
@@ -170,6 +176,11 @@ async function readFacts(options: NotifierOptions, window: Window, live: LiveNot
     nowMs,
     recheckMs: options.batchMs,
   };
+}
+
+// The window that the follower opened during an await, which the compiler cannot see change.
+function findPendingWindow(state: NotifierState): Window | null {
+  return state.pending;
 }
 
 async function waitUntil(
@@ -228,6 +239,8 @@ async function deliver(
     if (signal.aborted) {
       break;
     }
+
+    targets = await readStoredTargets(options, targets);
   }
 
   if (!isDelivered) {
@@ -257,9 +270,22 @@ async function removeGone(
 ): Promise<void> {
   for (const outcome of results) {
     if (outcome.result.status === 'gone') {
-      await options.subscriptions.remove(outcome.target.endpoint);
+      await options.subscriptions.remove(outcome.target);
 
       options.log('channels.subscription_removed', {}, 'warn');
     }
   }
+}
+
+// The stored subscriptions of the endpoints that a retry still holds, as they are now: a device
+// revoked during the wait gets no retry, and a device that subscribed again gets its new keys.
+async function readStoredTargets(
+  options: NotifierOptions,
+  targets: readonly PushTarget[],
+): Promise<readonly PushTarget[]> {
+  const endpoints = new Set(targets.map((target) => target.endpoint));
+
+  const stored = await options.subscriptions.read();
+
+  return stored.filter((target) => endpoints.has(target.endpoint));
 }

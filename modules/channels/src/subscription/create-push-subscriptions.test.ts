@@ -47,12 +47,35 @@ test('#remove takes one subscription away and keeps the others', async () => {
 
   await ctx.subscribe('session-a', 'https://push.example.test/a', 'one');
   await ctx.subscribe('session-b', 'https://push.example.test/b', 'two');
-  await ctx.subscriptions.remove('https://push.example.test/a');
+
+  await ctx.subscriptions.remove({
+    endpoint: 'https://push.example.test/a',
+    p256dh: 'key',
+    auth: 'one',
+  });
 
   const stored = await ctx.read();
 
   expect(stored).toStrictEqual([
     { endpoint: 'https://push.example.test/b', p256dh: 'key', auth: 'two' },
+  ]);
+});
+
+test('#remove keeps a subscription that replaced the removed one under the same endpoint', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('session-a', 'https://push.example.test/a', 'new');
+
+  await ctx.subscriptions.remove({
+    endpoint: 'https://push.example.test/a',
+    p256dh: 'key',
+    auth: 'old',
+  });
+
+  const stored = await ctx.read();
+
+  expect(stored).toStrictEqual([
+    { endpoint: 'https://push.example.test/a', p256dh: 'key', auth: 'new' },
   ]);
 });
 

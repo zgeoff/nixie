@@ -12,10 +12,13 @@ function setupTest() {
   vapidPair.generateKeys();
   browserPair.generateKeys();
 
+  // getPrivateKey drops a leading zero byte, and a VAPID private key is always 32 bytes
+  const privateKeyHex = vapidPair.getPrivateKey().toString('hex').padStart(64, '0');
+
   const vapid = {
     subject: 'https://nixie.example.org',
     publicKey: vapidPair.getPublicKey().toString('base64url'),
-    privateKey: vapidPair.getPrivateKey().toString('base64url'),
+    privateKey: Buffer.from(privateKeyHex, 'hex').toString('base64url'),
   };
 
   const target = {
@@ -49,7 +52,13 @@ function setupTest() {
       sentence: 'items',
       link: 'https://nixie.example.org/proposals',
     } as const,
-    sender: buildWebPushSender({ vapid, fetch: globalThis.fetch }),
+    sender: buildWebPushSender({
+      vapid,
+      fetch: globalThis.fetch,
+      isPublicHost: (host) => Promise.resolve(host !== 'internal.example.test'),
+    }),
+    senderFor: (isPublicHost: (host: string) => Promise<boolean>) =>
+      buildWebPushSender({ vapid, fetch: globalThis.fetch, isPublicHost }),
   };
 }
 
@@ -70,6 +79,36 @@ test('it sends an encrypted notice that the push service accepts, signed with th
     authorization?.startsWith('vapid t='),
     authorization?.includes(`k=${ctx.vapid.publicKey}`),
   ]).toStrictEqual([{ status: 'sent' }, 'aes128gcm', 'high', true, true]);
+});
+
+test('it posts nothing to an endpoint whose host is not public', async () => {
+  const ctx = setupTest();
+
+  ctx.answer(201);
+
+  const result = await ctx.sender.send(
+    { ...ctx.target, endpoint: 'https://internal.example.test/send/abc' },
+    ctx.notice,
+  );
+
+  expect([result, ctx.requests.length]).toStrictEqual([{ status: 'failed' }, 0]);
+});
+
+test('it asks about the host of the endpoint only', async () => {
+  const ctx = setupTest();
+  const asked: string[] = [];
+
+  ctx.answer(201);
+
+  await ctx
+    .senderFor((host) => {
+      asked.push(host);
+
+      return Promise.resolve(true);
+    })
+    .send(ctx.target, ctx.notice);
+
+  expect(asked).toStrictEqual(['push.example.test']);
 });
 
 test('it keeps the text of the notice out of the request', async () => {

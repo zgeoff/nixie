@@ -80,9 +80,18 @@ test.each([
     expected: { kind: 'send', level: 'quiet' },
   },
   {
-    title: 'starts no notice for a new item while a client shows nixie',
+    title: 'waits a recheck to start a notice for a new item while a client shows nixie',
     facts: {
       isPresent: true,
+      window: { level: 'quiet', breaksThrough: false, isNew: true },
+    },
+    expected: { kind: 'wait', untilMs: 31_000 },
+  },
+  {
+    title: 'starts no notice for a new item that went away while a client shows nixie',
+    facts: {
+      isPresent: true,
+      count: 0,
       window: { level: 'quiet', breaksThrough: false, isNew: true },
     },
     expected: { kind: 'skip' },

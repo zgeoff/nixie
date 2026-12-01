@@ -1,13 +1,15 @@
 import type { Transaction } from 'kysely';
-import type { ChannelTables } from '../types';
+import type { ChannelTables, PushTarget } from '../types';
 
 export async function removePushSubscription(
   tx: Transaction<unknown>,
-  endpoint: string,
+  target: PushTarget,
 ): Promise<void> {
   await tx
     .$extendTables<ChannelTables>()
     .deleteFrom('push_subscriptions')
-    .where('endpoint', '=', endpoint)
+    .where('endpoint', '=', target.endpoint)
+    .where('p256dh', '=', target.p256dh)
+    .where('auth', '=', target.auth)
     .execute();
 }
