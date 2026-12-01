@@ -37,7 +37,13 @@ export interface NoteIndex {
   readonly drop: (noteID: string) => Promise<void>;
   readonly findMeta: (noteID: string) => NoteMeta | undefined;
   readonly listMetas: () => readonly NoteMeta[];
-  readonly readMatches: (query: string, mode: SearchMode) => Promise<NoteSearch>;
+
+  // excludedIDs are left out before the match limit, so they never crowd out a note that is kept
+  readonly readMatches: (
+    query: string,
+    mode: SearchMode,
+    excludedIDs: readonly string[],
+  ) => Promise<NoteSearch>;
 
   // resolves once the background encoding of the notes read at start is over; true when it worked
   readonly waitForLoadedVectors: () => Promise<boolean>;
@@ -81,8 +87,8 @@ export async function startNoteIndex(options: NoteIndexOptions): Promise<NoteInd
     },
     findMeta: (noteID) => state.metas.get(noteID),
     listMetas: () => [...state.metas.values()],
-    readMatches: (query, mode) =>
-      readNoteMatches({ keywords, vectors: state.vectors }, query, mode),
+    readMatches: (query, mode, excludedIDs) =>
+      readNoteMatches({ keywords, vectors: state.vectors }, { query, mode, excludedIDs }),
     waitForLoadedVectors: () => state.loadedVectors,
     stop: async () => {
       await state.vectors?.stop();
@@ -152,17 +158,23 @@ interface SearchIndexes {
 
 const searchLimit = 5000;
 
-async function readNoteMatches(
-  indexes: SearchIndexes,
-  query: string,
-  mode: SearchMode,
-): Promise<NoteSearch> {
-  const words =
-    mode === 'meaning'
-      ? []
-      : await indexes.keywords.readMatches(query, { limit: searchLimit, minScore: 0 });
+interface MatchQuery {
+  readonly query: string;
+  readonly mode: SearchMode;
+  readonly excludedIDs: readonly string[];
+}
 
-  if (mode === 'words') {
+async function readNoteMatches(indexes: SearchIndexes, match: MatchQuery): Promise<NoteSearch> {
+  const words =
+    match.mode === 'meaning'
+      ? []
+      : await indexes.keywords.readMatches(match.query, {
+          limit: searchLimit,
+          minScore: 0,
+          excludedIDs: match.excludedIDs,
+        });
+
+  if (match.mode === 'words') {
     return { ranked: mergeRankings(words, []), isMeaningPartial: false };
   }
 
@@ -172,9 +184,10 @@ async function readNoteMatches(
 
   const isEncoded = await waitForEncoding(indexes.vectors);
 
-  const meaning = await indexes.vectors.readMatches(query, {
+  const meaning = await indexes.vectors.readMatches(match.query, {
     limit: searchLimit,
     minSimilarity: defaultMinSimilarity,
+    excludedIDs: match.excludedIDs,
   });
 
   return {

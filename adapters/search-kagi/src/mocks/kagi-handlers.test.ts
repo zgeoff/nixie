@@ -113,3 +113,24 @@ test('it answers every request with the status that a test sets, even for a know
 
   expect(response.status).toBe(503);
 });
+
+test('it answers the first requests with the failures that a test queues, and then as usual', async () => {
+  await kagiStore.keys.create({ key: 'kagi-key-a' });
+
+  kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 3 }];
+
+  const request = {
+    method: 'POST',
+    headers: { authorization: 'Bearer kagi-key-a', 'content-type': 'application/json' },
+    body: JSON.stringify({ query: 'tides', workflow: 'search', limit: 1 }),
+  };
+
+  const first = await fetch(`${kagiAPIURL}/search`, request);
+  const second = await fetch(`${kagiAPIURL}/search`, request);
+
+  expect([first.status, first.headers.get('retry-after'), second.status]).toStrictEqual([
+    429,
+    '3',
+    200,
+  ]);
+});

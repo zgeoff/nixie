@@ -4,6 +4,7 @@ import { readRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { runToolCall } from '@heynixie/tools/run';
+import { runClockUntil } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildStubImageProvider } from '../test-utils/build-stub-image-provider';
 import { encodeTestImage } from '../test-utils/encode-test-image';
@@ -22,6 +23,30 @@ async function setupTest() {
     ...ctx,
     main,
     second,
+
+    // the retries wait on the test's clock, so the clock runs until the call answers
+    callDraw: async () => {
+      const replies: Awaited<ReturnType<typeof ctx.call>>[] = [];
+
+      const answered = (async () => {
+        const drawn = await ctx.call('image.draw', { prompt: 'a cove' });
+
+        replies.push(drawn);
+      })();
+
+      await runClockUntil(ctx.clock, () => replies.length === 1, {
+        maxMs: 3_600_000,
+        stepMs: 500,
+      });
+
+      await answered;
+
+      const [reply] = replies;
+
+      invariant(reply !== undefined, 'the call answered');
+
+      return reply;
+    },
     readSpentMicros: async () => {
       const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'image.draw-day');
 
@@ -190,7 +215,7 @@ test('it keeps the charge of a refusal the provider billed', async () => {
   expect(spentMicros).toBe(40_000);
 });
 
-test('it credits a failure the provider did not bill', async () => {
+test('it retries a failure the provider did not bill, then credits it', async () => {
   const ctx = await setupTest();
 
   ctx.main.replyWith(() => ({
@@ -199,7 +224,9 @@ test('it credits a failure the provider did not bill', async () => {
     isBilled: false,
   }));
 
-  const reply = await ctx.call('image.draw', { prompt: 'a cove' });
+  const reply = await ctx.callDraw();
+
+  expect(ctx.main.requests).toHaveLength(3);
 
   expect(reply).toStrictEqual({
     isError: true,
@@ -218,6 +245,64 @@ test('it credits a failure the provider did not bill', async () => {
   const spentMicros = await ctx.readSpentMicros();
 
   expect(spentMicros).toBe(0);
+});
+
+test('it reports a rate limit of the provider as rate_limited with its retry time', async () => {
+  const ctx = await setupTest();
+
+  ctx.main.replyWith(() => ({
+    kind: 'rate_limited',
+    reason: 'the provider answered 429',
+    retryAfterMs: 60_000,
+    isBilled: false,
+  }));
+
+  const reply = await ctx.call('image.draw', { prompt: 'a cove' });
+
+  expect(reply).toStrictEqual({
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: expect.stringMatching(
+          /^\{"origin":"provider","kind":"rate_limited","status":429,"retryAfter":"[^"]+","detail":"the provider answered 429"\}$/u,
+        ),
+      },
+    ],
+  });
+});
+
+test('it retries a rate limit after the time the provider names, and draws', async () => {
+  const ctx = await setupTest();
+  const png = await encodeTestImage({ width: 100, height: 50 }, 'png');
+
+  ctx.main.replyWith(() =>
+    ctx.main.requests.length === 1
+      ? {
+          kind: 'rate_limited',
+          reason: 'the provider answered 429',
+          retryAfterMs: 1000,
+          isBilled: false,
+        }
+      : { kind: 'image', mediaType: 'image/png', bytes: png },
+  );
+
+  const reply = await ctx.callDraw();
+
+  expect({ requests: ctx.main.requests.length, isError: reply.isError }).toStrictEqual({
+    requests: 2,
+    isError: undefined,
+  });
+});
+
+test('it never retries a failure that the provider billed', async () => {
+  const ctx = await setupTest();
+
+  ctx.main.replyWith(() => ({ kind: 'failed', reason: 'the reply was cut', isBilled: true }));
+
+  await ctx.call('image.draw', { prompt: 'a cove' });
+
+  expect(ctx.main.requests).toHaveLength(1);
 });
 
 test('it keeps the charge of a failure the provider billed', async () => {

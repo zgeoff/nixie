@@ -13,8 +13,23 @@ export const kagiHandlers = [
   http.post(`${kagiAPIURL}/search`, async (info) => {
     const request = info.request;
 
-    await kagiStore.requests.create({ authorization: request.headers.get('authorization') ?? '' });
+    await kagiStore.requests.create({
+      authorization: request.headers.get('authorization') ?? '',
+      receivedAtMs: Date.now(),
+    });
+
     await kagiStore.hooks.onRequest?.();
+
+    const failure = kagiStore.hooks.failFirst.shift();
+
+    if (failure !== undefined) {
+      const headers =
+        failure.retryAfterSeconds === undefined
+          ? {}
+          : { 'retry-after': String(failure.retryAfterSeconds) };
+
+      return answerError(failure.status, { code: '9', message: 'Backend busy' }, headers);
+    }
 
     if (kagiStore.hooks.failWith !== null) {
       return answerError(kagiStore.hooks.failWith, { code: '9', message: 'Backend busy' });
@@ -51,8 +66,12 @@ export const kagiHandlers = [
   }),
 ];
 
-function answerError(status: number, detail: KagiError['error'][number]): Response {
-  return Response.json({ error: [detail] } satisfies KagiError, { status });
+function answerError(
+  status: number,
+  detail: KagiError['error'][number],
+  headers: Record<string, string> = {},
+): Response {
+  return Response.json({ error: [detail] } satisfies KagiError, { status, headers });
 }
 
 const freshnessDays = { day: 1, week: 7, month: 31 } as const;

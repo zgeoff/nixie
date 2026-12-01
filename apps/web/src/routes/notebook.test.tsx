@@ -189,6 +189,73 @@ test('it writes nothing when Show private is turned on', async () => {
   expect(mockViewStore.notes.all().map((note) => note.ownerOpenedAt)).toStrictEqual([null]);
 });
 
+test('it hides a retired note until Show retired is on, and writes nothing', async () => {
+  const ctx = await setupTest();
+
+  await mockViewStore.notes.create({
+    versions: [{ at: new Date(), title: 'Winter diary', body: 'Cold.' }],
+  });
+
+  await mockViewStore.notes.create({
+    retiredAt: new Date(),
+    versions: [{ at: new Date(), title: 'Boiler notes', body: 'It trips.' }],
+  });
+
+  const stored = mockViewStore.notes.all();
+  const rendered = renderRoute('/notebook?private=1');
+
+  await rendered.findByRole('link', { name: 'Winter diary' });
+
+  expect(rendered.queryByRole('link', { name: 'Boiler notes' })).toBeNull();
+  expect(rendered.getByRole('checkbox', { name: 'Show retired' })).not.toBeChecked();
+
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Show retired' }));
+
+  const retired = await rendered.findByRole('link', { name: 'Boiler notes' });
+
+  expect(retired.closest('li')?.textContent).toMatch(/Retired/u);
+  expect(rendered.getByRole('checkbox', { name: 'Show private' })).toBeChecked();
+  expect(rendered.getByRole('checkbox', { name: 'Show retired' })).toBeChecked();
+  expect(mockViewStore.notes.all()).toStrictEqual(stored);
+  expect(mockViewStore.noteOpens.all()).toStrictEqual([]);
+});
+
+test('it shows a retired note beside the others and keeps Show retired in the address', async () => {
+  await setupTest();
+
+  await mockViewStore.notes.create({
+    versions: [{ at: new Date(), title: 'Winter diary', body: 'Cold.' }],
+  });
+
+  await mockViewStore.notes.create({
+    retiredAt: new Date(),
+    versions: [{ at: new Date(), title: 'Boiler notes', body: 'It trips.' }],
+  });
+
+  const rendered = renderRoute('/notebook?retired=1');
+
+  await rendered.findByRole('link', { name: 'Boiler notes' });
+
+  expect(rendered.getByRole('checkbox', { name: 'Show retired' })).toBeChecked();
+  expect(rendered.getByRole('link', { name: 'Winter diary' })).toBeVisible();
+});
+
+test('it shows that a note is retired on its own page', async () => {
+  await setupTest();
+
+  await mockViewStore.notes.create({
+    note: 'n4w8k2c6rd',
+    retiredAt: new Date(),
+    versions: [{ at: new Date(), title: 'Boiler notes', body: 'It trips.' }],
+  });
+
+  const rendered = renderRoute('/notebook/n4w8k2c6rd');
+
+  await rendered.findByRole('heading', { name: 'Boiler notes' });
+
+  expect(rendered.getByText(/Version 1 of 1 · Retired/u)).toBeVisible();
+});
+
 test('it shows the title, links, backlinks and history of a note and each target by its title', async () => {
   await setupTest();
 

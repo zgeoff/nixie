@@ -38,6 +38,11 @@ export async function runWithRetries(
       return outcome;
     }
 
+    // a failure the provider billed stands, and a retry would pay for the call twice
+    if (outcome.billed === true) {
+      return renderFailedOutcome(outcome, dependencies, clock.now());
+    }
+
     const wait = pickRetryWait(
       outcome.failure,
       { attempts, elapsedMs: clock.now() - startedAtMs },

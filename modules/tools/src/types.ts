@@ -10,6 +10,9 @@ import type {
 } from '@heynixie/policy/rules';
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
+import type { ConnectorFailure } from './failure/types';
+
+export type { ConnectorErrorCode, ConnectorFailure } from './failure/types';
 
 export type JsonSchema = JSONObject;
 
@@ -55,27 +58,6 @@ export type MemoryWriteVerdict =
       readonly rule: { readonly id: string; readonly revision: number };
     }
   | { readonly kind: 'gate' };
-
-// The one set of codes a connector's failed call reports. The first 3 come from the provider's
-// answer, and the last 3 from nixie, because the provider never answered.
-export type ConnectorErrorCode =
-  | 'rate_limited'
-  | 'failed'
-  | 'refused'
-  | 'no_answer'
-  | 'fetch_refused'
-  | 'connection_unavailable';
-
-// What a connector tells the endpoint about a call that failed. `detail` is the provider's own
-// message for a provider code, and nixie's reason for `fetch_refused`.
-export interface ConnectorFailure {
-  readonly code: ConnectorErrorCode;
-  readonly status?: number;
-
-  // when the provider names a time to try again
-  readonly retryAfterMs?: number;
-  readonly detail?: string;
-}
 
 export type ToolOutcome =
   | ({ readonly status: 'ok' } & DirectResult)

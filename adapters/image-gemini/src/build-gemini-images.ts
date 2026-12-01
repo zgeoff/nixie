@@ -1,4 +1,5 @@
 import type { ProviderFetch } from '@heynixie/connectors/connector';
+import { readRetryAfterMs } from '@heynixie/connectors/connector';
 import type {
   DrawImage,
   DrawReply,
@@ -63,7 +64,7 @@ async function readGeminiReply(
 
   const text = await response.text();
 
-  return parseGeminiResponse(response.status, text);
+  return parseGeminiResponse(response, text);
 }
 
 const aspectRatios: Readonly<Record<ImageSize, string>> = {
@@ -98,11 +99,11 @@ function toImagePart(image: DrawImage) {
   };
 }
 
-function parseGeminiResponse(status: number, text: string): DrawReply {
+function parseGeminiResponse(response: Response, text: string): DrawReply {
   const body = parseJSONOrNull(text);
 
-  if (status !== 200) {
-    return parseGeminiError(status, body);
+  if (response.status !== 200) {
+    return parseGeminiError(response, body);
   }
 
   const parsed = geminiImagesSchema.interaction.safeParse(body);
@@ -138,7 +139,8 @@ function parseGeminiResponse(status: number, text: string): DrawReply {
 
 const blockedWords = /safety|blocked|prohibited|policy/iu;
 
-function parseGeminiError(status: number, body: unknown): DrawReply {
+function parseGeminiError(response: Response, body: unknown): DrawReply {
+  const status = response.status;
   const parsed = geminiImagesSchema.error.safeParse(body);
 
   const message = parsed.success
@@ -147,6 +149,15 @@ function parseGeminiError(status: number, body: unknown): DrawReply {
 
   if (status === 400 && blockedWords.test(message)) {
     return { kind: 'refused', reason: 'safety', message, isBilled: false };
+  }
+
+  if (status === 429) {
+    return {
+      kind: 'rate_limited',
+      reason: `Gemini answered ${String(status)}: ${message}`,
+      retryAfterMs: readRetryAfterMs(response.headers, Date.now()),
+      isBilled: false,
+    };
   }
 
   return {

@@ -9,6 +9,8 @@ export function toContractNote(note: ClientNote) {
     title: note.title,
     tags: [...note.tags],
     isPrivate: note.isPrivate,
+    isRetired: note.isRetired,
+    retiredAt: note.retiredAt === null ? null : new Date(note.retiredAt),
     body: note.body,
     links: note.links.map((link) => ({
       type: link.type,

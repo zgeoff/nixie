@@ -32,6 +32,7 @@ export function createNotebookProcedures(context: APIContext) {
 
       const list = await store.listNotes({
         isPrivateShown: input.showPrivate ?? false,
+        isRetiredShown: input.showRetired ?? false,
         ...(input.query === undefined ? {} : { query: input.query }),
         ...(input.tags === undefined ? {} : { tags: input.tags }),
         ...(input.after === undefined ? {} : { after: input.after }),
@@ -46,6 +47,7 @@ export function createNotebookProcedures(context: APIContext) {
           updatedAt: new Date(entry.updatedAt),
           backlinkCount: entry.backlinkCount,
           isPrivate: entry.isPrivate,
+          isRetired: entry.isRetired,
           match: entry.match,
         })),
         next: list.next,

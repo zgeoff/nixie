@@ -1,6 +1,7 @@
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
+import { buildMissingOutcome } from '../call/build-missing-outcome';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import { readCallContext } from '../gmail/read-call-context';
@@ -61,7 +62,7 @@ export function buildCalendarReadEventTool(deps: GoogleDeps): ToolDefinition {
 
       if (read.kind !== 'event') {
         return read.kind === 'missing'
-          ? { status: 'error', message: `UNKNOWN_EVENT: no event has the ID ${parsed.data.event}` }
+          ? buildMissingOutcome(`no event has the ID ${parsed.data.event}`)
           : buildFailureOutcome(read.failure);
       }
 

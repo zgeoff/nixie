@@ -234,6 +234,15 @@ test('it queues a forget of the note with the given short ID before the reply', 
   ]);
 });
 
+test('it queues a retire of the note with the given short ID before the reply', () => {
+  const replies = buildScriptedReplies({ text: 'Retired.', retireNote: 'n4w8k2c6rd' });
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'mcp__nixie__notebook_retire', input: { note: 'n4w8k2c6rd' } } },
+    { text: 'Retired.' },
+  ]);
+});
+
 test('it queues 2 note writes and a link from the private note to the first', () => {
   const replies = buildScriptedReplies({
     text: 'Both notes are written.',

@@ -141,6 +141,7 @@ const notes = new Collection({
     note: z.string().default(buildShortID),
     ownerOpenedAt: z.date().nullable().default(null),
     readAt: z.date().nullable().default(null),
+    retiredAt: z.date().nullable().default(null),
 
     // the order the rows were made in, which the page's cursor follows
     rowID: z.int().default(nextSequence),

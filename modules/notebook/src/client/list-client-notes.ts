@@ -11,6 +11,7 @@ export interface ClientNoteSummary {
   readonly updatedAt: number;
   readonly backlinkCount: number;
   readonly isPrivate: boolean;
+  readonly isRetired: boolean;
   readonly match: string | null;
 }
 
@@ -24,11 +25,13 @@ export interface ClientListRequest {
   readonly query?: string;
   readonly tags?: readonly string[];
   readonly isPrivateShown: boolean;
+  readonly isRetiredShown: boolean;
   readonly after?: string;
 }
 
 // Searches as notebook.find does with by 'both', 20 a page. With showPrivate off, a private note
-// and every link to or from one leave the list and the counts.
+// and every link to or from one leave the list and the counts. With showRetired off, a retired note
+// leaves the list, and its links still count, because retiring hides nothing.
 export async function listClientNotes(
   context: NotebookContext,
   index: NoteIndex,
@@ -40,6 +43,7 @@ export async function listClientNotes(
     ...(request.after === undefined ? {} : { after: request.after }),
     by: 'both',
     isPrivateShown: request.isPrivateShown,
+    isRetiredShown: request.isRetiredShown,
   });
 
   const counts = await readBacklinkCounts(context, index, request.isPrivateShown);
@@ -53,6 +57,7 @@ export async function listClientNotes(
       updatedAt: entry.meta.editedAt,
       backlinkCount: counts.get(entry.meta.noteID) ?? 0,
       isPrivate: entry.meta.isPrivate,
+      isRetired: entry.isRetired,
       match: entry.match,
     })),
     next: found.next,

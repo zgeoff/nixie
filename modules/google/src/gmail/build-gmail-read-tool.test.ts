@@ -186,7 +186,8 @@ test('it refuses a message that does not exist', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'UNKNOWN_MESSAGE: no message has the ID k3x9m2p7qa.nope',
+    message: 'no message has the ID k3x9m2p7qa.nope',
+    failure: { code: 'refused', detail: 'no message has the ID k3x9m2p7qa.nope' },
   });
 });
 

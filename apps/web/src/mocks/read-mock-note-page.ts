@@ -7,20 +7,23 @@ interface MockNotePageInput {
   readonly query?: string | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly showPrivate?: boolean | undefined;
+  readonly showRetired?: boolean | undefined;
   readonly after?: string | undefined;
 }
 
 // The active notes of the mock store, newest edit first, in pages of the size the API uses. A search
-// matches the words of the title, the tags and the body.
+// matches the words of the title, the tags and the body. A retired note shows only with showRetired.
 export function readMockNotePage(input: MockNotePageInput) {
   const skipped = input.after === undefined ? 0 : Number(input.after);
   const showPrivate = input.showPrivate === true;
+  const showRetired = input.showRetired === true;
   const words = (input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean);
 
   const matching = mockViewStore.notes
     .all()
     .filter((row) => !row.isForgotten && row.versions.length > 0)
     .filter((row) => showPrivate || !row.isPrivate)
+    .filter((row) => showRetired || row.retiredAt === null)
     .filter((row) => {
       const current = row.versions.at(-1);
       const text = `${current?.title} ${current?.tags.join(' ')} ${current?.body}`.toLowerCase();
@@ -50,6 +53,7 @@ export function readMockNotePage(input: MockNotePageInput) {
         updatedAt: current?.at ?? new Date(),
         backlinkCount: readMockBacklinks(row.note, showPrivate).length,
         isPrivate: row.isPrivate,
+        isRetired: row.retiredAt !== null,
         match: pickMatch(current?.body ?? '', words),
       };
     }),

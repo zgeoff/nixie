@@ -351,7 +351,8 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     };
 
     // A removal aborts every request in flight on the credential, so a fetch that races it ends
-    // with the removal's error instead of an answer, even while it waits on a refresh.
+    // with the removal's error instead of an answer, even while it waits on a refresh. The caller's
+    // own signal ends the fetch the same way, so a slow refresh cannot hold a call past its time.
     return async (input, init) => {
       const replayable = await readReplayableInit(init);
 
@@ -366,10 +367,17 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
         const sending = Promise.allSettled([sendWithRetry(input, { ...replayable, signal })]);
 
         // The race reports the outcome. A send that loses it ends in the background.
-        const [outcome] = await Promise.race([
+        const raced = await Promise.race([
           sending,
           waitForAbort(request.signal, new CredentialRemovedError(binding.spec.label)),
+          waitForCallerAbort(replayable?.signal),
         ]);
+
+        if (raced === 'aborted') {
+          throw new DOMException('the call ended before the request did', 'AbortError');
+        }
+
+        const [outcome] = raced;
 
         if (outcome.status === 'rejected') {
           throw outcome.reason;
@@ -531,6 +539,26 @@ function waitForAbort(signal: AbortSignal, error: Error): Promise<never> {
       'abort',
       () => {
         aborted.reject(error);
+      },
+      { once: true },
+    );
+  }
+
+  return aborted.promise;
+}
+
+// A promise that resolves when the caller's signal aborts, and never settles otherwise or without a
+// signal.
+function waitForCallerAbort(signal: AbortSignal | null | undefined): Promise<'aborted'> {
+  const aborted = Promise.withResolvers<'aborted'>();
+
+  if (signal?.aborted === true) {
+    aborted.resolve('aborted');
+  } else {
+    signal?.addEventListener(
+      'abort',
+      () => {
+        aborted.resolve('aborted');
       },
       { once: true },
     );

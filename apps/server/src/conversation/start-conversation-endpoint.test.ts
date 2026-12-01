@@ -1101,6 +1101,118 @@ test('it tries a search again after a server error, up to the attempts that the 
   expect(kagiStore.requests.findMany()).toHaveLength(2);
 });
 
+test('it returns the search of a retry that follows a server error as a success', async () => {
+  const nixie = await startInProcessNixie({
+    extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
+    extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
+  });
+
+  const api = await createTestClient(nixie);
+
+  await kagiStore.keys.create({ key: 'kagi-key-a' });
+
+  await kagiStore.results.create({
+    query: 'ferry timetable',
+    url: 'https://ferries.test/manly',
+    title: 'Manly ferry times',
+    snippet: 'Every 30 minutes.',
+    time: null,
+  });
+
+  kagiStore.hooks.failFirst = [{ status: 503 }];
+
+  nixie.guest.addReplies(
+    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { text: 'Every 30 minutes.' },
+  );
+
+  const records = await sendClientMessage(
+    api.client,
+    { text: 'How do I get to Manly?' },
+    'Every 30 minutes.',
+  );
+
+  expect(kagiStore.requests.findMany()).toHaveLength(2);
+
+  expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
+    outcome: 'result',
+    content: {
+      result: {
+        hits: [{ title: 'Manly ferry times', url: 'https://ferries.test/manly' }],
+      },
+    },
+  });
+});
+
+test('it waits the Retry-After time of a rate limit that Kagi answers, and then returns the search as a success', async () => {
+  const nixie = await startInProcessNixie({
+    extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
+    extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
+  });
+
+  const api = await createTestClient(nixie);
+
+  await kagiStore.keys.create({ key: 'kagi-key-a' });
+
+  await kagiStore.results.create({
+    query: 'ferry timetable',
+    url: 'https://ferries.test/manly',
+    title: 'Manly ferry times',
+    snippet: 'Every 30 minutes.',
+    time: null,
+  });
+
+  kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 2 }];
+
+  nixie.guest.addReplies(
+    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { text: 'Every 30 minutes.' },
+  );
+
+  const records = await sendClientMessage(
+    api.client,
+    { text: 'How do I get to Manly?' },
+    'Every 30 minutes.',
+  );
+
+  const [first, second] = kagiStore.requests.findMany();
+
+  expect((second?.receivedAtMs ?? 0) - (first?.receivedAtMs ?? 0)).toBeGreaterThanOrEqual(2000);
+
+  expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
+    outcome: 'result',
+  });
+});
+
+test('it returns a rate limit at once with its retry time when the Retry-After of Kagi passes the time budget', async () => {
+  const nixie = await startInProcessNixie({
+    extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
+    extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
+  });
+
+  const api = await createTestClient(nixie);
+
+  kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 600 }];
+
+  nixie.guest.addReplies(
+    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { text: 'Limited.' },
+  );
+
+  await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Limited.');
+
+  const searched = nixie.toolResults.at(-1);
+
+  invariant(searched);
+
+  expect(kagiStore.requests.findMany()).toHaveLength(1);
+
+  expect(JSON.parse(searched.result)).toMatchObject({
+    isError: true,
+    content: [{ type: 'text', text: expect.stringContaining('"kind":"rate_limited"') }],
+  });
+});
+
 test('it stops trying a search again when the wait would pass the time budget that the deployment sets', async () => {
   const nixie = await startInProcessNixie({
     extraConfig: [

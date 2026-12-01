@@ -4,6 +4,7 @@ import type { NoteIndex, NoteMeta, SearchMode } from '../index/start-note-index'
 import { hasEveryTag } from '../note/merge-tags';
 import { pickMatchSnippet } from '../note/pick-match-snippet';
 import { readNoteText } from '../note/read-note-text';
+import { readRetiredNotes } from '../note/read-retired-notes';
 
 export interface FindRequest {
   readonly query?: string;
@@ -16,10 +17,14 @@ export interface FindRequest {
 
   // false leaves out every private note, for the client's view
   readonly isPrivateShown?: boolean;
+
+  // true lists retired notes too
+  readonly isRetiredShown?: boolean;
 }
 
 interface FoundNote {
   readonly meta: NoteMeta;
+  readonly isRetired: boolean;
   readonly match: string | null;
   readonly score: { readonly words: number | null; readonly meaning: number | null } | null;
 }
@@ -45,20 +50,28 @@ export async function readFoundNotes(
 ): Promise<FoundNotes> {
   const tags = request.tags ?? [];
 
+  const retired = await readRetiredNotes(context.log.writer.db);
+
+  const isRetiredShown = request.isRetiredShown === true;
+
   const metas = index
     .listMetas()
     .filter(
       (meta) =>
-        hasEveryTag(meta.tags, tags) && (request.isPrivateShown !== false || !meta.isPrivate),
+        hasEveryTag(meta.tags, tags) &&
+        (request.isPrivateShown !== false || !meta.isPrivate) &&
+        (isRetiredShown || !retired.has(meta.noteID)),
     );
 
   const query = request.query?.trim() ?? '';
 
   if (query === '') {
-    return listNotes(metas, request);
+    return listNotes(metas, retired, request);
   }
 
-  const search = await index.readMatches(query, request.by ?? 'both');
+  const excludedIDs = isRetiredShown ? [] : [...retired.keys()];
+
+  const search = await index.readMatches(query, request.by ?? 'both', excludedIDs);
 
   const allowed = new Map(metas.map((meta) => [meta.noteID, meta]));
 
@@ -81,6 +94,7 @@ export async function readFoundNotes(
 
       return {
         meta,
+        isRetired: retired.has(meta.noteID),
         match: pickMatchSnippet(text?.body ?? '', words),
         score: { words: match.score ?? null, meaning: match.similarity ?? null },
       };
@@ -94,7 +108,11 @@ export async function readFoundNotes(
   };
 }
 
-function listNotes(metas: readonly NoteMeta[], request: FindRequest): FoundNotes {
+function listNotes(
+  metas: readonly NoteMeta[],
+  retired: ReadonlyMap<string, number>,
+  request: FindRequest,
+): FoundNotes {
   const direction = request.order === 'oldest' ? 1 : -1;
 
   const ordered = metas.toSorted(
@@ -108,7 +126,12 @@ function listNotes(metas: readonly NoteMeta[], request: FindRequest): FoundNotes
   const last = page.at(-1);
 
   return {
-    notes: page.map((meta) => ({ meta, match: null, score: null })),
+    notes: page.map((meta) => ({
+      meta,
+      isRetired: retired.has(meta.noteID),
+      match: null,
+      score: null,
+    })),
     next: start + findPageSize < ordered.length && last !== undefined ? buildCursor(last) : null,
     isMeaningPartial: false,
   };
@@ -119,7 +142,7 @@ export function buildCursor(meta: Pick<NoteMeta, 'editedAt' | 'shortID'>): strin
 }
 
 // The cursor names the last note of the page before, so the page starts after it, even when that
-// note has since moved.
+// note has since moved or left the list.
 function getStart(ordered: readonly NoteMeta[], cursor: string, direction: number): number {
   const at = ordered.findIndex((meta) => buildCursor(meta) === cursor);
 
@@ -127,9 +150,14 @@ function getStart(ordered: readonly NoteMeta[], cursor: string, direction: numbe
     return at + 1;
   }
 
-  const [editedAt = ''] = cursor.split('.');
+  const [editedAt = '', shortID = ''] = cursor.split('.');
   const edited = Number(editedAt);
-  const past = ordered.findIndex((meta) => direction * (meta.editedAt - edited) > 0);
+
+  const past = ordered.findIndex(
+    (meta) =>
+      direction * (meta.editedAt - edited) > 0 ||
+      (meta.editedAt === edited && direction * meta.shortID.localeCompare(shortID) > 0),
+  );
 
   return past === -1 ? ordered.length : past;
 }

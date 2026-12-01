@@ -64,3 +64,34 @@ test('#renderFailureMessage leaves out a retry time that no date holds', () => {
     status: 429,
   });
 });
+
+test('#renderFailureMessage gives connection_unavailable its status, reason, start time and reconnectUrl', () => {
+  const message = renderFailureMessage(
+    {
+      code: 'connection_unavailable',
+      unavailable: {
+        status: 'needs_consent',
+        sinceMs: Date.parse('2026-03-01T08:00:00Z'),
+        reconnectPath: '/settings/connections/workmail',
+      },
+    },
+    { nowMs: 0, detailChars: 100 },
+  );
+
+  expect(JSON.parse(message)).toStrictEqual({
+    origin: 'nixie',
+    kind: 'connection_unavailable',
+    status: 'needs_consent',
+    since: '2026-03-01T08:00:00.000Z',
+    reconnectUrl: '/settings/connections/workmail',
+  });
+});
+
+test('#renderFailureMessage leaves a reconnectUrl off every other code', () => {
+  const message = renderFailureMessage(
+    { code: 'no_answer', unavailable: { reconnectPath: '/settings/connections' } },
+    { nowMs: 0, detailChars: 100 },
+  );
+
+  expect(JSON.parse(message)).toStrictEqual({ origin: 'nixie', kind: 'no_answer' });
+});

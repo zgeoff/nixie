@@ -44,6 +44,27 @@ test('it applies a change to the one match and makes version 2', async () => {
   expect(awaited).toBe('Trips after a night under 2 C.');
 });
 
+test('it edits a retired note into a new version and leaves it retired', async () => {
+  const ctx = await setupTest();
+  const note = await ctx.write('Trips after a cold night.');
+
+  await ctx.call('notebook.retire', { note });
+
+  const outcome = await ctx.call('notebook.edit', { note, version: 1, body: 'Fixed in May.' });
+  const read = await ctx.call('notebook.read', { note });
+
+  invariant(read.status === 'ok');
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: { note, version: 2 },
+    record: { note, version: 2 },
+    hidden: { uuids: { [note]: expect.any(String) } },
+  });
+
+  expect(read.result['isRetired']).toBe(true);
+});
+
 test('it applies each change to the result of the last', async () => {
   const ctx = await setupTest();
   const note = await ctx.write('one two');

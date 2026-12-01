@@ -82,6 +82,13 @@ test("it fetches through a new fetcher process in a test build's fetch sandbox, 
       'localhost resolves to 127.0.0.1, which is not a public address',
       'localhost resolves to ::1, which is not a public address',
     ]),
+    failure: {
+      code: 'fetch_refused',
+      detail: expect.toBeOneOf([
+        'localhost resolves to 127.0.0.1, which is not a public address',
+        'localhost resolves to ::1, which is not a public address',
+      ]),
+    },
   });
 });
 

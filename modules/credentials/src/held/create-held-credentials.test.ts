@@ -995,6 +995,47 @@ test('it aborts a request in flight when its credential is removed', async () =>
   expect(failure).toBeInstanceOf(CredentialRemovedError);
 });
 
+test('it ends a request when its caller aborts while the refresh after a rejection waits', async () => {
+  const ctx = await setupTest();
+  const connection = await ctx.connectCredential();
+
+  const refreshing = Promise.withResolvers<void>();
+  let isRefreshSent = false;
+
+  ctx.provider.answerToken(async (request) => {
+    if (request.form['grant_type'] === 'refresh_token') {
+      isRefreshSent = true;
+
+      await refreshing.promise;
+
+      return Response.json({ access_token: 'fake-access-token-9', expires_in: 3600 });
+    }
+
+    return new Response('data', { status: 401 });
+  });
+
+  onTestFinished(() => {
+    refreshing.resolve();
+  });
+
+  const caller = new AbortController();
+
+  const sending = ctx.store.fetcher(connection.token, [ctx.provider.apiOrigin])(
+    `${ctx.provider.apiOrigin}/data`,
+    { signal: caller.signal },
+  );
+
+  await waitFor(() => {
+    expect(isRefreshSent).toBeTrue();
+  });
+
+  caller.abort();
+
+  const failure = await sending.catch((error: unknown) => error);
+
+  expect(failure).toMatchObject({ name: 'AbortError' });
+});
+
 test('it leaves the status of a reconnected credential alone when an older handle is rejected', async () => {
   const ctx = await setupTest();
   const connection = await ctx.connectCredential();

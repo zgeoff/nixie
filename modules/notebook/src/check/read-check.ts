@@ -1,6 +1,7 @@
 import type { NoteIndex } from '../index/start-note-index';
 import { readLinkReasons } from '../link/read-link-reasons';
 import { buildTargetKey, readTargetInfos } from '../link/read-target-infos';
+import { readRetiredNotes } from '../note/read-retired-notes';
 import type { NotebookContext, NotebookTables } from '../types';
 import type { CheckLink, NotebookCheck } from './build-check';
 import { buildCheck } from './build-check';
@@ -17,6 +18,8 @@ export async function readCheck(
   options: CheckReadOptions,
 ): Promise<NotebookCheck> {
   const notes = index.listMetas();
+
+  const retired = await readRetiredNotes(context.log.writer.db);
 
   const active = new Map(notes.map((meta) => [meta.noteID, meta]));
 
@@ -70,6 +73,7 @@ export async function readCheck(
       title: meta.title,
       editedAt: meta.editedAt,
       isPrivate: meta.isPrivate,
+      isRetired: retired.has(meta.noteID),
     })),
     links,
     {

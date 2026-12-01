@@ -38,7 +38,7 @@ test('it walks one hop by default over the links of a note, with the labels of e
     status: 'ok',
     result: {
       nodes: [
-        { note: boiler, hops: 0, title: 'Boiler' },
+        { note: boiler, hops: 0, title: 'Boiler', state: 'active' },
         { memory: item.shortID, hops: 1, gist: 'boiler serviced in March', state: 'active' },
       ],
       links: [
@@ -92,6 +92,37 @@ test('it follows links both ways, so a walk passes through an item to the other 
         { note: second, hops: 2, title: 'Second' },
       ],
     },
+  });
+});
+
+test("it shows a retired note's state and walks on past it to its neighbours", async () => {
+  const ctx = await setupTest();
+  const heating = await ctx.write('Heating');
+  const boiler = await ctx.write('Boiler notes');
+  const quotes = await ctx.write('Plumber quotes');
+
+  await ctx.call('notebook.link', { from: heating, to: { note: boiler }, type: 'cites' });
+  await ctx.call('notebook.link', { from: boiler, to: { note: quotes }, type: 'cites' });
+  await ctx.call('notebook.retire', { note: boiler });
+
+  const outcome = await ctx.call('notebook.walk', { from: heating, hops: 2 });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      nodes: [
+        { note: heating, hops: 0, title: 'Heating', state: 'active' },
+        { note: boiler, hops: 1, title: 'Boiler notes', state: 'retired' },
+        { note: quotes, hops: 2, title: 'Plumber quotes', state: 'active' },
+      ],
+      links: [
+        { from: heating, to: { note: boiler }, type: 'cites' },
+        { from: boiler, to: { note: quotes }, type: 'cites' },
+      ],
+      gone: [],
+      isCut: false,
+    },
+    record: { from: heating },
   });
 });
 

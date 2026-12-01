@@ -88,3 +88,9 @@ pre-push:
         node_modules/@zgeoff/chex/src/branch/read-branch-files.ts
       glob: '*.{ts,tsx,toml}'
       run: '{clear-git-env} bun x --no-install diet -- bun run test:related {files}'
+    # The baseline's type-aware lint calls oxlint itself, so it misses the
+    # TSRS_FAST=1 that lint:full sets, and tsrs-lint's full mode outgrows the
+    # hook's memory budget. lefthook merges this env into the baseline's job.
+    - name: chex-lint
+      env:
+        TSRS_FAST: '1'
