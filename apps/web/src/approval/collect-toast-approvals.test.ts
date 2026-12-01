@@ -80,3 +80,19 @@ test('it keeps an answered card that was open on this page and drops one that ne
 
   expect(toasts.map((item) => item.proposal.proposalID)).toStrictEqual(['a']);
 });
+
+test('it puts open cards before an answered card, even a newer one', () => {
+  const ctx = setupTest();
+
+  const toasts = collectToastApprovals({
+    reads: new Map([
+      ['a', ctx.buildRead('a', 1, 'pending')],
+      ['b', ctx.buildRead('b', 2, 'pending')],
+      ['c', ctx.buildRead('c', 3, 'approved')],
+    ]),
+    shownIDs: new Set(['c']),
+    dismissedIDs: new Set(),
+  });
+
+  expect(toasts.map((item) => item.proposal.proposalID)).toStrictEqual(['b', 'a', 'c']);
+});

@@ -499,21 +499,27 @@ test('it shows a card from its records when the model reply claims the action is
   ).toBe('approved');
 });
 
-test('it hides a dismissed toast in the conversation and keeps its proposal open on the approvals page', async () => {
+test('it keeps a dismissed toast hidden after a reload of the conversation, and keeps its proposal open on the approvals page', async () => {
   const ctx = await setupTest();
   const session = await store.sessions.create({});
-  const row = await store.approvalRows.create({ sentence: 'Send the tide table to the harbour.' });
+  const older = await store.approvalRows.create({ sentence: 'Send the mooring notice.' });
 
-  await store.records.create({
-    kind: 'policy.action_proposed',
-    proposal: { proposalID: row.proposalID, shortID: row.shortID },
+  const newer = await store.approvalRows.create({
+    sentence: 'Send the tide table to the harbour.',
   });
+
+  for (const row of [older, newer]) {
+    await store.records.create({
+      kind: 'policy.action_proposed',
+      proposal: { proposalID: row.proposalID, shortID: row.shortID },
+    });
+  }
 
   await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
 
   await waitForPage(
     ctx.view,
-    `document.querySelector('aside[aria-label="Approval"] [aria-label="Routine proposal"]') !== null`,
+    `document.querySelector('aside[aria-label="Approval"]')?.textContent.includes('Send the tide table to the harbour.') === true`,
     10_000,
   );
 
@@ -521,10 +527,16 @@ test('it hides a dismissed toast in the conversation and keeps its proposal open
     'document.querySelector(\'aside[aria-label="Approval"] button[type=button]\').click()',
   );
 
+  await ctx.view.navigate(ctx.appURL);
+
   await waitForPage(
     ctx.view,
-    `document.querySelector('aside[aria-label="Approval"]') === null`,
+    `document.querySelector('aside[aria-label="Approval"]')?.textContent.includes('Send the mooring notice.') === true`,
     10_000,
+  );
+
+  const reloaded = await ctx.view.evaluate(
+    `document.querySelector('aside[aria-label="Approval"]').textContent.includes('Send the tide table to the harbour.')`,
   );
 
   await ctx.view.navigate(`${ctx.appURL}/proposals`);
@@ -535,7 +547,9 @@ test('it hides a dismissed toast in the conversation and keeps its proposal open
     10_000,
   );
 
+  expect(reloaded).toBe(false);
+
   expect(
-    store.approvalRows.findFirst((query) => query.where({ proposalID: row.proposalID }))?.state,
+    store.approvalRows.findFirst((query) => query.where({ proposalID: newer.proposalID }))?.state,
   ).toBe('pending');
 });

@@ -36,11 +36,12 @@ const toastBar = css({
   marginBottom: '2',
 });
 
-// The newest card of the thread as a small toast, with the count of the others and a link to the
-// approvals page, where a dismissed card stays open.
+// Every card stays mounted, so a draft survives while another card shows. The card in front stays
+// there while it is open, so a newer proposal never takes it from a user who is answering it.
 export function ThreadApprovalToasts(props: ThreadApprovalToastsProps): ReactNode {
   const dismissed = useDismissedApprovals();
   const [shownIDs, setShownIDs] = useState<ReadonlySet<string>>(new Set());
+  const [frontID, setFrontID] = useState<string | null>(null);
   const reads = props.approvals.reads;
 
   const newlyOpen = [...reads.values()].filter(
@@ -51,37 +52,50 @@ export function ThreadApprovalToasts(props: ThreadApprovalToastsProps): ReactNod
     setShownIDs(new Set([...shownIDs, ...newlyOpen.map((item) => item.proposal.proposalID)]));
   }
 
-  const [newest, ...others] = collectToastApprovals({
+  const cards = collectToastApprovals({
     reads,
     shownIDs,
     dismissedIDs: dismissed.dismissedIDs,
   });
 
-  if (newest === undefined) {
+  const kept = cards.find((item) => item.proposal.proposalID === frontID && isOpenApproval(item));
+  const front = kept ?? cards[0];
+
+  if (front === undefined) {
     return null;
   }
+
+  if (front.proposal.proposalID !== frontID) {
+    setFrontID(front.proposal.proposalID);
+  }
+
+  const frontCardID = front.proposal.proposalID;
+  const othersCount = cards.length - 1;
 
   return (
     <aside aria-label="Approval" className={toast}>
       <div className={toastBar}>
         <Link to="/proposals">
-          {others.length === 0 ? 'Approvals' : `Approvals (${String(others.length)} more)`}
+          {othersCount === 0 ? 'Approvals' : `Approvals (${String(othersCount)} more)`}
         </Link>
         <button
           onClick={() => {
-            dismissed.dismiss(newest.proposal.proposalID);
+            dismissed.dismiss(frontCardID);
           }}
           type="button"
         >
           Dismiss
         </button>
       </div>
-      <ApprovalCard
-        defer={props.approvals.defer}
-        item={newest}
-        key={newest.proposal.proposalID}
-        onRefresh={props.approvals.refresh}
-      />
+      {cards.map((item) => (
+        <div hidden={item.proposal.proposalID !== frontCardID} key={item.proposal.proposalID}>
+          <ApprovalCard
+            defer={props.approvals.defer}
+            item={item}
+            onRefresh={props.approvals.refresh}
+          />
+        </div>
+      ))}
     </aside>
   );
 }

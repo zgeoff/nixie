@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { z } from 'zod';
+import { parseDismissedIDs } from './parse-dismissed-ids';
 
 const storageKey = 'nixie.dismissedApprovalToasts';
 
@@ -20,23 +20,26 @@ export function useDismissedApprovals(): DismissedApprovals {
 
       setDismissedIDs(next);
 
-      globalThis.sessionStorage.setItem(storageKey, JSON.stringify([...next]));
+      try {
+        globalThis.sessionStorage.setItem(storageKey, JSON.stringify([...next]));
+      } catch {
+        // A browser refuses the write when storage is full or blocked, and the toast still goes
+        // for this page.
+      }
     },
   };
 }
 
 function readDismissedIDs(): ReadonlySet<string> {
   // The server render has no storage, and shows no toast, so it reads nothing.
-  const text =
-    'sessionStorage' in globalThis ? globalThis.sessionStorage.getItem(storageKey) : null;
-
-  if (text === null) {
+  if (!('sessionStorage' in globalThis)) {
     return new Set();
   }
 
-  const raw: unknown = JSON.parse(text);
-  const ids = z.array(z.string()).safeParse(raw);
-  const dismissed = ids.success ? ids.data : [];
-
-  return new Set(dismissed);
+  try {
+    return parseDismissedIDs(globalThis.sessionStorage.getItem(storageKey));
+  } catch {
+    // A browser refuses the read when it blocks storage for the site.
+    return new Set();
+  }
 }

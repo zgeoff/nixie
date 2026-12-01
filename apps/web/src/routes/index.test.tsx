@@ -165,3 +165,50 @@ test('it dismisses a toast of a card that needs a passkey', async () => {
 
   expect(ctx.findRow(row.proposalID)?.state).toBe('pending');
 });
+
+test('it shows an open proposal, not the answered one, when the newest is answered while two older ones wait', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  await createDeviceSession();
+
+  await ctx.askForApproval({ sentence: 'Send the first note.' });
+  await ctx.askForApproval({ sentence: 'Send the second note.' });
+
+  const third = await ctx.askForApproval({
+    approveLabel: 'Send the third note',
+    sentence: 'Send the third.',
+  });
+
+  const rendered = renderRoute('/');
+
+  const toast = await rendered.findByRole('complementary', { name: 'Approval' }, { timeout: 4000 });
+  const answer = await within(toast).findByRole('button', { name: 'Send the third note' });
+
+  await user.click(answer);
+
+  await waitFor(() => {
+    expect(ctx.findRow(third.proposalID)?.state).toBe('approved');
+  });
+
+  const second = await within(toast).findByText('Send the second note.');
+
+  expect(second).toBeVisible();
+  expect(within(toast).getByRole('link', { name: 'Approvals (2 more)' })).toBeTruthy();
+});
+
+test('it shows no toast for a dismissal that sessionStorage holds in a form it cannot read', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  globalThis.sessionStorage.setItem('nixie.dismissedApprovalToasts', '{');
+
+  await ctx.askForApproval({ sentence: 'Send the tide table to the harbour office.' });
+
+  const rendered = renderRoute('/');
+
+  const toast = await rendered.findByRole('complementary', { name: 'Approval' }, { timeout: 4000 });
+
+  expect(toast).toBeTruthy();
+});
