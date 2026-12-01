@@ -95,26 +95,6 @@
             "name": "migration-tests",
             "from": ["migration-tests"],
             "to": ["migration-runner"],
-            "ignore": [
-              // checks that a later migration keeps the proposals this one holds
-              "libs/db/src/migrations/0025-memory-pin-proposals-migration.test.ts",
-              // checks that every later migration keeps the actions and indexes this one holds
-              "libs/db/src/migrations/0033-action-cancel-migration.test.ts",
-              // checks that every later migration keeps the links this one holds
-              "libs/db/src/migrations/0037-web-fetch-pages-migration.test.ts",
-              // checks that an older reader refuses the database the runner leaves
-              "libs/db/src/migrations/0096-client-devices-migration.test.ts",
-              // checks that an older reader refuses the database the runner leaves
-              "libs/db/src/migrations/0098-memory-item-erasure-migration.test.ts",
-              // starts from an empty database and checks an older reader refuses what the runner leaves
-              "libs/db/src/migrations/0100-places-migration.test.ts",
-              // checks that an older reader refuses the database the runner leaves
-              "libs/db/src/migrations/0102-erasure-target-index-migration.test.ts",
-              // checks that an older reader refuses the database the runner leaves
-              "libs/db/src/migrations/0103-expired-keys-migration.test.ts",
-              // checks that an older reader refuses the database the runner leaves
-              "libs/db/src/migrations/0105-drop-known-contacts-migration.test.ts"
-            ],
             "reason": "a migration test starts from createMigrationTestDB, which copies a migrated template"
           }
         ],
