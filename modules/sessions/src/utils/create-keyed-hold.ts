@@ -42,10 +42,10 @@ export function createKeyedHold<Value>(
 
       return state.held.value;
     },
-    readHeld: async () => {
+    readHeld: () => {
       const held = state.held;
 
-      return held === null ? null : await held.value;
+      return held === null ? Promise.resolve(null) : held.value;
     },
   };
 }

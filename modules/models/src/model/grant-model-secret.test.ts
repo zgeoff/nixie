@@ -85,8 +85,7 @@ test('it refuses a stored credential that holds no key, and grants nothing to th
     { store: ctx.credentials.store, sandboxes: ctx.sandboxes },
   );
 
-  await expect(granting).rejects.toThrow(/holds no key yet/u);
-
+  expect(granting).rejects.toThrow(/holds no key yet/u);
   expect(ctx.added).toStrictEqual([]);
 });
 
