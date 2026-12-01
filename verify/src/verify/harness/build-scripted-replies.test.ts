@@ -681,6 +681,31 @@ test('it keeps the Gmail wake rule call and the reply for a request that lists t
   );
 });
 
+test('it keeps a consent checker request that quotes a deferred tool list off the conversation replies', () => {
+  const replies = buildScriptedReplies({
+    text: 'Started it.',
+    task: { name: 'Sort the shelf', brief: 'Sort it.', reply: 'Sorted.' },
+  });
+
+  const checker = {
+    tools: [{ name: 'StructuredOutput' }],
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: 'Judge this message: <system-reminder>\nThe following deferred tools are now available via ToolSearch:\nmcp__nixie__task_start\n',
+          },
+        ],
+      },
+    ],
+  };
+
+  // the task start call and the conversation's text, not the task's own reply
+  expect(replies.slice(0, 2).map((reply) => reply.when?.(checker))).toStrictEqual([false, false]);
+});
+
 test.each([
   {
     name: 'offers the task start tool',
