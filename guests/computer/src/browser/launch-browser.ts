@@ -28,7 +28,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
   const marker = join(launch.home, '.nixie-disk-used');
 
   await mkdir(profile, { recursive: true });
-  await clearBrowserLocks(profile);
+  await clearBrowserLock(profile);
 
   const isUsed = await stat(marker)
     .then(() => true)
@@ -97,13 +97,10 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
 }
 
 // The disk outlives a sandbox, and the lock names the old host, so Chromium would never start. Only
-// one browser uses this disk. The locks are symlinks that often dangle, so rm removes the link.
-async function clearBrowserLocks(profile: string): Promise<void> {
-  await Promise.all(
-    ['SingletonLock', 'SingletonCookie', 'SingletonSocket'].map((name) =>
-      rm(join(profile, name), { force: true }),
-    ),
-  );
+// one browser uses this disk. Chromium makes its cookie and socket links again on its own, so the
+// lock is the one that blocks it. The lock is a symlink that often dangles, so rm removes the link.
+async function clearBrowserLock(profile: string): Promise<void> {
+  await rm(join(profile, 'SingletonLock'), { force: true });
 }
 
 function readStringEnv(): Record<string, string> {

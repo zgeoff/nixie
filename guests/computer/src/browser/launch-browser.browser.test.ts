@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCheckingProxy } from '@heynixie/egress/address';
@@ -125,12 +125,19 @@ test('it opens a page on a profile that another host locked', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-lock-'));
   const xvfb = await startXvfb();
 
+  onTestFinished(async () => {
+    xvfb.stop();
+
+    await rm(folder, { recursive: true, force: true });
+  });
+
   const profile = join(folder, 'browser', 'profile');
+  const links = ['SingletonLock', 'SingletonCookie', 'SingletonSocket'];
+  const staleTarget = (name: string) => join(folder, 'otherhost', name);
 
   await mkdir(profile, { recursive: true });
-  await symlink('otherhost-67', join(profile, 'SingletonLock'));
-  await symlink('otherhost-67', join(profile, 'SingletonCookie'));
-  await symlink(join(folder, 'otherhost', 'SingletonSocket'), join(profile, 'SingletonSocket'));
+
+  await Promise.all(links.map((name) => symlink(staleTarget(name), join(profile, name))));
 
   const state = await launchBrowser({
     home: join(folder, 'browser'),
@@ -141,16 +148,18 @@ test('it opens a page on a profile that another host locked', async () => {
     display: xvfb.display,
   });
 
-  onTestFinished(async () => {
-    await state.context.close();
-
-    xvfb.stop();
-
-    await rm(folder, { recursive: true, force: true });
-  });
+  onTestFinished(() => state.context.close());
 
   const page = await state.context.newPage();
   const sum = await page.evaluate(() => 1 + 1);
 
-  expect(sum).toBe(2);
+  const remaining = await Promise.all(
+    links.map((name) =>
+      readlink(join(profile, name))
+        .then((target) => target === staleTarget(name))
+        .catch(() => false),
+    ),
+  );
+
+  expect({ sum, remaining }).toStrictEqual({ sum: 2, remaining: [false, false, false] });
 });

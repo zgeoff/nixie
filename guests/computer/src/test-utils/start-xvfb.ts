@@ -2,12 +2,10 @@
 // locks its profile only when it opens on a display, so a test of that lock needs one. The display
 // listens on the abstract socket only: a host that cannot bind the socket file still works.
 export async function startXvfb(): Promise<{ display: string; stop: () => void }> {
-  const display = `:${String(100 + Math.floor(Math.random() * 900))}`;
-
+  // Xvfb picks a free display itself and writes its number to the pipe once it is ready
   const xvfb = Bun.spawn(
     [
       'Xvfb',
-      display,
       '-displayfd',
       '1',
       '-nolisten',
@@ -21,11 +19,18 @@ export async function startXvfb(): Promise<{ display: string; stop: () => void }
     { stdout: 'pipe', stderr: 'ignore' },
   );
 
-  // Xvfb writes the display number to this pipe when it is ready
-  await xvfb.stdout.getReader().read();
+  // Xvfb closes the pipe after it writes the number, or when it exits without one
+  const written = await new Response(xvfb.stdout).text();
+
+  const number = /^(?<number>\d+)\n/u.exec(written)?.groups?.['number'];
+
+  if (number === undefined) {
+    xvfb.kill();
+    throw new Error('Xvfb exited without naming a display');
+  }
 
   return {
-    display,
+    display: `:${number}`,
     stop: () => {
       xvfb.kill();
     },
