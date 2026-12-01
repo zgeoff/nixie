@@ -268,6 +268,18 @@ function failReply(reply: Exclude<CalledReply, { kind: 'image' }>): {
     };
   }
 
+  if (reply.kind === 'rate_limited') {
+    return {
+      failure: {
+        code: 'rate_limited',
+        status: 429,
+        ...(reply.retryAfterMs === null ? {} : { retryAfterMs: reply.retryAfterMs }),
+        detail: reply.reason,
+      },
+      isBilled: reply.isBilled,
+    };
+  }
+
   if (reply.kind === 'failed') {
     return { failure: { code: 'failed', detail: reply.reason }, isBilled: reply.isBilled };
   }

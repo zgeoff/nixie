@@ -2,6 +2,7 @@ import { buildReconnectPath } from '@heynixie/connections/connector';
 import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { buildConnectionUnavailable } from '@heynixie/tools/definition';
+import { buildConnectionChoice } from '../call/build-connection-choice';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { pickPinnedContexts } from '../call/pick-pinned-contexts';
 import { resolveLiveConnection } from '../call/resolve-live-connection';
@@ -52,7 +53,7 @@ export function makeResolveGmailInput(
     if (wanted !== undefined) {
       const [chosen] = live;
 
-      return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
+      return chosen === undefined ? forgottenOutcome : await resolveLiveConnection(chosen, input);
     }
 
     const [only] = live;
@@ -64,15 +65,10 @@ export function makeResolveGmailInput(
     }
 
     if (live.length > 1) {
-      const list = live.map((entry) => `${entry.connection} (${entry.account})`).join(', ');
-
-      return {
-        status: 'error',
-        message: `CONNECTION_REQUIRED: name one of these in the connection argument: ${list}`,
-      };
+      return buildConnectionChoice(live);
     }
 
-    return resolveLiveConnection(only, input);
+    return await resolveLiveConnection(only, input);
   };
 }
 

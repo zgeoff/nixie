@@ -50,6 +50,14 @@ export async function readRowContext(
   // A tool call holds one context, and notes one failure however many requests it sends.
   let hasNoted = false;
 
+  const noteCallFailed = async (callAtMs: number): Promise<void> => {
+    if (!hasNoted) {
+      hasNoted = true;
+
+      await writeCallFailed(context, row.connection_id, callAtMs);
+    }
+  };
+
   // A call registers the binding itself, so a context a tool holds across a consent that renewed the
   // connection reads the counter of its own time.
   const readResponse: ConnectionContext['fetch'] = async (input, init) => {
@@ -74,10 +82,8 @@ export async function readRowContext(
     const wasBroken = await probeConnectionBroken(context, row.connection_id);
 
     const noteOnce = async (): Promise<void> => {
-      if (wasBroken && !hasNoted) {
-        hasNoted = true;
-
-        await writeCallFailed(context, row.connection_id, callAtMs);
+      if (wasBroken) {
+        await noteCallFailed(callAtMs);
       }
     };
 
@@ -99,14 +105,22 @@ export async function readRowContext(
     connection: row.short_id,
     account: values?.account?.email ?? '',
     fetch: readResponse,
-    ...(pickRowAttention(row, context.now()) === 'needs_consent'
-      ? {
-          unavailable: {
-            status: 'needs_consent',
-            sinceMs: pickStatusSince(row, 'needs_consent'),
-            reconnectPath: buildReconnectPath(row.short_id),
-          },
-        }
-      : {}),
+    readUnavailable: async () => {
+      const fresh = await readConnectionRowByID(context.log, row.connection_id);
+
+      if (fresh === null || pickRowAttention(fresh, context.now()) !== 'needs_consent') {
+        return null;
+      }
+
+      if (options.isCaller === true) {
+        await noteCallFailed(context.now());
+      }
+
+      return {
+        status: 'needs_consent',
+        sinceMs: pickStatusSince(fresh, 'needs_consent'),
+        reconnectPath: buildReconnectPath(fresh.short_id),
+      };
+    },
   };
 }

@@ -41,7 +41,8 @@ call before then finds no connection, and a mail's HTML reads as unsupported.
   prefix of the item IDs, from the `connection` argument, or from the only live Google connection,
   and writes it into the input. A queued action's arguments therefore always name its connection. A
   call that names items of 2 connections fails with `mixed_connections`, and a call with no
-  connection to choose fails with `CONNECTION_REQUIRED`.
+  connection to choose fails with `connection_unavailable`, whose `detail` lists the connections to
+  name.
 - In a job run, a tool that the job's definition pins reaches only its pinned connections, as
   [job pins](./google-connections.md#job-pins) covers. A tool that the pins leave out reaches every
   live Google connection.

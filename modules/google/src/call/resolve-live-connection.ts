@@ -5,8 +5,13 @@ import { buildConnectionUnavailable } from '@heynixie/tools/definition';
 
 // Names a live connection in the call's input, or ends the call as connection_unavailable when the
 // connection's status stops its calls.
-export function resolveLiveConnection(live: ConnectorContext, input: JSONObject): InputResolution {
-  return live.unavailable === undefined
+export async function resolveLiveConnection(
+  live: ConnectorContext,
+  input: JSONObject,
+): Promise<InputResolution> {
+  const unavailable = await live.readUnavailable();
+
+  return unavailable === null
     ? { status: 'ok', input: { ...input, connection: live.connection } }
-    : buildConnectionUnavailable(live.unavailable);
+    : buildConnectionUnavailable(unavailable);
 }

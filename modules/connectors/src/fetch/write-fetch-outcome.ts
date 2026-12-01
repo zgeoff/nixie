@@ -1,4 +1,4 @@
-import type { ToolOutcome } from '@heynixie/tools/definition';
+import type { ConnectorFailure, ToolOutcome } from '@heynixie/tools/definition';
 import type { FetchReply } from '@heynixie/wire/fetch';
 import type { PageFetch } from '../page/page-fetch';
 import { pickPageView } from '../page/pick-page-view';
@@ -13,23 +13,46 @@ export function writeFetchOutcome(
   view: PageView,
 ): Promise<ToolOutcome> {
   if (outcome.kind === 'ended') {
-    return Promise.resolve({ status: 'error', message: outcome.reason });
+    return Promise.resolve(buildFetchFailure(outcome.failure));
   }
 
   if (outcome.kind === 'paused') {
-    return Promise.resolve({
-      status: 'error',
-      message: `${outcome.host} asked for a pause, so fetch it again in ${Math.ceil(outcome.leftMs / 1000)} seconds`,
-    });
+    return Promise.resolve(
+      buildFetchFailure({
+        code: 'rate_limited',
+        retryAfterMs: outcome.leftMs,
+        detail: `${outcome.host} asked for a pause, so fetch it again in ${Math.ceil(outcome.leftMs / 1000)} seconds`,
+      }),
+    );
   }
 
   if (outcome.kind === 'cached') {
     return Promise.resolve(pickPageView(outcome.page, view, true));
   }
 
+  if (isServerError(outcome.reply)) {
+    return Promise.resolve(
+      buildFetchFailure({
+        code: 'failed',
+        status: outcome.reply.status,
+        detail: `${outcome.reply.url} answered ${String(outcome.reply.status)}`,
+      }),
+    );
+  }
+
   return outcome.reply.kind === 'image'
     ? runImageResult(fetching, outcome.reply)
     : runPageResult(fetching, outcome.reply, outcome.sentURL, view);
+}
+
+function buildFetchFailure(failure: ConnectorFailure): ToolOutcome {
+  return { status: 'error', message: failure.detail ?? failure.code, failure };
+}
+
+// A site's server error is a failure that can clear, so the call retries it. A page that a block
+// page stands in for stays a page, because the block says why.
+function isServerError(reply: Extract<PassOutcome, { kind: 'reply' }>['reply']): boolean {
+  return reply.status >= 500 && (reply.kind === 'image' || reply.blocked === null);
 }
 
 type ImageReply = Extract<FetchReply, { readonly kind: 'image' }>;

@@ -28,6 +28,10 @@ export interface FakeGoogle {
 
   // what the API paths answer; every path not listed answers 200
   readonly apiAnswers: Map<string, { readonly status: number; readonly body: string }>;
+
+  // true makes every refresh answer invalid_grant, as Google does once the owner has revoked the
+  // grant
+  isGrantRevoked: boolean;
 }
 
 export interface FakeGoogleOptions {
@@ -47,6 +51,7 @@ export function answerGoogleConsent(
     accounts: new Map(),
     codeRequests: [],
     apiAnswers: new Map(),
+    isGrantRevoked: false,
   };
 
   let issued = 0;
@@ -63,6 +68,10 @@ export function answerGoogleConsent(
     issued += 1;
 
     if (request.form['grant_type'] === 'refresh_token') {
+      if (google.isGrantRevoked) {
+        return Response.json({ error: 'invalid_grant' }, { status: 400 });
+      }
+
       return Response.json({ access_token: `google-access-${String(issued)}`, expires_in: 3600 });
     }
 

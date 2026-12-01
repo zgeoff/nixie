@@ -84,9 +84,9 @@ test('it gives a connection that needs consent the status, its start and the pag
 
   await seedConnectionStatus(ctx, ctx.connectionID, { status: 'needs_consent', sinceMs: 5000 });
 
-  const context = await ctx.connections.readContext(ctx.connectionID);
+  const unavailable = await ctx.context?.readUnavailable();
 
-  expect(context?.unavailable).toStrictEqual({
+  expect(unavailable).toStrictEqual({
     status: 'needs_consent',
     sinceMs: 5000,
     reconnectPath: `/settings/connections/${listed?.connection}`,
@@ -98,7 +98,33 @@ test('it gives a failing connection no unavailable fields, because its calls sti
 
   await seedConnectionStatus(ctx, ctx.connectionID, { status: 'failing', reason: 'no_answer' });
 
-  const context = await ctx.connections.readContext(ctx.connectionID);
+  const unavailable = await ctx.context?.readUnavailable();
 
-  expect(context?.unavailable).toBeUndefined();
+  expect(unavailable).toBeNull();
+});
+
+test('it notes a call that a connection needing consent stops, once however often it asks', async () => {
+  const ctx = await setupTest();
+  const [live] = await ctx.connections.readLiveContexts();
+
+  await seedConnectionStatus(ctx, ctx.connectionID, { status: 'needs_consent' });
+
+  await live?.readUnavailable();
+  await live?.readUnavailable();
+
+  const notes = await ctx.readRecordPayloads('connection.call_failed');
+
+  expect(notes).toStrictEqual([{ connection: ctx.connectionID, callAtMs: ctx.clock.now() }]);
+});
+
+test('it notes no call for a context that is not a tool call', async () => {
+  const ctx = await setupTest();
+
+  await seedConnectionStatus(ctx, ctx.connectionID, { status: 'needs_consent' });
+
+  await ctx.context?.readUnavailable();
+
+  const notes = await ctx.readRecordPayloads('connection.call_failed');
+
+  expect(notes).toStrictEqual([]);
 });

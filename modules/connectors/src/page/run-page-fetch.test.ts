@@ -226,6 +226,34 @@ test('it returns the rate-limit reply of the named URL, with no third fetch', as
   });
 });
 
+test('it returns a server error of the site as a failure that names the status, and stores no page', async () => {
+  const ctx = await setupTest((url) =>
+    buildMockPageReply(url, { status: 502, text: 'Bad gateway' }),
+  );
+
+  const outcome = await ctx.runFetch('https://example.com/docs');
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'https://example.com/docs answered 502',
+    failure: {
+      code: 'failed',
+      status: 502,
+      detail: 'https://example.com/docs answered 502',
+    },
+  });
+});
+
+test('it keeps a 5xx reply that holds a blocked reason as a page', async () => {
+  const ctx = await setupTest((url) =>
+    buildMockPageReply(url, { status: 503, blocked: 'challenge', text: 'Checking your browser' }),
+  );
+
+  const outcome = await ctx.runFetch('https://example.com/docs');
+
+  expect(outcome).toMatchObject({ status: 'ok', result: { status: 503, blocked: 'challenge' } });
+});
+
 test('it sets off no fallback for a 403 with a blocked reason on the rewritten URL', async () => {
   const ctx = await setupTest((url) =>
     buildMockPageReply(url, {
@@ -254,7 +282,12 @@ test('it sets off no fallback for a failed reply on the rewritten URL, and retur
   const outcome = await ctx.runFetch('https://pypi.org/project/reefkit/');
 
   expect(ctx.requestedURLs).toHaveLength(1);
-  expect(outcome).toStrictEqual({ status: 'error', message: 'the page timed out' });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'the page timed out',
+    failure: { code: 'no_answer', detail: 'the page timed out' },
+  });
 });
 
 test('it stores no row when a forget ends the session during the fetch of the named URL', async () => {
@@ -306,6 +339,11 @@ test('it refuses the next fetch of a host that answered 429 with a wait, and fet
   expect(paused).toStrictEqual({
     status: 'error',
     message: 'example.com asked for a pause, so fetch it again in 60 seconds',
+    failure: {
+      code: 'rate_limited',
+      retryAfterMs: 60_000,
+      detail: 'example.com asked for a pause, so fetch it again in 60 seconds',
+    },
   });
 
   expect(other).toMatchObject({ status: 'ok', result: { url: 'https://example.org/a' } });
@@ -338,11 +376,21 @@ test('it pauses both the final host and the sent host after a redirect', async (
   expect(sent).toStrictEqual({
     status: 'error',
     message: 'example.com asked for a pause, so fetch it again in 60 seconds',
+    failure: {
+      code: 'rate_limited',
+      retryAfterMs: 60_000,
+      detail: 'example.com asked for a pause, so fetch it again in 60 seconds',
+    },
   });
 
   expect(final).toStrictEqual({
     status: 'error',
     message: 'www.example.org asked for a pause, so fetch it again in 60 seconds',
+    failure: {
+      code: 'rate_limited',
+      retryAfterMs: 60_000,
+      detail: 'www.example.org asked for a pause, so fetch it again in 60 seconds',
+    },
   });
 });
 
@@ -380,6 +428,11 @@ test('it ends with the pause error, rounded up to whole seconds, for a pause pas
   expect(outcome).toStrictEqual({
     status: 'error',
     message: 'example.com asked for a pause, so fetch it again in 42 seconds',
+    failure: {
+      code: 'rate_limited',
+      retryAfterMs: 41_500,
+      detail: 'example.com asked for a pause, so fetch it again in 42 seconds',
+    },
   });
 
   expect(ctx.clock.countPending()).toBe(0);
@@ -469,7 +522,12 @@ test('it passes a URL that does not parse to the fetch, and returns its refusal'
   const outcome = await ctx.runFetch('not a url');
 
   expect(ctx.requestedURLs).toStrictEqual(['not a url']);
-  expect(outcome).toStrictEqual({ status: 'error', message: 'the URL is not valid' });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'the URL is not valid',
+    failure: { code: 'fetch_refused', detail: 'the URL is not valid' },
+  });
 });
 
 test('it sets no pause for a 404', async () => {
@@ -535,6 +593,11 @@ test('it ends the second pass with the pause error when a same-host rewrite paus
   expect(outcome).toStrictEqual({
     status: 'error',
     message: 'pypi.org asked for a pause, so fetch it again in 60 seconds',
+    failure: {
+      code: 'rate_limited',
+      retryAfterMs: 60_000,
+      detail: 'pypi.org asked for a pause, so fetch it again in 60 seconds',
+    },
   });
 });
 
@@ -615,6 +678,10 @@ test('it ends the call at the URL scan when the sent URL holds a secret, with no
   expect(outcome).toStrictEqual({
     status: 'error',
     message: 'the URL holds a secret (rule test-rule), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail: 'the URL holds a secret (rule test-rule), so it was not fetched',
+    },
   });
 
   expect(ctx.adapter.created).toHaveLength(0);
@@ -780,6 +847,10 @@ test('it refuses a URL that holds a secret even when a page for it is stored', a
   expect(refusing).toStrictEqual({
     status: 'error',
     message: 'the URL holds a secret (rule test-rule), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail: 'the URL holds a secret (rule test-rule), so it was not fetched',
+    },
   });
 });
 
@@ -801,5 +872,9 @@ test('it refuses the stored page of a URL whose fetch ended at a site blocked si
   expect(refusing).toStrictEqual({
     status: 'error',
     message: 'the site is a place you blocked (k3p9m2x7qa), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail: 'the site is a place you blocked (k3p9m2x7qa), so it was not fetched',
+    },
   });
 });

@@ -52,10 +52,11 @@ false on `image.read` and `image.import` when the caps leave no room.
 
 A refusal of nixie's own check is a result with a `refusalCode`, never a thrown error. The model
 reads it and chooses. What the provider says goes by the
-[connector error codes](tool-calls.md#a-failed-direct-call): a refusal is `refused`, an error answer
-or a reply that is too big or does not decode is `failed`, and a draw that passes its time limit or
-throws is `no_answer`. Each of these 3 is an error whose message holds the code as JSON. A charge
-that the provider did not bill is credited, and nixie never retries a draw by itself.
+[connector error codes](tool-calls.md#a-failed-direct-call): a refusal is `refused`, a 429 is
+`rate_limited`, an error answer or a reply that is too big or does not decode is `failed`, and a
+draw that passes its time limit or throws is `no_answer`. Each of these 3 is an error whose message
+holds the code as JSON. A charge that the provider did not bill is credited, and nixie never retries
+a draw by itself.
 
 | Code                               | Cause                                                                      |
 | ---------------------------------- | -------------------------------------------------------------------------- |
@@ -112,6 +113,7 @@ interface ImageProvider {
 type DrawReply =
   | { kind: 'image'; mediaType: string; bytes: Uint8Array }
   | { kind: 'refused'; reason: 'safety' | 'other'; message: string; isBilled: boolean }
+  | { kind: 'rate_limited'; reason: string; retryAfterMs: number | null; isBilled: boolean }
   | { kind: 'failed'; reason: string; isBilled: boolean };
 ```
 
@@ -127,8 +129,10 @@ adapter returns with `[secret removed]`. The tool never keeps the text of a thro
 | `image-openai` | `images/generations` as JSON, or `images/edits` as multipart with each `image[]`                                             | Error code `moderation_blocked`; billed only when the moderation stage is output |
 | `image-gemini` | `interactions` with an image `response_format` for JPEG, the one image type the API gives; the aspect ratio follows the size | A reply with no image block, billed; a 400 that names a safety block, not billed |
 
-On any other HTTP error, or when the host is unreachable, the adapter returns `failed` unbilled. On
-a 200 reply that it cannot read, it returns `failed` billed, because the provider answered.
+On a 429, the adapter returns `rate_limited` unbilled, with the retry time that the `Retry-After`
+header names, and the tool reports it as `rate_limited`. On any other HTTP error, or when the host
+is unreachable, the adapter returns `failed` unbilled. On a 200 reply that it cannot read, it
+returns `failed` billed, because the provider answered.
 
 ## The config
 

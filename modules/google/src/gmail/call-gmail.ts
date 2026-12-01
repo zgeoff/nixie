@@ -1,7 +1,9 @@
 import type { ConnectorContext } from '@heynixie/connections/connector';
+import type { ConnectionUnavailable } from '@heynixie/tools/definition';
 import { readRetryAfterMs } from '@heynixie/tools/run';
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import { readGoogleError } from '../call/read-google-error';
+import { readUnavailableReply } from '../call/read-unavailable-reply';
 import type { GoogleHosts } from '../types';
 
 export type GmailCall =
@@ -19,6 +21,9 @@ export type GmailCall =
       // Gmail's own quota answer: 429, or 403 with a rate-limit reason
       readonly isRateLimit: boolean;
       readonly retryAfterMs: number | null;
+
+      // set when the connection needs consent now, whatever Google answered
+      readonly unavailable?: ConnectionUnavailable;
     };
 
 export interface GmailRequest {
@@ -72,5 +77,6 @@ export async function callGmail(
     reason: error.reason,
     isRateLimit: error.isRateLimit,
     retryAfterMs: readRetryAfterMs(response.headers, Date.now()),
+    ...(await readUnavailableReply(context, response.status)),
   };
 }

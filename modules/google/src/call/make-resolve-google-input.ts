@@ -4,6 +4,7 @@ import type { InputResolution, ToolResolveContext } from '@heynixie/tools/defini
 import { buildConnectionUnavailable } from '@heynixie/tools/definition';
 import { parseItemID } from '../gmail/parse-item-id';
 import type { GmailAccess } from '../gmail/types';
+import { buildConnectionChoice } from './build-connection-choice';
 import { forgottenOutcome } from './forgotten-outcome';
 import { pickPinnedContexts } from './pick-pinned-contexts';
 import { resolveLiveConnection } from './resolve-live-connection';
@@ -53,7 +54,7 @@ export function makeResolveGoogleInput(
     if (wanted !== undefined) {
       const [chosen] = live;
 
-      return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
+      return chosen === undefined ? forgottenOutcome : await resolveLiveConnection(chosen, input);
     }
 
     const [only] = live;
@@ -65,15 +66,10 @@ export function makeResolveGoogleInput(
     }
 
     if (live.length > 1) {
-      const list = live.map((entry) => `${entry.connection} (${entry.account})`).join(', ');
-
-      return {
-        status: 'error',
-        message: `CONNECTION_REQUIRED: name one of these in the connection argument: ${list}`,
-      };
+      return buildConnectionChoice(live);
     }
 
-    return resolveLiveConnection(only, input);
+    return await resolveLiveConnection(only, input);
   };
 }
 

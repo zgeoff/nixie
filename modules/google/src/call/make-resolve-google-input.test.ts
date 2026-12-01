@@ -1,42 +1,32 @@
 import { expect, test } from 'bun:test';
-import type { ConnectorContext } from '@heynixie/connections/connector';
+import {
+  googleScopes,
+  seedConnectionStatus,
+  startGoogleConnections,
+} from '@heynixie/connections/test-utils';
 import { makeResolveGoogleInput } from './make-resolve-google-input';
 
-function setupTest(live: readonly string[], stopped: readonly string[] = []) {
-  const answerNothing = () => Promise.resolve(new Response(live.join(',')));
+async function setupTest() {
+  const ctx = await startGoogleConnections();
 
-  const buildContext = (connection: string): ConnectorContext => ({
-    connectionID: `${connection}-id`,
-    connection,
-    account: `${connection}@example.test`,
-    fetch: answerNothing,
-    ...(stopped.includes(connection)
-      ? {
-          unavailable: {
-            status: 'needs_consent' as const,
-            sinceMs: Date.parse('2026-03-01T08:00:00Z'),
-            reconnectPath: `/settings/connections/${connection}`,
-          },
-        }
-      : {}),
+  ctx.google.accounts.set('code-club', {
+    sub: 'sub-club',
+    email: 'club@example.test',
+    scopes: googleScopes,
+    hasRefreshToken: true,
   });
 
-  const resolve = makeResolveGoogleInput(
-    {
-      readLiveContexts: (wanted) =>
-        Promise.resolve(
-          live
-            .filter((connection) => wanted === undefined || wanted === connection)
-            .map((connection) => buildContext(connection)),
-        ),
-      readPolledConnections: () => Promise.resolve(live),
-      probeLive: () => Promise.resolve(true),
-    },
-    ['event'],
-  );
+  const access = {
+    readLiveContexts: (wanted?: string) => ctx.connections.readLiveContexts(wanted),
+    readPolledConnections: () => Promise.resolve([]),
+    probeLive: () => Promise.resolve(true),
+  };
+
+  const resolve = makeResolveGoogleInput(access, ['event']);
 
   return {
-    resolve: (input: Record<string, string>, pinned?: readonly string[]) =>
+    ...ctx,
+    resolve: (input: Record<string, string | string[]>, pinned?: readonly string[]) =>
       resolve(input, {
         ...(pinned === undefined ? {} : { pinned }),
         run: {
@@ -50,9 +40,40 @@ function setupTest(live: readonly string[], stopped: readonly string[] = []) {
   };
 }
 
-test('it refuses a call when no Google account is connected', async () => {
-  const ctx = setupTest([]);
+test('it names the only live connection in the input', async () => {
+  const ctx = await setupTest();
 
+  await ctx.connect('code-work');
+
+  const [work] = await ctx.connections.list();
+  const outcome = await ctx.resolve({ query: 'x' });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    input: { query: 'x', connection: work?.connection ?? '' },
+  });
+});
+
+test('it takes the connection from the prefix of an item ID', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [, home] = await ctx.connections.list();
+  const outcome = await ctx.resolve({ event: `${home?.connection}.18c2f0` });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    input: {
+      event: `${home?.connection}.18c2f0`,
+      connection: home?.connection ?? '',
+    },
+  });
+});
+
+test('it ends a call as connection_unavailable with the reconnect page when no Google account is connected', async () => {
+  const ctx = await setupTest();
   const outcome = await ctx.resolve({ calendar: 'x' });
 
   expect(outcome).toStrictEqual({
@@ -66,8 +87,10 @@ test('it refuses a call when no Google account is connected', async () => {
   });
 });
 
-test('it ends a call as connection_unavailable when every pinned connection is forgotten', async () => {
-  const ctx = setupTest(['homemail']);
+test('it ends a call as connection_unavailable with no fields when every pinned connection is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-home');
 
   const outcome = await ctx.resolve({ calendar: 'x' }, ['gone']);
 
@@ -78,22 +101,171 @@ test('it ends a call as connection_unavailable when every pinned connection is f
   });
 });
 
-test('it ends a call as connection_unavailable with the status and reconnectUrl of a connection that needs consent', async () => {
-  const ctx = setupTest(['workmail'], ['workmail']);
+test('it ends a call as connection_unavailable with no fields for a connection that was forgotten', async () => {
+  const ctx = await setupTest();
 
-  const outcome = await ctx.resolve({ calendar: 'x' });
+  await ctx.connect('code-work');
+
+  const [work] = await ctx.connections.list();
+
+  await ctx.connections.forgetConnection(work?.connection ?? '');
+
+  const outcome = await ctx.resolve({ query: 'x', connection: work?.connection ?? '' });
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message:
-      '{"origin":"nixie","kind":"connection_unavailable","status":"needs_consent","since":"2026-03-01T08:00:00.000Z","reconnectUrl":"/settings/connections/workmail"}',
+    message: '{"origin":"nixie","kind":"connection_unavailable"}',
+    failure: { code: 'connection_unavailable' },
+  });
+});
+
+test('it ends a call as connection_unavailable that lists the connections to name when 2 are live and the call names none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [work, home] = await ctx.connections.list();
+  const outcome = await ctx.resolve({ query: 'x' });
+
+  const detail = `name one of these in the connection argument: ${work?.connection} (work@example.test), ${home?.connection} (home@example.test)`;
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: JSON.stringify({ origin: 'nixie', kind: 'connection_unavailable', detail }),
+    failure: { code: 'connection_unavailable', detail },
+  });
+});
+
+test('it asks for the connection when several pinned connections are live', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+  await ctx.connect('code-club');
+
+  const [work, home] = await ctx.connections.list();
+
+  const outcome = await ctx.resolve({ query: 'x' }, [
+    work?.connection ?? '',
+    home?.connection ?? '',
+  ]);
+
+  expect(outcome).toMatchObject({
+    status: 'error',
+    failure: {
+      code: 'connection_unavailable',
+      detail: `name one of these in the connection argument: ${work?.connection} (work@example.test), ${home?.connection} (home@example.test)`,
+    },
+  });
+});
+
+test('it names the one pinned connection when 2 are live and the call names none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [work] = await ctx.connections.list();
+  const outcome = await ctx.resolve({ query: 'x' }, [work?.connection ?? '']);
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    input: { query: 'x', connection: work?.connection ?? '' },
+  });
+});
+
+test('it refuses a connection argument outside the pins', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [work, home] = await ctx.connections.list();
+
+  const outcome = await ctx.resolve({ query: 'x', connection: home?.connection ?? '' }, [
+    work?.connection ?? '',
+  ]);
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: `NOT_PINNED: this task may use only these connections: ${work?.connection}`,
+  });
+});
+
+test('it refuses an ID with no connection prefix', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+
+  const outcome = await ctx.resolve({ event: '18c2f0' });
+
+  expect(outcome).toMatchObject({
+    status: 'error',
+    message: expect.stringContaining('BAD_ITEM_ID'),
+  });
+});
+
+test('it refuses items of 2 connections', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [work, home] = await ctx.connections.list();
+
+  const outcome = await ctx.resolve({
+    event: `${work?.connection}.a1`,
+    connection: home?.connection ?? '',
+  });
+
+  expect(outcome).toMatchObject({
+    status: 'error',
+    message: expect.stringContaining('mixed_connections'),
+  });
+});
+
+test('it ends a call as connection_unavailable with the status and reconnectUrl of a connection that needs consent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+
+  const [work] = await ctx.connections.list();
+  const [row] = await ctx.readRows();
+
+  await seedConnectionStatus(ctx, row?.connection_id ?? '', {
+    status: 'needs_consent',
+    sinceMs: Date.parse('2026-03-01T08:00:00Z'),
+  });
+
+  const outcome = await ctx.resolve({ query: 'x' });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: `{"origin":"nixie","kind":"connection_unavailable","status":"needs_consent","since":"2026-03-01T08:00:00.000Z","reconnectUrl":"/settings/connections/${work?.connection}"}`,
     failure: {
       code: 'connection_unavailable',
       unavailable: {
         status: 'needs_consent',
         sinceMs: Date.parse('2026-03-01T08:00:00Z'),
-        reconnectPath: '/settings/connections/workmail',
+        reconnectPath: `/settings/connections/${work?.connection}`,
       },
     },
   });
+});
+
+test('it notes the call that a connection needing consent stops as a failed call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+
+  const [row] = await ctx.readRows();
+
+  await seedConnectionStatus(ctx, row?.connection_id ?? '', { status: 'needs_consent' });
+
+  await ctx.resolve({ query: 'x' });
+
+  const notes = await ctx.readRecordPayloads('connection.call_failed');
+
+  expect(notes).toStrictEqual([{ connection: row?.connection_id, callAtMs: ctx.clock.now() }]);
 });

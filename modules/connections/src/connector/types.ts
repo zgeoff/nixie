@@ -177,8 +177,10 @@ export interface ConnectorContext {
   // the credential store's fetcher for this connection, limited to the connector's origins
   readonly fetch: ProviderFetch;
 
-  // set while the connection's status stops its calls
-  readonly unavailable?: ConnectionUnavailable;
+  // Reads the connection's status now, and gives what the model learns while the status stops the
+  // connection's calls, which only `needs_consent` does; null while they run. A tool's context notes
+  // a call that this stops as one that failed during the break.
+  readonly readUnavailable: () => Promise<ConnectionUnavailable | null>;
 }
 
 export interface ConnectionRef {

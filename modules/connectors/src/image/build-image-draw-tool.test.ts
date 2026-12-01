@@ -220,6 +220,31 @@ test('it credits a failure the provider did not bill', async () => {
   expect(spentMicros).toBe(0);
 });
 
+test('it reports a rate limit of the provider as rate_limited with its retry time', async () => {
+  const ctx = await setupTest();
+
+  ctx.main.replyWith(() => ({
+    kind: 'rate_limited',
+    reason: 'the provider answered 429',
+    retryAfterMs: 7000,
+    isBilled: false,
+  }));
+
+  const reply = await ctx.call('image.draw', { prompt: 'a cove' });
+
+  expect(reply).toStrictEqual({
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: expect.stringMatching(
+          /^\{"origin":"provider","kind":"rate_limited","status":429,"retryAfter":"[^"]+","detail":"the provider answered 429"\}$/u,
+        ),
+      },
+    ],
+  });
+});
+
 test('it keeps the charge of a failure the provider billed', async () => {
   const ctx = await setupTest();
 

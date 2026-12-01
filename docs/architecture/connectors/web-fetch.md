@@ -32,10 +32,13 @@ Every field of the result and every image is outside content, except the endorse
 because the page and every redirect along the way came from someone other than the user. The result
 schema marks the status code, the part number, the count of parts, the truncated mark and `isCached`
 as endorsed types, because a number and a boolean cannot carry the page's words, while a URL can
-carry text in its path. A refused or failed fetch returns an error with its reason, which the model
-reads. When a site's bot protection answers in place of the page, the result is a page with its
-status and a blocked reason, so the model can tell the user why the fetch has no content instead of
-retrying.
+carry text in its path. A refused fetch returns `fetch_refused` and a failed one `no_answer`, each
+with its reason as the `detail`. A reply with a status of 500 or more and no blocked reason returns
+`failed` with that status and stores no page. The tool sets `reachesProvider`, so the endpoint
+[retries](tool-calls.md#a-failed-direct-call) a failure that can clear, and the model reads the
+failure as an error. When a site's bot protection answers in place of the page, the result is a page
+with its status and a blocked reason, so the model can tell the user why the fetch has no content
+instead of retrying.
 
 A call names a page in one of these ways, and the tool refuses any other mix of keys:
 
@@ -127,9 +130,10 @@ before the fetch queue, so a wait never holds up a fetch of another host:
 - With no pause, the fetch goes on.
 - With a pause of `backoff_wait_ms` or less, the call waits out the pause and then fetches.
 - With a longer pause, the call sends no request. A rewritten URL takes the fallback, and any other
-  URL ends the call with a tool error,
+  URL ends the call with a `rate_limited` failure whose `detail` is
   `<host> asked for a pause, so fetch it again in <seconds> seconds`, where `<seconds>` is the time
-  left rounded up to a whole second. nixie stores nothing for it.
+  left rounded up to a whole second, and whose retry time is the time left. nixie stores nothing for
+  it.
 
 After a fetch, a reply with a status and no blocked reason sets a pause when its status is 429 or
 503, or when it carries `retryAfterMs`. A 2xx reply that carries `retryAfterMs` returns and stores
