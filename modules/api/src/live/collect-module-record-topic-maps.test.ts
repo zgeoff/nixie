@@ -10,10 +10,7 @@ import { buildAllowVerdict, buildMockWriteCaller } from '@heynixie/memory/test-u
 import { buildNotebookMemory, defaultNotebookSettings, startNotebook } from '@heynixie/notebook';
 import { buildNotebookToolCaller } from '@heynixie/notebook/test-utils';
 import { buildPromptWriteTool } from '@heynixie/prompts';
-import { startSpendWatcher } from '@heynixie/spend';
-import { buildMockGatewayStatus } from '@heynixie/spend/test-utils';
 import { createConversationTask, createTask } from '@heynixie/tasks/task';
-import { waitForCondition } from '@heynixie/testing';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import {
   deliverTriggerBatch,
@@ -39,7 +36,7 @@ import { collectModuleRecordTopicMaps } from './collect-module-record-topic-maps
 // The tests below make each change that a topic names, through the code that makes it in nixie,
 // and read the changed event of a stream that opened after the test's own setup.
 async function setupTest() {
-  const api = await startTestAPI(defaultAPISettings, { isSpendOn: true });
+  const api = await startTestAPI(defaultAPISettings);
 
   await createConversationTask(api.context);
 
@@ -400,42 +397,6 @@ test('it sends a changed event with the backups topic when a backup fails', asyn
   const changed = await changes.readChanged();
 
   expect(changed).toStrictEqual({ kind: 'changed', topics: ['backups'] });
-});
-
-test('it sends a changed event with the spend topic when the gateway stops answering', async () => {
-  const ctx = await setupTest();
-  const changes = await ctx.follow();
-
-  const stopping = new AbortController();
-
-  const spend = ctx.context.spend;
-
-  invariant(spend !== undefined, 'the test API holds a spend context when spend is on');
-
-  onTestFinished(() => {
-    stopping.abort();
-  });
-
-  ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'ok', value: buildMockGatewayStatus() });
-
-  startSpendWatcher({
-    context: spend,
-    log: () => {},
-    intervalMs: 20,
-    signal: stopping.signal,
-    isStartUnreachable: false,
-  });
-
-  // the first poll set what the next one compares to, so a poll that starts after the first has
-  // ended reads the change
-  await waitForCondition(() => ctx.spendGateway.readStatus.mock.calls.length >= 2);
-
-  // no stop is written for 30 s of no answer, so only the watcher's own notice tells the stream
-  ctx.spendGateway.readStatus.mockResolvedValue({ kind: 'unreachable', reason: 'no answer' });
-
-  const changed = await changes.readChanged();
-
-  expect(changed).toStrictEqual({ kind: 'changed', topics: ['spend'] });
 });
 
 test('it sends a changed event with the tasks and definitions topics when a task is created', async () => {

@@ -95,12 +95,13 @@ test('it reads a cancelled event with the status cancelled', async () => {
   expect(outcome).toMatchObject({ status: 'ok', result: { status: 'cancelled' } });
 });
 
-test('it fails the read of an event that does not exist', async () => {
+test('it refuses the read of an event that does not exist', async () => {
   const ctx = await setupTest();
   const outcome = await ctx.runRead('k3x9m2p7qa.missing');
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'UNKNOWN_EVENT: no event has the ID k3x9m2p7qa.missing',
+    message: 'no event has the ID k3x9m2p7qa.missing',
+    failure: { code: 'refused', detail: 'no event has the ID k3x9m2p7qa.missing' },
   });
 });

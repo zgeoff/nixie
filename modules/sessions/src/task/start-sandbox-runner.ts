@@ -4,6 +4,7 @@ import { subscribeToRecordCommits, writeRecords } from '@heynixie/log/records';
 import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import {
+  SandboxCountsUnreachableError,
   bindHarness,
   grantModelSecret,
   modelSessionCleanupCompletedCodec,
@@ -12,7 +13,6 @@ import {
 } from '@heynixie/models';
 import type { GrantSpec } from '@heynixie/sandbox';
 import { readSandboxOwners } from '@heynixie/sandbox';
-import { SandboxCountsUnreachableError } from '@heynixie/spend';
 import type { TaskRun } from '@heynixie/tasks/runs';
 import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
 import {

@@ -1,6 +1,7 @@
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
+import { buildMissingOutcome } from '../call/build-missing-outcome';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import { maxAttachmentBytes, readAttachmentContent } from '../call/read-attachment-content';
@@ -113,7 +114,7 @@ export function buildDriveReadTool(deps: GoogleDeps): ToolDefinition {
 
       if (read.kind !== 'file') {
         return read.kind === 'missing'
-          ? { status: 'error', message: `UNKNOWN_FILE: no file has the ID ${parsed.data.file}` }
+          ? buildMissingOutcome(`no file has the ID ${parsed.data.file}`)
           : buildFailureOutcome(read.failure);
       }
 

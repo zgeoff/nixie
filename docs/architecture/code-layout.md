@@ -36,13 +36,12 @@ libs/       shared code that belongs to no domain
   such as `libs/wire` and `libs/egress`, and speaks to nixie through the wire formats of `libs/wire`
   over the sandbox's route back to nixie.
 
-The workspace globs cover those 5 folders, the Pulumi component, the root `verify/`, `integration/`
-and `evals/` packages, and each spike in `research/` except those the root `workspaces` list
-excludes. The spikes join the workspace so that CI typechecks them, and they stand outside the
-package rules here: a spike pins the exact versions it ran against, imports product files by path
-with a `@boundaries-ignore` comment, and has no tests that CI runs. A spike whose pins conflict with
-the workspace stays out of it and installs on its own, as do the Agent SDK spikes under
-`docs/design/`.
+The workspace globs cover those 5 folders, the Pulumi component, the root `verify/` and `evals/`
+packages, and each spike in `research/` except those the root `workspaces` list excludes. The spikes
+join the workspace so that CI typechecks them, and they stand outside the package rules here: a
+spike pins the exact versions it ran against, imports product files by path with a
+`@boundaries-ignore` comment, and has no tests that CI runs. A spike whose pins conflict with the
+workspace stays out of it and installs on its own.
 
 `deploy/` holds the deployment artifacts nixie ships: the Compose recipe in `deploy/compose/`, the
 [reference Kubernetes manifests](deployment/kubernetes.md) in `deploy/kubernetes/`, and the
@@ -61,8 +60,8 @@ Pulumi program supplies them. That is the one exception to the catalog rule belo
 pins the versions the component's tests run against. These rules don't cover the spikes in
 `research/`.
 
-A library package is consumed as source, and nothing builds it before use. Its `exports` map lists a
-few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
+A workspace package is consumed as source, and nothing builds it before use. Its `exports` map lists
+a few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
 Those entry files sit in `src/entries/<area>/index.ts`: `@heynixie/tools/registry` is
 `modules/tools/src/entries/registry/index.ts`. A package that is one area, such as `libs/retry`,
 keeps `.`, pointing at `./src/index.ts`. A package with several areas has no `.`. These packages are
@@ -113,36 +112,35 @@ dependency against the rules in the root `turbo.json`. The check fails on a depe
 deny, an import of a workspace package that the importer does not declare, an import of a file
 outside the importer's package, and a cycle between packages.
 
-| Tag           | Packages                                           | May depend on                                                         |
-| ------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
-| `app`         | `apps/server`, `apps/model-gateway`                | the other apps, the client, the backup job, modules, adapters, libs   |
-| `client`      | `apps/web`                                         | libs without `server-only`                                            |
-| `sidecar`     | `apps/backup-job`                                  | modules, libs                                                         |
-| `core`        | the core modules                                   | core modules, libs                                                    |
-| `feature`     | the feature modules                                | modules, libs                                                         |
-| `leaking`     | the core modules that still reach a feature module | modules, libs                                                         |
-| `adapter`     | `adapters/*`                                       | modules, libs                                                         |
-| `guest`       | `guests/*`                                         | libs without `server-only`                                            |
-| `lib`         | `libs/*`                                           | libs                                                                  |
-| `deploy`      | `deploy/pulumi-k8s`                                | no workspace package                                                  |
-| `verify`      | `verify/`                                          | the apps, the client, the backup job, modules, adapters, libs         |
-| `integration` | `integration/`                                     | the apps, the client, the backup job, modules, adapters, libs         |
-| `eval`        | `evals/`                                           | the apps, the client, the backup job, modules, adapters, guests, libs |
+| Tag       | Packages                            | May depend on                                                         |
+| --------- | ----------------------------------- | --------------------------------------------------------------------- |
+| `app`     | `apps/server`, `apps/model-gateway` | the other apps, the client, the backup job, modules, adapters, libs   |
+| `client`  | `apps/web`                          | libs without `server-only`                                            |
+| `sidecar` | `apps/backup-job`                   | modules, libs                                                         |
+| `core`    | the core modules                    | core modules, libs                                                    |
+| `feature` | the feature modules                 | modules, libs                                                         |
+| `leaking` | no module today                     | modules, libs                                                         |
+| `adapter` | `adapters/*`                        | modules, libs                                                         |
+| `guest`   | `guests/*`                          | libs without `server-only`                                            |
+| `lib`     | `libs/*`                            | libs; a `server-only` lib only from a `server-only` lib               |
+| `deploy`  | `deploy/pulumi-k8s`                 | no workspace package                                                  |
+| `verify`  | `verify/`                           | the apps, the client, the backup job, modules, adapters, libs         |
+| `eval`    | `evals/`                            | the apps, the client, the backup job, modules, adapters, guests, libs |
 
 The backup job's own source imports libs alone, so it never reaches the modules that hold the
 deployment key; its `e2e/` suites seed real log data, so its dev dependencies reach the modules. An
 app may depend on the other deployables, so its `e2e/` suites can read their test helpers. Nothing
-depends on the `verify`, `integration` and `eval` packages, so their wide rules never let production
-code reach test code. A module tagged `core` never depends on a feature module. A module tagged
-`leaking` still does, until the work item that removes its leak lands, as
+depends on the `verify` and `eval` packages, so their wide rules never let production code reach
+them. A module tagged `core` never depends on a feature module. The `leaking` tag lets a module
+depend on a feature module while its leak stays open, and no module holds it today, as
 [feature switches](deployment/server.md#feature-switches) explains.
 
 - **Libs depend only on libs.** A guest or a client therefore never reaches a module through a lib,
   because no lib can depend on one.
 - **`server-only`** marks a lib that only server-side packages and the test suites may use:
   `libs/db` and `libs/secret-scan`. Its rule allows dependents tagged `app`, `sidecar`, `core`,
-  `leaking`, `feature`, `adapter`, `server-only`, `verify`, `integration` or `eval`, so a guest or a
-  client that declares it fails the check.
+  `leaking`, `feature`, `adapter`, `server-only`, `verify` or `eval`, so a guest or a client that
+  declares it fails the check.
 - **An adapter depends only on the module that owns its interface.** Check this rule in review,
   because the tags allow any module.
 - **Modules form no cycles.** `turbo boundaries` refuses a cycle, so a module that needs work from a
@@ -174,41 +172,41 @@ and evals run it outside one, as [tests and checks](#tests-and-checks) describes
 Each module package covers one area of the architecture. Read the doc the table links for the
 package.
 
-| Package       | Area                                                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `log`         | [The event log](core/event-log.md), keys, projections and the [single writer](core/database.md)                                                     |
-| `tasks`       | [Tasks](core/tasks.md), [leases](core/leases-and-restart-sweep.md), the inbox, waits and timers                                                     |
-| `actions`     | [The action queue](core/actions.md), attempts, outcomes and retries                                                                                 |
-| `models`      | [Model profiles](core/model-profiles.md), roles, cost, the harness definitions and the `model.*` session records                                    |
-| `sessions`    | The [conversation's turns](core/conversation-turns.md), [session opening](core/session-opening.md) and each system task's own session               |
-| `compaction`  | The [compactor](core/compaction.md) and its summary records                                                                                         |
-| `triggers`    | [Triggers](core/triggers.md): the trigger core, the arming hook, the watermark and the fire times                                                   |
-| `mail`        | [The assistant's mailbox](core/mailbox.md): the mail host interface, the stored mail, the mail tools and the send                                   |
-| `definitions` | [The definitions](core/definitions.md) and the path source                                                                                          |
-| `prompts`     | The built-in [prompts](core/prompts.md), their parts and templates, and the render that applies the overrides                                       |
-| `policy`      | [The decision point](policy/decision-point.md) and its fixed rules                                                                                  |
-| `api`         | [The API](channels/api.md): the oRPC router, device sessions and the live stream                                                                    |
-| `devices`     | [Devices](channels/devices.md): the device record, the screen state, the layouts, the pages and their events, the open streams and the device tools |
-| `calls`       | [Voice calls](channels/calls.md): the call state, its records, its price and budget, and the speech layer interface                                 |
-| `sandbox`     | The [sandbox adapter](connectors/sandboxes.md) interface, sandboxes by kind and the sandbox double                                                  |
-| `tools`       | The [tool endpoint](connectors/tool-calls.md) per task run                                                                                          |
-| `credentials` | The [credential store](connectors/credentials.md): the reference resolver, the fetcher, the model grant and the own-value set                       |
-| `connections` | The [credential database](connectors/credential-database.md): the database backend for OAuth tokens and the forget of a connection                  |
-| `connectors`  | The [web fetch](connectors/web-fetch.md), [time](connectors/time.md) and [search](connectors/search.md) and [image](connectors/images.md) tools     |
-| `google`      | [Google](connectors/google-connections.md): the connector, the Gmail, Calendar and Drive tools, the Gmail arrival source and the provider interface |
-| `coding`      | [Coding tasks](core/coding-tasks.md): the runner, its tools, the trigger source on a session's events and the release of a session                  |
-| `memory`      | The [memory store](memory/store.md) and its context                                                                                                 |
-| `notebook`    | The [notebook](memory/notebook.md): notes, their links, the tools and the forget                                                                    |
-| `backup`      | The snapshot sets and receipts of [backups](deployment/backups.md) and their schedule                                                               |
-| `ops`         | The health checks behind [the server's](deployment/server.md) health endpoint                                                                       |
-| `skills`      | [Skills](core/skills.md): the pins, the catalog, the skill tools and the skill proposals                                                            |
-| `proposals`   | The review lifecycle that [skill proposals](core/skills.md#skills-that-nixie-writes) run on: its moves, its lapse time and the lapse sweep          |
-| `turn-inputs` | The [turn-input log](policy/turn-input-log.md): the capture of a step, the intake, the removals and the reading                                     |
-| `budgets`     | [Budgets](policy/budgets.md): the ledger, the limits, the periods and the charges                                                                   |
-| `spend`       | [The spending stop](policy/spending-stop.md): the gate, the route limits, the raises, the plan logins and the display currency                      |
-| `mcp`         | [The MCP proxy](connectors/mcp-proxy.md): the servers, their tool listings, the pins, the sign-in and the calls                                     |
-| `phone`       | [The assistant's phone](connectors/phone.md): the stored texts, the phone tools, the arrival source and the provider interface                      |
-| `reminders`   | [Reminders](core/reminders.md): the reminder records, their tools and their moves                                                                   |
+| Package       | Area                                                                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log`         | [The event log](core/event-log.md), keys, projections and the [single writer](core/database.md)                                                                                        |
+| `tasks`       | [Tasks](core/tasks.md), [leases](core/leases-and-restart-sweep.md), the inbox, waits and timers                                                                                        |
+| `actions`     | [The action queue](core/actions.md), attempts, outcomes and retries                                                                                                                    |
+| `models`      | [Model profiles](core/model-profiles.md), roles, cost, the harness definitions and the `model.*` session records                                                                       |
+| `sessions`    | The [conversation's turns](core/conversation-turns.md), [session opening](core/session-opening.md) and each system task's own session                                                  |
+| `compaction`  | The [compactor](core/compaction.md) and its summary records                                                                                                                            |
+| `triggers`    | [Triggers](core/triggers.md): the trigger core, the arming hook, the watermark and the fire times                                                                                      |
+| `mail`        | [The assistant's mailbox](core/mailbox.md): the mail host interface, the stored mail, the mail tools and the send                                                                      |
+| `definitions` | [The definitions](core/definitions.md) and the path source                                                                                                                             |
+| `prompts`     | The built-in [prompts](core/prompts.md), their parts and templates, and the render that applies the overrides                                                                          |
+| `policy`      | [The decision point](policy/decision-point.md) and its fixed rules                                                                                                                     |
+| `api`         | [The API](channels/api.md): the oRPC router, device sessions and the live stream                                                                                                       |
+| `devices`     | [Devices](channels/devices.md): the device record, the screen state, the layouts, the pages and their events, the open streams and the device tools                                    |
+| `calls`       | [Voice calls](channels/calls.md): the call state, its records, its price and budget, and the speech layer interface                                                                    |
+| `sandbox`     | The [sandbox adapter](connectors/sandboxes.md) interface, sandboxes by kind and the sandbox double                                                                                     |
+| `tools`       | The [tool endpoint](connectors/tool-calls.md) per task run                                                                                                                             |
+| `credentials` | The [credential store](connectors/credentials.md): the reference resolver, the fetcher, the model grant and the own-value set                                                          |
+| `connections` | The [credential database](connectors/credential-database.md): the database backend for OAuth tokens and the forget of a connection                                                     |
+| `connectors`  | The [web fetch](connectors/web-fetch.md), [time](connectors/time.md) and [search](connectors/search.md) and [image](connectors/images.md) tools                                        |
+| `google`      | [Google](connectors/google-connections.md): the connector, the Gmail, Calendar and Drive tools, the Gmail arrival source and the provider interface                                    |
+| `coding`      | [Coding tasks](core/coding-tasks.md): the runner, its tools, the trigger source on a session's events and the release of a session                                                     |
+| `memory`      | The [memory store](memory/store.md) and its context                                                                                                                                    |
+| `notebook`    | The [notebook](memory/notebook.md): notes, their links, the tools and the forget                                                                                                       |
+| `backup`      | The snapshot sets and receipts of [backups](deployment/backups.md) and their schedule                                                                                                  |
+| `ops`         | The health checks behind [the server's](deployment/server.md) health endpoint                                                                                                          |
+| `skills`      | [Skills](core/skills.md): the pins, the catalog, the skill tools and the skill proposals                                                                                               |
+| `proposals`   | The review lifecycle that [skill proposals](core/skills.md#skills-that-nixie-writes) run on: its moves, its lapse time and the lapse sweep                                             |
+| `turn-inputs` | The [turn-input log](policy/turn-input-log.md): the capture of a step, the intake, the removals and the reading                                                                        |
+| `budgets`     | [Budgets](policy/budgets.md): the ledger, the limits, the periods and the charges                                                                                                      |
+| `spend`       | [The spending stop](policy/spending-stop.md): the gate, the route limits, the raises, the plan logins and the display currency, and the records, projections and gate hold of the stop |
+| `mcp`         | [The MCP proxy](connectors/mcp-proxy.md): the servers, their tool listings, the pins, the sign-in and the calls                                                                        |
+| `phone`       | [The assistant's phone](connectors/phone.md): the stored texts, the phone tools, the arrival source and the provider interface                                                         |
+| `reminders`   | [Reminders](core/reminders.md): the reminder records, their tools and their moves                                                                                                      |
 
 The other packages each hold one piece the modules and apps share:
 
@@ -221,6 +219,9 @@ The other packages each hold one piece the modules and apps share:
   computer sandbox.
 - `adapters/definitions-repo-github` is the definitions repo on GitHub's API.
 - `adapters/sandbox-imp` is the sandbox adapter on imp.
+- `adapters/skill-source-github` is the skills module's source of vendored skills on GitHub's API:
+  it reads a skill's folder at one commit, through a page reader that the server passes in from the
+  web fetch.
 - `adapters/search-kagi` is the search tool's provider on Kagi's search API.
 - `adapters/connector-google` is the google module's provider on Google: its hosts, its OAuth
   consent, its setup steps and its scope check.
@@ -230,8 +231,9 @@ The other packages each hold one piece the modules and apps share:
   and on the Gemini API.
 - `adapters/speech-gpt-live` is the calls module's speech layer on OpenAI's GPT-Live.
 - `adapters/phone-twilio` is the phone module's provider on Twilio.
-- `adapters/spend-model-gateway` is the spend module's client of the model gateway's
-  [control listener](policy/model-gateway.md#the-control-listener).
+- `adapters/spend-model-gateway` gives the models module its spend reads and limits through the
+  model gateway's [control listener](policy/model-gateway.md#the-control-listener). The gateway runs
+  as its own process, outside the server, so the server reaches it as an outside system.
 - `adapters/rates-frankfurter` is the spend module's source of the
   [display currency's](policy/metering.md#the-display-currency) rate, on the Frankfurter API.
 - `adapters/encoder-onnx` is the memory module's text encoder, which runs a pinned embedding model
@@ -267,15 +269,16 @@ The other packages each hold one piece the modules and apps share:
 
 ## Tests and checks
 
-Tests run on `bun test`, and each unit test sits beside the module it tests, as `x.test.ts` beside
-`x.ts`. A lint rule refuses a test file outside `e2e/` and `integration/` with no module of its name
-beside it. The only test folders at the root are `integration/`, which runs one flow across several
-packages in one process, and `evals/`, which checks committed evaluation reports against the code.
-Each app that a test starts as a program holds its whole-program suites in its own `e2e/` folder,
-such as the [crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in
-packages: the spawned-nixie harness in the server's test utilities, the helpers that build the web
-client and the backup job in those apps' test utilities, and the eval helpers in the memory module
-and the conversation guest.
+Tests run on `bun test`, and each unit test sits beside the source file it tests, as `x.test.ts`
+beside `x.ts`. A lint rule refuses a test file outside `e2e/` with no source file of its name beside
+it. A test that runs one flow across several packages sits beside the source file that wires those
+packages, most often in the server's `apps/server/src/`. The only test folder at the root is
+`evals/`, which checks committed evaluation reports against the code. Each app that a test starts as
+a program holds its whole-program suites in its own `e2e/` folder, such as the
+[crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in packages: the
+spawned-nixie harness in the server's test utilities, the helpers that build the web client and the
+backup job in those apps' test utilities, and the eval helpers in the memory module and the
+conversation guest.
 
 The product tests that run the Agent SDK's `query()` live in `guests/conversation`, the one product
 package that imports the SDK. They run against the guest's own stub model, so none of them needs an
@@ -297,11 +300,10 @@ A test outside a module seeds that module's records through the module, so a sch
 only the module and its tests. The actions, tasks, memory, connectors, backup, prompts and log
 modules publish a seeder from their `test-utils` export, and the API module publishes the identity
 seeder. The db lib keeps row seeds for its own storage tests, because it sits below every module.
-The API module, the sessions module, the server app, the backup job and `integration/` each have a
-`buildSeeder`, and a test of those reaches the seeds through `ctx.seed`. The lint rules
-`zgeoff/seed-only` and `zgeoff/test-beside-seed` run as errors. The
-[seeding reference](../../.agents/skills/testing/references/seeding.md) holds the rules for writing
-a seed.
+The API module, the sessions module, the server app and the backup job each have a `buildSeeder`,
+and a test of those reaches the seeds through `ctx.seed`. The lint rules `zgeoff/seed-only` and
+`zgeoff/test-beside-seed` run as errors. The `testing` skill's "Seeding" reference holds the rules
+for writing a seed.
 
 ### Test builds
 

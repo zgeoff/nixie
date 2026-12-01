@@ -21,6 +21,7 @@ import { writeTestTriggerFire } from '../../test-utils/write-test-trigger-fire';
 import type { RunStep, TasksTables } from '../../types';
 import { taskRevivedCodec } from '../../utils/task-revived-codec';
 import { createTask } from '../create-task';
+import { writeTaskLimitRaise } from '../limit/write-task-limit-raise';
 import { runDueTimers } from '../run-due-timers';
 import { runTaskStep } from '../run-task-step';
 import { writeTaskControl } from '../write-task-control';
@@ -967,4 +968,164 @@ test('it claims a definition task from the started pool and no other', async () 
 
   expect(unstarted).toBeNull();
   expect(started?.lease.workID).toBe(taskID);
+});
+
+test('it claims a started task with no report shape that waits on a message', async () => {
+  const ctx = await setupTest();
+
+  const definitions = { snapshotHash: 'sha256:test' };
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'task.created',
+      definitions,
+      thread: 't6p4',
+      payload: {
+        taskID: 't6p4',
+        isConversation: false,
+        state: 'ready',
+        startedBy: 'conversation',
+        startStep: 'conversation:1',
+        options: {
+          model: null,
+          profile: null,
+          persona: 'none',
+          memory: 'none',
+          tools: ['tasks.list', 'task.message', 'task.report'],
+          report: 'wake',
+          limits: { turns: 25, dollars: 2 },
+        },
+      },
+      erasable: { name: 'Tide tables' },
+    },
+    { kind: 'owner_message', definitions, thread: 't6p4' },
+  ]);
+
+  const claim = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    taskID: 't6p4',
+  });
+
+  expect(claim?.lease.workID).toBe('t6p4');
+});
+
+test('it raises the limit of a task that a limit end paused, and claims it again', async () => {
+  const ctx = await setupTest();
+
+  const definitions = { snapshotHash: 'sha256:test' };
+  const runID = 'b5e1d3f7-2222-4333-8444-555566667777';
+
+  await writeRecords(ctx.context.log, [
+    {
+      kind: 'task.created',
+      definitions,
+      thread: 't8q6',
+      payload: {
+        taskID: 't8q6',
+        isConversation: false,
+        state: 'ready',
+        startedBy: 'conversation',
+        startStep: 'conversation:1',
+        options: {
+          model: null,
+          profile: null,
+          persona: 'none',
+          memory: 'none',
+          tools: ['tasks.list', 'task.message', 'task.report'],
+          report: 'next_turn',
+          limits: { turns: 25, dollars: 2 },
+        },
+      },
+      erasable: { name: 'Ferry times' },
+    },
+    { kind: 'owner_message', definitions, thread: 't8q6' },
+    {
+      kind: 'task.run_opened',
+      definitions,
+      thread: 't8q6',
+      payload: {
+        taskID: 't8q6',
+        runID,
+        openedByStep: 't8q6:1',
+        origin: { kind: 'owner', sequence: 2 },
+        definitionID: null,
+        definitionHash: null,
+        triggerKey: null,
+        carriesRunID: null,
+        briefID: null,
+        report: { mode: 'next_turn', target: 'conversation' },
+        reportShape: null,
+        limits: { turns: 25, dollars: 2, calls: {} },
+      },
+    },
+    {
+      kind: 'task.paused',
+      definitions,
+      thread: 't8q6',
+      payload: { taskID: 't8q6', resumeState: 'ready' },
+    },
+    {
+      kind: 'task.limit_reached',
+      definitions,
+      thread: 't8q6',
+      payload: {
+        taskID: 't8q6',
+        stepKey: 't8q6:1',
+        used: { turns: 25, dollars: 0.4 },
+        limits: { turns: 25, dollars: 2 },
+      },
+    },
+    {
+      kind: 'task.run_ended',
+      definitions,
+      thread: 't8q6',
+      payload: {
+        taskID: 't8q6',
+        runID,
+        cause: 'limit',
+        detail: { meter: 'turns', used: 25, limit: 25 },
+        endedBy: 'step:t8q6:1',
+        definitionID: null,
+        triggerKey: null,
+        carriesRunID: null,
+        used: { turns: 25, dollars: 0.4, calls: {} },
+        reportID: 'r3k7',
+        reportTo: 'conversation',
+        delivery: 'next_turn',
+      },
+      erasable: { body: 'The run stopped at its 25 turns limit before it wrote a summary.' },
+    },
+    {
+      kind: 'task.limit_notice',
+      definitions,
+      thread: 'conversation',
+      payload: {
+        taskID: 't8q6',
+        used: { turns: 25, dollars: 0.4 },
+        limits: { turns: 25, dollars: 2 },
+      },
+    },
+  ]);
+
+  const raise = await writeTaskLimitRaise(ctx.context, {
+    taskID: 't8q6',
+    limits: { turns: 40 },
+  });
+
+  const claim = await claimTask(ctx.context, {
+    holder: 'runner-a',
+    leaseMs: 60_000,
+    taskID: 't8q6',
+  });
+
+  expect(raise).toStrictEqual({
+    status: 'raised',
+    state: 'ready',
+    isPauseRequested: false,
+    limits: { turns: 40, dollars: 2 },
+    sandboxLimit: null,
+  });
+
+  expect(claim?.lease.workID).toBe('t8q6');
 });

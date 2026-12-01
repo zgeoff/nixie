@@ -1,5 +1,6 @@
-import { spendProviderHeldCodec, spendRouteHeldCodec } from '@heynixie/log/pause';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { spendProviderHeldCodec } from '../record/spend-provider-held-codec';
+import { spendRouteHeldCodec } from '../record/spend-route-held-codec';
 import { readSpendProviderHolds } from '../stop/read-spend-provider-holds';
 import { readSpendProviderStops } from '../stop/read-spend-provider-stops';
 import { readSpendRouteHolds } from '../stop/read-spend-route-holds';

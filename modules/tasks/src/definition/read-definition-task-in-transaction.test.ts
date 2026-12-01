@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { writeStepCommit } from '../step/write-step-commit';
 import { writeStepError } from '../step/write-step-error';
 import { claimTask } from '../task/projection/claim-task';
 import { writeTaskControl } from '../task/write-task-control';
 import { seedDefinitionTask } from '../test-utils/seed-definition-task';
 import { startTestTasks } from '../test-utils/start-test-tasks';
+import { useStubHold } from '../test-utils/use-stub-hold';
 import { writeTestTriggerFire } from '../test-utils/write-test-trigger-fire';
 import { readDefinitionTaskInTransaction } from './read-definition-task-in-transaction';
 
@@ -273,7 +273,7 @@ test('it answers wait while the spending stop stands', async () => {
     definitionHash: 'hash-1',
   });
 
-  await buildLogSeeder(ctx.context).spendStop();
+  useStubHold('spend').hold();
 
   const result = await ctx.readAnswer('water-the-tomatoes');
 

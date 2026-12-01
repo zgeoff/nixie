@@ -16,11 +16,11 @@ export const ignoredPaths = [
   '**/*.test.tsx',
   'research/**',
   'evals/**',
-  'integration/**',
 
   // The braces also match the deleted files of the removed root e2e workspace, whose verify CLI and
-  // helpers moved to `verify/` and each app's `test-utils`, which map as core paths.
-  '{e2e,apps/*/e2e}/**',
+  // helpers moved to `verify/` and each app's `test-utils`, which map as core paths, and of the
+  // removed integration workspace, whose suites and helpers moved beside the modules that wire them.
+  '{e2e,apps/*/e2e,integration}/**',
 
   // 2. Build, lint, CI and editor wiring, which Bun never reads when it runs the source.
   '**/tsconfig*.json',
@@ -84,7 +84,7 @@ export const ignoredPaths = [
   //    that the server's test build or the harness bundles: a change to one changes the app a
   //    journey drives. A new package's test helpers stay unmapped until you choose.
   'modules/{api,budgets,compaction,connections,devices,models,notebook,ops,phone,prompts,proposals,reminders,sessions,skills,spend,tools,triggers,turn-inputs}/src/test-utils/**',
-  'adapters/{connector-google,definitions-repo-github,encoder-onnx,image-gemini,image-openai,phone-twilio,rates-frankfurter,sandbox-imp,search-kagi,speech-gpt-live,spend-model-gateway}/src/test-utils/**',
+  'adapters/{connector-google,definitions-repo-github,encoder-onnx,image-gemini,image-openai,phone-twilio,rates-frankfurter,sandbox-imp,search-kagi,skill-source-github,speech-gpt-live,spend-model-gateway}/src/test-utils/**',
   'guests/{codex,conversation}/src/test-utils/**',
   'libs/{async,clock,contract,db,logger,periods,retry,secret-scan,task-control,wire}/src/test-utils/**',
   '{modules,adapters}/*/src/mocks/**',
@@ -176,6 +176,20 @@ const featureSwitch = [
   'apps/server/src/deployment/deployment-config-schema.ts',
   'apps/server/config.schema.json',
   buildPartGlob('front-part-declarations,work-part-declarations'),
+] as const;
+
+// What the spending feature is made of: its module, the hold list of the tasks it fills, the plan
+// login of the models, the answers of the API while it is off, the
+// server's spend inputs and the web client's spending page
+const spend = [
+  'modules/spend/**',
+  'modules/tasks/src/gate/hold-sources.ts',
+  'modules/models/src/codex/plan-login.ts',
+  'modules/api/src/session/{create-spend-off-procedures,create-host-spend-off-procedures}.ts',
+  'apps/server/src/spend/**',
+  'apps/web/src/spend/**',
+  'apps/web/src/components/spend-*.tsx',
+  'apps/web/src/routes/spend.tsx',
 ] as const;
 
 const calls = [
@@ -357,18 +371,19 @@ const ownPaths = {
   'mcp-servers': mcp,
   'mcp-off': mcp,
   'live-updates': pause,
-  'job-skills': ['modules/skills/**', 'apps/server/src/skill/**', ...definitions],
+  'job-skills': [
+    'modules/skills/**',
+    'adapters/skill-source-github/**',
+    'apps/server/src/skill/**',
+    ...definitions,
+  ],
   'spend-routes': [
-    'modules/spend/**',
-    'modules/api/src/spend/**',
-    'apps/server/src/spend/**',
-    'apps/web/src/spend/**',
-    'apps/web/src/components/spend-*.tsx',
+    ...spend,
     'apps/model-gateway/**',
     'adapters/spend-model-gateway/**',
     'adapters/rates-frankfurter/**',
-    'apps/web/src/routes/spend.tsx',
   ],
+  'spend-off': [...spend, ...featureSwitch],
   'computer-browser': computer,
   'computer-shell': computer,
   'computer-screen': computer,

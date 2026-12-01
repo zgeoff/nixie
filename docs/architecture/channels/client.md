@@ -194,12 +194,13 @@ those reads stop, once a stream opens again.
 The page also says when nixie is failing to answer: the conversation's last step failed and its
 errors in a row reached the limit at which another task would fail. A turn that
 [the model API refused](../core/conversation-turns.md#a-call-the-model-api-refuses) shows the notice
-at its first failure, with the cause in plain words, such as "Claude quota reached". The notice
+at its first failure, with the cause in plain words, such as "Claude quota reached", which the model
+provider writes under its own name and the failed step's record carries as its `cause`. The notice
 gives the time of the next try, or says that the turn waits for the user's retry. It sits below the
 conversation, next to the newest message, with a Retry button that runs the failed turn again at
 once. The notice goes once a step commits or the user retries. The page reads all of it from the
-failed step's record, which holds the errors in a row, the limit, the reason and the retry time, or
-that the step waits for a retry.
+failed step's record, which holds the errors in a row, the limit, the reason, the cause and the
+retry time, or that the step waits for a retry.
 
 A long step can push that record off the newest page, so the page read also returns the thread's
 newest step end, and the notice reads it beside the records.
@@ -246,6 +247,11 @@ error, so the user can confirm again and finish the cleanup. A message whose tex
 another reason, such as a
 [reset of the conversation](../core/event-log.md#resetting-the-conversation) or a key that fails to
 decrypt, leaves the view with no placeholder.
+
+The confirmation of a message, a memory item and a note ends with the line "The model provider keeps
+anything nixie already sent it.", because a forget cannot recall a request that already reached the
+provider. [The context doc](../memory/context.md#forgetting-and-the-live-session) states what the
+provider keeps.
 
 The view drops a message's text when a forget record that names it arrives, and shows the message as
 removed on every device, such as "nixie — removed", with no text and no forget control. A read shows
@@ -600,10 +606,20 @@ client. The conversation fills the height below the bar.
 
 ## Approvals
 
-A proposal shows as a card, in the conversation under the record that created it and on the
-approvals page at `/proposals`. The card's text and state come from the proposal's row, read through
-`approvals.readProposals`, and never from a model's reply, so a reply that claims the action is done
-leaves the card pending.
+A proposal shows as a card on the approvals page at `/proposals`, and in the conversation as a toast
+beside the message list, never in it. The card's text and state come from the proposal's row, read
+through `approvals.readProposals`, so a model's reply that claims the action is done leaves the card
+pending.
+
+The toast shows one card, the newest that was open since the page loaded, and keeps it in front
+while it stays open, so a newer proposal never takes it from a user who is answering it. The other
+cards wait behind it with their drafts. The toast shows how many wait, links to the approvals page,
+and has the same buttons as the page. An answered card shows its outcome in the toast until the user
+dismisses it, unless an open card is waiting, which then takes the toast.
+
+The user can dismiss a toast, including one for a card that needs a passkey. Dismissing hides the
+toast for the browser session, in session storage, and sends nothing to the host. It does not
+answer, decline or withdraw the proposal, so the card stays open on the approvals page.
 
 A rule's [sentence](../policy/rules.md#rendering) marks its outcome with `**` and each value with
 backticks. The client shows the outcome in bold and each value as code wherever it shows a rule: the
@@ -699,12 +715,13 @@ when the task joined one or has let go of it at a stop. A coding task offers no 
 interrupt, so a stopped one offers only Close.
 
 While nixie is paused, every signed-in page shows a banner with the cause in words, a restore, you
-or the spending limit, and since when, beside a Resume nixie button that acts at once. A restore
-pause also lists each task that the restore left to check, with a link to the task, its state at the
-backup, whether a step was running, and its actions without an outcome. The client reads the pause
-state again when the `nixie` topic changes, and reads the task list again when that state changes.
-The dashboard shows a Pause nixie button while nothing pauses nixie, and neither button asks to
-confirm.
+or the spending limit, and since when, beside a Resume nixie button that acts at once. A pause with
+the cause `spending` shows no Resume nixie button, because
+[the spending stop](../policy/spending-stop.md) refuses `nixie.resume`. A restore pause also lists
+each task that the restore left to check, with a link to the task, its state at the backup, whether
+a step was running, and its actions without an outcome. The client reads the pause state again when
+the `nixie` topic changes, and reads the task list again when that state changes. The dashboard
+shows a Pause nixie button while nothing pauses nixie, and neither button asks to confirm.
 
 A ready, running, waiting or paused task that nixie's pause stops shows as paused by nixie, and its
 listed state is `paused`. It offers its own Resume, which runs that task alone. A done, stopped,

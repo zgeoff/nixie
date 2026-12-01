@@ -1,18 +1,19 @@
 import { expect, test } from 'bun:test';
-import { readSpendLedger } from '@heynixie/budgets';
+import { readLedger } from '@heynixie/budgets';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { JSONObject, RecordKinds } from '@heynixie/log/records';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { modelsConfigSchema } from '@heynixie/models';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import { sandboxCreatedCodec } from '@heynixie/sandbox';
-import { createPlanLoginsHolder, spendProjections } from '@heynixie/spend';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
+import { useStubHold } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import type { GuestToolRun, ToolOutcome, ToolStepHold } from '@heynixie/tools/definition';
 import { buildMockToolContext, buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
+import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { startTestSessionHost } from '../test-utils/start-test-session-host';
 import { startWorkerTool } from './start-worker-tool';
 
@@ -36,8 +37,11 @@ interface SetupConfig {
   readonly limits?: Readonly<Record<string, number>>;
   readonly workerRuns?: { readonly max: number; readonly whenFull: 'wait' | 'error' };
 
-  // the spending stop's day turn limit; absent means no spending stop
-  readonly spendDayTurns?: number;
+  // set when the server has a spending stop; its check trips the stop when `tripped` is set
+  readonly hasSpendStop?: boolean;
+
+  // the stop's check trips the stop from its first call
+  readonly isTripped?: boolean;
 
   // the profile of the worker role; worker-plan is a codex profile with a ChatGPT plan login
   readonly workerProfile?: 'worker-direct' | 'worker-plan';
@@ -54,7 +58,6 @@ async function setupTest(config: SetupConfig = {}) {
   const host = await startTestSessionHost({
     clock,
     tools: [fetchTool],
-    projections: spendProjections,
   });
 
   const prices = { input: 3, cache_write: 3.75, cache_write_1h: 6, cached_input: 0.3, output: 15 };
@@ -160,10 +163,11 @@ async function setupTest(config: SetupConfig = {}) {
     return host.context.definitions();
   };
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
 
   // each spending check reads the time once, so a test can wait for a call's check
-  const spendChecks = { count: 0 };
+  const stop = useStubHold('spend');
+  const spendChecks = { count: 0, isTripped: config.isTripped === true };
 
   const worker = await startWorkerTool({
     models,
@@ -201,26 +205,21 @@ async function setupTest(config: SetupConfig = {}) {
     },
     ...(config.workerRuns === undefined ? {} : { workerRuns: config.workerRuns }),
     ...(config.isGatewayOn === true ? { gateway } : {}),
-    ...(config.spendDayTurns === undefined
-      ? {}
-      : {
-          spend: {
-            gateway,
-            log: host.context.log,
-            clock: {
-              now: () => {
-                spendChecks.count += 1;
+    ...(config.hasSpendStop === true
+      ? {
+          spend: buildStubTurnStop({
+            checkTurns: () => {
+              spendChecks.count += 1;
 
-                return clock.now();
-              },
-              sleep: clock.sleep,
+              if (spendChecks.isTripped) {
+                stop.hold();
+              }
+
+              return Promise.resolve();
             },
-            zone: 'UTC',
-            limits: { dayTurns: config.spendDayTurns, dayTurnCap: 2000, monthTurns: 20_000 },
-            definitions: host.context.definitions,
-            planLogins: createPlanLoginsHolder(),
-          },
-        }),
+          }),
+        }
+      : {}),
   });
 
   host.defer(() => worker.stop());
@@ -299,6 +298,7 @@ async function setupTest(config: SetupConfig = {}) {
     clock,
     gateway,
     spendChecks,
+    spendHold: stop,
     spent,
     destroys,
     stoppedRuns,
@@ -313,7 +313,7 @@ async function setupTest(config: SetupConfig = {}) {
       return entries.map((entry) => entry.record);
     },
     readLedger: async () => {
-      const rows = await readSpendLedger(host.context.log.writer.db);
+      const rows = await readLedger(host.context.log.writer.db);
 
       return rows.map((row) => ({ counter: row.counter, unit: row.unit, amount: row.amount }));
     },
@@ -616,7 +616,7 @@ test('it refuses a tool of memory, and writes no worker record', async () => {
 });
 
 test('it refuses a worker at the turn limit of the spending stop, and starts no sandbox', async () => {
-  const ctx = await setupTest({ spendDayTurns: 0 });
+  const ctx = await setupTest({ hasSpendStop: true, isTripped: true });
   const outcome = await ctx.callWorker({ question: 'Which cafes are open?' });
   const owners = await ctx.readOwners();
 
@@ -631,7 +631,7 @@ test('it refuses a worker at the turn limit of the spending stop, and starts no 
 test('it refuses a worker while a spending stop stands, with no spending checks configured, and starts no sandbox', async () => {
   const ctx = await setupTest();
 
-  await ctx.seed.spendStop();
+  ctx.spendHold.hold();
 
   const outcome = await ctx.callWorker({ question: 'Which cafes are open?' });
   const owners = await ctx.readOwners();
@@ -645,7 +645,7 @@ test('it refuses a worker while a spending stop stands, with no spending checks 
 });
 
 test('it fails a worker on a plan profile whose login the gateway holds no answer for, and sends no turn', async () => {
-  const ctx = await setupTest({ spendDayTurns: 1000, workerProfile: 'worker-plan' });
+  const ctx = await setupTest({ hasSpendStop: true, workerProfile: 'worker-plan' });
   const outcome = await ctx.callWorker({ question: 'Which cafes are open?' });
 
   const turns = ctx.guest.received.flatMap((entry) =>
@@ -661,7 +661,7 @@ test('it fails a worker on a plan profile whose login the gateway holds no answe
 });
 
 test('it refuses a worker whose wait for a slot ends after the turn count reached the limit', async () => {
-  const ctx = await setupTest({ spendDayTurns: 1, workerRuns: { max: 1, whenFull: 'wait' } });
+  const ctx = await setupTest({ hasSpendStop: true, workerRuns: { max: 1, whenFull: 'wait' } });
 
   const gate = Promise.withResolvers<void>();
 
@@ -679,14 +679,7 @@ test('it refuses a worker whose wait for a slot ends after the turn count reache
   // a read on the one connection runs after the check's reads, so the second call waits for its slot
   await ctx.readOwners();
 
-  await writeRecords(ctx.context.log, [
-    {
-      kind: 'model.turn_ended',
-      definitions: ctx.context.definitions(),
-      thread: 'conversation',
-      payload: {},
-    },
-  ]);
+  ctx.spendChecks.isTripped = true;
 
   gate.resolve();
 
@@ -702,7 +695,7 @@ test('it refuses a worker whose wait for a slot ends after the turn count reache
 });
 
 test('it runs a worker under the turn limit of the spending stop', async () => {
-  const ctx = await setupTest({ spendDayTurns: 1000 });
+  const ctx = await setupTest({ hasSpendStop: true });
 
   ctx.guest.addKindReplies('worker', { text: 'Three cafes are open.' });
 

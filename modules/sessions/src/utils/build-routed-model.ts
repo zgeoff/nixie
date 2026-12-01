@@ -1,5 +1,5 @@
 import type { ResolvedProfile } from '@heynixie/models';
-import { buildGatewayBaseURL } from '@heynixie/spend';
+import { buildGatewayBaseURL } from '@heynixie/models';
 import type { TurnProfile } from '@heynixie/wire/guest';
 
 export interface RoutedModelInput {

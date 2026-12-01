@@ -59,6 +59,7 @@ const messageSchema = z.object({
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 
 const taskSchema = z.object({
+  cause: z.string().optional(),
   errorLimit: z.int().optional(),
   errors: z.int().optional(),
   isWaitingForRetry: z.boolean().optional(),

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { readReminderList } from '../reminder/read-reminder-list';
@@ -27,6 +28,23 @@ async function setupTest() {
     },
   };
 }
+
+test('#reminder.update is allowed under the starter rules with no approval', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildReminderUpdateTool(ctx.reminders);
+  const decide = readStarterDecisionPoint(() => tool.declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'reminder.update',
+      toolList: ['reminder.update'],
+      context: 'conversation',
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow' });
+});
 
 test('#reminder.update changes the note and keeps the schedule', async () => {
   const ctx = await setupTest();

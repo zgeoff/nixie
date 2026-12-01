@@ -4,7 +4,7 @@ import { pauseNixieInTransaction, resumeNixieInTransaction } from '@heynixie/log
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { writeTaskControl } from '@heynixie/tasks/task';
-import { seedDefinitionTask } from '@heynixie/tasks/test-utils';
+import { seedDefinitionTask, useStubHold } from '@heynixie/tasks/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { deliverTriggerBatch } from '../core/deliver-trigger-batch';
 import {
@@ -669,17 +669,18 @@ test('it keeps a one-shot in force while the spending stop holds it, and fires a
   const ctx = await setupTest();
 
   await ctx.armTaskDefinition({ at: '2027-03-09T00:10:00.000Z' });
-  await ctx.seed.spendStop();
+
+  const stop = useStubHold('spend');
+
+  stop.hold();
+
   await ctx.startSource();
   await ctx.settle();
   await ctx.advance(10 * 60_000 + 10_000);
 
   const held = await readTestTriggerRows(ctx);
 
-  await ctx.seed.record({
-    kind: 'spend.stop_cleared',
-    payload: { reason: 'reset' },
-  });
+  stop.release();
 
   await ctx.advance(20_000);
 

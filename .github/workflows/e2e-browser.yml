@@ -1,0 +1,70 @@
+# Runs the e2e tests that drive the built web app in Chrome, against a running nixie: signing in, a
+# chat turn, approving a memory proposal and a reset. A pull request runs them only when it changes a
+# file the server, the web app or the tests read. e2e-browser-main.yml runs them on every push to
+# main.
+name: E2E browser
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    uses: zgeoff/tools/.github/workflows/paths-changed.yml@588f4ff7401e0faa45e6fab8fcfaa33dedffd925 # main
+    with:
+      paths: |
+        .github/workflows/e2e-browser.yml
+        scripts/test-utils/chrome-pin.json
+        scripts/test-utils/run-with-pinned-chrome.ts
+        scripts/test-utils/check-playwright-chrome.ts
+        scripts/test-utils/check-chrome-version.ts
+        scripts/test-utils/parse-chrome-pin.ts
+        scripts/test-utils/parse-chrome-version.ts
+        .bun-version
+        bun.lock
+        bunfig.toml
+        package.json
+        rig.config.ts
+        tsconfig*.json
+        adapters/**
+        apps/**
+        guests/**
+        libs/**
+        modules/**
+
+  e2e-browser:
+    needs: changes
+    # != 'false', so a failed changes job still runs the tests
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # CI never commits; skip hook install and execution.
+      LEFTHOOK: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # the install runs the web app's style codegen, which its build reads
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # the test build's computer drives a real Chromium, which a test of its desktop needs
+      - name: Install the computer's browser
+        run: bun run --silent ci:install-browser
+
+      - name: E2E browser tests
+        run: bun run test:e2e-browser

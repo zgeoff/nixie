@@ -65,6 +65,7 @@ export function buildStepFailurePlan(
           errors,
           errorLimit: options.maxStepErrors,
           ...(stepFailure === null ? {} : { reason: stepFailure.reason }),
+          ...(stepFailure?.causeText === undefined ? {} : { cause: stepFailure.causeText }),
           claimableAt: retryAt,
         }),
         erasable: { message: formatError(error) },

@@ -4,7 +4,7 @@ description:
   "nixie's test facts, the shared testing rules it replaces for the model API lane and the MSW
   server, and its own test topics: the MSW server, the unit tests' prerequisites, the imp, userns
   and model API lanes, time limits, the test build, where e2e code lives, the browser lane, the e2e,
-  bundle, journeys and restic lanes and the nixie harnesses. Load it beside testing before you
+  bundle, e2e browser and restic lanes and the nixie harnesses. Load it beside testing before you
   design, write, run or review a nixie test."
 metadata:
   kind: rule-set
@@ -16,9 +16,9 @@ metadata:
 
 - [The browser lane](./references/browser-lane.md): read it before you write, run or debug a
   `*.browser.test.ts` suite.
-- [The e2e, bundle, journeys and restic lanes](./references/e2e-and-restic-lanes.md): read it before
-  you write, run or debug a suite in an app's `e2e/` folder, including a `*.restic.test.ts` suite
-  and a journey, or a `*.bundle.test.ts` suite.
+- [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md): read it
+  before you write, run or debug a suite in an app's `e2e/` folder, including a `*.restic.test.ts`
+  suite and a journey, or a `*.bundle.test.ts` suite.
 - [The nixie harnesses](./references/nixie-harnesses.md): read it before you start nixie in a test,
   in process or as a child process, or write a crash suite that arms fault points.
 - [Agent SDK probes](./references/agent-sdk-probes.md): read it before you write a check of an SDK
@@ -26,10 +26,10 @@ metadata:
 
 ## Facts
 
-| Fact          | Where                                                                                                                                                                                                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the testing skill's [slow tests reference](../testing/references/slow-tests.md) |
-| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                                                                                 |
+| Fact          | Where                                                                                                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the `testing` skill's "Slow tests" reference |
+| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                                              |
 
 Count as a server package any package the nixie server runs: the server app, a module, an adapter or
 a lib.
@@ -37,10 +37,9 @@ a lib.
 ## Departures
 
 - Run the `*.model-api.test.ts` and `*.gpt-live.test.ts` files by hand. CI never runs them: nixie's
-  CI holds no model credential. This replaces the rule in
-  [Where each test runs](../testing/references/slow-tests.md#where-each-test-runs) to run the
-  `model-api` lane nightly and on an SDK bump. For when to run them and where their output goes,
-  read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
+  CI holds no model credential. This replaces the `testing` skill's "Where each test runs" rule to
+  run the `model-api` lane nightly and on an SDK bump. For when to run them and where their output
+  goes, read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
 - Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
   in one process, and `@heynixie/mock-server` builds one test network for all of them, with
   `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
@@ -59,9 +58,9 @@ a lib.
   whose preload comes last in [`bunfig.toml`](../../../bunfig.toml) wins. Each preload's
   `addMockHandlers` calls `network.use` before each test, and `network.use` puts the handlers it
   gets in front.
-- For one test's handler, call `network.use(...)`, as
-  [Per-test handlers](../testing/references/http.md#per-test-handlers) says. After each test,
-  `@heynixie/mock-server` resets the handlers to those that `addMockHandlers` added.
+- For one test's handler, call `network.use(...)`, as the `testing` skill's "Per-test handlers"
+  section says. After each test, `@heynixie/mock-server` resets the handlers to those that
+  `addMockHandlers` added.
 - When the code under test takes a resolver for host names, as the code in `guests/fetch/` does, use
   a `.test` host. Map it to a loopback address with
   [`buildStubResolver`](../../../libs/egress/src/test-utils/build-stub-resolver.ts), and serve the
@@ -71,50 +70,42 @@ a lib.
 
 ## Test commands
 
-Before you call a test done, run it with its command from this table. Use the first row whose files
-match the test file.
+To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
+rerun a test file, pass its path to the command from this table, such as
+`bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
 
-| Files                                                                                                               | Command                                                                                                                     | In CI                     |
-| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                      | in `pr.yml`               |
-| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                    | in `pr.yml`               |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                          | in `pr.yml`               |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:journeys`                                                                                                     | in `journeys.yml`         |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                       | in `pr.yml`               |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                       | in `images.yml`           |
-| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                          | no                        |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                       | in `shell-namespaces.yml` |
-| `*.model-api.test.ts`                                                                                               | `bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | no                        |
-| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live`                                                                                    | no                        |
-| every other `*.test.ts`: the unit tests                                                                             | `bun run test`                                                                                                              | in `pr.yml`               |
+| Files                                                                                                               | Command                                                                                                                                          | In CI                     |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                                           | in `pr.yml`               |
+| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                                         | in `pr.yml`               |
+| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                               | in `pr.yml`               |
+| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                                       | in `e2e-browser.yml`      |
+| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                            | in `pr.yml`               |
+| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                            | in `images.yml`           |
+| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                               | no                        |
+| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                            | in `shell-namespaces.yml` |
+| `*.model-api.test.ts`                                                                                               | `NIXIE_SDK_CONTRACT=1 bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | no                        |
+| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                                  | no                        |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                            | in `pr.yml`               |
 
-### One unit test file
+### The tests for your change
 
-`bun run test` runs 4 commands before the unit tests. Before you run `bun test <path>` on one unit
-test file, run each one that the file needs, from the repo root:
-
-- Run `bun run models` to fetch the memory encoder's model files, for a file in
-  `adapters/encoder-onnx/` or one that loads the encoder. Without them, `bun test` skips the
-  encoder's suites, and a skipped suite has not passed.
-- Run `bun run test:chromium` to install the headless browser that the render guest starts, for a
-  file in `guests/render/` or one that draws a preview. Without it, the file fails at the browser
-  launch.
-- Run `bun run test:bundles` to build nixie's test and release bundles when the file reads a bundle
-  through [`readTestBundle`](../../../apps/server/src/test-utils/read-test-bundle.ts), and again
-  after each change to a server package. A test that finds no bundle builds one, and runs past its
-  limit.
-- Run `bun run test:templates` to build the migrated-data template when the file starts the
-  in-process harness, and again after a change under `libs/db/src/` or `modules/log/src/`, as
-  [the in-process harness](./references/nixie-harnesses.md#the-in-process-harness) explains.
-
-### One file of another lane
-
-- Pass the file's path to the lane's command, such as `bun run test:agent-sdk <path>`. The test
-  runner `@zgeoff/rig`, called rig, runs only the lane's own files among the paths you pass. Never
-  run such a file with a bare `bun test`. That gives the file the unit lane's limit, and skips the
-  start hook that builds what the bundle, restic and Agent SDK lanes read.
+- From the repo root, run `bun run test:related`. It reads the files your branch adds, changes,
+  renames or deletes against `origin/main`, committed or not, and runs the unit tests they reach.
+  When it says `origin/main` is missing, run `git fetch origin main` and run it again.
+- To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
+  or the lane's command from the table for a lane file. Name each file, because rig refuses a
+  folder. rig runs only files that git tracks, so `git add` a new test file first.
+- Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
+  preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
+  suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
+- Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction. Don't wait for it.
+- Both commands first fetch the memory encoder's model files, install the headless browser, and
+  build the test bundles and the migrated-data template. Without them, a unit test skips or runs
+  past its limit.
 - For one file under `e2e/`, follow
-  [The e2e, bundle, journeys and restic lanes](./references/e2e-and-restic-lanes.md).
+  [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
 ### Lanes that need a real system
 
@@ -126,14 +117,11 @@ test file, run each one that the file needs, from the repo root:
 - Keep a `*.imp.test.ts` suite for what only a real impd shows, such as an imp that reaches the
   model host through the broker. Test every other case of the imp adapter in the unit tests, on
   `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
-- Run the model API tests inside an imp, with the steps in the
-  [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md). Outside an imp they
-  fail: only the imp's broker supplies the model credential. To run one file, add its path to the
-  table's command. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes with no
-  test run.
-- Run the GPT-Live test, which needs `OPENAI_API_KEY` and the headless browser from
-  `bun run test:chromium`, with `NIXIE_GPT_LIVE=1 bun run test:gpt-live`. Without
-  `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
+- Run the model API tests inside an imp. Outside one they fail, because only the imp's broker
+  supplies the model credential. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command
+  passes with no test run.
+- Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.
+  Without `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
 
 ### The userns lane
 
@@ -184,12 +172,14 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
 ## Where e2e code lives
 
 - Put each `e2e/` suite in the folder of the app it starts, with a prefix from the testing skill's
-  [E2e prefixes](../testing/references/system-tests.md#e2e-prefixes). `rig.config.ts` declares each
-  app's program under `programs`.
-- Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`, and nixie with
+  "E2e prefixes" section. Declare each app's program under `programs` in `rig.config.ts`.
+- Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`. Outside a
+  journey, start nixie with
   [`startE2ENixie`](../../../apps/server/src/test-utils/start-e2e-nixie.ts) from
   `@heynixie/server/test-utils`.
-- Put a helper that `e2e/` suites share in `src/test-utils/` of the package that owns what it
-  starts, with its own test beside it, such as
+- Put a helper that `e2e/` suites share where the Test utils row of the facts table says, with its
+  own test beside it, such as
   [`start-web-journey.ts`](../../../apps/server/src/test-utils/start-web-journey.ts).
-- Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`.
+- Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`,
+  and start it with `startWebJourney`, which starts nixie from the test bundle, then the built web
+  app.

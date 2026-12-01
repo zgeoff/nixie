@@ -9,6 +9,7 @@ import { buildTaskSeeder } from '../test-utils/build-task-seeder';
 import { createTestTaskInState } from '../test-utils/create-test-task-in-state';
 import { seedConversationStep } from '../test-utils/seed-conversation-step';
 import { startTestTasks } from '../test-utils/start-test-tasks';
+import { useStubHold } from '../test-utils/use-stub-hold';
 import { readTaskGate } from './read-task-gate';
 
 async function setupTest() {
@@ -143,38 +144,40 @@ test('it reads open for a task that its owner resumed while nixie is paused', as
   expect(gate).toStrictEqual({ open: true });
 });
 
-test('it reads spend for a standing stop, though the task is exempt from the pause, since the stop record', async () => {
+test('it reads the reason of a hold that a feature adds, though the task is exempt from the pause, since the time the hold names', async () => {
   const ctx = await setupTest();
   const task = await createTestTaskInState(ctx.context, 'ready');
 
   await ctx.pauseNixie();
   await ctx.exempt(task.taskID);
-  await ctx.seed.spendStop();
+
+  useStubHold('quota').hold(4200);
 
   const gate = await ctx.readGate(task.taskID);
-  const since = await ctx.readNewestRecordTime('spend.stop_tripped', null);
 
-  expect(gate).toStrictEqual({ open: false, reason: 'spend', since });
+  expect(gate).toStrictEqual({ open: false, reason: 'quota', since: 4200 });
 });
 
-test('it reads spend ahead of nixie when both hold', async () => {
+test('it reads the hold that a feature adds ahead of nixie when both hold', async () => {
   const ctx = await setupTest();
   const task = await createTestTaskInState(ctx.context, 'ready');
 
   await ctx.pauseNixie();
-  await ctx.seed.spendStop();
+
+  useStubHold('quota').hold();
 
   const gate = await ctx.readGate(task.taskID);
 
-  expect(gate).toMatchObject({ open: false, reason: 'spend' });
+  expect(gate).toMatchObject({ open: false, reason: 'quota' });
 });
 
-test('it reads ended ahead of spend, nixie and limit', async () => {
+test('it reads ended ahead of a hold that a feature adds, nixie and limit', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.seed.stoppedTask(ctx.started);
 
   await ctx.pauseNixie();
-  await ctx.seed.spendStop();
+
+  useStubHold('quota').hold();
 
   const gate = await ctx.readGate(taskID);
 

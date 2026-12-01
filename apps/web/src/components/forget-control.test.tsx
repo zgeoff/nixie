@@ -58,6 +58,37 @@ test('it forgets the message only once you confirm', async () => {
   );
 });
 
+test('it says the model provider keeps what nixie already sent it', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const stored = await store.records.create({
+    kind: 'owner_message',
+    message: { text: 'The shed code is 4417.' },
+  });
+
+  const rendered = render(
+    <ForgetControl
+      hasText
+      onForgotten={mock<() => void>()}
+      onOpenChange={mock<(isOpen: boolean) => void>()}
+      kind="owner_message"
+      label="Forget"
+      sequence={stored.sequence}
+      thread={stored.thread}
+    />,
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  const line = await rendered.findByText(
+    'The model provider keeps anything nixie already sent it.',
+  );
+
+  expect(line).toBeVisible();
+});
+
 test('it asks to forget a reply by its name', async () => {
   const ctx = setupTest();
 

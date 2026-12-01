@@ -1,0 +1,23 @@
+{
+  "name": "@heynixie/skill-source-github",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/skills": "workspace:*",
+    "@heynixie/wire": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/mock-server": "workspace:*",
+    "msw": "catalog:",
+    "tiny-invariant": "catalog:"
+  }
+}

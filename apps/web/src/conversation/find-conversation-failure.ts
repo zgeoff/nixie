@@ -1,4 +1,4 @@
-import { formatFailureCause } from './format-failure-cause';
+import { pickFailureCause } from './pick-failure-cause';
 import type { LiveRecord } from './use-live-records';
 
 export interface ConversationFailure {
@@ -31,7 +31,7 @@ export function findConversationFailure(
     return null;
   }
 
-  const cause = formatFailureCause(task.reason);
+  const cause = pickFailureCause(task);
   const isPastLimit = task.errorLimit !== undefined && task.errors >= task.errorLimit;
 
   if (cause === null && !isPastLimit) {

@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readReminderList } from '../reminder/read-reminder-list';
@@ -23,6 +24,23 @@ async function setupTest() {
       readReminderList(ctx.writer.db, { now: ctx.clock.now(), readZone: ctx.reminders.readZone }),
   };
 }
+
+test('#reminder.set is allowed under the starter rules with no approval', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildReminderSetTool(ctx.reminders);
+  const decide = readStarterDecisionPoint(() => tool.declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'reminder.set',
+      toolList: ['reminder.set'],
+      context: 'conversation',
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow' });
+});
 
 test('#reminder.set adds the matching active items to its result as related, after it applies', async () => {
   const ctx = await setupTest();

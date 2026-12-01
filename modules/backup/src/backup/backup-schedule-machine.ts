@@ -69,7 +69,6 @@ export const backupScheduleMachine = setup<
     requests: [],
   }),
   invoke: {
-    // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
     src: 'timer',
     input: (started) => started.context.input,
   },
@@ -77,7 +76,6 @@ export const backupScheduleMachine = setup<
   states: {
     starting: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'start',
         input: (entered) => entered.context.input,
         onDone: [
@@ -127,7 +125,6 @@ export const backupScheduleMachine = setup<
     passing: {
       entry: assign({ isWakePending: false }),
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'pass',
         input: (entered) => entered.context.input,
         onDone: [
@@ -192,7 +189,6 @@ export const backupScheduleMachine = setup<
     },
     staging: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'stage',
         input: (entered) => entered.context.input,
         onDone: [

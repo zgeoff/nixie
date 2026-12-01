@@ -9,9 +9,10 @@ import type { NoteWalk, WalkAccess, WalkRequest } from '../walk/read-walk';
 import type { NoteWrite, WriteNoteInput } from '../write/write-note';
 import type { NoteEdit } from '../write/write-note-edit';
 import type { LinkRequest, NoteLink } from '../write/write-note-link';
+import type { NoteRetire, RetireRequest } from '../write/write-note-retire';
 import type { NoteUnlink } from '../write/write-note-unlink';
 
-// What the 10 tools reach: the notebook store, minus the client's calls.
+// What the 12 tools reach: the notebook store, minus the client's calls.
 export interface NotebookToolStore {
   readonly write: (caller: NoteWriter, input: WriteNoteInput) => Promise<NoteWrite>;
   readonly edit: (caller: NoteWriter, note: string, input: EditInput) => Promise<NoteEdit>;
@@ -22,6 +23,7 @@ export interface NotebookToolStore {
   readonly link: (request: LinkRequest) => Promise<NoteLink>;
   readonly unlink: (request: Omit<LinkRequest, 'reason'>) => Promise<NoteUnlink>;
   readonly walk: (access: WalkAccess, request: WalkRequest) => Promise<NoteWalk>;
+  readonly retire: (request: RetireRequest) => Promise<NoteRetire>;
 
   // runs the cleanup beside the call, once the calling step ends, which a turn's tool needs
   readonly forgetBeside: (

@@ -86,6 +86,7 @@ import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
 import type { DeviceFetchingOptions } from './make-device-fetching';
 import { makeDeviceFetching } from './make-device-fetching';
+import { requireStepHeld } from './require-step-held';
 import type { ConversationImages, ConversationSearch } from './types';
 
 export interface ConversationEndpointTools {
@@ -485,6 +486,7 @@ export async function startConversationEndpoint(
     readHeldBackTools: tools.readHeldBackTools,
     readLiveConnections: tools.readLiveConnections,
     proposalConfig: buildProposalConfig(options.config),
+    requireStepHeld: (tx, run) => requireStepHeld(tx, run, options.context.clock.now()),
     retry: options.config.tools.retry,
     ...(NIXIE_TEST_BUILD && tools.afterProposalCommit !== undefined
       ? { afterProposalCommit: tools.afterProposalCommit }

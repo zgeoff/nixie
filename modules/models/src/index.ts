@@ -32,6 +32,7 @@ export { resolveModelCredentials } from './model/resolve-model-credentials';
 export { getCLIContextWindow } from './agent/get-cli-context-window';
 export type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 export type { CodexProfile } from './codex/codex-harness-definition';
+export { planLogin } from './codex/plan-login';
 export { bindHarness, harnesses } from './model/bind-harness';
 export type { Harness, HarnessEntry, HarnessGuest, HarnessSession } from './model/harness';
 export { modelRoles } from './role/model-roles';
@@ -55,3 +56,39 @@ export type {
 export { buildTaskRunLimits } from './model/build-task-run-limits';
 export type { ModelsRecordKind } from './model/models-record-kind';
 export { modelsRecordTopics } from './model/models-record-topics';
+
+export type {
+  AboveCap,
+  CountReplaced,
+  Done,
+  GatewayCountSet,
+  GatewayRaise,
+  GatewayStatus,
+  LimitTarget,
+  Measures,
+  ModelMeter,
+  NoRouteLimit,
+  NotFound,
+  PeriodEnded,
+  PeriodName,
+  PlanLoginStatus,
+  PlanLogins,
+  PlanLoginsHolder,
+  ProviderStatus,
+  RefusalCounter,
+  RevisionChanged,
+  RouteStatus,
+  RoutePeriodStatus,
+  SandboxCount,
+  SandboxLimit,
+  SandboxRefusal,
+  Unreachable,
+} from './gateway/types';
+
+export { buildGatewayBaseURL } from './gateway/build-gateway-base-url';
+export { createPlanLoginsHolder } from './gateway/create-plan-logins-holder';
+export { pickSandboxLimit } from './gateway/pick-sandbox-limit';
+export { SandboxCountsUnreachableError } from './gateway/sandbox-counts-unreachable-error';
+export { withSandboxCounts } from './gateway/with-sandbox-counts';
+export { withSandboxLimitLock } from './gateway/with-sandbox-limit-lock';
+export { writeSandboxLimit } from './gateway/write-sandbox-limit';

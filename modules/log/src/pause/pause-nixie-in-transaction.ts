@@ -1,8 +1,4 @@
-import {
-  closeToOlderReaders,
-  pauseMigrationVersion,
-  spendMigrationVersion,
-} from '@heynixie/db/migration';
+import { closeToOlderReaders, pickPauseReaderVersion } from '@heynixie/db/migration';
 import type { Transaction } from 'kysely';
 import { writeRecordsInTransaction } from '../record/write-records-in-transaction';
 import type { Definitions, PauseCause, PauseLog } from '../types';
@@ -14,6 +10,9 @@ export interface PauseNixieRequest {
   readonly recoveryID: string | null;
   readonly by: string | null;
   readonly definitions: Definitions;
+
+  // a pause that keeps any pause already standing, and writes none beside it
+  readonly yieldsToStandingPause?: boolean;
 }
 
 export async function pauseNixieInTransaction(
@@ -25,7 +24,7 @@ export async function pauseNixieInTransaction(
 
   const pause = await readPause(tx);
 
-  if (pause !== null && request.cause === 'spending') {
+  if (pause !== null && request.yieldsToStandingPause === true) {
     return;
   }
 
@@ -41,9 +40,7 @@ export async function pauseNixieInTransaction(
     },
   ]);
 
-  const reader = request.cause === 'spending' ? spendMigrationVersion : pauseMigrationVersion;
-
-  await closeToOlderReaders(tx, reader);
+  await closeToOlderReaders(tx, pickPauseReaderVersion(request.cause));
 }
 
 function requireRecoveryIDForRestore(request: PauseNixieRequest): void {

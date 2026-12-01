@@ -681,6 +681,9 @@
                           "task": {
                             "type": "object",
                             "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
                               "error": {
                                 "type": "string"
                               },
@@ -1613,6 +1616,9 @@
                             "task": {
                               "type": "object",
                               "properties": {
+                                "cause": {
+                                  "type": "string"
+                                },
                                 "error": {
                                   "type": "string"
                                 },
@@ -16804,6 +16810,9 @@
                   "showPrivate": {
                     "type": "boolean"
                   },
+                  "showRetired": {
+                    "type": "boolean"
+                  },
                   "after": {
                     "type": "string",
                     "maxLength": 200
@@ -16857,6 +16866,9 @@
                           "isPrivate": {
                             "type": "boolean"
                           },
+                          "isRetired": {
+                            "type": "boolean"
+                          },
                           "match": {
                             "anyOf": [
                               {
@@ -16876,6 +16888,7 @@
                           "updatedAt",
                           "backlinkCount",
                           "isPrivate",
+                          "isRetired",
                           "match"
                         ]
                       }
@@ -17099,6 +17112,21 @@
                         "isPrivate": {
                           "type": "boolean"
                         },
+                        "isRetired": {
+                          "type": "boolean"
+                        },
+                        "retiredAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-native-type": "date"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "body": {
                           "anyOf": [
                             {
@@ -17303,6 +17331,8 @@
                         "title",
                         "tags",
                         "isPrivate",
+                        "isRetired",
+                        "retiredAt",
                         "body",
                         "links",
                         "backlinks",
@@ -29922,6 +29952,91 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "mail",
+                                "spend",
+                                "phone"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -30155,6 +30270,91 @@
                         "code",
                         "status",
                         "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "mail",
+                                "spend",
+                                "phone"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
                       ]
                     },
                     {
@@ -30437,6 +30637,91 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "mail",
+                                "spend",
+                                "phone"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -30624,6 +30909,91 @@
                         "code",
                         "status",
                         "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "FEATURE_OFF"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "This feature is off in this nixie"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "enum": [
+                                "computer",
+                                "code",
+                                "voice",
+                                "devices",
+                                "google",
+                                "mcp",
+                                "coding",
+                                "search",
+                                "images",
+                                "mail",
+                                "spend",
+                                "phone"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "feature"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
                       ]
                     },
                     {
@@ -46005,6 +46375,9 @@
                                     "task": {
                                       "type": "object",
                                       "properties": {
+                                        "cause": {
+                                          "type": "string"
+                                        },
                                         "error": {
                                           "type": "string"
                                         },

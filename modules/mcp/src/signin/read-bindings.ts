@@ -66,12 +66,12 @@ export async function readBindings(
 
   const found = discovered.found;
 
-  const client = await runtime.store.register(
+  const client = await runtime.store.registerDatabase(
     { backend: 'database', credentialID: clientID },
     buildSpec('oauth_client', server.server_id, facts, found),
   );
 
-  const grant = await runtime.store.register(
+  const grant = await runtime.store.registerDatabase(
     { backend: 'database', credentialID: grantID },
     buildSpec('oauth_token', server.server_id, facts, found),
   );

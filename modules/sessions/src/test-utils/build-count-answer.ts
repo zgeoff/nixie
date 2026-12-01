@@ -1,4 +1,4 @@
-import type { SandboxCount } from '@heynixie/spend';
+import type { SandboxCount } from '@heynixie/models';
 
 // A gateway's answer to a read of a sandbox, at the given dollars.
 export function buildCountAnswer(dollars: number, lastRefusal: SandboxCount['lastRefusal'] = null) {

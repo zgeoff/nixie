@@ -171,16 +171,17 @@ A task run of a definition keeps the connections its definition names for its li
 - `task.define` takes `connections`, a list of short IDs, and pins each connector tool the task
   holds to those connections that hold the tool's scopes, so a job never reaches an account that
   lacks a tool's scope now and gains it later. An account holds a tool's scope only when the last
-  check found every scope of the tool granted, so a tool that a release added after the account
-  consented pins to no account until the account consents again. Before the decision point, the
-  call's input is rewritten so `connections` holds the short IDs each listed connector tool is
-  pinned to, whether the call named connections or not. A call that names a connection no listed
-  tool can use ends there as an error, before it asks for any approval, because a list approved
-  unresolved could resolve to other pins at save time. A call that reaches the save with pins the
-  host never resolved, such as an approval written before the host resolved pins, is refused with
-  `connections_unresolved` and saves nothing. The approval shows those pins and the saved job holds
-  the same pins, so an account that connects, or gains another tool's scope, while the approval
-  waits never joins the job. A `task.yaml` may carry the same map under `connections`.
+  check found every scope of the tool granted. `task.define` therefore pins a tool that a release
+  adds to no account until the next check, and the user consents again only when the tool needs a
+  scope that the account never granted. Before the decision point, the host rewrites the call's
+  input so `connections` holds the short IDs each listed connector tool is pinned to, whether the
+  call named connections or not. A call that names a connection no listed tool can use ends there as
+  an error, before it asks for any approval, because a list approved unresolved could resolve to
+  other pins at save time. A call that reaches the save with pins the host never resolved, such as
+  an approval written before the host resolved pins, is refused with `connections_unresolved` and
+  saves nothing. The approval shows those pins and the saved job holds the same pins, so an account
+  that connects, or gains another tool's scope, while the approval waits never joins the job. A
+  `task.yaml` may carry the same map under `connections`.
 - A Google tool resolves its call against the pinned connections only. A call whose `connection`
   argument falls outside the pins fails with `NOT_PINNED` and lists the connections the task may
   use. With no argument, the tool picks among the pinned connections that are live.
@@ -207,7 +208,7 @@ to 5 by name and counts the rest. Under the list, the message adds a rule for wh
 kind of line.
 
 - The entry renders nothing, and the session opens with no connections line, while every connection
-  works.
+  and the model credential work.
 - An `expiring` status starts a set time before the grant ends, and reaches `needs_consent` at its
   end. Neither moves the credential store's status, so a sweep, `runStatusWatch`, writes a
   `connection.status_reached` record the first time the clock takes a connection into either. The
@@ -280,8 +281,8 @@ notice and Forget with its status.
 ## Tests
 
 The suites run against a fake Google from `@heynixie/connections/test-utils`. The suite in
-`integration/google-consent.test.ts` runs the web return route, the API, the connections module and
-the fake Google together.
+`apps/server/src/part/start-google-tools-part.test.ts` runs the web return route, the API, the
+connections module and the fake Google together.
 
 The verify journey `google-connections` runs the same flow in a local test build. The harness serves
 a fake Google, and [the test build](../core/crash-tests.md#the-test-build) reaches Google's

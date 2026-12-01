@@ -88,8 +88,8 @@ export async function readNote(
   );
 
   const rest = buildMetadata({ row, version, text, versionAt: versionRow.created_at }, null);
-  const firstBudget = recallPageLimitBytes - Buffer.byteLength(JSON.stringify(first)) - marginBytes;
-  const restBudget = recallPageLimitBytes - Buffer.byteLength(JSON.stringify(rest)) - marginBytes;
+  const firstBudget = recallPageLimitBytes - measureMetadataBytes(first) - marginBytes;
+  const restBudget = recallPageLimitBytes - measureMetadataBytes(rest) - marginBytes;
   const cut = cutWithMatches(text.body, request.find, firstBudget, restBudget);
   const parts = cut.parts;
   const found = cut.found;
@@ -146,6 +146,7 @@ interface NoteFacts {
     readonly is_private: number;
     readonly read_at: number | null;
     readonly owner_opened_at: number | null;
+    readonly retired_at: number | null;
   };
   readonly version: number;
   readonly text: { readonly title: string; readonly tags: readonly string[] };
@@ -163,6 +164,8 @@ function buildMetadata(facts: NoteFacts, links: JSONObject | null): JSONObject {
     title: facts.text.title,
     tags: [...facts.text.tags],
     isPrivate: row.is_private === 1,
+    isRetired: row.retired_at !== null,
+    retiredAt: row.retired_at === null ? null : formatUTC(row.retired_at),
     updatedAt: formatUTC(facts.versionAt),
     readAt: row.read_at === null ? null : formatUTC(row.read_at),
     ...(row.is_private === 1
@@ -170,6 +173,22 @@ function buildMetadata(facts: NoteFacts, links: JSONObject | null): JSONObject {
       : {}),
     ...links,
   };
+}
+
+// A read, an open, a retire or an unretire between 2 reads of a note's parts changes the length of
+// a time or a flag here, so the budget counts each at its longest, and the parts never move.
+function measureMetadataBytes(metadata: JSONObject): number {
+  const time = formatUTC(0);
+
+  return Buffer.byteLength(
+    JSON.stringify({
+      ...metadata,
+      isRetired: false,
+      retiredAt: time,
+      readAt: time,
+      ...('ownerOpenedAt' in metadata ? { ownerOpenedAt: time } : {}),
+    }),
+  );
 }
 
 // The matches ride beside the body in the result, so the body's budget gives up the most they can

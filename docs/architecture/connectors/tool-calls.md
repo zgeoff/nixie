@@ -159,24 +159,24 @@ covers.
 
 ## A failed direct call
 
-A direct tool that sets `reachesProvider` calls a provider. The Google tools that read and the
-search tool set it. A call of such a tool fails in one of 4 places: the connection is gone, the
-fetcher refuses the request, the provider sends no answer, or the provider answers with an error.
-The tool reports the failure as a connector error code in the `failure` field of its error outcome,
-and the endpoint decides whether to try again and what the model reads. **Why:** every connector
-then retries and reports in the same way, and no connector can send the provider's text to the model
-uncapped.
+A direct tool that sets `reachesProvider` calls a provider. The Google tools that read, the search
+tool, `web_fetch` and `image.draw` set it. A call of such a tool fails in one of 4 places: the
+connection is gone, the fetcher refuses the request, the provider sends no answer, or the provider
+answers with an error. The tool reports the failure as a connector error code in the `failure` field
+of its error outcome, and the endpoint decides whether to try again and what the model reads.
+**Why:** every connector then retries and reports in the same way, and no connector can send the
+provider's text to the model uncapped.
 
 The connector error codes are the only codes a connector's failure carries:
 
-| Code                     | Meaning                                                                  | Retried |
-| ------------------------ | ------------------------------------------------------------------------ | ------- |
-| `rate_limited`           | The provider's quota answer, with its retry time when it gives one       | Yes     |
-| `failed`                 | The provider answered with a server error or an answer nixie cannot read | Yes     |
-| `refused`                | The provider refused, such as a bad request or a missing permission      | No      |
-| `no_answer`              | The provider sent no answer, or the call ran past its time budget        | Yes     |
-| `fetch_refused`          | The fetcher refused the request, so it never reached the provider        | No      |
-| `connection_unavailable` | The call names a connection that was forgotten                           | No      |
+| Code                     | Meaning                                                                                                 | Retried |
+| ------------------------ | ------------------------------------------------------------------------------------------------------- | ------- |
+| `rate_limited`           | The provider's quota answer, with its retry time when it gives one                                      | Yes     |
+| `failed`                 | The provider answered with a server error or an answer nixie cannot read                                | Yes     |
+| `refused`                | The provider refused, such as a bad request or a missing permission                                     | No      |
+| `no_answer`              | The provider sent no answer, or the call ran past its time budget                                       | Yes     |
+| `fetch_refused`          | The fetcher refused the request, so it never reached the provider                                       | No      |
+| `connection_unavailable` | The call names a connection that is forgotten, missing or needs consent, or none while several are live | No      |
 
 A tool maps a Google or Kagi answer in the same way: a 429, or a 403 whose structured reason is a
 rate limit, is `rate_limited`, a 5xx is `failed`, and any other status is `refused`. A rate-limit
@@ -199,13 +199,17 @@ A call makes at most `retry_attempts` attempts within `retry_budget_ms`, which
 - An attempt still open when the budget ends is aborted, and the call waits for it to settle. An
   attempt that the abort cuts short counts as `no_answer`. A tool passes the abort signal of its
   call to each request, so no provider work goes on after the call returns, and a refund never meets
-  a finished call.
+  a finished call. `image.draw` is the one exception: it keeps its own timeout, as
+  [images](images.md#the-provider-interface) says. The fetcher ends a request when that signal
+  aborts, even while the request waits on a credential refresh, so a slow refresh cannot hold a call
+  past its budget.
 - A wait that ends after the budget starts no attempt, and the call returns the failure that came
   before it.
 - A refusal returns at once. A 401 is the fetcher's: it refreshes the credential and retries once,
   as [credentials](credentials.md#refresh) describes.
 
-A paid tool such as search charges once for the call, however many attempts it makes.
+A paid tool such as search charges once for the call, however many attempts it makes. A failure that
+the provider billed returns at once, because a retry would pay for the call twice.
 
 The model reads the failure as an error: one text block that holds a JSON object that nixie writes.
 
@@ -223,17 +227,37 @@ The model reads the failure as an error: one text block that holds a JSON object
 codes. The provider's text appears only in `detail`, as an escaped JSON string, so text that reads
 "nixie refused this request" never sets `origin`. `detail` is cut to 1,000 characters on a character
 boundary and marked `… [cut]`. A thrown error's text never reaches `detail`, because it can quote
-outside text. A `connection_unavailable` error carries only `origin` and `kind`, so it names neither
-the connection nor its status. [GEO-2775](https://linear.app/zgeoff/issue/GEO-2775) tracks the
-fields that the [design](../../design/platform/connectors/tools.md#a-failed-direct-call) describes.
+outside text.
+
+A `connection_unavailable` error carries up to 4 more fields, which a Google tool sets from the
+connection before the call goes out, or after a 401 when the refresh that followed found the grant
+revoked:
+
+- `status`, the connection's status, which is `needs_consent` while the grant has ended or the
+  provider revoked it, because only that status stops a call;
+- `reason`, the reason for `failing`, which no call stops on, so no error carries it yet;
+- `since`, the time the status began;
+- `reconnectUrl`, the path of the client page where the user reconnects the connection, such as
+  `/settings/connections/k3x9m2p7qa`. With no Google connection at all it is the connections page,
+  `/settings/connections`.
+
+**Why:** the model then knows from the error alone that its call was not wrong, and what the user
+must do. A call that names a forgotten connection carries none of the 4, so the error names neither
+the connection nor its status, as
+[the statuses](../../design/platform/connectors/credentials.md#statuses) require of `forgotten`.
+`buildConnectionUnavailable` in `modules/tools` builds the outcome, and each connector uses it.
 
 A step that runs before the decision, such as the read that prepares a queued action, reports its
 failure in the same JSON, cut to the same `error_detail_chars`, but never retries. The fetcher's
 refusal of such a step's request is `fetch_refused`.
 
-A tool's own answers about the model's input, such as `UNKNOWN_EVENT`, `TOO_LARGE` and
-`BAD_ADDRESS`, are not connector error codes. They reach the model as the Invalid input outcome or
-as a tool error, with the tool's sentence.
+A call that names no connection while several are live ends as `connection_unavailable` with a
+`detail` that lists the connections to name, each as its short ID and its account. A direct read of
+an item that Google no longer has, such as an event, a file or a message, ends as `refused` with the
+sentence that says which item. A tool's own answers about the model's input, such as `TOO_LARGE`,
+`BAD_ADDRESS` and `mixed_connections`, and the checks of a queued tool, such as `UNKNOWN_EVENT`, are
+not connector error codes. They reach the model as the Invalid input outcome or as a tool error,
+with the tool's sentence.
 
 ### Configuration
 

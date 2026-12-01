@@ -4,6 +4,7 @@ import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { WorkerTool } from '@heynixie/sessions/worker';
 import { startWorkerTool } from '@heynixie/sessions/worker';
 import type { SpendContext } from '@heynixie/spend';
+import { buildTurnStop } from '@heynixie/spend';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { toImageNames } from '../sandbox/to-image-names';
 import type { ServerPartsOptions } from '../server/start-server';
@@ -48,7 +49,7 @@ export async function startWorkerPart(inputs: WorkerPartInputs): Promise<WorkerT
     logger: inputs.options.log,
     readTools: inputs.readTools,
     ...(inputs.options.spend === null ? {} : { gateway: inputs.options.spend.gateway }),
-    ...(inputs.spend === undefined ? {} : { spend: inputs.spend }),
+    ...(inputs.spend === undefined ? {} : { spend: buildTurnStop(inputs.spend) }),
     skills: {
       readList: (run) => readRunSkillList(run, inputs.readInForce()),
       readCatalog: (query) =>

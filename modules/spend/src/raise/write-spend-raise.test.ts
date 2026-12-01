@@ -1,18 +1,18 @@
 import { expect, test } from 'bun:test';
 import { readPause } from '@heynixie/log/pause';
 import { withWriteTransaction } from '@heynixie/log/records';
+import {
+  buildMockGatewayStatus,
+  buildProviderTrippedGatewayStatus,
+  buildTrippedGatewayStatus,
+} from '@heynixie/models/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { readSpendFacts } from '../stop/read-spend-facts';
 import { readSpendProviderStops } from '../stop/read-spend-provider-stops';
 import { readSpendRouteStops } from '../stop/read-spend-route-stops';
 import { settleSpendStop } from '../stop/settle-spend-stop';
-import {
-  buildMockGatewayStatus,
-  buildProviderTrippedGatewayStatus,
-  buildTrippedGatewayStatus,
-  startTestSpend,
-} from '../test-utils';
+import { startTestSpend } from '../test-utils';
 import type { GatewayStatus } from '../types';
 import type { RaiseRequest } from './pick-raise-refusal';
 import { writeHostSpendRaise } from './write-host-spend-raise';
@@ -340,7 +340,7 @@ test('it puts back no route stop that a raise of the route cleared while a raise
 test('it holds the plan logins that the gateway reports', async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'failing', accountID: 'acct-test-1', planType: 'plus' } },
   });

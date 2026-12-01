@@ -101,6 +101,81 @@ test('#notebook.listNotes lists each note, and leaves a private one out unless s
   );
 });
 
+test('#notebook.listNotes leaves a retired note out unless showRetired is on, and marks each note isRetired', async () => {
+  const ctx = await setupTest();
+  const open = await ctx.writeNote({ title: 'Heating', body: 'Radiators.' });
+  const retired = await ctx.writeNote({ title: 'Boiler notes', body: 'After cold nights.' });
+
+  await ctx.notebook.retire({ note: retired.shortID, isRetired: true });
+
+  const hidden = await ctx.client.notebook.listNotes({});
+  const shown = await ctx.client.notebook.listNotes({ showRetired: true });
+
+  expect([
+    hidden.notes.map((note) => [note.note, note.isRetired]),
+    shown.notes.map((note) => [note.note, note.isRetired]),
+  ]).toStrictEqual([
+    [[open.shortID, false]],
+    expect.toIncludeSameMembers([
+      [open.shortID, false],
+      [retired.shortID, true],
+    ]),
+  ]);
+});
+
+test('#notebook.readNote reads a retired note with isRetired and retiredAt', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeNote({ title: 'Boiler notes', body: 'After cold nights.' });
+
+  const before = new Date(Math.floor(Date.now() / 1000) * 1000);
+
+  await ctx.notebook.retire({ note: written.shortID, isRetired: true });
+
+  const after = new Date(Date.now() + 1000);
+
+  const read = await ctx.client.notebook.readNote({ note: written.shortID });
+
+  expect(read).toStrictEqual({
+    note: written.shortID,
+    version: 1,
+    versionCount: 1,
+    title: 'Boiler notes',
+    tags: [],
+    isPrivate: false,
+    isRetired: true,
+    retiredAt: expect.toBeBetween(before, after),
+    body: 'After cold nights.',
+    links: [],
+    backlinks: [],
+    history: [
+      { version: 1, at: expect.any(Date), writer: 'conversation', model: 'model-a', chars: 18 },
+    ],
+    historyNext: null,
+    readAt: null,
+    ownerOpenedAt: null,
+  });
+});
+
+test("#notebook.readNote answers a retired private note's ID alone when showPrivate is off", async () => {
+  const ctx = await setupTest();
+
+  const secret = await ctx.writeNote({
+    title: 'A diary',
+    body: 'Tried the zine.',
+    isPrivate: true,
+  });
+
+  await ctx.notebook.retire({ note: secret.shortID, isRetired: true });
+
+  const hidden = await ctx.client.notebook.readNote({ note: secret.shortID });
+  const shown = await ctx.client.notebook.readNote({ note: secret.shortID, showPrivate: true });
+
+  expect([hidden, shown]).toStrictEqual([
+    { note: secret.shortID, isPrivate: true },
+    expect.objectContaining({ note: secret.shortID, isPrivate: true, isRetired: true }),
+  ]);
+});
+
 test('#notebook.readNote reads a note with its body and its history', async () => {
   const ctx = await setupTest();
 
@@ -122,6 +197,8 @@ test('#notebook.readNote reads a note with its body and its history', async () =
     title: 'Why the boiler trips',
     tags: [],
     isPrivate: false,
+    isRetired: false,
+    retiredAt: null,
     body: 'After cold nights. Under 2 degrees.',
     links: [],
     backlinks: [],

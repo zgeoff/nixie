@@ -10,6 +10,7 @@ import { findLogExportDeclaration } from '@heynixie/policy/action';
 import { writeChatChannels } from '@heynixie/policy/place';
 import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
+import { buildSpendFeatureProcedures } from '@heynixie/spend';
 import invariant from 'tiny-invariant';
 import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
@@ -24,6 +25,7 @@ import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
 import { buildServerReset } from '../server/build-server-reset';
 import { createServerContext } from '../server/create-server-context';
 import { startHTTPServer } from '../server/start-http-server';
+import { fillSpendLists } from '../spend/fill-spend-lists';
 import { buildServerTaskRunners } from '../task/build-server-task-runners';
 import { startTurnInputs } from '../turn/start-turn-inputs';
 import type { AnyPartDeclaration } from '../types';
@@ -107,6 +109,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       });
 
       coding?.bindTasks(context.apiContext);
+      fillSpendLists(context.spendContext);
 
       const mail = createServerMail({
         config: options.config,
@@ -141,10 +144,14 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
                     ),
                   ),
               }),
-          readFeatureProcedures: () =>
-            options.config.mcp === undefined
+          readFeatureProcedures: () => ({
+            ...(options.config.mcp === undefined
               ? {}
-              : buildMcpFeatureProcedures(() => parts.find('mcp') ?? null),
+              : buildMcpFeatureProcedures(() => parts.find('mcp') ?? null)),
+            ...(context.spendContext === null
+              ? {}
+              : buildSpendFeatureProcedures(context.spendContext)),
+          }),
           readErasure: makeReadErasureStuckPort(() => parts.find('erasure'), {
             nowMs: () => context.apiContext.clock.now(),
             stuckAfterMs: options.config.erasure.stuckAfterMs,
@@ -245,6 +252,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         state: parts.get('state'),
         context: context.apiContext,
         apiContext: context.apiContext,
+        spendContext: context.spendContext,
         inForce: context.inForce,
         tools,
         decisions: parts.get('decisions'),

@@ -9,13 +9,13 @@ export interface ToolChangeNoteTarget {
   readonly thread: string;
 }
 
-// The inbox record of a pin move that applied with no allow, or null for a move that needs none: a
-// first listing, your accept of a change, or a forget.
+// The inbox record of a pin move that a task's tool list shows, or null for a move that needs none:
+// a first listing or a forget.
 export function buildToolChangeNote(
   move: PinMove,
   target: ToolChangeNoteTarget,
 ): RecordInput | null {
-  if (move.cause !== 'changed') {
+  if (move.cause === 'listed' || move.cause === 'forgotten') {
     return null;
   }
 
@@ -27,6 +27,9 @@ export function buildToolChangeNote(
       tool: move.tool,
       fromHash: move.fromHash,
       toHash: move.toHash,
+      ...(move.pendingHash === undefined || move.pendingHash === null
+        ? {}
+        : { pendingHash: move.pendingHash }),
     }),
   };
 }

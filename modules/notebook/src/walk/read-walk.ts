@@ -202,7 +202,12 @@ async function readWalkNodes(
       const shown = info?.shownID ?? node.id;
 
       if (node.kind === 'note') {
-        return { note: shown, hops: node.hops, title: index.findMeta(node.id)?.title ?? '' };
+        return {
+          note: shown,
+          hops: node.hops,
+          title: index.findMeta(node.id)?.title ?? '',
+          state: info?.state === 'retired' ? 'retired' : 'active',
+        };
       }
 
       if (node.kind === 'memory') {

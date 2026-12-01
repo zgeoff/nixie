@@ -1,5 +1,6 @@
 import { buildHangUpTool } from '@heynixie/calls';
 import { buildGitHubDefinitionsRepo } from '@heynixie/definitions-repo-github';
+import { buildGitHubSkillSource } from '@heynixie/skill-source-github';
 import { addCodingConnectors } from '../coding/add-coding-connectors';
 import { buildServerCodingStart } from '../coding/build-server-coding-start';
 import { buildServerCodingTools } from '../coding/build-server-coding-tools';
@@ -166,7 +167,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         log: parts.get('context').apiContext.log,
         definitions: parts.get('context').apiContext.definitions,
         readTools: () => parts.find('tool_endpoint')?.endpoint ?? null,
-        spend: parts.get('context').apiContext.spend,
+        spend: parts.get('context').spendContext ?? undefined,
         readInForce: () => parts.get('context').inForce.read(),
       }),
   },
@@ -312,7 +313,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             definitionsExport === null
               ? null
               : {
-                  readPage: parts.get('web_fetch').readSkillPage,
+                  source: buildGitHubSkillSource(parts.get('web_fetch').readSkillPage),
                   repo: buildGitHubDefinitionsRepo(definitionsExport.repo),
                   readReviewer: () => parts.find('checker')?.check ?? null,
                 },

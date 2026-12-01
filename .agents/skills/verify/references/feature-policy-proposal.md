@@ -82,11 +82,11 @@ Before you start:
    result, with `outcome` `queued` and `action` `null`. Earlier rows are from earlier journeys' tool
    calls. The second query returns one row, with `task` `conversation`. That is the task that made
    the call, and the chain that its card lists starts there. The third query returns one row. Its
-   `seen` is 1 once the held call's card, which the conversation page shows under the reply, has
-   stayed on screen for 2 seconds. When `seen` is 0, run the query again, up to 5 runs in all. A
-   `seen` of 0 after 5 runs fails the journey. `model received` exits 0: the scripted model's
-   request after the call holds the cause line, which names the rule `ask-exports` and the effect
-   `export`.
+   `seen` is 1 once the conversation page has shown the held call's card as a toast for 2 seconds.
+   Keep the page open and the toast undismissed. When `seen` is 0, run the query again, up to 5
+   times in all. A `seen` of 0 after 5 tries fails the journey. `model received` exits 0: the
+   scripted model's request after the call holds the cause line, which names the rule `ask-exports`
+   and the effect `export`.
 
 3a. Show that a session nixie rebuilt starts with the held call's state. Forgetting a note ends the
 conversation's session, so the next turn opens a new one from the event log. Write 2 notes, and read
@@ -189,8 +189,8 @@ the short ID of the private one:
 
    Expect: the first query returns one row, with `kind` `task.step_committed` and `reason` `null`.
    The second returns one row, with `status` `failed` and `reason` `refused`. When the first query
-   returns no row, run it again, up to 5 runs in all. Either of these fails the journey: a row with
-   `task.step_errored`, or no row after 5 runs. Then skip `done`, and report the row with its
+   returns no row, run it again, up to 5 times in all. Either of these fails the journey: a row with
+   `task.step_errored`, or no row after 5 tries. Then skip `done`, and report the row with its
    `reason`, or the empty result.
 
 ## End state

@@ -58,6 +58,9 @@ export interface Harness {
 
   readonly capabilities: ReadonlySet<HarnessCapability>;
 
+  // the name of the model provider that the owner reads in a failure of its API
+  readonly providerName: string;
+
   // the HTTP header that carries the model secret
   readonly secretHeader: SecretSpec['header'];
 

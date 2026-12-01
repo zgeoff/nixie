@@ -1434,9 +1434,9 @@ test('it returns a binary page with no text', async () => {
 });
 
 test.each([
-  ['refused', 'only http and https URLs are fetched, not ftp:'],
-  ['failed', 'the fetch passed 15000 ms'],
-] as const)('it returns a %s fetch as an error with its reason', async (kind, reason) => {
+  ['refused', 'fetch_refused', 'only http and https URLs are fetched, not ftp:'],
+  ['failed', 'no_answer', 'the fetch passed 15000 ms'],
+] as const)('it returns a %s fetch as a %s failure with its reason', async (kind, code, reason) => {
   const ctx = await setupTest();
 
   const fetchSandbox = startFetchSandbox({
@@ -1480,7 +1480,11 @@ test.each([
     },
   );
 
-  expect(outcome).toStrictEqual({ status: 'error', message: reason });
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: reason,
+    failure: { code, detail: reason },
+  });
 });
 
 test('it declares only the fetch effect and no destination, so it runs direct', async () => {

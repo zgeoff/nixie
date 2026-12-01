@@ -2,6 +2,7 @@
 # and DOM take over fetch and WebSocket. `bun run test:imp` passes it to rig's imp lane.
 [test]
 preload = [
+  "./libs/testing/src/refuse-wide-test-run.ts",
   "./libs/testing/src/define-test-build.ts",
   "@zgeoff/bun-test-extended",
   "@zgeoff/testing/preload",

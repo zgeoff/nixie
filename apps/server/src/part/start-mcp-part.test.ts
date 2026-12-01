@@ -1,7 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
-import { readListedTools, startStandInMcp } from '@heynixie/mcp/test-utils';
+import { hashToolForm, mcpInboxKinds } from '@heynixie/mcp';
+import { buildToolForm, readListedTools, startStandInMcp } from '@heynixie/mcp/test-utils';
 import { defaultProposalConfig, readProposal } from '@heynixie/proposals';
+import { inboxKinds, readInbox, toolChangedCodec } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { tasksProjections } from '@heynixie/tasks/task';
 import {
@@ -15,6 +17,12 @@ import invariant from 'tiny-invariant';
 import { startMcpPart } from './start-mcp-part';
 
 async function setupTest() {
+  inboxKinds.set(mcpInboxKinds);
+
+  onTestFinished(() => {
+    inboxKinds.set([]);
+  });
+
   const standIn = await startStandInMcp({
     tools: [{ name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } }],
     extraProjections: tasksProjections,
@@ -82,6 +90,13 @@ async function setupTest() {
 
       return records.map((entry) => entry.record.thread);
     },
+    readTaskNotes: async (taskID: string) => {
+      const inbox = await readInbox(context, taskID);
+
+      return inbox
+        .filter((record) => record.kind === toolChangedCodec.kind)
+        .map((record) => record.payload);
+    },
   };
 }
 
@@ -132,4 +147,64 @@ test('it lists the tools of a configured server to a task run that names the who
   const listed = await readListedTools(ctx, ['tracker.*'], ctx.part.tools);
 
   expect(listed).toStrictEqual([{ name: 'tracker.item_get', description: 'Read one item.' }]);
+});
+
+test('it leaves a note that says a dropped tool is gone in the conversation and in each task that holds it, when a listing that the part started drops it', async () => {
+  const ctx = await setupTest();
+  const chase = await ctx.startRun('chase-items', ['tracker.*']);
+
+  await ctx.startRun('water-plants', ['notes_read']);
+  await ctx.part.list('tracker');
+
+  ctx.site.setTools([]);
+
+  await ctx.part.list('tracker');
+
+  const notes = await ctx.readNotes();
+
+  expect(notes).toStrictEqual(['conversation', chase]);
+});
+
+test('it leaves a gone note and then a listed again note in a task that holds an overridden tool, when a listing drops it and a later one returns it', async () => {
+  const ctx = await setupTest();
+  const chase = await ctx.startRun('chase-items', ['tracker.item_get']);
+
+  ctx.setOverrides({
+    tracker: {
+      item_get: {
+        effects: ['read'],
+        destinations: [],
+        amount: null,
+        content: null,
+        reconcile: null,
+      },
+    },
+  });
+
+  await ctx.part.list('tracker');
+
+  ctx.site.setTools([]);
+
+  await ctx.part.list('tracker');
+
+  ctx.site.setTools([
+    { name: 'item_get', description: 'Read one item.', inputSchema: { type: 'object' } },
+  ]);
+
+  await ctx.part.list('tracker');
+
+  const notes = await ctx.readTaskNotes(chase);
+
+  const hash = hashToolForm(
+    buildToolForm({
+      title: null,
+      inputSchema: { type: 'object' },
+      annotations: null,
+    }),
+  );
+
+  expect(notes).toStrictEqual([
+    { tool: 'tracker.item_get', fromHash: hash, toHash: null },
+    { tool: 'tracker.item_get', fromHash: null, toHash: hash },
+  ]);
 });

@@ -1,6 +1,7 @@
 export { apiProjections } from './api/api-projections';
 export { apiConfigSchema } from './session/api-config-schema';
 export { createAPIApp } from './api/create-api-app';
+export { readApprovalItems } from './approval/read-approval-items';
 export { createWatchRoute } from './computer/create-watch-route';
 export type { WatchRoute, WatchSocketData } from './computer/create-watch-route';
 export { createWatchTickets } from './computer/create-watch-tickets';
@@ -83,3 +84,9 @@ export type { FeatureForgettableRecordKind } from './utils/feature-forgettable-r
 export { buildInputHash } from './utils/build-input-hash';
 export { readClientAction } from './utils/read-client-action';
 export { writeClientAction } from './utils/write-client-action';
+export { resumeRefusals } from './utils/resume-refusals';
+export type { ResumeRefusalReader } from './utils/resume-refusals';
+export { taskRaiseHooks } from './utils/task-raise-hooks';
+export type { TaskRaiseHook } from './utils/task-raise-hooks';
+export { createHostTaskProcedures } from './host/create-host-task-procedures';
+export { createHostNixieProcedures } from './host/create-host-nixie-procedures';

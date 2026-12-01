@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import { buildMockGatewayStatus } from '@heynixie/models/test-utils';
 import invariant from 'tiny-invariant';
-import { buildMockGatewayStatus } from '../test-utils';
 import { pickRaiseRefusal } from './pick-raise-refusal';
 
 test.each([

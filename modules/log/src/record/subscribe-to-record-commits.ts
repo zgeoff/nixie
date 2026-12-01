@@ -50,7 +50,6 @@ const recordCommitMachine = setup<
         stale: {},
       },
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'readHead',
         input: (entered) => entered.context.input,
         onDone: [

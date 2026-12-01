@@ -50,7 +50,7 @@ test('it keeps the larger turns when a later raise holds fewer', async () => {
 test('it holds the plan logins that the gateway reports', async () => {
   const ctx = await setupTest();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
   });

@@ -15,7 +15,7 @@ export function readMockNoteCheck(showPrivate: boolean) {
   );
 
   const orphans = rows
-    .filter((row) => row.links.length === 0 && !linkedTo.has(row.note))
+    .filter((row) => row.retiredAt === null && row.links.length === 0 && !linkedTo.has(row.note))
     .filter((row) => showPrivate || !row.isPrivate)
     .map((row) => ({ note: row.note, title: row.versions.at(-1)?.title ?? '' }));
 

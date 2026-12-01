@@ -2,6 +2,9 @@ export interface NotebookSearch {
   // 1 shows the private notes; absent hides them
   readonly private?: 1 | undefined;
 
+  // 1 shows the retired notes on the list; absent hides them
+  readonly retired?: 1 | undefined;
+
   readonly query?: string | undefined;
 
   // the tags a note must hold, joined by commas
@@ -18,6 +21,7 @@ export function parseNotebookSearch(search: Record<string, unknown>): NotebookSe
 
   return {
     ...(search['private'] === 1 || search['private'] === '1' ? { private: 1 as const } : {}),
+    ...(search['retired'] === 1 || search['retired'] === '1' ? { retired: 1 as const } : {}),
     ...(typeof query === 'string' && query !== '' ? { query } : {}),
     ...(typeof tags === 'string' && tags !== '' ? { tags } : {}),
     ...(version === undefined ? {} : { version }),

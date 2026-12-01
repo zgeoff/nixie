@@ -59,15 +59,17 @@ epoch rises before the first migration runs.
 ## Migrations
 
 Each migration is one file in `libs/db/src/migrations/`, named `NNNN-<name>.ts` with a 4-digit
-number, and the file exports only the migration. `nixieSchema` loads the files in number order, and
-the schema version is the number of migrations applied. A migration takes the next free number and
-never changes one already released, so every database at a given version has the same shape.
+number, and the file exports only the migration. `libs/db/src/migrations/index.ts` imports each file
+and lists them in number order, and `nixieSchema` builds the schema from that list. The schema
+version is the number of migrations applied. A migration takes the next free number and never
+changes one already released, so every database at a given version has the same shape.
 
-The loader refuses a duplicate number, a gap, a file whose name has no number, and a file that does
-not export exactly one migration. Two pull requests that each add a migration therefore merge with
-no text conflict, and the second fails its tests until you rename its file to the next free number.
-The server bundle carries the files as static imports that the build writes into the schema module,
-and applies the same checks when it starts.
+`nixieSchema` refuses a duplicate number, a gap, a file whose name has no number, and a file that
+does not export exactly one migration. A test fails when a numbered file in the folder is missing
+from the list, or the list names a file that the folder lacks. When two pull requests each add a
+migration, they conflict in the list, and you rename the second one's file to the next free number
+as you resolve the conflict. The server bundle follows the same static imports, so it applies the
+same checks when it starts.
 
 Each migration commits in its own transaction together with the new schema version, so a failed
 migration leaves the schema at the version before it. SQLite ignores the foreign key setting inside
@@ -149,13 +151,15 @@ The link IDs of the web fetch and search tools, such as `L12`, are the one excep
 conversation session numbers them ([link IDs](../connectors/web-fetch.md#link-ids)). A link ID names
 a link that a fetched page or a search hit showed, not a record, and it lasts one session, so the
 shortest ID wins and no rebuild from the log needs it. A stored page takes a short ID like any
-record ([pages and parts](../connectors/web-fetch.md#pages-and-parts)). The page store keeps no
-UUID, because no record in the log carries a page.
+record ([pages and parts](../connectors/web-fetch.md#pages-and-parts)), but it is no record: the
+page store keeps no UUID, because no record in the log carries a page.
 
 The record that creates a row carries the row's short ID, so a rebuild from the log gives the same
-ID. Except for an action, a row from before short IDs takes one derived from its UUID, and the
-migration that adds the short ID backfills the same derived value, so the fold and the backfill
-agree. An action from before short IDs keeps none and the model reads its UUID. A memory proposal
-takes its ID derived from its UUID on each read with no column, because its `memory.proposed` record
-keeps the shape that the release before reads. That release rejects an unknown key in the record, so
-a rollback could not rebuild its tables from a record that carried the short ID.
+ID. A memory proposal is the one exception, as the end of this paragraph says. Except for an action,
+a row from before short IDs takes one derived from its UUID, and the migration that adds the short
+ID backfills the same derived value, so the fold and the backfill agree. An action from before short
+IDs keeps none and the model reads its UUID. A memory proposal is the one row whose record carries
+no short ID: it takes its ID derived from its UUID on each read with no column, because its
+`memory.proposed` record keeps the shape that the release before reads. That release rejects an
+unknown key in the record, so a rollback could not rebuild its tables from a record that carried the
+short ID.

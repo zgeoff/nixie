@@ -47,7 +47,26 @@ test('it lets the conversation write a note, which the web client then lists and
   expect(read).toMatchObject({ note, body: 'The trip happens after a cold night.', version: 1 });
 });
 
-test('it gives the conversation the 9 notebook tools that read and link', async () => {
+test('it gives the conversation the notebook tools that edit, read and find', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.callTool('notebook.write', { title: 'First', body: 'Body.' });
+
+  const note = String(written?.['note']);
+
+  const edited = await ctx.callTool('notebook.edit', { note, append: ' More.' });
+  const read = await ctx.callTool('notebook.read', { note });
+  const history = await ctx.callTool('notebook.history', { note });
+  const found = await ctx.callTool('notebook.find', {});
+
+  expect([
+    edited?.['version'],
+    read?.['version'],
+    history?.['next'],
+    found?.['isMeaningPartial'],
+  ]).toStrictEqual([2, 2, null, expect.any(Boolean)]);
+});
+
+test('it gives the conversation the notebook tools that link, walk and check', async () => {
   const ctx = await setupTest();
   const written = await ctx.callTool('notebook.write', { title: 'First', body: 'Body.' });
 
@@ -56,11 +75,6 @@ test('it gives the conversation the 9 notebook tools that read and link', async 
   const second = await ctx.callTool('notebook.write', { title: 'Second', body: 'Body.' });
 
   const other = String(second?.['note']);
-
-  const edited = await ctx.callTool('notebook.edit', { note, append: ' More.' });
-  const read = await ctx.callTool('notebook.read', { note });
-  const history = await ctx.callTool('notebook.history', { note });
-  const found = await ctx.callTool('notebook.find', {});
 
   const linked = await ctx.callTool('notebook.link', {
     from: note,
@@ -79,15 +93,11 @@ test('it gives the conversation the 9 notebook tools that read and link', async 
   const checked = await ctx.callTool('notebook.check', {});
 
   expect([
-    edited?.['version'],
-    read?.['version'],
-    history?.['next'],
-    found?.['isMeaningPartial'],
     linked?.['linked'],
     walked?.['isCut'],
     unlinked?.['unlinked'],
     checked?.['orphanCount'],
-  ]).toStrictEqual([2, 2, null, expect.any(Boolean), true, false, true, 2]);
+  ]).toStrictEqual([true, false, true, 2]);
 });
 
 test('it lets the conversation forget a note, which the web client then lists as gone', async () => {
@@ -139,22 +149,42 @@ test('it forgets a note from the web client, and the conversation then reads it 
   expect(read).toMatchObject({ refused: 'UNKNOWN_NOTE' });
 });
 
-test('it lets the starter rules run notebook.forget with no approval', async () => {
-  const tool = buildNotebookTools(() => {
-    throw new Error('no store is needed to read a declaration');
-  }).find((entry) => entry.name === 'notebook.forget');
+test.each(['notebook.forget', 'notebook.retire', 'notebook.unretire'])(
+  'it lets the starter rules run %s with no approval',
+  async (name) => {
+    const tool = buildNotebookTools(() => {
+      throw new Error('no store is needed to read a declaration');
+    }).find((entry) => entry.name === name);
 
-  invariant(tool);
+    invariant(tool);
 
-  const decide = readStarterDecisionPoint(() => tool.declaration);
+    const decide = readStarterDecisionPoint(() => tool.declaration);
 
-  const decided = await decide(
-    buildPolicyCall({
-      tool: 'notebook.forget',
-      toolList: ['notebook.forget'],
-      context: 'conversation',
-    }),
-  );
+    const decided = await decide(
+      buildPolicyCall({
+        tool: name,
+        toolList: [name],
+        context: 'conversation',
+      }),
+    );
 
-  expect(decided.decision.outcome).toBe('allow');
+    expect(decided.decision.outcome).toBe('allow');
+  },
+);
+
+test('it retires and unretires a note in a conversation with no approval', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.callTool('notebook.write', { title: 'Boiler', body: 'Body.' });
+
+  const note = String(written?.['note']);
+
+  const retired = await ctx.callTool('notebook.retire', { note });
+  const unretired = await ctx.callTool('notebook.unretire', { note });
+
+  ctx.signalStop();
+
+  const stopped = await ctx.waitForExit();
+
+  expect([retired?.['isRetired'], unretired?.['isRetired']]).toStrictEqual([true, false]);
+  expect(stopped.records.map((record) => record.kind)).not.toContain('policy.action_proposed');
 });

@@ -60,7 +60,7 @@ flowchart LR
 
 ```ts
 // channels module: what the notifier hands the adapter
-const result = await telegram.push(
+const result = await adapter.push(
   { identityID, externalID: '81234567:81234567' },
   {
     level: 'loud',
@@ -110,7 +110,7 @@ interface ChannelAdapter {
   push?(target: PushTarget, notice: PushNotice): Promise<PushResult>;
 }
 
-// channels module: the notifier reads it from the live Telegram row
+// channels module: the notifier reads it from the live row of a channel that can push
 interface PushTarget {
   identityID: string;
   externalID: string; // the row's external_id; the adapter sends to its chat ID part
@@ -123,7 +123,7 @@ interface ChannelContext {
 }
 
 interface PairingClaim {
-  channel: 'telegram';
+  channel: string; // the adapter's channel ID; the channels module names no channel
   code: string; // the /start payload
   externalID: string; // `${from.id}:${chat.id}`, from a private chat only
 }
@@ -197,11 +197,11 @@ create table pairing_codes (
 type ChannelsRecord =
   | {
       kind: 'channels.code_issued';
-      payload: { channel: 'telegram'; expiresAt: number; issuedBy: string | null };
+      payload: { channel: string; expiresAt: number; issuedBy: string | null };
     }
   | {
       kind: 'channels.paired';
-      payload: { identityID: string; channel: 'telegram'; externalID: string };
+      payload: { identityID: string; channel: string; externalID: string };
     }
   | {
       kind: 'channels.revoked';
@@ -228,7 +228,7 @@ await client.sessions.shown({});
 ### Settings
 
 ```yaml
-# config.yaml. The channels module owns channels.telegram.
+# config.yaml. The Telegram adapter owns channels.telegram.
 channels:
   telegram:
     credential: deployment:telegram-bot # the bot token, an entry in the server's secrets file
@@ -239,6 +239,11 @@ channels:
 
 - With `channels.telegram` left out, no Telegram adapter starts, and `channels.pair` answers
   `NOT_CONFIGURED`.
+- The channels module names no channel, because nixie's core names no optional feature or outside
+  service. The Telegram adapter declares its channel ID and its config section, and the composition
+  root reads that section, builds the adapter and registers it with the channels module under the
+  channel ID the adapter declares. The module's `channels.pair` takes a channel ID as a string, and
+  `NOT_CONFIGURED` answers a channel ID that no registered adapter declares.
 - The config schema accepts only the `deployment:<name>` form for `credential`, which names an entry
   in the secrets file, as
   [configuration and secrets](../../architecture/deployment/server.md#configuration-and-secrets)

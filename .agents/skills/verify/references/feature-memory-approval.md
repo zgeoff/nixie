@@ -165,11 +165,12 @@ item's fact would make nixie keep the item at once, with no proposal.
    bun verify browser snapshot --until-text '· forgotten'
    ```
 
-   Expect: the second snapshot shows "Forget this item for good? You cannot undo it.". Both clicks
-   exit 0. The last snapshot waits until the forgotten item's line shows a "forgotten" date, which
-   appears once `erasure.finished` is written. While the line reads "forgetting", the erasure is
-   still open: start step 10 only after the command exits 0. When the "forgotten" date never shows,
-   the command exits 1 with `check-failed` and keeps the last snapshot in its evidence. Then skip
+   Expect: the second snapshot shows "Forget this item for good? You cannot undo it." and the line
+   "The model provider keeps anything nixie already sent it.". Both clicks exit 0. The last snapshot
+   waits until the forgotten item's line shows a "forgotten" date, which appears once
+   `erasure.finished` is written. While the line reads "forgetting", the erasure is still open:
+   start step 10 only after the command exits 0. When the "forgotten" date never shows, the command
+   exits 1 with `check-failed` and keeps the last snapshot in its evidence. Then skip
    `bun verify done`, run step 10's queries anyway to see where the erasure stopped, and list in
    your reply the rows you got.
 

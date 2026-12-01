@@ -26,6 +26,7 @@ export function renderFailureMessage(failure: ConnectorFailure, time: FailureTim
     ...(failure.detail === undefined
       ? {}
       : { detail: cutDetail(failure.detail, time.detailChars) }),
+    ...renderUnavailable(failure),
   });
 }
 
@@ -44,4 +45,21 @@ function cutDetail(detail: string, limit: number): string {
   }
 
   return detail;
+}
+
+function renderUnavailable(failure: ConnectorFailure): Record<string, string> {
+  const unavailable = failure.unavailable;
+
+  if (failure.code !== 'connection_unavailable' || unavailable === undefined) {
+    return {};
+  }
+
+  return {
+    ...(unavailable.status === undefined ? {} : { status: unavailable.status }),
+    ...(unavailable.reason === undefined ? {} : { reason: unavailable.reason }),
+    ...(unavailable.sinceMs === undefined
+      ? {}
+      : { since: new Date(unavailable.sinceMs).toISOString() }),
+    reconnectUrl: unavailable.reconnectPath,
+  };
 }

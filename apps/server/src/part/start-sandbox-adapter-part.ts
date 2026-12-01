@@ -1,7 +1,7 @@
 import type { Logger } from '@heynixie/logger';
+import { withSandboxCounts } from '@heynixie/models';
 import type { SandboxAdapter, SandboxRecorderOptions, ToolTargetResolver } from '@heynixie/sandbox';
 import { buildSandboxRecorder, watchMemoryKills, withSecretCleanup } from '@heynixie/sandbox';
-import { withSandboxCounts } from '@heynixie/spend';
 import type { SandboxAdapterOptions } from '../sandbox/create-sandbox-adapter';
 import { createSandboxAdapter } from '../sandbox/create-sandbox-adapter';
 import type { SandboxSettings } from '../sandbox/resolve-sandbox-settings';

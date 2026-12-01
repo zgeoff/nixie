@@ -23,12 +23,10 @@ The rules a task needs are not repeated here. Load the skill for the work before
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.agents/skills/`, which
-   `.claude/skills` links to. repo-sync delivers them there at the `zgeoff/skills` commit that
-   `zgeoff/tools` pins, so install none of them yourself.
-2. Do every step in the "Check it" section of `.agents/skills/skill-writing/SKILL.md`, then tick the
-   Deslop and Cold read lines in the `## Checks` section of the PR template, each with the commit
-   you checked.
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill, then tick the Deslop and
+   Cold read lines in the `## Checks` section of the PR template, each with the commit you checked.
 
 ## Repo structure
 
@@ -50,7 +48,6 @@ adapters/          one outside system each, named <interface>-<system> (sandbox-
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
 libs/              shared code that belongs to no domain
 verify/            the verify CLI, which checks a change in a running nixie
-integration/       in-process suites of one flow across several packages
 evals/             checks committed evaluation reports against the code
 research/<name>/   spikes: a Bun package each, indexed in research/README.md; CI typechecks
                    those in the workspace and runs none, and product code never imports them
@@ -65,6 +62,9 @@ docs/
   runbooks/        operator and contributor procedures
   reference/       generated reference
 ```
+
+Put a test that spans packages beside the source file that wires those packages. The server wires
+most of them, so most such tests sit in `apps/server/src/`.
 
 ## Packages
 
@@ -91,7 +91,7 @@ Boundaries:
 - An adapter depends only on the module that owns its interface. The tags allow any module, so check
   this rule yourself in review.
 
-The `zgeoff/import-zones` lint rule refuses each of these imports outside its one package:
+The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
 - The Agent SDK: `guests/conversation`. The SDK contract suite in `evals/sdk-contract/` and the
   runners of the memory checker and writer evals may import it too, because they drive the SDK
@@ -127,8 +127,9 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside its on
 - Every ID that keys the key store is random, from `crypto.randomUUID()`, and never a row number or
   any other sequence. [The database](docs/architecture/core/database.md#key-store-ids) gives the
   reason.
-- A migration is a new numbered file in `libs/db/src/migrations/`. It takes the next free number,
-  renames to the next free number when another PR took it first, and never changes a released one.
+- Add each migration as a new numbered file in `libs/db/src/migrations/`, and import and list it in
+  `index.ts` there. Give it the next free number, move it to the next free number when another PR
+  takes that number first, and never change a released migration.
 - Every new record the model can see exposes a short ID from `createShortID` in `libs/db`, and the
   model reads and passes that ID, never the record's UUID.
   [Short IDs](docs/architecture/core/database.md#short-ids) gives the reason.
@@ -157,11 +158,14 @@ a secret value, and never write one to a file in the repo.
 ## Toolchain
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
-- `bun run check` chains the main checks that CI runs, including `lint:full`. CI also runs the
-  `test:userns` and `test:restic` lanes and the `ci:*` scripts that `check` leaves out. Locally, run
-  the scripts it chains one at a time, and skip `lint:full`.
-- lefthook runs the light checks before a commit and a push. Leave the heavier checks to CI, because
-  the host may have little memory.
+- Run `bun run test:related` for your change: it finds the branch's changed files itself. Rerun the
+  test files you're working on by naming them, with the commands in the `project-testing` skill.
+  Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction.
+- Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
+  Outside CI, rig and the test preload refuse a wide test run and say why.
+- lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
+  push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and
   its type check. Both call oxlint. oxlint finds `tsrs-lint`, a binary the `tsrs` package ships, and
   runs it in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB. The script

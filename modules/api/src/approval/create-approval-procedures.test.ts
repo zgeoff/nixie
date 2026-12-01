@@ -15,7 +15,12 @@ import {
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
-import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import {
+  defaultGateLimits,
+  defaultOwnerPronouns,
+  startMemoryStore,
+  withdrawTaskProposalsInTransaction,
+} from '@heynixie/memory';
 import { buildMockWriteCaller } from '@heynixie/memory/test-utils';
 import { buildActionProposalInput, writeActionProposal } from '@heynixie/policy/action';
 import type { Effect } from '@heynixie/policy/rules';
@@ -193,7 +198,27 @@ async function setupTest() {
     memory,
     url: api.url,
     client,
+    withdrawMemoryOf: (taskID: string) =>
+      withWriteTransaction(api.context.log.writer, (tx) =>
+        withdrawTaskProposalsInTransaction(
+          buildProposalCoreDeps(api.context, {
+            readMemory: () => memory,
+            runInForceSeed: () => Promise.resolve(),
+          }),
+          tx,
+          taskID,
+        ),
+      ),
     seed: {
+      sharedMemoryProposal: async () => {
+        for (const taskID of ['task-a', 'task-b']) {
+          await memory.writes.remember({
+            text: 'Swims at the lido on Fridays',
+            caller: buildMockWriteCaller({ origin: 'task', thread: taskID, taskID }),
+          });
+        }
+      },
+
       // an ask for a mail.send that the owner approved, so its action is queued
       approvedMailSend: async () => {
         await createConversationTask(api.context);
@@ -237,6 +262,21 @@ test('#approvals.listItems lists a pending rule change with the choices it takes
   expect(listed.items.map((item) => [item.group, item.choices])).toStrictEqual([
     ['routine', ['approve', 'defer', 'decline']],
   ]);
+});
+
+test('#approvals.listItems names no task on a shared memory card whose first proposer took its stake back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed.sharedMemoryProposal();
+  await ctx.withdrawMemoryOf('task-a');
+
+  const listed = await ctx.client.approvals.listItems();
+
+  const tasks = listed.items.flatMap((entry) =>
+    'memory' in entry.body && entry.body.memory !== null ? [entry.task] : [],
+  );
+
+  expect(tasks).toStrictEqual([null]);
 });
 
 test('#approvals.listItems shows the labels and the labels reason of a label-only memory proposal', async () => {

@@ -1,11 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import type { Logger } from '@heynixie/logger';
-import { createPlanLoginsHolder } from '../login/create-plan-logins-holder';
-import { buildMockGatewayStatus, buildStubSpendGateway } from '../test-utils';
+import { createPlanLoginsHolder } from '@heynixie/models';
+import { buildMockGatewayStatus, buildStubModelMeter } from '@heynixie/models/test-utils';
 import { checkSpendStart } from './check-spend-start';
 
 function setupTest() {
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
   const log = mock<Logger>(() => {});
 
   const options = {
@@ -66,7 +66,7 @@ test('it starts when the gateway gave no answer, and logs it', async () => {
 test('it holds the plan logins that the gateway reports at start', async () => {
   const ctx = setupTest();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'needs_login', accountID: null, planType: null } },
   });

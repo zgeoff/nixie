@@ -6,17 +6,17 @@ import {
 } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
+import { createPlanLoginsHolder } from '@heynixie/models';
+import { buildStubModelMeter } from '@heynixie/models/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
-import { createPlanLoginsHolder } from '../login/create-plan-logins-holder';
 import { spendProjections } from '../projection/spend-projections';
 import type { SpendContext, SpendTurnLimits } from '../types';
-import { buildStubSpendGateway } from './build-stub-spend-gateway';
 
 export interface TestSpend {
   readonly writer: Writer;
   readonly log: Log;
   readonly clock: FakeClock;
-  readonly gateway: ReturnType<typeof buildStubSpendGateway>;
+  readonly gateway: ReturnType<typeof buildStubModelMeter>;
   readonly context: SpendContext;
 
   // writes the record of one model call that ended, at the clock's time
@@ -30,7 +30,7 @@ const testLimits: SpendTurnLimits = { dayTurns: 1000, dayTurnCap: 2000, monthTur
 export async function startTestSpend(limits: Partial<SpendTurnLimits> = {}): Promise<TestSpend> {
   const started = await startTestLog();
 
-  const gateway = buildStubSpendGateway();
+  const gateway = buildStubModelMeter();
   const log: Log = { ...started.log, projections: [...logProjections, ...spendProjections] };
   const definitions = { snapshotHash: 'sha256:aa11' };
 

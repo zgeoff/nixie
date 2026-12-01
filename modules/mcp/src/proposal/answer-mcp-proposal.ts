@@ -210,7 +210,8 @@ async function answerAllow(
 
   await writeRecordsInTransaction(tx, context.log, [request.answered, changed, ...moved]);
 
-  if (request.isApproved) {
+  // an allowed form of a tool that its server dropped stays out of every tool list
+  if (request.isApproved && nextState !== 'removed') {
     await context.onPinMoved?.(tx, {
       tool: tool.tool,
       fromHash: tool.pinned_hash,

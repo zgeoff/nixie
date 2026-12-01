@@ -81,11 +81,13 @@ interface GrantSandboxes {
 type GrantSource = BindingRef<'file'> | { readonly hostHeld: true };
 
 export interface CredentialStore {
+  readonly register: (ref: FileCredentialRef, spec: CredentialSpec) => BindingRef<'file'>;
+
   // A database reference reads its removal counter, so its binding carries the counter's value.
-  readonly register: {
-    (ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'>;
-    (ref: DatabaseCredentialRef, spec: CredentialSpec): Promise<BindingRef<'database'>>;
-  };
+  readonly registerDatabase: (
+    ref: DatabaseCredentialRef,
+    spec: CredentialSpec,
+  ) => Promise<BindingRef<'database'>>;
 
   // `openSocket` takes a file credential alone, and a `wss` URL matches the https origin of its host.
   // null: no credential, the same checks. A database binding takes an OAuth token: the fetcher
@@ -255,22 +257,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     return { bindingID, backend: 'database', removalCounter };
   };
 
-  function register(ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'>;
-
-  function register(
-    ref: DatabaseCredentialRef,
-    spec: CredentialSpec,
-  ): Promise<BindingRef<'database'>>;
-
-  // oxlint-disable-next-line zgeoff/no-nested-function-declaration -- overloads need the function keyword
-  function register(
-    ref: CredentialRef,
-    spec: CredentialSpec,
-  ): BindingRef<'file'> | Promise<BindingRef<'database'>> {
-    if (ref.backend === 'database') {
-      return registerDatabase(ref, spec);
-    }
-
+  const register = (ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'> => {
     const bindingID = addBinding(ref, spec);
 
     options.secrets.ownValues.add({
@@ -281,7 +268,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     });
 
     return { bindingID, backend: 'file', removalCounter: 0 };
-  }
+  };
 
   const createFetch = (
     ref: BindingRef | null,
@@ -364,7 +351,8 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     };
 
     // A removal aborts every request in flight on the credential, so a fetch that races it ends
-    // with the removal's error instead of an answer, even while it waits on a refresh.
+    // with the removal's error instead of an answer, even while it waits on a refresh. The caller's
+    // own signal ends the fetch the same way, so a slow refresh cannot hold a call past its time.
     return async (input, init) => {
       const replayable = await readReplayableInit(init);
 
@@ -379,10 +367,17 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
         const sending = Promise.allSettled([sendWithRetry(input, { ...replayable, signal })]);
 
         // The race reports the outcome. A send that loses it ends in the background.
-        const [outcome] = await Promise.race([
+        const raced = await Promise.race([
           sending,
           waitForAbort(request.signal, new CredentialRemovedError(binding.spec.label)),
+          waitForCallerAbort(replayable?.signal),
         ]);
+
+        if (raced === 'aborted') {
+          throw new DOMException('the call ended before the request did', 'AbortError');
+        }
+
+        const [outcome] = raced;
 
         if (outcome.status === 'rejected') {
           throw outcome.reason;
@@ -423,6 +418,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
 
   return {
     register,
+    registerDatabase,
     fetcher: (ref, origins, fetchOptions) =>
       Object.assign(createFetch(ref, origins, fetchOptions), {
         openSocket: createSocketOpener(ref, origins),
@@ -543,6 +539,26 @@ function waitForAbort(signal: AbortSignal, error: Error): Promise<never> {
       'abort',
       () => {
         aborted.reject(error);
+      },
+      { once: true },
+    );
+  }
+
+  return aborted.promise;
+}
+
+// A promise that resolves when the caller's signal aborts, and never settles otherwise or without a
+// signal.
+function waitForCallerAbort(signal: AbortSignal | null | undefined): Promise<'aborted'> {
+  const aborted = Promise.withResolvers<'aborted'>();
+
+  if (signal?.aborted === true) {
+    aborted.resolve('aborted');
+  } else {
+    signal?.addEventListener(
+      'abort',
+      () => {
+        aborted.resolve('aborted');
       },
       { once: true },
     );

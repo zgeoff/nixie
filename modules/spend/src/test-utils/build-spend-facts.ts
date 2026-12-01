@@ -1,6 +1,6 @@
+import { buildMockGatewayStatus } from '@heynixie/models/test-utils';
 import type { SpendFacts } from '../stop/pick-spend-stop';
 import { buildSpendPeriods } from '../time/build-spend-periods';
-import { buildMockGatewayStatus } from './build-stub-spend-gateway';
 
 // Facts at 16:42 UTC on 13 Nov 2026, with an answering gateway, no turns and no raise, under the
 // default turn limits of 1000 a day, a cap of 2000 and 20000 a month.

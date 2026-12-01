@@ -29,7 +29,6 @@ import type {
   ProposalKindHandler,
   QuietHours,
 } from '@heynixie/proposals';
-import type { SpendContext } from '@heynixie/spend';
 import type { TaskProfile, TasksContext } from '@heynixie/tasks/task';
 import type { ReadZone } from '@heynixie/triggers/source';
 import type { TurnInputs } from '@heynixie/turn-inputs';
@@ -153,9 +152,6 @@ export interface APIContext extends TasksContext {
 
   // the features that are on in this deployment, which nixie.read reports
   readonly features: readonly FeatureID[];
-
-  // the gateway's spending stop; absent when the deployment sets no spendStop
-  readonly spend?: SpendContext;
 
   // presence and the open device streams, which a restart drops
   readonly clients: ClientRegistry;

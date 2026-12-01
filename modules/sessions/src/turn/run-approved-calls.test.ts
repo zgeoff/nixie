@@ -2,31 +2,22 @@ import { expect, test } from 'bun:test';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
-import {
-  buildSpendPeriods,
-  createPlanLoginsHolder,
-  readSpendStopRow,
-  spendLimitRaisedCodec,
-  spendProjections,
-  writeSpendClear,
-  writeSpendTrip,
-} from '@heynixie/spend';
-import type { SpendContext, SpendTurnLimits } from '@heynixie/spend';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { claimTask, createConversationTask, runTaskStep } from '@heynixie/tasks/task';
-import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
+import { readTestTaskProgress, useStubHold } from '@heynixie/tasks/test-utils';
 import type { ToolImage } from '@heynixie/tools/definition';
 import type { ApprovedRun } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { startConversationRunner } from '../session/start-conversation-runner';
 import { buildStubToolEndpoint } from '../test-utils/build-stub-tool-endpoint';
 import { buildStubTurnScript } from '../test-utils/build-stub-turn-script';
+import { buildStubTurnStop } from '../test-utils/build-stub-turn-stop';
 import { runNextStep } from '../test-utils/run-next-step';
 import { startTestTasks } from '../test-utils/start-test-tasks';
-import type { InStepActions } from '../types';
+import type { InStepActions, TurnStop } from '../types';
 
 // A stand-in for the action queue: a call that waits for the step, and what the step writes for it.
 interface PendingCall {
@@ -52,13 +43,8 @@ async function setupTest() {
 
   const tasks = await startTestTasks();
 
-  // the log folds the spend records too, so the turn count and the stop read from it
-  const log = {
-    ...tasks.context.log,
-    projections: [...tasks.context.log.projections, ...spendProjections],
-  };
-
-  const context = { ...tasks.context, log };
+  const context = tasks.context;
+  const log = context.log;
   const sandboxes = buildStubSandboxes();
 
   const credentials = await createTestCredentials({
@@ -170,7 +156,7 @@ async function setupTest() {
     },
   };
 
-  const startRunner = (spend?: SpendContext) =>
+  const startRunner = (spend?: TurnStop) =>
     startConversationRunner({
       context,
       profile: { profile: buildMockModelProfile(), credential: buildMockCredentialRef() },
@@ -208,22 +194,31 @@ async function setupTest() {
       ...(spend === undefined ? {} : { spend }),
     });
 
-  const buildSpend = (limits: SpendTurnLimits): SpendContext => ({
-    gateway: buildStubSpendGateway(),
-    log,
+  // a stop that trips from its second check, like a turn limit of 1, until the stop is cleared
+  const stop = useStubHold('spend');
 
-    // the records are stamped by the writer's clock
-    clock: { now: () => tasks.writer.clock.now(), sleep: tasks.clock.sleep },
-    zone: 'UTC',
-    limits,
-    definitions: () => definitions,
-    planLogins: createPlanLoginsHolder(),
-  });
+  const buildTripAtSecondCheck = (): TurnStop => {
+    const checks = { count: 0 };
+
+    return buildStubTurnStop({
+      checkTurns: () => {
+        checks.count += 1;
+
+        if (checks.count === 2) {
+          stop.hold();
+        }
+
+        return Promise.resolve();
+      },
+    });
+  };
 
   return {
     ...tasks,
     context,
-    buildSpend,
+    buildTripAtSecondCheck,
+    stop,
+    seed: buildLogSeeder(context),
     sandboxes,
     tools,
     state,
@@ -512,7 +507,7 @@ test('it ends the step at the turn limit before the approved call runs, and runs
 
   await createConversationTask(ctx.context);
 
-  const spend = ctx.buildSpend({ dayTurns: 1, dayTurnCap: 5, monthTurns: 100 });
+  const spend = ctx.buildTripAtSecondCheck();
 
   const runner = await ctx.startRunner(spend);
 
@@ -536,23 +531,8 @@ test('it ends the step at the turn limit before the approved call runs, and runs
   const progress = await ctx.readProgress();
   const commitsAtStop = await ctx.readStepCommitCount();
 
-  const start = buildSpendPeriods(Date.now(), 'UTC').day.start;
+  ctx.stop.release();
 
-  await writeRecords(ctx.context.log, [
-    {
-      kind: spendLimitRaisedCodec.kind,
-      definitions: spend.definitions(),
-      payload: spendLimitRaisedCodec.encode({
-        start,
-        dollars: 60,
-        tokens: 80_000_000,
-        turns: 5,
-        by: 'host',
-      }),
-    },
-  ]);
-
-  await writeSpendClear(spend, 'raised');
   await runNextStep(ctx.context, runner.runStep);
 
   const [, second] = ctx.readTurnTexts().map((turn) => turn.join('\n'));
@@ -617,14 +597,10 @@ test('it runs no approved call and no turn while the stop stands, and the next s
 
   await createConversationTask(ctx.context);
 
-  const spend = ctx.buildSpend({ dayTurns: 100, dayTurnCap: 200, monthTurns: 1000 });
-
-  await ctx.startRunner(spend);
+  await ctx.startRunner(buildStubTurnStop());
 
   ctx.sandboxes.setGuestScript(buildStubTurnScript(() => ({ reply: 'Done.' })));
-
-  await writeSpendTrip(spend, { reason: 'lost', at: Date.now() });
-
+  ctx.stop.hold();
   ctx.state.pending.push({ text: 'ready' });
 
   await ctx.writeMessage('Export my memory.');
@@ -635,32 +611,7 @@ test('it runs no approved call and no turn while the stop stands, and the next s
   expect(ctx.sandboxes.turns).toHaveLength(0);
 });
 
-test('it ends a conversation step at the month turn limit with no turn', async () => {
-  const ctx = await setupTest();
-
-  await createConversationTask(ctx.context);
-
-  const spend = ctx.buildSpend({ dayTurns: 100, dayTurnCap: 200, monthTurns: 1 });
-
-  const runner = await ctx.startRunner(spend);
-
-  ctx.sandboxes.setGuestScript(buildStubTurnScript(() => ({ reply: 'Done.' })));
-
-  await ctx.writeMessage('First.');
-
-  await runNextStep(ctx.context, runner.runStep);
-
-  await ctx.writeMessage('Second.');
-
-  await runNextStep(ctx.context, runner.runStep);
-
-  const stop = await readSpendStopRow(ctx.writer.db);
-
-  expect(ctx.sandboxes.turns).toHaveLength(1);
-  expect(stop).toMatchObject({ reason: 'limit', period: 'month', measure: 'turns', limit: 1 });
-});
-
-test('it reads no turn count and writes no stop for a runner with no spend context', async () => {
+test('it runs each step of a runner with no spend stop', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.context);
@@ -677,9 +628,7 @@ test('it reads no turn count and writes no stop for a runner with no spend conte
 
   await runNextStep(ctx.context, runner.runStep);
 
-  const stop = await readSpendStopRow(ctx.writer.db);
-
-  expect([ctx.sandboxes.turns.length, stop]).toStrictEqual([2, null]);
+  expect(ctx.sandboxes.turns).toHaveLength(2);
 });
 
 test('it counts the step error of an approved call that failed', async () => {
@@ -687,9 +636,7 @@ test('it counts the step error of an approved call that failed', async () => {
 
   await createConversationTask(ctx.context);
 
-  const runner = await ctx.startRunner(
-    ctx.buildSpend({ dayTurns: 100, dayTurnCap: 200, monthTurns: 1000 }),
-  );
+  const runner = await ctx.startRunner(buildStubTurnStop());
 
   ctx.state.pending.push({ text: 'ready', failure: new Error('the export failed') });
 

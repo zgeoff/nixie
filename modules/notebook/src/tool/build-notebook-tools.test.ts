@@ -3,12 +3,15 @@ import { startTestNotebook } from '../test-utils';
 import { buildNotebookTools } from './build-notebook-tools';
 import { notebookToolNames } from './notebook-tool-names';
 
-test('it builds the 10 tools under their names', async () => {
+test('it builds the 12 tools under their names', async () => {
   const ctx = await startTestNotebook();
 
   const tools = buildNotebookTools(() => ctx.notebook);
 
-  expect(tools.map((tool) => tool.name)).toStrictEqual([...notebookToolNames]);
+  expect([tools.map((tool) => tool.name), tools]).toStrictEqual([
+    [...notebookToolNames],
+    expect.toBeArrayOfSize(12),
+  ]);
 });
 
 test.each([
@@ -17,6 +20,8 @@ test.each([
   'notebook.link',
   'notebook.unlink',
   'notebook.forget',
+  'notebook.retire',
+  'notebook.unretire',
 ])('it declares the note effect and a direct run for %s', async (name) => {
   const ctx = await startTestNotebook();
 
@@ -52,6 +57,9 @@ test.each([
   ['notebook.edit', 'version', 'owner_data'],
   ['notebook.forget', 'note', 'owner_data'],
   ['notebook.forget', 'title', 'untrusted'],
+  ['notebook.retire', 'note', 'owner_data'],
+  ['notebook.retire', 'title', 'untrusted'],
+  ['notebook.unretire', 'retiredAt', 'owner_data'],
 ] as const)('it marks the %s result field %s as %s', async (name, field, mark) => {
   const ctx = await startTestNotebook();
 
@@ -68,4 +76,14 @@ test('it tells the assistant that a note named only in another note counts as an
   );
 
   expect(check?.description).toMatch(/orphan/iu);
+});
+
+test('it tells the assistant that an orphan is a note that is not retired', async () => {
+  const ctx = await startTestNotebook();
+
+  const check = buildNotebookTools(() => ctx.notebook).find(
+    (entry) => entry.name === 'notebook.check',
+  );
+
+  expect(check?.description).toInclude('orphans, notes that are not retired');
 });

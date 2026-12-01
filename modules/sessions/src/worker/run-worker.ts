@@ -1,10 +1,9 @@
 import { createShortID } from '@heynixie/db/database';
 import { toErrorFields } from '@heynixie/logger';
 import { buildCallCost } from '@heynixie/models';
+import type { SandboxCount } from '@heynixie/models';
 import type { Sandbox } from '@heynixie/sandbox';
 import { buildSandboxSpec, buildWorkerRunOwner } from '@heynixie/sandbox';
-import type { SandboxCount } from '@heynixie/spend';
-import { checkSpendTurns } from '@heynixie/spend';
 import { readTaskGateSnapshot } from '@heynixie/tasks/task';
 import type { RunEndpoint } from '@heynixie/tools/definition';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
@@ -170,7 +169,7 @@ async function runOpenWorker(
 // The gate of the task whose step started the worker: for a conversation step, the conversation's.
 async function probeSpendStopped(deps: WorkerDeps, plan: WorkerPlan): Promise<boolean> {
   if (deps.spend !== undefined) {
-    await checkSpendTurns(deps.spend);
+    await deps.spend.checkTurns();
   }
 
   const gate = await readTaskGateSnapshot(deps, plan.caller.thread);

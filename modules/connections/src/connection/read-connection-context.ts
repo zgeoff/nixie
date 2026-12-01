@@ -1,9 +1,12 @@
 import { readClientByID } from '../client/read-client-by-id';
 import { buildProviderSpec } from '../provider/build-provider-spec';
 import type { ServiceContext } from '../service-context';
+import { pickRowAttention } from '../status/pick-row-attention';
+import { pickStatusSince } from '../status/pick-status-since';
 import { probeConnectionBroken } from '../status/probe-connection-broken';
 import { writeCallFailed } from '../status/write-call-failed';
 import type { ConnectionContext, ConnectionRow } from '../types';
+import { buildReconnectPath } from './build-reconnect-path';
 import { openConnectionValues } from './open-connection-values';
 import { readConnectionRowByID } from './read-connection-rows';
 
@@ -47,10 +50,18 @@ export async function readRowContext(
   // A tool call holds one context, and notes one failure however many requests it sends.
   let hasNoted = false;
 
+  const noteCallFailed = async (callAtMs: number): Promise<void> => {
+    if (!hasNoted) {
+      hasNoted = true;
+
+      await writeCallFailed(context, row.connection_id, callAtMs);
+    }
+  };
+
   // A call registers the binding itself, so a context a tool holds across a consent that renewed the
   // connection reads the counter of its own time.
   const readResponse: ConnectionContext['fetch'] = async (input, init) => {
-    const binding = await context.store.register(
+    const binding = await context.store.registerDatabase(
       { backend: 'database', credentialID: row.connection_id },
       buildProviderSpec(context.endpoints, {
         kind: 'oauth_token',
@@ -71,10 +82,8 @@ export async function readRowContext(
     const wasBroken = await probeConnectionBroken(context, row.connection_id);
 
     const noteOnce = async (): Promise<void> => {
-      if (wasBroken && !hasNoted) {
-        hasNoted = true;
-
-        await writeCallFailed(context, row.connection_id, callAtMs);
+      if (wasBroken) {
+        await noteCallFailed(callAtMs);
       }
     };
 
@@ -96,5 +105,22 @@ export async function readRowContext(
     connection: row.short_id,
     account: values?.account?.email ?? '',
     fetch: readResponse,
+    readUnavailable: async () => {
+      const fresh = await readConnectionRowByID(context.log, row.connection_id);
+
+      if (fresh === null || pickRowAttention(fresh, context.now()) !== 'needs_consent') {
+        return null;
+      }
+
+      if (options.isCaller === true) {
+        await noteCallFailed(context.now());
+      }
+
+      return {
+        status: 'needs_consent',
+        sinceMs: pickStatusSince(fresh, 'needs_consent'),
+        reconnectPath: buildReconnectPath(fresh.short_id),
+      };
+    },
   };
 }

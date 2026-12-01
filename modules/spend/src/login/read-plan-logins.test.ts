@@ -5,7 +5,7 @@ import { readPlanLogins } from './read-plan-logins';
 test('it reads the logins of the gateway and holds them', async () => {
   const ctx = await startTestSpend();
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({
+  ctx.gateway.readPlanLogins.mockResolvedValue({
     kind: 'ok',
     value: { 'codex-plan': { status: 'active', accountID: 'acct-test-1', planType: 'plus' } },
   });
@@ -29,7 +29,7 @@ test('it holds unreachable after a failed read, in place of the logins it held b
 
   await readPlanLogins(ctx.context);
 
-  ctx.gateway.readChatGPTLogins.mockResolvedValue({ kind: 'unreachable', reason: 'down' });
+  ctx.gateway.readPlanLogins.mockResolvedValue({ kind: 'unreachable', reason: 'down' });
 
   const logins = await readPlanLogins(ctx.context);
 

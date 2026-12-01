@@ -5,10 +5,9 @@ import {
   resumeNixieInTransaction,
 } from '@heynixie/log/pause';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import { writeTaskControl, writeTaskResume } from '@heynixie/tasks/task';
-import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
+import { buildTaskSeeder, useStubHold } from '@heynixie/tasks/test-utils';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
 import { createTestStep } from '../test-utils/create-test-step';
 import { queueTestAction } from '../test-utils/queue-test-action';
@@ -408,7 +407,7 @@ test('it claims no action of an exempt task while the spending stop stands', asy
   await ctx.pauseNixie();
   await ctx.exemptTask(step.lease.workID);
 
-  await buildLogSeeder(ctx.context).spendStop();
+  useStubHold('spend').hold();
 
   const lease = await claimAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
 

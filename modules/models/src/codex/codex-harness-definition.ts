@@ -1,7 +1,7 @@
 import type { GrantSpec } from '@heynixie/sandbox';
 import { listModelAPIGlobs } from '@heynixie/wire/gateway';
 import type { codexEfforts } from '@heynixie/wire/guest';
-import { harnessCapabilities } from '@heynixie/wire/guest';
+import { codexAPIKeyEnvName, harnessCapabilities } from '@heynixie/wire/guest';
 import type { HarnessDefinition } from '../model/harness';
 import type { ModelProfile } from '../types';
 import { codexProfileSchema } from './codex-profile-schema';
@@ -31,7 +31,7 @@ export const codexHarnessDefinition: HarnessDefinition<'codex', CodexProfile> = 
       ...(secret.reference === undefined
         ? {}
         : { reference: secret.reference, fingerprint: secret.fingerprint }),
-      env: { OPENAI_API_KEY: nixieBrokerPlaceholder },
+      env: { [codexAPIKeyEnvName]: nixieBrokerPlaceholder },
     }),
     guest: { package: 'codex', entries: { turn: 'main', check: null } },
     imageKey: 'codex',
@@ -41,6 +41,7 @@ export const codexHarnessDefinition: HarnessDefinition<'codex', CodexProfile> = 
     // the CLI's per-server tool-call timeout, which the tool-call wait probe proves
     toolCallWaitMs: 900_000,
     capabilities: harnessCapabilities.codex,
+    providerName: 'ChatGPT',
 
     // The ChatGPT plan login confirms this on a real model.
     secretHeader: 'bearer',

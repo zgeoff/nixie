@@ -248,13 +248,13 @@ test('#approve refuses an approval that gives a reason as a bad request, and app
   const ctx = await setupTest();
   const proposal = await createProposal(ctx.memory.store, { text: 'Likes jazz' });
 
-  const approved = ctx.client.approve({
+  const input = {
     proposalID: proposal.proposalID,
     actionHash: proposal.actionHash,
-
-    // @ts-expect-error -- an approval takes no reason, which the input schema refuses
     reason: 'sounds right',
-  });
+  };
+
+  const approved = ctx.client.approve(input);
 
   await approved.catch(() => {});
 
@@ -302,13 +302,13 @@ test('#reject refuses a rejection that carries edited text as a bad request, and
   const ctx = await setupTest();
   const proposal = await createProposal(ctx.memory.store, { text: 'Prefers tabs.' });
 
-  const rejected = ctx.client.reject({
+  const input = {
     proposalID: proposal.proposalID,
     actionHash: proposal.actionHash,
-
-    // @ts-expect-error -- a rejection takes no edited text, which the input schema refuses
     editedText: 'Prefers spaces.',
-  });
+  };
+
+  const rejected = ctx.client.reject(input);
 
   await rejected.catch(() => {});
 

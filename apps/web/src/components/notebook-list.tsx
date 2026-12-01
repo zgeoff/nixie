@@ -11,11 +11,13 @@ import { EnrolForm } from './enrol-form';
 
 export interface NotebookListProps {
   readonly showPrivate: boolean;
+  readonly showRetired: boolean;
   readonly query: string;
 
   // the tags a note must hold, joined by commas
   readonly tags: string;
   readonly onShowPrivateChange: (showPrivate: boolean) => void;
+  readonly onShowRetiredChange: (showRetired: boolean) => void;
   readonly onSearch: (query: string, tags: string) => void;
 }
 
@@ -43,9 +45,9 @@ const row = css({
   padding: '3',
 });
 
-// The notes, newest edit first. A private note shows only when the page asks for them, and a page
-// that hides them leaves no placeholder or count in their place. A private note's match snippet
-// comes from its body, which only Open shows, so the list never prints it.
+// A private or retired note shows only when the page asks for that kind, and a page that hides them
+// leaves no placeholder or count in their place. A private note's match snippet comes from its
+// body, which only Open shows, so the list never prints it.
 export function NotebookList(props: NotebookListProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
@@ -57,6 +59,7 @@ export function NotebookList(props: NotebookListProps): ReactNode {
         ...(props.query === '' ? {} : { query: props.query }),
         ...(tags.length === 0 ? {} : { tags }),
         ...(props.showPrivate ? { showPrivate: true } : {}),
+        ...(props.showRetired ? { showRetired: true } : {}),
         ...(after === undefined ? {} : { after }),
       }),
       initialPageParam: undefined,
@@ -98,6 +101,16 @@ export function NotebookList(props: NotebookListProps): ReactNode {
             type="checkbox"
           />
           Show private
+        </label>
+        <label className={css({ alignItems: 'center', display: 'flex', gap: '2' })}>
+          <input
+            checked={props.showRetired}
+            onChange={(event) => {
+              props.onShowRetiredChange(event.currentTarget.checked);
+            }}
+            type="checkbox"
+          />
+          Show retired
         </label>
         <Link
           className={link}
@@ -147,6 +160,7 @@ export function NotebookList(props: NotebookListProps): ReactNode {
             <span className={muted}>
               {[
                 note.isPrivate ? 'Private' : null,
+                note.isRetired ? 'Retired' : null,
                 note.tags.length === 0 ? null : `Tags: ${note.tags.join(', ')}`,
                 `Updated ${note.updatedAt.toLocaleString()}`,
                 `${note.backlinkCount} ${note.backlinkCount === 1 ? 'backlink' : 'backlinks'}`,

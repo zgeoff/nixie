@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { actionProposalSchema } from './action-proposal-schema';
+import { featureOffErrors } from './feature-off-errors';
 import { forgetBackupSchema } from './forget-backup-schema';
 import { forgottenItemsSchema } from './forgotten-items-schema';
 import { hostBackupsContract } from './host-backups-contract';
@@ -333,7 +334,10 @@ export const hostContract = {
   spend: {
     raise: oc
       .errors({
-        SPEND_NOT_CONFIGURED: { message: 'the config sets no spendStop', status: 409 },
+        FEATURE_OFF: {
+          message: featureOffErrors.FEATURE_OFF.message,
+          status: featureOffErrors.FEATURE_OFF.status,
+        },
       })
       .input(z.strictObject({ turns: z.int().positive() }))
       .output(

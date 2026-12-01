@@ -46,17 +46,7 @@
       // tag, so a package tagged core is checked in full
       "leaking": {
         "dependencies": {
-          "deny": [
-            "app",
-            "client",
-            "sidecar",
-            "adapter",
-            "guest",
-            "eval",
-            "verify",
-            "integration",
-            "deploy"
-          ]
+          "deny": ["app", "client", "sidecar", "adapter", "guest", "eval", "verify", "deploy"]
         }
       },
       // a feature module may also depend on core modules; the tags cannot say which other feature
@@ -103,13 +93,6 @@
           "allow": ["app", "client", "sidecar", "core", "leaking", "feature", "adapter", "lib"]
         }
       },
-      // the in-process suites run one flow across several packages on the server's test harnesses,
-      // and nothing depends on them
-      "integration": {
-        "dependencies": {
-          "allow": ["app", "client", "sidecar", "core", "leaking", "feature", "adapter", "lib"]
-        }
-      },
       // the notebook depends on memory and never the other way, so no path that builds a turn's
       // context can reach a note
       "memory": {
@@ -126,8 +109,7 @@
             "adapter",
             "server-only",
             "eval",
-            "verify",
-            "integration"
+            "verify"
           ]
         }
       }

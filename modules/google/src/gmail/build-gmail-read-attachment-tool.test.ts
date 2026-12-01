@@ -109,6 +109,17 @@ test('it answers too large for a file over 25 MiB without reading it', async () 
   ]);
 });
 
+test('it refuses the read of a message that Google no longer has', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.readAttachment({ message: 'k3x9m2p7qa.gone', attachment: '1' });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'no message has the ID k3x9m2p7qa.gone',
+    failure: { code: 'refused', detail: 'no message has the ID k3x9m2p7qa.gone' },
+  });
+});
+
 test('it refuses an attachment that the message does not hold', async () => {
   const ctx = await setupTest();
 

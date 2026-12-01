@@ -27,6 +27,11 @@ function setupTest() {
       thread: 'conversation',
       payload: { wake: true },
     },
+    waitNotice: {
+      kind: 'spend.wait_notice' as const,
+      thread: 'conversation',
+      payload: {},
+    },
     toolChanged: { kind: 'tool_changed' as const, thread: 'conversation', payload: {} },
     pageEventUnkept: {
       kind: 'device.page_event' as const,
@@ -142,5 +147,27 @@ test('it leaves the changed tool out of the inbox when mcp is off', () => {
   expect({
     inbox: isInboxRecord(ctx.toolChanged),
     kind: inboxKinds.byKind('tool_changed'),
+  }).toStrictEqual({ inbox: false, kind: null });
+});
+
+test('it adds the wait notice to the inbox, and no wake for it, when the spending stop is on', () => {
+  const ctx = setupTest();
+
+  fillInboxKinds({ spendStop: {} });
+
+  expect({
+    inbox: isInboxRecord(ctx.waitNotice),
+    wakes: isWakingRecord(ctx.waitNotice),
+  }).toStrictEqual({ inbox: true, wakes: false });
+});
+
+test('it leaves the wait notice out of the inbox when the spending stop is off', () => {
+  const ctx = setupTest();
+
+  fillInboxKinds({});
+
+  expect({
+    inbox: isInboxRecord(ctx.waitNotice),
+    kind: inboxKinds.byKind('spend.wait_notice'),
   }).toStrictEqual({ inbox: false, kind: null });
 });

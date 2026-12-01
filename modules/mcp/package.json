@@ -35,6 +35,9 @@
   "devDependencies": {
     "@heynixie/actions": "workspace:*",
     "@heynixie/budgets": "workspace:*",
+    "@heynixie/models": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/sessions": "workspace:*",
     "@heynixie/testing": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }

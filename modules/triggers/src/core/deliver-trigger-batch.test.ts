@@ -8,7 +8,12 @@ import { readInbox } from '@heynixie/tasks/inbox';
 import { setFaultPointHandler, writeStepCommit, writeStepError } from '@heynixie/tasks/runner';
 import { readOpenRun } from '@heynixie/tasks/runs';
 import { claimTask, createConversationTask, writeTaskControl } from '@heynixie/tasks/task';
-import { buildTaskSeeder, readTestTasks, seedDefinitionTask } from '@heynixie/tasks/test-utils';
+import {
+  buildTaskSeeder,
+  readTestTasks,
+  seedDefinitionTask,
+  useStubHold,
+} from '@heynixie/tasks/test-utils';
 import {
   buildTestArmedDefinition,
   buildTestMailEvent,
@@ -706,7 +711,8 @@ test('it writes nothing for a fire at an exempt task while the spending stop sta
 
   await ctx.pauseNixie();
   await ctx.exempt(taskID);
-  await ctx.seed.spendStop();
+
+  useStubHold('spend').hold();
 
   const result = await ctx.deliver([
     {
@@ -957,7 +963,7 @@ test('it writes nothing for a conversation target while the spending stop stands
   await createConversationTask(ctx.context);
   await seedArmedDefinitions(ctx, [buildTestArmedDefinition({ target: 'conversation' })]);
 
-  await ctx.seed.spendStop();
+  useStubHold('spend').hold();
 
   const result = await ctx.deliver([
     {

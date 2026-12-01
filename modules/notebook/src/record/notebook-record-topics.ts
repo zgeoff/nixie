@@ -9,6 +9,8 @@ export const notebookRecordTopics = {
   'notebook.unlinked': ['notebook'],
   'notebook.note_read': ['notebook'],
   'notebook.private_opened': ['notebook'],
+  'notebook.note_retired': ['notebook'],
+  'notebook.note_unretired': ['notebook'],
   'notebook.note_forgetting': ['notebook'],
   'notebook.note_forgotten': ['notebook'],
 } as const satisfies Record<NotebookRecordKind, readonly LiveTopic[]>;

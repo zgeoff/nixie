@@ -50,6 +50,7 @@ export const agentSDKHarnessDefinition: HarnessDefinition<'agent-sdk', AgentSDKP
     toolCallWaitMs: 900_000,
 
     capabilities: harnessCapabilities['agent-sdk'],
+    providerName: 'Claude',
     secretHeader: profile.authHeader,
     contextWindow: profile.contextTokens ?? getCLIContextWindow(profile.model),
     rewritesRequests: profile.outsideClaude === true,

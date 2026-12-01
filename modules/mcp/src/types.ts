@@ -73,7 +73,14 @@ export interface PinMove {
   readonly tool: string;
   readonly fromHash: string | null;
   readonly toHash: string | null;
-  readonly cause: PinMoveCause;
+
+  // For a return: the wider form that waits for your accept, while the tool list holds the form
+  // `toHash` names. Absent otherwise.
+  readonly pendingHash?: string | null;
+
+  // dropped: a listing that lacks a tool that tasks hold, which keeps its pin; returned: a listing
+  // that holds such a tool again
+  readonly cause: PinMoveCause | 'dropped' | 'returned';
 }
 
 // Called inside the transaction that moves a pin, so what a move causes commits with it.

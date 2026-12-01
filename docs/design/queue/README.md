@@ -18,7 +18,6 @@ what is still to build.
 
 | Area            | Designs                                                                                       |
 | --------------- | --------------------------------------------------------------------------------------------- |
-| Features        | [feature switches](feature-switches.md)                                                       |
 | Definitions     | [mail and calendar polls](mail-and-calendar-polls.md)                                         |
 | The computer    | [the rest of the browser and the shell](computer.md), [the desktop and take-over](desktop.md) |
 | Vault           | [trusted places](trusted-places.md), [locked entries](locked-entries.md)                      |

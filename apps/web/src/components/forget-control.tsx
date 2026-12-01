@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { css } from '../styled-system/css';
 import type { ForgetBackup } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { ForgetProviderLine } from './forget-provider-line';
 
 export interface ForgetControlProps {
   readonly thread: string;
@@ -216,6 +217,7 @@ function ForgetPreview(props: ForgetPreviewProps): ReactNode {
           </ul>
         </>
       )}
+      <ForgetProviderLine />
     </>
   );
 }

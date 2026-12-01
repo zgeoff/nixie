@@ -1,13 +1,13 @@
 import { expect, mock, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
-import { buildLogSeeder } from '@heynixie/log/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { createConversationTask } from '../conversation/create-conversation-task';
 import { markBeforeTurnFailure } from '../step/mark-before-turn-failure';
-import { markSpendRefusal } from '../step/mark-spend-refusal';
+import { markHoldRefusal } from '../step/mark-hold-refusal';
 import { readTestLeases } from '../test-utils/read-test-leases';
 import { startTestTasks } from '../test-utils/start-test-tasks';
+import { useStubHold } from '../test-utils/use-stub-hold';
 import type { StepInput, StepResult, TasksTables } from '../types';
 import { claimTask } from './projection/claim-task';
 import { writeInboxRecords } from './projection/write-inbox-records';
@@ -431,8 +431,7 @@ test('it counts no step error when the step failed while the spending stop stand
   const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
 
   invariant(claim);
-
-  await buildLogSeeder(ctx.context).spendStop();
+  useStubHold('spend').hold();
 
   const errored = await runTaskStep(ctx.context, claim, {
     runStep: () => Promise.reject(new Error('the model API refused the request')),
@@ -504,8 +503,7 @@ test('it counts the step error of a step that failed before its model turn, thou
   const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
 
   invariant(claim);
-
-  await buildLogSeeder(ctx.context).spendStop();
+  useStubHold('spend').hold();
 
   const failure = new Error('the approved call failed');
 
@@ -545,7 +543,7 @@ test('it counts no step error when the gateway refused the step, though the rout
 
   const refusal = new Error('the route reached its day limit');
 
-  markSpendRefusal(refusal);
+  markHoldRefusal(refusal);
 
   const errored = await runTaskStep(ctx.context, claim, {
     runStep: () => Promise.reject(refusal),

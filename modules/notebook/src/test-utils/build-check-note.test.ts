@@ -8,5 +8,6 @@ test('it builds a note whose ID follows its short ID', () => {
     title: 'Title abc',
     editedAt: 3,
     isPrivate: true,
+    isRetired: false,
   });
 });

@@ -89,6 +89,10 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
     output: drawOutput.output,
     declaration: { ...noteDeclaration, effects: ['fetch'], results: drawOutput.results },
     execution: 'direct',
+
+    // The endpoint retries a rate limit, or a failure the provider never billed, within one
+    // budget. A draw outlasts that budget, so it keeps its own timeout and ignores the signal.
+    reachesProvider: true,
     paid: {
       priceMicros: async (input) => {
         const sources = await readDrawSources(options, drawArguments.parse(input));
@@ -264,6 +268,18 @@ function failReply(reply: Exclude<CalledReply, { kind: 'image' }>): {
   if (reply.kind === 'refused') {
     return {
       failure: { code: 'refused', detail: reply.message },
+      isBilled: reply.isBilled,
+    };
+  }
+
+  if (reply.kind === 'rate_limited') {
+    return {
+      failure: {
+        code: 'rate_limited',
+        status: 429,
+        ...(reply.retryAfterMs === null ? {} : { retryAfterMs: reply.retryAfterMs }),
+        detail: reply.reason,
+      },
       isBilled: reply.isBilled,
     };
   }

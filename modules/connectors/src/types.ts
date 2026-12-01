@@ -89,6 +89,14 @@ export type DrawReply =
       readonly isBilled: boolean;
     }
 
+  // the provider's quota answer; the retry time is null when the provider names none
+  | {
+      readonly kind: 'rate_limited';
+      readonly reason: string;
+      readonly retryAfterMs: number | null;
+      readonly isBilled: boolean;
+    }
+
   // the reason never holds the key
   | { readonly kind: 'failed'; readonly reason: string; readonly isBilled: boolean };
 

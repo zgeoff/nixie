@@ -29,7 +29,7 @@ export function decodeFetchReply(bytes: Uint8Array): FetchReply {
       status: requireStatus(reply),
       contentType: requireStringOrNull(reply, 'contentType'),
       text: requireString(reply, 'text'),
-      isTruncated: requireBoolean(reply, 'isTruncated'),
+      isTruncated: isReplyTruncated(reply),
       retryAfterMs: requireRetryAfterMs(reply),
       isGated,
     };
@@ -57,7 +57,7 @@ export function decodeFetchReply(bytes: Uint8Array): FetchReply {
     contentType: requireStringOrNull(reply, 'contentType'),
     text: requireStringOrNull(reply, 'text'),
     links: requireStrings(reply, 'links'),
-    isTruncated: requireBoolean(reply, 'isTruncated'),
+    isTruncated: isReplyTruncated(reply),
     blocked: requireStringOrNull(reply, 'blocked'),
     retryAfterMs: requireRetryAfterMs(reply),
     isGated,
@@ -125,12 +125,11 @@ function requireRetryAfterMs(reply: Readonly<Record<string, unknown>>): number |
   return value;
 }
 
-// oxlint-disable-next-line zgeoff/verb-contract -- it returns a field's value, not a yes/no answer
-function requireBoolean(reply: Readonly<Record<string, unknown>>, name: string): boolean {
-  const value = reply[name];
+function isReplyTruncated(reply: Readonly<Record<string, unknown>>): boolean {
+  const value = reply['isTruncated'];
 
   if (typeof value !== 'boolean') {
-    throw new TypeError(`a fetch reply needs ${name}, a boolean`);
+    throw new TypeError('a fetch reply needs isTruncated, a boolean');
   }
 
   return value;

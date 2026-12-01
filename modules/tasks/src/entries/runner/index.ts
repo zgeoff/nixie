@@ -45,7 +45,7 @@ export type { RestartSweepDependencies } from '../../lease/run-restart-sweep';
 export { runRestartSweep } from '../../lease/run-restart-sweep';
 export { isBeforeTurnFailure } from '../../step/is-before-turn-failure';
 export { markBeforeTurnFailure } from '../../step/mark-before-turn-failure';
-export { markSpendRefusal } from '../../step/mark-spend-refusal';
+export { markHoldRefusal } from '../../step/mark-hold-refusal';
 export { setFaultPointHandler } from '../../lease/set-fault-point-handler';
 export type { LeaseRenewal } from '../../lease/start-lease-renewal';
 export { startLeaseRenewal } from '../../lease/start-lease-renewal';

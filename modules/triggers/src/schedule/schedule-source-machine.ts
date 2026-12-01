@@ -51,7 +51,6 @@ export const scheduleSourceMachine = setup<
   states: {
     ticking: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'tick',
         input: (entered) => entered.context.input,
         onDone: [
@@ -87,7 +86,6 @@ export const scheduleSourceMachine = setup<
     },
     waiting: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'sleep',
         input: (entered) => entered.context.input,
         onDone: [

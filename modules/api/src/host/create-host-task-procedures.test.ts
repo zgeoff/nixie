@@ -1,14 +1,13 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { pauseNixieInTransaction } from '@heynixie/log/pause';
 import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { readEndedRuns, writeMeterRead } from '@heynixie/tasks/runs';
 import { createConversationTask, createTask } from '@heynixie/tasks/task';
-import { waitForCondition } from '@heynixie/testing';
 import { createRouterClient } from '@orpc/server';
-import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { startTestAPI } from '../test-utils/start-test-api';
+import { taskRaiseHooks } from '../utils/task-raise-hooks';
 import { createHostTaskProcedures } from './create-host-task-procedures';
 
 async function setupTest(options: Parameters<typeof startTestAPI>[1] = {}) {
@@ -245,8 +244,21 @@ test('#resume exempts a ready task while nixie is paused, by the host', async ()
   expect(exempted.map((read) => read.record.payload)).toStrictEqual([{ taskID, by: 'host' }]);
 });
 
-test('#raise sets the limit of the sandbox the gateway counts for the task, after the raise commits', async () => {
-  const ctx = await setupTest({ isSpendOn: true, isGatewayMetered: true });
+test('#raise runs each raise hook with the limit that the sandbox of the task moved to', async () => {
+  const ctx = await setupTest({ isGatewayMetered: true });
+
+  const hooked: { taskID: string; sandbox: string }[] = [];
+
+  taskRaiseHooks.set([
+    (_context, taskID, sandboxLimit) => {
+      hooked.push({ taskID, sandbox: sandboxLimit.sandbox });
+    },
+  ]);
+
+  onTestFinished(() => {
+    taskRaiseHooks.set([]);
+  });
+
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.pausedTask({
@@ -268,102 +280,24 @@ test('#raise sets the limit of the sandbox the gateway counts for the task, afte
 
   await ctx.client.raise({ taskID, dollars: 3 });
 
-  await waitForCondition(() => ctx.spendGateway.patchSandbox.mock.calls.length === 1);
-
-  expect(ctx.spendGateway.patchSandbox.mock.calls).toStrictEqual([
-    ['sandbox-1', { dollars: 3.25 }, 0],
-  ]);
+  expect(hooked).toStrictEqual([{ taskID, sandbox: 'sandbox-1' }]);
 });
 
-test('#raise sets the limit again after the gateway did not answer the first call', async () => {
-  const clock = createFakeClock({ startMs: 1_000_000 });
+test('#raise runs no raise hook for a task whose sandbox no meter read moved', async () => {
+  const ctx = await setupTest();
 
-  const ctx = await setupTest({ isSpendOn: true, isGatewayMetered: true, writerClock: clock });
-  const starter = await ctx.seed.conversationStep();
+  const hooked: string[] = [];
 
-  const taskID = await ctx.seed.pausedTask({
-    starter: starter.claim,
-    limits: { turns: 3, dollars: 1 },
-  });
-
-  const [run] = await readEndedRuns(ctx.context, { taskID, limit: 1 });
-
-  invariant(run);
-
-  await writeMeterRead(ctx.context, {
-    taskID,
-    taskRunID: run.runID,
-    sandbox: 'sandbox-1',
-    reason: 'step_end',
-    countMicros: 250_000,
-  });
-
-  ctx.spendGateway.patchSandbox.mockResolvedValueOnce({ kind: 'unreachable', reason: 'no answer' });
-
-  const raised = await ctx.client.raise({ taskID, dollars: 3 });
-
-  await waitForCondition(() => clock.countPending() === 1);
-
-  clock.advance(5000);
-
-  await waitForCondition(() => ctx.spendGateway.patchSandbox.mock.calls.length === 2);
-
-  expect(raised).toMatchObject({ state: 'ready', dollars: 3 });
-
-  expect(ctx.spendGateway.patchSandbox.mock.calls).toStrictEqual([
-    ['sandbox-1', { dollars: 3.25 }, 0],
-    ['sandbox-1', { dollars: 3.25 }, 0],
+  taskRaiseHooks.set([
+    (_context, taskID) => {
+      hooked.push(taskID);
+    },
   ]);
-});
 
-test('#raise sets no limit on the retry once a step has read the sandbox again and set its own', async () => {
-  const clock = createFakeClock({ startMs: 1_000_000 });
-
-  const ctx = await setupTest({ isSpendOn: true, isGatewayMetered: true, writerClock: clock });
-  const starter = await ctx.seed.conversationStep();
-
-  const taskID = await ctx.seed.pausedTask({
-    starter: starter.claim,
-    limits: { turns: 3, dollars: 1 },
+  onTestFinished(() => {
+    taskRaiseHooks.set([]);
   });
 
-  const [run] = await readEndedRuns(ctx.context, { taskID, limit: 1 });
-
-  invariant(run);
-
-  await writeMeterRead(ctx.context, {
-    taskID,
-    taskRunID: run.runID,
-    sandbox: 'sandbox-1',
-    reason: 'step_end',
-    countMicros: 250_000,
-  });
-
-  ctx.spendGateway.patchSandbox.mockResolvedValueOnce({ kind: 'unreachable', reason: 'no answer' });
-
-  await ctx.client.raise({ taskID, dollars: 3 });
-
-  await waitForCondition(() => clock.countPending() === 1);
-
-  await writeMeterRead(ctx.context, {
-    taskID,
-    taskRunID: run.runID,
-    sandbox: 'sandbox-1',
-    reason: 'step_start',
-    countMicros: 300_000,
-  });
-
-  clock.advance(5000);
-
-  await waitForCondition(() => ctx.logged.some((line) => line.includes('sandbox_limit_stale')));
-
-  expect(ctx.spendGateway.patchSandbox.mock.calls).toStrictEqual([
-    ['sandbox-1', { dollars: 3.25 }, 0],
-  ]);
-});
-
-test('#raise sets no sandbox limit for a task run that no gateway counts', async () => {
-  const ctx = await setupTest({ isSpendOn: true });
   const starter = await ctx.seed.conversationStep();
 
   const taskID = await ctx.seed.pausedTask({
@@ -373,5 +307,5 @@ test('#raise sets no sandbox limit for a task run that no gateway counts', async
 
   await ctx.client.raise({ taskID, dollars: 3 });
 
-  expect(ctx.spendGateway.patchSandbox.mock.calls).toStrictEqual([]);
+  expect(hooked).toStrictEqual([]);
 });

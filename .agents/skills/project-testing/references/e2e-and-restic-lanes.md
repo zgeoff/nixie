@@ -1,4 +1,4 @@
-# The e2e, bundle, journeys and restic lanes
+# The e2e, bundle, e2e browser and restic lanes
 
 Write and run the tests that read a build: nixie's test bundle, the previous release's bundle, the
 web build or the backup job's bundle. Each lane's command makes the builds its tests read before the
@@ -6,12 +6,12 @@ tests start. When you run one file without its lane's command, make each build i
 build helper, such as `readWebBuild`, makes a missing build itself, inside the test's own time
 limit, and a build takes longer than that limit, so the test fails.
 
-| Lane     | Files                                                                            | Command                 |
-| -------- | -------------------------------------------------------------------------------- | ----------------------- |
-| e2e      | the `e2e/` folder of each app, except `*.browser.test.ts` and `*.restic.test.ts` | `bun run test:e2e`      |
-| bundle   | `*.bundle.test.ts`, outside the `e2e/` folders                                   | `bun run test:bundle`   |
-| journeys | `*.browser.test.ts` in `apps/server/e2e/`                                        | `bun run test:journeys` |
-| restic   | `*.restic.test.ts` in the `e2e/` folders                                         | `bun run test:restic`   |
+| Lane        | Files                                                                            | Command                    |
+| ----------- | -------------------------------------------------------------------------------- | -------------------------- |
+| e2e         | the `e2e/` folder of each app, except `*.browser.test.ts` and `*.restic.test.ts` | `bun run test:e2e`         |
+| bundle      | `*.bundle.test.ts`, outside the `e2e/` folders                                   | `bun run test:bundle`      |
+| e2e browser | `*.browser.test.ts` in `apps/server/e2e/`                                        | `bun run test:e2e-browser` |
+| restic      | `*.restic.test.ts` in the `e2e/` folders                                         | `bun run test:restic`      |
 
 Run each command from the repo root. rig, the test runner `@zgeoff/rig`, runs every lane. `rig e2e`
 runs each app's `e2e/` folder with a limit of 15 s per test, after it builds each program that
@@ -26,10 +26,11 @@ bundle lane first, then `rig e2e`.
 - To run one bundle or restic file again, pass its path: `bun run test:bundle <path>` or
   `bun run test:restic <path>`. Before the tests, rig runs the lane's start hook, a script in
   `scripts/test-utils/` that [`rig.config.ts`](../../../../rig.config.ts) names, and the hook makes
-  the lane's builds. For a restic file, also set `NIXIE_RESTIC_BINARY`, as in [Restic](#restic). For
-  a journey, use the command in [Journeys](#journeys).
-- To run one file of the e2e lane again, pass its path: `bun run test:e2e <path>`. The command runs
-  the bundle lane first, then builds each program and runs only that file.
+  the lane's builds. For a restic file, also set `NIXIE_RESTIC_BINARY`, as in [Restic](#restic).
+  Leave an e2e browser test to CI, as [E2e browser tests](#e2e-browser-tests) says.
+- To run one file of the e2e lane again, run `bun x rig e2e <path>`. It builds each program and runs
+  only that file. Outside CI, `bun run test:e2e <path>` stops at its first step, the whole bundle
+  lane, which rig refuses.
 - A suite gets the command that starts a program from `resolveProgram(name)` in `@zgeoff/rig/e2e`.
   Outside `rig e2e`, in CI, it throws: the e2e lane's builds name each program, and the restic
   lane's start hook names the backup job.
@@ -38,7 +39,7 @@ bundle lane first, then `rig e2e`.
 
 | Build                   | Build command                         | Read it in a test with                                        |
 | ----------------------- | ------------------------------------- | ------------------------------------------------------------- |
-| nixie's test bundle     | `bun run test:bundles`                | `startE2ENixie` from `@heynixie/server/test-utils`            |
+| nixie's test bundle     | `bun run test:bundles`                | `startSpawnedNixie` from `@heynixie/server/test-utils`        |
 | the previous release    | `bun run test:previous-release-build` | `readPreviousReleaseBuild` from `@heynixie/server/test-utils` |
 | the web build           | `bun run test:web-build`              | `readWebBuild` from `@heynixie/web/test-utils`                |
 | the backup job's bundle | `bun run test:backup-job-build`       | `readBackupJobBundle` from `@heynixie/backup-job/test-utils`  |
@@ -85,24 +86,24 @@ the backup job's bundle and nixie's test bundle that the e2e lane runs come from
   which holds the build steps. Run `test:previous-release-build` again after a new `v*` tag or an
   edit to that file.
 
-## Journeys
+## E2e browser tests
 
 Write each journey the user takes through the web app as a `*.browser.test.ts` file in
 `apps/server/e2e/`, named `journey-<name>.browser.test.ts`. Examples are signing in, sending a
 message, approving a memory proposal, and a reset. A journey drives the web app in Chrome against
-nixie's test bundle. `bun run test:journeys` runs them with rig's browser runner, the one the
+nixie's test bundle. `bun run test:e2e-browser` runs them with rig's browser runner, the one the
 [browser lane](./browser-lane.md) uses, and its limit of 10 s per test. `bun run test:e2e` and
 `bun run test:browser` leave the journeys out. A journey starts nixie with `startSpawnedNixie`,
 which reads the test bundle that `bun run test:bundles` made, because the browser lane builds no
 program.
 
-- **Run one journey with `bun run test:journeys --test-name-pattern='<test name>'`.** With
-  `-t '<test name>'`, rig reads `<test name>` as a path, because it has no leading `-`, and the
-  filter does not select a test. The script builds nixie's test bundle, then runs the browser lane,
-  which makes its own web build and starts Chrome. A journey never calls `readWebBuild`.
-- **Add a path to the `changes` job of [`journeys.yml`](../../../../.github/workflows/journeys.yml)
-  when a journey reads a file outside the job's paths.** CI runs the journeys there, and only on a
-  pull request that changes a listed path.
+- **Leave the journeys to the `e2e-browser` check.** The `test:e2e-browser` script names the journey
+  folder, so outside CI rig refuses it. The script builds nixie's test bundle, then runs the browser
+  lane, which makes its own web build and starts Chrome. A journey never calls `readWebBuild`.
+- **Add a path to the `changes` job of
+  [`e2e-browser.yml`](../../../../.github/workflows/e2e-browser.yml) when a journey reads a file
+  outside the job's paths.** A pull request runs the journeys only when it changes a listed path. A
+  push to main runs them every time.
 - **Start each journey with
   [`startWebJourney`](../../../../apps/server/src/test-utils/start-web-journey.ts).** It starts
   nixie, the web server and a proxy that serves both on one origin, as a deployment does, and opens
@@ -119,7 +120,7 @@ program.
 - **Wait on the page with `waitForPage(view, expression)`** from `@heynixie/web/test-utils`. It runs
   the expression, a string of JavaScript, in the page until it gives `true`. After 5 s it throws an
   error that holds the expression, so you see a failed wait before the 10 s limit ends the test.
-  Keep any `timeoutMs` you pass under that limit too.
+  Keep any `timeoutMs` you pass under the 10 s test limit too.
 - **In a journey that resets during a turn, hold the model reply only until the reset starts.** Pass
   the reply as `{ text, gate }` to `journey.nixie.model.addReplies`, where `gate` is a promise.
   Resolve it once `journey.server.waitForLogEvent('reset.started')` returns. The reset command waits
@@ -133,9 +134,9 @@ program.
 
 - **Set `NIXIE_RESTIC_BINARY` to run a restic suite locally.** Each restic suite skips when neither
   `NIXIE_RESTIC_BINARY` nor `CI` is set, even with `restic` on `PATH`. Run
-  `NIXIE_RESTIC_BINARY=<path-to-restic> bun run test:restic`. The lane's start hook builds the
-  backup job and names its build for `resolveProgram('backup-job')`. In a new suite, copy the skip
-  check from
+  `NIXIE_RESTIC_BINARY=<path-to-restic> bun run test:restic <file>`. The lane's start hook builds
+  the backup job and names its build for `resolveProgram('backup-job')`. In a new suite, copy the
+  skip check from
   [`cli-backup-retention.restic.test.ts`](../../../../apps/backup-job/e2e/cli-backup-retention.restic.test.ts).
 - **Read the restic lane's result in the `rehearse` job of
   [`images.yml`](../../../../.github/workflows/images.yml).** `pr.yml` does not run a restic suite.

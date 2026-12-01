@@ -206,6 +206,7 @@ export function buildWebFetchTool(
       },
     },
     execution: 'direct',
+    reachesProvider: true,
     resolveDestinations: (input, context) =>
       resolveFetchDestinations(log, getPageSession(context.run).sessionKey, input),
     run: (call, context) =>

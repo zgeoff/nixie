@@ -1609,3 +1609,29 @@ test('it sends no first attempt of a queued call, and leaves it pending to ask a
     0,
   ]);
 });
+
+test('it refuses a call shaped for the old form once a trusted change moved the pin, and sends nothing to the server', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.setTools([
+    {
+      ...ctx.itemGet,
+      inputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string', enum: ['other'] } },
+        required: ['id'],
+      },
+    },
+    ctx.itemCreate,
+  ]);
+
+  await ctx.mcp.list('tracker');
+
+  const result = await ctx.callTool('tracker.item_get', { id: 'item-1' });
+
+  expect([result.isError, JSON.stringify(result.content), ctx.site.calls.length]).toStrictEqual([
+    true,
+    expect.stringContaining('data/id must be equal to one of the allowed values'),
+    0,
+  ]);
+});

@@ -5,7 +5,7 @@ import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 
 // These tests need a real impd on a host with /dev/kvm and the codex image built into it.
 // docs/runbooks/imp-isolation-tests.md names the variables that turn them on. The codex turn
-// gates are in integration/codex-gates.imp.test.ts.
+// gates are in apps/server/src/sandbox/create-sandbox-adapter.imp.test.ts.
 const hasImpHost =
   process.env['NIXIE_IMP_TEST_URL'] !== undefined &&
   process.env['NIXIE_IMP_TEST_TOKEN'] !== undefined &&

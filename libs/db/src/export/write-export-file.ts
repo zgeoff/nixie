@@ -21,10 +21,20 @@ export interface ExportFileOptions {
   readonly rows: Readonly<AsyncIterable<readonly ExportValue[]> | Iterable<readonly ExportValue[]>>;
 }
 
+export interface ExportFileDependencies {
+  readonly syncDirectory: (path: string) => Promise<void>;
+}
+
+const EXPORT_FILE_DEPENDENCIES: ExportFileDependencies = { syncDirectory };
+
 // Writes the rows into a new SQLite file that only its owner reads, and refuses a path that exists.
 // The export is built in a private directory of its own and copied through the descriptor of a
 // destination made exclusively, so no other account reaches it by path. A failure removes the file.
-export async function writeExportFile(path: string, options: ExportFileOptions): Promise<number> {
+export async function writeExportFile(
+  path: string,
+  options: ExportFileOptions,
+  dependencies: ExportFileDependencies = EXPORT_FILE_DEPENDENCIES,
+): Promise<number> {
   const destination = await openDestination(path);
 
   try {
@@ -35,8 +45,7 @@ export async function writeExportFile(path: string, options: ExportFileOptions):
 
     await destination.sync();
     await destination.close();
-
-    await syncPath(dirname(path));
+    await dependencies.syncDirectory(dirname(path));
 
     return count;
   } catch (error) {
@@ -45,6 +54,16 @@ export async function writeExportFile(path: string, options: ExportFileOptions):
     await rm(path, { force: true });
 
     throw error;
+  }
+}
+
+async function syncDirectory(path: string): Promise<void> {
+  const handle = await open(path, 'r');
+
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
   }
 }
 
@@ -144,15 +163,5 @@ async function copyInto(destination: FileHandle, sourcePath: string): Promise<vo
     }
   } finally {
     await source.close();
-  }
-}
-
-async function syncPath(path: string): Promise<void> {
-  const handle = await open(path, 'r');
-
-  try {
-    await handle.sync();
-  } finally {
-    await handle.close();
   }
 }

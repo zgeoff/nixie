@@ -34,6 +34,8 @@ export interface ClientNote {
   readonly title: string;
   readonly tags: readonly string[];
   readonly isPrivate: boolean;
+  readonly isRetired: boolean;
+  readonly retiredAt: number | null;
 
   // a private note leaves out its body, which only the checked open returns
   readonly body: string | null;
@@ -121,6 +123,8 @@ export async function readClientNote(
       title: text.title,
       tags: text.tags,
       isPrivate,
+      isRetired: row.retired_at !== null,
+      retiredAt: row.retired_at,
       body: isPrivate ? null : text.body,
       links: labelled,
       backlinks: links.backlinks

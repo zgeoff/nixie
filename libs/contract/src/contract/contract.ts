@@ -123,6 +123,7 @@ const nixieControl = checkedAction
   .output(z.object({ paused: pauseStateSchema }));
 
 const spendStopErrors = { SPEND_STOP_STANDS: spendStopStandsError };
+const spendProcedure = signedIn.errors(featureOffErrors);
 
 const backupNoticeSchema = z.object({
   cause: z.enum(['failed', 'missing']),
@@ -355,10 +356,10 @@ export const contract = {
     resume: nixieControl.errors(spendStopErrors),
   },
   spend: {
-    read: signedIn.output(spendStopSchema),
-    counts: signedIn.output(spendCountsSchema),
-    raise: signedIn.input(spendRaiseInputSchema).output(spendRaiseOutputSchema),
-    setCount: signedIn.input(spendSetCountInputSchema).output(spendSetCountOutputSchema),
+    read: spendProcedure.output(spendStopSchema),
+    counts: spendProcedure.output(spendCountsSchema),
+    raise: spendProcedure.input(spendRaiseInputSchema).output(spendRaiseOutputSchema),
+    setCount: spendProcedure.input(spendSetCountInputSchema).output(spendSetCountOutputSchema),
   },
   recovery: {
     read: signedIn.output(z.object({ recovery: recoverySchema })),

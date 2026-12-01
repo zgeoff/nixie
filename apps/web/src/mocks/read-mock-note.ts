@@ -61,6 +61,8 @@ function readNoteFields(row: MockNoteRow, input: MockNoteInput) {
     title: stored.title,
     tags: stored.tags,
     isPrivate: row.isPrivate,
+    isRetired: row.retiredAt !== null,
+    retiredAt: row.retiredAt,
     body: row.isPrivate ? null : stored.body,
     links: readMockNoteLinks(row, input.showPrivate === true),
     backlinks: readMockBacklinks(row.note, input.showPrivate === true),

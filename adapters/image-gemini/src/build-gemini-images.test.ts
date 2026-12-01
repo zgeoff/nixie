@@ -170,6 +170,34 @@ test('it returns another error status as an unbilled failure that names the stat
   });
 });
 
+test('it returns a 429 as an unbilled rate limit with the time that Retry-After names', async () => {
+  const ctx = setupTest();
+
+  network.use(
+    http.post(`${geminiImagesAPIURL}/interactions`, () =>
+      HttpResponse.json(
+        { error: { message: 'Slow down.' } },
+        { status: 429, headers: { 'retry-after': '7' } },
+      ),
+    ),
+  );
+
+  const reply = await ctx.provider.draw({
+    model: 'model-b',
+    prompt: 'a scene',
+    size: '1024x1024',
+    references: [],
+    signal: ctx.signal,
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'rate_limited',
+    reason: 'Gemini answered 429: Slow down.',
+    retryAfterMs: 7000,
+    isBilled: false,
+  });
+});
+
 test('it throws when the time limit aborts the call, so the tool can tell a timeout from a failure', () => {
   const ctx = setupTest();
 

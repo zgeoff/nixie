@@ -3,7 +3,9 @@ import type { APIContext } from '../types';
 import type { createCallsOffProcedures } from './create-calls-off-procedures';
 import type { createDevicesOffProcedures } from './create-devices-off-procedures';
 import type { createHostMcpOffProcedures } from './create-host-mcp-off-procedures';
+import type { createHostSpendOffProcedures } from './create-host-spend-off-procedures';
 import type { createMcpOffProcedures } from './create-mcp-off-procedures';
+import type { createSpendOffProcedures } from './create-spend-off-procedures';
 
 type CallsProcedures = ReturnType<typeof createCallsOffProcedures>;
 
@@ -12,6 +14,10 @@ type DevicesProcedures = ReturnType<typeof createDevicesOffProcedures>;
 type McpProcedures = ReturnType<typeof createMcpOffProcedures>;
 
 type HostMcpProcedures = ReturnType<typeof createHostMcpOffProcedures>;
+
+type SpendProcedures = ReturnType<typeof createSpendOffProcedures>;
+
+type HostSpendProcedures = ReturnType<typeof createHostSpendOffProcedures>;
 
 interface DeviceStreamRequest {
   readonly sessionToken: string | undefined;
@@ -39,6 +45,8 @@ export interface FeatureProcedures {
   readonly devices?: (context: APIContext) => DevicesProcedures;
   readonly mcp?: (context: APIContext) => McpProcedures;
   readonly hostMcp?: (context: APIContext) => HostMcpProcedures;
+  readonly spend?: (context: APIContext) => SpendProcedures;
+  readonly hostSpend?: (context: APIContext) => HostSpendProcedures;
 
   // Answers a request for a device page's frame or file, or null for any other path.
   readonly devicePages?: (context: APIContext, request: Request) => Promise<Response> | null;

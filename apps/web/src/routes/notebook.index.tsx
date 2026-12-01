@@ -5,6 +5,7 @@ import { SignedInPage } from '../components/signed-in-page';
 import { readRouteSession } from '../conversation/read-route-session';
 import { makePrivateSearch } from '../notebook/make-private-search';
 import { makeQuerySearch } from '../notebook/make-query-search';
+import { makeRetiredSearch } from '../notebook/make-retired-search';
 import type { NotebookSearch } from '../notebook/parse-notebook-search';
 import { parseNotebookSearch } from '../notebook/parse-notebook-search';
 
@@ -34,8 +35,12 @@ function Notebook(): ReactNode {
         onShowPrivateChange={(showPrivate) => {
           void navigate({ search: makePrivateSearch(showPrivate) });
         }}
+        onShowRetiredChange={(showRetired) => {
+          void navigate({ search: makeRetiredSearch(showRetired) });
+        }}
         query={search.query ?? ''}
         showPrivate={search.private === 1}
+        showRetired={search.retired === 1}
         tags={search.tags ?? ''}
       />
     </SignedInPage>

@@ -106,6 +106,31 @@ test('it names the disk snapshots the forget cannot reach, and links to the conv
   expect(link).toHaveAttribute('href', '/');
 });
 
+test('it says the model provider keeps what nixie already sent it', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  await store.memoryItems.create({ shortID: 'k3m9qa', versions: [{ text: 'Keeps bees' }] });
+
+  const rendered = render(<MemoryView />);
+
+  const item = await within(rendered.getByRole('region', { name: 'Active' })).findByRole(
+    'listitem',
+    { name: 'k3m9qa' },
+  );
+
+  await ctx.user.click(within(item).getByRole('button', { name: 'Forget' }));
+
+  const confirmation = within(item).getByRole('group', { name: 'Forget this item' });
+
+  const line = await within(confirmation).findByText(
+    'The model provider keeps anything nixie already sent it.',
+  );
+
+  expect(line).toBeVisible();
+});
+
 test('it forgets an item once the user confirms, which then shows as a dated gap', async () => {
   const ctx = setupTest();
 

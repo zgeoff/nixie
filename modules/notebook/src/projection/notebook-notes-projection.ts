@@ -4,6 +4,8 @@ import { noteEditedCodec } from '../record/note-edited-codec';
 import { noteForgettingCodec } from '../record/note-forgetting-codec';
 import { noteForgottenCodec } from '../record/note-forgotten-codec';
 import { noteReadCodec } from '../record/note-read-codec';
+import { noteRetiredCodec } from '../record/note-retired-codec';
+import { noteUnretiredCodec } from '../record/note-unretired-codec';
 import { noteWrittenCodec } from '../record/note-written-codec';
 import { privateOpenedCodec } from '../record/private-opened-codec';
 import type { NotebookTables } from '../types';
@@ -31,6 +33,7 @@ export const notebookNotesProjection: Projection = {
           edited_at: at,
           read_at: null,
           owner_opened_at: null,
+          retired_at: null,
         })
         .execute();
 
@@ -76,6 +79,30 @@ export const notebookNotesProjection: Projection = {
         .execute();
 
       return [opened.note];
+    }
+
+    if (record.kind === noteRetiredCodec.kind) {
+      const retired = noteRetiredCodec.decode(record.payload);
+
+      await db
+        .updateTable('notebook_notes')
+        .set({ retired_at: at })
+        .where('note_id', '=', retired.note)
+        .execute();
+
+      return [retired.note];
+    }
+
+    if (record.kind === noteUnretiredCodec.kind) {
+      const unretired = noteUnretiredCodec.decode(record.payload);
+
+      await db
+        .updateTable('notebook_notes')
+        .set({ retired_at: null })
+        .where('note_id', '=', unretired.note)
+        .execute();
+
+      return [unretired.note];
     }
 
     if (record.kind === noteForgettingCodec.kind) {

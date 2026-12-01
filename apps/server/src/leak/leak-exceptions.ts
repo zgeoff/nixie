@@ -35,13 +35,36 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/host/create-host-router.ts',
     ],
     images: [
+      'modules/connectors/src/image',
+      'modules/connectors/src/entries/image',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/images-contract.ts',
       'libs/contract/src/contract/live-topic-schema.ts',
       'libs/contract/src/contract/record-schema.ts',
       'modules/api/src/image',
     ],
+    spend: [
+      'libs/contract/src/contract/contract.ts',
+      'libs/contract/src/contract/host-contract.ts',
+      'libs/contract/src/contract/live-topic-schema.ts',
+      'libs/contract/src/contract/spend-set-count-input-schema.ts',
+      'libs/contract/src/contract/spend-set-count-output-schema.ts',
+      'libs/contract/src/contract/spend-stop-schema.ts',
+      'libs/contract/src/index.ts',
+      'modules/api/src/session/create-spend-off-procedures.ts',
+      'modules/api/src/session/feature-procedures.ts',
+      'modules/sessions/src/step/run-conversation-step.ts',
+      'modules/sessions/src/worker/create-worker-stops.ts',
+      'modules/sessions/src/worker/run-worker.ts',
+    ],
+    search: [
+      'modules/connectors/src/search',
+      'modules/connectors/src/entries/search',
+      'modules/connectors/src/types.ts',
+    ],
     computer: [
+      'modules/connectors/src/computer',
+      'modules/connectors/src/entries/computer',
       'libs/contract/src/contract/computer-contract.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/live-topic-schema.ts',
@@ -53,6 +76,9 @@ export const leakExceptions: LeakExceptions = {
       'modules/sandbox/src/types.ts',
     ],
     code: [
+      'modules/connectors/src/code',
+      'modules/connectors/src/entries/code',
+      'modules/connectors/src/computer/build-shell-tools.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/file/code-file-schema.ts',
       'modules/api/src/image/write-image-forget.ts',
@@ -150,11 +176,6 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the search mode of the memory view, and not the web search feature',
     },
     {
-      where: 'libs/contract',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/api/src/enrolment/claim-enrolment-code.ts',
       names: ['code'],
       removedBy: 'never',
@@ -191,11 +212,6 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the search mode of the memory view, and not the web search feature',
     },
     {
-      where: 'modules/api',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'libs/contract/src/contract/approval-contract.ts',
       names: ['coding'],
       removedBy: 'GEO-2881',
@@ -213,9 +229,11 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the OAuth authorization code and its verifier, and no sandbox',
     },
     {
-      where: 'modules/budgets',
+      where: 'modules/budgets/src/types.ts',
       names: ['spend'],
-      removedBy: 'GEO-2881',
+      removedBy: 'never',
+      reason:
+        'the stored name of the ledger table, which a released migration created and the oldest reader still reads',
     },
     {
       where: 'modules/credentials',
@@ -224,20 +242,10 @@ export const leakExceptions: LeakExceptions = {
       reason: 'the OAuth code verifier, and no sandbox',
     },
     {
-      where: 'modules/log',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
-    {
       where: 'modules/memory',
       names: ['search'],
       removedBy: 'never',
       reason: 'the search mode of memory recall, and not the web search feature',
-    },
-    {
-      where: 'modules/models',
-      names: ['openai'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/models/src/role/role-needs.ts',
@@ -261,7 +269,9 @@ export const leakExceptions: LeakExceptions = {
     {
       where: 'modules/policy',
       names: ['spend'],
-      removedBy: 'GEO-2881',
+      removedBy: 'never',
+      reason:
+        'the spend effect of a purchase and the spend counts of a budget, words of the rule and budget files that any purchase uses, and not the spending stop',
     },
     {
       where: 'modules/policy/src/place',
@@ -269,11 +279,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason:
         'the phone kind of a place key, a phone number of any channel and not the phone feature',
-    },
-    {
-      where: 'modules/sessions',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
     },
     {
       where: 'modules/sessions/src/inbox/render-mail-woke.ts',
@@ -307,22 +312,6 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason: 'the search mode of memory recall, and not the web search feature',
     },
-    {
-      where: 'modules/skills',
-      names: ['github'],
-      removedBy: 'GEO-2881',
-    },
-    {
-      where: 'modules/tasks',
-      names: ['spend'],
-      removedBy: 'GEO-2881',
-    },
   ],
-  imports: [
-    { where: 'modules/actions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/api', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },
-    { where: 'modules/sessions', imports: ['@heynixie/connectors'], removedBy: 'GEO-2881' },
-    { where: 'modules/sessions', imports: ['@heynixie/spend'], removedBy: 'GEO-2881' },
-  ],
+  imports: [],
 };

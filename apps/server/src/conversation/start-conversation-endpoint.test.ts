@@ -13,14 +13,16 @@ import { seedPaidBudgetSpend } from '../test-utils/seed-paid-budget-spend';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
-async function setupTest() {
-  const nixie = await startInProcessNixie();
-
-  return nixie;
+function setupTest() {
+  return {
+    startNixie: () => startInProcessNixie(),
+  };
 }
 
 test('it serves prompt_read to the conversation, which returns the built-in compaction prompt', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
@@ -51,7 +53,9 @@ test('it serves prompt_read to the conversation, which returns the built-in comp
 });
 
 test("it refuses the conversation's silent end on a turn that holds your message, and records the reply it then writes", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
@@ -183,7 +187,9 @@ test('it refuses a prompt_write proposal whose template reads a path the prompt 
 });
 
 test('it starts a task from the conversation, and lists it under the name the conversation gave', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -219,7 +225,9 @@ test('it starts a task from the conversation, and lists it under the name the co
 });
 
 test('it refuses a task start from the conversation that gives the task tasks.definitions', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -264,7 +272,9 @@ test('it refuses a task start from the conversation that gives the task tasks.de
 });
 
 test("it lists the conversation's reminders to a started task that holds reminders.list", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -314,7 +324,9 @@ test.each([
   'reminder.snooze',
   'reminder.skip',
 ])('it refuses a task start from the conversation that gives the task %s', async (name) => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -338,7 +350,9 @@ test.each([
 });
 
 test('it holds a started task waiting with its message unread, and never fails it', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -387,7 +401,9 @@ test('it holds a started task waiting with its message unread, and never fails i
 });
 
 test('it closes a started task from the conversation with task.close, and shows the model no sandbox', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -508,7 +524,9 @@ test('it closes a started task from the conversation with task.close, and shows 
 });
 
 test('it puts no task board in the turn after a task starts, and keeps the system prompt the same bytes between turns', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -1122,6 +1140,118 @@ test('it tries a search again after a server error, up to the attempts that the 
   await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
 
   expect(kagiStore.requests.findMany()).toHaveLength(2);
+});
+
+test('it returns the search of a retry that follows a server error as a success', async () => {
+  const nixie = await startInProcessNixie({
+    extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
+    extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
+  });
+
+  const api = await createTestClient(nixie);
+
+  await kagiStore.keys.create({ key: 'kagi-key-a' });
+
+  await kagiStore.results.create({
+    query: 'ferry timetable',
+    url: 'https://ferries.test/manly',
+    title: 'Manly ferry times',
+    snippet: 'Every 30 minutes.',
+    time: null,
+  });
+
+  kagiStore.hooks.failFirst = [{ status: 503 }];
+
+  nixie.guest.addReplies(
+    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { text: 'Every 30 minutes.' },
+  );
+
+  const records = await sendClientMessage(
+    api.client,
+    { text: 'How do I get to Manly?' },
+    'Every 30 minutes.',
+  );
+
+  expect(kagiStore.requests.findMany()).toHaveLength(2);
+
+  expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
+    outcome: 'result',
+    content: {
+      result: {
+        hits: [{ title: 'Manly ferry times', url: 'https://ferries.test/manly' }],
+      },
+    },
+  });
+});
+
+test('it waits the Retry-After time of a rate limit that Kagi answers, and then returns the search as a success', async () => {
+  const nixie = await startInProcessNixie({
+    extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
+    extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
+  });
+
+  const api = await createTestClient(nixie);
+
+  await kagiStore.keys.create({ key: 'kagi-key-a' });
+
+  await kagiStore.results.create({
+    query: 'ferry timetable',
+    url: 'https://ferries.test/manly',
+    title: 'Manly ferry times',
+    snippet: 'Every 30 minutes.',
+    time: null,
+  });
+
+  kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 2 }];
+
+  nixie.guest.addReplies(
+    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { text: 'Every 30 minutes.' },
+  );
+
+  const records = await sendClientMessage(
+    api.client,
+    { text: 'How do I get to Manly?' },
+    'Every 30 minutes.',
+  );
+
+  const [first, second] = kagiStore.requests.findMany();
+
+  expect((second?.receivedAtMs ?? 0) - (first?.receivedAtMs ?? 0)).toBeGreaterThanOrEqual(2000);
+
+  expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
+    outcome: 'result',
+  });
+});
+
+test('it returns a rate limit at once with its retry time when the Retry-After of Kagi passes the time budget', async () => {
+  const nixie = await startInProcessNixie({
+    extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
+    extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
+  });
+
+  const api = await createTestClient(nixie);
+
+  kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 600 }];
+
+  nixie.guest.addReplies(
+    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { text: 'Limited.' },
+  );
+
+  await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Limited.');
+
+  const searched = nixie.toolResults.at(-1);
+
+  invariant(searched);
+
+  expect(kagiStore.requests.findMany()).toHaveLength(1);
+
+  expect(JSON.parse(searched.result)).toMatchObject({
+    isError: true,
+    content: [{ type: 'text', text: expect.stringContaining('"kind":"rate_limited"') }],
+  });
 });
 
 test('it stops trying a search again when the wait would pass the time budget that the deployment sets', async () => {

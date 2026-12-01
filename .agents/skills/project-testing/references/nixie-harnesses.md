@@ -7,11 +7,13 @@ Pick the harness by what the suite needs:
   directory. Only a child process gives a test those. The conversation guest is the program that
   runs each turn through the Agent SDK inside a sandbox, as the
   [glossary](../../../../docs/glossary.md) says.
-- Use the in-process harness, `startInProcessNixie`, for every other server suite. Only its test can
-  read the turn frames: the messages each turn sends to the conversation guest.
+- Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie, except
+  a browser journey, which starts nixie through `startWebJourney`. Only an in-process test can read
+  the turn frames: the messages each turn sends to the conversation guest.
 
 Put an in-process suite in a `*.test.ts` file beside the source file it tests. When it runs one flow
-across several packages, put it in [`integration/`](../../../../integration/).
+across several packages, put it beside the source file in `apps/server/src/` that wires those
+packages.
 
 ## The in-process harness
 
@@ -26,8 +28,8 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
   the SDK, and no test catches the drift.
 - Run no migration in the test. Each harness start copies its data directory from the migrated-data
   template: a data directory with every migration run.
-  - `bun run test` builds the template with `bun run test:templates` before the unit tests start.
-    Before you run one file with `bun test <path>`, run `bun run test:templates` yourself.
+  - `bun run test` and `bun run test:related` build the template with `bun run test:templates`
+    before the unit tests start.
   - After any change under `libs/db/src/` or `modules/log/src/`, run `bun run test:templates` again.
     The template's name holds a hash of those folders, so the first start after such a change finds
     no template, builds one itself, and can run past the unit lane's 5 s limit.
@@ -36,7 +38,7 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
 - Start a writer that a test needs with
   [`startTestWriter`](../../../../modules/log/src/test-utils/start-test-writer.ts), from
   `@heynixie/log/test-utils`. On an empty data directory, it copies the same template first.
-- To test a migration, leave the harness out. Open an empty data directory of your own with
+- To test a migration, leave both harnesses out. Open an empty data directory of your own with
   [`startWriter`](../../../../modules/log/src/writer/start-writer.ts), which runs every migration.
 
 ## A crash suite on the spawned harness
@@ -62,7 +64,8 @@ Write a crash suite in this order.
 each call.
 
 1. Assign the result of `startE2ENixie()` to `nixie`.
-2. Start the child process with `nixie.harness.start()`, and await its `ready`.
+2. Start the child process with `nixie.harness.start()`, assign its result to `child`, and await
+   `child.ready`.
 3. Await `nixie.waitForQueueCheck()`.
 4. Arm a fault point with `child.request('arm', { point, kind: 'action' })`.
 5. Script the model with `nixie.model.addReplies`, such as a call to the test connector's

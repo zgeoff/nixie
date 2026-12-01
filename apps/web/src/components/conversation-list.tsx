@@ -1,7 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { Fragment } from 'react';
 import { match } from 'ts-pattern';
-import { ThreadApprovalCard } from '../approval/thread-approval-card';
 import type { ActivityItem, TaskMessageActivity } from '../conversation/build-activity';
 import { buildActivity } from '../conversation/build-activity';
 import { buildSentFilePlacement } from '../conversation/build-sent-file-placement';
@@ -148,9 +147,7 @@ function ActivityEntry(props: ActivityEntryProps): ReactNode {
     .with({ kind: 'definition' }, (item) => <DefinitionNotice notice={item.notice} />)
     .with({ kind: 'skill' }, (item) => <SkillNotice notice={item.notice} />)
     .with({ kind: 'reminder' }, (item) => <ReminderNotice reminder={item.reminder} />)
-    .with({ kind: 'proposal' }, (item) => (
-      <ThreadApprovalCard proposalID={item.proposal.proposalID} />
-    ))
+    .with({ kind: 'proposal' }, () => null)
     .with({ kind: 'stop' }, (item) => <StopMarker stop={item.stop} />)
     .with({ kind: 'step' }, (item) => (
       <>

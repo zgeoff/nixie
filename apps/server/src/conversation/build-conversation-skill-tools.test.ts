@@ -2,10 +2,29 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPathSource } from '@heynixie/definitions';
+import { buildActionQueue } from '@heynixie/actions';
+import { createTestStep } from '@heynixie/actions/test-utils';
+import { startTestRules } from '@heynixie/api/test-utils';
+import type { MandateInput } from '@heynixie/definitions';
+import {
+  createPathSource,
+  readDefinitionsInForce,
+  readSnapshotPolicy,
+} from '@heynixie/definitions';
 import { buildStubDefinitionsRepo, buildTestTaskSeed } from '@heynixie/definitions/test-utils';
+import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
+import type { DecisionPoint, EffectDeclaration } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
+import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import { readProposal } from '@heynixie/proposals';
+import { buildSkillTools } from '@heynixie/skills';
+import { buildStepRunID } from '@heynixie/tasks/runner';
+import type { StartedClaim } from '@heynixie/tasks/task';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
+import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { refreshDefinitions } from '../definition/refresh-definitions';
@@ -16,59 +35,235 @@ import { startTestLog } from '../test-utils/start-test-log';
 import { buildStartState } from '../utils/build-start-state';
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 
-async function setupTest() {
-  const stack = new AsyncDisposableStack();
+function setupTest() {
+  return {
+    startSkillRegistry: async () => {
+      const stack = new AsyncDisposableStack();
 
-  onTestFinished(() => stack.disposeAsync());
+      onTestFinished(() => stack.disposeAsync());
 
-  const dataDir = await mkdtemp(join(tmpdir(), 'nixie-conversation-skills-'));
+      const dataDir = await mkdtemp(join(tmpdir(), 'nixie-conversation-skills-'));
 
-  stack.defer(() => rm(dataDir, { recursive: true, force: true }));
+      stack.defer(() => rm(dataDir, { recursive: true, force: true }));
 
-  const log = await startTestLog(dataDir);
+      const log = await startTestLog(dataDir);
 
-  stack.defer(() => log.writer.stop());
+      stack.defer(() => log.writer.stop());
 
-  const root = join(dataDir, 'definitions');
+      const root = join(dataDir, 'definitions');
 
-  const context = await createServerContext(log.writer, log.deploymentKey, {
-    runSettings: buildTestRunSettings(),
-    taskRunLimits: { turns: 25, dollars: 2 },
-    defaultZone: 'Europe/Lisbon',
-    features: [],
-    runners: buildTestTaskRunners(),
-  });
+      const context = await createServerContext(log.writer, log.deploymentKey, {
+        runSettings: buildTestRunSettings(),
+        taskRunLimits: { turns: 25, dollars: 2 },
+        defaultZone: 'Europe/Lisbon',
+        features: [],
+        runners: buildTestTaskRunners(),
+      });
 
-  const parts: SeedParts = {
-    config: {},
-    context: context.apiContext,
-    source: createPathSource({ directory: root }),
-    tasks: buildTestTaskSeed(),
-    buildPolicy: () => ({ rules: [], tools: [] }),
-    inForce: context.inForce,
-    state: buildStartState({ isReady: true, reason: null }),
-    log: () => {},
+      const parts: SeedParts = {
+        config: {},
+        context: context.apiContext,
+        source: createPathSource({ directory: root }),
+        tasks: buildTestTaskSeed(),
+        buildPolicy: () => ({ rules: [], tools: [] }),
+        inForce: context.inForce,
+        state: buildStartState({ isReady: true, reason: null }),
+        log: () => {},
+      };
+
+      const skillContext = {
+        log: context.apiContext.log,
+        clock: createFakeClock({ startMs: 0 }),
+        readInForce: () => context.inForce.read(),
+        runInForceSeed: () => Promise.resolve(),
+        refreshDefinitions: () => refreshDefinitions(parts, context.inForce),
+      };
+
+      const registry = buildToolRegistry(buildConversationSkillTools(skillContext, null));
+
+      return {
+        root,
+        parts,
+        registry,
+        skillContext,
+        definitionsRepo: buildStubDefinitionsRepo(root),
+      };
+    },
+
+    startSkillWrites: async () => {
+      const rules = await startTestRules();
+
+      const startMandate = async (input: MandateInput) => {
+        const proposed = await rules.proposeMandate(input);
+
+        invariant(proposed.status === 'proposed', 'the mandate was proposed');
+
+        const row = await readProposal(rules.log.writer.db, proposed.proposalID);
+
+        invariant(row, 'the proposal opened a row');
+
+        await rules.answer(proposed.proposalID, 'approve');
+      };
+
+      const runWrite = async (
+        input: JSONObject,
+        makeDecide: (findDeclaration: (tool: string) => EffectDeclaration | null) => DecisionPoint,
+      ) => {
+        const inForce = await readDefinitionsInForce(rules.log.writer.db);
+
+        const registry = buildToolRegistry(
+          buildSkillTools({
+            log: rules.log,
+            clock: rules.clock,
+            readInForce: () => inForce,
+            runInForceSeed: async () => {
+              await rules.runInForceSeed();
+            },
+            refreshDefinitions: () => readDefinitionsInForce(rules.log.writer.db),
+            readSkillList: () => [],
+          }),
+        );
+
+        const decide = makeDecide(
+          (tool) => registry.findTool(tool)?.definition.declaration ?? null,
+        );
+
+        return runToolCall(
+          { tool: 'skill_write', input, toolUseID: null },
+          {
+            runID: 'run-1',
+            thread: 'conversation',
+            logThread: 'conversation',
+            tools: ['skill_write'],
+            model: { model: 'model-a', profile: 'chat-direct' },
+          },
+          {
+            registry,
+            decide,
+            log: rules.log,
+            definitions: () => ({ snapshotHash: inForce?.snapshotHash ?? '' }),
+            queue: {
+              enqueue: () => Promise.reject(new Error('skill_write runs direct')),
+              readOpenRepeat: () => Promise.resolve(null),
+              readOpenAsk: () => Promise.resolve(null),
+              waitForOutcome: () => Promise.resolve(null),
+            },
+            queuedWaitMs: 1000,
+          },
+        );
+      };
+
+      const sendMail: ToolDefinition = {
+        name: 'mail.send',
+        description: 'Sends a mail.',
+        input: { type: 'object', properties: { to: { type: 'string' } }, required: ['to'] },
+        output: { type: 'object' },
+        execution: 'queued',
+        declaration: {
+          effects: ['send'],
+          destinations: ['to'],
+          amount: null,
+          content: [],
+          results: {},
+        },
+        run: () => Promise.reject(new Error('mail.send runs as an action, never inside the turn')),
+      };
+
+      const bridge = buildActionQueue(rules.context, { ownerName: 'the owner' });
+
+      const callMailSend = (claim: StartedClaim, to: string) => {
+        const registry = buildToolRegistry([sendMail]);
+
+        const decide = makeDecisionPoint({
+          findDeclaration: (tool) => registry.findTool(tool)?.definition.declaration ?? null,
+          readInputs: async (snapshot) => {
+            const read = await readSnapshotPolicy(rules.log.writer.db, snapshot);
+
+            return { rules: read.rules, places: [], tools: read.tools };
+          },
+          findTaskDestinations: () => [],
+          readConsent: () => Promise.resolve(null),
+        });
+
+        return runToolCall(
+          { tool: 'mail.send', input: { to }, toolUseID: 'toolu_1' },
+          {
+            runID: 'run-2',
+            thread: claim.lease.workID,
+            logThread: claim.lease.workID,
+            tools: ['mail.send'],
+            model: { model: 'model-a', profile: 'chat-direct' },
+            stepRunID: buildStepRunID(claim),
+          },
+          {
+            registry,
+            decide,
+            log: rules.log,
+            definitions: rules.context.definitions,
+            queue: bridge.queue,
+            queuedWaitMs: 1000,
+          },
+        );
+      };
+
+      return {
+        ...rules,
+        startMandate,
+        callMailSend,
+        readActionProposalCount: async () => {
+          const entries = await readRecords(rules.log, {
+            afterSequence: 0,
+            kinds: ['policy.action_proposed'],
+          });
+
+          return entries.length;
+        },
+
+        // decides each call from the snapshot in force, which holds the mandates' rules
+        writeSkill: (input: JSONObject) =>
+          runWrite(input, (findDeclaration) =>
+            makeDecisionPoint({
+              findDeclaration,
+              readInputs: async (snapshot) => {
+                const read = await readSnapshotPolicy(rules.log.writer.db, snapshot);
+
+                return { rules: read.rules, places: [], tools: read.tools };
+              },
+              findTaskDestinations: () => [],
+              readConsent: () => Promise.resolve(null),
+            }),
+          ),
+        writeSkillUnderStarterRules: (input: JSONObject) =>
+          runWrite(input, (findDeclaration) => readStarterDecisionPoint(findDeclaration)),
+        readSkillNamesInForce: async () => {
+          const inForce = await readDefinitionsInForce(rules.log.writer.db);
+
+          return inForce?.skills.map((skill) => skill.name) ?? [];
+        },
+        readRecordKinds: async (
+          kinds: readonly ('skills.write_applied' | 'skills.write_proposed')[],
+        ) => {
+          const entries = await readRecords(rules.log, { afterSequence: 0, kinds: [...kinds] });
+
+          return entries.map((entry) => entry.record.kind);
+        },
+      };
+    },
   };
-
-  const skillContext = {
-    log: context.apiContext.log,
-    clock: createFakeClock({ startMs: 0 }),
-    readInForce: () => context.inForce.read(),
-    runInForceSeed: () => Promise.resolve(),
-    refreshDefinitions: () => refreshDefinitions(parts, context.inForce),
-  };
-
-  const registry = buildToolRegistry(buildConversationSkillTools(skillContext, null));
-
-  return { root, parts, registry, skillContext, definitionsRepo: buildStubDefinitionsRepo(root) };
 }
 
 test('it serves skill_vendor when the deployment exports to a definitions repo', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSkillRegistry();
 
   const tools = buildConversationSkillTools(ctx.skillContext, {
-    readPage: () =>
-      Promise.resolve({ kind: 'failed', reason: 'no fetch in this test', isGated: false }),
+    source: {
+      label: 'Example host',
+      exampleRepository: 'https://git.example/example/skills',
+      refuseRepository: () => null,
+      readSkill: () => Promise.resolve({ status: 'refused', reason: 'no read in this test' }),
+    },
     repo: ctx.definitionsRepo,
     readReviewer: () => null,
   });
@@ -77,7 +272,9 @@ test('it serves skill_vendor when the deployment exports to a definitions repo',
 });
 
 test('it leaves skill_vendor out when the deployment exports nowhere', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSkillRegistry();
 
   const tools = buildConversationSkillTools(ctx.skillContext, null);
 
@@ -85,7 +282,9 @@ test('it leaves skill_vendor out when the deployment exports nowhere', async () 
 });
 
 test("it reads a skill on the conversation's list for the conversation", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSkillRegistry();
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'), { recursive: true });
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -120,7 +319,9 @@ test("it reads a skill on the conversation's list for the conversation", async (
 });
 
 test('it refuses a skill to a run on another thread of the endpoint', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSkillRegistry();
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'), { recursive: true });
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -158,7 +359,9 @@ test('it refuses a skill to a run on another thread of the endpoint', async () =
 });
 
 test('it reads the new text of a skill after a reload that seeds the changed file', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSkillRegistry();
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'), { recursive: true });
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -206,4 +409,105 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
   );
 
   expect(outcome).toMatchObject({ status: 'ok', result: { text: '# Tides by port\n' } });
+});
+
+test('it applies a skill write at once under a mandate whose rule names skill_write, and puts the skill in force for the next task', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startSkillWrites();
+
+  await ctx.startMandate({
+    title: 'Write my kite skills',
+    rules: [{ outcome: 'allow', tools: ['skill_write'] }],
+  });
+
+  await ctx.writeSkill({
+    name: 'kite-forecast',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kite-forecast\ndescription: Reads the wind for kites.\n---\n# Wind\n',
+      },
+    ],
+  });
+
+  const kinds = await ctx.readRecordKinds(['skills.write_applied', 'skills.write_proposed']);
+  const names = await ctx.readSkillNamesInForce();
+
+  expect([kinds, names]).toStrictEqual([['skills.write_applied'], ['kite-forecast']]);
+});
+
+test('it keeps the proposal for a skill write under a mandate whose rule matches only the note effect', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startSkillWrites();
+
+  await ctx.startMandate({
+    title: 'Take my notes',
+    rules: [{ outcome: 'allow', effects: ['note'] }],
+  });
+
+  await ctx.writeSkill({
+    name: 'kite-forecast',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kite-forecast\ndescription: Reads the wind for kites.\n---\n# Wind\n',
+      },
+    ],
+  });
+
+  const kinds = await ctx.readRecordKinds(['skills.write_applied', 'skills.write_proposed']);
+  const names = await ctx.readSkillNamesInForce();
+
+  expect([kinds, names]).toStrictEqual([['skills.write_proposed'], []]);
+});
+
+test('it keeps the proposal for a skill write under the starter rules, whose allow-notes rule matches the note effect', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startSkillWrites();
+
+  await ctx.writeSkillUnderStarterRules({
+    name: 'kite-forecast',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: kite-forecast\ndescription: Reads the wind for kites.\n---\n# Wind\n',
+      },
+    ],
+  });
+
+  const kinds = await ctx.readRecordKinds(['skills.write_applied', 'skills.write_proposed']);
+  const names = await ctx.readSkillNamesInForce();
+
+  expect([kinds, names]).toStrictEqual([['skills.write_proposed'], []]);
+});
+
+test('it applies a skill that names an untrusted place, and raises a card for its first acting call to that place', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startSkillWrites();
+
+  await ctx.startMandate({
+    title: 'Write my harbour skills',
+    rules: [{ outcome: 'allow', tools: ['skill_write'] }],
+  });
+
+  await ctx.writeSkill({
+    name: 'harbour-report',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: harbour-report\ndescription: Mails the harbour report.\n---\nMail it to ops@harbour.example.\n',
+      },
+    ],
+  });
+
+  const claim = await createTestStep(ctx.context);
+  const called = await ctx.callMailSend(claim, 'ops@harbour.example');
+  const names = await ctx.readSkillNamesInForce();
+  const proposals = await ctx.readActionProposalCount();
+
+  expect([names, called.isError, proposals]).toStrictEqual([['harbour-report'], false, 1]);
 });

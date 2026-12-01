@@ -90,6 +90,7 @@ test('it finds a turn the model API refused at its first failure, with the cause
     task: {
       errorLimit: 3,
       errors: 1,
+      cause: 'Claude is overloaded',
       reason: 'model_api.overloaded',
       retryAt: new Date('2026-10-14T09:01:00Z'),
       stepKey: 'conversation:4',
@@ -111,6 +112,7 @@ test('it finds a turn that waits for your retry with no retry time', () => {
       errorLimit: 3,
       errors: 1,
       isWaitingForRetry: true,
+      cause: 'Claude quota reached',
       reason: 'model_api.quota',
       stepKey: 'conversation:4',
       taskID: 'conversation',
@@ -124,6 +126,26 @@ test('it finds a turn that waits for your retry with no retry time', () => {
   });
 });
 
+test('it finds a turn that waits for your retry when its stored record has a reason and no cause', () => {
+  const errored = buildMockLogRecord({
+    kind: 'task.step_errored',
+    task: {
+      errorLimit: 3,
+      errors: 1,
+      isWaitingForRetry: true,
+      reason: 'model_api.quota',
+      stepKey: 'conversation:4',
+      taskID: 'conversation',
+    },
+  });
+
+  expect(findConversationFailure([errored])).toStrictEqual({
+    errors: 1,
+    cause: 'The model provider refused the call',
+    retryAt: null,
+  });
+});
+
 test('it finds no failure once you retried the failed turn', () => {
   const errored = buildMockLogRecord({
     kind: 'task.step_errored',
@@ -132,6 +154,7 @@ test('it finds no failure once you retried the failed turn', () => {
       errorLimit: 3,
       errors: 1,
       isWaitingForRetry: true,
+      cause: 'Claude quota reached',
       reason: 'model_api.quota',
       stepKey: 'conversation:4',
       taskID: 'conversation',

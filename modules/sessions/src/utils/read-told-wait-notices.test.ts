@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { spendWaitNoticeCodec } from '@heynixie/log/pause';
 import { writeRecords } from '@heynixie/log/records';
+import { waitNoticeCodec } from '@heynixie/tasks/inbox';
 import { startTestTasks } from '../test-utils/start-test-tasks';
 import { readToldWaitNotices } from './read-told-wait-notices';
 
@@ -15,7 +15,7 @@ async function setupTest() {
           kind: 'spend.wait_notice',
           definitions: { snapshotHash: 'sha256:test' },
           thread: 'conversation',
-          payload: spendWaitNoticeCodec.encode({
+          payload: waitNoticeCodec.encode({
             shortID: 'k3vq8m2xpa',
             taskID: 'conversation',
             sinceMs: 0,

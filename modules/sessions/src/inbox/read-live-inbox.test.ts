@@ -309,7 +309,6 @@ test('it passes over a record of a kind no module registers and yields the next 
 
   await writeRecords(ctx.context.log, [
     {
-      // @ts-expect-error -- no module registers this kind
       kind: 'harbour.unknown_kind',
       definitions: { snapshotHash: 'sha256:test' },
       thread: 'conversation',

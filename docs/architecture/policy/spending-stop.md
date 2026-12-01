@@ -5,7 +5,8 @@ each route that reached its own dollar limit, and on each route of a provider th
 limit. It builds on the [model gateway](model-gateway.md), which counts each provider's and each
 route's dollars, and adds the count of turns, the pause, the raise and the notice. A deployment
 whose config has no `spendStop` has none of it: no spend module context, no watcher and no check
-before a turn. [Budgets](budgets.md) cover the limits on tool calls and purchases.
+before a turn, and each `spend` procedure answers with the error that the feature is off.
+[Budgets](budgets.md) cover the limits on tool calls and purchases.
 
 ## What stops
 
@@ -121,8 +122,9 @@ drops to that cause's version.
 
 The stop holds a task through the [task gate](../core/pause.md#the-task-gate): the gate reports
 `spend` while the stop's row stands, whatever the pause's cause and the task's exemption, and the
-claim filter leaves the task's work unclaimed. The row lives in the log module, so the tasks module
-reads it without importing the spend module.
+claim filter leaves the task's work unclaimed. The row and its records live in the spend module,
+which adds the hold to the tasks module's list, so the tasks module reads it without importing the
+spend module.
 
 Each conversation step calls `checkSpendTurns` before its model turn, which trips the stop when the
 turn count has reached a limit, then reads the task's gate in a read transaction. A step held for

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { css } from '../styled-system/css';
 import type { ForgetBackup } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { ForgetProviderLine } from './forget-provider-line';
 
 export interface NoteForgetControlProps {
   readonly note: string;
@@ -120,6 +121,7 @@ export function NoteForgetControl(props: NoteForgetControlProps): ReactNode {
           version, up to version {props.version}.
         </p>
       ) : null}
+      {preview.isSuccess && !isBehind ? <ForgetProviderLine /> : null}
       {preview.isSuccess && !isBehind ? (
         <button
           disabled={forget.isPending}

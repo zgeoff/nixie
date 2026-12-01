@@ -140,3 +140,15 @@ test('it plans the mail source when the config has a mail section', () => {
 
   expect(plan.parts.map((part) => part.name)).toContain('mail_source');
 });
+
+test('it tags the spend_watcher part with the spend feature', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('spend_watcher')?.feature).toBe('spend');
+});
+
+test('it leaves the spend watcher out of the plan when the config has no spendStop section', () => {
+  const plan = planParts(['devices', 'mcp'], serverPartDeclarations);
+
+  expect([...plan.leftOut]).toContain('spend_watcher');
+});

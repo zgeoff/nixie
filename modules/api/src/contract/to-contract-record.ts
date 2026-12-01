@@ -227,13 +227,12 @@ function toTask(record: LogRecord): Task | undefined {
   };
 }
 
-type TaskRetry = Pick<Task, 'errorLimit' | 'errors' | 'isWaitingForRetry' | 'reason' | 'retryAt'>;
-
-function toRetry(payload: JSONObject): TaskRetry {
+function toRetry(payload: JSONObject): Partial<Task> {
   const retry = taskStepErroredCodec.tryDecodePartial(payload);
   const isWaitingForRetry = retry?.nextState === 'waiting';
 
   return {
+    ...(retry?.cause === undefined ? {} : { cause: retry.cause }),
     ...(retry?.errorLimit === undefined ? {} : { errorLimit: retry.errorLimit }),
     ...(retry?.errors === undefined ? {} : { errors: retry.errors }),
     ...(isWaitingForRetry ? { isWaitingForRetry } : {}),

@@ -22,8 +22,6 @@ import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-uti
 import { memoryProjections } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy/place';
-import { createPlanLoginsHolder, spendProjections } from '@heynixie/spend';
-import { buildStubSpendGateway } from '@heynixie/spend/test-utils';
 import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
 import { buildTaskRunnerRegistry, conversationRunner, sandboxRunner } from '@heynixie/tasks/runner';
 import type { ReadDefinitionVersion, TasksContext } from '@heynixie/tasks/task';
@@ -122,20 +120,14 @@ interface TestAPI {
   readonly context: APIContext;
   readonly definitionStore: TestDefinitionStore;
 
-  // the stub gateway, which the context holds only when the test turns the spending stop on
-  readonly spendGateway: ReturnType<typeof buildStubSpendGateway>;
-
   readonly url: string;
 }
 
 interface TestAPIOptions {
-  // gives the context a spending stop on a stub gateway, with turn limits of 3 a day (cap 5) and 4 a month
-  readonly isSpendOn?: boolean;
-
   // makes the gateway the meter of each task run that opens
   readonly isGatewayMetered?: boolean;
 
-  // the clock that the log's writer and the spending stop read, the system's when unset
+  // the clock that the log's writer reads, the system's when unset
   readonly writerClock?: Clock;
 
   // the record projections of a feature that the test turns on, which the log folds beside the core's
@@ -194,7 +186,6 @@ export async function startTestAPI(
   const connections: { port: ConnectionsPort | null } = { port: null };
   const picked: { read: APIContext['readPickedFiles'] } = { read: undefined };
   const forgets: { handles: RecordForgets | null } = { handles: null };
-  const spendGateway = buildStubSpendGateway();
 
   const watching: {
     open: ReturnType<ComputerWatchPort['readWatch']>;
@@ -222,7 +213,6 @@ export async function startTestAPI(
     logger: (event, fields) => {
       logged.push(JSON.stringify({ event, fields }));
     },
-    spendGateway: options.isSpendOn === true ? spendGateway : null,
     isGatewayMetered: options.isGatewayMetered === true,
     projections: options.projections ?? [],
     extend: options.extend ?? null,
@@ -271,7 +261,6 @@ export async function startTestAPI(
     writer,
     clock: context.clock,
     context,
-    spendGateway,
     definitionStore,
     url: served.url,
     setMemory: served.setMemory,
@@ -318,7 +307,6 @@ interface TestContextDeps {
   readonly readTakeover: ComputerWatchPort['readTakeover'];
   readonly readIsActing: ComputerWatchPort['readIsActing'];
   readonly logger: ComputerWatchPort['logger'];
-  readonly spendGateway: ReturnType<typeof buildStubSpendGateway> | null;
   readonly isGatewayMetered: boolean;
   readonly projections: APIContext['log']['projections'];
   readonly extend: NonNullable<TestAPIOptions['extend']> | null;
@@ -355,7 +343,6 @@ async function createTestContext(
       ...memoryProjections,
       ...notebookProjections,
       proposalsProjection,
-      ...spendProjections,
       ...budgetProjections,
       placesProjection,
       ...deps.projections,
@@ -376,20 +363,6 @@ async function createTestContext(
       readIsActing: deps.readIsActing,
     },
     definitions: readTestDefinitions,
-    ...(deps.spendGateway === null
-      ? {}
-      : {
-          spend: {
-            gateway: deps.spendGateway,
-            log,
-            clock: writer.clock,
-            zone: 'UTC',
-            limits: { dayTurns: 3, dayTurnCap: 5, monthTurns: 4 },
-            definitions: readTestDefinitions,
-            planLogins: createPlanLoginsHolder(),
-            display: { currency: 'AUD', readRate: () => Promise.resolve(1.52) },
-          },
-        }),
     runSettings: buildTestRunSettings({ meter: deps.isGatewayMetered ? 'gateway' : 'records' }),
     readDefinitionNotices: (db: Kysely<unknown>, changeIDs: readonly string[]) =>
       readDefinitionNotices(db, changeIDs, {

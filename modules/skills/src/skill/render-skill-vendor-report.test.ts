@@ -55,7 +55,7 @@ test('it renders the tokens, the commands, the fields, the signature and the rev
 
     ### Publisher signature
 
-    The publisher signed the commit, and GitHub verified the signature against the signer's account.
+    The publisher signed the commit, and the repository host verified the signature against the signer's account.
 
     ### Files left out
 
@@ -113,7 +113,7 @@ test('it leaves out the signature section for an unsigned commit and says when n
   );
 });
 
-test('it names the reason GitHub gives for a signature it could not verify', () => {
+test('it names the reason the repository host gives for a signature it could not verify', () => {
   expect(
     renderSkillVendorReport({
       files: new Map([['SKILL.md', '# Tides\n']]),
@@ -130,7 +130,7 @@ test('it names the reason GitHub gives for a signature it could not verify', () 
       review: null,
     }),
   ).toEndWith(
-    '### Publisher signature\n\nThe publisher signed the commit, and GitHub could not verify the signature: `unknown_key`.',
+    '### Publisher signature\n\nThe publisher signed the commit, and the repository host could not verify the signature: `unknown_key`.',
   );
 });
 
@@ -231,7 +231,7 @@ test('it cuts the report at a line end before 60,000 characters and says so', ()
   expect(report.length).toBeLessThanOrEqual(60_000);
 
   expect(report).toEndWith(
-    '\n\nnixie cut the report here, because it passed the size GitHub allows; read the files.',
+    '\n\nnixie cut the report here, because it passed the size a pull request allows; read the files.',
   );
 });
 

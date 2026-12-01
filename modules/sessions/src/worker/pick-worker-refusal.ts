@@ -1,4 +1,4 @@
-import type { SandboxCount } from '@heynixie/spend';
+import type { SandboxCount } from '@heynixie/models';
 import type { WorkerRefusal } from './types';
 
 // The route or provider limit that refused the worker's sandbox since the run began, or null when

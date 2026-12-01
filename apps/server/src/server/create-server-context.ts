@@ -10,6 +10,7 @@ import { buildBuiltInBudgets } from '@heynixie/budgets';
 import { callBudgetName } from '@heynixie/calls';
 import type { FeatureID } from '@heynixie/contract';
 import {
+  checkPromptProposal,
   makeReadDefinitionRunPolicy,
   readDefinitionNotices,
   readDefinitionVersion,
@@ -17,12 +18,9 @@ import {
 } from '@heynixie/definitions';
 import type { Writer } from '@heynixie/log/storage';
 import { withdrawTaskProposalsInTransaction } from '@heynixie/memory';
-import type {
-  DisplayRates,
-  PlanLoginsHolder,
-  SpendGateway,
-  SpendTurnLimits,
-} from '@heynixie/spend';
+import type { ModelMeter, PlanLoginsHolder } from '@heynixie/models';
+import { withdrawOpenProposalsInTransaction } from '@heynixie/proposals';
+import type { DisplayRates, SpendContext, SpendTurnLimits } from '@heynixie/spend';
 import type { TaskRunnerRegistry } from '@heynixie/tasks/runner';
 import type { RunSettings } from '@heynixie/tasks/runs';
 import type { TaskLimits } from '@heynixie/tasks/task';
@@ -34,6 +32,9 @@ import { makeReadZone } from './make-read-zone';
 
 export interface ServerContext {
   readonly apiContext: APIContext;
+
+  // the spending stop's context, or null without spendStop
+  readonly spendContext: SpendContext | null;
   readonly inForce: InForce;
 }
 
@@ -53,7 +54,7 @@ export interface ServerContextOptions {
 
   // the gateway and the turn limits of the spending stop, or absent without spendStop
   readonly spend?: {
-    readonly gateway: SpendGateway;
+    readonly gateway: ModelMeter;
     readonly limits: SpendTurnLimits;
     readonly planLogins: PlanLoginsHolder;
     readonly display: DisplayRates | null;
@@ -89,25 +90,25 @@ export async function createServerContext(
       ),
   };
 
+  const spendContext: SpendContext | null =
+    options.spend === undefined
+      ? null
+      : {
+          gateway: options.spend.gateway,
+          log,
+          clock: writer.clock,
+          zone: options.defaultZone,
+          limits: options.spend.limits,
+          definitions,
+          planLogins: options.spend.planLogins,
+          ...(options.spend.display === null ? {} : { display: options.spend.display }),
+        };
+
   const apiContext: APIContext = {
     log,
     clock: writer.clock,
     definitions,
     budgets,
-    ...(options.spend === undefined
-      ? {}
-      : {
-          spend: {
-            gateway: options.spend.gateway,
-            log,
-            clock: writer.clock,
-            zone: options.defaultZone,
-            limits: options.spend.limits,
-            definitions,
-            planLogins: options.spend.planLogins,
-            ...(options.spend.display === null ? {} : { display: options.spend.display }),
-          },
-        }),
     runSettings: options.runSettings,
     runners: options.runners,
     queueRunnerActions: makeQueueRunnerActions({ log, clock: writer.clock, definitions }),
@@ -125,16 +126,20 @@ export async function createServerContext(
     passkeys: createPasskeyState(),
     clients: createClientRegistry({ clock: writer.clock }),
     readZone: makeReadZone(writer, writer.db, options.defaultZone),
-    withdrawTaskProposals: (tx, taskID) =>
-      withdrawTaskProposalsInTransaction(
-        buildProposalCoreDeps(apiContext, {
-          readMemory: () => null,
-          runInForceSeed: () => Promise.resolve(),
+    withdrawTaskProposals: async (tx, taskID) => {
+      const deps = buildProposalCoreDeps(apiContext, {
+        readMemory: () => null,
+        findPrompts: () => ({
+          readInForce: () => inForce.read(),
+          checkProposal: checkPromptProposal,
         }),
-        tx,
-        taskID,
-      ),
+        runInForceSeed: () => Promise.resolve(),
+      });
+
+      await withdrawTaskProposalsInTransaction(deps, tx, taskID);
+      await withdrawOpenProposalsInTransaction(deps, tx, taskID, { skipFamilies: ['memory'] });
+    },
   };
 
-  return { inForce, apiContext };
+  return { inForce, spendContext, apiContext };
 }

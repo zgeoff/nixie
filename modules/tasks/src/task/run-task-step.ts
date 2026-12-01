@@ -1,6 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { StaleWriterError } from '@heynixie/log/storage';
 import type { Logger } from '@heynixie/logger';
+import { holdSources } from '../gate/hold-sources';
 import { readTaskGateSnapshot } from '../gate/read-task-gate-snapshot';
 import { readInbox } from '../inbox/read-inbox';
 import { startLeaseRenewal } from '../lease/start-lease-renewal';
@@ -10,7 +11,7 @@ import { readOpenRun } from '../run/read-open-run';
 import type { TaskRun } from '../run/types';
 import type { StepErrorOptions } from '../step/build-step-failure-plan';
 import { isBeforeTurnFailure } from '../step/is-before-turn-failure';
-import { isSpendRefusal } from '../step/is-spend-refusal';
+import { isHoldRefusal } from '../step/is-hold-refusal';
 import { readRaisedProposals } from '../step/read-raised-proposals';
 import { startStepControlWatch } from '../step/start-step-control-watch';
 import { writeStepCommit } from '../step/write-step-commit';
@@ -47,7 +48,7 @@ export async function runTaskStep(
       return null;
     }
 
-    const isStopped = await probeFailureOfSpendStop(context, claim, failure.error);
+    const isStopped = await probeFailureOfHold(context, claim, failure.error);
 
     if (isStopped) {
       await writeStepCommit(
@@ -171,10 +172,10 @@ async function runOrHoldStep(
   });
 }
 
-// A step that ran a model turn and failed while the stop stands, or that the gateway refused at its
-// route's limit, failed because of the stop. It counts no step error, and the task keeps its state and its work for the next
+// A step that ran a model turn and failed while a feature's hold stands, or that the gateway refused
+// at its route's limit, failed because of the hold. It counts no step error, and the task keeps its state and its work for the next
 // claim, which comes after the stop clears.
-async function probeFailureOfSpendStop(
+async function probeFailureOfHold(
   context: TasksContext,
   claim: StartedClaim,
   error: unknown,
@@ -183,11 +184,11 @@ async function probeFailureOfSpendStop(
     return false;
   }
 
-  if (isSpendRefusal(error)) {
+  if (isHoldRefusal(error)) {
     return true;
   }
 
   const gate = await readTaskGateSnapshot(context, claim.lease.workID);
 
-  return !gate.open && gate.reason === 'spend';
+  return !gate.open && holdSources.findSource(gate.reason) !== null;
 }

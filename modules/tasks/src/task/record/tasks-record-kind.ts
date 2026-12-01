@@ -24,6 +24,7 @@ export type TasksRecordKind =
   | 'task.meter_read'
   | 'task.limit_notice'
   | 'recovery.notice'
+  | 'spend.wait_notice'
   | 'tool_changed'
   | 'task.limits_raised'
   | 'task.wake'

@@ -1,9 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
 import { inboxKinds } from '@heynixie/tasks/inbox';
+import { readStartedTaskIDs } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import { buildMockTaskMessageView } from '../test-utils/build-mock-task-message-view';
+import { startTestTasks } from '../test-utils/start-test-tasks';
+import { readSessionMarks } from '../utils/read-session-marks';
 import { renderInboxMessage } from './render-inbox-message';
+
+async function setupTest() {
+  return { tasks: await startTestTasks() };
+}
 
 test("it renders a task's message in the task-message envelope and never in an owner-message element", () => {
   const record = buildMockLogRecord({
@@ -408,7 +416,6 @@ test('it renders a record of a kind that a feature added with the feature render
 
   const record = buildMockLogRecord({
     sequence: 77,
-    // @ts-expect-error -- sessions depends on no feature, so it does not see the kind that a feature adds
     kind: 'ops.started',
     recordedAt: new Date('2026-10-13T03:05:00Z'),
   });
@@ -424,4 +431,113 @@ test('it renders a record of a kind that a feature added with the feature render
       view,
     ),
   ).toBe('Tue 13 Oct, 14:05, Sydney | Robin | #77');
+});
+
+test('it renders a brief record in the inbox with its text', async () => {
+  const ctx = await setupTest();
+
+  const [written] = await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'task_message',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 't4m2',
+      payload: {
+        messageID: 'm7k2',
+        from: 'conversation',
+        to: 't4m2',
+        kind: 'request',
+        replyTo: null,
+        onBehalfOf: [],
+        hop: 0,
+        hopLimit: 20,
+        wake: true,
+        woke: true,
+        opensWait: false,
+        source: 'task:conversation',
+      },
+      erasable: { body: 'Find 3 quiet cafes near the station.' },
+    },
+  ]);
+
+  invariant(written, 'the log wrote no record');
+
+  const [entry] = await readRecords(ctx.tasks.context.log, {
+    afterSequence: 0,
+    sequences: [written.sequence],
+  });
+
+  invariant(entry, 'the log holds the brief record');
+
+  expect(
+    renderInboxMessage(
+      entry.record,
+      { defaultZone: 'UTC', now: new Date() },
+      buildMockTaskMessageView(),
+    ),
+  ).toInclude('Find 3 quiet cafes near the station.');
+});
+
+test('it reads a definition task whose log holds its binding and a trigger fire', async () => {
+  const ctx = await setupTest();
+
+  const written = await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'task.created',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'w4t7r2n9ka',
+      payload: { taskID: 'w4t7r2n9ka', isConversation: false, state: 'waiting' },
+    },
+    {
+      kind: 'task.definition_set',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'w4t7r2n9ka',
+      payload: {
+        taskID: 'w4t7r2n9ka',
+        definitionID: 'water-the-tomatoes',
+        definitionHash: 'hash-1',
+      },
+    },
+    {
+      kind: 'trigger.fired',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'w4t7r2n9ka',
+      payload: {
+        definitionID: 'water-the-tomatoes',
+        definitionHash: 'hash-1',
+        source: 'schedule',
+        dedupeKey: 'water-the-tomatoes:2027-03-11T21:00:00.000Z',
+        kind: 'schedule',
+        scheduledFor: '2027-03-11T21:00:00.000Z',
+        firedAt: '2027-03-11T21:00:00.000Z',
+        isCatchUp: false,
+        skipped: [],
+        skippedCount: 0,
+      },
+    },
+  ]);
+
+  const fire = written.at(2);
+
+  invariant(fire, 'the log wrote no fire record');
+
+  const [entry] = await readRecords(ctx.tasks.context.log, {
+    afterSequence: 0,
+    sequences: [fire.sequence],
+  });
+
+  invariant(entry, 'the log holds the fire record');
+
+  const marks = await readSessionMarks(ctx.tasks.context, 'w4t7r2n9ka');
+  const open = await readStartedTaskIDs(ctx.tasks.context, { end: 'open' });
+
+  expect(marks.sessionKey).toBeNull();
+  expect(open).toStrictEqual(['w4t7r2n9ka']);
+
+  expect(
+    renderInboxMessage(
+      entry.record,
+      { defaultZone: 'UTC', now: new Date() },
+      buildMockTaskMessageView(),
+    ),
+  ).toInclude('trigger.fired');
 });

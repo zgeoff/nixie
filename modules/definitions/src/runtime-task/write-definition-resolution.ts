@@ -1,7 +1,7 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import type { SeedResult } from '../rule/run-seed';
-import { seedInForceInTransaction } from '../seed/run-in-force-seed';
+import { runInForceSeedInTransaction } from '../seed/run-in-force-seed';
 import type { DefinitionsTables } from '../types';
 import { definitionConflictResolvedCodec } from './definition-conflict-resolved-codec';
 import type { DefinitionsContext } from './types';
@@ -67,7 +67,7 @@ export async function writeDefinitionResolution(
         },
       ]);
 
-      const seed = await seedInForceInTransaction(tx, context.inForceSeed);
+      const seed = await runInForceSeedInTransaction(tx, context.inForceSeed);
 
       if (seed.status === 'refused') {
         throw seed.error;

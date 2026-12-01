@@ -39,6 +39,7 @@ export { buildGateFilter } from '../../gate/build-gate-filter';
 export { isGateBarring } from '../../gate/is-gate-barring';
 export { readTaskGate } from '../../gate/read-task-gate';
 export { readTaskGateSnapshot } from '../../gate/read-task-gate-snapshot';
+export { holdSources } from '../../gate/hold-sources';
 export { readTaskHolds } from '../../gate/read-task-holds';
 export type { ClaimTaskOptions } from '../../task/projection/claim-task';
 export { claimTask } from '../../task/projection/claim-task';
@@ -155,6 +156,8 @@ export type {
   TaskControl,
   TaskControlRefusal,
   TaskGate,
+  CoreHoldReason,
+  HoldSource,
   TaskHoldReason,
   TaskHolds,
   TaskLimits,

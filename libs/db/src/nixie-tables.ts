@@ -526,6 +526,7 @@ export interface NixieTables {
     readonly edited_at: number;
     readonly read_at: number | null;
     readonly owner_opened_at: number | null;
+    readonly retired_at: number | null;
   };
   readonly notebook_versions: {
     readonly note_id: string;

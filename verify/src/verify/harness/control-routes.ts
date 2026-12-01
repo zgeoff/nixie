@@ -17,6 +17,9 @@ const startedTaskSchema = z.strictObject({
   name: z.string().min(1),
   brief: z.string().min(1),
   reply: z.string().min(1),
+
+  // a memory the task proposes in its first turn, before its reply
+  memory: z.string().min(1).optional(),
 });
 
 const codingTaskSchema = z.strictObject({
@@ -174,6 +177,9 @@ export const controlRoutes = {
       // 2 notes the model writes with the notebook tool before its reply, the second private, and
       // a link from the second to the first
       notebook: writtenNotesSchema.optional(),
+
+      // the short ID of a note the model retires with the notebook tool before its reply
+      retireNote: z.string().min(1).optional(),
 
       // the short ID of a note the model forgets with the notebook tool before its reply
       forgetNote: z.string().min(1).optional(),

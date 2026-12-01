@@ -299,12 +299,13 @@ test('it refuses a file over 25 MiB without downloading it', async () => {
   ]).toStrictEqual(['error', false]);
 });
 
-test('it fails the read of a file that does not exist', async () => {
+test('it refuses the read of a file that does not exist', async () => {
   const ctx = await setupTest();
   const outcome = await ctx.runRead({ file: 'k3x9m2p7qa.missing' });
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'UNKNOWN_FILE: no file has the ID k3x9m2p7qa.missing',
+    message: 'no file has the ID k3x9m2p7qa.missing',
+    failure: { code: 'refused', detail: 'no file has the ID k3x9m2p7qa.missing' },
   });
 });

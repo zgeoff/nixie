@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, setSystemTime, test } from 'bun:test';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { TurnMemorySettings } from '@heynixie/memory';
 import { startTestMemoryStore } from '@heynixie/memory/test-utils';
+import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixie/models';
 import type { NotebookStore } from '@heynixie/notebook';
 import {
   buildNotebookMemory,
@@ -11,7 +12,10 @@ import {
 } from '@heynixie/notebook';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { sandboxCreatedCodec } from '@heynixie/sandbox';
+import { buildImpPort, buildImpSandboxAdapter } from '@heynixie/sandbox-imp';
+import { setupTestRecorder } from '@heynixie/sandbox/test-utils';
 import { conversationTaskID, createConversationTask, readRunningStep } from '@heynixie/tasks/task';
+import { TEST_TOKEN, startTestImpd } from '@impz/testing';
 import invariant from 'tiny-invariant';
 import { buildConversationDriver } from '../test-utils/build-conversation-driver';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';
@@ -35,79 +39,106 @@ interface TestOptions {
   readonly trigger?: Partial<TurnMemorySettings['trigger']>;
 }
 
-async function setupTest(options: TestOptions = {}) {
-  const server = await startTestServer(options.tools, { fakeGuest: true });
-
-  const log = mock<Parameters<typeof startConversation>[0]['log']>();
-  const context = server.context;
-  const runners: { last: Awaited<ReturnType<typeof startConversation>> | null } = { last: null };
-
-  const erasure = buildTestErasureRunner(
-    context.log,
-    (cause) => runners.last?.cleanupSessions(cause) ?? Promise.resolve(),
-  );
-
-  const memory = await startTestMemoryStore(context, options.encoderTopics, {
-    erasure,
-    turn: { trigger: { items: 5, minScore: 0, minSimilarity: 1, ...options.trigger } },
-  });
-
+function setupTest() {
   return {
-    ...server,
-    context,
-    memory,
-    erasure,
-    log,
-    startRunner: async (config: RunnerConfig) => {
-      await runners.last?.stop();
+    startConversationHarness: async (options: TestOptions = {}) => {
+      const server = await startTestServer(options.tools, { fakeGuest: true });
 
-      runners.last = await startConversation({
-        context,
-        models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', ...config }),
-        memorySettings: { ownerName: 'the owner', ...config.memorySettings },
-        messaging: {
-          directory: [],
-          unlisted: [],
-          hopLimit: 20,
-          ownerName: 'the owner',
-          agentName: null,
-        },
-        credentials: await createTestCredentials({
-          model_credentials: { anthropic: 'not-a-real-key' },
-        }),
-        sandboxes: server.sandboxes,
-        tools: server.endpoint,
-        toolNames: config.toolNames ?? [],
-        images: { conversation: config.image },
-        getDefinitions:
-          config.getDefinitions ??
-          (() => ({
-            persona: 'You are nixie.',
-            prompts: {},
-            personaHash: 'sha256:persona-test',
-            policyHash: 'sha256:policy-test',
-          })),
-        memory: () => memory,
-        clearFetchPauses: () => {},
-        log,
+      const log = mock<Parameters<typeof startConversation>[0]['log']>();
+      const context = server.context;
+
+      const runners: { last: Awaited<ReturnType<typeof startConversation>> | null } = {
+        last: null,
+      };
+
+      const erasure = buildTestErasureRunner(
+        context.log,
+        (cause) => runners.last?.cleanupSessions(cause) ?? Promise.resolve(),
+      );
+
+      const memory = await startTestMemoryStore(context, options.encoderTopics, {
+        erasure,
+        turn: { trigger: { items: 5, minScore: 0, minSimilarity: 1, ...options.trigger } },
       });
 
-      return runners.last;
-    },
-    conversation: buildConversationDriver({
-      context,
-      guest: server.guest,
-      getRunStep: () => {
-        invariant(runners.last);
+      return {
+        ...server,
+        context,
+        memory,
+        erasure,
+        log,
+        startRunner: async (config: RunnerConfig) => {
+          await runners.last?.stop();
 
-        return runners.last.runStep;
-      },
-    }),
+          runners.last = await startConversation({
+            context,
+            models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1', ...config }),
+            memorySettings: { ownerName: 'the owner', ...config.memorySettings },
+            messaging: {
+              directory: [],
+              unlisted: [],
+              hopLimit: 20,
+              ownerName: 'the owner',
+              agentName: null,
+            },
+            credentials: await createTestCredentials({
+              model_credentials: { anthropic: 'not-a-real-key' },
+            }),
+            sandboxes: server.sandboxes,
+            tools: server.endpoint,
+            toolNames: config.toolNames ?? [],
+            images: { conversation: config.image },
+            getDefinitions:
+              config.getDefinitions ??
+              (() => ({
+                persona: 'You are nixie.',
+                prompts: {},
+                personaHash: 'sha256:persona-test',
+                policyHash: 'sha256:policy-test',
+              })),
+            memory: () => memory,
+            clearFetchPauses: () => {},
+            log,
+          });
+
+          return runners.last;
+        },
+        conversation: buildConversationDriver({
+          context,
+          guest: server.guest,
+          getRunStep: () => {
+            invariant(runners.last);
+
+            return runners.last.runStep;
+          },
+        }),
+      };
+    },
+
+    startModelSecrets: async () => {
+      const impd = await startTestImpd();
+
+      onTestFinished(impd.stop);
+
+      const recorder = await setupTestRecorder();
+
+      return {
+        impd,
+        adapter: buildImpSandboxAdapter({
+          port: buildImpPort({ url: impd.url, token: TEST_TOKEN }),
+          recorder: recorder.recorder,
+          config: { publicEgress: null },
+          toolTarget: () => ({ path: '/nonexistent/tools.sock' }),
+        }),
+      };
+    },
   };
 }
 
 test('it runs each turn in the conversation guest on the role profile and resumes at the boundary', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -154,8 +185,9 @@ test('it runs each turn in the conversation guest on the role profile and resume
 
 test('it resumes the session after a change to the policy alone, and decides the next tool call on the new policy', async () => {
   const notes = buildTestNotesTools('Buy oat milk.');
+  const base = setupTest();
 
-  const ctx = await setupTest({ tools: notes.tools });
+  const ctx = await base.startConversationHarness({ tools: notes.tools });
 
   const callNotes = { toolUse: { name: 'mcp__nixie__notes_read', input: {} } };
 
@@ -203,7 +235,9 @@ test('it resumes the session after a change to the policy alone, and decides the
 });
 
 test('it opens a session and passes the context cap of the profile to the guest in its turn', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab', contextTokens: 200_000 }),
@@ -227,7 +261,9 @@ test('it opens a session and passes the context cap of the profile to the guest 
 });
 
 test('it opens a new session with a pinned item and the line that says where it came from in the first message, and leaves it out of the system prompt', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const [item] = await Promise.all([
     ctx.memory.remember({
@@ -265,7 +301,9 @@ test('it opens a new session with a pinned item and the line that says where it 
 });
 
 test('it keeps the system prompt the same bytes when a pinned item is edited during a session, and sends the change note before the next message', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -297,7 +335,9 @@ test('it keeps the system prompt the same bytes when a pinned item is edited dur
 });
 
 test('it rebuilds the session with the recent turns once a replaced sandbox has lost the session', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -330,7 +370,9 @@ test('it rebuilds the session with the recent turns once a replaced sandbox has 
 });
 
 test('it removes every session file that holds a forgotten item', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -368,7 +410,9 @@ test('it removes every session file that holds a forgotten item', async () => {
 });
 
 test('it runs the turn after a forget on a rebuilt session without the forgotten item', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -409,7 +453,9 @@ test('it runs the turn after a forget on a rebuilt session without the forgotten
 });
 
 test('it summarizes a session past 0.8 of its window in the guest, and opens the next session from the summary alone', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -460,7 +506,9 @@ test('it summarizes a session past 0.8 of its window in the guest, and opens the
 });
 
 test('it compacts a session whose turn overflows the window with its own summary', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -499,7 +547,9 @@ test('it compacts a session whose turn overflows the window with its own summary
 });
 
 test('it erases the summary when you forget a memory item, and opens the next session with no summary', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const [key] = await Promise.all([
     ctx.memory.remember({
@@ -543,7 +593,9 @@ test('it erases the summary when you forget a memory item, and opens the next se
 });
 
 test('it resumes the session on a sandbox that a new image replaced between two turns', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -576,7 +628,9 @@ test('it resumes the session on a sandbox that a new image replaced between two 
 });
 
 test('it resumes the session on a sandbox that replaced a retired one between two turns', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -606,7 +660,9 @@ test('it resumes the session on a sandbox that replaced a retired one between tw
 });
 
 test('it takes the session into a replacement that a stopped start left beside the old sandbox', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -636,7 +692,9 @@ test('it takes the session into a replacement that a stopped start left beside t
 });
 
 test('it wakes a sleeping sandbox to take its session before it replaces it', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -661,7 +719,9 @@ test('it wakes a sleeping sandbox to take its session before it replaces it', as
 });
 
 test('it starts the new sandbox and the next turn on a fresh session when the session copy fails', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -692,7 +752,9 @@ test('it starts the new sandbox and the next turn on a fresh session when the se
 });
 
 test('it starts a fresh session on the new sandbox when the old sandbox no longer holds the session', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -723,7 +785,9 @@ test('it starts a fresh session on the new sandbox when the old sandbox no longe
 });
 
 test('it gives the next best match the slot of an item the session already holds', async () => {
-  const ctx = await setupTest({ trigger: { items: 1 } });
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness({ trigger: { items: 1 } });
 
   const provenance = {
     origin: 'owner',
@@ -767,7 +831,9 @@ test('it gives the next best match the slot of an item the session already holds
 });
 
 test('it places a matching item of each subject, each under its own heading', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -828,7 +894,9 @@ test('it places a matching item of each subject, each under its own heading', as
 });
 
 test('it places an item again in the session that opens after a compaction', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -867,7 +935,9 @@ test('it places an item again in the session that opens after a compaction', asy
 });
 
 test('it places an item again on a rebuilt session that lost the turn it came in', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -909,7 +979,9 @@ test('it places an item again on a rebuilt session that lost the turn it came in
 });
 
 test('it places an edited item even though the session holds its earlier version', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -962,8 +1034,9 @@ test('it keeps an item the opening turn saved out of retrieval for the rest of t
   } as const;
 
   const saved: { remember: () => Promise<unknown> } = { remember: () => Promise.resolve(null) };
+  const base = setupTest();
 
-  const ctx = await setupTest({
+  const ctx = await base.startConversationHarness({
     tools: {
       definitions: [
         {
@@ -1044,7 +1117,9 @@ test('it keeps an item the opening turn saved out of retrieval for the rest of t
 });
 
 test("it matches your message to an item on its other words and never on the agent's name", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -1089,7 +1164,9 @@ test.each([
   ["the agent's name", 'nix?', 'Nix booked the dentist for Tuesday', 'nix dentist'],
   ['your name', "It's Avery.", 'Avery swims every Tuesday', 'avery swims'],
 ])('it places nothing for a message that is only %s', async (_label, message, text, trigger) => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -1126,7 +1203,9 @@ test.each([
 });
 
 test('it places a self-note in its own labelled block beside a fact', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -1180,7 +1259,9 @@ test('it places a self-note in its own labelled block beside a fact', async () =
 });
 
 test("it lists the self-notes it places beside the facts in the recall record and the turn's record", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -1239,7 +1320,9 @@ test("it lists the self-notes it places beside the facts in the recall record an
 });
 
 test('it erases the summary when you destroy a moment, and leaves no readable record that holds its text', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -1309,7 +1392,9 @@ test('it erases the summary when you destroy a moment, and leaves no readable re
 });
 
 test('it places no moment text in a turn whose message matches its title and reflection', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   const provenance = {
     origin: 'owner',
@@ -1381,7 +1466,9 @@ test('it delivers a message once when the turn that answers it forgets a note', 
     return store.notebook;
   });
 
-  const ctx = await setupTest({
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness({
     tools: {
       definitions: notebookTools,
       decide: readStarterDecisionPoint(
@@ -1462,7 +1549,9 @@ test('it delivers a message once when the turn that answers it forgets a note', 
 });
 
 test('it creates the conversation sandbox at the conversation size', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startConversationHarness();
 
   await Promise.all([
     ctx.startRunner({ image: 'nixie-conversation-0123456789ab' }),
@@ -1483,4 +1572,111 @@ test('it creates the conversation sandbox at the conversation size', async () =>
   expect(created).toStrictEqual([
     { kind: 'conversation', limits: { vcpus: 2, memoryMiB: 512, diskMiB: 4096 } },
   ]);
+});
+
+test('it uses the secret impd holds under the fixed name of a profile with no credential in the secrets file', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startModelSecrets();
+  const credentials = await createTestCredentials();
+
+  await ctx.impd.client.secrets.add({
+    name: 'nixie-model-528d8dae09a6d4f1e0e',
+    kind: 'custom',
+    value: 'not-a-real-key',
+    rules: [{ host: 'api.anthropic.com', header: 'authorization', scheme: 'bearer' }],
+  });
+
+  const resolved = resolveModelCredentials(
+    {
+      profiles: {
+        opus: {
+          harness: 'agent-sdk',
+          id: 'opus',
+          baseURL: 'https://api.anthropic.com',
+          credential: 'deployment:anthropic',
+          authHeader: 'bearer',
+          model: 'claude-opus-5-5',
+          effort: 'high',
+          outsideClaude: null,
+          providerPin: null,
+          contextTokens: null,
+          cacheTTL: '5m',
+          prices: null,
+        },
+      },
+      roles: { conversation: 'opus' },
+      selectable: [],
+      limits: {
+        taskRun: { default: { turns: 25, dollars: 2 }, max: { turns: 100, dollars: 10 } },
+        workerRun: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
+        day: { turns: 1000, turnCap: 2000 },
+        month: { turns: 20_000 },
+      },
+    },
+    credentials.resolveCredential,
+  );
+
+  const opus = resolved['opus'];
+
+  invariant(opus);
+
+  await grantModelSecret(opus, bindHarness(opus.profile), {
+    store: credentials.store,
+    sandboxes: ctx.adapter,
+  });
+
+  const secrets = await ctx.impd.client.secrets.list();
+
+  expect(secrets.map((secret) => secret.name)).toStrictEqual(['nixie-model-528d8dae09a6d4f1e0e']);
+});
+
+test('it refuses the fixed-name secret of a profile with no credential in the secrets file when impd lacks it', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startModelSecrets();
+  const credentials = await createTestCredentials();
+
+  const resolved = resolveModelCredentials(
+    {
+      profiles: {
+        opus: {
+          harness: 'agent-sdk',
+          id: 'opus',
+          baseURL: 'https://api.anthropic.com',
+          credential: 'deployment:anthropic',
+          authHeader: 'bearer',
+          model: 'claude-opus-5-5',
+          effort: 'high',
+          outsideClaude: null,
+          providerPin: null,
+          contextTokens: null,
+          cacheTTL: '5m',
+          prices: null,
+        },
+      },
+      roles: { conversation: 'opus' },
+      selectable: [],
+      limits: {
+        taskRun: { default: { turns: 25, dollars: 2 }, max: { turns: 100, dollars: 10 } },
+        workerRun: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
+        day: { turns: 1000, turnCap: 2000 },
+        month: { turns: 20_000 },
+      },
+    },
+    credentials.resolveCredential,
+  );
+
+  const opus = resolved['opus'];
+
+  invariant(opus);
+
+  const granted = grantModelSecret(opus, bindHarness(opus.profile), {
+    store: credentials.store,
+    sandboxes: ctx.adapter,
+  });
+
+  expect(granted).rejects.toThrow(
+    'impd holds no secret nixie-model-528d8dae09a6d4f1e0e, and nixie holds no credential to add it under that name',
+  );
 });

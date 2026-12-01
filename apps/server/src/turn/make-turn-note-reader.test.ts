@@ -1,4 +1,6 @@
 import { expect, mock, onTestFinished, setSystemTime, test } from 'bun:test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import { createMemoryItem, startTestMemoryStore } from '@heynixie/memory/test-utils';
@@ -19,6 +21,7 @@ import {
 import invariant from 'tiny-invariant';
 import type { ForgetNoticesConfig } from '../config/forget-notices-config-schema';
 import { startConversation } from '../conversation/start-conversation';
+import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 import { buildConversationDriver } from '../test-utils/build-conversation-driver';
 import { buildTestErasureRunner } from '../test-utils/build-test-erasure-runner';
 import { buildTestModelsConfig } from '../test-utils/build-test-models-config';
@@ -26,102 +29,174 @@ import { startTestServer } from '../test-utils/start-test-server';
 import { writeStartRecord } from '../utils/write-start-record';
 import { makeTurnNoteReader } from './make-turn-note-reader';
 
-async function setupTest() {
-  const server = await startTestServer(undefined, { fakeGuest: true });
+function setupTest() {
+  return {
+    startNoteReader: async () => {
+      const server = await startTestServer(undefined, { fakeGuest: true });
 
-  const erasure = buildTestErasureRunner(server.context.log, () => Promise.resolve());
+      const erasure = buildTestErasureRunner(server.context.log, () => Promise.resolve());
 
-  const memory = await startTestMemoryStore(server.context, undefined, {
-    erasure,
-    turn: { trigger: { items: 5, minScore: 0, minSimilarity: 1 } },
-    linkCounts: buildItemLinkCounts(server.context.log),
-  });
+      const memory = await startTestMemoryStore(server.context, undefined, {
+        erasure,
+        turn: { trigger: { items: 5, minScore: 0, minSimilarity: 1 } },
+        linkCounts: buildItemLinkCounts(server.context.log),
+      });
 
-  const notebook = await startNotebook({
-    log: server.context.log,
-    definitions: server.context.definitions,
-    clock: server.context.clock,
-    settings: defaultNotebookSettings,
-    memory: buildNotebookMemory(() => memory),
-    erasure,
-    readRunningStep: (thread) => readRunningStep(server.context, thread),
-  });
+      const notebook = await startNotebook({
+        log: server.context.log,
+        definitions: server.context.definitions,
+        clock: server.context.clock,
+        settings: defaultNotebookSettings,
+        memory: buildNotebookMemory(() => memory),
+        erasure,
+        readRunningStep: (thread) => readRunningStep(server.context, thread),
+      });
 
-  onTestFinished(() => notebook.stop());
+      onTestFinished(() => notebook.stop());
 
-  const credentials = await createTestCredentials({
-    model_credentials: { anthropic: 'not-a-real-key' },
-  });
+      const credentials = await createTestCredentials({
+        model_credentials: { anthropic: 'not-a-real-key' },
+      });
 
-  const startRunner = (
-    image: string,
-    isNoteNoticeOn = true,
-    forgetNotices?: Partial<Omit<ForgetNoticesConfig, 'note'>>,
-  ) =>
-    startConversation({
-      context: server.context,
-      models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1' }),
-      credentials,
-      memorySettings: { ownerName: 'the owner' },
-      messaging: {
-        directory: [],
-        unlisted: [],
-        hopLimit: 20,
-        ownerName: 'the owner',
-        agentName: null,
-      },
-      sandboxes: server.sandboxes,
-      tools: server.endpoint,
-      toolNames: [],
-      images: { conversation: image },
-      getDefinitions: () => ({
-        persona: 'You are nixie.',
-        prompts: {},
-        personaHash: 'p',
-        policyHash: 'q',
-      }),
-      readTurnNote: makeTurnNoteReader(
-        {
-          log: server.context.log,
-          clock: server.context.clock,
-          ownerName: 'the owner',
-          defaultZone: 'UTC',
-          compaction: { threshold: 0.8, headsUp: 0.7 },
-          forgetNotices: {
-            memory: true,
-            moment: true,
-            message: true,
-            ...forgetNotices,
-            note: isNoteNoticeOn,
+      const startRunner = (
+        image: string,
+        isNoteNoticeOn = true,
+        forgetNotices?: Partial<Omit<ForgetNoticesConfig, 'note'>>,
+      ) =>
+        startConversation({
+          context: server.context,
+          models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1' }),
+          credentials,
+          memorySettings: { ownerName: 'the owner' },
+          messaging: {
+            directory: [],
+            unlisted: [],
+            hopLimit: 20,
+            ownerName: 'the owner',
+            agentName: null,
           },
-          getTaskName: (taskID) =>
-            getTaskName(
-              {
-                directory: [
-                  {
-                    taskID: 'task-reading',
-                    name: 'morning-reading',
-                    brief: 'Reads the morning news.',
-                    wakeable: false,
-                    speaker: 'plain_task',
-                  },
-                ],
+          sandboxes: server.sandboxes,
+          tools: server.endpoint,
+          toolNames: [],
+          images: { conversation: image },
+          getDefinitions: () => ({
+            persona: 'You are nixie.',
+            prompts: {},
+            personaHash: 'p',
+            policyHash: 'q',
+          }),
+          readTurnNote: makeTurnNoteReader(
+            {
+              log: server.context.log,
+              clock: server.context.clock,
+              ownerName: 'the owner',
+              defaultZone: 'UTC',
+              compaction: { threshold: 0.8, headsUp: 0.7 },
+              forgetNotices: {
+                memory: true,
+                moment: true,
+                message: true,
+                ...forgetNotices,
+                note: isNoteNoticeOn,
               },
-              taskID,
-            ),
-        },
-        () => memory,
-      ),
-      memory: () => memory,
-      clearFetchPauses: () => {},
-      log: mock<Parameters<typeof startConversation>[0]['log']>(),
-    });
+              getTaskName: (taskID) =>
+                getTaskName(
+                  {
+                    directory: [
+                      {
+                        taskID: 'task-reading',
+                        name: 'morning-reading',
+                        brief: 'Reads the morning news.',
+                        wakeable: false,
+                        speaker: 'plain_task',
+                      },
+                    ],
+                  },
+                  taskID,
+                ),
+            },
+            () => memory,
+          ),
+          memory: () => memory,
+          clearFetchPauses: () => {},
+          log: mock<Parameters<typeof startConversation>[0]['log']>(),
+        });
 
-  return { ...server, memory, notebook, startRunner };
+      return { ...server, memory, notebook, startRunner };
+    },
+
+    startNoticeNixie: async (extraConfig: readonly string[] = []) => {
+      const nixie = await startInProcessNixie({
+        hasStarterRules: false,
+        extraConfig,
+        beforeStart: async (files) => {
+          const definitions = join(dirname(files.configPath), 'definitions');
+
+          await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
+          await mkdir(join(definitions, 'rules'));
+
+          await writeFile(
+            join(definitions, 'rules', 'start.yaml'),
+            'allow-tools:\n  outcome: allow\n  tools: [time.now, log.forget]\n',
+          );
+        },
+      });
+
+      await nixie.waitForLogEvent('ready');
+
+      const api = await createTestClient(nixie);
+
+      nixie.guest.addReplies({ toolUse: { name: 'time.now', input: {} } }, { text: 'Noted.' });
+
+      await sendClientMessage(
+        api.client,
+        { text: 'The shed key sits under the blue pot.' },
+        'Noted.',
+      );
+
+      const read = await api.client.conversation.read({ thread: 'conversation' });
+
+      const message = read.records.find((record) => record.kind === 'owner_message');
+      const result = read.records.find((record) => record.kind === 'tool_result');
+
+      invariant(message && result, 'the thread holds the message and the tool result');
+
+      const forget = (sequence: number) =>
+        api.client.conversation.forget({
+          clientActionID: crypto.randomUUID(),
+          thread: 'conversation',
+          sequence,
+        });
+
+      // sends one more message and answers the events that its turn opens with
+      const readNextTurn = async () => {
+        nixie.guest.addReplies({ text: 'Back again.' });
+
+        await sendClientMessage(api.client, { text: 'And again' }, 'Back again.');
+
+        const turn = nixie.guest.turns.at(-1);
+
+        invariant(turn, 'the next turn started');
+
+        return turn.input.map((entry) => entry.text).join('\n');
+      };
+
+      return {
+        nixie,
+        api,
+        message: message.sequence,
+        result: result.sequence,
+        forget,
+        readNextTurn,
+      };
+    },
+  };
 }
 
 test('it carries an answered proposal the model saw into the recent turns of a rebuilt session, and leaves it out of the current turn note', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -180,7 +255,9 @@ test('it carries an answered proposal the model saw into the recent turns of a r
 });
 
 test('it warns the next turn once that compaction is near after a turn ends at 142,000 of 200,000 tokens', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -207,7 +284,9 @@ test('it warns the next turn once that compaction is near after a turn ends at 1
 });
 
 test("it names a skill that a reload on the conversation's thread changed in the next turn's note", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -249,7 +328,9 @@ test("it names a skill that a reload on the conversation's thread changed in the
 });
 
 test('it lists the outage before an event queued during it in the next turn', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   onTestFinished(() => setSystemTime());
 
@@ -307,7 +388,9 @@ test('it lists the outage before an event queued during it in the next turn', as
 });
 
 test('it lists the outage in one turn only, and not again in the turn after', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   onTestFinished(() => setSystemTime());
 
@@ -365,7 +448,9 @@ test('it lists the outage in one turn only, and not again in the turn after', as
 });
 
 test('it starts the range of the turn after an outage from the position the outage turn saved', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   onTestFinished(() => setSystemTime());
 
@@ -418,7 +503,9 @@ test('it starts the range of the turn after an outage from the position the outa
 });
 
 test('it gives no compaction warning to a rebuilt session after a turn of the old one ends at 142,000 of 200,000 tokens', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -451,7 +538,9 @@ test('it gives no compaction warning to a rebuilt session after a turn of the ol
 });
 
 test("it notes the moments that another task and the owner kept in the next turn's events, each with the week's count", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -526,7 +615,9 @@ test("it notes the moments that another task and the owner kept in the next turn
 });
 
 test("it keeps a turn's failure out of the retry that recovered it", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -557,7 +648,9 @@ test("it keeps a turn's failure out of the retry that recovered it", async () =>
 });
 
 test("it tells the turn of each failure once the turn's retry failed too", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -596,7 +689,9 @@ test("it tells the turn of each failure once the turn's retry failed too", async
 });
 
 test('it keeps each failed turn in the event log, the recovered ones included', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -669,7 +764,9 @@ test('it keeps each failed turn in the event log, the recovered ones included', 
 });
 
 test("it lists a finished note forget in the next turn's events as by the owner when no name is set", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -705,7 +802,9 @@ test("it lists a finished note forget in the next turn's events as by the owner 
 });
 
 test("it adds no line to the next turn's events for a note forget by the assistant", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -742,7 +841,9 @@ test("it adds no line to the next turn's events for a note forget by the assista
 });
 
 test("it leaves a finished note forget out of the next turn's events when the note notice is off", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab', false),
@@ -778,7 +879,9 @@ test("it leaves a finished note forget out of the next turn's events when the no
 });
 
 test("it lists a finished memory forget in the next turn's events by its ID alone, even when the message matches the item's text", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -811,7 +914,9 @@ test("it lists a finished memory forget in the next turn's events by its ID alon
 });
 
 test("it leaves a finished memory forget out of the next turn's events when the memory notice is off", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab', true, { memory: false }),
@@ -841,7 +946,9 @@ test("it leaves a finished memory forget out of the next turn's events when the 
 });
 
 test("it adds no note text, title or ID to a turn's context, even when the message is a note's title word for word", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -899,7 +1006,9 @@ test("it adds no note text, title or ID to a turn's context, even when the messa
 });
 
 test('it shows the count of notes that dispute a retrieved item, and never the note', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNoteReader();
 
   const [runner] = await Promise.all([
     ctx.startRunner('nixie-conversation-0123456789ab'),
@@ -940,4 +1049,58 @@ test('it shows the count of notes that dispute a retrieved item, and never the n
   expect(text).toInclude('disputed by 1 note');
   expect(text).not.toInclude(written.shortID);
   expect(text).not.toInclude('Thermostat argument');
+});
+
+test("it lists the owner's forget of a message in the next turn's events by the message sequence", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startNoticeNixie();
+
+  await ctx.forget(ctx.message);
+
+  const turn = await ctx.readNextTurn();
+
+  expect(turn).toInclude(`Your human forgot message ${String(ctx.message)}`);
+  expect(turn).not.toInclude('blue pot');
+});
+
+test("it adds no message line to the next turn's events for a forget of a tool result", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startNoticeNixie();
+
+  await ctx.forget(ctx.result);
+
+  const turn = await ctx.readNextTurn();
+
+  expect(turn).not.toInclude('forgot message');
+});
+
+test("it adds no line to the next turn's events when the message notice is off", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startNoticeNixie(['forget_notices:', '  message: false']);
+
+  await ctx.forget(ctx.message);
+
+  const turn = await ctx.readNextTurn();
+
+  expect(turn).not.toInclude('forgot message');
+});
+
+test("it adds no line to the next turn's events for a message that the assistant forgot", async () => {
+  const base = setupTest();
+
+  const ctx = await base.startNoticeNixie();
+
+  ctx.nixie.guest.addReplies(
+    { toolUse: { name: 'log.forget', input: { record: String(ctx.message) } } },
+    { text: 'Removed it.' },
+  );
+
+  await sendClientMessage(ctx.api.client, { text: 'Forget my first message.' }, 'Removed it.');
+
+  const turn = await ctx.readNextTurn();
+
+  expect(turn).not.toInclude('forgot message');
 });
