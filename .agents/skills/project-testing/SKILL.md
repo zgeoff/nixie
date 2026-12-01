@@ -70,9 +70,10 @@ a lib.
 
 ## Test commands
 
-Run the tests for your change as [The tests for your change](#the-tests-for-your-change) says. For a
-file of another lane, pass its path to the command from this table, such as
-`bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
+Run the tests for your change with the commands in
+[The tests for your change](#the-tests-for-your-change). For a file of another lane, pass its path
+to the command from this table, such as `bun run test:agent-sdk <path>`. Use the first row whose
+files match the test file.
 
 | Files                                                                                                               | Command                                                                                                                                          | In CI                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
@@ -90,17 +91,18 @@ file of another lane, pass its path to the command from this table, such as
 
 ### The tests for your change
 
-- Run the tests for your change with `bun run test:related`, given each file your branch adds or
-  changes, committed or not. With no files, it runs no test and passes.
+- Run the tests for your change with `bun run test:related`, from the repo root, given each file
+  your branch adds, changes or deletes, committed or not. With no files, it runs no test and passes.
 
   ```bash
-  bun run test:related $(git diff --name-only --diff-filter=d --merge-base origin/main) \
-    $(git ls-files --others --exclude-standard)
+  { git diff -z --name-only --merge-base origin/main; git ls-files -z --others --exclude-standard; } |
+    xargs -0 -r bun run test:related
   ```
 
 - Run the unit tests of one folder or file with `bun run test <path>`, which runs `rig unit <path>`.
-  rig keeps only the unit tests under the path. Run it for each folder your change reaches when
-  `test:related` skips, after a change to a `test-utils/` folder or a bunfig.
+  rig keeps only the unit tests under the path that git tracks, so `git add` a new test file first.
+  Run it for each folder of code you changed when `test:related` finds no test or skips, as it does
+  after a change to a `test-utils/` folder or a bunfig.
 - Both commands first fetch the memory encoder's model files, install the headless browser, and
   build the test bundles and the migrated-data template. Without them, a unit test skips or runs
   past its limit.
