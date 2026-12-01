@@ -4,11 +4,13 @@ import type { BackendContext } from './backend-context';
 import { mintKey, removeKey } from './mint-key';
 import { readClientSecret } from './read-client-secret';
 import { readConnectionToken, readRevocableToken } from './read-connection-token';
+import { readStoredCredential, readStoredCredentialInfo } from './read-stored-credential';
 import { removeCredential } from './remove-credential';
 import { sweepOrphanKeys } from './sweep-orphan-keys';
 import { writeClientSecret } from './write-client-secret';
 import type { ClientRegistration } from './write-client-secret';
 import { writeConnectionState } from './write-connection-state';
+import { writeStoredCredential } from './write-stored-credential';
 import { writeToken } from './write-token';
 
 export interface DatabaseHeldBackend extends HeldBackend {
@@ -69,6 +71,10 @@ export function createDatabaseHeldBackend(options: BackendOptions): DatabaseHeld
       writeToken(context, { credentialID, token, guard, record }),
     writeState: (credentialID, state, expectedCounter) =>
       writeConnectionState(context, credentialID, state, expectedCounter),
+    readStored: (name) => readStoredCredential(context, name),
+    readStoredInfo: () => readStoredCredentialInfo(context),
+    writeStored: (name, value, fingerprint) =>
+      writeStoredCredential(context, name, value, fingerprint),
     createKey: async () => {
       const minted = await mintKey(context);
 

@@ -14,6 +14,7 @@ import { readLiveContexts } from './connection/read-live-contexts';
 import { readSetup } from './connection/read-setup';
 import { readToolConnections } from './connection/read-tool-connections';
 import { runConnectionCheck, runDailyChecks } from './connection/run-connection-check';
+import { writeConnectionOff } from './connection/write-connection-off';
 import type { Connector } from './connector/types';
 import { finishConsent } from './consent/finish-consent';
 import { startConsent } from './consent/start-consent';
@@ -48,6 +49,7 @@ import type {
   SetupReply,
   StartConsentInput,
   StartConsentResult,
+  TurnConnectionResult,
 } from './types';
 
 export interface ConnectionsOptions {
@@ -104,6 +106,11 @@ export interface ConnectionsPort {
 
   // Forgets a connection by its short ID, and runs the forget to its end.
   readonly forgetConnection: (connection: string) => Promise<ForgetConnectionResult>;
+
+  // Turns a live connection off, or on again, by its short ID. Off keeps the grant and the keys, so
+  // on needs no new consent. A connection under a forget is never found.
+  readonly turnConnectionOff: (connection: string) => Promise<TurnConnectionResult>;
+  readonly turnConnectionOn: (connection: string) => Promise<TurnConnectionResult>;
 
   // null for a short ID that no connection holds
   readonly readForgetState: (
@@ -225,6 +232,8 @@ export function startConnections(options: ConnectionsOptions): Connections {
     finishConsent: (input) => finishConsent(context, input),
     list: () => listConnections(context),
     forgetConnection: (connection) => forgetConnection(context, connection),
+    turnConnectionOff: (connection) => writeConnectionOff(context, connection, true),
+    turnConnectionOn: (connection) => writeConnectionOff(context, connection, false),
     readForgetState: (connection) => readConnectionForgetState(context, connection),
     readContext: (connectionID) => readConnectionContext(context, connectionID),
     runCheck: (connectionID) => runConnectionCheck(context, connectionID),

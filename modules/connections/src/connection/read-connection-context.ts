@@ -1,3 +1,4 @@
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { readClientByID } from '../client/read-client-by-id';
 import { buildProviderSpec } from '../provider/build-provider-spec';
 import type { ServiceContext } from '../service-context';
@@ -71,6 +72,13 @@ export async function readRowContext(
 
     const send = context.store.fetcher(binding, context.endpoints.apiOrigins);
 
+    // A context that a tool holds across the moment the user turns the connection off sends nothing.
+    const current = await readConnectionRowByID(context.log, row.connection_id);
+
+    if (current !== null && current.turned_off_at !== null) {
+      throw new CredentialRefusalError('the user turned this connection off');
+    }
+
     if (options.isCaller !== true) {
       return send(input, init);
     }
@@ -108,7 +116,21 @@ export async function readRowContext(
     readUnavailable: async () => {
       const fresh = await readConnectionRowByID(context.log, row.connection_id);
 
-      if (fresh === null || pickRowAttention(fresh, context.now()) !== 'needs_consent') {
+      if (fresh === null) {
+        return null;
+      }
+
+      const attention = pickRowAttention(fresh, context.now());
+
+      if (attention === 'disconnected') {
+        return {
+          status: 'disconnected',
+          sinceMs: pickStatusSince(fresh, 'disconnected'),
+          reconnectPath: '/admin',
+        };
+      }
+
+      if (attention !== 'needs_consent') {
         return null;
       }
 

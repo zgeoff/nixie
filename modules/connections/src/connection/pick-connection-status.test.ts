@@ -65,10 +65,35 @@ test.each([
     ends: 1_795_078_800_000 + 172_800_000,
     expected: 'failing',
   },
+  {
+    title: 'a connection the user turned off',
+    binding: 'enabled',
+    status: 'active',
+    ends: null,
+    isOff: true,
+    expected: 'disconnected',
+  },
+  {
+    title: 'a connection that needs consent and is turned off',
+    binding: 'enabled',
+    status: 'needs_consent',
+    ends: null,
+    isOff: true,
+    expected: 'disconnected',
+  },
+  {
+    title: 'a connection under Forget that was turned off',
+    binding: 'removing',
+    status: 'forgotten',
+    ends: null,
+    isOff: true,
+    expected: 'forgotten',
+  },
 ])('#pickConnectionStatus reads $title as $expected', (row) => {
   const status = pickConnectionStatus({
     binding: row.binding,
     status: row.status,
+    isOff: row.isOff ?? false,
     refreshExpiresAtMs: row.ends,
     nowMs: 1_795_078_800_000,
   });

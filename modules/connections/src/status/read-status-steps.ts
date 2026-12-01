@@ -4,6 +4,8 @@ import { expiringWindowMs } from '../connection/pick-connection-status';
 import { breakLastedCodec } from '../record/break-lasted-codec';
 import { connectedCodec } from '../record/connected-codec';
 import { statusReachedCodec } from '../record/status-reached-codec';
+import { turnedOffCodec } from '../record/turned-off-codec';
+import { turnedOnCodec } from '../record/turned-on-codec';
 import type { ServiceContext } from '../service-context';
 import type { StatusStep } from './collect-status-events';
 import { pickReachedAtMs } from './pick-reached-at-ms';
@@ -14,6 +16,8 @@ const stepKinds = [
   statusReachedCodec.kind,
   breakLastedCodec.kind,
   connectedCodec.kind,
+  turnedOffCodec.kind,
+  turnedOnCodec.kind,
 ] as const satisfies readonly RecordKind[];
 
 // Every status step of the connections the IDs name, oldest first. A step the clock took holds the
@@ -48,6 +52,23 @@ function parseStep(record: LogRecord, known: ReadonlySet<string>): StatusStep[] 
             atMs: pickReachedAtMs(reached.status, reached.endsAtMs),
             connection: reached.connection,
             step: { kind: reached.status },
+          },
+        ]
+      : [];
+  }
+
+  if (record.kind === turnedOffCodec.kind || record.kind === turnedOnCodec.kind) {
+    const connection =
+      record.kind === turnedOffCodec.kind
+        ? turnedOffCodec.decode(record.payload).connection
+        : turnedOnCodec.decode(record.payload).connection;
+
+    return known.has(connection)
+      ? [
+          {
+            ...base,
+            connection,
+            step: { kind: record.kind === turnedOffCodec.kind ? 'disconnected' : 'turned_on' },
           },
         ]
       : [];

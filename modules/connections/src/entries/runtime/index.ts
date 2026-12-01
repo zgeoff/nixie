@@ -30,6 +30,7 @@ export type {
   FinishConsentInput,
   FinishConsentResult,
   ForgetConnectionResult,
+  TurnConnectionResult,
   ForgetState,
   ListedConnection,
   OperationAttempt,

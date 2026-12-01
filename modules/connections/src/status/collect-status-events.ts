@@ -27,6 +27,8 @@ export interface StatusStep {
         readonly endedAtMs?: number;
       }
     | { readonly kind: 'needs_consent' }
+    | { readonly kind: 'disconnected' }
+    | { readonly kind: 'turned_on' }
     | {
         readonly kind: 'expiring';
 
@@ -70,6 +72,17 @@ export function collectStatusEvents(facts: StatusFacts, range: StatusEventRange)
     const base = { sequence: step.sequence, atMs: step.atMs };
     const change = step.step;
     const isInRange = step.sequence > range.after && step.sequence <= range.through;
+
+    if (change.kind === 'turned_on') {
+      held.delete(step.connection);
+      away.delete(step.connection);
+
+      if (isInRange && who !== undefined) {
+        events.push({ ...base, who, kind: 'turned_on' });
+      }
+
+      continue;
+    }
 
     if (change.kind === 'active') {
       held.delete(step.connection);

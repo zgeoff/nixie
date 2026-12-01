@@ -1,5 +1,6 @@
-// The statuses that tell the model about a connection.
-export type AttentionStatus = 'needs_consent' | 'failing' | 'expiring';
+// The statuses that tell the model about a connection. `disconnected` is the user's own choice: the
+// connection is turned off and keeps its grant.
+export type AttentionStatus = 'needs_consent' | 'failing' | 'expiring' | 'disconnected';
 
 export type FailingReason = 'unauthorised' | 'service_error' | 'no_answer';
 
@@ -68,4 +69,7 @@ export type StatusEvent =
       // the job runs that started during the break with the connection pinned
       readonly skippedRuns: number;
     })
-  | (StatusEventFacts & { readonly kind: 'lasted'; readonly sinceMs: number });
+  | (StatusEventFacts & { readonly kind: 'lasted'; readonly sinceMs: number })
+
+  // the user turned a connection that was off back on; it needs no new consent
+  | (StatusEventFacts & { readonly kind: 'turned_on' });
