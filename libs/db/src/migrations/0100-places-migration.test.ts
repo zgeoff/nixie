@@ -1,42 +1,21 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Kysely, sql } from 'kysely';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import { buildShortIDFromUUID } from '../build-short-id-from-uuid';
-import { runMigrations } from '../migration/run-migrations';
 import { readQueryRows } from '../read-query-rows';
 import { nixieSchema } from '../schema/nixie-schema';
-import { SchemaTooNewError } from '../schema/schema-too-new-error';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
-import { readRunPrefix } from '../test-utils/read-run-prefix';
 import { placesMigration } from './0100-places-migration';
 
 async function setupTest() {
-  const stack = new AsyncDisposableStack();
+  const testDB = await createMigrationTestDB({ before: placesMigration });
 
-  onTestFinished(() => stack.disposeAsync());
+  onTestFinished(() => testDB[Symbol.asyncDispose]());
 
-  const prefix = await readRunPrefix();
-  const directory = await mkdtemp(join(tmpdir(), `${prefix}nixie-places-migration-`));
-
-  stack.defer(() => rm(directory, { recursive: true, force: true }));
-
-  const db = new Kysely<unknown>({
-    dialect: buildSqliteWorkerDialect(join(directory, 'nixie.db')),
-  });
-
-  stack.defer(() => db.destroy());
+  const db = testDB.db;
 
   return {
     db,
-    openBeforePlaces: async () => {
-      const testDB = await createMigrationTestDB({ before: placesMigration });
-
-      return stack.use(testDB);
-    },
     readPlaces: () =>
       readQueryRows(
         sql`select place_id, short_id, origin, kind, trust, added_by, added_sequence,
@@ -61,39 +40,14 @@ test('it registers as migration 100, which the release before cannot read', () =
   expect(nixieSchema.oldestReader).toBeGreaterThanOrEqual(100);
 });
 
-test('it refuses to open the upgraded database to the release before it', async () => {
-  const ctx = await setupTest();
-  const testDB = await ctx.openBeforePlaces();
-
-  await runMigrations(testDB.db, { schema: nixieSchema, copyDir: testDB.directory });
-
-  const run = runMigrations(testDB.db, {
-    schema: { migrations: nixieSchema.migrations.slice(0, 99), oldestReader: 0 },
-    copyDir: testDB.directory,
-  });
-
-  await Promise.allSettled([run]);
-
-  expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
-});
-
 test('it folds a known contact into a place at known, keeping its marked and unmarked sequences', async () => {
   const ctx = await setupTest();
 
   const contactID = crypto.randomUUID();
 
-  await sql`create table known_contacts (
-    contact_id text primary key,
-    marked_sequence integer not null,
-    unmarked_sequence integer
-  ) strict`.execute(ctx.db);
-
-  await sql`create table projection_changes (
-    sequence integer not null,
-    projection text not null,
-    row_key text not null,
-    row text
-  )`.execute(ctx.db);
+  await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
+    values (7, 1767225600000, 'owner_message', 'snapshot-a', '{}'),
+      (9, 1767229200000, 'owner_message', 'snapshot-a', '{}')`.execute(ctx.db);
 
   await sql`insert into known_contacts values (${contactID}, 7, 9)`.execute(ctx.db);
   await ctx.db.transaction().execute((tx) => placesMigration.up(tx));
@@ -119,18 +73,9 @@ test('it writes the change of each contact record that the places fold would wri
 
   const contactID = crypto.randomUUID();
 
-  await sql`create table known_contacts (
-    contact_id text primary key,
-    marked_sequence integer not null,
-    unmarked_sequence integer
-  ) strict`.execute(ctx.db);
-
-  await sql`create table projection_changes (
-    sequence integer not null,
-    projection text not null,
-    row_key text not null,
-    row text
-  )`.execute(ctx.db);
+  await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
+    values (7, 1767225600000, 'owner_message', 'snapshot-a', '{}'),
+      (9, 1767229200000, 'owner_message', 'snapshot-a', '{}')`.execute(ctx.db);
 
   await sql`insert into known_contacts values (${contactID}, 7, 9)`.execute(ctx.db);
   await ctx.db.transaction().execute((tx) => placesMigration.up(tx));

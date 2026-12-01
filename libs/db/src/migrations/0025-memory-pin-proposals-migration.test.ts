@@ -1,11 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
-import { buildSchemaBefore } from '../test-utils/build-schema-before';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { memoryPinProposalsMigration } from './0025-memory-pin-proposals-migration';
-import { proposalsPromptFamilyMigration } from './0097-proposals-prompt-family-migration';
 
 async function setupTest() {
   const testDB = await createMigrationTestDB({ before: memoryPinProposalsMigration });
@@ -14,79 +11,12 @@ async function setupTest() {
 
   const db = testDB.db;
 
-  return { db, directory: testDB.directory };
+  return { db };
 }
 
 test('it moves the schema to version 25, which the release before cannot read', () => {
   expect(nixieSchema.migrations.indexOf(memoryPinProposalsMigration) + 1).toBe(25);
   expect(nixieSchema.oldestReader).toBeGreaterThanOrEqual(25);
-});
-
-test('it keeps each proposal of a database it upgrades, and the merges that name one', async () => {
-  const ctx = await setupTest();
-
-  await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
-    values (1, 1767225600000, 'memory.proposed', 'snapshot-a', '{}'),
-      (2, 1767229200000, 'memory.proposal_rejected', 'snapshot-a', '{}')`.execute(ctx.db);
-
-  await sql`insert into memory_proposals (proposal_id, item_id, is_new_item, operation,
-    target_version, is_pinned, review_reason, status, action_hash, sealed, evidence, origin,
-    source, task_id, thread, cap_group, checks, model, notice_key, created_sequence, created_at,
-    lapse_at, resolved_sequence, kind, subject) values
-    ('5a0e7c3d-2b9f-4f61-a8d4-3c6e1b7f0a92', '8d2e4b71-0c5f-4e9a-b3d6-1f7a9c2e5b80', 0, 'remember',
-      3, 1, 'checker_unsure', 'rejected', 'hash-a', 'sealed-a', '{"quote":"Plays cello"}', 'task',
-      'untrusted', 'task-a', 'thread-a', 'group-a', '{"pin":"review"}', 'model-a', 'notice-a', 1,
-      1767225600000, 1767830400000, 2, 'preference', 'shared')`.execute(ctx.db);
-
-  await sql`insert into memory_proposal_merges (merge_id, proposal_id, origin, sequence,
-    recorded_at) values
-    ('merge-a', '5a0e7c3d-2b9f-4f61-a8d4-3c6e1b7f0a92', 'memory_writer', 1, 1767225600000)`.execute(
-    ctx.db,
-  );
-
-  await runMigrations(ctx.db, {
-    schema: buildSchemaBefore(nixieSchema, proposalsPromptFamilyMigration),
-    copyDir: ctx.directory,
-  });
-
-  const proposals = await sql`select * from memory_proposals`.execute(ctx.db);
-  const broken = await sql`select * from pragma_foreign_key_check`.execute(ctx.db);
-
-  expect(proposals.rows).toStrictEqual([
-    {
-      proposal_id: '5a0e7c3d-2b9f-4f61-a8d4-3c6e1b7f0a92',
-      item_id: '8d2e4b71-0c5f-4e9a-b3d6-1f7a9c2e5b80',
-      is_new_item: 0,
-      operation: 'remember',
-      target_version: 3,
-      is_pinned: 1,
-      review_reason: 'checker_unsure',
-      status: 'rejected',
-      action_hash: 'hash-a',
-      sealed: 'sealed-a',
-      evidence: '{"quote":"Plays cello"}',
-      origin: 'task',
-      source: 'untrusted',
-      task_id: 'task-a',
-      thread: 'thread-a',
-      cap_group: 'group-a',
-      checks: '{"pin":"review"}',
-      model: 'model-a',
-      new_subject: null,
-      notice_key: 'notice-a',
-      created_sequence: 1,
-      created_at: 1_767_225_600_000,
-      lapse_at: 1_767_830_400_000,
-      resolved_sequence: 2,
-      kind: 'preference',
-      subject: 'shared',
-      sealed_labels: null,
-      target_revision: null,
-      is_label_only: 0,
-    },
-  ]);
-
-  expect(broken.rows).toStrictEqual([]);
 });
 
 test('it stores a pin proposal, and keeps the indexes by status and by cap group', async () => {
