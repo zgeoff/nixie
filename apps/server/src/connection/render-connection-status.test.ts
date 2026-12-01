@@ -90,3 +90,20 @@ test('it ends with the rule that says when to raise a status', () => {
 
   expect(text).toInclude('Say each of these once per session.');
 });
+
+test('it lists a connection that the user turned off as disconnected, with its tools and where to turn it on', () => {
+  const ctx = setupTest();
+
+  const text = ctx.render([
+    {
+      ...ctx.failing,
+      status: 'disconnected',
+      reason: null,
+      removedTools: ['gmail.search', 'gmail.read'],
+    },
+  ]);
+
+  expect(text).toInclude(
+    '- google connection "Work" (sam@example.com): disconnected since Fri 20 Nov, 09:00, London; last success Fri 20 Nov, 08:30, London. Calls to these tools stop: gmail.search, gmail.read. You turned it off. Turn it on again in Admin.',
+  );
+});

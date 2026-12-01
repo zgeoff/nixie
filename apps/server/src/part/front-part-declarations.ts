@@ -12,6 +12,7 @@ import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
 import { buildSpendFeatureProcedures } from '@heynixie/spend';
 import invariant from 'tiny-invariant';
+import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
 import { readDefinitionsContext } from '../definition/read-definitions-context';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
@@ -126,6 +127,11 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           ...context.apiContext,
           logger: options.log,
 
+          modelKeys: buildModelKeysPort({
+            models: options.config.models,
+            store: options.credentials.store,
+          }),
+          ...(options.spend === null ? {} : { gateway: options.spend.gateway }),
           readForgets: () => parts.find('erasure')?.forgets ?? null,
           readNotebook: () => parts.find('notebook') ?? null,
           readConnections: () => parts.find('connections') ?? null,

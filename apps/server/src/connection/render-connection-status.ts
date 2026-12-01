@@ -3,6 +3,7 @@ import { formatEventTime } from '@heynixie/sessions/events';
 import { connectionStatusText } from './connection-status-text';
 import { fillStatusText } from './fill-status-text';
 import { renderConnectionAccount } from './render-connection-account';
+import { renderConnectionFix } from './render-connection-fix';
 import { renderLastSuccess } from './render-last-success';
 import { renderRemovedTools } from './render-removed-tools';
 
@@ -50,6 +51,6 @@ function renderStatusLine(connection: AttentionConnection, timeZone: string): st
     since: formatEventTime(connection.sinceMs, timeZone),
     lastSuccess: renderLastSuccess(connection.lastSuccessAtMs, timeZone),
     removed: renderRemovedTools(connection.removedTools),
-    place: connectionStatusText.reconnectPlace,
+    fix: renderConnectionFix(connection.status),
   });
 }

@@ -3,6 +3,7 @@ import { formatEventTime } from '@heynixie/sessions/events';
 import { connectionStatusText } from './connection-status-text';
 import { fillStatusText } from './fill-status-text';
 import { renderConnectionAccount } from './render-connection-account';
+import { renderConnectionFix } from './render-connection-fix';
 import { renderLastSuccess } from './render-last-success';
 import { renderRemovedTools } from './render-removed-tools';
 
@@ -22,8 +23,12 @@ export function renderConnectionEvent(event: StatusEvent, timeZone: string): str
       reason: event.reason === null ? '' : ` (${event.reason})`,
       lastSuccess: renderLastSuccess(event.lastSuccessAtMs, timeZone),
       removed: renderRemovedTools(event.removedTools),
-      place: connectionStatusText.reconnectPlace,
+      fix: renderConnectionFix(event.status),
     });
+  }
+
+  if (event.kind === 'turned_on') {
+    return fillStatusText(connectionStatusText.turnedOnLine, named);
   }
 
   if (event.kind === 'returned') {
