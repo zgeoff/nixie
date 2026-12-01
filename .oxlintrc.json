@@ -83,6 +83,7 @@
           "db": ["libs/db/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
           "cel": ["modules/policy/**"],
+          "web-push": ["adapters/push-webpush/**"],
           // a migration test starts from a migrated template, so it never runs the runner itself
           "migration-tests": ["libs/db/src/migrations/*.test.ts"],
           "migration-runner": [
@@ -128,6 +129,12 @@
             "modules": ["onnxruntime-node", "@huggingface/tokenizers"],
             "allow": ["onnx-runtime"],
             "reason": "only adapters/encoder-onnx imports the ONNX runtime and its tokenizer"
+          },
+          {
+            "name": "web-push",
+            "modules": ["web-push"],
+            "allow": ["web-push"],
+            "reason": "only adapters/push-webpush imports web-push, so VAPID signing and payload encryption live in one package"
           },
           {
             "name": "cel",

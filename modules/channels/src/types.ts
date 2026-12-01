@@ -1,0 +1,54 @@
+import type { CheckedTables } from '@heynixie/db/migration';
+
+export type NoticeSentence = 'items' | 'nothing' | 'stop';
+
+export type NoticeLevel = 'quiet' | 'loud';
+
+// What the notifier hands the sender. No field comes from a model, a task or a record's payload,
+// so a notice never holds a person, an action, an amount or a time.
+export interface PushNotice {
+  // a loud notice alerts, and a quiet one replaces the notice on screen without a sound
+  readonly level: NoticeLevel;
+
+  // the items that wait, 0 or more
+  readonly count: number;
+  readonly sentence: NoticeSentence;
+
+  // the client's digest
+  readonly link: string;
+}
+
+// One browser's subscription, as its push service gave it.
+export interface PushTarget {
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+}
+
+export type PushResult =
+  | { readonly status: 'sent' }
+
+  // the push service answered 404 or 410, so the subscription no longer exists
+  | { readonly status: 'gone' }
+
+  // a 429, a 5xx or no answer; the push service may name a wait
+  | { readonly status: 'retry'; readonly afterMs: number }
+  | { readonly status: 'failed' };
+
+// The port that the web push adapter implements.
+export interface PushSender {
+  readonly send: (target: PushTarget, notice: PushNotice) => Promise<PushResult>;
+}
+
+// mapped types, because Kysely's table map needs the index signature an interface lacks
+export type ChannelTables = CheckedTables<
+  Readonly<{
+    push_subscriptions: {
+      readonly endpoint: string;
+      readonly identity_id: string;
+      readonly p256dh: string;
+      readonly auth: string;
+      readonly created_at: number;
+    };
+  }>
+>;

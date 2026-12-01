@@ -102,6 +102,7 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
   zone for it.
 - ONNX Runtime and its tokenizer: `adapters/encoder-onnx`.
 - The CEL library: `modules/policy`.
+- `web-push`: `adapters/push-webpush`.
 
 ## Working here
 

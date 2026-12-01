@@ -72,6 +72,12 @@ export interface APISettings {
     readonly lapseDays: ProposalConfig['lapseDays'];
   };
 
+  // the web push settings; absent while nixie sends no web push
+  readonly push?: {
+    // the VAPID public key that a browser subscribes with
+    readonly publicKey: string;
+  };
+
   // the policy settings of proposed rules and mandates
   readonly policy?: {
     readonly proposedRules: {

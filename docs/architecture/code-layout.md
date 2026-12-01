@@ -156,6 +156,7 @@ A few imports belong to one package each, and the Agent SDK to two:
 | `bun:sqlite`                   | `libs/db`                                                                                                                |
 | ONNX Runtime and its tokenizer | `adapters/encoder-onnx`                                                                                                  |
 | The CEL library                | `modules/policy`                                                                                                         |
+| `web-push`                     | `adapters/push-webpush`                                                                                                  |
 
 The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages the table
 names. The Agent SDK belongs to two packages because the SDK contract suite and the memory checker
