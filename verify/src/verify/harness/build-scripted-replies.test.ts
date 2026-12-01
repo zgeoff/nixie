@@ -666,7 +666,7 @@ test('it keeps the Gmail wake rule call and the reply for a request that lists t
     tools: [{ name: 'ToolSearch' }],
     messages: [
       {
-        role: 'user',
+        role: 'system',
         content:
           'The following deferred tools are now available via ToolSearch:\nmcp__nixie__gmail_wake_set\nmcp__nixie__task_start\n',
       },
@@ -691,7 +691,7 @@ test('it keeps a consent checker request that quotes a deferred tool list off th
     tools: [{ name: 'StructuredOutput' }],
     messages: [
       {
-        role: 'user',
+        role: 'system',
         content: [
           {
             type: 'text',
@@ -736,7 +736,7 @@ test.each([
     tools: row.tools.map((name) => ({ name })),
     messages: [
       {
-        role: 'user',
+        role: 'system',
         content: `The following deferred tools are now available via ToolSearch:\n${row.deferred.join('\n')}\n`,
       },
     ],

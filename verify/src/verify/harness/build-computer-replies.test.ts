@@ -76,7 +76,7 @@ test('it leaves the shell-processes replies to the conversation turn when the co
     tools: [{ name: 'ToolSearch' }],
     messages: [
       {
-        role: 'user',
+        role: 'system',
         content:
           'The following deferred tools are now available via ToolSearch:\nmcp__nixie__computer_run\nmcp__nixie__task_start\n',
       },

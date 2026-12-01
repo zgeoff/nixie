@@ -10,6 +10,7 @@ test.each([
       tools: [],
       messages: [
         {
+          role: 'system',
           content: [
             {
               type: 'text',

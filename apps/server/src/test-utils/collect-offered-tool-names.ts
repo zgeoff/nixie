@@ -1,20 +1,28 @@
-// The SDK writes the note as a block of its own, so it opens the text of a message. A message that
-// quotes the note, such as a consent check's, holds it mid-text.
+// The SDK writes the note into its system prompt, as a paragraph of its own. A user message that
+// quotes the note, such as a consent check's, is not read.
 const deferredNotePattern =
-  /^\s*(?:<system-reminder>\s*)?The following deferred tools are now available via ToolSearch[^\n]*\n(?<names>(?:mcp__[^\n]+\n?)+)/u;
+  /(?:^|\n\n)The following deferred tools are now available via ToolSearch[^\n]*\n(?<names>(?:mcp__[^\n]+\n?)+)/u;
 
 interface ModelRequestBody {
   readonly tools?: readonly { readonly name: string }[];
+  readonly system?: unknown;
   readonly messages?: readonly { readonly role?: string; readonly content?: unknown }[];
 }
 
 // Every tool name a model request offers: the tools it sends in full, and the deferred tools that
-// the note in its messages lists by name.
+// the note in its system prompt lists by name.
 export function collectOfferedToolNames(body: ModelRequestBody): string[] {
   const loaded = body.tools?.map((tool) => tool.name) ?? [];
 
-  const deferred = (body.messages ?? [])
-    .flatMap((message) => collectTexts(message.content))
+  const systemContents = [
+    body.system,
+    ...(body.messages ?? [])
+      .filter((message) => message.role === 'system')
+      .map((message) => message.content),
+  ];
+
+  const deferred = systemContents
+    .flatMap((content) => collectTexts(content))
     .flatMap((text) => deferredNotePattern.exec(text)?.groups?.['names']?.split('\n') ?? [])
     .filter((name) => name !== '');
 

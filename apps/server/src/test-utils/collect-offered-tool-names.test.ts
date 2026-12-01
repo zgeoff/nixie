@@ -36,7 +36,20 @@ test('it collects nothing from a request with no tools', () => {
   expect(collectOfferedToolNames({})).toStrictEqual([]);
 });
 
-test('it ignores a note that a message quotes mid-text', () => {
+test('it collects the deferred tools from the top-level system prompt', () => {
+  const names = collectOfferedToolNames({
+    system: [
+      {
+        type: 'text',
+        text: '# Environment\n\nThe following deferred tools are now available via ToolSearch:\nmcp__nixie__task_start\n',
+      },
+    ],
+  });
+
+  expect(names).toStrictEqual(['mcp__nixie__task_start']);
+});
+
+test('it ignores a note that a user message quotes', () => {
   const names = collectOfferedToolNames({
     tools: [{ name: 'ToolSearch' }],
     messages: [
