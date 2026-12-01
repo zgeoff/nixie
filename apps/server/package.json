@@ -42,6 +42,7 @@
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
     "@heynixie/mail": "workspace:*",
+    "@heynixie/mailhost-fastmail": "workspace:*",
     "@heynixie/mcp": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/models": "workspace:*",

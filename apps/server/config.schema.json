@@ -2295,6 +2295,22 @@
           "format": "email",
           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
         },
+        "host": {
+          "default": "memory",
+          "type": "string",
+          "enum": [
+            "memory",
+            "fastmail"
+          ]
+        },
+        "credential": {
+          "type": "string",
+          "pattern": "^deployment:.+$"
+        },
+        "session_url": {
+          "type": "string",
+          "format": "uri"
+        },
         "host_poll_interval": {
           "default": "30s",
           "type": "string"

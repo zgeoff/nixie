@@ -114,6 +114,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
       const mail = createServerMail({
         config: options.config,
         now: () => context.apiContext.clock.now(),
+        credentials: options.credentials,
         dataDir: options.config.server.dataDir,
       });
 

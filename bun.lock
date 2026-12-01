@@ -106,6 +106,20 @@
         "msw": "catalog:",
       },
     },
+    "adapters/mailhost-fastmail": {
+      "name": "@heynixie/mailhost-fastmail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/mail": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/egress": "workspace:*",
+        "@heynixie/mock-server": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+        "msw": "catalog:",
+      },
+    },
     "adapters/phone-twilio": {
       "name": "@heynixie/phone-twilio",
       "version": "0.0.0",
@@ -280,6 +294,7 @@
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/mail": "workspace:*",
+        "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/mcp": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/models": "workspace:*",
@@ -944,6 +959,7 @@
       "dependencies": {
         "@heynixie/actions": "workspace:*",
         "@heynixie/clock": "workspace:*",
+        "@heynixie/credentials": "workspace:*",
         "@heynixie/db": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
@@ -1953,6 +1969,8 @@
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
 
     "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
+
+    "@heynixie/mailhost-fastmail": ["@heynixie/mailhost-fastmail@workspace:adapters/mailhost-fastmail"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
