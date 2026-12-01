@@ -3,9 +3,11 @@ import { getStepEnv } from '../lib/get-step-env.ts';
 import { parseStepCommand } from '../lib/parse-step-command.ts';
 import { imageNames, isImageName } from './image-names.ts';
 import { pickImageSizeVerdict } from './pick-image-size-verdict.ts';
+import { sumManifestBytes } from './sum-manifest-bytes.ts';
 
 // Each image stays within its budget in image-size-budgets.ts. The step passes the image's
-// reference through IMAGE. The registry holds the image, so the check pulls it first.
+// reference through IMAGE. The size is the compressed bytes that the registry holds for the image:
+// its manifest's config and layers. Docker's own size field differs between its image stores.
 async function runCLI(): Promise<void> {
   const command = parseStepCommand(
     'check-image-size.ts',
@@ -33,11 +35,9 @@ async function runCLI(): Promise<void> {
 
   const reference = getStepEnv(process.env, 'IMAGE');
 
-  await $`docker pull --quiet ${reference}`.quiet();
+  const printed = await $`docker buildx imagetools inspect --raw ${reference}`.text();
 
-  const printed = await $`docker image inspect --format ${'{{.Size}}'} ${reference}`.text();
-
-  const verdict = pickImageSizeVerdict(image, Number(printed.trim()));
+  const verdict = pickImageSizeVerdict(image, sumManifestBytes(JSON.parse(printed)));
 
   if (verdict !== null) {
     console.log(`::error::${verdict}`);
