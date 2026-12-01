@@ -90,6 +90,7 @@ async function setupTest() {
       writeStdout: (text) => {
         written.push(text);
       },
+      writeStderr: () => {},
       readRepoRoot: () => Promise.resolve(root),
       openRepo: (repoRoot) => ({
         state: createRepoState(repoRoot, registry.stateDir),
