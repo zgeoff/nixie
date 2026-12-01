@@ -12,8 +12,3 @@ export const driveFileFields =
 export const googleDocType = 'application/vnd.google-apps.document';
 export const googleSheetType = 'application/vnd.google-apps.spreadsheet';
 export const googleSlidesType = 'application/vnd.google-apps.presentation';
-
-// shown when a search finds nothing, so the model can ask the owner to pick a file
-export const searchScopeNote =
-  'This searched only the files the owner picked for nixie and the files nixie made. When the ' +
-  "file you want is missing, ask the owner to pick it on the connection's page in Settings.";

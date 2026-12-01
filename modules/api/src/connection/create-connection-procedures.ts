@@ -2,7 +2,6 @@
 import type {
   RegisterClientResult,
   RemoveClientResult,
-  SetPickerResult,
   StartConsentResult,
 } from '@heynixie/connections/runtime';
 import type { JSONObject } from '@heynixie/log/records';
@@ -87,8 +86,6 @@ export function createConnectionProcedures(context: APIContext) {
             clientID: input.clientID,
             clientSecret: input.clientSecret,
             origin: input.origin,
-            pickerKey: input.pickerKey ?? null,
-            projectNumber: input.projectNumber ?? null,
           },
           omit: ['clientSecret'],
         },
@@ -99,8 +96,6 @@ export function createConnectionProcedures(context: APIContext) {
               clientSecret: input.clientSecret,
               origin: input.origin,
               headerOrigin: options.context.origin,
-              pickerKey: input.pickerKey ?? null,
-              projectNumber: input.projectNumber ?? null,
             },
             {
               isRetry: attempt.isRetry,
@@ -129,60 +124,6 @@ export function createConnectionProcedures(context: APIContext) {
       }
 
       return clientSchema.parse(run.result);
-    }),
-
-    setPicker: connections.setPicker.handler(async (options) => {
-      const caller = await requireCaller(
-        context,
-        options.context.sessionToken,
-        options.errors.UNAUTHORIZED,
-      );
-
-      requireFeature(context, 'google', options.errors.FEATURE_OFF);
-
-      const port = requirePort(options.errors.CONNECTIONS_NOT_STARTED);
-      const input = options.input;
-
-      const run = await runCheckedAction(
-        context,
-        caller,
-        {
-          procedure: 'connections.setPicker',
-          clientActionID: input.clientActionID,
-          input: {
-            client: input.client,
-            pickerKey: input.pickerKey,
-            projectNumber: input.projectNumber,
-          },
-        },
-        async (attempt) => {
-          const picker =
-            input.pickerKey === null || input.projectNumber === null
-              ? null
-              : { pickerKey: input.pickerKey, projectNumber: input.projectNumber };
-
-          const result = await port.setPicker(input.client, picker, {
-            isRetry: attempt.isRetry,
-            settle: (tx, settled) => attempt.writeResult(tx, toSetPickerResult(settled)),
-          });
-
-          return toSetPickerResult(result);
-        },
-      );
-
-      if (run.status === 'unauthorized') {
-        throw options.errors.UNAUTHORIZED();
-      }
-
-      if (run.status === 'reused') {
-        throw options.errors.CLIENT_ACTION_ID_REUSED();
-      }
-
-      if (refusedSchema.safeParse(run.result).success) {
-        throw options.errors.CLIENT_NOT_FOUND();
-      }
-
-      return {};
     }),
 
     removeClient: connections.removeClient.handler(async (options) => {
@@ -415,21 +356,6 @@ export function createConnectionProcedures(context: APIContext) {
       return readContractForgetStatus(context, current?.state ?? forgetSchema.parse(run.result));
     }),
 
-    checkPicked: connections.checkPicked.handler(async (options) => {
-      await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
-
-      requireFeature(context, 'google', options.errors.FEATURE_OFF);
-      requirePort(options.errors.CONNECTIONS_NOT_STARTED);
-
-      const picked = await context.readPickedFiles?.(options.input.connection, options.input.files);
-
-      if (picked === null || picked === undefined) {
-        throw options.errors.CONNECTION_NOT_FOUND();
-      }
-
-      return [...picked];
-    }),
-
     readForgetStatus: connections.readForgetStatus.handler(async (options) => {
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
@@ -463,10 +389,6 @@ function toRegisterClientResult(result: RegisterClientResult): JSONObject {
   return result.kind === 'registered'
     ? { client: result.client, redirectURI: result.redirectURI }
     : { error: result.kind };
-}
-
-function toSetPickerResult(result: SetPickerResult): JSONObject {
-  return result.kind === 'ok' ? {} : { error: result.kind };
 }
 
 function toRemoveClientResult(result: RemoveClientResult): JSONObject {

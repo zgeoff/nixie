@@ -12,12 +12,10 @@ export interface RegisterClientInput {
 
   // the Origin header of the call that registers the client
   readonly headerOrigin: string | undefined;
-  readonly pickerKey: string | null;
-  readonly projectNumber: string | null;
 }
 
 // Saves the owner's OAuth client: the secret sealed under a key of its own, the redirect URI that
-// Google checks, and the picker's two public values. One client per connector is live at a time.
+// Google checks. One client per connector is live at a time.
 export function registerClient(
   context: ServiceContext,
   input: RegisterClientInput,
@@ -52,8 +50,6 @@ export function registerClient(
         shortID,
         origin,
         redirectURI,
-        pickerKey: input.pickerKey,
-        projectNumber: input.projectNumber,
         secretFingerprint,
         settle: (tx) => attempt?.settle(tx, registered) ?? Promise.resolve(),
         record: {

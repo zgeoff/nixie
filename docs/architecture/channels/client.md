@@ -577,10 +577,9 @@ setup, and `/settings/connections/<connection>` shows one connection. The return
 - The list page reads `connections.list` before it renders. The setup steps read after hydration,
   because their placeholders hold the page's own origin, which the server render does not know.
 - The steps come from `connections.readSetup` with their links. The `client` step shows the form
-  that calls `registerClient`: client ID, client secret and the 2 optional picker values. After a
-  registration the step shows the redirect URI, the origin, the secret's fingerprint and the picker
-  values, with a form for `setPicker` and a button for `removeClient`. The secret field empties when
-  the call answers, and no page shows the secret again.
+  that calls `registerClient`: client ID and client secret. After a registration the step shows the
+  redirect URI, the origin and the secret's fingerprint, with a button for `removeClient`. The
+  secret field empties when the call answers, and no page shows the secret again.
 - Connect calls `startConsent` and sends the browser to the URL it answers. It stays disabled until
   a client is registered. The connection's page offers the same call to consent again, for a
   connection that needs consent.

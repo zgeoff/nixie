@@ -30,6 +30,8 @@
     "@heynixie/connectors": "workspace:*",
     "@heynixie/egress": "workspace:*",
     "@heynixie/memory": "workspace:*",
-    "@zgeoff/testing": "catalog:"
+    "@heynixie/mock-server": "workspace:*",
+    "@zgeoff/testing": "catalog:",
+    "msw": "catalog:"
   }
 }

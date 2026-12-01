@@ -66,13 +66,6 @@ async function setupTest() {
 
       return result;
     },
-    setPicker: (client, picker) => {
-      calls.push(['setPicker', client, picker]);
-
-      const kind = client === 'q7m2x9k4ta' ? 'ok' : 'client_not_found';
-
-      return Promise.resolve({ kind });
-    },
     removeClient: (client) => {
       calls.push(['removeClient', client]);
 
@@ -187,8 +180,6 @@ test('#connections.registerClient passes the Origin header of the call beside th
           clientSecret: 'secret-value-1',
           origin: ctx.origin,
           headerOrigin: ctx.origin,
-          pickerKey: null,
-          projectNumber: null,
         },
       ],
     ],
@@ -275,67 +266,6 @@ test.each([
   expect(refused).rejects.toMatchObject({ code: row.code });
 });
 
-test('#connections.setPicker sets both values, and refuses a client that is not registered', async () => {
-  const ctx = await setupTest();
-
-  ctx.setConnections(ctx.port);
-
-  await ctx.client.connections.setPicker({
-    clientActionID: crypto.randomUUID(),
-    client: 'q7m2x9k4ta',
-    pickerKey: 'AIzaKey',
-    projectNumber: '123456789012',
-  });
-
-  const missing = ctx.client.connections.setPicker({
-    clientActionID: crypto.randomUUID(),
-    client: 'zzzzzzzzzz',
-    pickerKey: null,
-    projectNumber: null,
-  });
-
-  await missing.catch(() => {});
-
-  expect(missing).rejects.toMatchObject({ code: 'CLIENT_NOT_FOUND' });
-
-  expect(ctx.calls[0]).toStrictEqual([
-    'setPicker',
-    'q7m2x9k4ta',
-    { pickerKey: 'AIzaKey', projectNumber: '123456789012' },
-  ]);
-});
-
-test('#connections.setPicker answers a retry with the first result, so an older change never overwrites a newer one', async () => {
-  const ctx = await setupTest();
-
-  ctx.setConnections(ctx.port);
-
-  const clientActionID = crypto.randomUUID();
-
-  await ctx.client.connections.setPicker({
-    clientActionID,
-    client: 'q7m2x9k4ta',
-    pickerKey: 'AIzaOld',
-    projectNumber: '111111111111',
-  });
-
-  await ctx.client.connections.setPicker({
-    clientActionID: crypto.randomUUID(),
-    client: 'q7m2x9k4ta',
-    pickerKey: 'AIzaNew',
-    projectNumber: '222222222222',
-  });
-
-  const retried = await ctx.client.connections.setPicker({
-    clientActionID,
-    client: 'q7m2x9k4ta',
-    pickerKey: 'AIzaOld',
-    projectNumber: '111111111111',
-  });
-
-  expect([retried, ctx.calls.length]).toStrictEqual([{}, 2]);
-});
-
 test('#connections.removeClient answers a retry of a removal with the first result', async () => {
   const ctx = await setupTest();
 
@@ -383,24 +313,6 @@ test('#connections.registerClient answers a retry of a registration whose proces
     { client: 'q7m2x9k4ta', redirectURI: `${ctx.origin}/return` },
     1,
   ]);
-});
-
-test('#connections.setPicker refuses one value without the other', async () => {
-  const ctx = await setupTest();
-
-  ctx.setConnections(ctx.port);
-
-  const refused = ctx.client.connections.setPicker({
-    clientActionID: crypto.randomUUID(),
-    client: 'q7m2x9k4ta',
-    pickerKey: 'AIzaKey',
-    projectNumber: null,
-  });
-
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toBeDefined();
-  expect(ctx.calls).toStrictEqual([]);
 });
 
 test('#connections.removeClient refuses a client that a connection or a consent uses', async () => {
@@ -525,7 +437,7 @@ test('#connections.finishConsent answers the connection and what is missing', as
   ctx.state.finished = {
     kind: 'finished',
     connection: 'k3x9m2p7qa',
-    missing: [{ scope: 'drive.file', reason: 'not_granted' }],
+    missing: [{ scope: 'drive', reason: 'not_granted' }],
   };
 
   const finished = await ctx.client.connections.finishConsent({
@@ -536,7 +448,7 @@ test('#connections.finishConsent answers the connection and what is missing', as
 
   expect(finished).toStrictEqual({
     connection: 'k3x9m2p7qa',
-    missing: [{ scope: 'drive.file', reason: 'not_granted' }],
+    missing: [{ scope: 'drive', reason: 'not_granted' }],
   });
 });
 
@@ -659,46 +571,6 @@ test('#connections.readForgetStatus answers the state of each forget it names', 
   ]);
 });
 
-test('#connections.checkPicked answers the name and visibility of each file the read names', async () => {
-  const ctx = await setupTest();
-
-  ctx.setConnections(ctx.port);
-
-  ctx.setPickedFiles((connection, files) => {
-    const picked = files.map((file) =>
-      file === 'a1'
-        ? { file, name: 'Trip plan', isVisible: true }
-        : { file, name: null, isVisible: false },
-    );
-
-    const answer = connection === 'k3x9m2p7qa' ? picked : null;
-
-    return Promise.resolve(answer);
-  });
-
-  const checked = await ctx.client.connections.checkPicked({
-    connection: 'k3x9m2p7qa',
-    files: ['a1', 'b2'],
-  });
-
-  expect(checked).toStrictEqual([
-    { file: 'a1', name: 'Trip plan', isVisible: true },
-    { file: 'b2', name: null, isVisible: false },
-  ]);
-});
-
-test('#connections.checkPicked refuses a connection that is not live', async () => {
-  const ctx = await setupTest();
-
-  ctx.setConnections(ctx.port);
-
-  const refused = ctx.client.connections.checkPicked({ connection: 'zzzzzzzzzz', files: ['a1'] });
-
-  await refused.catch(() => {});
-
-  expect(refused).rejects.toMatchObject({ code: 'CONNECTION_NOT_FOUND' });
-});
-
 test('#connections.list refuses until the connections start', async () => {
   const ctx = await setupTest();
 
@@ -739,7 +611,7 @@ test('#connections.registerClient refuses a caller with no session before it rea
   expect(refused).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 });
 
-test.each(['list', 'readSetup', 'checkPicked'] as const)(
+test.each(['list', 'readSetup'] as const)(
   'it answers FEATURE_OFF to connections.%s when google is off',
   async (procedure) => {
     const api = await startTestAPI();
@@ -751,8 +623,6 @@ test.each(['list', 'readSetup', 'checkPicked'] as const)(
       list: () => client.connections.list(),
       readSetup: () =>
         client.connections.readSetup({ connector: 'google', origin: 'https://nixie.example.org' }),
-      checkPicked: () =>
-        client.connections.checkPicked({ connection: 'k3x9m2p7qa', files: ['file-1'] }),
     };
 
     const answer = answers[procedure]();

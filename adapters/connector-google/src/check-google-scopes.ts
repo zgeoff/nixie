@@ -49,6 +49,6 @@ function buildScopeReadURLs(hosts: GoogleHosts): Readonly<Record<string, string>
     'gmail.modify': `${hosts.gmailOrigin}/gmail/v1/users/me/labels`,
     'calendar.events': `${hosts.apisOrigin}/calendar/v3/calendars/primary/events?maxResults=1`,
     'calendar.calendarlist.readonly': `${hosts.apisOrigin}/calendar/v3/users/me/calendarList?maxResults=1`,
-    'drive.file': `${hosts.apisOrigin}/drive/v3/files?pageSize=1&fields=files(id)`,
+    drive: `${hosts.apisOrigin}/drive/v3/files?pageSize=1&fields=files(id)`,
   };
 }

@@ -36,7 +36,6 @@ export type {
   RegisterClientResult,
   RegisteredClient,
   RemoveClientResult,
-  SetPickerResult,
   SetupReply,
   StartConsentInput,
   StartConsentResult,

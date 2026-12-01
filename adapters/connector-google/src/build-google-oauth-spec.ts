@@ -1,4 +1,5 @@
 import type { GoogleHosts, OAuthSpec } from '@heynixie/google';
+import { driveScope } from '@heynixie/google';
 
 // The one source of Google's endpoints, scopes and consent parameters: the connections module reads
 // the credential store's provider from it.
@@ -11,7 +12,7 @@ export function buildGoogleOAuthSpec(hosts: GoogleHosts): OAuthSpec {
     revokeURL: hosts.revokeURL,
     issuer: hosts.issuer,
     identityScopes: ['openid', 'email'],
-    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive.file'],
+    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', driveScope],
     scopePrefix: 'https://www.googleapis.com/auth/',
     authorizeParams: {
       access_type: 'offline',

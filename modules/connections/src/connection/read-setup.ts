@@ -27,8 +27,6 @@ export async function readSetup(context: ServiceContext, pageOrigin: string): Pr
       origin: client.origin ?? origin,
       redirectURI: client.redirect_uri ?? `${origin}${context.endpoints.returnPath}`,
       fingerprint: client.secret_fingerprint ?? '',
-      pickerKey: client.picker_key,
-      projectNumber: client.project_number,
     },
   };
 }

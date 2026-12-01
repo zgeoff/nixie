@@ -24,8 +24,6 @@ export const mockConnectionProcedures = {
               origin: client.origin,
               redirectURI: client.redirectURI,
               fingerprint: client.fingerprint,
-              pickerKey: client.pickerKey,
-              projectNumber: client.projectNumber,
             },
     };
   }),
@@ -44,32 +42,9 @@ export const mockConnectionProcedures = {
       clientID: input.clientID,
       origin: input.origin,
       redirectURI,
-      pickerKey: input.pickerKey ?? null,
-      projectNumber: input.projectNumber ?? null,
     });
 
     return { client: client.client, redirectURI };
-  }),
-
-  setPicker: mockImplementer.connections.setPicker.handler(async (options) => {
-    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
-
-    const client = connectionStore.clients.findFirst((query) =>
-      query.where({ client: options.input.client }),
-    );
-
-    if (client === undefined) {
-      throw options.errors.CLIENT_NOT_FOUND();
-    }
-
-    await connectionStore.clients.update(client, {
-      data(draft) {
-        draft.pickerKey = options.input.pickerKey;
-        draft.projectNumber = options.input.projectNumber;
-      },
-    });
-
-    return {};
   }),
 
   removeClient: mockImplementer.connections.removeClient.handler((options) => {
@@ -214,24 +189,6 @@ export const mockConnectionProcedures = {
     });
 
     return forget;
-  }),
-
-  checkPicked: mockImplementer.connections.checkPicked.handler((options) => {
-    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
-
-    const connection = connectionStore.connections.findFirst((query) =>
-      query.where({ connection: options.input.connection }),
-    );
-
-    if (connection === undefined) {
-      throw options.errors.CONNECTION_NOT_FOUND();
-    }
-
-    return options.input.files.map((file) =>
-      file.startsWith('hidden-')
-        ? { file, name: null, isVisible: false }
-        : { file, name: `Picked ${file}`, isVisible: true },
-    );
   }),
 
   readForgetStatus: mockImplementer.connections.readForgetStatus.handler((options) => {

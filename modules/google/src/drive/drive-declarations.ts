@@ -10,7 +10,7 @@ export const driveDeclarations = {
     destinations: [],
     amount: null,
     content: [],
-    results: { files: 'untrusted', next: 'owner_data', note: 'owner_data' },
+    results: { files: 'untrusted', next: 'owner_data' },
   },
   read: {
     effects: ['read'],

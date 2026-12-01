@@ -128,8 +128,6 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readForgets: () => parts.find('erasure')?.forgets ?? null,
           readNotebook: () => parts.find('notebook') ?? null,
           readConnections: () => parts.find('connections') ?? null,
-          readPickedFiles: (connection, files) =>
-            parts.find('google_tools')?.readPickedFiles(connection, files) ?? Promise.resolve(null),
           collectProposalHandlers: (proposals) =>
             options.config.mcp === undefined
               ? []

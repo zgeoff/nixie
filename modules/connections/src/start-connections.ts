@@ -5,8 +5,6 @@ import type { DatabaseHeldBackend } from './backend/create-database-held-backend
 import { registerClient } from './client/register-client';
 import type { RegisterClientInput } from './client/register-client';
 import { removeClient } from './client/remove-client';
-import { setPicker } from './client/set-picker';
-import type { PickerSettings } from './client/set-picker';
 import { forgetConnection, readConnectionForgetState } from './connection/forget-connection';
 import { listConnections } from './connection/list-connections';
 import { readConnectionContext } from './connection/read-connection-context';
@@ -47,7 +45,6 @@ import type {
   OperationAttempt,
   RegisterClientResult,
   RemoveClientResult,
-  SetPickerResult,
   SetupReply,
   StartConsentInput,
   StartConsentResult,
@@ -94,11 +91,6 @@ export interface ConnectionsPort {
     input: RegisterClientInput,
     attempt?: OperationAttempt<RegisterClientResult>,
   ) => Promise<RegisterClientResult>;
-  readonly setPicker: (
-    client: string,
-    picker: PickerSettings | null,
-    attempt?: OperationAttempt<SetPickerResult>,
-  ) => Promise<SetPickerResult>;
   readonly removeClient: (
     client: string,
     attempt?: OperationAttempt<RemoveClientResult>,
@@ -228,7 +220,6 @@ export function startConnections(options: ConnectionsOptions): Connections {
     writeRunsWithout: (pinned) => writeRunsWithout(context, pinned),
     readSetup: (pageOrigin) => readSetup(context, pageOrigin),
     registerClient: (input, attempt) => registerClient(context, input, attempt),
-    setPicker: (client, picker, attempt) => setPicker(context, client, picker, attempt),
     removeClient: (client, attempt) => removeClient(context, client, attempt),
     startConsent: (input, attempt) => startConsent(context, input, attempt),
     finishConsent: (input) => finishConsent(context, input),

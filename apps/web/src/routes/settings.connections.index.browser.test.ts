@@ -100,7 +100,7 @@ test('it registers a client and connects through the return route to the connect
 test('it shows the missing scopes on the connection page and in the list, and never in the conversation', async () => {
   const ctx = await setupTest();
 
-  connectionStore.answers.grantedScopes = ['calendar.events', 'drive.file'];
+  connectionStore.answers.grantedScopes = ['calendar.events', 'drive'];
 
   await ctx.registerClient();
   await ctx.connect();
@@ -144,7 +144,6 @@ test('it forgets a connection and shows the erasure, the revocation and the key 
     "[...document.querySelectorAll('button')].some((button) => button.innerText === 'Forget this connection' && !button.disabled)",
   );
 
-  await ctx.waitForPage('document.querySelector(\'section[aria-label="Drive files"]\') !== null');
   await ctx.clickAt('main button');
 
   await ctx.waitForPage(

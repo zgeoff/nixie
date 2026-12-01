@@ -6,7 +6,7 @@ import { collectCoveredToolNames } from './collect-covered-tool-names';
 function setupTest() {
   const specs: readonly (readonly [string, readonly string[]])[] = [
     ['stub.read_mail', ['gmail.modify']],
-    ['stub.read_file', ['drive.file']],
+    ['stub.read_file', ['drive']],
     ['stub.plain', []],
   ];
 
@@ -24,7 +24,7 @@ test('it names only the tools whose scopes the connection holds', () => {
 
   expect(
     collectCoveredToolNames(ctx.actions, {
-      granted: ['gmail.modify', 'drive.file'],
+      granted: ['gmail.modify', 'drive'],
       missing: [{ scope: 'gmail.modify', reason: 'api_disabled' }],
     }),
   ).toStrictEqual(['stub.read_file', 'stub.plain']);

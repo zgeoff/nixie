@@ -6,7 +6,7 @@ import { collectToolConnections } from './collect-tool-connections';
 function setupTest() {
   const specs: readonly (readonly [string, readonly string[]])[] = [
     ['stub.read_mail', ['gmail.modify']],
-    ['stub.read_file', ['drive.file']],
+    ['stub.read_file', ['drive']],
     ['stub.plain', []],
   ];
 
@@ -21,11 +21,11 @@ function setupTest() {
     mailOnly: {
       connection: 'k3x9m2p7qa',
       granted: ['gmail.modify'],
-      missing: [{ scope: 'drive.file', reason: 'not_granted' }],
+      missing: [{ scope: 'drive', reason: 'not_granted' }],
     },
     driveOnly: {
       connection: 'p8d2v6n4rc',
-      granted: ['drive.file'],
+      granted: ['drive'],
       missing: [{ scope: 'gmail.modify', reason: 'not_granted' }],
     },
   } as const;

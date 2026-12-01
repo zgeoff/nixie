@@ -2,7 +2,7 @@ import { buildFakeFileJSON } from './build-fake-file-json';
 import type { FakeDrive, StoredFile } from './types';
 
 // The files.list of the fake: the files that match the `q`, the newest first, in pages. It reads
-// `trashed = false`, `name contains` (the start of the name), `fullText contains` (a whole
+// `trashed = false`, `'<folder>' in parents`, `name contains` (the start of the name), `fullText contains` (a whole
 // word of the name or the content) and `appProperties has`.
 export function listFakeFiles(drive: FakeDrive, url: URL): Response {
   const query = url.searchParams.get('q') ?? '';
@@ -20,7 +20,7 @@ export function listFakeFiles(drive: FakeDrive, url: URL): Response {
   const offset = Number(token ?? 0);
 
   const matching = [...drive.files.values()]
-    .filter((file) => isMatchingQuery(file, query))
+    .filter((file) => isReachable(drive, file) && isMatchingQuery(file, query))
     .toSorted((left, right) => right.modifiedTime.localeCompare(left.modifiedTime));
 
   const page = matching.slice(offset, offset + limit);
@@ -32,12 +32,22 @@ export function listFakeFiles(drive: FakeDrive, url: URL): Response {
   });
 }
 
+export function isReachable(drive: FakeDrive, file: StoredFile): boolean {
+  return drive.scope === 'drive' || Object.keys(file.appProperties).length > 0;
+}
+
 function readEmptyPage(token: string): number | null {
   return token.startsWith('empty') ? Number(token.slice('empty'.length)) : null;
 }
 
 function isMatchingQuery(file: StoredFile, query: string): boolean {
   if (query.includes('trashed = false') && file.isTrashed) {
+    return false;
+  }
+
+  const folder = /'(?<folder>(?:\\.|[^'])*)' in parents/u.exec(query)?.groups?.['folder'];
+
+  if (folder !== undefined && file.parentID !== folder.replaceAll(/\\(?<char>.)/gu, '$<char>')) {
     return false;
   }
 

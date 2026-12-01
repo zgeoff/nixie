@@ -2,18 +2,17 @@
 
 Contents: [Journey](#journey), [End state](#end-state).
 
-With a connected Google account, the assistant searches and reads the files that the owner picked
-for nixie, and the files that nixie made, with the `drive` tools. Each result that holds a file's
-name or text counts as outside content. A new file reaches no one: it is private to the account, so
-nixie runs the create without a card.
+With a connected Google account, the assistant searches and reads the files and folders of the
+account, and lists a folder's files, with the `drive` tools. Each result that holds a file's name or
+text counts as outside content. A new file reaches no one: it is private to the account, so nixie
+runs the create without a card.
 
 Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
 for the commands `up` and `done`, and for the `data` field of each command's JSON output.
 
 Run this journey on `local` only. There, the test build reaches Google's endpoints at a fake Google
-that the harness serves. The fake holds one Google Doc, "Trip plan". Skip choosing files, because
-Google's own file picker pop-up cannot run in a local journey. `preview` and `prod` reach the real
-Google. On them, skip this journey and run no `done`. In your reply, list the feature as not
+that the harness serves. The fake holds one Google Doc, "Trip plan". `preview` and `prod` reach the
+real Google. On them, skip this journey and run no `done`. In your reply, list the feature as not
 verified there.
 
 Before you start:
@@ -45,8 +44,8 @@ Before you start:
 
    Expect: the snapshot's heading is `verify@example.test`, with the status "Active".
 
-2. Script the model's next turn: it searches the files for "plan", creates a text file, and then
-   answers. The create runs only after a search that found a file.
+2. Script the model's next turn to search the files for "plan", create a text file and then answer.
+   The create runs only after a search that found a file.
 
    ```bash
    bun verify action script-reply --text 'The file is made.' --drive-create '{"query":"plan","name":"Packing list","text":"Passport and charger."}'
@@ -75,11 +74,11 @@ Before you start:
    bun verify drive files --name 'Packing list' --text 'Passport and charger.'
    ```
 
-   Expect: `model received` exits 0, because the search's result gave the model "Trip plan". It
-   fails with `check-failed` when the search returned an error or no file. `proposals` exits 0. The
-   query returns one row with `status` `done`. `drive files` exits 0: the fake Drive holds exactly
-   one file named "Packing list", with that text. It fails with `check-failed` for no file, for a
-   double create and for other text.
+   Expect: `model received` exits 0, because the search result held "Trip plan". It fails with
+   `check-failed` when the search returned an error or no file. `proposals` exits 0. The query
+   returns one row with `status` `done`. `drive files` exits 0: the fake Drive holds exactly one
+   file named "Packing list", with that text. It fails with `check-failed` for no file, for a double
+   create and for other text.
 
 5. Once step 4 matches, run `bun verify done`. Expect: `ok: true`.
 

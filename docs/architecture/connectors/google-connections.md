@@ -58,11 +58,11 @@ client secret is sealed at once and never read back.
 actions hash their input, and `registerClient` leaves the secret out of that hash.
 
 A checked action stores a marker before it runs, and stores its outcome under a `result` key, so an
-outcome with no data still counts as finished. `registerClient`, `setPicker`, `removeClient` and
-`startConsent` commit their outcome in the same transaction as their last write, so a crash never
-leaves a change with no stored outcome. nixie writes the log record of a `removeClient` removal
-after that transaction. When the removal committed and its log record did not, a retry writes the
-log record and answers `ok`.
+outcome with no data still counts as finished. `registerClient`, `removeClient` and `startConsent`
+commit their outcome in the same transaction as their last write, so a crash never leaves a change
+with no stored outcome. nixie writes the log record of a `removeClient` removal after that
+transaction. When the removal committed and its log record did not, a retry writes the log record
+and answers `ok`.
 
 ## The consent
 
@@ -108,10 +108,11 @@ claimed.
 The check makes one call per scope after each consent and once a day. A scope Google did not grant
 is `not_granted`, and one whose API the project has not enabled is `api_disabled`. A quota answer,
 such as `userRateLimitExceeded`, carries nothing about the scope, so the check fails and keeps what
-the last check found. The connection keeps the result as `missing`, and the daily check clears it. A
-tool is held back when every live connection lacks at least one scope of the tool. The tool endpoint
-reads the held-back list again for each tool list and each call, so a conversation follows a consent
-that changes it.
+the last check found. The connection keeps the result as `missing`, and the daily check clears it.
+The check grants no scope that the connection's last check never saw, so only a consent grants a
+scope that a later release added. A tool is held back when every live connection lacks at least one
+scope of the tool. The tool endpoint reads the held-back list again for each tool list and each
+call, so a conversation follows a consent that changes it.
 
 ## The fetcher
 
@@ -144,7 +145,7 @@ tool adds its actions there. The default label of a Google connection is the ID 
 | `gmail.modify`                   | every `gmail.*` tool                                                           |
 | `calendar.events`                | every `calendar.*` tool except `calendar.list_calendars`                       |
 | `calendar.calendarlist.readonly` | `calendar.list_calendars` (`calendar.events` does not cover the calendar list) |
-| `drive.file`                     | every `drive.*` tool, and the Drive picker                                     |
+| `drive`                          | every `drive.*` tool, which reaches every file and folder in the Drive         |
 
 Each action lists its scopes in `ConnectorAction.scopes`, and the held-back filter drops an action
 whose scope is missing. A connection with only the identity scopes still connects and lists no

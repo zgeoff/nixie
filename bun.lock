@@ -913,7 +913,9 @@
         "@heynixie/connectors": "workspace:*",
         "@heynixie/egress": "workspace:*",
         "@heynixie/memory": "workspace:*",
+        "@heynixie/mock-server": "workspace:*",
         "@zgeoff/testing": "catalog:",
+        "msw": "catalog:",
       },
     },
     "modules/log": {

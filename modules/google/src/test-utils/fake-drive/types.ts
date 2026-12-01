@@ -16,6 +16,9 @@ export interface FakeFileSeed {
   // the shared drive the file sits in
   readonly driveID?: string;
   readonly isTrashed?: boolean;
+
+  // the folder the file sits in; the root of My Drive when absent
+  readonly parentID?: string;
   readonly appProperties?: Readonly<Record<string, string>>;
 }
 
@@ -31,6 +34,7 @@ export interface StoredFile {
   isShared: boolean;
   readonly driveID: string | null;
   readonly isTrashed: boolean;
+  readonly parentID: string;
   appProperties: Record<string, string>;
 }
 
@@ -44,6 +48,11 @@ export interface FakeDrive {
   // stops the next request whose line starts with `line` before it answers
   readonly hold: (line: string) => FakeHold;
   readonly holds: FakeHold[];
+
+  // The Drive scope the granted token holds, which the tools ask for by default. Google reaches
+  // every file with `drive`, and only the files that carry a marker of the client that made them
+  // with any narrower scope.
+  scope: string;
 
   // how many leading pages of a file list hold no file but name a next page, as Drive can answer
   emptyListPages: number;

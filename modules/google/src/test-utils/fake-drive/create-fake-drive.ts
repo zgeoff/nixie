@@ -1,3 +1,4 @@
+import { driveScope } from '../../drive/drive-tool-names';
 import { buildFakeHold } from '../fake-gmail/build-fake-hold';
 import { answerFakeDrive } from './answer-fake-drive';
 import { buildFakeModifiedTime } from './build-fake-modified-time';
@@ -14,6 +15,7 @@ export function createFakeDrive(): FakeDrive {
     failures: [],
     holds: [],
     emptyListPages: 0,
+    scope: driveScope,
     hold: (line) => {
       const hold = buildFakeHold(line);
 
@@ -35,6 +37,7 @@ export function createFakeDrive(): FakeDrive {
         isShared: seed.isShared ?? false,
         driveID: seed.driveID ?? null,
         isTrashed: seed.isTrashed ?? false,
+        parentID: seed.parentID ?? 'root',
         appProperties: { ...seed.appProperties },
       });
 

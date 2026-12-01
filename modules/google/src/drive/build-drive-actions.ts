@@ -18,8 +18,8 @@ const writeReconcile: Reconcile = {
   onNotFound: 'retry',
 };
 
-// The Drive tools as actions of the Google connector, each needing the scope drive.file. The search
-// and the read run in the turn; the create and the change run queued.
+// The Drive tools as actions of the Google connector, each needing the scope drive. A connection
+// without it, such as one granted before the connector asked for full access, has them held back.
 export function buildDriveActions(deps: GoogleDeps): ConnectorAction[] {
   const reads = [buildDriveSearchTool(deps), buildDriveReadTool(deps)].map(
     (tool): ConnectorAction => ({

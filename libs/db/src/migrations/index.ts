@@ -107,6 +107,7 @@ import { dropKnownContactsMigration } from './0105-drop-known-contacts-migration
 import { taskWaitsMigration } from './0106-task-waits-migration';
 import { actionShortIDsMigration } from './0107-action-short-ids-migration';
 import { notebookRetiredMigration } from './0108-notebook-retired-migration';
+import { dropDrivePickerMigration } from './0109-drop-drive-picker-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -257,4 +258,5 @@ export const migrationFiles: readonly MigrationFile[] = [
   { fileName: '0106-task-waits-migration.ts', module: { taskWaitsMigration } },
   { fileName: '0107-action-short-ids-migration.ts', module: { actionShortIDsMigration } },
   { fileName: '0108-notebook-retired-migration.ts', module: { notebookRetiredMigration } },
+  { fileName: '0109-drop-drive-picker-migration.ts', module: { dropDrivePickerMigration } },
 ];

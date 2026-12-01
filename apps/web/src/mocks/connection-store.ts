@@ -31,8 +31,6 @@ const clients = new Collection({
     origin: z.string(),
     redirectURI: z.string(),
     fingerprint: z.string().default(() => faker.string.hexadecimal({ length: 12, prefix: '' })),
-    pickerKey: z.string().nullable().default(null),
-    projectNumber: z.string().nullable().default(null),
   }),
 });
 
@@ -64,12 +62,7 @@ const consents = new Collection({
   }),
 });
 
-const allScopes = [
-  'gmail.modify',
-  'calendar.events',
-  'calendar.calendarlist.readonly',
-  'drive.file',
-];
+const allScopes = ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive'];
 
 // What the mock Google answers, which a test changes before it finishes a consent or a forget.
 const answers: { grantedScopes: string[]; forget: z.infer<typeof forgetSchema> } = {

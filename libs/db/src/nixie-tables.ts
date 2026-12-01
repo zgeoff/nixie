@@ -549,8 +549,6 @@ export interface NixieTables {
     readonly short_id: string | null;
     readonly origin: string | null;
     readonly redirect_uri: string | null;
-    readonly picker_key: string | null;
-    readonly project_number: string | null;
     readonly secret_fingerprint: string | null;
   };
   readonly passkeys: {

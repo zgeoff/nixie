@@ -30,12 +30,31 @@ test('it clears a scope that was missing once the API is on again', async () => 
   const checked = await ctx.connections.runDailyChecks();
   const [after] = await ctx.connections.list();
 
-  expect([
-    before?.missing,
-    checked,
-    after?.missing,
-    after?.scopes.includes('drive.file'),
-  ]).toStrictEqual([[{ scope: 'drive.file', reason: 'api_disabled' }], 1, [], true]);
+  expect([before?.missing, checked, after?.missing, after?.scopes.includes('drive')]).toStrictEqual(
+    [[{ scope: 'drive', reason: 'api_disabled' }], 1, [], true],
+  );
+});
+
+test('it keeps the drive scope missing on every daily check of a connection that holds only drive.file', async () => {
+  const ctx = await startGoogleConnections();
+
+  ctx.google.accounts.set('code-narrow', {
+    sub: 'sub-narrow',
+    email: 'narrow@example.test',
+    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive.file'],
+    hasRefreshToken: true,
+  });
+
+  await ctx.connect('code-narrow');
+  await ctx.connections.runDailyChecks();
+  await ctx.connections.runDailyChecks();
+
+  const [listed] = await ctx.connections.list();
+
+  expect([listed?.missing, listed?.scopes.includes('drive')]).toStrictEqual([
+    [{ scope: 'drive', reason: 'not_granted' }],
+    false,
+  ]);
 });
 
 test('it announces a change of the connections when a check saves its result', async () => {
@@ -62,7 +81,7 @@ test('it keeps what the last check found when Google answers with a server error
 
   expect([result, listed?.missing]).toStrictEqual([
     'failed',
-    [{ scope: 'drive.file', reason: 'api_disabled' }],
+    [{ scope: 'drive', reason: 'api_disabled' }],
   ]);
 });
 
@@ -117,6 +136,6 @@ test('it keeps what the last check found when Google answers with a quota error'
 
   expect([result, listed?.missing]).toStrictEqual([
     'failed',
-    [{ scope: 'drive.file', reason: 'api_disabled' }],
+    [{ scope: 'drive', reason: 'api_disabled' }],
   ]);
 });

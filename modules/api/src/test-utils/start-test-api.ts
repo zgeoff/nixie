@@ -79,9 +79,6 @@ interface TestAPI {
   // the Google connections that a running nixie sets once its connections start
   readonly setConnections: (port: ConnectionsPort) => void;
 
-  // the read of a Drive pick that a running nixie sets once its Google tools start
-  readonly setPickedFiles: (read: NonNullable<APIContext['readPickedFiles']>) => void;
-
   // the session cleanup that a running nixie gives a record forget once memory starts
   readonly setSessionCleanup: (cleanup: CleanupRecordSessions) => void;
 
@@ -184,7 +181,6 @@ export async function startTestAPI(
   const notebook: { store: ViewNotebookStore | null } = { store: null };
   const erasure: { port: ErasureStuckPort | null } = { port: null };
   const connections: { port: ConnectionsPort | null } = { port: null };
-  const picked: { read: APIContext['readPickedFiles'] } = { read: undefined };
   const forgets: { handles: RecordForgets | null } = { handles: null };
 
   const watching: {
@@ -201,8 +197,6 @@ export async function startTestAPI(
     readForgets: () => forgets.handles,
     readErasure: () => erasure.port,
     readConnections: () => connections.port,
-    readPickedFiles: (connection, files) =>
-      picked.read === undefined ? Promise.resolve(null) : picked.read(connection, files),
     readWatch: () => watching.open,
     readTakeover: () => {
       watching.takeoverReads += 1;
@@ -274,9 +268,6 @@ export async function startTestAPI(
     setConnections: (port) => {
       connections.port = port;
     },
-    setPickedFiles: (read) => {
-      picked.read = read;
-    },
     setSessionCleanup: (cleanup) => {
       sessions.cleanup = cleanup;
     },
@@ -302,7 +293,6 @@ interface TestContextDeps {
   readonly readForgets: NonNullable<APIContext['readForgets']>;
   readonly readErasure: NonNullable<APIContext['readErasure']>;
   readonly readConnections: NonNullable<APIContext['readConnections']>;
-  readonly readPickedFiles?: APIContext['readPickedFiles'];
   readonly readWatch: ComputerWatchPort['readWatch'];
   readonly readTakeover: ComputerWatchPort['readTakeover'];
   readonly readIsActing: ComputerWatchPort['readIsActing'];
@@ -383,7 +373,6 @@ async function createTestContext(
     readErasure: deps.readErasure,
     ...(deps.extend === null ? {} : deps.extend({ log, clock: writer.clock, contextClock: clock })),
     readConnections: deps.readConnections,
-    ...(deps.readPickedFiles === undefined ? {} : { readPickedFiles: deps.readPickedFiles }),
   };
 
   const wired = deps.wireRunner === null ? null : deps.wireRunner(base);

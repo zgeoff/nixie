@@ -195,7 +195,7 @@ test('it lists the scopes the owner unticked as missing, and still connects', as
     missing: [
       { scope: 'gmail.modify', reason: 'not_granted' },
       { scope: 'calendar.calendarlist.readonly', reason: 'not_granted' },
-      { scope: 'drive.file', reason: 'api_disabled' },
+      { scope: 'drive', reason: 'api_disabled' },
     ],
   });
 });
@@ -227,8 +227,27 @@ test('it falls back on the scopes of the token response when Google cannot be re
     missing: [
       { scope: 'calendar.events', reason: 'not_granted' },
       { scope: 'calendar.calendarlist.readonly', reason: 'not_granted' },
-      { scope: 'drive.file', reason: 'not_granted' },
+      { scope: 'drive', reason: 'not_granted' },
     ],
+  });
+});
+
+test('it keeps a scope missing that the token response left out, though its read passes', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.accounts.set('code-work', {
+    sub: 'sub-work',
+    email: 'work@example.test',
+    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive.file'],
+    hasRefreshToken: true,
+  });
+
+  const result = await ctx.connect('code-work');
+
+  expect(result).toStrictEqual({
+    kind: 'finished',
+    connection: expect.any(String),
+    missing: [{ scope: 'drive', reason: 'not_granted' }],
   });
 });
 

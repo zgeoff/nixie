@@ -6,8 +6,9 @@ Once you connect an account, the model can use the
 [Gmail tools](../architecture/connectors/gmail-tools.md) to search, read and label your mail, write
 drafts and send mail. It can also wake the conversation or a task when new mail matches a rule it
 sets. With the [Calendar and Drive tools](../architecture/connectors/calendar-drive-tools.md) it can
-read and change your events and the Drive files you choose. To learn how consent, refresh and Forget
-work, read the [Google connections](../architecture/connectors/google-connections.md) doc.
+read and change your events, and search, read and change the files in your Drive. To learn how
+consent, refresh and Forget work, read the
+[Google connections](../architecture/connectors/google-connections.md) doc.
 
 Settings → Connections shows the same 6 steps as this guide, from "Create a Google Cloud project" to
 "Connect an account", with your nixie address filled in where a step needs it.
@@ -29,19 +30,17 @@ Settings → Connections shows the same 6 steps as this guide, from "Create a Go
 Use one project for this nixie alone. A revocation reaches every client of a project, so another
 nixie in the same project would lose its grant when you forget a connection here.
 
-1. Open the [new project page](https://console.cloud.google.com/projectcreate) and create a project.
-2. When you want the Drive picker, note the project number on the project's dashboard.
+Open the [new project page](https://console.cloud.google.com/projectcreate) and create a project.
 
 ## Turn on the APIs
 
 1. Open each API in the library for the project: the
    [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com), the
-   [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com),
-   the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and
-   the [Google Picker API](https://console.cloud.google.com/apis/library/picker.googleapis.com).
+   [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
+   and the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
 2. Enable each one.
 
-Expect: all 4 show as enabled under APIs & Services. A scope whose API stays off shows in nixie as
+Expect: all 3 show as enabled under APIs & Services. A scope whose API stays off shows in nixie as
 missing, with the reason "its API is off in your Google Cloud project".
 
 ## Fill in the branding
@@ -67,17 +66,13 @@ each week.
    such as `https://nixie.example.org/connections/google/return`.
 3. Add your nixie address as the authorised JavaScript origin, such as `https://nixie.example.org`.
 4. Copy the client ID and the client secret.
-5. When you want the Drive picker, open
-   [Credentials](https://console.cloud.google.com/apis/credentials) and create an API key. Restrict
-   it to the Google Picker API and to 2 websites: your nixie address and
-   `https://docs.google.com/*`.
-6. Open Settings → Connections in nixie. In the step "Create a web client", enter the client ID and
-   the client secret. When you made the API key, enter it and the project number too.
-7. Select Register the client.
+5. Open Settings → Connections in nixie. In the step "Create a web client", enter the client ID and
+   the client secret.
+6. Select Register the client.
 
-Expect: the page shows the redirect URI, the origin, a fingerprint of the secret and the picker
-values. nixie keeps the secret sealed and never shows it again. Select Remove the client to register
-another one. nixie refuses while a connection that is not forgotten uses the client.
+Expect: the page shows the redirect URI, the origin, and a fingerprint of the secret. nixie keeps
+the secret sealed and never shows it again. Select Remove the client to register another one. nixie
+refuses while a connection that is not forgotten uses the client.
 
 ## Connect an account
 
@@ -90,6 +85,10 @@ The setup ends here. Come back to this guide when you want to forget the connect
 
 When you untick a scope on Google's page, the connection still works. Its page lists each missing
 scope, and a button to ask Google again. The conversation never shows that notice.
+
+A connection that you made before nixie asked for full Drive access holds `drive.file` and lacks the
+`drive` scope. nixie holds back its Drive tools, and its page lists `drive` as missing. Ask Google
+again from that page to give nixie full Drive access.
 
 ## What the assistant does with your mail
 
@@ -123,12 +122,10 @@ scope, and a button to ask Google again. The conversation never shows that notic
   destinations, such as the organizer of an event you answer. Google emails the guests only after
   you approve or the policy allows it. nixie never changes an event that someone else organizes,
   apart from your answer to its invitation.
-- nixie sees only the Drive files that you choose and the files it makes. To choose files, select
-  Choose Drive files on a connection's page and pick them in Google's window. The button needs the
-  picker key and the project number from your client. The page lists each file that nixie cannot
-  see, which is usually a file chosen under another Google account.
+- nixie searches and reads every file and folder in your Drive without asking you, and lists the
+  files in a folder.
 - nixie creates a Drive file in your My Drive, shared with no one. It replaces the content of a file
-  it can see only when no one else can read the file.
+  only when no one else can read the file.
 - When nixie can't tell whether an event or file change went through, it waits 5 minutes, then looks
   for it. A change to an event with guests that it can't find goes to you on a card, and nixie
   doesn't send it again until you answer.
@@ -173,7 +170,7 @@ steps in Settings → Connections the same.
 - The only authorised redirect URI is the nixie address plus `/connections/google/return`.
 - The app is published to production, because testing status ends each consent after 7 days.
 - One Google Cloud project serves one nixie, because a revocation reaches every client of a project.
-- All 4 APIs are on, or the scope shows as missing.
+- All 3 APIs are on, or the scope shows as missing.
 - Remove the client is refused while a connection that is not forgotten uses it.
 - Reads need no card. A send to an address you haven't allowed, and a Calendar change with guests or
   an answer to an invitation that your policy doesn't allow, wait for your answer on a card.

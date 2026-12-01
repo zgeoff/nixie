@@ -16,8 +16,6 @@ interface OAuthClientRow {
   readonly short_id: string | null;
   readonly origin: string | null;
   readonly redirect_uri: string | null;
-  readonly picker_key: string | null;
-  readonly project_number: string | null;
   readonly secret_fingerprint: string | null;
 }
 
@@ -135,8 +133,6 @@ export type RegisterClientResult =
   | { readonly kind: 'invalid_origin' }
   | { readonly kind: 'client_exists' };
 
-export type SetPickerResult = { readonly kind: 'ok' } | { readonly kind: 'client_not_found' };
-
 export type RemoveClientResult =
   | { readonly kind: 'ok' }
   | { readonly kind: 'client_not_found' }
@@ -229,8 +225,6 @@ export interface RegisteredClient {
   readonly origin: string;
   readonly redirectURI: string;
   readonly fingerprint: string;
-  readonly pickerKey: string | null;
-  readonly projectNumber: string | null;
 }
 
 export interface SetupReply {

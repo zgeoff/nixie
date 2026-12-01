@@ -10,4 +10,4 @@ export const driveToolNames = {
 export const driveCheckName = 'drive.find_change';
 
 // the one scope that every Drive tool needs
-export const driveScope = 'drive.file';
+export const driveScope = 'drive';
