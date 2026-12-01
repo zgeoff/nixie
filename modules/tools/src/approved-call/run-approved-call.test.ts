@@ -174,6 +174,25 @@ test('it writes the result as the call answers under the approval, naming the ac
   expect(result?.payload['callID']).toBe(called?.payload['callID']);
 });
 
+test('it returns the result of an approved call with no related item, which a forget before the render could leave stale', async () => {
+  const ctx = await setupTest({
+    status: 'ok',
+    result: {
+      text: 'wiped',
+      related: [{ shortID: 'k3m9q2xzab', text: 'The tomatoes live in the greenhouse' }],
+    },
+  });
+
+  const approved = await ctx.approve({});
+
+  expect(approved).toStrictEqual({
+    status: 'done',
+    resultSequence: 5,
+    result: { text: 'wiped' },
+    images: [],
+  });
+});
+
 test('it fails the call of a tool that errored, and writes the error as the result', async () => {
   const ctx = await setupTest({ status: 'error', message: 'the file service said no' });
   const approved = await ctx.approve({});

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readReminderList } from '../reminder/read-reminder-list';
 import { buildReminderToolCall, startTestReminders } from '../test-utils';
@@ -21,6 +22,23 @@ async function setupTest() {
       readReminderList(ctx.writer.db, { now: ctx.clock.now(), readZone: ctx.reminders.readZone }),
   };
 }
+
+test('#reminder.cancel is allowed under the starter rules with no approval', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildReminderCancelTool(ctx.reminders);
+  const decide = readStarterDecisionPoint(() => tool.declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'reminder.cancel',
+      toolList: ['reminder.cancel'],
+      context: 'conversation',
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow' });
+});
 
 test('#reminder.cancel cancels a reminder, and refuses a second cancel', async () => {
   const ctx = await setupTest();

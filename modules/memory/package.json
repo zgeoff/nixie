@@ -32,6 +32,7 @@
   "devDependencies": {
     "@faker-js/faker": "catalog:",
     "@heynixie/contract": "workspace:*",
+    "@heynixie/reminders": "workspace:*",
     "@heynixie/testing": "workspace:*",
     "@paralleldrive/cuid2": "catalog:",
     "@zgeoff/testing": "catalog:"

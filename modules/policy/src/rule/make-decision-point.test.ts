@@ -85,6 +85,27 @@ test('it prefers the declaration in the snapshot to the one in code', async () =
   expect(decided.decision.cause).toBe('always_ask');
 });
 
+test('it denies a call, whatever effects it adds, under a deny rule on an effect that only the snapshot declares for the tool', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['schedule'] }),
+    inputs: {
+      tools: new Map([['mail.send', buildTestDeclaration({ effects: ['schedule', 'send'] })]]),
+    },
+    rules: [
+      buildRuleEntry('allow-schedule', { outcome: 'allow', effects: ['schedule'] }),
+      buildRuleEntry('deny-send', { outcome: 'deny', effects: ['send'] }),
+    ],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ effects: ['policy_widen'] }));
+
+  expect([
+    decided.decision.outcome,
+    decided.decision.stage,
+    decided.decision.rule?.id,
+  ]).toStrictEqual(['deny', 3, 'deny-send']);
+});
+
 test('it denies at stage 3 with the rule sentence when a deny rule matches', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['send', 'spend'] }),

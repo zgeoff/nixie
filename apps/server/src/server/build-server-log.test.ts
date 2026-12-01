@@ -1,20 +1,15 @@
 import { expect, test } from 'bun:test';
 import { nixieSchema } from '@heynixie/db/migration';
-import { ruleFiresProjection } from '@heynixie/definitions';
-import {
-  logProjections,
-  runProjectionRebuild,
-  withWriteTransaction,
-  writeRecords,
-} from '@heynixie/log/records';
+import { runProjectionRebuild, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { buildServerLog } from './build-server-log';
 
 async function setupTest() {
   const base = await startTestLog();
 
-  const log = { ...base.log, projections: [...logProjections, ruleFiresProjection] };
+  const log = buildServerLog(base.writer, base.log.deploymentKey);
 
   const migration = nixieSchema.migrations.find(
     (candidate) => candidate.name === 'remove the retired read-only rule ID',

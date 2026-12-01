@@ -20,5 +20,8 @@
     "@heynixie/wire": "workspace:*",
     "kysely": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/policy": "workspace:*"
   }
 }
