@@ -1,6 +1,10 @@
 import { normalize } from 'node:path/posix';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import type { ShownContext } from '../shown/find-shown-context';
+import { findShownContext } from '../shown/find-shown-context';
+import { toSkillBody } from '../shown/to-skill-body';
+import { writeShownMarks } from '../shown/write-shown-marks';
 import type { SkillToolsContext } from '../types';
 import type { TaskSkill } from './load-or-pin-task-skills';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
@@ -77,23 +81,44 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
         return { status: 'error', message: `the skill ${name} is not on your skill list` };
       }
 
-      return input.path === undefined
-        ? buildBodyOutcome(skill)
-        : buildFileOutcome(skill, input.path);
+      if (input.path === undefined) {
+        return buildMarkedOutcome(buildBodyOutcome(skill), skill, findShownContext(tool.run));
+      }
+
+      const outcome = buildFileOutcome(skill, input.path);
+
+      return normalize(input.path) === 'SKILL.md'
+        ? buildMarkedOutcome(outcome, skill, findShownContext(tool.run))
+        : outcome;
     },
   };
 }
 
-function buildBodyOutcome(skill: TaskSkill): ToolOutcome {
-  const text = skill.files.get('SKILL.md') ?? '';
-  const body = text.replace(/^---\n[\s\S]*?\n---(?:\n|$)/u, '');
+// The model read the instructions, so a later call of one of the skill's tools in the same context
+// runs at once. The mark commits with the result, so a result the output check refuses marks none.
+function buildMarkedOutcome(
+  outcome: ToolOutcome,
+  skill: TaskSkill,
+  context: ShownContext | null,
+): ToolOutcome {
+  if (outcome.status === 'error' || context === null || skill.frontmatter.tools.length === 0) {
+    return outcome;
+  }
 
+  return {
+    ...outcome,
+    writeBeside: (tx, resultSequence) =>
+      writeShownMarks(tx, context, { skillHashes: [skill.skillHash], resultSequence }),
+  };
+}
+
+function buildBodyOutcome(skill: TaskSkill): ToolOutcome {
   return {
     status: 'ok',
     result: {
       skill: skill.name,
       version: skill.skillHash,
-      text: body,
+      text: toSkillBody(skill.files),
       files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
     },
   };
