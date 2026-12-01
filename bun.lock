@@ -1016,6 +1016,7 @@
       "devDependencies": {
         "@faker-js/faker": "catalog:",
         "@heynixie/contract": "workspace:*",
+        "@heynixie/reminders": "workspace:*",
         "@heynixie/testing": "workspace:*",
         "@paralleldrive/cuid2": "catalog:",
         "@zgeoff/testing": "catalog:",
@@ -1170,6 +1171,9 @@
         "@heynixie/wire": "workspace:*",
         "kysely": "catalog:",
         "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/policy": "workspace:*",
       },
     },
     "modules/sandbox": {
