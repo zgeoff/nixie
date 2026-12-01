@@ -36,11 +36,7 @@ async function setupTest() {
         replies.push(reply);
       })();
 
-      await runClockUntil(ctx.clock, () => replies.length === 1, {
-        maxMs: 3_600_000,
-        stepMs: 500,
-      });
-
+      await runClockUntil(ctx.clock, () => replies.length === 1, { maxMs: 3_600_000 });
       await answered;
 
       const [reply] = replies;
