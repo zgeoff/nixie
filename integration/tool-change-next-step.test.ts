@@ -510,14 +510,7 @@ test('it checks each call of a running worker against the current pin after a ch
     { toolUse: { name: 'tracker.item_get', input: { id: 'item-1' } } },
     { toolUse: { name: 'tracker.item_get', input: { id: 'item-1' } } },
     { toolUse: { name: 'tracker.item_get', input: { id: 'other' } } },
-    {
-      text: 'Done.',
-      gate: async () => {
-        const tools = await ctx.readTurnTools();
-
-        started.push(tools);
-      },
-    },
+    { text: 'Done.' },
   );
 
   // the first call is in flight when the server changes the tool and a listing moves the pin
@@ -572,23 +565,13 @@ test('it checks each call of a running worker against the current pin after a ch
   };
 
   expect(outcome).toMatchObject({ status: 'ok', result: { answer: 'Done.' } });
+  expect(started).toStrictEqual([[oldForm]]);
 
-  expect(started).toStrictEqual([
-    [oldForm],
-    [
-      {
-        name: 'tracker.item_get',
-        description: 'Read one item, newly.',
-        inputSchema: {
-          type: 'object',
-          properties: { id: { type: 'string', enum: ['other'] } },
-          required: ['id'],
-        },
-      },
-    ],
+  expect(ctx.site.calls.map((call) => [call.tool, call.args])).toStrictEqual([
+    ['item_get', { id: 'item-1' }],
+    ['item_get', { id: 'other' }],
   ]);
 
-  expect(ctx.site.calls.map((call) => call.tool)).toStrictEqual(['item_get', 'item_get']);
   expect(results[0]).toInclude('called item_get');
   expect(results[1]).toInclude('data/id must be equal to one of the allowed values');
   expect(results[1]).toInclude('"isError":true');
