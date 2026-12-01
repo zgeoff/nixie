@@ -102,9 +102,9 @@ rerun a test file, pass its path to the command from this table, such as
   suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
 - Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
   it as friction. Don't wait for it.
-- Both commands first fetch the memory encoder's model files, install the headless browser, and
-  build the test bundles and the migrated-data template. Without them, a unit test skips or runs
-  past its limit.
+- `bun run test:related` and `bun run test <file>` first fetch the memory encoder's model files,
+  install the headless browser, and build the test bundles and the migrated-data template. Without
+  them, a unit test skips or runs past its limit.
 - For one file under `e2e/`, follow
   [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
