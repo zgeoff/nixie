@@ -106,7 +106,13 @@ async function setupTest() {
   onTestFinished(async () => {
     await writer.close();
 
-    await running;
+    // Bun runs no later hook once one throws, and a guest that fails to start Chromium still
+    // holds the handler's proxy
+    await running.catch(async (error: unknown) => {
+      await browser.stop();
+
+      throw error;
+    });
 
     await browser.stop();
   });
