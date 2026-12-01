@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // The pattern of each VAPID key, as base64url text: 65 bytes for the public key, and 32 for the
 // private key, which the settings entry holds.
-export const vapidPublicKeySchema = z
+const vapidPublicKeySchema = z
   .string()
   .regex(/^[A-Za-z0-9_-]{87}$/u, 'a VAPID public key, as 87 base64url characters');
 

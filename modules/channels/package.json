@@ -19,7 +19,6 @@
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/testing": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }
