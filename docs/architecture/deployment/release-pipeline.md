@@ -37,6 +37,10 @@ manifest, so the server knows the release it runs without reading a tag.
 Each image gets the tag `<version>` without the `v`, such as `nixie:0.4.0`, and no image gets
 `latest`, because every consumer pins a digest and a moving tag would invite an unpinned pull.
 
+release-please runs with a GitHub App installation token rather than the workflow's own token. A
+pull request that the workflow token opens runs no workflow, so the release pull request would never
+run the checks that `main` requires.
+
 ### Writing an image
 
 A new image follows these rules, because each image's size costs disk and pull time at every
@@ -44,23 +48,21 @@ rollout:
 
 - Start from the `-slim` variant of the base, such as `oven/bun:<version>-slim`, and add only the
   packages the image runs.
-- Install a browser's system libraries by name from Playwright's list for the base distro. Never run
+- Install a browser's system libraries by name, from the list that
+  `playwright install-deps --dry-run chromium` prints for the base distro. Never run
   `playwright install --with-deps`, because it adds a software renderer that Chromium does not use.
 - Install one browser at most. Pass `--no-shell` when the image runs headed Chromium, and install
   only the headless shell when the image never opens a window.
 - Delete a package cache, an installer or a build tool in the same `RUN` that adds it. A later layer
   that deletes a file hides it and still ships it.
-- Delete a layer's leftovers only in a stage that a later stage copies whole into one layer, when
-  the base image added them, because the base's own layers ship whatever the image deletes.
+- Remove files that the base image added by building in two stages: delete them in the first stage,
+  and copy that stage whole into one layer of the final image. A delete in the final image would not
+  help, because the base's own layers still ship them.
 - Add a browser image to the browser check in `scripts/images/check-browser-image.ts`, so the Images
   workflow starts its browser and draws CJK and Thai text.
 - Pin each apt package to an exact version.
 - Add the image to `scripts/images/image-size-budgets.ts`, at its compressed size plus 15%. The size
   check sums the config and layers in the image's registry manifest.
-
-release-please runs with a GitHub App installation token rather than the workflow's own token. A
-pull request that the workflow token opens runs no workflow, so the release pull request would never
-run the checks that `main` requires.
 
 ## The release workflow
 
@@ -121,10 +123,10 @@ flowchart LR
 
 The nixie image needs the sandbox digests, so the sandbox images go first. A failed nixie build
 stops the release before a web image exists that calls an API no image serves. The tag stage comes
-last because Renovate and every other reader find a release by its tag, so the notes and every image
-exist before a reader can see the version. A failure before the tag stage leaves untagged digests
-that nothing pins, and re-running the failed jobs resumes from the stage that failed with the
-digests the earlier stages recorded.
+after the notes and every image exist, and before the assets and the npm packages, because Renovate
+and every other reader find a release by its tag. A failure before the tag stage leaves untagged
+digests that nothing pins, and re-running the failed jobs resumes from the stage that failed with
+the digests the earlier stages recorded.
 
 The tag stage copies each digest's manifest to the tag byte for byte, so the tag names the digest
 the build pushed. It refuses before it tags anything when a repository already gives the version to
@@ -172,10 +174,10 @@ built.
 
 ## The release contract
 
-A deployment of the server images reads two assets of the GitHub release and nothing else of
-nixie's: no copy of a file from the repo, and no parse of the release notes. Each release publishes
+A deployment of the server images reads two assets of the GitHub release and takes nothing else from
+nixie: no copy of a file from the repo, and no parse of the release notes. Each release publishes
 both, and their shape is a contract that changes only in step with the readers. A host that runs the
-model gateway outside a container also reads a third asset, `model-gateway-linux-x64`, the gateway's
+model gateway outside a container reads one more asset, `model-gateway-linux-x64`, the gateway's
 binary, which the host pins by its sha256.
 
 - **`release.json`** holds the version, its tag and its commit; the server, web and backup images
@@ -196,9 +198,9 @@ A definitions repo, not a deployment, reads `definitions-manifest.schema.json`, 
 its `nixie.yaml`, which [the definitions format](../core/definitions.md#the-definitions-format)
 covers.
 
-The assets stage runs last because a deployment that finds `release.json` pins the images it lists,
-so every image must carry its version tag first. The release notes keep the same facts for a person,
-and a reader that parses them is outside the contract.
+The assets stage runs after the tag stage because a deployment that finds `release.json` pins the
+images it lists, so every image must carry its version tag first. The release notes keep the same
+facts for a person, and a reader that parses them is outside the contract.
 
 ## Build settings and publishing
 
@@ -261,11 +263,11 @@ an attestation at deploy yet.
 
 ## Compatibility checks
 
-Pull-request CI compares each pull request with the last release, the newest `v*` tag reachable from
-its base. Before the first release, CI skips the contract check, and the migration check lists every
-migration and refuses none. A pull request that changes neither the contract nor the database
-library skips both checks, and each push to main checks the pushed commit against the newest `v*`
-tag reachable from it.
+Pull-request CI compares the contract and the migrations of each pull request with the last release,
+the newest `v*` tag reachable from its base. Before the first release, CI skips the contract check,
+and the migration check lists every migration and refuses none. A pull request that changes neither
+the contract nor the database library skips both checks, and each push to main checks the pushed
+commit against the newest `v*` tag reachable from it.
 
 The contract check generates an OpenAPI document from the oRPC contract and diffs it with oasdiff
 against the copy the release tag holds. The repo commits that document beside the contract, and a
@@ -335,10 +337,10 @@ that uses `$ref` counts as breaking, because the check compares each subschema o
 The check compares the choices of a `oneOf` one by one only when a required string tag, such as a
 model profile's `harness`, keeps them apart. It counts any other `oneOf` change as breaking.
 
-On a pull request, the check compares with the copy on the pull request's base, so each pull request
-answers only for the change it adds. A pull request with a breaking change fails until its title
-marks a breaking change with `!`, because the squash merge makes the title the commit header, and
-release-please then lists the commit under the changelog's breaking changes. A title edit runs the
-check again. The release notes stage compares with the copy the last release tag holds, adds the
-list to the GitHub release, and carries it in `release.json`, so a break that merged with its marker
-never blocks the release.
+On a pull request, the config schema check compares with the copy on the pull request's base, so
+each pull request answers only for the change it adds. A pull request with a breaking change fails
+until its title marks a breaking change with `!`, because the squash merge makes the title the
+commit header, and release-please then lists the commit under the changelog's breaking changes. A
+title edit runs the check again. The release notes stage compares with the copy the last release tag
+holds, adds the list to the GitHub release, and carries it in `release.json`, so a break that merged
+with its marker never blocks the release.
