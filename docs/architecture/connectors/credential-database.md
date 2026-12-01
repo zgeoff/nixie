@@ -12,7 +12,7 @@ random, see [the database](../core/database.md#key-store-ids).
 
 ## Tables and keys
 
-The connections module owns five tables and writes every one of them.
+The connections module owns six tables and writes every one of them.
 
 | Table                  | Holds                                                                                                                                                  | Sealed under                             |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
@@ -20,6 +20,7 @@ The connections module owns five tables and writes every one of them.
 | `connections`          | the account, the label, the refresh token, its fingerprint and expiry, the granted and missing scopes, the status, the binding and the removal counter | the account key, and a token key         |
 | `consent_requests`     | each consent that began and has not finished, until the sweep removes it once it lapses or loses its key: the state's hash and the PKCE verifier       | a key of the consent's own               |
 | `connection_addresses` | each address of a connection's account, under its own reference                                                                                        | the account key                          |
+| `stored_credentials`   | each model key that the user stored from the admin page, with its name, its fingerprint and the time it was saved                                      | a key of its own                         |
 | `key_marks`            | each key ID that may belong to no row                                                                                                                  | nothing: a mark holds an ID and no value |
 
 Each sealed value binds its key ID, its table and its column as additional data, so a value copied

@@ -40,7 +40,7 @@ export const pageFeatures = [
   },
   {
     name: 'admin-page',
-    summary: 'Read health, and meet the passkey on a change',
+    summary: 'Read health, meet the passkey',
     ...buildFeatureFiles('admin-page'),
   },
   {

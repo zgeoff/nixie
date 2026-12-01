@@ -196,17 +196,36 @@ A task run of a definition keeps the connections its definition names for its li
   its starter could not. A task that the user started, or that a run with no pins started, pins
   nothing.
 
+## Turning a connection off
+
+The user turns a connection off and on again from
+[the admin page](../channels/client.md#the-admin-page), with a passkey. Off keeps the connection:
+its grant, its tokens and its keys stay, and no removal counter advances, so turning it on needs no
+new consent.
+
+- `turnConnectionOff` and `turnConnectionOn` set or clear `turned_off_at` on a connection whose
+  binding is `enabled`, and write a `connection.turned_off` or `connection.turned_on` record in the
+  same transaction. A change to the state the connection already holds writes nothing. A connection
+  whose Forget has begun is never changed, and answers as one that is not found.
+- A connection that is off has the status `disconnected` in the list, the status line and the events
+  block. A forgotten connection is never `disconnected`, and `disconnected` outranks
+  `needs_consent`, `failing` and `expiring`.
+- Every call through the connection fails with a refusal that says the user turned it off, including
+  a call whose context was read before the change. The Gmail poll skips it, and the status sweep
+  neither marks it nor counts it in a break notice.
+- A Forget of a connection that is off finishes as for any other.
+
 ## The status line
 
-The first message of a session lists each connection that is `needs_consent`, `failing` or
-`expiring`, and never one that is `forgotten`. A connection is `forgotten` from the moment its
-Forget begins, so a Forget that waits on its revocation never lists the connection. A connection's
-line holds its connector, label, account, status, reason, the time the status began, its last
-success, the removed tools and where to reconnect, which is Settings → Connections. The removed
-tools are the tools whose calls the status stops: a `needs_consent` connection stops every tool of
-its connector whose scopes it holds, and a `failing` or `expiring` one stops none. The line names up
-to 5 by name and counts the rest. Under the list, the message adds a rule for when to raise each
-kind of line.
+The first message of a session lists each connection that is `needs_consent`, `failing`, `expiring`
+or `disconnected`, and never one that is `forgotten`. A connection is `forgotten` from the moment
+its Forget begins, so a Forget that waits on its revocation never lists the connection. A
+connection's line holds its connector, label, account, status, reason, the time the status began,
+its last success, the removed tools and where to reconnect, which is Settings → Connections. The
+removed tools are the tools whose calls the status stops: a `needs_consent` connection stops every
+tool of its connector whose scopes it holds, a `disconnected` one stops every tool of its connector,
+and a `failing` or `expiring` one stops none. The line names up to 5 by name and counts the rest.
+Under the list, the message adds a rule for when to raise each kind of line.
 
 - The entry renders nothing, and the session opens with no connections line, while every connection
   and the model credential work.
@@ -243,6 +262,9 @@ a connection makes, read from the log:
 - a change into `needs_consent`, `failing` or `expiring`, from a `credential.status_changed` or a
   `connection.status_reached` record. The line gives the last success, the tools the status removed
   and where to reconnect;
+- a change into `disconnected`, from a `connection.turned_off` record. The line says that the user
+  turned the connection off, names the tools it stops and says to turn it on in Admin. A
+  `connection.turned_on` record gives a line of its own that says the connection is on again;
 - a return to `active` from any of them, from a `credential.status_changed` record or from the
   `connection.connected` record of a reconnect that renewed the connection. The line counts the tool
   calls that failed during the break, from the `connection.call_failed` records, and the job runs
