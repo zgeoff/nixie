@@ -204,7 +204,11 @@ test('it never claims an action that a stop cancelled before its first attempt, 
   await writeTaskControl(ctx.context, { taskID: step.lease.workID, control: 'restart' });
 
   const lease = await claimAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
-  const view = await waitForActionOutcome(ctx.context, queued.actionID, { timeoutMs: 0 });
+
+  const view = await waitForActionOutcome(ctx.context, queued.actionID, {
+    timeoutMs: 0,
+    ownerName: 'the owner',
+  });
 
   expect(lease).toBeNull();
 

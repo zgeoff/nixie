@@ -3,6 +3,7 @@ import { erasureFinishedCodec, readErasureParentIDs } from '@heynixie/log/erasur
 import type { EnvelopeRecord, Log, RecordKind } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
+import { capitalizeFirst } from '@heynixie/wire/text';
 
 export type ForgottenKind = 'memory' | 'moment' | 'message';
 
@@ -72,7 +73,7 @@ export function buildForgottenKind(
       }
     },
     render: (detail, settings) =>
-      `${settings.ownerName ?? 'the owner'} forgot ${detail.kind} ${detail.id}`,
+      `${capitalizeFirst(settings.ownerName)} forgot ${detail.kind} ${detail.id}`,
   };
 }
 

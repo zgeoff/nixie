@@ -28,7 +28,7 @@ test('it returns the outcome on the commit that settles the action, without poll
 
   const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
 
-  const waiting = waitForActionOutcome(ctx.context, queued.actionID);
+  const waiting = waitForActionOutcome(ctx.context, queued.actionID, { ownerName: 'the owner' });
 
   await runActionAttempt(ctx.context, lease, {
     connectors: new Map([
@@ -63,7 +63,7 @@ test('it returns "queued as" with the action ID once 10 s pass with the action p
     decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
   });
 
-  const waiting = waitForActionOutcome(ctx.context, queued.actionID);
+  const waiting = waitForActionOutcome(ctx.context, queued.actionID, { ownerName: 'the owner' });
 
   await waitForCondition(() => ctx.clock.countPending() === 1);
 

@@ -29,7 +29,7 @@ export interface TurnNoteReaderOptions {
   readonly log: Pick<Log, 'writer' | 'deploymentKey'>;
   readonly clock: Pick<Clock, 'now'>;
 
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   readonly defaultZone: string;
 

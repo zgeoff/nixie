@@ -8,7 +8,7 @@ export interface CheckerRule {
 }
 
 export function buildCheckerRules(
-  ownerName: string | null,
+  ownerName: string,
   prompts: PromptOverrides,
 ): readonly CheckerRule[] {
   return [

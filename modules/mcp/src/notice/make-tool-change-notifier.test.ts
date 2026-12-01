@@ -226,6 +226,14 @@ async function setupTest() {
             memory: () =>
               buildStubMemory({ pinned: [], pinnedUse: { items: 0, tokens: 0, budget: 2000 } }),
             defaultZone: 'Australia/Sydney',
+            memorySettings: { ownerName: 'the owner' },
+            messaging: {
+              directory: [],
+              unlisted: [],
+              hopLimit: 20,
+              ownerName: 'the owner',
+              agentName: null,
+            },
             clearFetchPauses: () => {},
             log: () => {},
           });

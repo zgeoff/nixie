@@ -59,7 +59,7 @@ export function createServerCoding(options: ServerCodingOptions): ServerCoding |
     },
     settings,
     logEvent: options.log,
-    ownerName: options.config.owner.name ?? 'the user',
+    ownerName: options.config.owner.name,
   };
 
   const adapter = buildATCAdapter({

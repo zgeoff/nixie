@@ -5,7 +5,7 @@ import { match } from 'ts-pattern';
 export const silentEndToolName = 'turn.end_silently';
 
 export function buildSilentEndTool(messaging: Pick<TaskMessaging, 'ownerName'>): ToolDefinition {
-  const owner = messaging.ownerName ?? 'the owner';
+  const owner = messaging.ownerName;
 
   return {
     name: silentEndToolName,

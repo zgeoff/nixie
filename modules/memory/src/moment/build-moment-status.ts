@@ -4,7 +4,7 @@ import { renderWeekCount } from './render-week-count';
 
 export function buildMomentStatus(
   readWeekCount: (at: number) => Promise<MomentWeekCount>,
-  ownerName: string | null,
+  ownerName: string,
 ): StatusEntry {
   return {
     name: 'moments_kept',

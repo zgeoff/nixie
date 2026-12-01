@@ -284,7 +284,7 @@ export interface TaskStartBounds {
 // name, and the source of the IDs that fence untrusted text.
 export interface InboxRenderContext {
   readonly at: string;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly mint: () => string;
 
   // what the kind's read fetched beside the record, or undefined for a kind with no read
@@ -311,7 +311,7 @@ export interface TaskMessaging {
   // the profiles of tasks in no directory, which only labels read
   readonly unlisted: readonly TaskProfile[];
   readonly hopLimit: number;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly agentName: string | null;
 }
 

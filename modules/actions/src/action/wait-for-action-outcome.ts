@@ -9,7 +9,7 @@ import { readOutcomeImages } from './read-outcome-images';
 
 export interface WaitForActionOutcomeOptions {
   readonly timeoutMs?: number;
-  readonly ownerName?: string | null;
+  readonly ownerName: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -17,7 +17,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 export async function waitForActionOutcome(
   context: TasksContext,
   actionID: string,
-  options: WaitForActionOutcomeOptions = {},
+  options: WaitForActionOutcomeOptions,
 ): Promise<ModelView> {
   const deadline = context.clock.now() + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
@@ -28,7 +28,7 @@ export async function waitForActionOutcome(
   try {
     const row = await waitForSettledRow(context, { actionID, deadline, wake });
 
-    return await readModelView(context, row, options.ownerName ?? null);
+    return await readModelView(context, row, options.ownerName);
   } finally {
     wake.stop();
   }
@@ -87,7 +87,7 @@ async function waitForCommit(wake: RecordWake, wait: CommitWait): Promise<void> 
 async function readModelView(
   context: TasksContext,
   row: SettledRow,
-  ownerName: string | null,
+  ownerName: string,
 ): Promise<ModelView> {
   const sequence = row.outcome_sequence;
 

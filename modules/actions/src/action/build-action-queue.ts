@@ -16,7 +16,7 @@ export interface ActionQueueBridge {
 }
 
 export interface ActionQueueOptions {
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   // the lapse of each family, as the server config sets it; the defaults apply when absent
   readonly proposalConfig?: ProposalConfig | undefined;
@@ -24,7 +24,7 @@ export interface ActionQueueOptions {
 
 export function buildActionQueue(
   context: TasksContext,
-  options?: ActionQueueOptions,
+  options: ActionQueueOptions,
 ): ActionQueueBridge {
   const steps = new Map<string, TaskClaim>();
 
@@ -116,7 +116,7 @@ export function buildActionQueue(
       waitForOutcome: async (actionID, timeoutMs) => {
         const view = await waitForActionOutcome(context, actionID, {
           timeoutMs,
-          ownerName: options?.ownerName ?? null,
+          ownerName: options.ownerName,
         });
 
         return toActionOutcome(view);

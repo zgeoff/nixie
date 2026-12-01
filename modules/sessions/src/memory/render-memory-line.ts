@@ -25,7 +25,7 @@ export function renderMemoryLine(
   options: MemoryLineOptions,
   next: NextVersion | null = null,
 ): string {
-  const owner = options.ownerName ?? 'the owner';
+  const owner = options.ownerName;
 
   if (version.isBridge === true) {
     return [

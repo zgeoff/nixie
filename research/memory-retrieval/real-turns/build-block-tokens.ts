@@ -58,7 +58,7 @@ export function buildBlockTokens(
   previousPinned: readonly MemoryRef[] | null = null,
 ): BlockTokens {
   const at = new Date(turn.recordedAt);
-  const lines = { ownerName: options.ownerName, defaultZone: options.defaultZone, now: at };
+  const lines = { ownerName: options.ownerName ?? 'the owner', defaultZone: options.defaultZone, now: at };
   const wrap = (type: Parameters<typeof renderSystemMessage>[0]['type'], body: string | null): number =>
     body === null ? 0 : countTextTokens(renderSystemMessage({ type, at: formatMessageTime(at, null, lines), body }));
 

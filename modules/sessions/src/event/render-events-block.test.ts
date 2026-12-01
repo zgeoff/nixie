@@ -44,7 +44,7 @@ test('it ends with how many more events happened past the listed ones', () => {
   const block = renderEventsBlock(
     [{ sequence: 1, at: Date.UTC(2025, 9, 14, 9, 0), render: () => 'A bell rang.' }],
     3,
-    { ownerName: null, timeZone: 'UTC' },
+    { ownerName: 'the owner', timeZone: 'UTC' },
   );
 
   expect(block).toBe(

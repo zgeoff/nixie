@@ -14,7 +14,7 @@ export function buildTaskMessageTool(
   context: Pick<TasksContext, 'clock' | 'definitions' | 'log' | 'readDefinitionVersion'>,
   messaging: TaskMessaging,
 ): ToolDefinition {
-  const owner = messaging.ownerName ?? 'the owner';
+  const owner = messaging.ownerName;
 
   return {
     name: 'task.message',
@@ -120,7 +120,7 @@ export function buildTaskMessageTool(
 }
 
 function renderRefusal(messaging: TaskMessaging, refusal: TaskMessageRefusal): string {
-  const owner = messaging.ownerName ?? 'the owner';
+  const owner = messaging.ownerName;
 
   return match(refusal)
     .with({ reason: 'empty_body' }, () => 'a message needs a body')

@@ -229,7 +229,7 @@ test("it moves a part file that another prompt reads, and the seed after the mer
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       throw error;
     },
@@ -304,7 +304,7 @@ test('it exports the edited entry and files that the approval holds', async () =
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       throw error;
     },
@@ -357,7 +357,7 @@ test('it records the pull request on the thread of the proposal, for the answer 
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       throw error;
     },
@@ -415,7 +415,7 @@ test('it exports each approval once', async () => {
 
   await ctx.approvePrompt('k3x9m2p7qa');
 
-  const kinds = [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })];
+  const kinds = [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })];
 
   await runDefinitionsExports({ log: ctx.log, repo: ctx.repo, kinds, onError: () => {} });
 
@@ -465,7 +465,7 @@ test('it records the pull request it already opened when an export mark outlives
 
   invariant(approved.status === 'approved');
 
-  const kind = buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null });
+  const kind = buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' });
 
   await runDefinitionsExports({ log: ctx.log, repo: ctx.repo, kinds: [kind], onError: () => {} });
 
@@ -541,7 +541,7 @@ test('it opens one pull request when a retry follows a pull request write whose 
 
   invariant(approved.status === 'approved');
 
-  const kind = buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null });
+  const kind = buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' });
   const errors: unknown[] = [];
 
   ctx.repo.loseNextAnswer();
@@ -633,7 +633,7 @@ test('it writes a later approval of the same prompt onto its open pull request a
     },
   ]);
 
-  const kinds = [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })];
+  const kinds = [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })];
 
   const first = await ctx.approvePrompt('k3x9m2p7qa');
 
@@ -704,7 +704,7 @@ test('it passes an export to onError when the definitions repo has no manifest',
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       errors.push(error);
     },
@@ -749,7 +749,7 @@ test('it passes an export to onError when the files on the base branch leave no 
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       errors.push(error);
     },
@@ -808,7 +808,7 @@ test('it passes an export to onError when the definitions after the change fail 
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       errors.push(error);
     },
@@ -865,7 +865,7 @@ test('it opens a pull request beside a file that the seed skips, such as a hidde
   await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: null })],
+    kinds: [buildPromptChangeKind(ctx.log, { agentName: null, ownerName: 'the owner' })],
     onError: (error) => {
       throw error;
     },

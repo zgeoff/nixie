@@ -57,7 +57,7 @@ test('it puts a persona before the frame', () => {
     {
       persona: 'You are calm.',
       skillCatalog: null,
-      owner: { name: null },
+      owner: { name: 'your human' },
       task: { name: 'Tide tables', brief: 'Find the high tides.', reportTargetSentence: '' },
     },
     {},
@@ -66,19 +66,19 @@ test('it puts a persona before the frame', () => {
   expect(prompt).toStartWith('You are calm.\n\nYou are "Tide tables", a task working for');
 });
 
-test('it names the owner as the owner when no name is set', () => {
+test('it names your human when the name is your human', () => {
   const prompt = renderPrompt(
     'task',
     {
       persona: '',
       skillCatalog: null,
-      owner: { name: null },
+      owner: { name: 'your human' },
       task: { name: 'Tide tables', brief: 'Find the high tides.', reportTargetSentence: '' },
     },
     {},
   );
 
-  expect(prompt).toStartWith('You are "Tide tables", a task working for the owner.');
+  expect(prompt).toStartWith('You are "Tide tables", a task working for your human.');
 });
 
 test('it renders the same prompt whatever the brief says, so every turn and session of a task reads one text', () => {

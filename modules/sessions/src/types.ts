@@ -96,7 +96,7 @@ export interface MemoryApproval {
 }
 
 export interface MemoryLineOptions extends MessageTimeOptions {
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 }
 
 export interface PinnedCoreUse {
@@ -156,7 +156,7 @@ export interface ConversationMemory {
 export interface ConversationMemorySettings {
   readonly rebuildTokens: number;
 
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   readonly agentNames: readonly string[];
 }
@@ -401,7 +401,7 @@ export interface NotedEvent<Detail> {
 }
 
 export interface EventSettings {
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   readonly timeZone: string;
 }

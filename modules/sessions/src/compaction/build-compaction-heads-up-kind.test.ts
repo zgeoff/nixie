@@ -89,7 +89,7 @@ test('it lists the heads-up after ten earlier events fill the block', async () =
       buildCompactionHeadsUpKind(ctx.tasks.context.log, { threshold: 0.8, headsUp: 0.7 }),
     ]),
     { after: 0, through: turn.sequence },
-    { ownerName: null, timeZone: 'UTC' },
+    { ownerName: 'the owner', timeZone: 'UTC' },
   );
 
   expect(note?.split('\n').at(-1)).toEndWith(
@@ -393,6 +393,6 @@ test('it says how many tokens are left when fewer than a thousand are', async ()
   const kind = buildCompactionHeadsUpKind(ctx.tasks.context.log, { threshold: 0.8, headsUp: 0.7 });
 
   expect(
-    kind.render({ tokensLeft: 640, threshold: 0.8 }, { ownerName: null, timeZone: 'UTC' }),
+    kind.render({ tokensLeft: 640, threshold: 0.8 }, { ownerName: 'the owner', timeZone: 'UTC' }),
   ).toBe('Compaction in about 640 tokens (at 80% of the window). Save anything worth keeping now.');
 });

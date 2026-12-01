@@ -54,6 +54,14 @@ export async function startTestConversation(
     credentials: await createTestCredentials({
       model_credentials: { anthropic: 'not-a-real-key' },
     }),
+    memorySettings: { ownerName: 'the owner' },
+    messaging: {
+      directory: [],
+      unlisted: [],
+      hopLimit: 20,
+      ownerName: 'the owner',
+      agentName: null,
+    },
     sandboxes: server.sandboxes,
     tools: server.endpoint,
     toolNames: options.toolNames ?? [],

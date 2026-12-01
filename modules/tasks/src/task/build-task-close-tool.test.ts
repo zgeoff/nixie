@@ -355,7 +355,7 @@ test('it declares a note effect with no destination, so the starter rule allows 
 test('it shows the model no sandbox in the name, description or schema of a task tool', async () => {
   const ctx = await setupTest();
 
-  const messaging = { hopLimit: 20, ownerName: null };
+  const messaging = { hopLimit: 20, ownerName: 'the owner' };
 
   const tools = [
     buildTaskCloseTool(ctx.context, buildStartedDirectory('x')),

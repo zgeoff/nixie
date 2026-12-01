@@ -50,7 +50,7 @@ test("it advertises a second runner's start as a tool of its own under its own n
 
   const tool = buildRunnerStartTool(
     ctx.twoRunnersContext,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
     { name: 'atc.start', description: 'Starts an atc task.', runner: 'atc' },
   );

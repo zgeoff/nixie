@@ -33,7 +33,7 @@ export interface GateContext {
   readonly clock: Pick<Clock, 'now'>;
   readonly defaultZone: string;
   readonly limits: GateLimits;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly ownerPronouns: OwnerPronouns;
   readonly getPromptsInForce: () => PromptsInForce;
 }

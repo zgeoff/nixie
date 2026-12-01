@@ -37,7 +37,7 @@ function setupTest() {
           defaultTarget: 'cloud/cloud',
         },
       }),
-      owner: { name: null, pronouns: { they: 'they', their: 'their' } },
+      owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
     },
     secrets: {
       resolveCredential: () => ({
@@ -118,7 +118,7 @@ function setupTest() {
         }),
       };
 
-      const messaging = { hopLimit: 20, ownerName: null };
+      const messaging = { hopLimit: 20, ownerName: 'the owner' };
       const tool = buildTaskStartTool(context, messaging, buildMockTaskStartBounds());
 
       const watcherTool = buildRunnerStartTool(context, messaging, buildMockTaskStartBounds(), {

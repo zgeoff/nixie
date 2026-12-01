@@ -75,7 +75,7 @@ test('it lists the oldest 10 events of every kind, then how many more', async ()
   const note = await readEventsNote(
     registry,
     { after: 0, through: 12 },
-    { ownerName: null, timeZone: 'UTC' },
+    { ownerName: 'the owner', timeZone: 'UTC' },
   );
 
   expect(note?.split('\n').slice(-3)).toStrictEqual([
@@ -108,7 +108,11 @@ test('it has each kind complete only its events that the block lists', async () 
     },
   ]);
 
-  await readEventsNote(registry, { after: 0, through: 12 }, { ownerName: null, timeZone: 'UTC' });
+  await readEventsNote(
+    registry,
+    { after: 0, through: 12 },
+    { ownerName: 'the owner', timeZone: 'UTC' },
+  );
 
   expect(completed).toStrictEqual([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]);
 });
@@ -138,7 +142,7 @@ test('it merges the events of every kind, oldest first', async () => {
   const note = await readEventsNote(
     registry,
     { after: 0, through: 4 },
-    { ownerName: null, timeZone: 'UTC' },
+    { ownerName: 'the owner', timeZone: 'UTC' },
   );
 
   expect(note).toBe(

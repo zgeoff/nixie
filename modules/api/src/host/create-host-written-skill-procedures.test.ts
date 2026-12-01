@@ -152,6 +152,7 @@ test('#list shows the pull request that carries a written skill to the definitio
   );
 
   await runSkillExports({
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     log: ctx.log,
     repo: {
       readBaseRevision: () => Promise.resolve('revision-a'),

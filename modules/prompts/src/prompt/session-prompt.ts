@@ -30,6 +30,6 @@ function buildSessionValues(context: SessionContext): PromptValues<typeof sessio
   return {
     persona: context.persona,
     skillCatalog: context.skillCatalog ?? '',
-    'owner.name': context.owner.name ?? 'the owner',
+    'owner.name': context.owner.name,
   };
 }

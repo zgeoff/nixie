@@ -86,7 +86,7 @@ test('it names the owner in general terms when the configuration sets no name', 
   const note = await readEventsNote(
     buildEventRegistry([buildProposalMergeKind(ctx.memory.log)]),
     { after: 0, through: 100 },
-    { ownerName: null, timeZone: 'UTC' },
+    { ownerName: 'the owner', timeZone: 'UTC' },
   );
 
   invariant(first.status === 'proposed');

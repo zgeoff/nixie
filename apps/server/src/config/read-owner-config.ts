@@ -7,7 +7,7 @@ export function readOwnerConfig(
   readSetting: (reference: string) => string,
 ): OwnerConfig {
   return {
-    name: config.name === null ? null : readOwnerValue(config.name, readSetting),
+    name: readOwnerValue(config.name, readSetting),
     pronouns: {
       they: readOwnerValue(config.pronouns.they, readSetting),
       their: readOwnerValue(config.pronouns.their, readSetting),

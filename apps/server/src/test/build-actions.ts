@@ -24,7 +24,7 @@ export interface ActionsOptions {
   readonly log: Logger;
 
   // the owner's name from the config, which the model reads in the question about an unknown outcome
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 
   // the lapse of each family, as the server config sets it
   readonly proposalConfig?: ProposalConfig | undefined;

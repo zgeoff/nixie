@@ -10,7 +10,7 @@ import { renderTaskState } from './render-task-state';
 export interface TurnTaskStateQuery {
   readonly taskID: string;
   readonly stepKey: string;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly start: SessionStart | null;
 }
 

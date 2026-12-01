@@ -151,7 +151,7 @@ test('it adds the matching memory to the result of a start as related, from the 
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
     { read, timeoutMs: 1000, log },
   );
@@ -209,7 +209,7 @@ test('it gives the started task a short ID', async () => {
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -233,7 +233,7 @@ test('it gives a repeated start of the same name in one step the task the first 
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -265,7 +265,7 @@ test('it gives two overlapping starts of the same name in one step one task', as
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -296,7 +296,7 @@ test('it starts a second task for another name in the same step', async () => {
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -335,7 +335,7 @@ test('it starts nothing for a call from a step that lost its task', async () => 
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -372,7 +372,7 @@ test('it refuses a task with a blank name', async () => {
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -393,7 +393,7 @@ test('it refuses a task with a blank brief', async () => {
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -410,7 +410,7 @@ test('it shows the model each selectable model as an enum value, with its descri
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds({
       models: [
         { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
@@ -446,7 +446,7 @@ test('it refuses a start whose report shape holds a keyword it cannot enforce, a
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -482,7 +482,7 @@ test('it starts a task with the report shape it is given, as its option', async 
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -525,7 +525,7 @@ test('it shows the model no model choice when no model is selectable', async () 
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -538,7 +538,7 @@ test('it starts a stranger on a selectable model with the tools it asks for, and
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds({
       models: [
         { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
@@ -653,7 +653,7 @@ test.each([
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds({
       models: [
         { name: 'second-look', profile: 'router-b', description: 'Another family', missing: [] },
@@ -707,7 +707,7 @@ test.each(['mcp__nixie__memory_recall', 'memory.recall'])(
 
     const tool = buildTaskStartTool(
       ctx.context,
-      { hopLimit: 20, ownerName: null },
+      { hopLimit: 20, ownerName: 'the owner' },
       buildMockTaskStartBounds(),
     );
 
@@ -901,7 +901,7 @@ test('it starts a task that is kept open when the start sets disposable to false
 
   const tool = buildTaskStartTool(
     ctx.context,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 
@@ -1093,7 +1093,7 @@ test('it starts a task with the own log when the start sets none', async () => {
   expect(setup.options?.log).toBe('own');
 });
 
-test('it describes a task as work that needs its own context, whether the owner asked or the model saw it needed', async () => {
+test('it describes a task as work that needs its own context, without saying who asked for it', async () => {
   const ctx = await setupTest();
 
   const tool = buildTaskStartTool(
@@ -1103,7 +1103,7 @@ test('it describes a task as work that needs its own context, whether the owner 
   );
 
   expect(tool.description).toStartWith(
-    'Starts a new task for work that needs its own context, can wait, or lasts beyond this turn, whether Robin asked for it or you saw it needed doing. Give it a short name,',
+    'Starts a new task for work that needs its own context, can wait, or lasts beyond this turn. Give it a short name,',
   );
 });
 
@@ -1112,7 +1112,11 @@ test('it refuses a start with self notes through the public tool path, with the 
   const claim = await createTestConversationClaim(ctx.context, 'Tidy my self-notes weekly.');
 
   const registry = buildToolRegistry([
-    buildTaskStartTool(ctx.context, { hopLimit: 20, ownerName: null }, buildMockTaskStartBounds()),
+    buildTaskStartTool(
+      ctx.context,
+      { hopLimit: 20, ownerName: 'the owner' },
+      buildMockTaskStartBounds(),
+    ),
   ]);
 
   const result = await runToolCall(
@@ -1167,7 +1171,7 @@ test("it advertises only the default runner's input, as a plain object with no o
 
   const tool = buildTaskStartTool(
     ctx.twoRunnersContext,
-    { hopLimit: 20, ownerName: null },
+    { hopLimit: 20, ownerName: 'the owner' },
     buildMockTaskStartBounds(),
   );
 

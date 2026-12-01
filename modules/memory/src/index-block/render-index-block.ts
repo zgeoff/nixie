@@ -10,7 +10,7 @@ import type { RowState } from './types';
 export interface IndexRenderOptions {
   readonly budget: number;
   readonly openTopicItems: number;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
 }
 
 // While the block is over its budget, it folds sub-topics first, then topics, then drops topics

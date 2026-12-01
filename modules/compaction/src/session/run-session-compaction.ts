@@ -47,7 +47,7 @@ export interface CompactionRequest {
   readonly systemPrompt: string;
 
   readonly at: string;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly prompts: PromptOverrides;
 }
 

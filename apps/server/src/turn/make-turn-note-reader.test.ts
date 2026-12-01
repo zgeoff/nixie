@@ -67,6 +67,14 @@ function setupTest() {
           context: server.context,
           models: buildTestModelsConfig({ modelURL: 'http://127.0.0.1:1' }),
           credentials,
+          memorySettings: { ownerName: 'the owner' },
+          messaging: {
+            directory: [],
+            unlisted: [],
+            hopLimit: 20,
+            ownerName: 'the owner',
+            agentName: null,
+          },
           sandboxes: server.sandboxes,
           tools: server.endpoint,
           toolNames: [],
@@ -81,7 +89,7 @@ function setupTest() {
             {
               log: server.context.log,
               clock: server.context.clock,
-              ownerName: null,
+              ownerName: 'the owner',
               defaultZone: 'UTC',
               compaction: { threshold: 0.8, headsUp: 0.7 },
               forgetNotices: {
@@ -790,7 +798,7 @@ test("it lists a finished note forget in the next turn's events as by the owner 
 
   const turn = await conversation.send('And tomorrow?');
 
-  expect(turn.input[0]?.text).toInclude(`the owner forgot note ${written.shortID}`);
+  expect(turn.input[0]?.text).toInclude(`The owner forgot note ${written.shortID}`);
 });
 
 test("it adds no line to the next turn's events for a note forget by the assistant", async () => {
@@ -901,7 +909,7 @@ test("it lists a finished memory forget in the next turn's events by its ID alon
 
   const events = turn.input[0]?.text.replaceAll(/<owner-message[\s\S]*?<\/owner-message>/gu, '');
 
-  expect(events).toMatch(/the owner forgot memory \w+/u);
+  expect(events).toMatch(/The owner forgot memory \w+/u);
   expect(events).not.toInclude('thermostat');
 });
 
@@ -1052,7 +1060,7 @@ test("it lists the owner's forget of a message in the next turn's events by the 
 
   const turn = await ctx.readNextTurn();
 
-  expect(turn).toInclude(`the owner forgot message ${String(ctx.message)}`);
+  expect(turn).toInclude(`Your human forgot message ${String(ctx.message)}`);
   expect(turn).not.toInclude('blue pot');
 });
 

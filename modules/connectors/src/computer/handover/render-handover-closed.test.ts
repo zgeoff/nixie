@@ -4,7 +4,7 @@ import { renderHandoverClosed } from './render-handover-closed';
 
 function setupTest() {
   return {
-    buildContext: (ownerName: string | null) => ({
+    buildContext: (ownerName: string) => ({
       at: 'Tue 3 Mar, 09:12, London',
       ownerName,
       mint: () => 'fence-1',
@@ -36,10 +36,10 @@ test('it tells the assistant that it withdrew its ask, in the owner’s name', (
   );
 });
 
-test('it names the user when the owner has no name, for a withdrawn ask', () => {
+test('it keeps a lowercase owner name as given in a withdrawn ask', () => {
   const ctx = setupTest();
 
-  expect(renderHandoverClosed(ctx.buildClosed('assistant', 90), ctx.buildContext(null))).toInclude(
-    '[#92] You withdrew your ask for the user to take over the computer.',
-  );
+  expect(
+    renderHandoverClosed(ctx.buildClosed('assistant', 90), ctx.buildContext('your human')),
+  ).toInclude('[#92] You withdrew your ask for your human to take over the computer.');
 });

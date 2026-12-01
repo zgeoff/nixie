@@ -23,7 +23,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
       clock: { now: () => Date.now() },
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
   );

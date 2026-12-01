@@ -2,6 +2,7 @@ import { erasureFinishedCodec } from '@heynixie/log/erasure';
 import type { EnvelopeRecord, Log } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
+import { capitalizeFirst } from '@heynixie/wire/text';
 import { noteForgottenCodec } from '../record/note-forgotten-codec';
 
 export interface NoteForgottenEvent {
@@ -11,8 +12,8 @@ export interface NoteForgottenEvent {
 const defaultReadLimit = 1000;
 
 // The notebook's one entry in the events block: a line for each finished note forget by the user,
-// such as "Sam forgot note n4w8k2c6rd", with the owner's name or "the owner" when it is unset, as
-// the session prompt says. A forget by the assistant adds no line.
+// such as "Sam forgot note n4w8k2c6rd", with the owner's name, as the session
+// prompt says. A forget by the assistant adds no line.
 export function buildNoteForgottenKind(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   readLimit = defaultReadLimit,
@@ -56,7 +57,7 @@ export function buildNoteForgottenKind(
       return events;
     },
     render: (detail, settings) =>
-      `${settings.ownerName ?? 'the owner'} forgot note ${detail.shortID}`,
+      `${capitalizeFirst(settings.ownerName)} forgot note ${detail.shortID}`,
   };
 }
 

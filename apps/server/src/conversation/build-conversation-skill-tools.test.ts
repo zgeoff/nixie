@@ -169,7 +169,7 @@ function setupTest() {
         run: () => Promise.reject(new Error('mail.send runs as an action, never inside the turn')),
       };
 
-      const bridge = buildActionQueue(rules.context);
+      const bridge = buildActionQueue(rules.context, { ownerName: 'the owner' });
 
       const callMailSend = (claim: StartedClaim, to: string) => {
         const registry = buildToolRegistry([sendMail]);

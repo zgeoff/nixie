@@ -45,13 +45,16 @@ export interface ConversationRunnerOptions {
   readonly status?: ConversationRun['status'];
 
   readonly memory: () => ConversationMemory;
-  readonly memorySettings?: Partial<ConversationMemorySettings>;
+
+  // the owner's name comes from the config, so the caller always names it
+  readonly memorySettings: Partial<Omit<ConversationMemorySettings, 'ownerName'>> &
+    Pick<ConversationMemorySettings, 'ownerName'>;
 
   readonly compaction?: Partial<CompactionSettings>;
 
   readonly defaultZone?: string;
 
-  readonly messaging?: TaskMessaging;
+  readonly messaging: TaskMessaging;
 
   readonly imageBudget?: ImageTally;
 
@@ -80,9 +83,8 @@ export interface ConversationRunner {
   readonly stop: () => Promise<void>;
 }
 
-const defaultMemorySettings: ConversationMemorySettings = {
+const defaultMemorySettings: Omit<ConversationMemorySettings, 'ownerName'> = {
   rebuildTokens: 30_000,
-  ownerName: null,
   agentNames: [],
 };
 
@@ -90,14 +92,6 @@ const defaultCompaction: CompactionSettings = {
   threshold: 0.8,
   headsUp: 0.7,
   summaryTokens: 2000,
-};
-
-const defaultMessaging: TaskMessaging = {
-  directory: [],
-  unlisted: [],
-  hopLimit: 20,
-  ownerName: null,
-  agentName: null,
 };
 
 export async function startConversationRunner(
@@ -149,7 +143,7 @@ export async function startConversationRunner(
     status: options.status ?? buildDefaultStatus(),
 
     defaultZone: options.defaultZone ?? 'UTC',
-    messaging: options.messaging ?? defaultMessaging,
+    messaging: options.messaging,
     imageBudget: options.imageBudget ?? sessionImageBudget,
     session: makeSessionGuard(shutdown.signal),
   };

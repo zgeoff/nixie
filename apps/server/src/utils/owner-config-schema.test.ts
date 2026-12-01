@@ -10,10 +10,13 @@ test("it reads the owner's name and pronouns", () => {
   expect(result.data).toStrictEqual({ name: 'Avery', pronouns: { they: 'she', their: 'her' } });
 });
 
-test('it reads no name and they and their when the section sets neither', () => {
+test('it defaults the name to your human, and they and their, when the section sets none', () => {
   const result = ownerConfigSchema.safeParse({});
 
-  expect(result.data).toStrictEqual({ name: null, pronouns: { they: 'they', their: 'their' } });
+  expect(result.data).toStrictEqual({
+    name: 'your human',
+    pronouns: { they: 'they', their: 'their' },
+  });
 });
 
 test('it refuses an empty name', () => {

@@ -9,7 +9,7 @@ import type { ProposalsToolDeps } from '../proposal/types';
 export interface ConversationMemory {
   readonly readStore: () => MemoryToolStore | null;
   readonly clock: Pick<Clock, 'now'>;
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly defaultZone: string;
 
   // the tools that list and withdraw the proposals of every family, memory's among them

@@ -55,7 +55,7 @@ test('it calls the owner the owner when the deployment names no one', () => {
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 2000,
-    ownerName: null,
+    ownerName: 'the owner',
     prompts: {},
   });
 
@@ -69,7 +69,7 @@ test('it derives the word target from the token cap', () => {
   const rendered = renderCompactionInstruction({
     at: 'Tue 14 Oct, 22:50, Sydney',
     summaryTokens: 3000,
-    ownerName: null,
+    ownerName: 'the owner',
     prompts: {},
   });
 

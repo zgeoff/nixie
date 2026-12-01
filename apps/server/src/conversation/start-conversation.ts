@@ -4,7 +4,7 @@ import type { ModelCredentials, ModelsConfig } from '@heynixie/models';
 import { bindHarness, resolveModelCredentials, resolveRoleProfile } from '@heynixie/models';
 import type { SandboxAdapter, SandboxImageKey } from '@heynixie/sandbox';
 import { sandboxSizes } from '@heynixie/sandbox';
-import type { ConversationMemory, ConversationMemorySettings } from '@heynixie/sessions/memory';
+import type { ConversationMemory } from '@heynixie/sessions/memory';
 import type { ConversationRunner, ConversationRunnerOptions } from '@heynixie/sessions/runner';
 import {
   buildGuestCommand,
@@ -34,13 +34,13 @@ export interface ConversationOptions {
   readonly status?: ConversationRunnerOptions['status'];
 
   readonly memory: () => ConversationMemory;
-  readonly memorySettings?: Partial<ConversationMemorySettings>;
+  readonly memorySettings: ConversationRunnerOptions['memorySettings'];
 
   readonly compaction?: CompactionSettings;
 
   readonly defaultZone?: string;
 
-  readonly messaging?: TaskMessaging;
+  readonly messaging: TaskMessaging;
 
   readonly turnInputs?: ConversationRunnerOptions['turnInputs'];
 
@@ -88,10 +88,10 @@ export function startConversation(options: ConversationOptions): Promise<Convers
       : { loadOrPinSkillCatalog: options.loadOrPinSkillCatalog }),
     ...(options.status === undefined ? {} : { status: options.status }),
     memory: options.memory,
-    ...(options.memorySettings === undefined ? {} : { memorySettings: options.memorySettings }),
+    memorySettings: options.memorySettings,
     ...(options.compaction === undefined ? {} : { compaction: options.compaction }),
     ...(options.defaultZone === undefined ? {} : { defaultZone: options.defaultZone }),
-    ...(options.messaging === undefined ? {} : { messaging: options.messaging }),
+    messaging: options.messaging,
     ...(options.turnInputs === undefined ? {} : { turnInputs: options.turnInputs }),
     ...(options.gateway === undefined ? {} : { gateway: options.gateway }),
     clearFetchPauses: options.clearFetchPauses,

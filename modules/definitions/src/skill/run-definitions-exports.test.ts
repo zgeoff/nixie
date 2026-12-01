@@ -115,7 +115,7 @@ test('it exports a second change kind beside skills through the same pull reques
     log: ctx.log,
     repo: ctx.repo,
     kinds: [
-      buildSkillChangeKind({ title: null, message: null, agentName: null, ownerName: null }),
+      buildSkillChangeKind({ title: null, message: null, agentName: null, ownerName: 'the owner' }),
       stubKind,
     ],
     onError: () => {},
@@ -332,7 +332,9 @@ test('it exports a good skill and reports the error of a skill whose stored file
   const result = await runDefinitionsExports({
     log: ctx.log,
     repo: ctx.repo,
-    kinds: [buildSkillChangeKind({ title: null, message: null, agentName: null, ownerName: null })],
+    kinds: [
+      buildSkillChangeKind({ title: null, message: null, agentName: null, ownerName: 'the owner' }),
+    ],
     onError,
   });
 

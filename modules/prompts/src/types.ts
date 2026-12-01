@@ -5,11 +5,12 @@ import type { ProposalConfig, ProposalContext, ProposalOutcome } from '@heynixie
 import type { promptsOverrideProposedCodec } from './override/prompts-override-proposed-codec';
 
 interface PromptOwner {
-  readonly name: string | null;
+  readonly name: string;
 }
 
 export interface PromptContexts {
-  readonly 'content-checker': { readonly owner: PromptOwner };
+  // the memory checker eval alone passes a null name
+  readonly 'content-checker': { readonly owner: { readonly name: string | null } };
   readonly 'retirement-checker': Readonly<Record<string, never>>;
   readonly session: {
     readonly persona: string;

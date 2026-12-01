@@ -2,6 +2,7 @@ import type { Log } from '@heynixie/log/records';
 import type { ProposalTables } from '@heynixie/proposals';
 import type { EventKind, NotedEvent } from '@heynixie/sessions/events';
 import type { TurnNoteRange } from '@heynixie/sessions/turn';
+import { capitalizeFirst } from '@heynixie/wire/text';
 import type { MemoryTables, ProposalOrigin } from '../types';
 
 export interface ProposalMergeEvent {
@@ -28,12 +29,10 @@ export function buildProposalMergeKind(log: Pick<Log, 'writer'>): EventKind<Prop
       }));
     },
     render: (detail, settings) => {
-      const owner = settings.ownerName ?? 'the owner';
+      const owner = settings.ownerName;
 
       const proposer =
-        detail.origin === 'owner'
-          ? (settings.ownerName ?? 'The owner')
-          : proposerWords[detail.origin];
+        detail.origin === 'owner' ? capitalizeFirst(owner) : proposerWords[detail.origin];
 
       return `${proposer} proposed the same memory again; it merged into your pending memory proposal ${detail.shortID}, which still waits for ${owner}'s review.`;
     },

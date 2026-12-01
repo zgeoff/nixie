@@ -52,7 +52,7 @@ async function setupTest() {
   };
 
   const log = mock(() => {});
-  const actions = buildActions(context, { log, ownerName: null, testProviderURL: null });
+  const actions = buildActions(context, { log, ownerName: 'the owner', testProviderURL: null });
 
   return {
     context,

@@ -79,7 +79,7 @@ test("it refuses the conversation's silent end on a turn that holds your message
       _meta: {
         'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
       },
-      content: [{ type: 'text', text: 'this turn has a message from the owner, so reply' }],
+      content: [{ type: 'text', text: 'this turn has a message from your human, so reply' }],
       isError: true,
     },
   });
@@ -91,6 +91,47 @@ test("it refuses the conversation's silent end on a turn that holds your message
     sequence: expect.any(Number),
     thread: 'conversation',
   });
+});
+
+test.each([
+  ['a config with no owner name', undefined, 'no reply to your human and no task message'],
+  ['a config with an owner name', 'Rowan', 'no reply to Rowan and no task message'],
+])('it describes the silent end with the owner name of %s', async (_title, name, expected) => {
+  const nixie = await startInProcessNixie({
+    extraConfig: name === undefined ? [] : ['owner:', `  name: ${name}`],
+  });
+
+  const api = await createTestClient(nixie);
+
+  const held = Promise.withResolvers<undefined>();
+
+  nixie.guest.addReplies({ text: 'Hello.', gate: () => held.promise });
+
+  const sent = sendClientMessage(api.client, { text: 'Hi.' }, 'Hello.');
+
+  // The turn's token lists its tools only while the turn runs, so the reply holds it open.
+  await waitForCondition(() =>
+    nixie.guest.received.some((received) => received.frame.type === 'turn'),
+  );
+
+  const turn = nixie.guest.received.findLast(
+    (received) => received.owner === 'conversation' && received.frame.type === 'turn',
+  );
+
+  invariant(turn);
+
+  const tools = await nixie.readTools(turn);
+
+  held.resolve(undefined);
+
+  await sent;
+
+  expect(tools).toContainEqual(
+    expect.objectContaining({
+      name: 'turn.end_silently',
+      description: expect.toInclude(expected),
+    }),
+  );
 });
 
 test('it refuses a prompt_write proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {

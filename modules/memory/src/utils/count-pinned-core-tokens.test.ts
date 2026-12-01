@@ -3,7 +3,7 @@ import { countTextTokens } from '@heynixie/compaction';
 import { countPinnedCoreTokens } from './count-pinned-core-tokens';
 
 function setupTest() {
-  const context = { gate: { ownerName: null } };
+  const context = { gate: { ownerName: 'the owner' } };
 
   return {
     count: (core: Parameters<typeof countPinnedCoreTokens>[1]) =>

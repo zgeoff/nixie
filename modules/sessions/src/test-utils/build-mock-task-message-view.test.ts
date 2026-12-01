@@ -15,7 +15,7 @@ test('it builds the view of a step the owner woke, with the conversation in the 
       ],
       unlisted: [],
       hopLimit: 20,
-      ownerName: null,
+      ownerName: 'the owner',
       agentName: null,
     },
     wake: { hop: 0, cause: { kind: 'owner' } },

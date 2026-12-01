@@ -73,7 +73,7 @@ const recallInput = {
 };
 
 export interface RecallLineOptions {
-  readonly ownerName: string | null;
+  readonly ownerName: string;
   readonly defaultZone: string;
   readonly clock: Pick<Clock, 'now'>;
 }

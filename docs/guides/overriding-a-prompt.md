@@ -96,8 +96,8 @@ Each path holds one value:
 | --------------------------- | ----------------------------------------------------------------------------- |
 | `persona`                   | The persona in force                                                          |
 | `skillCatalog`              | The catalog of skills the conversation or the job run may load, or empty text |
-| `owner.name`                | Your configured name, or "the owner"                                          |
-| `owner.nameAtSentenceStart` | Your name at a sentence start, built differently by each prompt               |
+| `owner.name`                | Your configured name, or "your human" when you set none                       |
+| `owner.nameAtSentenceStart` | Your name at a sentence start, with its first letter capitalized              |
 | `owner.label`               | The author label on your messages, such as `Avery (owner)`                    |
 | `owner.mention`             | The words a memory uses for you, such as `the owner "Avery"`                  |
 | `assistant.name`            | The assistant's configured name, or "the assistant"                           |
@@ -108,11 +108,10 @@ Each path holds one value:
 | `task.brief`                | The brief of the task that the prompt runs                                    |
 | `task.reportTargetSentence` | The sentence that names where the report of the task run goes, or empty text  |
 
-`owner.nameAtSentenceStart` differs between the two prompts that accept it. The `content-checker`
-prompt keeps your configured name exactly as you wrote it, and falls back to "The owner". The
-`compaction` prompt capitalizes the first letter of your name, so a configured `river` reads as
-`River`.
+`owner.nameAtSentenceStart` capitalizes the first letter of your name and keeps the rest as you
+wrote it, so a configured `river` reads as `River`. With no name set, it reads "Your human".
 
 A part with a condition renders as empty text when its condition fails, whatever its text: `persona`
-when no persona is in force or the task runs without one, `nameRule` when no name is configured, and
-`skillCatalog` when the conversation or the job run has no skills.
+when no persona is in force or the task runs without one, `nameRule` when no name is configured or
+the name is the default "your human", and `skillCatalog` when the conversation or the job run has no
+skills.

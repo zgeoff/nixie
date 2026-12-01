@@ -153,7 +153,7 @@ test.each([
   [
     'another task',
     'name of task-garden',
-    null,
+    'Wren',
     'Another of your tasks (name of task-garden) kept a moment: "The compost heap". Moment m1. Moments kept this week: 2.',
   ],
   [
@@ -163,10 +163,10 @@ test.each([
     'Wren kept a moment: "The compost heap". Moment m1. Moments kept this week: 2.',
   ],
   [
-    'the owner, with no name',
+    'the owner, by a lowercase name',
     null,
-    null,
-    'The owner kept a moment: "The compost heap". Moment m1. Moments kept this week: 2.',
+    'your human',
+    'Your human kept a moment: "The compost heap". Moment m1. Moments kept this week: 2.',
   ],
 ])('it renders a moment kept by %s', async (_, taskName, ownerName, line) => {
   const ctx = await setupTest();

@@ -18,7 +18,7 @@ test('it renders a tool change with the first 12 hex digits of each hash', () =>
   expect(
     renderToolChangeNote(record, {
       at: 'Tue 3 Mar, 09:12, London',
-      ownerName: null,
+      ownerName: 'the owner',
       mint: () => 'a1b2c3d4e5f6',
     }),
   ).toBe(
@@ -42,7 +42,7 @@ test('it renders a dropped tool as gone', () => {
   expect(
     renderToolChangeNote(record, {
       at: 'Tue 3 Mar, 09:12, London',
-      ownerName: null,
+      ownerName: 'the owner',
       mint: () => 'a1b2c3d4e5f6',
     }),
   ).toBe(
@@ -66,7 +66,7 @@ test('it renders a tool that its server lists again as back in the tool list', (
   expect(
     renderToolChangeNote(record, {
       at: 'Tue 3 Mar, 09:12, London',
-      ownerName: null,
+      ownerName: 'the owner',
       mint: () => 'a1b2c3d4e5f6',
     }),
   ).toBe(
@@ -95,7 +95,7 @@ test('it renders a return whose wider form waits as the form the tool list holds
   expect(
     renderToolChangeNote(record, {
       at: 'Tue 3 Mar, 09:12, London',
-      ownerName: null,
+      ownerName: 'the owner',
       mint: () => 'a1b2c3d4e5f6',
     }),
   ).toBe(

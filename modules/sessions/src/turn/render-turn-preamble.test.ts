@@ -53,7 +53,7 @@ test('it leaves out each block with nothing in it', () => {
         runBlocks: null,
         brief: null,
       },
-      { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+      { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
     ),
   ).toStrictEqual([]);
 });
@@ -69,7 +69,7 @@ test('it puts the blocks of the task run before the brief', () => {
         runBlocks: '<report-shape fence="k3f9">\n</report-shape fence="k3f9">',
         brief: 'the brief',
       },
-      { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+      { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
     ),
   ).toStrictEqual(['<report-shape fence="k3f9">\n</report-shape fence="k3f9">', 'the brief']);
 });
@@ -84,7 +84,7 @@ test('it puts the brief that sits in no inbox record last', () => {
       runBlocks: null,
       brief: '<task-message id="t4m2">Find quiet cafes.</task-message>',
     },
-    { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+    { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
   );
 
   expect(preamble.at(-1)).toBe('<task-message id="t4m2">Find quiet cafes.</task-message>');

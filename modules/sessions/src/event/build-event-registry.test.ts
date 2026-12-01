@@ -44,9 +44,9 @@ test('it renders the detail that the kind completed', async () => {
   const read = await entry.read({ after: 0, through: 10 });
   const bound = await entry.complete(read);
 
-  expect(bound.map((event) => event.render({ ownerName: null, timeZone: 'UTC' }))).toStrictEqual([
-    'A parcel lay opened.',
-  ]);
+  expect(
+    bound.map((event) => event.render({ ownerName: 'the owner', timeZone: 'UTC' })),
+  ).toStrictEqual(['A parcel lay opened.']);
 });
 
 test('it passes the range to the kind it reads', async () => {

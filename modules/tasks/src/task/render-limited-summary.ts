@@ -24,7 +24,7 @@ export function renderLimitedSummary(messaging: TaskMessaging, limited: LimitedM
 
 function renderCause(messaging: TaskMessaging, cause: WakeCause): string {
   return match(cause)
-    .with({ kind: 'owner' }, () => `a message from ${messaging.ownerName ?? 'the owner'}`)
+    .with({ kind: 'owner' }, () => `a message from ${messaging.ownerName}`)
     .with({ kind: 'timer' }, () => 'a timer')
     .with({ kind: 'event' }, () => 'an outside event')
     .with({ kind: 'task' }, (task) => `a message from ${getTaskName(messaging, task.taskID)}`)

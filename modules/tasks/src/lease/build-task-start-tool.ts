@@ -15,14 +15,13 @@ export function buildTaskStartTool(
   // it, the result carries no `related`
   relatedMemory?: RelatedMemoryLookup,
 ): ToolDefinition {
-  const owner = messaging.ownerName ?? 'the owner';
   const runner = context.runners.defaultRunner.key;
 
   const tool = buildRunnerStartTool(context, messaging, bounds, {
     name: 'task.start',
     description:
       'Starts a new task for work that needs its own context, can wait, or lasts beyond this ' +
-      `turn, whether ${owner} asked for it or you saw it needed doing. ` +
+      'turn. ' +
       'Give it a short name, such as "Garden plan", and a brief ' +
       'that holds everything the task needs to do the work, because the task sees only its ' +
       'brief and the messages it receives. When a task may already cover the work, check ' +

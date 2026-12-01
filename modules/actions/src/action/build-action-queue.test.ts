@@ -29,7 +29,7 @@ import { runActionAttempt } from './run-action-attempt';
 async function setupTest() {
   const actions = await startTestBudgetedActions();
 
-  const bridge = buildActionQueue(actions.context);
+  const bridge = buildActionQueue(actions.context, { ownerName: 'the owner' });
 
   const registry = buildToolRegistry([
     buildMockToolDefinition({
@@ -124,7 +124,7 @@ test('it queues a call that a step makes under that step and returns its action 
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const step = queue.trackSteps(async () => {
     const actionID = await queue.queue.enqueue({
@@ -180,7 +180,7 @@ test('it returns the action a step queued when its rerun makes the same call', a
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const sendCall = () =>
     queue.queue.enqueue({
@@ -237,7 +237,7 @@ test('it refuses a call on a thread where no step runs', async () => {
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   expect(
     queue.queue.enqueue({
@@ -275,7 +275,7 @@ test('it forgets the step once it ends, so a later call queues nothing', async (
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const step = queue.trackSteps(() =>
     Promise.resolve({ next: 'wait', records: [], acknowledged: [] }),
@@ -319,7 +319,7 @@ test('it refuses a call from a step whose claim a takeover replaced, and queues 
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const takeover = {
     ...stepInput,
@@ -372,7 +372,7 @@ test('it refuses a call that carries no step run ID, and queues nothing', async 
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const step = queue.trackSteps(async () => {
     await queue.queue.enqueue({
@@ -419,7 +419,7 @@ test('it gives no outcome for an action still pending when the wait ends', async
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const step = queue.trackSteps(async () => {
     const actionID = await queue.queue.enqueue({
@@ -477,7 +477,7 @@ test.each([
   [
     'unknown',
     { kind: 'ambiguous', reason: 'the connection dropped' },
-    { outcome: 'unknown', reason: 'the owner was asked whether this happened' },
+    { outcome: 'unknown', reason: 'The owner was asked whether this happened' },
   ],
 ] as const)(
   'it gives the outcome of an action that settled as %s',
@@ -497,7 +497,7 @@ test.each([
       interrupt: new AbortController().signal,
     };
 
-    const queue = buildActionQueue(ctx.context);
+    const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
     const step = queue.trackSteps(async () => {
       const actionID = await queue.queue.enqueue({
@@ -556,7 +556,7 @@ test('it gives a cancelled outcome for an action that a stop of its task cancell
     interrupt: new AbortController().signal,
   };
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const step = queue.trackSteps(async () => {
     const actionID = await queue.queue.enqueue({
@@ -606,7 +606,7 @@ test.each([
     ? await seed.inStepAction({ step })
     : await seed.action({ step, actionHash: 'sha256:send-1' });
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const repeat = await queue.queue.readOpenRepeat({
     run: {
@@ -632,7 +632,7 @@ test('it reports an approved action that no run has settled to the transaction t
 
   const queued = await seed.action({ step, actionHash: 'sha256:send-1' });
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const open = await withWriteTransaction(ctx.context.log.writer, (tx) =>
     queue.queue.readOpenAsk(tx, {
@@ -678,7 +678,7 @@ test('it reports the decline of the same action earlier in the task run to the t
 
   await seedDeclinedProposal(ctx.context, asked.shortID);
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const open = await withWriteTransaction(ctx.context.log.writer, (tx) =>
     queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID)),
@@ -707,7 +707,7 @@ test('it reports no decline once a new run of the task has opened', async () => 
 
   await seedDeclinedProposal(ctx.context, asked.shortID);
 
-  const queue = buildActionQueue(ctx.context);
+  const queue = buildActionQueue(ctx.context, { ownerName: 'the owner' });
 
   const before = await withWriteTransaction(ctx.context.log.writer, (tx) =>
     queue.queue.readOpenAsk(tx, ctx.buildBuyQuery(taskID)),

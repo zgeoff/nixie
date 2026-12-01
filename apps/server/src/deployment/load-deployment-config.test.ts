@@ -48,7 +48,7 @@ test('it reads every section, with the default of each setting the file leaves o
       logLevel: 'info',
       outageNoticeMinutes: 10,
     },
-    owner: { name: null, pronouns: { they: 'they', their: 'their' } },
+    owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
     api: { readOnlyTokenHashes: [] },
     agent: { names: [] },
     compaction: { threshold: 0.8, headsUp: 0.7, summaryTokens: 2000 },

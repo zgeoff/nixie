@@ -22,7 +22,10 @@ test('it lists each checker prompt by its ID with the SHA-256 of its rendered te
 
 test('it gives the content checker another hash when the owner name changes', () => {
   const named = buildCheckerRules('Avery', {}).find((rule) => rule.id === 'memory.content-checker');
-  const unnamed = buildCheckerRules(null, {}).find((rule) => rule.id === 'memory.content-checker');
+
+  const unnamed = buildCheckerRules('Wren', {}).find(
+    (rule) => rule.id === 'memory.content-checker',
+  );
 
   invariant(named);
   invariant(unnamed);

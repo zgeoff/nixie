@@ -142,7 +142,7 @@ function printStats(turns: TurnCase[]): void {
 // A block stays in the session once given, and a compaction does not reset the count a session
 // holds, so that count is an upper bound.
 function printBlocks(turns: TurnCase[], sources: BlockSources): void {
-  const lines = { ownerName: null, defaultZone: 'UTC' };
+  const lines = { ownerName: 'the owner', defaultZone: 'UTC' };
   const previousPinned = collectPreviousPinned(turns, exported.records);
   const blocks = turns.map((turn, position) => ({ turn, tokens: buildBlockTokens(turn, sources, lines, previousPinned[position] ?? null) }));
   const sessionHeld = collectSessionHeld(blocks.map(({ turn, tokens }) => buildTurnTokens(turn, tokens, sources, lines)));

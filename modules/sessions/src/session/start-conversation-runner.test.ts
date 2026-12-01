@@ -58,6 +58,7 @@ interface RunnerConfig {
   readonly messaging?: ConversationRunnerOptions['messaging'];
   readonly imageBudget?: ConversationRunnerOptions['imageBudget'];
   readonly gateway?: ConversationRunnerOptions['gateway'];
+  readonly ownerName?: string;
 }
 
 type Runner = Awaited<ReturnType<typeof startConversationRunner>>;
@@ -140,7 +141,14 @@ async function setupTest() {
         }),
         clearFetchPauses: config.clearFetchPauses ?? (() => {}),
         log: config.log ?? (() => {}),
-        ...(config.messaging === undefined ? {} : { messaging: config.messaging }),
+        messaging: config.messaging ?? {
+          directory: [],
+          unlisted: [],
+          hopLimit: 20,
+          ownerName: 'the owner',
+          agentName: null,
+        },
+        memorySettings: { ownerName: config.ownerName ?? 'the owner' },
         ...(config.imageBudget === undefined ? {} : { imageBudget: config.imageBudget }),
         ...(config.gateway === undefined ? {} : { gateway: config.gateway }),
       }),
@@ -171,9 +179,32 @@ test('it asks memory once for what the turn brings, with the message text and no
 
   expect(ctx.readTurnMemory.mock.calls[0]?.[0]).toMatchObject({
     text: 'Where is the bike pump?',
-    excludedWords: [],
+    excludedWords: ['the owner'],
   });
 });
+
+test.each([
+  ['your human', []],
+  ['Robin', ['Robin']],
+])(
+  'it leaves the owner name %s out of the memory search words only when it is set',
+  async (ownerName, excludedWords) => {
+    const ctx = await setupTest();
+
+    await createConversationTask(ctx.context);
+
+    const runner = await ctx.startRunner({
+      models: buildMockModelsConfig(),
+      credential: buildMockCredentialRef(),
+      toolNames: ['notes_read'],
+      ownerName,
+    });
+
+    await ctx.sendMessage(runner, 'Is the human coming?');
+
+    expect(ctx.readTurnMemory.mock.calls[0]?.[0]).toMatchObject({ excludedWords });
+  },
+);
 
 test("it sends the conversation's turn to the base URL with the sandbox name and the profile ID when the gateway counts", async () => {
   const ctx = await setupTest();

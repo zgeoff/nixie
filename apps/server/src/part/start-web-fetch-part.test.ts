@@ -75,7 +75,7 @@ test('it turns every write a poisoned page causes into a proposal from outside c
       clock,
       defaultZone: 'UTC',
       limits: defaultGateLimits,
-      ownerName: null,
+      ownerName: 'the owner',
       ownerPronouns: defaultOwnerPronouns,
       getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
     },

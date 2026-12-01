@@ -4,10 +4,9 @@ import { renderSystemMessage, renderUntrustedText } from '@heynixie/wire/text';
 import { handoverAskedFieldsSchema } from './handover-asked-codec';
 
 // What the assistant reads of its own ask, with the ID that names it and the reason it gave inside
-// the markers that a page read shows. The owner's name stands in the text, or "the user" when none
-// is set.
+// the markers that a page read shows. The owner's name stands in the text.
 export function renderHandoverAsked(record: LogRecord, context: InboxRenderContext): string {
-  const first = `[#${String(record.sequence)}] You asked ${context.ownerName ?? 'the user'} to take over the computer.`;
+  const first = `[#${String(record.sequence)}] You asked ${context.ownerName} to take over the computer.`;
   const reason = findReason(record);
 
   return renderSystemMessage({

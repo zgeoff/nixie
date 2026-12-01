@@ -26,7 +26,7 @@ async function setupTest(pageSize?: number) {
     const note = await readEventsNote(
       buildEventRegistry([buildForgottenKind(memory.log, notices, pageSize)]),
       { after: 0, through: 100_000 },
-      { ownerName: null, timeZone: 'UTC' },
+      { ownerName: 'the owner', timeZone: 'UTC' },
     );
 
     return note === null ? [] : note.split('\n').slice(1);
@@ -174,7 +174,7 @@ test('it lists a finished forget of a memory item at the time it finished, not t
 
   const lines = await ctx.readLines();
 
-  expect(lines).toStrictEqual([`- Tue 14 Oct, 03:25, UTC · the owner forgot memory ${shortID}`]);
+  expect(lines).toStrictEqual([`- Tue 14 Oct, 03:25, UTC · The owner forgot memory ${shortID}`]);
 });
 
 test('it lists a finished forget of a moment by the moment short ID', async () => {
@@ -186,7 +186,7 @@ test('it lists a finished forget of a moment by the moment short ID', async () =
   const lines = await ctx.readLines();
 
   expect(lines).toStrictEqual([
-    `- Tue 14 Oct, 03:05, UTC · the owner forgot moment ${moment.shortID}`,
+    `- Tue 14 Oct, 03:05, UTC · The owner forgot moment ${moment.shortID}`,
   ]);
 });
 

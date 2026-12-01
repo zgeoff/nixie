@@ -14,7 +14,7 @@ test('it carries a new skill in its folder, and notes a conversation list that l
   const change = buildSkillExportChange({
     approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
     proposalID: 'k3vq8m2xpa',
-    text: { title: null, message: null, agentName: null, ownerName: null },
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     version,
     beneath: null,
     isBeneathVendored: false,
@@ -57,7 +57,7 @@ test('it leaves out the list note when nixie.yaml lists no skills', () => {
   const change = buildSkillExportChange({
     approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
     proposalID: 'k3vq8m2xpa',
-    text: { title: null, message: null, agentName: null, ownerName: null },
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     version,
     beneath: null,
     isBeneathVendored: false,
@@ -79,7 +79,7 @@ test('it warns that a merge alone leaves the skill unapplied when nixie.yaml hol
   const change = buildSkillExportChange({
     approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
     proposalID: 'k3vq8m2xpa',
-    text: { title: null, message: null, agentName: null, ownerName: null },
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     version,
     beneath: null,
     isBeneathVendored: false,
@@ -122,7 +122,7 @@ test('it replaces a vendored skill: it removes the files the new version lacks a
   const change = buildSkillExportChange({
     approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
     proposalID: 'k3vq8m2xpa',
-    text: { title: null, message: null, agentName: null, ownerName: null },
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     version,
     beneath,
     isBeneathVendored: true,
@@ -165,7 +165,7 @@ test('it removes each file the folder on the base branch holds and the version l
   const change = buildSkillExportChange({
     approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
     proposalID: 'k3vq8m2xpa',
-    text: { title: null, message: null, agentName: null, ownerName: null },
+    text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
     version,
     beneath,
     isBeneathVendored: false,
@@ -196,7 +196,7 @@ test('it refuses a lock file on the base branch that is not valid', () => {
     buildSkillExportChange({
       approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
       proposalID: 'k3vq8m2xpa',
-      text: { title: null, message: null, agentName: null, ownerName: null },
+      text: { title: null, message: null, agentName: null, ownerName: 'the owner' },
       version,
       beneath: version,
       isBeneathVendored: true,
@@ -311,7 +311,7 @@ test('it names nixie and the owner when the configuration names neither', () => 
       title: '{agent} wrote {skill} for {owner}',
       message: null,
       agentName: null,
-      ownerName: null,
+      ownerName: 'the owner',
     },
     version,
     beneath: null,
@@ -334,7 +334,12 @@ test('it keeps the notes as the body when only the title is configured', () => {
   const change = buildSkillExportChange({
     approvalID: '5b1e0c7a-3d9f-4e62-8a14-7c2f6b0d9e31',
     proposalID: 'k3vq8m2xpa',
-    text: { title: 'skills: {operation} {skill}', message: null, agentName: null, ownerName: null },
+    text: {
+      title: 'skills: {operation} {skill}',
+      message: null,
+      agentName: null,
+      ownerName: 'the owner',
+    },
     version,
     beneath: null,
     isBeneathVendored: false,

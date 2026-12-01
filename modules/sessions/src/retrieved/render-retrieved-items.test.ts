@@ -4,7 +4,7 @@ import { renderRetrievedItems } from './render-retrieved-items';
 test('it renders nothing when no item matched', () => {
   expect(
     renderRetrievedItems([], {
-      ownerName: null,
+      ownerName: 'the owner',
       defaultZone: 'UTC',
       now: new Date('2026-10-14T12:00:00Z'),
     }),
@@ -120,7 +120,7 @@ test('it keeps a quote that closes an element inside its own fence', () => {
         approval: null,
       },
     ],
-    { ownerName: null, defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
+    { ownerName: 'the owner', defaultZone: 'UTC', now: new Date('2026-10-14T12:00:00Z') },
     () => 'f00000000001',
   );
 

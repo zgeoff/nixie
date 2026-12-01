@@ -57,7 +57,7 @@ test('it reads the moments of the week, who kept them and how many wait for a re
     title: 'The headline about kettles',
   });
 
-  const status = buildMomentStatus((at) => ctx.memory.store.moments.readWeekCount(at), null);
+  const status = buildMomentStatus((at) => ctx.memory.store.moments.readWeekCount(at), 'Wren');
 
   const line = await status.read({
     start: { kind: 'first' },

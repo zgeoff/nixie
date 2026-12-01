@@ -2,6 +2,7 @@ export type { ReportedUsage } from '../../backup/fold-anthropic-usage-event';
 export { foldAnthropicUsageEvent } from '../../backup/fold-anthropic-usage-event';
 export { formatLinkMark } from '../../link/format-link-mark';
 export { getLinkTargetLimit } from '../../link/get-link-target-limit';
+export { defaultOwnerName } from '../../backup/default-owner-name';
 export { capitalizeFirst } from '../../backup/capitalize-first';
 export { mintBlockID } from '../../backup/mint-block-id';
 export type { FencedText } from '../../backup/render-fenced';

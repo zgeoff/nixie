@@ -17,7 +17,7 @@ function setupTest() {
         },
       },
       agent: { names: [] },
-      owner: { name: null, pronouns: { they: 'they', their: 'their' } },
+      owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
     } as const,
   };
 }
@@ -31,7 +31,7 @@ test('it resolves no export when the configuration names no definitions repo', (
           probeIntervalMs: 300_000,
         },
         agent: { names: [] },
-        owner: { name: null, pronouns: { they: 'they', their: 'their' } },
+        owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
       },
       { token: 'export-token', appKey: null },
     ),
@@ -55,7 +55,7 @@ test('it resolves the definitions repo with its token, and no templates or names
           },
         },
         agent: { names: [] },
-        owner: { name: null, pronouns: { they: 'they', their: 'their' } },
+        owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
       },
       { token: 'export-token', appKey: null },
     ),
@@ -66,7 +66,7 @@ test('it resolves the definitions repo with its token, and no templates or names
       apiURL: 'https://api.github.com',
       readToken: expect.any(Function),
     },
-    text: { title: null, message: null, agentName: null, ownerName: null },
+    text: { title: null, message: null, agentName: null, ownerName: 'your human' },
   });
 });
 
@@ -116,7 +116,7 @@ test('it refuses a definitions repo when the secrets file holds no token', () =>
           },
         },
         agent: { names: [] },
-        owner: { name: null, pronouns: { they: 'they', their: 'their' } },
+        owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } },
       },
       { token: null, appKey: null },
     ),

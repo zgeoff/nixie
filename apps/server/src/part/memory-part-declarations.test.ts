@@ -42,7 +42,7 @@ async function setupTest() {
       clock: tasks.clock,
       defaultZone: 'UTC',
       limits: defaultGateLimits,
-      ownerName: null,
+      ownerName: 'the owner',
       ownerPronouns: defaultOwnerPronouns,
       getPromptsInForce: () => ({ snapshotHash: 'sha256:test', prompts: {} }),
     },

@@ -12,11 +12,8 @@ const headings: Readonly<Record<MemoryItem['subject'], (owner: string) => string
   self: () => 'About yourself, in your own words:',
 };
 
-export function renderSubjectHeading(
-  subject: MemoryItem['subject'],
-  ownerName: string | null,
-): string {
-  return headings[subject](ownerName ?? 'the owner');
+export function renderSubjectHeading(subject: MemoryItem['subject'], ownerName: string): string {
+  return headings[subject](ownerName);
 }
 
 export function renderSubjectGroups(

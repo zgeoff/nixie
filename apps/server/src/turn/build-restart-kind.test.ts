@@ -62,7 +62,7 @@ test('it renders a start with no start before it by its version alone', async ()
   const events = await kind.read({ after: 0, through: 1 });
 
   expect(
-    events.map((event) => kind.render(event.detail, { ownerName: null, timeZone: 'UTC' })),
+    events.map((event) => kind.render(event.detail, { ownerName: 'the owner', timeZone: 'UTC' })),
   ).toStrictEqual(['nixie restarted on version 0.12.0.']);
 });
 
@@ -135,7 +135,7 @@ test('it says the persona was updated when a restart changes it', async () => {
   const events = await kind.read({ after: 1, through: 2 });
 
   expect(
-    events.map((event) => kind.render(event.detail, { ownerName: null, timeZone: 'UTC' })),
+    events.map((event) => kind.render(event.detail, { ownerName: 'the owner', timeZone: 'UTC' })),
   ).toStrictEqual([
     'nixie restarted on version 0.12.0 (was 0.11.0).\n  Changed for you: persona updated.',
   ]);
@@ -159,7 +159,7 @@ test('it names every change on the one line, tools removed included', async () =
   const events = await kind.read({ after: 1, through: 2 });
 
   expect(
-    events.map((event) => kind.render(event.detail, { ownerName: null, timeZone: 'UTC' })),
+    events.map((event) => kind.render(event.detail, { ownerName: 'the owner', timeZone: 'UTC' })),
   ).toStrictEqual([
     [
       'nixie restarted on version 0.12.0 (was 0.11.0).',
@@ -181,7 +181,7 @@ test('it adds no line when a restart changes nothing the conversation is given',
   const events = await kind.read({ after: 1, through: 2 });
 
   expect(
-    events.map((event) => kind.render(event.detail, { ownerName: null, timeZone: 'UTC' })),
+    events.map((event) => kind.render(event.detail, { ownerName: 'the owner', timeZone: 'UTC' })),
   ).toStrictEqual(['nixie restarted on version 0.12.0 (was 0.11.0).']);
 });
 
@@ -205,7 +205,7 @@ test('it adds no line after a start from a release that recorded nothing given',
   const events = await kind.read({ after: 0, through: 2 });
 
   expect(
-    events.map((event) => kind.render(event.detail, { ownerName: null, timeZone: 'UTC' })),
+    events.map((event) => kind.render(event.detail, { ownerName: 'the owner', timeZone: 'UTC' })),
   ).toStrictEqual([
     'nixie restarted on version 0.11.0.',
     'nixie restarted on version 0.12.0 (was 0.11.0).',

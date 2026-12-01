@@ -40,7 +40,7 @@ test('it adds each started task to the directory, with the name and the brief a 
   const messaging: TaskMessaging = {
     unlisted: [],
     hopLimit: 20,
-    ownerName: null,
+    ownerName: 'the owner',
     agentName: null,
     directory: [
       {
@@ -58,7 +58,7 @@ test('it adds each started task to the directory, with the name and the brief a 
   expect(directory).toStrictEqual({
     unlisted: [],
     hopLimit: 20,
-    ownerName: null,
+    ownerName: 'the owner',
     agentName: null,
     directory: [
       {

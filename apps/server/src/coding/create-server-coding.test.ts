@@ -31,7 +31,7 @@ function setupTest() {
   return {
     file,
     options: {
-      config: { coding, owner: { name: null, pronouns: { they: 'they', their: 'their' } } },
+      config: { coding, owner: { name: 'your human', pronouns: { they: 'they', their: 'their' } } },
       secrets: {
         resolveCredential: createResolver(file),
         readFileValue: () => 'atcs_token-value',
