@@ -105,7 +105,7 @@ export async function runToolCall(
   const showing = isListed ? await options.readSkillsToShow?.(requested.tool, run) : null;
 
   if (showing !== null && showing !== undefined) {
-    return writeShowingCall(requestRecorder, showing);
+    return writeShowingCall(requestRecorder, showing, options.readOwnValues?.() ?? []);
   }
 
   const pinned = findToolPins(run.connectionPins, requested.tool);

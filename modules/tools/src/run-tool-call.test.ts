@@ -5750,6 +5750,50 @@ test('it refuses a call with the skill it shows, before it resolves, clears or d
   ]);
 });
 
+test('it keeps a refusal within 20,000 UTF-8 bytes after it cuts the own values out of a body', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    ownValues: () => ['token123'],
+    readSkillsToShow: () =>
+      Promise.resolve({
+        skills: [
+          {
+            name: 'tide-tables',
+            skillHash: 'a'.repeat(64),
+            body: `${'token123 '.repeat(150)}${'t'.repeat(18_000)}`,
+          },
+        ],
+        writeShown: () => Promise.resolve(),
+      }),
+  });
+
+  const result = await ctx.callNotesRead();
+
+  const text = result.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
+
+  expect(Buffer.byteLength(text, 'utf8')).toBeLessThanOrEqual(20_000);
+});
+
+test('it rolls the refused result back with the marks its transaction writes', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    readSkillsToShow: () =>
+      Promise.resolve({
+        skills: [{ name: 'tide-tables', skillHash: 'a'.repeat(64), body: '# Tides' }],
+        writeShown: () => Promise.reject(new Error('the marks could not be written')),
+      }),
+  });
+
+  const called = ctx.callNotesRead();
+
+  await called.catch(() => {});
+
+  const records = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(called).rejects.toThrow('the marks could not be written');
+  expect(records.map((entry) => entry.record.kind)).toStrictEqual(['tool_called']);
+});
+
 test('it marks the shown skills under the sequence of the refused result', async () => {
   const marks: unknown[] = [];
 
