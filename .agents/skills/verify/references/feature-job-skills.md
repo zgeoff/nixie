@@ -44,11 +44,12 @@ Before you start, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and `b
    Expect: exit 0. On exit 1, the job run can still be in its turn. Run the same command again, up
    to 5 times in all. After the fifth failure, skip `done`, and report the entry from `data.tasks`.
 
-4. Count the pins that name each skill:
+4. Count the pins on the job's thread that name each skill. The queries leave out the conversation's
+   pin, which holds every skill once an earlier journey runs a conversation turn:
 
    ```bash
-   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and payload like '%tide-tables%'"
-   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and payload like '%bird-log%'"
+   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and thread = (select thread from records where kind = 'trigger.fired' order by sequence limit 1) and payload like '%tide-tables%'"
+   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and thread = (select thread from records where kind = 'trigger.fired' order by sequence limit 1) and payload like '%bird-log%'"
    ```
 
    Expect: both exit 0. The one row of the first query has `pins` 1, and the one row of the second
