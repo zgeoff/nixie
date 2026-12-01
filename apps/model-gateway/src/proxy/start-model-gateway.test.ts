@@ -1303,9 +1303,17 @@ test('it serves a plan route with its route key and reports the login on the con
   });
 });
 
-test('it refuses a plan request that lacks the route key', async () => {
+test('it refuses a plan request that lacks the route key and sends nothing upstream', async () => {
   const ctx = await setupTest();
   const proxy = await ctx.startPlan();
+
+  const sandbox = await fetch(`${proxy.controlURL ?? ''}/sandboxes/alpha`, {
+    method: 'PUT',
+    headers: { authorization: 'Bearer control-secret' },
+    body: JSON.stringify({ limit: null }),
+  });
+
+  expect(sandbox.status).toBe(204);
 
   const response = await fetch(`${proxy.url}/alpha/codex-plan/responses`, {
     method: 'POST',
@@ -1313,6 +1321,29 @@ test('it refuses a plan request that lacks the route key', async () => {
   });
 
   expect(response.status).toBe(403);
+  expect(ctx.model.requests).toHaveLength(0);
+});
+
+test('it refuses a plan request with a wrong route key of the right length and sends nothing upstream', async () => {
+  const ctx = await setupTest();
+  const proxy = await ctx.startPlan();
+
+  const sandbox = await fetch(`${proxy.controlURL ?? ''}/sandboxes/alpha`, {
+    method: 'PUT',
+    headers: { authorization: 'Bearer control-secret' },
+    body: JSON.stringify({ limit: null }),
+  });
+
+  expect(sandbox.status).toBe(204);
+
+  const response = await fetch(`${proxy.url}/alpha/codex-plan/responses`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer route-key-2' },
+    body: JSON.stringify({ model: 'model-o', input: 'Plan it.' }),
+  });
+
+  expect(response.status).toBe(403);
+  expect(ctx.model.requests).toHaveLength(0);
 });
 
 test.each(['/chatgpt-logins', '/alpha/chatgpt-logins', '/alpha/codex-plan/chatgpt-logins'])(

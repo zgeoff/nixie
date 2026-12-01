@@ -301,9 +301,8 @@ modules publish a seeder from their `test-utils` export, and the API module publ
 seeder. The db lib keeps row seeds for its own storage tests, because it sits below every module.
 The API module, the sessions module, the server app and the backup job each have a `buildSeeder`,
 and a test of those reaches the seeds through `ctx.seed`. The lint rules `zgeoff/seed-only` and
-`zgeoff/test-beside-seed` run as errors. The
-[seeding reference](../../.agents/skills/testing/references/seeding.md) holds the rules for writing
-a seed.
+`zgeoff/test-beside-seed` run as errors. The `testing` skill's "Seeding" reference holds the rules
+for writing a seed.
 
 ### Test builds
 

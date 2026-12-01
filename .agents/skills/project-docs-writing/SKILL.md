@@ -14,10 +14,9 @@ metadata:
 ## Departures
 
 - When a doc mentions planned work or an open question, link its Linear issue in the nixie project,
-  and keep the question in the issue. The
-  [Describe the system as it is now](../docs-writing/SKILL.md#describe-the-system-as-it-is-now) rule
-  leaves tracker links out of docs. nixie's designs describe work not yet built, so link the issue
-  to keep one copy of each open question.
+  and keep the question in the issue. The "Describe the system as it is now" rule of the
+  `docs-writing` skill leaves tracker links out of docs. nixie's designs describe work not yet
+  built, so link the issue to keep one copy of each open question.
 
 ## Spikes
 

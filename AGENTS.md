@@ -23,12 +23,10 @@ The rules a task needs are not repeated here. Load the skill for the work before
 
 When you write or edit a skill:
 
-1. Load the `skill-writing`, `cold-read` and `deslop` skills from `.agents/skills/`, which
-   `.claude/skills` links to. repo-sync delivers them there at the `zgeoff/skills` commit that
-   `zgeoff/tools` pins, so install none of them yourself.
-2. Do every step in the "Check it" section of `.agents/skills/skill-writing/SKILL.md`, then tick the
-   Deslop and Cold read lines in the `## Checks` section of the PR template, each with the commit
-   you checked.
+1. Load the `skill-writing`, `cold-read` and `deslop` skills from your agent's own install. This
+   repo keeps no copy of them.
+2. Do every step in the "Check it" section of the `skill-writing` skill, then tick the Deslop and
+   Cold read lines in the `## Checks` section of the PR template, each with the commit you checked.
 
 ## Repo structure
 

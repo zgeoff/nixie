@@ -17,10 +17,10 @@ metadata:
 - Keep the name of a method that a library calls by that name, such as
   [`executeQuery`](../../../libs/db/src/sqlite/build-sqlite-worker-dialect.ts), which Kysely calls
   on the database connection in the SQLite worker dialect. Keep it even when it starts with a verb
-  that you may not use under [Function names](../code-style/SKILL.md#function-names) in code-style,
-  such as `execute`, because the library never calls a renamed method. When the
-  `zgeoff/function-verb` lint rule rejects a kept name, exempt it as
-  [The function-verb lint rule](#the-function-verb-lint-rule) says.
+  that you may not use under the "Function names" section of the `code-style` skill, such as
+  `execute`, because the library never calls a renamed method. When the `zgeoff/function-verb` lint
+  rule rejects a kept name, exempt it as [The function-verb lint rule](#the-function-verb-lint-rule)
+  says.
 
 ## The function-verb lint rule
 
