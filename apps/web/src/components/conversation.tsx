@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { ThreadApprovalsContext } from '../approval/thread-approvals-context';
+import { ThreadApprovalToasts } from '../approval/thread-approval-toasts';
 import { useThreadApprovals } from '../approval/use-thread-approvals';
 import { hasTaskMessage } from '../conversation/has-task-message';
 import { useConversationRecords } from '../conversation/use-conversation-records';
@@ -178,18 +178,17 @@ export function Conversation(props: ConversationProps): ReactNode {
         sends={sends}
         startKey={records[0]?.sequence}
       >
-        <ThreadApprovalsContext value={approvals}>
-          <ConversationList
-            {...linkedOptions}
-            entries={entries}
-            notices={notices.notices}
-            onDiscard={outbox.discard}
-            onRetry={outbox.retry}
-            records={records}
-            taskMessageLayout={props.thread === 'conversation' ? 'line' : 'block'}
-          />
-        </ThreadApprovalsContext>
+        <ConversationList
+          {...linkedOptions}
+          entries={entries}
+          notices={notices.notices}
+          onDiscard={outbox.discard}
+          onRetry={outbox.retry}
+          records={records}
+          taskMessageLayout={props.thread === 'conversation' ? 'line' : 'block'}
+        />
       </ConversationScroller>
+      <ThreadApprovalToasts approvals={approvals} />
       <BudgetNotice records={records} />
       <ConversationFailureNotice lastStepEnd={conversation.lastStepEnd} records={records} />
       <div className={composerBar}>
