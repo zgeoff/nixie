@@ -120,9 +120,10 @@ Every record carries a hash of the definitions in force
 nixie's own client holds the conversation and the approvals: a web client on TanStack Start, which
 runs as its own server and forwards your device session to nixie's API, and an Android app built
 with Expo. The web client and the API share one host name, and a reverse proxy splits them by path.
-Both share one oRPC contract served through Elysia, with a live stream over server-sent events. Chat
-apps such as Telegram carry only a content-free push ([0006](decisions/0006-own-client.md),
-[the client](architecture/channels/client.md), [the API](architecture/channels/api.md)).
+Both share one oRPC contract served through Elysia, with a live stream over server-sent events. The
+installed web app carries a content-free web push ([0006](decisions/0006-own-client.md),
+[the notices](architecture/channels/notices.md), [the client](architecture/channels/client.md),
+[the API](architecture/channels/api.md)).
 
 A proposal shows as a card in its thread and in the approval digest, with Approve, Always allow,
 Defer and Decline. A push buzzes only for items that need your judgement. Voice is essential but not

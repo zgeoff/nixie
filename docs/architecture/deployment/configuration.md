@@ -22,6 +22,9 @@ Read each part's doc for the meaning of its settings. The sections cover:
 - the number and the Twilio IDs of the [phone](../connectors/phone.md#configuration), when the
   deployment turns the phone on
 - the hashes of the API's [read-only tokens](../channels/api.md#read-only-tokens)
+- the `channels.push` section: the origin that each [notice](../channels/notices.md) links, the
+  VAPID keys, how long a client holds a notice back, and the batch window. Its private key is a
+  reference to a `settings` entry
 - the [model profiles and the role map](../core/model-profiles.md#the-role-map), with each profile's
   [harness](../core/model-profiles.md#harnesses) and its credential as a reference, and when
   [compaction](../core/compaction.md) runs

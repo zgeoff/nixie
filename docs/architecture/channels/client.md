@@ -134,7 +134,7 @@ speech layer and its state. A change of route never ends the call, and a page lo
   proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
   so leaving the screen and coming back keeps the cards. Only the device that carries the call has
   the call's thread, so the card shows on its call screen and on no other device's. The card stays
-  on the approval digest. nixie sends no push for it.
+  on the approval digest, and a waiting proposal sends a [notice](./notices.md) like any other.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives
@@ -503,6 +503,15 @@ page.
   view, and keeps the stream open whether the screen is on or off. A stream that the view or the
   full-screen page opened keeps the size that page reported until it closes. Its sign-out ends a
   live call first, and the server ends the call a session carries when that session signs out.
+
+## The notices page
+
+`/notices` turns web push [notices](./notices.md) on for the browser that shows it. It reads
+`push.readKey` and the browser's own state: no push support, the permission refused, no subscription
+or a subscription. A tap on Turn on notices asks for the permission, registers the service worker at
+`/service-worker.js`, subscribes the browser and calls `push.subscribe`. The web server serves the
+service worker with the manifest and the icons, from the build's own files. A page that the user
+blocked notices for shows the block and where to lift it, because the browser asks only once.
 
 ## The handover banner
 

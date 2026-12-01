@@ -496,6 +496,13 @@ every minute. A take-over that is called before the deadline holds the expiry un
 starts or fails. A restart reopens the ask that its record shows still standing, with the time that
 was left, and an ask whose time has passed expires at once.
 
+An ask counts as one thing that waits for the user, so while no client shows nixie it sends a loud
+[notice](../channels/notices.md) that holds the count and never the ask's reason. The notice
+respects quiet hours.
+
+The desktop has no audio, no clipboard sharing between the user's machine and the desktop, no files
+dragged in from the user's machine, and no layout for a phone-sized screen.
+
 `computer.handover_asked` keeps its reason as an [erasable field](../core/erasable-fields.md).
 `computer.handover_closed` keeps who closed the ask and how long it stood. Both carry a short ID,
 and neither the ask nor a cancel wakes the assistant. An expiry does, so the assistant does not wait

@@ -62,15 +62,15 @@ test('#parsePlace reads an unknown channel as a host and a port', () => {
 });
 
 test('#parsePlace reads a handle of a channel that a feature named', () => {
-  useChatChannels(['telegram']);
+  useChatChannels(['signal']);
 
-  expect(parsePlace('telegram:51234')).toStrictEqual({
+  expect(parsePlace('signal:51234')).toStrictEqual({
     kind: 'handle',
-    channel: 'telegram',
+    channel: 'signal',
     id: '51234',
   });
 });
 
 test('#parsePlace reads a channel name as a host while no feature names a channel', () => {
-  expect(parsePlace('telegram:51234')).toStrictEqual({ kind: 'site', domain: 'telegram' });
+  expect(parsePlace('signal:51234')).toStrictEqual({ kind: 'site', domain: 'signal' });
 });

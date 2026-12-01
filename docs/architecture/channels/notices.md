@@ -1,0 +1,120 @@
+# Notices
+
+When something waits for the user and no client shows nixie, nixie sends a web push notice to every
+browser that asked for one. A notice holds a count, one fixed sentence and a link to the proposals
+page, and tapping it opens the installed app there. The user's browser and its vendor's push service
+carry the notice, so a notice holds no content: nothing in it names a task, a person, an action, an
+amount or a time.
+
+Read this doc before you change the `channels` module, the `push-webpush` adapter, the service
+worker or the notices page. For the sessions that a subscription belongs to, read the [API](api.md)
+doc. For the stream whose records trigger a notice, read [Live updates](live-updates.md).
+
+## How a browser subscribes
+
+The notices page of the web client, `/notices`, turns notices on for the browser that shows it. The
+page asks for the notification permission, registers the service worker, subscribes the browser to
+its push service with nixie's VAPID public key, and sends the subscription to `push.subscribe`. The
+permission prompt and the subscription need the tap that starts them, so notices never turn on by
+themselves. `push.readKey` gives the public key, or `null` when the config has no push section, and
+`push.subscribe` then answers `NOT_CONFIGURED`.
+
+The `push_subscriptions` table keeps one row for each endpoint, which names the browser, with the
+session that subscribed. A browser that subscribes again replaces its row. A revoke or a sign-out of
+the session removes its rows in the same transaction, through the session hooks, so a revoked
+browser gets no more notices. Only https endpoints are accepted.
+
+The service worker is a plain file, `service-worker.js`, because the browser loads it by its own
+URL. On a push it shows the notice, and on a tap it opens or focuses a window of the app at the
+notice's link. A loud notice alerts and a quiet one is silent. Both carry one tag, so a notice
+replaces the one on screen. A browser with the installed app shows the notice through the app's own
+notification settings.
+
+## What a notice holds
+
+A notice carries a count, a sentence and a link. The sentence is one of three, with the count filled
+in. A count of 1 takes the singular, as in "nixie has 1 thing for you."
+
+| The sentence                                                             | When                          |
+| ------------------------------------------------------------------------ | ----------------------------- |
+| nixie has 3 things for you.                                              | items wait                    |
+| Nothing waits for you now.                                               | none waits, and no stop holds |
+| Model spending stopped, and every task is paused. 2 things wait for you. | the spending stop stands      |
+
+The link is the proposals page, whatever the count, and never names an item. The count is the number
+of items the proposals page lists: open proposals, unknown outcomes and an open ask to take over the
+computer. A deferred proposal counts again only when it returns. The push payload holds the rendered
+text, the link and whether the notice alerts, and the push service carries it, so a test renders
+every notice the notifier can build and checks each against the three sentences.
+
+## When a notice goes out
+
+The notifier follows the event log from its newest record at the start, so a restart sends nothing
+for earlier records. Each record that changes what waits opens a batch window of `batch_seconds`,
+unless one is open. When the window closes, the notifier reads the items once and decides from what
+the window gathered.
+
+| Record                                                  | Level | Through quiet hours |
+| ------------------------------------------------------- | ----- | ------------------- |
+| `action.outcome` with the status `unknown`              | loud  | yes                 |
+| `spend.stop_tripped`                                    | loud  | yes                 |
+| a new `always_ask` or `lifting` proposal                | loud  | no                  |
+| `proposals.returned`                                    | loud  | no                  |
+| `computer.handover_asked`                               | loud  | no                  |
+| a new routine proposal, or a new memory write proposal  | quiet | not applicable      |
+| an answer, a lapse, a withdrawal, a defer, a stop clear | quiet | not applicable      |
+
+- A window takes the loudest level of its records, and breaks through quiet hours when any record
+  does.
+- A loud window sends nothing when no item waits and no stop stands by the time it closes.
+- A loud window waits while a client has shown nixie within `presence_seconds`, and checks again
+  each `batch_seconds`. A client shows nixie through its `sessions.shown` beats, which the API keeps
+  in memory.
+- A loud window that quiet hours hold waits for their end, and sends then if an item still waits.
+  Quiet hours are the `quiet_hours` setting that deferred proposals also use.
+- A quiet window replaces the notice on screen, and only a new item starts one when none is on
+  screen. A quiet window never starts a notice while a client shows nixie.
+- nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless
+  it returns from a defer.
+
+The notifier remembers the notice on screen, and a restart forgets it.
+
+## When a push fails
+
+The `push-webpush` adapter answers each send with a status. A 404 or a 410 means the subscription is
+gone, and the notifier removes its row. A 429, a 5xx or no answer is a retry, after the wait the
+push service names or 30 seconds, and the notifier tries again up to 3 times in all. Every other
+answer is a failure, which the notifier logs by status alone.
+
+The adapter signs and encrypts each notice with the `web-push` library, which only this package
+imports, and sends the request through the `fetch` the composition root passes in. The private key
+never appears in a record, a log line, an error or a notice: the adapter turns every error into a
+status and returns nothing else.
+
+## Settings
+
+The `channels.push` section of the config turns notices on:
+
+```yaml
+channels:
+  push:
+    client_url: https://nixie.example.org # the origin every notice links to
+    vapid_public_key: <87 base64url characters>
+    vapid_private_key: deployment:vapid_private_key # a settings entry of the secrets file
+    presence_seconds: 120
+    batch_seconds: 30
+```
+
+The private key lives in the `settings` group of the secrets file, and the server reads it at start
+like any other setting, so the scan for own values covers it. The server refuses to start when the
+entry is not a 43-character base64url key. A deployment makes the key pair once and keeps it:
+changing it ends every subscription, because a browser's subscription is bound to the public key it
+subscribed with.
+
+## Where the code lives
+
+The `channels` module holds the notice, the notifier, the subscription store and the port that a
+sender implements. It reads the log, the item count, presence and quiet hours through functions the
+server passes in, and names no outside service. The `push-webpush` adapter implements the sender.
+The composition root builds both in the `push_notices` part, which also adds the session hook that
+removes subscriptions.

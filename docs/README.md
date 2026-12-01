@@ -147,6 +147,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   the client registry
 - [Devices](architecture/channels/devices.md) — enrolling a device, its scoped session, the screen
   and the tools that put pictures on it
+- [Notices](architecture/channels/notices.md) — the web push notice to the installed app, when it
+  goes out and what it holds
 
 ### Memory
 
@@ -268,7 +270,7 @@ rests on.
 - [The client](design/platform/channels/client.md) — the web client and the Expo app, the typed API,
   device sessions, paste spans and messages into a running task
 - [The channel adapter](design/platform/channels/channel-adapter.md) — the interface, the identity
-  record, and the Telegram notifier with its content-free notice
+  record, and the web push notifier with its content-free notice
 - [Approvals in the client](design/platform/channels/approvals.md) — cards, your choices with Defer,
   the server's check, and the approval digest
 - [The dashboard and the live view](design/platform/channels/live-view.md) — the dashboard, a task

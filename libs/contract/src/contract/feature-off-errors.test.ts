@@ -8,5 +8,5 @@ test('it carries the feature that is off as the data of FEATURE_OFF', () => {
 });
 
 test('it refuses a feature that nixie does not list', () => {
-  expect(featureOffErrors.FEATURE_OFF.data.safeParse({ feature: 'telegram' }).success).toBe(false);
+  expect(featureOffErrors.FEATURE_OFF.data.safeParse({ feature: 'signal' }).success).toBe(false);
 });
