@@ -18,11 +18,17 @@ export interface TestCredentialGroups {
   readonly settings?: Readonly<Record<string, string>>;
 }
 
-export interface TestCredentialSite {
-  // the certificate authority that a loopback site signs with; every host then resolves to the
-  // loopback address, and the store sends there
-  readonly ca: string;
-}
+export type TestCredentialSite =
+  | {
+      // the certificate authority that a loopback site signs with; every host then resolves to the
+      // loopback address, and the store sends there
+      readonly ca: string;
+    }
+  | {
+      // where the store sends each request after its checks, such as the global fetch, so a mock
+      // network answers it; every host then resolves to a public address
+      readonly transport: (url: string, init: RequestInit) => Promise<Response>;
+    };
 
 // A real resolver and store over the groups a test names. Without a site, the store's resolver
 // finds no host.
@@ -38,7 +44,8 @@ export async function createTestCredentials(
   };
 
   const ownValues = createOwnValueSet();
-  const hosts = site === undefined ? [] : ['127.0.0.1'];
+  const addresses = buildSiteAddresses(site);
+  const siteTest = site === undefined ? {} : { test: buildSiteTest(site) };
 
   const store = createCredentialStore({
     secrets: {
@@ -46,10 +53,26 @@ export async function createTestCredentials(
       fingerprintKey: await deriveFingerprintKey(Buffer.alloc(32, 5)),
       ownValues,
     },
-    resolveHost: () => Promise.resolve(hosts),
+    resolveHost: () => Promise.resolve(addresses),
     denied: [],
-    ...(site === undefined ? {} : { test: { checkAddress: () => true, ca: site.ca } }),
+    ...siteTest,
   });
 
   return { resolveCredential: createResolver(file), store, ownValues };
+}
+
+// The loopback address for a site with its own certificate authority, and a documentation address
+// for a site that a transport answers, which no real server holds.
+function buildSiteAddresses(site: TestCredentialSite | undefined): string[] {
+  if (site === undefined) {
+    return [];
+  }
+
+  return 'transport' in site ? ['203.0.113.7'] : ['127.0.0.1'];
+}
+
+function buildSiteTest(site: TestCredentialSite) {
+  return 'transport' in site
+    ? { checkAddress: () => true, transport: site.transport }
+    : { checkAddress: () => true, ca: site.ca };
 }

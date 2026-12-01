@@ -1,0 +1,24 @@
+{
+  "name": "@heynixie/mailhost-fastmail",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./mocks": "./src/mocks/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/mail": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/egress": "workspace:*",
+    "@heynixie/mock-server": "workspace:*",
+    "@zgeoff/testing": "catalog:",
+    "msw": "catalog:"
+  }
+}

@@ -20,6 +20,7 @@ export { mailMessagesProjection } from './store/mail-messages-projection';
 export type { MailConfig } from './config/mail-config-schema';
 export { mailConfigSchema } from './config/mail-config-schema';
 export { buildMailSettings } from './config/build-mail-settings';
+export { MailHostError } from './host/mail-host-error';
 export { buildMailSource } from './source/build-mail-source';
 export { mailWakeSource } from './source/mail-wake-source';
 export { readMailBodyFields } from './connector/read-mail-body-fields';

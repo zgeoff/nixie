@@ -14,6 +14,7 @@
   "dependencies": {
     "@heynixie/actions": "workspace:*",
     "@heynixie/clock": "workspace:*",
+    "@heynixie/credentials": "workspace:*",
     "@heynixie/db": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",

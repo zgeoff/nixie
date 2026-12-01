@@ -3,8 +3,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { webFetchConfigSchema } from '@heynixie/connectors/web';
-import { mailConfigSchema } from '@heynixie/mail';
+import { createTestCredentials } from '@heynixie/credentials/test-utils';
+import { readRecords } from '@heynixie/log/records';
+import { buildMailSource, mailConfigSchema } from '@heynixie/mail';
+import { startTestMail, startTestMailSource, testMailAddress } from '@heynixie/mail/test-utils';
+import { jmapStore } from '@heynixie/mailhost-fastmail/mocks';
 import { wakeRulesConfigSchema } from '@heynixie/triggers/wake';
+import { waitFor } from '@zgeoff/testing';
 import { createServerMail } from './create-server-mail';
 
 async function setupTest() {
@@ -12,8 +17,23 @@ async function setupTest() {
 
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
 
+  const credentials = await createTestCredentials(
+    { connector_credentials: { fastmail: 'fm-token-a' } },
+    { transport: (url, init) => fetch(url, init) },
+  );
+
   return {
+    fastmailConfig: {
+      mail: mailConfigSchema.parse({
+        address: testMailAddress,
+        host: 'fastmail',
+        credential: 'deployment:fastmail',
+      }),
+      wake_rules: wakeRulesConfigSchema.parse({}),
+      web_fetch: webFetchConfigSchema.parse({}),
+    },
     options: {
+      credentials,
       config: {
         mail: mailConfigSchema.parse({ address: 'assistant@nixie.example.org' }),
         wake_rules: wakeRulesConfigSchema.parse({}),
@@ -68,4 +88,126 @@ test('it keeps the mail of the host in the data folder across a restart', async 
   const changes = cursor === undefined ? null : await restarted?.host.readChanges(cursor);
 
   expect(changes).toMatchObject({ kind: 'changes', mails: [{ receivedAt: 1000 }] });
+});
+
+test('it reads Fastmail mail with the token over the session, API and download origins, and stores no token', async () => {
+  const ctx = await setupTest();
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+  const host = server?.host;
+
+  const mail = await startTestMail();
+
+  await startTestMailSource({
+    ...mail,
+    source: buildMailSource(mail.context, host ?? mail.host),
+  });
+
+  await waitFor(() => {
+    expect(jmapStore.hooks.requests.length).toBeGreaterThanOrEqual(2);
+  });
+
+  jmapStore.deliver(
+    [
+      'Message-ID: <m1@site.example.org>',
+      'From: Site <no-reply@site.example.org>',
+      `To: ${testMailAddress}`,
+      'Subject: Reset your password',
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      'Open https://site.example.org/reset to choose a new password.',
+      '',
+    ].join('\r\n'),
+    '2027-03-09T00:00:01Z',
+  );
+
+  await waitFor(async () => {
+    mail.clock.advance(mail.context.settings.hostPollIntervalMs);
+
+    const listed = await mail.callTool('mail.list', {});
+
+    expect(listed).toMatchObject({ status: 'ok', result: { mails: [expect.anything()] } });
+  });
+
+  const records = await readRecords(mail.tasks.log, { afterSequence: 0 });
+
+  expect(server?.memory).toBeNull();
+
+  expect([
+    ...new Set(jmapStore.hooks.requests.map((request) => `${request.method} ${request.path}`)),
+  ]).toStrictEqual([
+    'GET /jmap/session',
+    'POST /jmap/api/',
+    'GET /jmap/download/acct-1/blob-1/message.eml',
+  ]);
+
+  expect([
+    ...new Set(jmapStore.hooks.requests.map((request) => request.authorization)),
+  ]).toStrictEqual(['Bearer fm-token-a']);
+
+  expect(JSON.stringify(records)).toContain('mail.received');
+  expect(JSON.stringify(records)).not.toContain('fm-token-a');
+  expect(JSON.stringify(mail.logged)).not.toContain('fm-token-a');
+});
+
+test('it sends a mail through Fastmail from the identity of the address, into the sent mailbox', async () => {
+  const ctx = await setupTest();
+
+  const server = createServerMail({ ...ctx.options, config: ctx.fastmailConfig });
+
+  const raw = [
+    'Message-ID: <action-1@nixie.example.org>',
+    `From: ${testMailAddress}`,
+    'To: a@x.example.org',
+    'Subject: Hi',
+    '',
+    'Hi.',
+    '',
+  ].join('\r\n');
+
+  const sent = await server?.host.send({ raw: new TextEncoder().encode(raw) });
+
+  expect(sent).toStrictEqual({ hostMessageID: 'email-2' });
+  expect(jmapStore.readSent()).toStrictEqual([raw]);
+  expect(jmapStore.readSubmissions()).toStrictEqual(['email-2']);
+});
+
+test('it refuses a session URL outside Fastmail before any request', async () => {
+  const ctx = await setupTest();
+
+  const create = () =>
+    createServerMail({
+      ...ctx.options,
+      config: {
+        ...ctx.options.config,
+        mail: mailConfigSchema.parse({
+          address: testMailAddress,
+          host: 'fastmail',
+          credential: 'deployment:fastmail',
+          session_url: 'https://jmap.other.example.org/session',
+        }),
+      },
+    });
+
+  expect(create).toThrow('not a Fastmail origin');
+  expect(jmapStore.hooks.requests).toStrictEqual([]);
+});
+
+test('it refuses the fastmail host whose credential the secrets file lacks', async () => {
+  const ctx = await setupTest();
+
+  const create = () =>
+    createServerMail({
+      ...ctx.options,
+      config: {
+        ...ctx.options.config,
+        mail: mailConfigSchema.parse({
+          address: 'assistant@nixie.example.org',
+          host: 'fastmail',
+          credential: 'deployment:nofastmail',
+        }),
+      },
+    });
+
+  expect(create).toThrow('mail.credential');
 });

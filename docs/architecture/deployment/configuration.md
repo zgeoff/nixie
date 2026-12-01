@@ -29,6 +29,9 @@ Read each part's doc for the meaning of its settings. The sections cover:
   [public egress](../connectors/sandboxes.md#the-imp-adapter)
 - the [definitions](../core/definitions.md) source, how often nixie probes it, and the GitHub repo
   that [skills nixie wrote](../core/definitions.md#the-export-to-the-definitions-repo) export to
+- the `mail` section: the assistant's address, the `host` that serves it, the Fastmail token as a
+  reference, and how often nixie reads the host, as [the mailbox](../core/mailbox.md) describes. A
+  release build needs `host: fastmail` and `credential`
 - the [web fetch](../connectors/web-fetch.md) limits, the fetches one fetch sandbox serves, and the
   [time](../connectors/time.md) tool's default zone
 - the [search](../connectors/search.md) tool's daily call cap, its API URL and its key as a
