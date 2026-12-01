@@ -4,6 +4,7 @@ import { Collection } from '@msw/data';
 import { z } from 'zod';
 import { approvalRows } from './approval-rows';
 import { fileRows } from './file-rows';
+import { mockAudioSchema } from './mock-audio-schema';
 import { mockSequence } from './mock-sequence';
 import { passkeyChecks, passkeyRows } from './passkey-rows';
 import { placeRows } from './place-rows';
@@ -47,6 +48,7 @@ const voidReasonSchema = z.enum(['attempt_failed', 'attempt_lost', 'turn_dropped
 const messageSchema = z.object({
   clientMessageId: z.uuid().optional(),
   images: z.array(imageSchema).optional(),
+  audio: z.array(mockAudioSchema).optional(),
   isVoided: z.literal(true).optional(),
   spans: z.array(spanSchema).optional(),
   text: z.string().default(() => faker.lorem.sentence()),

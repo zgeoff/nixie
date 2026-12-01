@@ -177,3 +177,43 @@ GEO-2938: POST /connections/readSetup removed the required property `client/anyO
 GEO-2938: POST /connections/readSetup removed the required property `client/anyOf[subschema #1]/projectNumber` from the response with the `200` status
 GEO-2938: POST /connections/setPicker api path removed without deprecation
 GEO-2876: POST /connections/list added the new `disconnected` enum value to the `items/status` response property for the response status `200`
+# GEO-2729: a client of the last release still works. The calls, computer, connections and device calls share the FEATURE_OFF schema, which only gains the listen value, and none of them answers with it. nixie.read lists listen only when the config has a listen section, and the web client comes from the same build as the API and reads the features without checking them against its own list. The send call answers a second 422 error, AUDIO_REFUSED, only to a message that carries audio, which no client of the last release sends.
+GEO-2729: POST /calls/connect added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /calls/get added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /calls/hangUp added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /calls/start added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /computer/handBack added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /computer/readHandover added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /computer/takeOver added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /computer/watch added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/finishConsent added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/forget added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/list added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/readForgetStatus added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/readSetup added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/registerClient added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/removeClient added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /connections/startConsent added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /conversation/send added `subschema #1` to the response body `oneOf` list for the response status `422`
+GEO-2729: POST /devices/pageData added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /devices/pageError added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /devices/pageEvent added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /devices/readImage added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /devices/register added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /devices/resize added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /devices/setCapability added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /images/forget added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /images/list added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /images/read added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /images/readBytes added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /live/follow added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /mcp/connect added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /mcp/finishSignIn added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /mcp/listServers added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /mcp/readNotices added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /nixie/read added the new `listen` enum value to the `features/items/` response property for the response status `200`
+GEO-2729: POST /sessions/issueCode added the new `listen` enum value to the `oneOf[subschema #2]/data/feature` response property for the response status `409`
+GEO-2729: POST /spend/counts added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /spend/raise added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /spend/read added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2729: POST /spend/setCount added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`

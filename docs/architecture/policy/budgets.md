@@ -71,9 +71,10 @@ the built-in budgets `<tool>-day` at $5 and `<tool>-month` at $50, and a budget 
 with the same ID replaces one. A [voice call](../channels/calls.md#price-and-budget) charges the
 same way, per minute, against `call-day` and `call-month` at the default limits. `image.draw` has
 its own limits: `image.draw-day` at $2 and `image.draw-month` at $20, and its cost never counts
-toward the spending stop. `run-tool-call` charges both in the transaction that writes the call's
-`tool_called` record, before the provider sees the call, so the record and its charge commit
-together or not at all. A call the user approved is the one exception, as the last item says:
+toward the spending stop. `listen` has `listen-day` at $1 and `listen-month` at $10. `run-tool-call`
+charges both in the transaction that writes the call's `tool_called` record, before the provider
+sees the call, so the record and its charge commit together or not at all. A call the user approved
+is the one exception, as the last item says:
 
 - At the limit, the call returns `budget reached: search-day. Resets at midnight.` to the model,
   with no dollar figure, and the provider gets nothing.

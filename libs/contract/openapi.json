@@ -387,6 +387,43 @@
                                   ]
                                 }
                               },
+                              "audio": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "mediaType": {
+                                      "enum": [
+                                        "audio/mpeg",
+                                        "audio/wav",
+                                        "audio/mp4",
+                                        "audio/ogg",
+                                        "audio/flac",
+                                        "audio/aac"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "bytes": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "durationSeconds": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "mediaType",
+                                    "bytes",
+                                    "durationSeconds"
+                                  ]
+                                }
+                              },
                               "isVoided": {
                                 "const": true
                               },
@@ -1322,6 +1359,43 @@
                                     ]
                                   }
                                 },
+                                "audio": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "mediaType": {
+                                        "enum": [
+                                          "audio/mpeg",
+                                          "audio/wav",
+                                          "audio/mp4",
+                                          "audio/ogg",
+                                          "audio/flac",
+                                          "audio/aac"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      "bytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "durationSeconds": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "mediaType",
+                                      "bytes",
+                                      "durationSeconds"
+                                    ]
+                                  }
+                                },
                                 "isVoided": {
                                   "const": true
                                 },
@@ -2078,6 +2152,13 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "audio": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "contentMediaType": "*/*"
+                    }
+                  },
                   "images": {
                     "type": "array",
                     "items": {
@@ -2153,6 +2234,13 @@
                   "clientMessageId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "audio": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "contentMediaType": "*/*"
+                    }
                   },
                   "images": {
                     "type": "array",
@@ -2435,6 +2523,61 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "AUDIO_REFUSED"
+                        },
+                        "status": {
+                          "const": 422
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "An audio file is too large, too long, of a type nixie does not take, or one too many"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "position": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "reason": {
+                              "enum": [
+                                "too_many",
+                                "too_large",
+                                "too_long",
+                                "unsupported_type"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "position",
+                            "reason"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message",
+                        "data"
+                      ]
+                    },
                     {
                       "type": "object",
                       "properties": {
@@ -19024,6 +19167,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -19359,6 +19503,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -19716,6 +19861,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -20098,6 +20244,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -20566,6 +20713,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -21164,6 +21312,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -21558,6 +21707,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -22080,6 +22230,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -22577,6 +22728,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -22978,6 +23130,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -23338,6 +23491,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -23714,6 +23868,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -24242,6 +24397,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -24621,6 +24777,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -24950,6 +25107,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -25256,6 +25414,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -25507,6 +25666,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -25888,6 +26048,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -26114,6 +26275,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -26596,6 +26758,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -26913,6 +27076,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -27387,6 +27551,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -27603,6 +27768,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -27879,6 +28045,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -28218,6 +28385,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -28409,6 +28577,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -29050,6 +29219,7 @@
                           "coding",
                           "search",
                           "images",
+                          "listen",
                           "mail",
                           "spend",
                           "phone"
@@ -30257,6 +30427,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -30605,6 +30776,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -30942,6 +31114,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -31244,6 +31417,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -33413,6 +33587,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -33636,6 +33811,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -33855,6 +34031,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -34182,6 +34359,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -34569,6 +34747,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -34842,6 +35021,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -35110,6 +35290,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -47482,6 +47663,43 @@
                                             ]
                                           }
                                         },
+                                        "audio": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "mediaType": {
+                                                "enum": [
+                                                  "audio/mpeg",
+                                                  "audio/wav",
+                                                  "audio/mp4",
+                                                  "audio/ogg",
+                                                  "audio/flac",
+                                                  "audio/aac"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "bytes": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "durationSeconds": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "mediaType",
+                                              "bytes",
+                                              "durationSeconds"
+                                            ]
+                                          }
+                                        },
                                         "isVoided": {
                                           "const": true
                                         },
@@ -48897,6 +49115,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"
@@ -49571,6 +49790,7 @@
                                 "coding",
                                 "search",
                                 "images",
+                                "listen",
                                 "mail",
                                 "spend",
                                 "phone"

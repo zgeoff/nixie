@@ -1,4 +1,4 @@
-import { forgettableKinds } from '@heynixie/contract';
+import { forgettableKinds, formatClockDuration } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { LiveRecord } from '../conversation/use-live-records';
@@ -28,6 +28,7 @@ export function RecordItem(props: RecordItemProps): ReactNode {
   const text = isRemoved ? undefined : props.record.message?.text;
   const isYours = props.record.kind === 'owner_message';
   const images = props.record.message?.images?.length ?? 0;
+  const audio = props.record.message?.audio ?? [];
 
   if (text === undefined && !isRemoved && !isForgetOpen) {
     return null;
@@ -51,6 +52,15 @@ export function RecordItem(props: RecordItemProps): ReactNode {
           sequence={props.record.sequence}
           thread={props.record.thread}
         />
+      ) : null}
+      {text !== undefined && isYours && audio.length > 0 ? (
+        <ul aria-label="Audio" className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
+          {audio.map((file, index) => (
+            <li className={muted} key={index}>
+              {`${file.name ?? 'Audio file'} · ${formatClockDuration(file.durationSeconds)}`}
+            </li>
+          ))}
+        </ul>
       ) : null}
       {text !== undefined && !isYours ? <ReplyText text={text} /> : null}
       {hasControl ? (

@@ -38,6 +38,7 @@ import { displayConfigSchema } from '../spend/display-config-schema';
 import { spendStopSchema } from '../spend/spend-stop-schema';
 import { ownerConfigSchema } from '../utils/owner-config-schema';
 import { approvalsSectionSchema } from './approvals-section-schema';
+import { listenSectionSchema } from './listen-section-schema';
 import { modelSections } from './model-sections';
 
 export const deploymentConfigSchema = z
@@ -53,6 +54,7 @@ export const deploymentConfigSchema = z
     code: codeConfigSchema.optional(),
     search: searchConfigSchema.optional(),
     images: imagesConfigSchema.nullable().default(null),
+    listen: listenSectionSchema.optional(),
     time: timeConfigSchema.default(timeConfigSchema.parse({})),
     tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
     tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),

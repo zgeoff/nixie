@@ -18,17 +18,12 @@ import {
   startFakeGoogleSite,
 } from '@heynixie/server/test-utils';
 import type { ScriptedModel } from '@heynixie/testing';
-import {
-  buildFakeMicrophoneScript,
-  buildLoopbackPeerScript,
-  createBuiltWeb,
-  createFrontProxy,
-  readWebBuild,
-} from '@heynixie/web/test-utils';
+import { createBuiltWeb, createFrontProxy, readWebBuild } from '@heynixie/web/test-utils';
 import { approveHeldInstall } from './approve-held-install';
 import { approveHeldMandate } from './approve-held-mandate';
 import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
+import { buildFrontHeadScript } from './build-front-head-script';
 import { buildPushConfig } from './build-push-config';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { collectActionProposals } from './collect-action-proposals';
@@ -41,6 +36,7 @@ import { runCallStep } from './run-call-step';
 import { runComputerSession } from './run-computer-session';
 import { runDeviceLayout } from './run-device-layout';
 import { runDeviceShow } from './run-device-show';
+import { runListenToAudio } from './run-listen-to-audio';
 import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
 import { startAPIRelay } from './start-api-relay';
@@ -196,6 +192,8 @@ export async function runVerifyHarness(): Promise<void> {
             '      credential: deployment:images',
             '      prices: { 1024x1024: 40000, 1536x1024: 60000, 1024x1536: 60000 }',
           ]),
+      'listen:',
+      '  credential: deployment:listen',
       ...(isSearchOff
         ? []
         : ['search:', '  credential: deployment:search', '  api_url: https://search.test']),
@@ -211,6 +209,7 @@ export async function runVerifyHarness(): Promise<void> {
       'connector_credentials:',
       '  images: stub-image-key',
       '  search: stub-search-key',
+      '  listen: stub-listen-key',
       '  twilio: stub-twilio-secret',
       ...(gateway === null ? [] : [`  atc_token: ${gateway.token}`]),
       'settings:',
@@ -297,13 +296,7 @@ export async function runVerifyHarness(): Promise<void> {
     apiURL: () => api.url,
     webURL: web.url,
 
-    // a browser that has no microphone gets a silent one, and its peer connection an end that
-    // answers, so a call can start and connect in the browser
-    ...(isCallsOn
-      ? {
-          headScript: `${buildFakeMicrophoneScript({ answer: 'allow' })}\n${buildLoopbackPeerScript()}`,
-        }
-      : {}),
+    headScript: buildFrontHeadScript(isCallsOn),
     onAPIRequest: (pathname) => {
       if (pathname === '/rpc/live/follow') {
         liveOpens.count += 1;
@@ -353,6 +346,7 @@ export async function runVerifyHarness(): Promise<void> {
         siteURL: `http://pages.test:${String(site.port)}/`,
       }),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
+    listenToAudio: (listen) => Promise.resolve(runListenToAudio(nixie.model, listen)),
     layoutOnDevice: (layout) => {
       // the owner's answers, which the journey's browser holds a device session too narrow to give
       if (layout.step === 'approve') {

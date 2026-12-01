@@ -34,6 +34,7 @@ export interface OutboxMessage {
 
   readonly writtenAt?: string | undefined;
 
+  // the files the message carries, images and audio, which their types tell apart
   readonly images?: readonly File[] | undefined;
 
   readonly unreadImages?: number | undefined;

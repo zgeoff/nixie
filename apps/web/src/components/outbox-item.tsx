@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { isAudioFile } from '../audio/is-audio-file';
 import { formatOutboxAge } from '../outbox/format-outbox-age';
-import type { OutboxEntry } from '../outbox/use-outbox';
+import type { AudioRefusalReason, OutboxEntry } from '../outbox/use-outbox';
 import { css } from '../styled-system/css';
 import type { OutboxMessage } from '../types';
 import { ImageThumbnail } from './image-thumbnail';
@@ -19,7 +20,8 @@ export function OutboxItem(props: OutboxItemProps): ReactNode {
       <span className={css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' })}>
         {props.entry.message.text}
       </span>{' '}
-      {renderImages(props.entry.message.images ?? [])}
+      {renderImages((props.entry.message.images ?? []).filter((file) => !isAudioFile(file)))}
+      {renderAudio((props.entry.message.images ?? []).filter((file) => isAudioFile(file)))}
       {renderStatus(props)}
     </li>
   );
@@ -41,6 +43,20 @@ function renderImages(images: readonly File[]): ReactNode {
   );
 }
 
+function renderAudio(audio: readonly File[]): ReactNode {
+  if (audio.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul aria-label="Audio" className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
+      {audio.map((file, index) => (
+        <li key={index}>{file.name}</li>
+      ))}
+    </ul>
+  );
+}
+
 function renderStatus(props: OutboxItemProps): ReactNode {
   const entry = props.entry;
 
@@ -54,6 +70,22 @@ function renderStatus(props: OutboxItemProps): ReactNode {
 
   if (entry.status === 'held') {
     return <HeldStatus {...props} />;
+  }
+
+  if (entry.audioRefusal !== undefined) {
+    return (
+      <>
+        <span role="status">Not sent · {describeAudioRefusal(entry.audioRefusal)}</span>{' '}
+        <button
+          onClick={() => {
+            props.onDiscard(entry.message.clientMessageId);
+          }}
+          type="button"
+        >
+          Discard
+        </button>
+      </>
+    );
   }
 
   return (
@@ -99,6 +131,17 @@ function HeldStatus(props: OutboxItemProps): ReactNode {
       </button>
     </>
   );
+}
+
+function describeAudioRefusal(reason: AudioRefusalReason): string {
+  const reasons = {
+    too_large: 'an audio file is too large',
+    too_long: 'an audio file is too long',
+    too_many: 'there are too many audio files',
+    unsupported_type: 'nixie does not take the type of an audio file',
+  } as const;
+
+  return reasons[reason];
 }
 
 interface RetryCountdownProps {

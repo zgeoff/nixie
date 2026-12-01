@@ -14,7 +14,11 @@ import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { ServerCoding } from '../coding/create-server-coding';
 import type { ConversationImp } from '../conversation/start-conversation-imp';
-import type { ConversationImages, ConversationSearch } from '../conversation/types';
+import type {
+  ConversationImages,
+  ConversationListen,
+  ConversationSearch,
+} from '../conversation/types';
 import type { StartedErasureRunner } from '../erasure/start-erasure-runner';
 import type { ServerMail } from '../mail/create-server-mail';
 import type { PhonePart } from '../phone/start-phone-part';
@@ -44,6 +48,7 @@ export interface ServerPartValues {
   readonly code_run: CodeRunPart;
   readonly web_search: ConversationSearch;
   readonly image_tools: ConversationImages;
+  readonly listen_tool: ConversationListen;
   readonly worker: WorkerTool | null;
   readonly actions: Tools['actions'];
   readonly tool_endpoint: Pick<

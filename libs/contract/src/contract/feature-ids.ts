@@ -9,6 +9,7 @@ export const featureIDs = [
   'coding',
   'search',
   'images',
+  'listen',
   'mail',
   'spend',
   'phone',

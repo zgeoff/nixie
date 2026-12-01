@@ -134,6 +134,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   profiles, the charge and the stored attempts
 - [Search](architecture/connectors/search.md) — the search tool on the host, its daily call cap, the
   Kagi provider and its key
+- [Listen](architecture/connectors/listen.md) — the tool that answers a question about a dropped
+  audio file, the limits on the file, its charge and the Gemini listener
 - [The atc adapter](architecture/connectors/coding-atc.md) — the gateway calls behind a coding
   session, its states and replies, the coding source and the supported gateway versions
 

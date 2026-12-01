@@ -318,9 +318,9 @@ a read, so the starter rule `allow-reads` allows it.
 
 The log holds outside text, such as fetched pages and pastes, so every entry counts as outside
 content to the decision point. A message of the user's reads as a rebuilt session's recent turns
-show it, with each pasted or dropped span in its own block and a marker line for each image, and a
-search matches only the words, never those blocks. A log read never returns an image's bytes, so
-memory learns only what the user wrote.
+show it, with each pasted or dropped span in its own block and a marker line for each image and each
+audio file, and a search matches only the words, never those blocks. A log read never returns an
+image's or an audio file's bytes, so memory learns only what the user wrote.
 
 An action that the action runner settled keeps the connector's result on its outcome record, which
 no tool result holds, so a read with `tools` in `include` lists that outcome as a tool entry: the

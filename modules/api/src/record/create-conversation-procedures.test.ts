@@ -1,7 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readRecords, writeRecords } from '@heynixie/log/records';
 import { defaultGateLimits, defaultOwnerPronouns, startMemoryStore } from '@heynixie/memory';
+import { readOwnerAudio } from '@heynixie/tasks/inbox';
 import { claimTask, createConversationTask, runTaskStep } from '@heynixie/tasks/task';
+import { buildMP3Bytes } from '@heynixie/testing';
+import { safe } from '@orpc/client';
 import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { buildTestClient } from '../test-utils/build-test-client';
@@ -12,7 +15,7 @@ import { startTestAPI } from '../test-utils/start-test-api';
 import { defaultAPISettings } from '../utils/default-api-settings';
 
 async function setupTest() {
-  const api = await startTestAPI();
+  const api = await startTestAPI(defaultAPISettings, { features: ['listen'] });
 
   const memory = await startMemoryStore({
     log: api.context.log,
@@ -379,4 +382,227 @@ test('#conversation.forget refuses a queued action that has not run with ACTION_
   await refused.catch(() => {});
 
   expect(refused).rejects.toMatchObject({ code: 'ACTION_NOT_FINISHED' });
+});
+
+test('#conversation.send stores an MP3 under the message, and the thread lists its type, length and name', async () => {
+  const song = new File([buildMP3Bytes(214)], 'song.mp3', { type: 'audio/mpeg' });
+
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const sent = await client.conversation.send({
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    thread: 'conversation',
+    text: 'What does the vocal do?',
+    spans: [],
+    audio: [song],
+  });
+
+  const page = await client.conversation.read({ thread: 'conversation' });
+
+  expect(page.records.find((record) => record.sequence === sent.sequence)?.message).toStrictEqual({
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    audio: [{ mediaType: 'audio/mpeg', bytes: song.size, durationSeconds: 214, name: 'song.mp3' }],
+    spans: [{ start: 0, end: 23, source: 'unknown' }],
+    text: 'What does the vocal do?',
+  });
+});
+
+test('#conversation.send keeps the bytes of the audio file readable on the thread', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const sent = await client.conversation.send({
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    thread: 'conversation',
+    text: 'Listen.',
+    spans: [],
+    audio: [new File([buildMP3Bytes(30)], 'song.mp3', { type: 'audio/mpeg' })],
+  });
+
+  const stored = await readOwnerAudio(ctx.context.log, {
+    thread: 'conversation',
+    sequence: sent.sequence,
+    position: 0,
+  });
+
+  expect(stored).toStrictEqual({
+    mediaType: 'audio/mpeg',
+    durationSeconds: 30,
+    bytes: buildMP3Bytes(30),
+  });
+});
+
+test('#conversation.send stores the audio file after the images of the same message', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const sent = await client.conversation.send({
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    thread: 'conversation',
+    text: 'A cover and its song.',
+    spans: [],
+    images: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'cover.jpg')],
+    audio: [new File([buildMP3Bytes(30)], 'song.mp3', { type: 'audio/mpeg' })],
+  });
+
+  const stored = await readOwnerAudio(ctx.context.log, {
+    thread: 'conversation',
+    sequence: sent.sequence,
+    position: 0,
+  });
+
+  expect(stored?.bytes).toStrictEqual(buildMP3Bytes(30));
+});
+
+test('#conversation.send reads the type from the bytes, whatever type the client claims', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const sent = await client.conversation.send({
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    thread: 'conversation',
+    text: 'Listen.',
+    spans: [],
+    audio: [new File([buildMP3Bytes(30)], 'memo.wav', { type: 'audio/wav' })],
+  });
+
+  const page = await client.conversation.read({ thread: 'conversation' });
+
+  expect(
+    page.records.find((record) => record.sequence === sent.sequence)?.message?.audio?.[0],
+  ).toMatchObject({ mediaType: 'audio/mpeg' });
+});
+
+test('#conversation.send answers a repeat of the same message and audio as a duplicate', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+  const client = buildTestClient(ctx.url, laptop.token);
+
+  const input = {
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    thread: 'conversation',
+    text: 'Listen.',
+    spans: [],
+  };
+
+  const first = await client.conversation.send({
+    ...input,
+    audio: [new File([buildMP3Bytes(30)], 'song.mp3', { type: 'audio/mpeg' })],
+  });
+
+  const again = await client.conversation.send({
+    ...input,
+    audio: [new File([buildMP3Bytes(30)], 'song.mp3', { type: 'audio/mpeg' })],
+  });
+
+  expect(again).toStrictEqual({ duplicate: true, sequence: first.sequence });
+});
+
+test.each([
+  [
+    'a second file',
+    [
+      new File([buildMP3Bytes(10)], 'song.mp3', { type: 'audio/mpeg' }),
+      new File([buildMP3Bytes(10)], 'song.mp3', { type: 'audio/mpeg' }),
+    ],
+    { reason: 'too_many', position: null },
+  ],
+  [
+    'a file over 50 MB',
+    [new File([new Uint8Array(50 * 1024 * 1024 + 1)], 'big.mp3')],
+    { reason: 'too_large', position: 0 },
+  ],
+  [
+    'a file over 20 minutes',
+    [new File([buildMP3Bytes(20 * 60 + 30)], 'song.mp3', { type: 'audio/mpeg' })],
+    { reason: 'too_long', position: 0 },
+  ],
+  [
+    'a file that is no audio',
+    [new File(['words '.repeat(100)], 'notes.mp3', { type: 'audio/mpeg' })],
+    { reason: 'unsupported_type', position: 0 },
+  ],
+])(
+  '#conversation.send refuses %s with a typed error, and writes no message',
+  async (_name, audio, data) => {
+    const ctx = await setupTest();
+
+    await createConversationTask(ctx.context);
+
+    const laptop = await createDeviceSession(ctx.context, 'laptop');
+
+    const client = buildTestClient(ctx.url, laptop.token);
+
+    const result = await safe(
+      client.conversation.send({
+        clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+        thread: 'conversation',
+        text: 'Listen.',
+        spans: [],
+        audio,
+      }),
+    );
+
+    const records = await readRecords(ctx.context.log, { afterSequence: 0 });
+
+    expect({
+      error: result.error,
+      written: records.map((read) => read.record.kind).includes('owner_message'),
+    }).toStrictEqual({
+      error: expect.objectContaining({ code: 'AUDIO_REFUSED', status: 422, data }),
+      written: false,
+    });
+  },
+);
+
+test('#conversation.send refuses audio when the listen feature is off', async () => {
+  const api = await startTestAPI(defaultAPISettings);
+
+  await createConversationTask(api.context);
+
+  const laptop = await createDeviceSession(api.context, 'laptop');
+
+  const client = buildTestClient(api.url, laptop.token);
+
+  const song = new File([buildMP3Bytes(10)], 'song.mp3', { type: 'audio/mpeg' });
+
+  const result = await safe(
+    client.conversation.send({
+      clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+      thread: 'conversation',
+      text: 'Listen.',
+      spans: [],
+      audio: [song],
+    }),
+  );
+
+  expect(result.error).toMatchObject({
+    code: 'AUDIO_REFUSED',
+    data: { reason: 'unsupported_type', position: 0 },
+  });
 });

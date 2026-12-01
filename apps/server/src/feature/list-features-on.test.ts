@@ -45,6 +45,11 @@ test.each<{ feature: FeatureID; config: FeatureConfig; on: FeatureID[] }>([
     on: ['search'],
   },
   {
+    feature: 'listen',
+    config: { images: null, listen: {} },
+    on: ['listen'],
+  },
+  {
     feature: 'images',
     config: { images: {} },
     on: ['images'],

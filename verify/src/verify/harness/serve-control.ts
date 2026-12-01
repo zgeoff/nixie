@@ -11,6 +11,10 @@ export interface ControlHandlers {
     show: z.output<typeof controlRoutes.showOnDevice.input>,
   ) => Promise<number>;
 
+  readonly listenToAudio: (
+    listen: z.output<typeof controlRoutes.listenToAudio.input>,
+  ) => Promise<number>;
+
   readonly layoutOnDevice: (
     layout: z.output<typeof controlRoutes.layoutOnDevice.input>,
   ) => Promise<number>;
@@ -97,6 +101,11 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
       [controlRoutes.showOnDevice.path]: {
         POST: makeRouteHandler(controlRoutes.showOnDevice, async (show) => ({
           replies: await handlers.showOnDevice(show),
+        })),
+      },
+      [controlRoutes.listenToAudio.path]: {
+        POST: makeRouteHandler(controlRoutes.listenToAudio, async (listen) => ({
+          replies: await handlers.listenToAudio(listen),
         })),
       },
       [controlRoutes.approveHeldMcp.path]: {

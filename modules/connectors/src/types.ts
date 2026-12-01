@@ -1,3 +1,4 @@
+import type { AudioMediaType } from '@heynixie/contract';
 import type { ConnectorFailure } from '@heynixie/tools/definition';
 import type { ImageSize } from './image/image-size';
 
@@ -105,4 +106,31 @@ export interface ImageProvider {
   readonly takes: { readonly source: boolean; readonly references: boolean };
 
   readonly draw: (request: DrawRequest) => Promise<DrawReply>;
+}
+
+export interface AudioListenRequest {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly mediaType: AudioMediaType;
+
+  // the length of the whole file, from which the adapter estimates a cost it cannot read
+  readonly durationSeconds: number;
+  readonly question: string;
+
+  // the part of the file to listen to; the whole file when both are absent
+  readonly fromSeconds?: number;
+  readonly toSeconds?: number;
+
+  // aborts when the call passes its time limit
+  readonly signal: AbortSignal;
+}
+
+export type AudioListenReply =
+  | { readonly kind: 'answered'; readonly text: string; readonly costUSD: number }
+
+  // The reason never holds the key. A reply that failed after the provider took the file counts
+  // as billed.
+  | { readonly kind: 'failed'; readonly reason: string; readonly billed: boolean };
+
+export interface AudioListener {
+  readonly listen: (request: AudioListenRequest) => Promise<AudioListenReply>;
 }

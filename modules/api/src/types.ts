@@ -2,6 +2,7 @@ import type { BackupSchedule, ForgetBackup } from '@heynixie/backup';
 import type { ConnectionsPort } from '@heynixie/connections/runtime';
 import type { ComputerTakeover, WatchConnection, WatchSocket } from '@heynixie/connectors/computer';
 import type {
+  AudioMediaType,
   DefinitionNotice,
   FeatureID,
   ImageMediaType,
@@ -93,6 +94,15 @@ export interface APISettings {
 export interface ApprovalChainSession {
   readonly kind: (typeof approvalChainKinds)[number];
   readonly id: string;
+}
+
+export interface OwnerAudio {
+  readonly mediaType: AudioMediaType;
+  readonly durationSeconds: number;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+
+  // the file's name, which the message marker shows
+  readonly name: string;
 }
 
 export interface OwnerImage {

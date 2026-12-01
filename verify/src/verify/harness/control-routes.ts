@@ -208,6 +208,17 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
+  listenToAudio: {
+    method: 'POST',
+    path: '/control/listen-to-audio',
+    input: z.strictObject({
+      question: z.string().min(1),
+      from: z.string().min(1).optional(),
+      to: z.string().min(1).optional(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ replies: z.int().positive() }),
+  },
   layoutOnDevice: {
     method: 'POST',
     path: '/control/layout-on-device',

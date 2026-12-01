@@ -269,6 +269,11 @@ marker with its own random ID and the image's number, then the image block. The 
 image's bytes from the [attachments](./erasable-fields.md#keys) and writes them to the guest in the
 message frame, so a frame from the host has a larger size limit than a frame from the guest.
 
+An audio file the user sends reaches the model as a marker only: after the images, the inbox message
+holds a `<dropped-audio id="…" n="…" name="…" duration="…"/>` marker for each file, with its own
+random ID, the file's number, its name and its length. The model hears the file with the
+[listen](../connectors/listen.md) tool, so the session never holds the bytes.
+
 The SDK repeats every image a session took in each later request, so a session caps both the image
 bytes it holds and the number of images, and each turn end records both. The count cap is the
 Messages API's image limit for a model with the smaller context window, so it holds for every model

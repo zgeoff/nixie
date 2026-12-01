@@ -4,6 +4,7 @@ import { codeFileSchema } from '../file/code-file-schema';
 import { sentSpanSchema } from '../span/span-schema';
 import { adminContract } from './admin-contract';
 import { approvalContract } from './approval-contract';
+import { audioRefusedError } from './audio-refused-error';
 import { callsContract } from './calls-contract';
 import { computerContract } from './computer-contract';
 import { connectionsContract } from './connections-contract';
@@ -58,6 +59,7 @@ import { viewContract } from './view-contract';
 const clientActionIDSchema = z.uuid();
 const sessionScopeSchema = z.enum(['full', 'device']);
 const imageFilesSchema = z.array(z.file());
+const audioFilesSchema = z.array(z.file());
 
 const imageRefSchema = z.object({
   position: z.int().nonnegative(),
@@ -162,6 +164,7 @@ export const contract = {
 
     send: checkedAction
       .errors({
+        AUDIO_REFUSED: audioRefusedError,
         IMAGE_REFUSED: imageRefusedError,
         THREAD_NOT_FOUND: { message: 'No thread has this ID', status: 404 },
       })
@@ -169,6 +172,7 @@ export const contract = {
         z.object({
           clientMessageId: clientActionIDSchema,
 
+          audio: audioFilesSchema.optional(),
           images: imageFilesSchema.optional(),
           spans: z.array(sentSpanSchema).max(100_000),
           text: z.string().min(1).max(100_000),

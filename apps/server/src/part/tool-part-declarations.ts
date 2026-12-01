@@ -32,6 +32,7 @@ import { startCodeRunPart } from './start-code-run-part';
 import { startComputerPart } from './start-computer-part';
 import { startGoogleToolsPart } from './start-google-tools-part';
 import { startImagesPart } from './start-images-part';
+import { startListenPart } from './start-listen-part';
 import { startRenderPart } from './start-render-part';
 import { startSandboxAdapterPart } from './start-sandbox-adapter-part';
 import { startSearchPart } from './start-search-part';
@@ -133,6 +134,17 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     start: (parts) => startSearchPart(parts.get('inputs').options.search),
   },
   {
+    // The listen tool's listener.
+    name: 'listen_tool',
+    feature: 'listen',
+    needs: ['inputs'],
+    start: (parts) =>
+      startListenPart({
+        listenSettings: parts.get('inputs').options.listenSettings,
+        isHarnessed: parts.get('inputs').options.harness !== undefined,
+      }),
+  },
+  {
     // The image tools' providers.
     name: 'image_tools',
     feature: 'images',
@@ -220,6 +232,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'mcp',
       'web_search',
       'image_tools',
+      'listen_tool',
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -263,6 +276,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           worker: parts.get('worker'),
           search: parts.find('web_search'),
           images: parts.find('image_tools'),
+          listen: parts.find('listen_tool'),
           readOwnValues: () => options.secrets.ownValues.read({ minChars: 1 }),
           testTools:
             NIXIE_TEST_BUILD && options.harness !== undefined

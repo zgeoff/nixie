@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { server } from '../mocks/server';
 import { store } from '../mocks/store';
@@ -249,6 +249,72 @@ test('it removes the kept images once the server confirms the message', async ()
 
     expect(kept).toStrictEqual([]);
   });
+});
+
+test('it keeps a refused audio message refused across a reload, and sends nothing for it', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  const sends = { count: 0 };
+
+  server.use(
+    http.post('*/rpc/conversation/send', () => {
+      sends.count += 1;
+
+      return HttpResponse.json(
+        {
+          json: {
+            code: 'AUDIO_REFUSED',
+            defined: true,
+            message: 'An audio file is too long',
+            status: 422,
+            data: { position: 0, reason: 'too_long' },
+          },
+        },
+        { status: 422 },
+      );
+    }),
+  );
+
+  act(() => {
+    ctx.rendered.result.current.add({
+      clientMessageId: '5c7e9a1b-3d4f-4b6a-8c2e-0f1a3b5d7e90',
+      images: [
+        new File([new Uint8Array([0xff, 0xfb, 0x90, 0])], 'long-take.mp3', { type: 'audio/mpeg' }),
+      ],
+      spans: [{ end: 8, source: 'typed', start: 0 }],
+      text: 'Hear this',
+      thread: 'conversation',
+    });
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.result.current.entries[0]?.audioRefusal).toBe('too_long');
+  });
+
+  await waitFor(async () => {
+    const kept = await readOutboxImages('5c7e9a1b-3d4f-4b6a-8c2e-0f1a3b5d7e90');
+
+    expect(kept).toHaveLength(1);
+  });
+
+  ctx.rendered.unmount();
+
+  const reloaded = renderHook(() => useOutbox([], ctx.options));
+
+  await waitFor(() => {
+    expect(reloaded.result.current.entries[0]?.message.images).toHaveLength(1);
+  });
+
+  expect(
+    reloaded.result.current.entries.map((entry) => ({
+      audioRefusal: entry.audioRefusal,
+      status: entry.status,
+    })),
+  ).toStrictEqual([{ audioRefusal: 'too_long', status: 'failed' }]);
+
+  expect(sends.count).toBe(1);
 });
 
 test('it keeps when you wrote an unsent message across a reload', async () => {

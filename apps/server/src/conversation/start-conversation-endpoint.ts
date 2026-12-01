@@ -4,6 +4,7 @@ import { buildProposalCoreDeps } from '@heynixie/api';
 import { handoverToolNames } from '@heynixie/connectors/computer';
 import type { ActionConnector } from '@heynixie/connectors/connector';
 import { buildImageTools } from '@heynixie/connectors/image';
+import { buildListenTool } from '@heynixie/connectors/listen';
 import { buildSearchTool } from '@heynixie/connectors/search';
 import { buildTimeTool, readMessageTimeZone } from '@heynixie/connectors/time';
 import type { RenderSandbox } from '@heynixie/connectors/web';
@@ -90,7 +91,7 @@ import type { DeviceFetchingOptions } from './make-device-fetching';
 import { makeDeviceFetching } from './make-device-fetching';
 import { readToolGroups } from './read-tool-groups';
 import { requireStepHeld } from './require-step-held';
-import type { ConversationImages, ConversationSearch } from './types';
+import type { ConversationImages, ConversationListen, ConversationSearch } from './types';
 
 export interface ConversationEndpointTools {
   readonly webFetch: ToolDefinition;
@@ -118,6 +119,7 @@ export interface ConversationEndpointTools {
   readonly forget: ToolDefinition;
   readonly readErasure: () => ErasureStuckPort | null;
   readonly search: ConversationSearch | null;
+  readonly listen: ConversationListen | null;
 
   // absent when the deployment sets no images block
   readonly images: ConversationImages | null;
@@ -344,6 +346,17 @@ export async function startConversationEndpoint(
           }),
         ];
 
+  const listen =
+    tools.listen === null
+      ? []
+      : [
+          buildListenTool({
+            log: options.context.log,
+            ownerName: options.config.owner.name,
+            ...tools.listen,
+          }),
+        ];
+
   const images =
     tools.images === null
       ? []
@@ -440,6 +453,7 @@ export async function startConversationEndpoint(
     ...(options.config.mcp === undefined ? [] : [buildMcpServersTool(tools.readMcp)]),
     ...tools.google,
     ...search,
+    ...listen,
     ...images,
     ...devices,
     ...definitionTools,

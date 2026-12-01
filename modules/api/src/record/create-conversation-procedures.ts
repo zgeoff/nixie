@@ -4,6 +4,7 @@ import { readOwnerImage } from '@heynixie/tasks/inbox';
 import { readForgetBackupState } from '../forget/read-forget-backup-state';
 import { writeOwnerMessage } from '../kept/write-owner-message';
 import { requireCaller } from '../memory/require-caller';
+import { readOwnerAudioFiles } from '../owner/read-owner-audio-files';
 import { readOwnerImages } from '../owner/read-owner-images';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
@@ -114,9 +115,18 @@ function createSendProcedure(context: APIContext) {
       });
     }
 
+    const audio = await readOwnerAudio(context, options.input.audio ?? []);
+
+    if (audio.status === 'refused') {
+      throw options.errors.AUDIO_REFUSED({
+        data: { position: audio.position, reason: audio.reason },
+      });
+    }
+
     const result = await writeOwnerMessage(context, caller, {
       ...options.input,
       images: images.images,
+      audio: audio.audio,
     });
 
     if (result.status !== 'written') {
@@ -129,6 +139,15 @@ function createSendProcedure(context: APIContext) {
 
     return { duplicate: result.duplicate, sequence: result.sequence };
   });
+}
+
+// A deployment with the listen feature off takes no audio, because no tool would hear it.
+function readOwnerAudio(context: APIContext, files: readonly File[]) {
+  if (files.length > 0 && !context.features.includes('listen')) {
+    return Promise.resolve({ status: 'refused', reason: 'unsupported_type', position: 0 } as const);
+  }
+
+  return readOwnerAudioFiles(files);
 }
 
 function createReadImageProcedure(context: APIContext) {

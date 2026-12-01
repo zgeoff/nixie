@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { spanSchema } from '../span/span-schema';
+import { audioLimits } from './audio-limits';
 import { clippedPayloadSchema } from './clipped-payload-schema';
 import { definitionNoticeSchema } from './definition-notice-schema';
 import { imageLimits } from './image-limits';
@@ -10,6 +11,13 @@ import { toolCallSchema } from './tool-call-schema';
 import { workerViewSchema } from './worker-view-schema';
 
 const imageSchema = z.object({ mediaType: z.enum(imageLimits.mediaTypes) });
+
+const audioSchema = z.object({
+  mediaType: z.enum(audioLimits.mediaTypes),
+  bytes: z.int().nonnegative(),
+  durationSeconds: z.int().nonnegative(),
+  name: z.string().optional(),
+});
 
 export const versionRefSchema = z.object({
   itemID: z.string().min(1).max(200),
@@ -111,6 +119,8 @@ export const recordSchema = z.object({
       clientMessageId: z.uuid().optional(),
 
       images: z.array(imageSchema).optional(),
+
+      audio: z.array(audioSchema).optional(),
 
       // set on a model reply that a void record names, with the reason it names
       isVoided: z.literal(true).optional(),

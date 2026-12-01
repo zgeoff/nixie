@@ -7,7 +7,7 @@ import { isFinishedState } from '@heynixie/tasks/task';
 import type { Transaction } from 'kysely';
 import invariant from 'tiny-invariant';
 import { normalizeSpans } from '../owner/normalize-spans';
-import type { APIContext, APITables, Identity, OwnerImage } from '../types';
+import type { APIContext, APITables, Identity, OwnerAudio, OwnerImage } from '../types';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
@@ -21,6 +21,7 @@ interface OwnerMessageInput {
   readonly writtenAt?: string | undefined;
 
   readonly images?: readonly OwnerImage[] | undefined;
+  readonly audio?: readonly OwnerAudio[] | undefined;
 }
 
 type OwnerMessageResult =
@@ -104,9 +105,20 @@ async function writeMessage(
         ...pickTimeZone(input.timeZone),
         ...pickWrittenAt(input.writtenAt),
         ...pickImageTypes(input.images ?? []),
+        ...pickAudio(input.audio ?? []),
       }),
-      erasable: { text: input.text, spans: spans.spans.map(toSpanJSON), sessionLabel },
-      attachments: (input.images ?? []).map((image) => image.bytes),
+      erasable: {
+        text: input.text,
+        spans: spans.spans.map(toSpanJSON),
+        sessionLabel,
+        ...pickAudioNames(input.audio ?? []),
+      },
+
+      // the audio files follow the images, as their positions in the payload say
+      attachments: [
+        ...(input.images ?? []).map((image) => image.bytes),
+        ...(input.audio ?? []).map((audio) => audio.bytes),
+      ],
     },
   ]);
 
@@ -155,8 +167,25 @@ function pickImageTypes(images: readonly OwnerImage[]): Pick<OwnerMessagePayload
     : { images: images.map((image) => ({ mediaType: image.mediaType })) };
 }
 
+function pickAudio(audio: readonly OwnerAudio[]): Pick<OwnerMessagePayload, 'audio'> {
+  return audio.length === 0
+    ? {}
+    : {
+        audio: audio.map((file) => ({
+          mediaType: file.mediaType,
+          bytes: file.bytes.byteLength,
+          durationSeconds: file.durationSeconds,
+        })),
+      };
+}
+
 function toSpanJSON(span: Span): JSONObject {
   return { start: span.start, end: span.end, source: span.source };
+}
+
+// The file names are text of the owner's, so a forget of the message erases them.
+function pickAudioNames(audio: readonly OwnerAudio[]): { readonly audioNames?: string[] } {
+  return audio.length === 0 ? {} : { audioNames: audio.map((file) => file.name) };
 }
 
 // A hash of the text would outlive a forget of the text, so a retry is compared with the first
@@ -178,19 +207,24 @@ async function checkRetry(
     return { status: 'reused' };
   }
 
-  const hasSame = await probeSameImages(context, record, input.images ?? []);
+  const hasSame = await probeSameAttachments(context, record, input);
 
   return hasSame ? { status: 'written', duplicate: true, sequence } : { status: 'reused' };
 }
 
-async function probeSameImages(
+async function probeSameAttachments(
   context: APIContext,
   record: LogRecord,
-  images: readonly OwnerImage[],
+  input: OwnerMessageInput,
 ): Promise<boolean> {
-  const sent = ownerMessageCodec.tryDecodePartial(record.payload)?.images ?? [];
+  const images = input.images ?? [];
+  const files = [...images, ...(input.audio ?? [])];
+  const payload = ownerMessageCodec.tryDecodePartial(record.payload);
 
-  if (sent.length !== images.length) {
+  if (
+    (payload?.images ?? []).length !== images.length ||
+    (payload?.audio ?? []).length !== files.length - images.length
+  ) {
     return false;
   }
 
@@ -200,7 +234,7 @@ async function probeSameImages(
 
   return (
     first?.status !== 'readable' ||
-    first.attachments.every((bytes, index) => isSameBytes(bytes, images[index]?.bytes))
+    first.attachments.every((bytes, index) => isSameBytes(bytes, files[index]?.bytes))
   );
 }
 

@@ -3,6 +3,7 @@ import type {
   InferContractRouterInputs,
   InferContractRouterOutputs,
 } from '@orpc/contract';
+import type { audioLimits } from './contract/audio-limits';
 import type { contract } from './contract/contract';
 import type { hostContract } from './contract/host-contract';
 import type { imageLimits } from './contract/image-limits';
@@ -40,5 +41,7 @@ export interface PendingInput {
 
   readonly respacing?: string;
 }
+
+export type AudioMediaType = (typeof audioLimits.mediaTypes)[number];
 
 export type ImageMediaType = (typeof imageLimits.mediaTypes)[number];

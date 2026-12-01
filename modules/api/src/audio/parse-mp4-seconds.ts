@@ -1,0 +1,88 @@
+// The length of an MP4 or M4A file with a track, from the movie header box inside its movie box.
+export function parseMP4Seconds(bytes: Uint8Array): number | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  if (bytes.length < 16 || toTag(bytes, 4) !== 'ftyp') {
+    return null;
+  }
+
+  const movie = findBox(view, { type: 'moov', start: 0, end: bytes.length });
+
+  const header =
+    movie === null ? null : findBox(view, { type: 'mvhd', start: movie.start, end: movie.end });
+
+  const track =
+    movie === null ? null : findBox(view, { type: 'trak', start: movie.start, end: movie.end });
+
+  // a movie with no track holds no sound
+  if (header === null || track === null) {
+    return null;
+  }
+
+  // the version byte comes first, and the shorter version's fields end at byte 20
+  if (header.end - header.start < 20) {
+    return null;
+  }
+
+  const isLong = view.getUint8(header.start) === 1;
+
+  if (isLong && header.end - header.start < 32) {
+    return null;
+  }
+
+  const timescale = view.getUint32(header.start + (isLong ? 20 : 12), false);
+
+  const duration = isLong
+    ? Number(view.getBigUint64(header.start + 24, false))
+    : view.getUint32(header.start + 16, false);
+
+  return timescale === 0 || duration === 0 ? null : duration / timescale;
+}
+
+function toTag(bytes: Uint8Array, offset: number): string {
+  return String.fromCodePoint(...bytes.subarray(offset, offset + 4));
+}
+
+interface Search {
+  readonly type: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+interface Box {
+  // the first byte after the box's header
+  readonly start: number;
+  readonly end: number;
+}
+
+function findBox(view: DataView, search: Search): Box | null {
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+
+  let offset = search.start;
+
+  while (offset + 8 <= search.end) {
+    const declared = view.getUint32(offset, false);
+    const type = toTag(bytes, offset + 4);
+    const isLarge = declared === 1;
+
+    if (isLarge && offset + 16 > search.end) {
+      return null;
+    }
+
+    const size = isLarge ? Number(view.getBigUint64(offset + 8, false)) : declared;
+    const headerSize = isLarge ? 16 : 8;
+    const end = size === 0 ? search.end : offset + size;
+
+    if (size !== 0 && size < headerSize) {
+      return null;
+    }
+
+    if (type === search.type) {
+      return { start: offset + headerSize, end: Math.min(end, search.end) };
+    }
+
+    offset = end;
+  }
+
+  return null;
+}
