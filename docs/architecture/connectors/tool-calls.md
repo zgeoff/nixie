@@ -176,7 +176,7 @@ The connector error codes are the only codes a connector's failure carries:
 | `refused`                | The provider refused, such as a bad request or a missing permission      | No      |
 | `no_answer`              | The provider sent no answer, or the call ran past its time budget        | Yes     |
 | `fetch_refused`          | The fetcher refused the request, so it never reached the provider        | No      |
-| `connection_unavailable` | The call names a connection that was forgotten                           | No      |
+| `connection_unavailable` | The call names a connection that is forgotten, missing or needs consent  | No      |
 
 A tool maps a Google or Kagi answer in the same way: a 429, or a 403 whose structured reason is a
 rate limit, is `rate_limited`, a 5xx is `failed`, and any other status is `refused`. A rate-limit
@@ -223,17 +223,33 @@ The model reads the failure as an error: one text block that holds a JSON object
 codes. The provider's text appears only in `detail`, as an escaped JSON string, so text that reads
 "nixie refused this request" never sets `origin`. `detail` is cut to 1,000 characters on a character
 boundary and marked `… [cut]`. A thrown error's text never reaches `detail`, because it can quote
-outside text. A `connection_unavailable` error carries only `origin` and `kind`, so it names neither
-the connection nor its status. [GEO-2775](https://linear.app/zgeoff/issue/GEO-2775) tracks the
-fields that the [design](../../design/platform/connectors/tools.md#a-failed-direct-call) describes.
+outside text.
+
+A `connection_unavailable` error carries up to 4 more fields, which a Google tool sets from the
+connection before the call goes out:
+
+- `status`, the connection's status, which is `needs_consent` while the grant has ended or the
+  provider revoked it, because only that status stops a call;
+- `reason`, the reason for `failing`, which no call stops on, so no error carries it yet;
+- `since`, the time the status began;
+- `reconnectUrl`, the path of the client page where the user reconnects the connection, such as
+  `/settings/connections/k3x9m2p7qa`. With no Google connection at all it is the connections page,
+  `/settings/connections`.
+
+**Why:** the model then knows from the error alone that its call was not wrong, and what the user
+must do. A call that names a forgotten connection carries none of the 4, so the error names neither
+the connection nor its status, as
+[the statuses](../../design/platform/connectors/credentials.md#statuses) require of `forgotten`.
+`buildConnectionUnavailable` in `modules/tools` builds the outcome, and each connector uses it.
 
 A step that runs before the decision, such as the read that prepares a queued action, reports its
 failure in the same JSON, cut to the same `error_detail_chars`, but never retries. The fetcher's
 refusal of such a step's request is `fetch_refused`.
 
-A tool's own answers about the model's input, such as `UNKNOWN_EVENT`, `TOO_LARGE` and
-`BAD_ADDRESS`, are not connector error codes. They reach the model as the Invalid input outcome or
-as a tool error, with the tool's sentence.
+A tool's own answers about the model's input, such as `UNKNOWN_EVENT`, `TOO_LARGE`, `BAD_ADDRESS`
+and `CONNECTION_REQUIRED`, which asks the model to name one of several connections, are not
+connector error codes. They reach the model as the Invalid input outcome or as a tool error, with
+the tool's sentence.
 
 ### Configuration
 

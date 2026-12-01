@@ -65,27 +65,9 @@ own data, and the model's input and the provider's text count as untrusted, as t
 ### A failed direct call
 
 [Tool calls](../../../architecture/connectors/tool-calls.md#a-failed-direct-call) describes how a
-failed direct call retries and what the model reads. Two parts are not built yet, and
-[GEO-2775](https://linear.app/zgeoff/issue/GEO-2775/nixie-connectors-build-or-cut-what-the-tools-design-still-lacks)
-tracks them: the connectors outside Google, search and images that still return their own error
-text, and the fields of `connection_unavailable` for a connection whose status stops its tools. To
-build either, start from that issue.
-
-Until the fields are built, a `connection_unavailable` error carries only `origin` and `kind`. The
-design below is what the issue builds.
-
-A `connection_unavailable` error carries 4 fields, with the values that the
-[status line](#what-the-model-learns-about-a-connection) holds for the connection:
-
-- `status`, the connection's status;
-- `reason`, the reason for `failing`, present only when `status` is `failing`;
-- `since`, the time its status began;
-- `reconnectUrl`, where in the client you reconnect it.
-
-**Why:** the model then knows from the error alone that its call was not wrong, and what you must
-do. A call to a tool of a connection that you forgot during the session returns
-`connection_unavailable` with none of these fields, so the error names neither the connection nor
-its status, as [the statuses](credentials.md#statuses) require of `forgotten`.
+failed direct call retries and what the model reads, including the fields of
+`connection_unavailable`. The status line below, and the events-block entries that follow it, are
+not built yet. [GEO-2889](https://linear.app/zgeoff/issue/GEO-2889) tracks them.
 
 ## One endpoint per task run
 
