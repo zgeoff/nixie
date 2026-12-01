@@ -76,6 +76,7 @@ async function probeAPI(probe: ContractClient): Promise<boolean> {
 // app picks up a changed manifest or icon.
 const publicPaths = new Set([
   '/manifest.webmanifest',
+  '/service-worker.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
