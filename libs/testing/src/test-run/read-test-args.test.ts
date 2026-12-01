@@ -28,6 +28,22 @@ test("it reads a parallel worker's arguments from its parent", () => {
   expect(ctx.readArgs()).toStrictEqual(['--parallel=2', 'modules/notebook']);
 });
 
+test('it keeps an empty argument, which bun test reads as a filter that matches every file', () => {
+  const ctx = setupTest({
+    '/proc/self/cmdline': ['/usr/bin/bun', 'test', 'src/kettle.test.ts', ''],
+  });
+
+  expect(ctx.readArgs()).toStrictEqual(['src/kettle.test.ts', '']);
+});
+
+test('it reads its own arguments when a test name pattern holds --test-worker', () => {
+  const ctx = setupTest({
+    '/proc/self/cmdline': ['/usr/bin/bun', 'test', '-t', '--test-worker', 'src'],
+  });
+
+  expect(ctx.readArgs()).toStrictEqual(['-t', '--test-worker', 'src']);
+});
+
 test('it returns null on a host with no /proc', () => {
   const ctx = setupTest({});
 

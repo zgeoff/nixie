@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 export interface WideRunRequest {
   readonly environment: Readonly<Record<string, string | undefined>>;
@@ -18,7 +18,7 @@ export function readWideRunRefusal(request: Readonly<WideRunRequest>): string | 
   const environment = request.environment;
 
   if (
-    environment['RIG_TEST_RUN'] !== undefined ||
+    isSwitchedOn(environment['RIG_TEST_RUN']) ||
     isSwitchedOn(environment['CI']) ||
     isSwitchedOn(environment['RIG_ALLOW_WIDE_RUN']) ||
     request.args === null
@@ -58,26 +58,38 @@ const valueOptions = new Set([
   '--config',
   '--env-file',
   '--tsconfig-override',
+  '--retry',
+  '--parallel',
 ]);
 
+// An option from the list takes the next argument as its value, whatever that argument holds.
 function collectPaths(args: readonly string[]): readonly string[] {
-  return args.filter(
-    (arg, index) => !arg.startsWith('-') && !valueOptions.has(args[index - 1] ?? ''),
-  );
+  const paths: string[] = [];
+  let index = 0;
+
+  while (index < args.length) {
+    const arg = args[index] ?? '';
+
+    if (valueOptions.has(arg)) {
+      index += 2;
+    } else {
+      if (!arg.startsWith('-')) {
+        paths.push(arg);
+      }
+
+      index += 1;
+    }
+  }
+
+  return paths;
 }
 
 const testFilePattern = /\.test\.tsx?$/u;
 
 function probeNamedTestFile(path: string, request: Readonly<WideRunRequest>): boolean {
   const absolute = resolve(request.cwd, path);
-  const fromCwd = relative(request.cwd, absolute);
 
-  return (
-    testFilePattern.test(absolute) &&
-    !fromCwd.startsWith('..') &&
-    !isAbsolute(fromCwd) &&
-    request.probeFile(absolute)
-  );
+  return path !== '' && testFilePattern.test(absolute) && request.probeFile(absolute);
 }
 
 function formatWideRunMessage(commandLine: string): string {

@@ -7,7 +7,8 @@ second table only when you have a grant from you for it, and only to read a prod
 ## Lanes
 
 Each row gives the lane, the command that runs it, the kind of credential it needs, and what its
-result does and does not prove.
+result does and does not prove. Outside CI, rig refuses a lane command that names no test file, so
+add the files you mean to check, or set `RIG_ALLOW_WIDE_RUN=1` when you mean to run the whole lane.
 
 | Lane                          | Command                                                                                                                                                  | Credential                       | What it proves                                                                                                         | What it cannot prove                                                            |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |

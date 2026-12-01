@@ -14,21 +14,27 @@ export function readTestArgs(reads: Readonly<TestArgsReads>): readonly string[] 
     return null;
   }
 
-  const commandLine = own.includes('--test-worker')
-    ? readCommandLine(`/proc/${reads.parentPid}/cmdline`, reads)
-    : own;
+  const ownArgs = sliceTestArgs(own);
 
-  if (commandLine === null) {
-    return null;
+  if (ownArgs[0] !== '--test-worker') {
+    return ownArgs;
   }
 
-  const testIndex = commandLine.indexOf('test');
+  const parent = readCommandLine(`/proc/${reads.parentPid}/cmdline`, reads);
 
-  return testIndex === -1 ? [] : commandLine.slice(testIndex + 1);
+  return parent === null ? null : sliceTestArgs(parent);
 }
 
 function readCommandLine(path: string, reads: Readonly<TestArgsReads>): readonly string[] | null {
   const text = reads.readText(path);
 
-  return text === null ? null : text.split('\0').filter((arg) => arg !== '');
+  // Each argument ends in a NUL, and an empty argument stays: bun test reads `""` as a filter that
+  // matches every file.
+  return text === null ? null : text.split('\0').slice(0, -1);
+}
+
+function sliceTestArgs(commandLine: readonly string[]): readonly string[] {
+  const testIndex = commandLine.indexOf('test');
+
+  return testIndex === -1 ? [] : commandLine.slice(testIndex + 1);
 }

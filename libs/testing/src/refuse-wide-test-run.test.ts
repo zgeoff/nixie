@@ -21,6 +21,11 @@ async function setupTest() {
     "import { expect, test } from 'bun:test';\n\ntest('the kettle boils', () => { expect(1).toBe(1); });\n",
   );
 
+  await writeFile(
+    join(directory, 'teapot.test.ts'),
+    "import { expect, test } from 'bun:test';\n\ntest('the teapot pours', () => { expect(1).toBe(1); });\n",
+  );
+
   const {
     CI: _ci,
     RIG_TEST_RUN: _marker,
@@ -47,7 +52,9 @@ async function setupTest() {
   };
 }
 
-test.skipIf(!hasProc).each([[['--no-isolate']], [['--parallel=2', '--no-isolate', '.']]])(
+test
+  .skipIf(!hasProc)
+  .each([[['--no-isolate']], [['--parallel=2', '--no-isolate', '.']], [['--parallel=2', '.']]])(
   'it refuses a bare bun test %p that names no test file',
   async (args) => {
     const ctx = await setupTest();
@@ -58,9 +65,15 @@ test.skipIf(!hasProc).each([[['--no-isolate']], [['--parallel=2', '--no-isolate'
   },
 );
 
-test.skipIf(!hasProc)('it runs a bare bun test that names its test file', async () => {
+test
+  .skipIf(!hasProc)
+  .each([
+    [['--no-isolate', './kettle.test.ts']],
+    [['--parallel=2', '--no-isolate', './kettle.test.ts', './teapot.test.ts']],
+    [['--parallel=2', './kettle.test.ts', './teapot.test.ts']],
+  ])('it runs a bare bun test %p that names only test files', async (args) => {
   const ctx = await setupTest();
-  const result = await ctx.runTests(['--no-isolate', './kettle.test.ts']);
+  const result = await ctx.runTests(args);
 
   expect(result).toMatchObject({ exitCode: 0 });
 });

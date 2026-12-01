@@ -26,10 +26,11 @@ bundle lane first, then `rig e2e`.
 - To run one bundle or restic file again, pass its path: `bun run test:bundle <path>` or
   `bun run test:restic <path>`. Before the tests, rig runs the lane's start hook, a script in
   `scripts/test-utils/` that [`rig.config.ts`](../../../../rig.config.ts) names, and the hook makes
-  the lane's builds. For a restic file, also set `NIXIE_RESTIC_BINARY`, as in [Restic](#restic). For
-  an e2e browser test, use the command in [E2e browser tests](#e2e-browser-tests).
-- To run one file of the e2e lane again, pass its path: `bun run test:e2e <path>`. The command runs
-  the bundle lane first, then builds each program and runs only that file.
+  the lane's builds. For a restic file, also set `NIXIE_RESTIC_BINARY`, as in [Restic](#restic).
+  Leave an e2e browser test to CI, as [E2e browser tests](#e2e-browser-tests) says.
+- To run one file of the e2e lane again, run `bun x rig e2e <path>`. It builds each program and runs
+  only that file. Outside CI, `bun run test:e2e <path>` stops at its first step, the whole bundle
+  lane, which rig refuses.
 - A suite gets the command that starts a program from `resolveProgram(name)` in `@zgeoff/rig/e2e`.
   Outside `rig e2e`, in CI, it throws: the e2e lane's builds name each program, and the restic
   lane's start hook names the backup job.
