@@ -9,6 +9,7 @@ import { ORPCError } from '@orpc/server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { checkAdminPasskey } from '../admin/check-admin-passkey';
+import { makeAdminGuard } from '../admin/make-admin-guard';
 import { throwAdminRefusal } from '../admin/throw-admin-refusal';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
@@ -380,10 +381,17 @@ export function createConnectionProcedures(context: APIContext) {
         throwAdminRefusal(refusal, options.errors);
       }
 
-      const result = await port.turnConnectionOff(input.connection);
+      const result = await port.turnConnectionOff(
+        input.connection,
+        makeAdminGuard(context, caller),
+      );
 
       if (result.kind === 'connection_not_found') {
         throw options.errors.CONNECTION_NOT_FOUND();
+      }
+
+      if (result.kind === 'refused') {
+        throw options.errors.UNAUTHORIZED();
       }
 
       return {};
@@ -411,10 +419,14 @@ export function createConnectionProcedures(context: APIContext) {
         throwAdminRefusal(refusal, options.errors);
       }
 
-      const result = await port.turnConnectionOn(input.connection);
+      const result = await port.turnConnectionOn(input.connection, makeAdminGuard(context, caller));
 
       if (result.kind === 'connection_not_found') {
         throw options.errors.CONNECTION_NOT_FOUND();
+      }
+
+      if (result.kind === 'refused') {
+        throw options.errors.UNAUTHORIZED();
       }
 
       return {};

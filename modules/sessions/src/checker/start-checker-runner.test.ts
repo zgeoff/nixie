@@ -233,3 +233,82 @@ test('it sends a check to the base URL of the profile when no gateway counts', a
     'https://models.example.test',
   ]);
 });
+
+test('it starts with a stored key that no one has added yet, and makes the sandbox for the first check', async () => {
+  const recorder = await setupTestRecorder();
+
+  const guests = buildStubGuestSandboxes({
+    recorder: recorder.recorder,
+    countTokens: (text) => Math.ceil(text.length / 4),
+  });
+
+  guests.addCheckAnswers({ verdict: 'asserted', reason: 'Stated.' });
+
+  const credentials = await createTestCredentials({});
+
+  const check = await startCheckerRunner({
+    profile: {
+      profile: buildMockModelProfile(),
+      credential: { backend: 'stored', name: 'work-key' },
+    },
+    store: credentials.store,
+    sandboxes: guests.adapter,
+    image: 'nixie-conversation-0123456789ab',
+    limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
+    command: { argv: ['bun', '--no-install', '/app/conversation/check.js'], env: {} },
+    clock: createFakeClock({ startMs: 1_700_000_000_000 }),
+    log: () => {},
+  });
+
+  const before = await guests.adapter.list('checker');
+
+  await credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  await check({ prompt: 'Check it.', input: 'I swim on Fridays' });
+
+  const after = await guests.adapter.list('checker');
+
+  expect([before.length, after.length]).toStrictEqual([0, 1]);
+});
+
+test('it checks on a new checker sandbox once the stored key is replaced', async () => {
+  const recorder = await setupTestRecorder();
+
+  const guests = buildStubGuestSandboxes({
+    recorder: recorder.recorder,
+    countTokens: (text) => Math.ceil(text.length / 4),
+  });
+
+  guests.addCheckAnswers(
+    { verdict: 'asserted', reason: 'Stated.' },
+    { verdict: 'asserted', reason: 'Stated.' },
+  );
+
+  const credentials = await createTestCredentials({});
+
+  await credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  const check = await startCheckerRunner({
+    profile: {
+      profile: buildMockModelProfile(),
+      credential: { backend: 'stored', name: 'work-key' },
+    },
+    store: credentials.store,
+    sandboxes: guests.adapter,
+    image: 'nixie-conversation-0123456789ab',
+    limits: { vcpus: 1, memoryMiB: 1024, diskMiB: 2048 },
+    command: { argv: ['bun', '--no-install', '/app/conversation/check.js'], env: {} },
+    clock: createFakeClock({ startMs: 1_700_000_000_000 }),
+    log: () => {},
+  });
+
+  const [first] = await guests.adapter.list('checker');
+
+  await credentials.store.writeStored('work-key', 'not-a-stored-key-2');
+
+  await check({ prompt: 'Check it.', input: 'I swim on Fridays' });
+
+  const after = await guests.adapter.list('checker');
+
+  expect(after.map((sandbox) => sandbox.id === first?.id)).toStrictEqual([false]);
+});

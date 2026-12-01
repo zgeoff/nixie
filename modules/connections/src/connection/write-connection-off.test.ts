@@ -158,6 +158,22 @@ test('#writeConnectionOff changes nothing for a connection that is off already, 
   });
 });
 
+test('#writeConnectionOff changes nothing and writes no record when its guard refuses', async () => {
+  const ctx = await setupTest();
+
+  const refused = await ctx.connections.turnConnectionOff(ctx.row.short_id, () =>
+    Promise.resolve(false),
+  );
+
+  const records = await ctx.readRecordPayloads('connection.turned_off');
+
+  expect({ refused, records, status: await ctx.readStatus() }).toStrictEqual({
+    refused: { kind: 'refused' },
+    records: [],
+    status: [],
+  });
+});
+
 test('#writeConnectionOff finds no connection for a short ID that none holds', async () => {
   const ctx = await setupTest();
   const result = await ctx.connections.turnConnectionOff('unknownconn');

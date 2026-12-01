@@ -1,5 +1,6 @@
 import type { AddressCheck } from '@heynixie/egress/address';
 import { makeAddressCheck } from '@heynixie/egress/address';
+import type { WriteGuard } from '@heynixie/log/records';
 import type { SecretSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 import { createCredentialFetcher } from './fetch/create-credential-fetcher';
@@ -114,8 +115,9 @@ export interface CredentialStore {
   ) => Promise<GrantedSecret>;
 
   // Seals a key under the name and saves it, replacing the key stored before, and returns its
-  // fingerprint. The value joins the live set of own values at once.
-  readonly writeStored: (name: string, value: string) => Promise<string>;
+  // fingerprint. The value joins the live set of own values at once. The guard runs in the write
+  // transaction, and a refusal stores nothing and returns null.
+  readonly writeStored: (name: string, value: string, guard?: WriteGuard) => Promise<string | null>;
 
   // What each stored key shows: its name, its fingerprint and when it was saved. Never a value.
   readonly readStoredInfo: () => Promise<readonly StoredInfo[]>;
@@ -500,8 +502,8 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
 
       return { secret: name, reference, fingerprint };
     },
-    writeStored: (name, value) =>
-      writeStoredValue(requireHeldWiring().backend, options.secrets, name, value),
+    writeStored: (name, value, guard) =>
+      writeStoredValue(requireHeldWiring().backend, options.secrets, { name, value, guard }),
     readStoredInfo: () => requireHeldWiring().backend.readStoredInfo(),
     exchange: (client, request) => requireHeld().exchange(toHandle(client), request),
     refresh: (binding) => requireHeld().refresh(toHandle(binding)),

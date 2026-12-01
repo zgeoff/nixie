@@ -235,6 +235,7 @@ export interface ListedConnection {
 export type TurnConnectionResult =
   | { readonly kind: 'changed' }
   | { readonly kind: 'unchanged' }
+  | { readonly kind: 'refused' }
   | { readonly kind: 'connection_not_found' };
 
 export type ForgetConnectionResult =

@@ -41,7 +41,7 @@ export const restartSweepPartDeclarations: readonly AnyPartDeclaration<ServerPar
   },
   {
     name: 'conversation_imp',
-    needs: ['server_parts', 'add_images'],
+    needs: ['server_parts', 'add_images', 'held_credentials'],
     uses: ['memory', 'connections'],
     start: makeRetriedStart('conversation_imp', (parts, reader) =>
       startConversationImp(

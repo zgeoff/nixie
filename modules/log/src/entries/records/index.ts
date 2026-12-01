@@ -68,7 +68,7 @@ export type {
   SubscribeToChanges,
 } from '../../types';
 
-export type { WriteTransaction } from '../../record/with-write-transaction';
+export type { WriteGuard, WriteTransaction } from '../../record/with-write-transaction';
 export { withWriteTransaction } from '../../record/with-write-transaction';
 export { queueCommitHook } from '../../record/queue-commit-hook';
 export { buildTransactionLog } from '../../record/build-transaction-log';

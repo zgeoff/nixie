@@ -1,10 +1,12 @@
-import type { ResolvedProfile } from '@heynixie/models';
-import { bindHarness, grantModelSecret } from '@heynixie/models';
-import type { GrantSpec } from '@heynixie/sandbox';
-import type { SandboxRunnerOptions } from './sandbox-runner-options';
+import type { ModelCredentials, ResolvedProfile } from '@heynixie/models';
+import { bindHarness, grantModelSecret, readStoredFingerprint } from '@heynixie/models';
+import type { GrantSpec, SandboxAdapter } from '@heynixie/sandbox';
 
 export interface ModelGrantHolder {
-  readonly options: SandboxRunnerOptions;
+  readonly options: {
+    readonly credentials: Pick<ModelCredentials, 'store'>;
+    readonly sandboxes: Pick<SandboxAdapter, 'addSecret'>;
+  };
 
   // a grant by profile ID, with the fingerprint of the stored key it was made from, null for a
   // profile that names no stored key
@@ -18,7 +20,7 @@ export async function resolveModelGrant(
   runner: ModelGrantHolder,
   profile: ResolvedProfile,
 ): Promise<GrantSpec> {
-  const fingerprint = await readStoredFingerprint(runner, profile);
+  const fingerprint = await readStoredFingerprint(runner.options.credentials.store, profile);
 
   const held = runner.grants.get(profile.profile.id);
 
@@ -32,21 +34,6 @@ export async function resolveModelGrant(
   runner.grants.set(profile.profile.id, { fingerprint, grant: granted });
 
   return granted;
-}
-
-async function readStoredFingerprint(
-  runner: ModelGrantHolder,
-  profile: ResolvedProfile,
-): Promise<string | null> {
-  const credential = profile.credential;
-
-  if (credential?.backend !== 'stored') {
-    return null;
-  }
-
-  const stored = await runner.options.credentials.store.readStoredInfo();
-
-  return stored.find((info) => info.name === credential.name)?.fingerprint ?? null;
 }
 
 // A failed add leaves no grant behind, so the next step that needs the profile tries again.

@@ -309,8 +309,9 @@ that session's cache. The checker passes no lifetime setting.
 A profile holds a reference to its credential, never the credential. A reference reads
 `deployment:<name>` or `stored:<name>`, and the schema refuses a reference in any other form. A
 `stored:<name>` reference names a key that the user adds or replaces on
-[the admin page](../channels/client.md#the-admin-page). A profile whose stored key is missing fails
-to start a step, and never falls back to a secret on the sandbox host.
+[the admin page](../channels/client.md#the-admin-page). nixie starts with a stored key missing, so
+the admin page can add it. A profile whose stored key is missing fails each step that needs it, and
+never falls back to a secret on the sandbox host.
 
 A model loop's guest never holds the credential either. The sandbox host holds it as a secret, and
 adds it to each request to the profile's host, in the profile's auth header: a bearer header for a

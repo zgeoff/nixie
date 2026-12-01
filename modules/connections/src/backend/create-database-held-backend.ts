@@ -73,8 +73,8 @@ export function createDatabaseHeldBackend(options: BackendOptions): DatabaseHeld
       writeConnectionState(context, credentialID, state, expectedCounter),
     readStored: (name) => readStoredCredential(context, name),
     readStoredInfo: () => readStoredCredentialInfo(context),
-    writeStored: (name, value, fingerprint) =>
-      writeStoredCredential(context, name, value, fingerprint),
+    writeStored: (name, value, fingerprint, guard) =>
+      writeStoredCredential(context, { name, value, fingerprint, guard }),
     createKey: async () => {
       const minted = await mintKey(context);
 

@@ -1,18 +1,30 @@
+import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { turnedOffCodec } from '../record/turned-off-codec';
 import { turnedOnCodec } from '../record/turned-on-codec';
 import type { ServiceContext } from '../service-context';
 import type { ConnectionTables, TurnConnectionResult } from '../types';
 
+interface ConnectionOffChange {
+  readonly isOff: boolean;
+  readonly guard: WriteGuard | undefined;
+}
+
 // Off keeps the grant, the tokens and the keys, and advances no removal counter, so on needs no
 // new consent. A connection whose forget has begun is never changed, and a change to the state it
-// holds already writes nothing.
+// holds writes nothing. A guard that refuses, in the same transaction, changes nothing.
 export function writeConnectionOff(
   context: ServiceContext,
   shortID: string,
-  isOff: boolean,
+  change: ConnectionOffChange,
 ): Promise<TurnConnectionResult> {
+  const isOff = change.isOff;
+
   return withWriteTransaction(context.log.writer, async (tx): Promise<TurnConnectionResult> => {
+    if (change.guard !== undefined && !(await change.guard(tx))) {
+      return { kind: 'refused' };
+    }
+
     const tables = tx.$extendTables<ConnectionTables>();
 
     const row = await tables

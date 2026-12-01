@@ -1,8 +1,13 @@
 import type { Clock } from '@heynixie/clock';
 import type { CredentialStore } from '@heynixie/credentials';
 import type { Logger } from '@heynixie/logger';
-import { bindHarness, grantModelSecret } from '@heynixie/models';
-import type { ModelMeter, ResolvedProfile } from '@heynixie/models';
+import {
+  bindHarness,
+  grantModelSecret,
+  probeStoredKeyMissing,
+  readStoredFingerprint,
+} from '@heynixie/models';
+import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
 import type {
   GuestCommand,
   Sandbox,
@@ -11,9 +16,11 @@ import type {
   SandboxSpec,
 } from '@heynixie/sandbox';
 import { buildSandboxSpec, findKeptSandbox, removeSandboxes } from '@heynixie/sandbox';
+import type { AgentSDKTurnProfile } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { runSandboxCheck } from '../sandbox/run-sandbox-check';
 import { buildRoutedModel } from '../utils/build-routed-model';
+import { createKeyedHold } from '../utils/create-keyed-hold';
 import type { RunCheck } from './checker-request';
 import { makeChecker } from './make-checker';
 
@@ -34,11 +41,53 @@ export interface CheckerRunnerOptions {
   readonly log: Logger;
 }
 
-export const checkerOwner = 'checker';
-
 export async function startCheckerRunner(options: CheckerRunnerOptions): Promise<RunCheck> {
   const harness = bindHarness(options.profile.profile);
 
+  // The checker holds the sandbox that the model key's grant made, so a replaced stored key makes a
+  // new one. A stored key that no one has added yet waits for the first check.
+  const hold = createKeyedHold(
+    () => readStoredFingerprint(options.store, options.profile),
+    () => createCheckerRun(options, harness),
+  );
+
+  if (!(await probeStoredKeyMissing(options.store, options.profile))) {
+    await hold.read();
+  }
+
+  return makeChecker({
+    model: options.profile.profile.model,
+    clock: options.clock,
+    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    ask: async (request, signal) => {
+      const run = await hold.read();
+
+      return runSandboxCheck({
+        sandbox: run.sandbox,
+        command: options.command,
+        signal,
+        log: options.log,
+        request: {
+          profile: run.turnProfile,
+          systemPrompt: request.prompt,
+          input: request.input,
+        },
+      });
+    },
+  });
+}
+
+export const checkerOwner = 'checker';
+
+interface CheckerRun {
+  readonly sandbox: Sandbox;
+  readonly turnProfile: AgentSDKTurnProfile;
+}
+
+async function createCheckerRun(
+  options: CheckerRunnerOptions,
+  harness: Harness,
+): Promise<CheckerRun> {
   const secret = await grantModelSecret(options.profile, harness, options);
 
   const spec = buildSandboxSpec({
@@ -50,8 +99,6 @@ export async function startCheckerRunner(options: CheckerRunnerOptions): Promise
   });
 
   const sandbox = await createCheckerSandbox(options.sandboxes, spec, options.log);
-
-  const profile = options.profile.profile;
 
   const routed = buildRoutedModel({
     isRouted: options.gateway !== undefined,
@@ -66,23 +113,7 @@ export async function startCheckerRunner(options: CheckerRunnerOptions): Promise
   // on a plan profile
   invariant(turnProfile.harness === 'agent-sdk', `the ${harness.id} harness runs no check`);
 
-  return makeChecker({
-    model: profile.model,
-    clock: options.clock,
-    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    ask: (request, signal) =>
-      runSandboxCheck({
-        sandbox,
-        command: options.command,
-        signal,
-        log: options.log,
-        request: {
-          profile: turnProfile,
-          systemPrompt: request.prompt,
-          input: request.input,
-        },
-      }),
-  });
+  return { sandbox, turnProfile };
 }
 
 async function createCheckerSandbox(

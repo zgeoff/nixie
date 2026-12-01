@@ -233,9 +233,13 @@ sandbox adapter, limited to the model host, and the adapter returns the broker's
   with an error that says to add one on the admin page, and never falls back to the sandbox host's
   secret. `writeStored` seals a key under a key of the key store, saves its fingerprint, deletes the
   key it replaces and adds the value to the own-value set. A replaced value gets a new secret name,
-  as for any other credential nixie holds. The runner reads the stored fingerprint before each step
-  and grants again when it changed, so the next step runs on the new key. A sandbox that a
-  conversation session already holds keeps its old grant until nixie replaces the sandbox.
+  as for any other credential nixie holds. A runner reads the stored fingerprint before each step
+  and grants again when it changed. The conversation runner then makes a new sandbox, which takes
+  over the session of the old one, and a task's imp is replaced the same way before its next step,
+  so no step runs on a revoked key. A name that holds no key yet leaves a start with nothing to
+  grant, so nixie starts, issues its enrolment code, and grants at the first step once the admin
+  page has stored the key. `writeStored` takes a guard that runs in the write transaction, and a
+  refusal stores nothing and removes the key it made.
 - A runner caches its grant and makes sandboxes from it later, so the cleanup after a destroy never
   removes a name the running server added. Such a name stays in the broker until the next start,
   when cleanup removes it if no live sandbox holds it. Adds and removals run one at a time.

@@ -103,6 +103,32 @@ test('it stores a model key when the passkey window is open, and shows only its 
   expect(input).toHaveValue('');
 });
 
+test('it keeps the stored key out of the mutation cache once the save ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+  await adminStore.modelKeys.create({ name: 'work-key', profiles: ['chat'] });
+
+  const rendered = renderRoute('/admin');
+
+  const input = await rendered.findByLabelText('New key for work-key');
+
+  await waitFor(() => {
+    expect(input).toBeEnabled();
+  });
+
+  await ctx.user.type(input, 'not-a-real-key-1');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Store key' }));
+  await rendered.findByRole('status');
+
+  const cached = rendered.queryClient
+    .getMutationCache()
+    .getAll()
+    .map((mutation) => mutation.state);
+
+  expect(JSON.stringify(cached)).not.toInclude('not-a-real-key-1');
+});
+
 test('it stores no key and says so when the passkey prompt fails', async () => {
   const ctx = await setupTest();
 

@@ -319,6 +319,30 @@ test('it replaces a stored key and deletes the key that sealed the old value', a
   });
 });
 
+test('it stores nothing and removes the key it made when its guard refuses the write', async () => {
+  const ctx = await setupTest();
+
+  await ctx.held.backend.writeStored('work-key', 'sk-stored-value-1', 'a1b2c3d4');
+
+  const keysBefore = await ctx.readKeyIDs();
+
+  const result = await ctx.held.backend.writeStored(
+    'work-key',
+    'sk-stored-value-2',
+    'e5f6a7b8',
+    () => Promise.resolve(false),
+  );
+
+  const read = await ctx.held.backend.readStored('work-key');
+  const keysAfter = await ctx.readKeyIDs();
+
+  expect({ result, value: read?.value, keysAfter }).toStrictEqual({
+    result: 'refused',
+    value: 'sk-stored-value-1',
+    keysAfter: keysBefore,
+  });
+});
+
 test('it reads no stored key for a name that holds none', async () => {
   const ctx = await setupTest();
   const read = await ctx.held.backend.readStored('work-key');

@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { buildHostHeldName } from '@heynixie/credentials';
+import { buildMockModelProfile } from '@heynixie/models/test-utils';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
+import { collectHostHeldNames } from './collect-host-held-names';
 
 async function setupTest() {
   const nixie = await startInProcessNixie({ hasStarterRules: false });
@@ -61,4 +64,22 @@ test('it holds a define that sets self notes for a passkey, and applies nothing 
     answered: ['PASSKEY_REQUIRED'],
     hasDefinition: false,
   });
+});
+
+test('#collectHostHeldNames names the secret of a profile the secrets file lacks, and none for a stored key', () => {
+  const held = buildMockModelProfile({ id: 'held', credential: 'deployment:missing' });
+  const stored = buildMockModelProfile({ id: 'stored', credential: 'stored:work-key' });
+
+  const names = collectHostHeldNames(
+    { profiles: { held, stored } },
+    { resolveCredential: () => null },
+  );
+
+  expect(names).toStrictEqual([
+    buildHostHeldName({
+      profileID: 'held',
+      header: 'x-api-key',
+      host: new URL(held.baseURL).hostname,
+    }),
+  ]);
 });

@@ -137,6 +137,28 @@ test('it leaves the model credential out of the secrets file when the sandbox ba
   expect(secrets.modelCredentialCount).toBe(0);
 });
 
+test('it names the conversation key as a stored one, and leaves it out of the secrets file', async () => {
+  const ctx = await setupTest();
+
+  const files = await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    modelCredential: 'stored',
+  });
+
+  const config = await readFile(join(ctx.directory, 'config.yaml'), 'utf8');
+
+  const secrets = await loadSecrets({
+    path: join(ctx.directory, 'secrets.yaml'),
+    sopsArgv: [files.sopsPath],
+  });
+
+  expect({ credentialCount: secrets.modelCredentialCount, config }).toStrictEqual({
+    credentialCount: 0,
+    config: expect.toInclude('credential: stored:work-key'),
+  });
+});
+
 test('it writes a sandbox manifest that loads', async () => {
   const ctx = await setupTest();
 

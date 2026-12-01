@@ -288,13 +288,15 @@ async function runStages(deps: WorkerDeps, plan: WorkerPlan, run: WorkerRun): Pr
 
 // The create has the minutes for its limit, and a sandbox that arrives after a stop is destroyed.
 async function createSandbox(deps: WorkerDeps, plan: WorkerPlan, run: WorkerRun): Promise<Sandbox> {
+  const modelGrant = await plan.target.readModelGrant();
+
   const creating = deps.sandboxes.create(
     buildSandboxSpec({
       kind: 'worker',
       image: plan.target.image,
       owner: buildWorkerRunOwner(run.names.workerRunID),
       limits: plan.target.size,
-      modelGrant: plan.target.modelGrant,
+      modelGrant,
     }),
   );
 

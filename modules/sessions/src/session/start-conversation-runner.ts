@@ -1,6 +1,11 @@
 import type { CompactionSettings } from '@heynixie/compaction';
 import type { CredentialStore } from '@heynixie/credentials';
-import { bindHarness, grantModelSecret } from '@heynixie/models';
+import {
+  bindHarness,
+  grantModelSecret,
+  probeStoredKeyMissing,
+  readStoredFingerprint,
+} from '@heynixie/models';
 import type { Harness, ModelMeter, ResolvedProfile } from '@heynixie/models';
 import type { RunStep, TaskMessaging, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
@@ -14,6 +19,7 @@ import type {
   SessionCleanupCause,
 } from '../types';
 import { buildRoutedModel } from '../utils/build-routed-model';
+import { createKeyedHold } from '../utils/create-keyed-hold';
 import { makeSessionGuard } from '../utils/make-session-guard';
 import type { StepCapturePort } from '../utils/open-step-capture';
 import { sessionImageBudget } from '../utils/session-image-budget';
@@ -83,24 +89,10 @@ export interface ConversationRunner {
   readonly stop: () => Promise<void>;
 }
 
-const defaultMemorySettings: Omit<ConversationMemorySettings, 'ownerName'> = {
-  rebuildTokens: 30_000,
-  agentNames: [],
-};
-
-const defaultCompaction: CompactionSettings = {
-  threshold: 0.8,
-  headsUp: 0.7,
-  summaryTokens: 2000,
-};
-
 export async function startConversationRunner(
   options: ConversationRunnerOptions,
 ): Promise<ConversationRunner> {
   const harness = options.harness ?? bindHarness(options.profile.profile);
-
-  const secret = await grantModelSecret(options.profile, harness, options);
-  const sandbox = await setupConversationSandbox({ ...options, harness }, secret);
 
   const model: ToolRunModel = {
     model: options.profile.profile.model,
@@ -116,27 +108,106 @@ export async function startConversationRunner(
     toolUseMetaKey: harness.toolUseMetaKey,
   });
 
-  const routed = buildRoutedModel({
-    isRouted: options.gateway !== undefined,
-    profile: options.profile,
-    turnProfile: harness.toTurnProfile('kept'),
-    sandboxName: sandbox.id,
-  });
-
   const shutdown = new AbortController();
 
   const stopCleanups = () => {
     shutdown.abort(new Error('nixie is stopping'));
   };
 
-  const run: ConversationRun = {
+  const session = makeSessionGuard(shutdown.signal);
+
+  // The run holds the sandbox that the model key's grant made, so a replaced stored key makes a new
+  // run on a new sandbox. A stored key that no one has added yet leaves the runner with no run, so
+  // nixie starts and the admin page can add the key.
+  const hold = createKeyedHold(
+    () => readStoredFingerprint(options.store, options.profile),
+    () => createRun({ options, harness, endpoint, model, session }),
+  );
+
+  try {
+    if (!(await probeStoredKeyMissing(options.store, options.profile))) {
+      await hold.read();
+    }
+  } catch (error) {
+    await endpoint.stop();
+
+    throw error;
+  }
+
+  return {
+    runStep: async (input) => {
+      if (input.taskID !== conversationTaskID) {
+        throw new Error(`the conversation runner runs the conversation only, not ${input.taskID}`);
+      }
+
+      const run = await hold.read();
+
+      return runConversationStep(run, input);
+    },
+    cleanupSessions: async (cause) => {
+      const run = await hold.readHeld();
+
+      return runSessionCleanup(
+        {
+          context: options.context,
+          harness,
+          sandbox: run?.sandbox ?? null,
+          command: options.command,
+          session,
+          clearFetchPauses: options.clearFetchPauses,
+        },
+        cause,
+      );
+    },
+    stopCleanups,
+    stop: () => {
+      stopCleanups();
+
+      return endpoint.stop();
+    },
+  };
+}
+
+interface RunInput {
+  readonly options: ConversationRunnerOptions;
+  readonly harness: Harness;
+  readonly endpoint: ConversationRun['endpoint'];
+  readonly model: ToolRunModel;
+  readonly session: ConversationRun['session'];
+}
+
+const defaultMemorySettings: Omit<ConversationMemorySettings, 'ownerName'> = {
+  rebuildTokens: 30_000,
+  agentNames: [],
+};
+
+const defaultCompaction: CompactionSettings = {
+  threshold: 0.8,
+  headsUp: 0.7,
+  summaryTokens: 2000,
+};
+
+async function createRun(input: RunInput): Promise<ConversationRun> {
+  const options = input.options;
+
+  const secret = await grantModelSecret(options.profile, input.harness, options);
+  const sandbox = await setupConversationSandbox({ ...options, harness: input.harness }, secret);
+
+  const routed = buildRoutedModel({
+    isRouted: options.gateway !== undefined,
+    profile: options.profile,
+    turnProfile: input.harness.toTurnProfile('kept'),
+    sandboxName: sandbox.id,
+  });
+
+  return {
     ...options,
     profile: routed.profile,
     frame: { kind: 'conversation' },
     sandbox,
-    endpoint,
-    model,
-    harness,
+    endpoint: input.endpoint,
+    model: input.model,
+    harness: input.harness,
     turnProfile: routed.turnProfile,
     memorySettings: { ...defaultMemorySettings, ...options.memorySettings },
     compaction: { ...defaultCompaction, ...options.compaction },
@@ -145,25 +216,6 @@ export async function startConversationRunner(
     defaultZone: options.defaultZone ?? 'UTC',
     messaging: options.messaging,
     imageBudget: options.imageBudget ?? sessionImageBudget,
-    session: makeSessionGuard(shutdown.signal),
-  };
-
-  return {
-    runStep: (input) => {
-      if (input.taskID !== conversationTaskID) {
-        return Promise.reject(
-          new Error(`the conversation runner runs the conversation only, not ${input.taskID}`),
-        );
-      }
-
-      return runConversationStep(run, input);
-    },
-    cleanupSessions: (cause) => runSessionCleanup(run, cause),
-    stopCleanups,
-    stop: () => {
-      stopCleanups();
-
-      return endpoint.stop();
-    },
+    session: input.session,
   };
 }

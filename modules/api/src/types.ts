@@ -10,7 +10,7 @@ import type {
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { DefinitionsContext } from '@heynixie/definitions';
 import type { ErasureHandle } from '@heynixie/log/erasure';
-import type { RecordKind } from '@heynixie/log/records';
+import type { RecordKind, WriteGuard } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type {
   HostMemoryStore,
@@ -220,9 +220,15 @@ export interface ModelKeySlot {
 export interface ModelKeysPort {
   readonly readSlots: () => Promise<readonly ModelKeySlot[]>;
 
-  // Stores the key under the name and returns its fingerprint, or null when no profile names it.
-  readonly write: (name: string, value: string) => Promise<{ readonly fingerprint: string } | null>;
+  // Stores the key under the name. The guard runs in the write transaction of the change, and a
+  // refusal stores nothing.
+  readonly write: (name: string, value: string, guard?: WriteGuard) => Promise<ModelKeyWrite>;
 }
+
+export type ModelKeyWrite =
+  | { readonly kind: 'stored'; readonly fingerprint: string }
+  | { readonly kind: 'unknown_name' }
+  | { readonly kind: 'refused' };
 
 export type HostTurnInputs = Pick<TurnInputs, 'list' | 'open' | 'set'>;
 

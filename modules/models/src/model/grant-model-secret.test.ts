@@ -92,7 +92,8 @@ test('it refuses a stored credential that holds no key, and grants nothing to th
 
 test('it grants a key stored after the start, with its stored reference', async () => {
   const ctx = await setupTest();
-  const fingerprint = await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
 
   const secret = await grantModelSecret(
     { profile: ctx.profile, credential: { backend: 'stored', name: 'work-key' } },
@@ -106,7 +107,7 @@ test('it grants a key stored after the start, with its stored reference', async 
       host: 'api.anthropic.com',
       header: 'bearer',
       reference: 'stored:work-key',
-      fingerprint,
+      fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
     },
     added: ['not-a-stored-key-1'],
   });

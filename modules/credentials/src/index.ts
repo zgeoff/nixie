@@ -77,5 +77,6 @@ export type {
   RevokeResult,
   TokenExchange,
   TokenResult,
+  WriteStoredResult,
   WriteTokenResult,
 } from './held/types';

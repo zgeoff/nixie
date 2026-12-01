@@ -64,7 +64,8 @@ export interface BootFileExtras {
   // the text of voice/voice.yaml, which puts the definitions at format 5
   readonly voiceYaml?: string;
 
-  readonly modelCredential?: 'secrets-file' | 'sandbox-backend';
+  // `stored` names the conversation profile's key `stored:work-key`, which the admin page adds
+  readonly modelCredential?: 'secrets-file' | 'sandbox-backend' | 'stored';
 
   // leaves the profiles' prices out, for a config that holds a spending gateway
   readonly isGatewayPriced?: boolean;
@@ -185,7 +186,7 @@ async function writeSecrets(
   const lines = [
     `deployment_key: ${deploymentKey}`,
     'impd_token: impd-test-token',
-    ...(extras.modelCredential === 'sandbox-backend'
+    ...(extras.modelCredential === 'sandbox-backend' || extras.modelCredential === 'stored'
       ? []
       : ['model_credentials:', '  scripted: scripted-model-key']),
     ...extras.secrets,
@@ -250,7 +251,7 @@ function buildConfigLines(
     '    scripted:',
     '      harness: agent-sdk',
     `      base_url: ${modelURL}`,
-    '      credential: deployment:scripted',
+    `      credential: ${extras.modelCredential === 'stored' ? 'stored:work-key' : 'deployment:scripted'}`,
     '      auth_header: x-api-key',
     '      model: claude-test-1',
     '      effort: low',

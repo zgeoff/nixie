@@ -4194,7 +4194,7 @@ test('it serves a definition task that names one server tool only that tool', as
   expect(names).toStrictEqual(['boxxy.item_list']);
 });
 
-test('it runs a task step on a key that the credential store holds under a stored name, and on the new value after a replacement', async () => {
+test('it runs a task step on a key that the credential store holds under a stored name', async () => {
   const ctx = await setupTest({ taskCredential: 'stored:work-key' });
 
   await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-1');
@@ -4216,30 +4216,62 @@ test('it runs a task step on a key that the credential store holds under a store
     starter: starter.claim,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { tools: ['tasks.list', 'task.message', 'web_fetch'] },
   });
 
   const runner = await ctx.startRunner({ sandboxes });
 
   await ctx.runNextStep(runner);
 
-  const first = added.map((secret) => [secret.value, secret.reference]);
+  expect(added.map((secret) => [secret.value, secret.reference])).toStrictEqual([
+    ['not-a-real-stored-key-1', 'stored:work-key'],
+  ]);
+});
 
-  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-2');
+test('it runs the next step of a task on a new imp that holds the replaced key, and removes the old imp', async () => {
+  const ctx = await setupTest({ taskCredential: 'stored:work-key' });
 
-  await ctx.seed.task({
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-1');
+
+  const added: SecretSpec[] = [];
+
+  const sandboxes = {
+    ...ctx.sandboxes,
+    addSecret: (secret: SecretSpec) => {
+      added.push(secret);
+
+      return ctx.sandboxes.addSecret(secret);
+    },
+  };
+
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
     starter: starter.claim,
-    name: 'Bus times',
-    brief: 'Find the bus times for Sunday.',
-    options: { tools: ['tasks.list', 'task.message', 'web_fetch'] },
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
   });
+
+  const runner = await ctx.startRunner({ sandboxes });
 
   await ctx.runNextStep(runner);
 
-  const second = added.slice(first.length).map((secret) => [secret.value, secret.reference]);
+  const before = await ctx.sandboxes.list(taskID);
 
-  expect({ first, second }).toStrictEqual({
-    first: [['not-a-real-stored-key-1', 'stored:work-key']],
-    second: [['not-a-real-stored-key-2', 'stored:work-key']],
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-2');
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+  await ctx.runNextStep(runner);
+
+  const after = await ctx.sandboxes.list(taskID);
+
+  const secretNames = new Map(added.map((secret) => [secret.value, secret.name]));
+
+  expect({
+    before: before.map((sandbox) => sandbox.spec.grants[0]?.secret),
+    after: after.map((sandbox) => sandbox.spec.grants[0]?.secret),
+    turnSandboxes: [...new Set(ctx.guest.received.map((received) => received.sandboxID))],
+  }).toStrictEqual({
+    before: [secretNames.get('not-a-real-stored-key-1')],
+    after: [secretNames.get('not-a-real-stored-key-2')],
+    turnSandboxes: [...before, ...after].map((sandbox) => sandbox.id),
   });
 });

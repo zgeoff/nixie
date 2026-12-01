@@ -596,7 +596,9 @@ call without an assertion, and on `PASSKEY_REQUIRED` asks the passkey and sends 
 earlier tap covers the check inside its window. The binding of the assertion holds the `admin` kind,
 the action and the target, which is the stored name or the connection's short ID. A call with no
 passkey registered answers `NO_PASSKEY`, and one whose assertion binds another target or action
-answers `PASSKEY_FAILED`. Each refusal leaves the state as it was.
+answers `PASSKEY_FAILED`. Each refusal leaves the state as it was. The write checks again, in its
+own transaction, that the session is live, so a device revoked after the passkey check changes
+nothing and gets `UNAUTHORIZED`.
 
 ## The connections pages
 

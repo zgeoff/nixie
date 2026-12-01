@@ -4,6 +4,7 @@ import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
 import { checkAdminPasskey } from './check-admin-passkey';
+import { makeAdminGuard } from './make-admin-guard';
 import { readGatewayHealth } from './read-gateway-health';
 import { throwAdminRefusal } from './throw-admin-refusal';
 
@@ -61,10 +62,14 @@ export function createAdminProcedures(context: APIContext) {
         throwAdminRefusal(refusal, options.errors);
       }
 
-      const written = await keys.write(input.name, input.key);
+      const written = await keys.write(input.name, input.key, makeAdminGuard(context, caller));
 
-      if (written === null) {
+      if (written.kind === 'unknown_name') {
         throw options.errors.MODEL_KEY_UNKNOWN();
+      }
+
+      if (written.kind === 'refused') {
+        throw options.errors.UNAUTHORIZED();
       }
 
       return { fingerprint: written.fingerprint };

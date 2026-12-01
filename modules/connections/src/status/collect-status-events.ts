@@ -1,3 +1,4 @@
+import { collectHeardSteps } from './collect-heard-steps';
 import { collectRemovedToolNames } from './collect-removed-tool-names';
 import { isBreakEnd } from './is-break-end';
 import { pickBreakStartMs } from './pick-break-start-ms';
@@ -66,7 +67,7 @@ export function collectStatusEvents(facts: StatusFacts, range: StatusEventRange)
 
   const events: StatusEvent[] = [];
 
-  for (const step of facts.steps) {
+  for (const step of collectHeardSteps(facts.steps)) {
     const found = facts.facts.get(step.connection);
     const who = found === undefined ? undefined : toIdentity(found);
     const base = { sequence: step.sequence, atMs: step.atMs };

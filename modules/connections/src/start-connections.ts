@@ -1,6 +1,6 @@
 import type { CredentialStore } from '@heynixie/credentials';
 import type { ErasureHandle, ErasureRegistry } from '@heynixie/log/erasure';
-import type { Definitions, Log } from '@heynixie/log/records';
+import type { Definitions, Log, WriteGuard } from '@heynixie/log/records';
 import type { DatabaseHeldBackend } from './backend/create-database-held-backend';
 import { registerClient } from './client/register-client';
 import type { RegisterClientInput } from './client/register-client';
@@ -108,9 +108,16 @@ export interface ConnectionsPort {
   readonly forgetConnection: (connection: string) => Promise<ForgetConnectionResult>;
 
   // Turns a live connection off, or on again, by its short ID. Off keeps the grant and the keys, so
-  // on needs no new consent. A connection under a forget is never found.
-  readonly turnConnectionOff: (connection: string) => Promise<TurnConnectionResult>;
-  readonly turnConnectionOn: (connection: string) => Promise<TurnConnectionResult>;
+  // on needs no new consent. A connection under a forget is never found. The guard runs in the
+  // write transaction of the change, and a refusal changes nothing.
+  readonly turnConnectionOff: (
+    connection: string,
+    guard?: WriteGuard,
+  ) => Promise<TurnConnectionResult>;
+  readonly turnConnectionOn: (
+    connection: string,
+    guard?: WriteGuard,
+  ) => Promise<TurnConnectionResult>;
 
   // null for a short ID that no connection holds
   readonly readForgetState: (
@@ -232,8 +239,10 @@ export function startConnections(options: ConnectionsOptions): Connections {
     finishConsent: (input) => finishConsent(context, input),
     list: () => listConnections(context),
     forgetConnection: (connection) => forgetConnection(context, connection),
-    turnConnectionOff: (connection) => writeConnectionOff(context, connection, true),
-    turnConnectionOn: (connection) => writeConnectionOff(context, connection, false),
+    turnConnectionOff: (connection, guard) =>
+      writeConnectionOff(context, connection, { isOff: true, guard }),
+    turnConnectionOn: (connection, guard) =>
+      writeConnectionOff(context, connection, { isOff: false, guard }),
     readForgetState: (connection) => readConnectionForgetState(context, connection),
     readContext: (connectionID) => readConnectionContext(context, connectionID),
     runCheck: (connectionID) => runConnectionCheck(context, connectionID),

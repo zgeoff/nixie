@@ -1,21 +1,30 @@
+import type { WriteGuard } from '@heynixie/log/records';
 import type { Secrets } from '../file/load-secrets';
 import { readFingerprint } from '../fingerprint/read-fingerprint';
 import type { HeldBackend } from '../held/types';
 import { addStoredOwnValue } from './add-stored-own-value';
 
-// Seals the key under the name, and returns its fingerprint. The value joins the live set of own
-// values at once.
+interface StoredWrite {
+  readonly name: string;
+  readonly value: string;
+  readonly guard: WriteGuard | undefined;
+}
+
+// Seals the key under the name, and returns its fingerprint, or null when the guard refused the
+// write. The value joins the live set of own values at once, and a refused one never joins.
 export async function writeStoredValue(
   backend: HeldBackend,
   secrets: Pick<Secrets, 'ownValues' | 'fingerprintKey'>,
-  name: string,
-  value: string,
-): Promise<string> {
-  const fingerprint = await readFingerprint(value, secrets.fingerprintKey);
+  write: StoredWrite,
+): Promise<string | null> {
+  const fingerprint = await readFingerprint(write.value, secrets.fingerprintKey);
+  const result = await backend.writeStored(write.name, write.value, fingerprint, write.guard);
 
-  await backend.writeStored(name, value, fingerprint);
+  if (result === 'refused') {
+    return null;
+  }
 
-  addStoredOwnValue(secrets.ownValues, name, value);
+  addStoredOwnValue(secrets.ownValues, write.name, write.value);
 
   return fingerprint;
 }

@@ -12,6 +12,14 @@ test.each(['work-key', 'stored:', 'stored:Work', 'stored:-a', 'stored:a b', 'dep
   },
 );
 
+test('it accepts a name of 100 characters', () => {
+  expect(storedReference.safeParse(`stored:${'a'.repeat(100)}`).success).toBe(true);
+});
+
+test('it refuses a name of 101 characters', () => {
+  expect(storedReference.safeParse(`stored:${'a'.repeat(101)}`).success).toBe(false);
+});
+
 test('#parseStoredReference reads the name of a stored reference', () => {
   expect(parseStoredReference('stored:work-key')).toBe('work-key');
 });

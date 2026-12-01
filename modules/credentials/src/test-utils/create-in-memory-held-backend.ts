@@ -194,10 +194,13 @@ export function createInMemoryHeldBackend(
           updatedAtMs: secret.updatedAtMs,
         })),
       ),
-    writeStored: (name, value, fingerprint) => {
+    writeStored: (name, value, fingerprint, guard) => {
+      // The in-memory backend holds no transaction, so a guard has none to run in.
+      invariant(guard === undefined, 'the in-memory backend takes no write guard');
+
       storedSecrets.set(name, { value, fingerprint, updatedAtMs: Date.now() });
 
-      return Promise.resolve();
+      return Promise.resolve('saved');
     },
     createKey: async () => {
       await options.beforeKeyCreated?.();

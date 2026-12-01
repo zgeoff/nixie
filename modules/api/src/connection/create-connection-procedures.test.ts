@@ -6,6 +6,7 @@ import { createDeviceSession } from '../test-utils/create-device-session';
 import type { SeededPasskey } from '../test-utils/seed-passkey';
 import { seedPasskey } from '../test-utils/seed-passkey';
 import { startTestAPI } from '../test-utils/start-test-api';
+import { writeSessionRevocation } from '../utils/write-session-revocation';
 
 type Binding = Parameters<ReturnType<typeof buildTestClient>['passkeys']['challenge']>[0]['for'];
 
@@ -16,6 +17,9 @@ async function setupTest() {
   const laptop = await createDeviceSession(api.context, 'laptop');
 
   const calls: (readonly unknown[])[] = [];
+
+  // the changes that a turn on or off made, which a guard that refused left out
+  const turned: (readonly unknown[])[] = [];
 
   const state: {
     registered: 'registered' | 'invalid_origin' | 'client_exists';
@@ -28,6 +32,9 @@ async function setupTest() {
 
     // a registration whose outcome committed and whose process then ended
     isCrashAfterRegistration: boolean;
+
+    // what happens after the passkey check committed and before a turn on or off writes
+    beforeTurn: (() => Promise<void>) | null;
   } = {
     registered: 'registered',
     started: 'started',
@@ -35,6 +42,28 @@ async function setupTest() {
     removed: 'ok',
     retryExpiresAt: null,
     isCrashAfterRegistration: false,
+    beforeTurn: null,
+  };
+
+  const turn = async (
+    name: 'turnConnectionOff' | 'turnConnectionOn',
+    connection: string,
+    guard: Parameters<ConnectionsPort['turnConnectionOff']>[1],
+  ): Promise<Awaited<ReturnType<ConnectionsPort['turnConnectionOff']>>> => {
+    calls.push([name, connection]);
+
+    await state.beforeTurn?.();
+
+    const isAllowed =
+      guard === undefined ? true : await withWriteTransaction(api.context.log.writer, guard);
+
+    if (!isAllowed) {
+      return { kind: 'refused' };
+    }
+
+    turned.push([name, connection]);
+
+    return { kind: connection === 'k3x9m2p7qa' ? 'changed' : 'connection_not_found' };
   };
 
   const forgetState = {
@@ -125,20 +154,8 @@ async function setupTest() {
 
       return Promise.resolve(result);
     },
-    turnConnectionOff: (connection) => {
-      calls.push(['turnConnectionOff', connection]);
-
-      return Promise.resolve({
-        kind: connection === 'k3x9m2p7qa' ? 'changed' : 'connection_not_found',
-      });
-    },
-    turnConnectionOn: (connection) => {
-      calls.push(['turnConnectionOn', connection]);
-
-      return Promise.resolve({
-        kind: connection === 'k3x9m2p7qa' ? 'changed' : 'connection_not_found',
-      });
-    },
+    turnConnectionOff: (connection, guard) => turn('turnConnectionOff', connection, guard),
+    turnConnectionOn: (connection, guard) => turn('turnConnectionOn', connection, guard),
     readForgetState: (connection) => {
       const read = connection === 'k3x9m2p7qa' ? { connection, state: forgetState } : null;
 
@@ -153,8 +170,14 @@ async function setupTest() {
     origin,
     port,
     calls,
+    turned,
     state,
     client,
+    revokeDevice: () =>
+      writeSessionRevocation(api.context, laptop.caller, {
+        clientActionID: crypto.randomUUID(),
+        sessionID: laptop.sessionID,
+      }),
     registerPasskey: () => seedPasskey(api.context, { caller: laptop.caller, origin }),
     sign: async (passkey: SeededPasskey, binding: Binding) => {
       const issued = await client.passkeys.challenge({ for: binding });
@@ -827,3 +850,36 @@ test('#connections.turnOff answers a connection that no one holds as not found',
 
   expect(outcome).toMatchObject({ code: 'CONNECTION_NOT_FOUND' });
 });
+
+test.each([
+  { title: 'off', action: 'turn_connection_off', call: 'turnOff' },
+  { title: 'on', action: 'turn_connection_on', call: 'turnOn' },
+] as const)(
+  '#connections.turnOff and #connections.turnOn refuse a change to $title that a device revoked after the passkey check, and change nothing',
+  async (row) => {
+    const ctx = await setupTest();
+
+    ctx.setConnections(ctx.port);
+
+    const passkey = await ctx.registerPasskey();
+
+    const passkeyAssertion = await ctx.sign(passkey, {
+      kind: 'admin',
+      action: row.action,
+      target: 'k3x9m2p7qa',
+    });
+
+    ctx.state.beforeTurn = async () => {
+      await ctx.revokeDevice();
+    };
+
+    const outcome = await ctx.refusalOf(
+      ctx.client.connections[row.call]({ connection: 'k3x9m2p7qa', passkey: passkeyAssertion }),
+    );
+
+    expect({ outcome, turned: ctx.turned }).toMatchObject({
+      outcome: { code: 'UNAUTHORIZED' },
+      turned: [],
+    });
+  },
+);

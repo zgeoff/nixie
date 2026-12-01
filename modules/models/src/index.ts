@@ -7,6 +7,8 @@ export type { HarnessFit } from './model/check-harness-fit';
 export { checkHarnessFit } from './model/check-harness-fit';
 export type { ModelGrantSecret } from './model/grant-model-secret';
 export { grantModelSecret } from './model/grant-model-secret';
+export { probeStoredKeyMissing } from './model/probe-stored-key-missing';
+export { readStoredFingerprint } from './model/read-stored-fingerprint';
 export { modelPricesSchema } from './agent/model-prices-schema';
 export { memoryRefsSchema } from './session/memory-refs-schema';
 export { modelCompactedCodec } from './session/model-compacted-codec';

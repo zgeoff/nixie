@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
@@ -43,23 +43,30 @@ function ModelKeyRow(props: ModelKeyRowProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const isHydrated = useIsHydrated();
-  const [value, setValue] = useState('');
+  const [hasKey, setHasKey] = useState(false);
+  const keyInput = useRef<HTMLInputElement>(null);
   const name = props.modelKey.name;
 
+  // The mutation takes no variables and reads the key from the field when it sends, because the
+  // mutation cache keeps each mutation's variables for minutes after it ends.
   const save = useMutation({
-    mutationFn: (key: string) =>
+    mutationFn: () =>
       writeAfterPasskey(
         nixie.client,
         { kind: 'admin', action: 'set_model_key', target: name },
         (passkey) =>
           nixie.client.admin.setModelKey({
             name,
-            key,
+            key: keyInput.current?.value ?? '',
             ...(passkey === undefined ? {} : { passkey }),
           }),
       ),
     onSuccess: () => {
-      setValue('');
+      if (keyInput.current !== null) {
+        keyInput.current.value = '';
+      }
+
+      setHasKey(false);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.admin.key() }),
   });
@@ -90,8 +97,8 @@ function ModelKeyRow(props: ModelKeyRowProps): ReactNode {
         onSubmit={(event) => {
           event.preventDefault();
 
-          if (value !== '') {
-            save.mutate(value);
+          if (hasKey) {
+            save.mutate();
           }
         }}
       >
@@ -100,12 +107,12 @@ function ModelKeyRow(props: ModelKeyRowProps): ReactNode {
           autoComplete="off"
           disabled={!isHydrated || save.isPending}
           onChange={(event) => {
-            setValue(event.target.value);
+            setHasKey(event.target.value !== '');
           }}
+          ref={keyInput}
           type="password"
-          value={value}
         />
-        <button disabled={!isHydrated || save.isPending || value === ''} type="submit">
+        <button disabled={!isHydrated || save.isPending || !hasKey} type="submit">
           {props.modelKey.fingerprint === null ? 'Store key' : 'Replace key'}
         </button>
       </form>

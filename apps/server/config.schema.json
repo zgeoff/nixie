@@ -130,8 +130,16 @@
                     "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
                   },
                   "credential": {
-                    "type": "string",
-                    "pattern": "^deployment:.+$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^deployment:.+$"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^stored:[a-z0-9][a-z0-9-]{0,99}$"
+                      }
+                    ]
                   },
                   "auth_header": {
                     "type": "string",
@@ -268,8 +276,16 @@
                     "format": "uri"
                   },
                   "credential": {
-                    "type": "string",
-                    "pattern": "^deployment:.+$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^deployment:.+$"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^stored:[a-z0-9][a-z0-9-]{0,99}$"
+                      }
+                    ]
                   },
                   "model": {
                     "type": "string",

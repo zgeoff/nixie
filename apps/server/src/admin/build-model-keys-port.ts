@@ -28,12 +28,14 @@ export function buildModelKeysPort(options: ModelKeysOptions): ModelKeysPort {
         };
       });
     },
-    write: async (name, value) => {
+    write: async (name, value, guard) => {
       if (!profilesByName.has(name)) {
-        return null;
+        return { kind: 'unknown_name' };
       }
 
-      return { fingerprint: await options.store.writeStored(name, value) };
+      const fingerprint = await options.store.writeStored(name, value, guard);
+
+      return fingerprint === null ? { kind: 'refused' } : { kind: 'stored', fingerprint };
     },
   };
 }

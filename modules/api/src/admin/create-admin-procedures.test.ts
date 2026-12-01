@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildTestClient } from '../test-utils/build-test-client';
 import { createDeviceSession } from '../test-utils/create-device-session';
 import type { SeededPasskey } from '../test-utils/seed-passkey';
@@ -7,6 +7,7 @@ import { seedPasskey } from '../test-utils/seed-passkey';
 import { seedPublishedBackupSet } from '../test-utils/seed-published-backup-set';
 import { startTestAPI } from '../test-utils/start-test-api';
 import type { ModelKeysPort } from '../types';
+import { writeSessionRevocation } from '../utils/write-session-revocation';
 
 type Binding = Parameters<ReturnType<typeof buildTestClient>['passkeys']['challenge']>[0]['for'];
 
@@ -28,19 +29,28 @@ async function setupTest(options: SetupOptions = {}) {
   const origin = 'https://nixie.example.org';
   const written: [string, string][] = [];
 
+  // what happens after the passkey check committed and before the key writes
+  const hooks: { beforeWrite: (() => Promise<void>) | null } = { beforeWrite: null };
+
   const modelKeys: ModelKeysPort = {
     readSlots: () =>
       Promise.resolve([
         { name: 'work-key', profiles: ['chat', 'worker'], fingerprint: null, updatedAtMs: null },
       ]),
-    write: (name, value) => {
+    write: async (name, value, guard) => {
       if (name !== 'work-key') {
-        return Promise.resolve(null);
+        return { kind: 'unknown_name' };
+      }
+
+      await hooks.beforeWrite?.();
+
+      if (guard !== undefined && !(await withWriteTransaction(api.context.log.writer, guard))) {
+        return { kind: 'refused' };
       }
 
       written.push([name, value]);
 
-      return Promise.resolve({ fingerprint: 'a1b2c3d4' });
+      return { kind: 'stored', fingerprint: 'a1b2c3d4' };
     },
   };
 
@@ -59,6 +69,12 @@ async function setupTest(options: SetupOptions = {}) {
     api,
     client,
     written,
+    hooks,
+    revokeDevice: () =>
+      writeSessionRevocation(api.context, laptop.caller, {
+        clientActionID: crypto.randomUUID(),
+        sessionID: laptop.sessionID,
+      }),
     registerPasskey: () => seedPasskey(api.context, { caller: laptop.caller, origin }),
     sign: async (passkey: SeededPasskey, binding: Binding) => {
       const issued = await client.passkeys.challenge({ for: binding });
@@ -226,6 +242,30 @@ test('#admin.setModelKey lets the window of an earlier tap cover the check', asy
     'not-a-real-key-1',
     'not-a-real-key-2',
   ]);
+});
+
+test('#admin.setModelKey refuses a key that a device revoked after the passkey check, and stores nothing', async () => {
+  const ctx = await setupTest();
+  const passkey = await ctx.registerPasskey();
+
+  const assertion = await ctx.sign(passkey, {
+    kind: 'admin',
+    action: 'set_model_key',
+    target: 'work-key',
+  });
+
+  ctx.hooks.beforeWrite = async () => {
+    await ctx.revokeDevice();
+  };
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.admin.setModelKey({ name: 'work-key', key: 'not-a-real-key-1', passkey: assertion }),
+  );
+
+  expect({ outcome, written: ctx.written }).toMatchObject({
+    outcome: { code: 'UNAUTHORIZED' },
+    written: [],
+  });
 });
 
 test('#admin.readModelKeys lists each stored credential with the profiles that name it and no value', async () => {
