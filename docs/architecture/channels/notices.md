@@ -81,7 +81,7 @@ the window gathered.
   screen. A quiet window that would start a notice waits while a client shows nixie, and checks
   again each `batch_seconds`.
 - A record that breaks through quiet hours, and arrives while the notifier reads what waits, makes
-  it plan again at once rather than sleep to the end of the quiet hours.
+  it plan again at once.
 - nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless
   it returns from a defer.
 

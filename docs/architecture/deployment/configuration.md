@@ -85,16 +85,16 @@ and only the warning shows it. The error lists the path of each other fault it r
 
 A setting that names a secret holds a reference of the form `deployment:<name>`, which names an
 entry in the secrets file. A model profile's `credential` also accepts `stored:<name>`, which names
-a key that the user stores from the admin page. Lowercase letters, digits and hyphens make up the
-name, which holds up to 100 characters, and its first character is a letter or a digit. nixie keeps
-that key in its database, sealed, and never in the secrets file. One schema validates every such
-key: a model profile's credential, the search and image keys, the model gateway's control token and
-the user's name and pronouns. The user's name and each pronoun accept either a reference or the
-value, so a deployment whose configuration lives in a public repo keeps them in the secrets file.
-The [credential store](../connectors/credentials.md) resolves each reference once the secrets load,
-and the server refuses to start when the secrets file lacks an entry, except a model profile's,
-which the sandbox host may hold. nixie therefore never shows the model a reference in place of a
-name or a pronoun.
+a key that the user stores from the admin page. Write the name with lowercase letters, digits and
+hyphens, up to 100 characters, starting with a letter or a digit. nixie keeps that key in its
+database, sealed, and never in the secrets file. One schema validates every such key: a model
+profile's credential, the search and image keys, the model gateway's control token and the user's
+name and pronouns. The user's name and each pronoun accept either a reference or the value, so a
+deployment whose configuration lives in a public repo keeps them in the secrets file. The
+[credential store](../connectors/credentials.md) resolves each reference once the secrets load, and
+the server refuses to start when the secrets file lacks an entry, except a model profile's, which
+the sandbox host may hold. nixie therefore never shows the model a reference in place of a name or a
+pronoun.
 
 The `phone` section's number, Twilio account SID and Twilio API key SID take either a reference to a
 `settings` entry or the value too, and the server checks each entry against the pattern of the plain
