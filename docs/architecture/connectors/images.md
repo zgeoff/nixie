@@ -54,7 +54,7 @@ A refusal of nixie's own check is a result with a `refusalCode`, never a thrown 
 reads it and chooses. What the provider says goes by the
 [connector error codes](tool-calls.md#a-failed-direct-call): a refusal is `refused`, a 429 is
 `rate_limited`, an error answer or a reply that is too big or does not decode is `failed`, and a
-draw that passes its time limit or throws is `no_answer`. Each of these 3 is an error whose message
+draw that passes its time limit or throws is `no_answer`. Each of these 4 is an error whose message
 holds the code as JSON. A charge that the provider did not bill is credited, and nixie never retries
 a draw by itself.
 
@@ -133,9 +133,10 @@ On a 429, the adapter returns `rate_limited` unbilled, with the retry time that 
 header names, and the tool reports it as `rate_limited`. `image.draw` sets `reachesProvider`, so the
 endpoint [retries](tool-calls.md#a-failed-direct-call) a rate limit and any unbilled failure that
 can clear. A draw outlasts the endpoint's time budget, so it keeps its own timeout and ignores the
-budget's abort signal, and a billed failure is never retried. On any other HTTP error, or when the
-host is unreachable, the adapter returns `failed` unbilled. On a 200 reply that it cannot read, it
-returns `failed` billed, because the provider answered.
+budget's abort signal, which is the one exception to the rule in tool-calls that a tool passes its
+call's signal to each request. A billed failure is never retried. On any other HTTP error, or when
+the host is unreachable, the adapter returns `failed` unbilled. On a 200 reply that it cannot read,
+it returns `failed` billed, because the provider answered.
 
 ## The config
 

@@ -199,8 +199,10 @@ A call makes at most `retry_attempts` attempts within `retry_budget_ms`, which
 - An attempt still open when the budget ends is aborted, and the call waits for it to settle. An
   attempt that the abort cuts short counts as `no_answer`. A tool passes the abort signal of its
   call to each request, so no provider work goes on after the call returns, and a refund never meets
-  a finished call. The fetcher ends a request when that signal aborts, even while the request waits
-  on a credential refresh, so a slow refresh cannot hold a call past its budget.
+  a finished call. `image.draw` is the one exception: it keeps its own timeout, as
+  [images](images.md#the-provider-interface) says. The fetcher ends a request when that signal
+  aborts, even while the request waits on a credential refresh, so a slow refresh cannot hold a call
+  past its budget.
 - A wait that ends after the budget starts no attempt, and the call returns the failure that came
   before it.
 - A refusal returns at once. A 401 is the fetcher's: it refreshes the credential and retries once,
@@ -252,10 +254,10 @@ refusal of such a step's request is `fetch_refused`.
 A call that names no connection while several are live ends as `connection_unavailable` with a
 `detail` that lists the connections to name, each as its short ID and its account. A direct read of
 an item that Google no longer has, such as an event, a file or a message, ends as `refused` with the
-sentence that says which item. A tool's own answers about the model's input, such as `TOO_LARGE` and
-`BAD_ADDRESS`, and the checks of a queued tool, such as `UNKNOWN_EVENT`, are not connector error
-codes. They reach the model as the Invalid input outcome or as a tool error, with the tool's
-sentence.
+sentence that says which item. A tool's own answers about the model's input, such as `TOO_LARGE`,
+`BAD_ADDRESS` and `mixed_connections`, and the checks of a queued tool, such as `UNKNOWN_EVENT`, are
+not connector error codes. They reach the model as the Invalid input outcome or as a tool error,
+with the tool's sentence.
 
 ### Configuration
 
