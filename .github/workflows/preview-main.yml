@@ -23,7 +23,7 @@ defaults:
 
 jobs:
   changes:
-    uses: zgeoff/tools/.github/workflows/paths-changed.yml@588f4ff7401e0faa45e6fab8fcfaa33dedffd925 # main
+    uses: zgeoff/tools/.github/workflows/paths-changed.yml@6de0864a43250b3ac1073de6433c93b1ffb88369 # main
     with:
       paths: |
         .github/workflows/preview-main.yml
