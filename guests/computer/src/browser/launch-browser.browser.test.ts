@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCheckingProxy } from '@heynixie/egress/address';
+import { startXvfb } from '../test-utils/start-xvfb';
 import { launchBrowser } from './launch-browser';
 
 async function setupTest() {
@@ -118,4 +119,38 @@ test('it runs the pages in the time zone it is given', async () => {
   const zone = await ctx.page.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   expect(zone).toBe('Pacific/Auckland');
+});
+
+test('it opens a page on a profile that another host locked', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'launch-browser-lock-'));
+  const xvfb = await startXvfb();
+
+  const profile = join(folder, 'browser', 'profile');
+
+  await mkdir(profile, { recursive: true });
+  await symlink('otherhost-67', join(profile, 'SingletonLock'));
+  await symlink('otherhost-67', join(profile, 'SingletonCookie'));
+  await symlink(join(folder, 'otherhost', 'SingletonSocket'), join(profile, 'SingletonSocket'));
+
+  const state = await launchBrowser({
+    home: join(folder, 'browser'),
+    proxyPort: 1,
+    gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
+    timeZone: 'Pacific/Auckland',
+    isHeadless: false,
+    display: xvfb.display,
+  });
+
+  onTestFinished(async () => {
+    await state.context.close();
+
+    xvfb.stop();
+
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  const page = await state.context.newPage();
+  const sum = await page.evaluate(() => 1 + 1);
+
+  expect(sum).toBe(2);
 });
