@@ -217,7 +217,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'listen-to-audio',
       summary:
-        'Queue the scripted model turn that listens to the dropped audio file with the question --question, and closes with the reply --text. --step drop first sends the owner message that holds a 60 second MP3, and --step follow-up sends a second message and asks about the same file, between --from and --to when they are given. Needs a start with the listen section, which the test build has',
+        "Queue the scripted model turn that listens to the audio file of the owner's next message with the question --question, between --from and --to when they are given, and closes with the reply --text. Needs a start with the listen section, which the test build has. The test build drops its MP3 into the message box when the browser presses Control+Shift+Y",
       effect: 'write',
       targets: ['local'],
       input: controlRoutes.listenToAudio.input,

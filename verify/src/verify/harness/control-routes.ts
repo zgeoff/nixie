@@ -200,7 +200,6 @@ export const controlRoutes = {
     method: 'POST',
     path: '/control/listen-to-audio',
     input: z.strictObject({
-      step: z.enum(['drop', 'follow-up']),
       question: z.string().min(1),
       from: z.string().min(1).optional(),
       to: z.string().min(1).optional(),

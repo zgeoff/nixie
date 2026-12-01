@@ -388,7 +388,7 @@ test('it refuses an upload URL on another host, so the key goes nowhere else', a
   expect([reply.kind, sent]).toStrictEqual(['failed', []]);
 });
 
-test('it fails without billing when the API answers an error, and the reason holds no key', async () => {
+test('it fails without billing when the API answers an error', async () => {
   const ctx = setupTest();
 
   network.use(

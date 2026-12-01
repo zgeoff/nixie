@@ -86,8 +86,9 @@ holds the model, the API URL and the two prices, and the config's `model`, `api_
 Gemini's Interactions API with `fetch`.
 
 - A file goes inline when its whole request, the base64 file and the JSON around it, fits in 20 MiB.
-  The request asks Gemini for an answer of at most 500 tokens, so a call costs no more than its
-  price for the call pays for.
+  The request asks Gemini for an answer of at most 500 tokens, thinking included, so a call costs no
+  more than its price for the call pays for: the 500 tokens at the output price, and a question of
+  2,000 characters at the input price.
 - A larger file goes through Gemini's Files API as a resumable upload, and the adapter deletes it
   after the call, whether the call answered or failed. The adapter sends the key only to the API's
   own origin, so it refuses an upload URL on another host.
@@ -109,7 +110,7 @@ holds:
 | `model`                   | the adapter's              | the model that listens                                            |
 | `api_url`                 | the adapter's              | the base URL of Gemini's API                                      |
 | `price_micros_per_second` | the adapter's, 50          | the charge for each second of the file, in millionths of a dollar |
-| `price_micros_per_call`   | the adapter's, 4,000       | the charge for each call, in millionths of a dollar               |
+| `price_micros_per_call`   | the adapter's, 7,500       | the charge for each call, in millionths of a dollar               |
 
 Put the key in the [secrets file](../deployment/server.md#configuration-and-secrets) under
 `connector_credentials`, with the name the reference uses. The key stays in the server's memory: the

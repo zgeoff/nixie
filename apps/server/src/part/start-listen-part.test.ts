@@ -232,7 +232,30 @@ test('it charges the price of the whole file when Gemini answers, and keeps the 
 
   const spentMicros = await ctx.readSpentMicros();
 
-  expect(spentMicros).toBe(4000 + 214 * 50);
+  expect(spentMicros).toBe(7500 + 214 * 50);
+});
+
+test('it reserves at least what Gemini bills for the longest answer to a short clip', async () => {
+  const ctx = await setupTest();
+  const clip = await ctx.seedAudio({ bytes: buildMP3Bytes(1), durationSeconds: 1 });
+
+  network.use(
+    http.post(`${geminiAudioAPIURL}/interactions`, () =>
+      HttpResponse.json({
+        ...ctx.answered,
+        usage: { total_input_tokens: 500, total_output_tokens: 500 },
+      }),
+    ),
+  );
+
+  await ctx.call({ audio: { eventID: String(clip), number: 1 }, question: 'what is this?' });
+
+  const spentMicros = await ctx.readSpentMicros();
+  const stored = await ctx.readStoredText();
+
+  const billedUSD = Number(/"costUSD":(?<cost>[0-9.e-]+)/u.exec(stored)?.groups?.['cost']);
+
+  expect(billedUSD * 1_000_000).toBeLessThanOrEqual(spentMicros ?? 0);
 });
 
 test('it credits the charge when Gemini fails before answering', async () => {
@@ -266,7 +289,7 @@ test('it keeps the charge when Gemini listens and gives no answer', async () => 
 
   const spentMicros = await ctx.readSpentMicros();
 
-  expect(spentMicros).toBe(4000 + 214 * 50);
+  expect(spentMicros).toBe(7500 + 214 * 50);
 });
 
 test('it keeps the Gemini key out of every record, result, error and log line', async () => {
@@ -283,8 +306,16 @@ test('it keeps the Gemini key out of every record, result, error and log line', 
   const answered = await ctx.call({ audio: ctx.file, question: 'what does the vocal do?' });
 
   network.use(
-    http.post(`${geminiAudioAPIURL}/interactions`, () =>
-      HttpResponse.json(ctx.unavailable, { status: 503 }),
+    http.post(`${geminiAudioAPIURL}/interactions`, (info) =>
+      HttpResponse.json(
+        {
+          error: {
+            status: 'UNAVAILABLE',
+            message: `busy, key ${info.request.headers.get('x-goog-api-key')} refused`,
+          },
+        },
+        { status: 503 },
+      ),
     ),
   );
 
@@ -325,7 +356,7 @@ test('it answers with the stand-in listener under a harness, so a journey needs 
       apiURL: geminiAudioAPIURL,
       model: 'model-b',
       priceMicrosPerSecond: 50,
-      priceMicrosPerCall: 4000,
+      priceMicrosPerCall: 7500,
     },
   });
 

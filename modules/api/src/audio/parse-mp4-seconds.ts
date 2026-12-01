@@ -19,10 +19,14 @@ export function parseMP4Seconds(bytes: Uint8Array): number | null {
     return null;
   }
 
-  const isLong = view.getUint8(header.start) === 1;
-  const headerBytes = isLong ? 32 : 20;
+  // the version byte comes first, and the shorter version's fields end at byte 20
+  if (header.end - header.start < 20) {
+    return null;
+  }
 
-  if (header.end - header.start < headerBytes) {
+  const isLong = view.getUint8(header.start) === 1;
+
+  if (isLong && header.end - header.start < 32) {
     return null;
   }
 

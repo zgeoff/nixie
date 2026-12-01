@@ -116,7 +116,7 @@ test('it charges the price of the whole file before it runs, and keeps the charg
 
   const spentMicros = await ctx.readSpentMicros();
 
-  expect(spentMicros).toBe(4000 + 214 * 50);
+  expect(spentMicros).toBe(7500 + 214 * 50);
 });
 
 test('it credits the charge when the listener fails before answering', async () => {
@@ -190,7 +190,7 @@ test('it keeps the charge of a failure the listener billed', async () => {
 
   const spentMicros = await ctx.readSpentMicros();
 
-  expect(spentMicros).toBe(4000 + 214 * 50);
+  expect(spentMicros).toBe(7500 + 214 * 50);
 });
 
 test('it keeps the charge of a call that outlasts its time limit', async () => {
@@ -217,7 +217,7 @@ test('it keeps the charge of a call that outlasts its time limit', async () => {
 
   expect([JSON.stringify(reply).includes('no_answer'), ledger?.spentMicros]).toStrictEqual([
     true,
-    4000 + 10 * 50,
+    7500 + 10 * 50,
   ]);
 });
 

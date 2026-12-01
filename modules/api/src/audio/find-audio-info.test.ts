@@ -55,6 +55,53 @@ test.each([
     buildMP4Bytes({ timescale: 1000, duration: 5000 }).subarray(0, 40),
   ],
   [
+    // an ftyp box of 16 bytes, then a moov box of 24 bytes that holds an 8 byte trak and an 8 byte
+    // mvhd
+    'an M4A whose movie header box is empty',
+    Uint8Array.from([
+      0,
+      0,
+      0,
+      16,
+      ...new TextEncoder().encode('ftypM4A '),
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      24,
+      ...new TextEncoder().encode('moov'),
+      0,
+      0,
+      0,
+      8,
+      ...new TextEncoder().encode('trak'),
+      0,
+      0,
+      0,
+      8,
+      ...new TextEncoder().encode('mvhd'),
+    ]),
+  ],
+  [
+    // a segment table of 40 bytes puts the packet at byte 67, and the packet stops 2 bytes after
+    // the OpusHead tag
+    'an Opus file cut inside its header',
+    Uint8Array.from([
+      ...new TextEncoder().encode('OggS'),
+      0,
+      0x02,
+      ...Array.from({ length: 20 }, () => 0),
+      40,
+      ...Array.from({ length: 40 }, () => 0),
+      ...new TextEncoder().encode('OpusHead'),
+      1,
+      2,
+    ]),
+  ],
+  [
     'a chain of an Opus file of 20 minutes and 1 second and one of 1 second',
     Uint8Array.from([
       ...buildOpusBytes({ preSkip: 0, lastGranule: 48_000 * 1201 }),

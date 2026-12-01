@@ -50,22 +50,29 @@ again at step 1.
    On `preview`, take a snapshot every 5 s, for up to 60 s. When no reply shows by then, skip
    `done`, and report the missing reply with the last snapshot.
 
-5. On `local`, drop an MP3 and ask about it. The harness sends the message with a 60 second MP3,
-   because a journey browser cannot choose a file. The scripted model names the file by the event ID
-   that it reads beside the file's `<dropped-audio>` marker in its own input, so the call fails when
-   the marker never reaches the model. The test build's listener stands in for the real one, and
-   repeats the question it was asked:
+5. On `local`, drop an MP3 into the message box and ask about it. A journey browser cannot choose a
+   file, so the test build's pages drop a 60 second MP3 named `harbour.mp3` onto the message box
+   when the browser presses Control+Shift+Y. The scripted model names the file by the event ID that
+   it reads beside the file's `<dropped-audio>` marker in its own input, so the call fails when the
+   marker never reaches the model. The test build's listener stands in for the real one, and repeats
+   the question it was asked:
 
    ```bash
-   bun verify action listen-to-audio --step drop --question 'What is in this recording?' --text 'It holds the sound of a harbour.'
-   bun verify conversation turn --message 'What is in this recording?' --reply 'It holds the sound of a harbour.'
-   bun verify action listen-to-audio --step follow-up --question 'And the second half?' --from 0:30 --to 1:00 --text 'The second half is quieter.'
-   bun verify conversation turn --message 'And what happens in the second half?' --reply 'The second half is quieter.'
+   bun verify action listen-to-audio --question 'What is in this recording?' --text 'It holds the sound of a harbour.'
    bun verify browser goto /
+   bun verify browser press Control+Shift+Y
+   bun verify browser type --role textbox --name Message --value 'What is in this recording?'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'What is in this recording?' --reply 'It holds the sound of a harbour.'
+   bun verify action listen-to-audio --question 'And the second half?' --from 0:30 --to 1:00 --text 'The second half is quieter.'
+   bun verify browser type --role textbox --name Message --value 'And what happens in the second half?'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'And what happens in the second half?' --reply 'The second half is quieter.'
    bun verify browser snapshot --until-text 'The second half is quieter.'
    ```
 
-   Expect: each command exits 0. On `preview`, skip this step.
+   Expect: each command exits 0, and the snapshot after the press lists "harbour.mp3" as attached.
+   On `preview`, skip this step.
 
 6. Check that both `listen` calls returned a result:
 

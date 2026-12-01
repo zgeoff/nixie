@@ -32,11 +32,17 @@ const opusRate = 48_000;
 function parseStreamHead(buffer: Buffer, view: DataView): StreamHead | null {
   const packet = 27 + view.getUint8(26);
 
-  if (buffer.toString('latin1', packet, packet + 8) === 'OpusHead') {
+  if (
+    buffer.toString('latin1', packet, packet + 8) === 'OpusHead' &&
+    packet + 12 <= buffer.length
+  ) {
     return { sampleRate: opusRate, preSkip: view.getUint16(packet + 10, true) };
   }
 
-  if (buffer.toString('latin1', packet, packet + 7) === '\u0001vorbis') {
+  if (
+    buffer.toString('latin1', packet, packet + 7) === '\u0001vorbis' &&
+    packet + 16 <= buffer.length
+  ) {
     const sampleRate = view.getUint32(packet + 12, true);
 
     return sampleRate === 0 ? null : { sampleRate, preSkip: 0 };

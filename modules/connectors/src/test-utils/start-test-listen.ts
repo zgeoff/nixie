@@ -52,7 +52,7 @@ export async function startTestListen(options: TestListenOptions) {
     listener: options.listener,
     ownerName: 'Robin',
     priceMicrosPerSecond: 50,
-    priceMicrosPerCall: 4000,
+    priceMicrosPerCall: 7500,
     ...(options.listenTimeoutMs === undefined ? {} : { listenTimeoutMs: options.listenTimeoutMs }),
   });
 
