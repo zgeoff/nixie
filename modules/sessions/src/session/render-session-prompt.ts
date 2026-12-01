@@ -37,7 +37,10 @@ export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptVa
   return match(frame)
     .with({ kind: 'conversation' }, () => renderPrompt('session', session, values.prompts))
     .with({ kind: 'call' }, (call) =>
-      [renderPrompt('session', session, values.prompts), call.prompt].join('\n\n'),
+      [
+        renderPrompt('session', { ...session, canStartTask: false }, values.prompts),
+        call.prompt,
+      ].join('\n\n'),
     )
     .with({ kind: 'task' }, () => {
       const profile = values.messaging.directory.find((entry) => entry.taskID === values.taskID);

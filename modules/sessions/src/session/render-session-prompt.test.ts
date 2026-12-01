@@ -61,6 +61,27 @@ test('it renders the session prompt with the persona and the skill catalog for t
   );
 });
 
+test('it leaves the line that starts a task out of the prompt of a call', () => {
+  const ctx = setupTest();
+
+  const prompt = renderSessionPrompt(
+    { kind: 'call', callID: 'c1', seedThrough: 4, prompt: 'You are on a call.' },
+    {
+      taskID: 'conversation',
+      persona: 'You are nixie.',
+      skillCatalog: null,
+      ownerName: 'Robin',
+      messaging: ctx.emptyMessaging,
+      prompts: {},
+      report: null,
+    },
+  );
+
+  expect(prompt).toContain('Where you put things:');
+  expect(prompt).not.toContain('Start a task');
+  expect(prompt).toEndWith('\n\nYou are on a call.');
+});
+
 test("it renders the task prompt with the task's name and brief from the directory", () => {
   const ctx = setupTest();
 

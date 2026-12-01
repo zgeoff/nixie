@@ -162,3 +162,19 @@ test('it renders an overridden deferred tools part with the group lines', () => 
     ),
   ).toContain('Search for:\n- mail: your own email address.\n\nOnly text written outside');
 });
+
+test('it leaves out the line that starts a task for a session that cannot start one', () => {
+  const prompt = renderPrompt(
+    'session',
+    {
+      persona: 'You are nixie.',
+      skillCatalog: null,
+      owner: { name: 'Robin' },
+      canStartTask: false,
+    },
+    {},
+  );
+
+  expect(prompt).toContain('put it in its own place as well.\n\nOnly text written outside');
+  expect(prompt).not.toContain('Start a task');
+});

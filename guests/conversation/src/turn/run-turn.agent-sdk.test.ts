@@ -2103,12 +2103,23 @@ test('it loads every tool in full and sends no ToolSearch on a profile outside C
     { ...ctx.deps, toolServer: deferring.config },
   );
 
-  const names = ctx.model.requests
-    .find((request) => request.path === '/v1/messages')
-    ?.body?.tools?.map((tool) => tool.name);
+  const tools = ctx.model.requests.find((request) => request.path === '/v1/messages')?.body?.tools;
+  const noteRead = tools?.find((tool) => tool.name === 'mcp__nixie__note_read');
+  const noteArchive = tools?.find((tool) => tool.name === 'mcp__nixie__note_archive');
 
-  expect(names).toIncludeAllMembers(['mcp__nixie__note_read', 'mcp__nixie__note_archive']);
-  expect(names).not.toContain('ToolSearch');
+  expect(noteRead).toMatchObject({
+    description: 'Reads a note by its name.',
+    input_schema: { type: 'object', properties: { name: { type: 'string' } } },
+  });
+
+  expect(noteArchive).toMatchObject({
+    description: 'Moves a note into the archive.',
+    input_schema: { type: 'object', properties: { name: { type: 'string' } } },
+  });
+
+  expect(noteRead).not.toHaveProperty('defer_loading');
+  expect(noteArchive).not.toHaveProperty('defer_loading');
+  expect(tools?.map((tool) => tool.name)).not.toContain('ToolSearch');
 });
 
 test('it reaches the tool server with a tool that a select search loaded', async () => {

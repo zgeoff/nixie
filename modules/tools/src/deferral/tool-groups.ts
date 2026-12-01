@@ -56,11 +56,48 @@ const trailing: readonly ToolGroup[] = [
   },
 ];
 
+// The groups that the prompt's placement lines cover. No line lists them, because the tools of the
+// loaded list sit in them too; they only give a deferred tool its search hint.
+const placed: readonly ToolGroup[] = [
+  {
+    id: 'memory',
+    names: ['memory.'],
+    buildText: () => 'store, change and retire the facts you keep in memory.',
+  },
+  {
+    id: 'reminders',
+    names: ['reminder.', 'reminders.'],
+    buildText: () => 'set and change reminders for anything owed by a time.',
+  },
+  {
+    id: 'skills',
+    names: ['skill_write', 'skill_reload', 'skill_reload_all', 'skill_vendor'],
+    buildText: () => 'write a procedure into a skill for a job.',
+  },
+  {
+    id: 'moments',
+    names: ['moment.'],
+    buildText: () =>
+      'keep a stretch of the conversation as a moment, to read its exact words later.',
+  },
+  {
+    id: 'notebook',
+    names: ['notebook.'],
+    buildText: () => 'write notes for research, a long thought, or a page you work from.',
+  },
+  {
+    id: 'tasks',
+    names: ['task.', 'tasks.', 'worker.'],
+    buildText: () => 'start a task for work that should run on its own, and manage your tasks.',
+  },
+];
+
 // The forgetting group claims its tools first, because `phone.forget` also fits the phone group.
 const claimOrder: readonly ToolGroup[] = [
   forgettingGroup,
   ...leading,
   ...trailing.filter((group) => group !== forgettingGroup),
+  ...placed,
 ];
 
 export const toolGroups = { leading, trailing, claimOrder } as const;

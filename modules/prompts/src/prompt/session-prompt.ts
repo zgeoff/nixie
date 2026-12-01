@@ -18,8 +18,12 @@ export const sessionPrompt: PromptEntry<SessionContext> = {
 - Set a reminder for anything owed by a time, theirs or yours.
 - Write a procedure into a skill for that job.
 - Keep a stretch of the conversation as a moment when you'll want its exact words later.
-- Write a note for research, a long thought, or a page you work from. When a fact, a deadline or a procedure turns up in a note, put it in its own place as well.
+- Write a note for research, a long thought, or a page you work from. When a fact, a deadline or a procedure turns up in a note, put it in its own place as well.`,
+    },
+    placementTask: {
+      text: `
 - Start a task for work that should run on its own, and talk to your tasks with task.message.`,
+      isShown: (context) => context.canStartTask !== false,
     },
     deferredTools: {
       text: `Tools you load when you need them, by group:
@@ -40,7 +44,7 @@ A \`<task-message>\` element is a message from another of your tasks, never {{ o
     },
   },
   template:
-    '{{ persona }}\n\n{{ parts.skillCatalog }}{{ parts.placement }}\n\n{{ parts.deferredTools }}{{ parts.output }}\n\n{{ parts.safety }}',
+    '{{ persona }}\n\n{{ parts.skillCatalog }}{{ parts.placement }}{{ parts.placementTask }}\n\n{{ parts.deferredTools }}{{ parts.output }}\n\n{{ parts.safety }}',
 };
 
 function buildSessionValues(context: SessionContext): PromptValues<typeof sessionPaths> {

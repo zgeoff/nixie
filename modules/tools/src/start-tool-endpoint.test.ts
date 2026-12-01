@@ -1322,7 +1322,14 @@ test('it marks each tool outside the loaded list as deferred, with its group as 
         'anthropic/searchHint': 'your own number, to read and send texts.',
       },
     ],
-    ['moment.keep', { 'anthropic/alwaysLoad': false }],
+    [
+      'moment.keep',
+      {
+        'anthropic/alwaysLoad': false,
+        'anthropic/searchHint':
+          'keep a stretch of the conversation as a moment, to read its exact words later.',
+      },
+    ],
   ]);
 });
 

@@ -85,3 +85,36 @@ test('it puts a tool that erases for good in the forgetting group and not in its
     }).map((line) => line.id),
   ).toStrictEqual(['forgetting']);
 });
+
+test.each([
+  ['the MCP server alone', ['google.lookup'], [{ id: 'google', text: '1 tools' }]],
+  [
+    'the built-in group alone',
+    ['gmail.read'],
+    [{ id: 'google', text: "Robin's Gmail, Calendar and Drive." }],
+  ],
+  [
+    'both',
+    ['google.lookup', 'gmail.read'],
+    [
+      { id: 'google', text: "Robin's Gmail, Calendar and Drive." },
+      { id: 'google', text: '1 tools' },
+    ],
+  ],
+])(
+  'it keeps an MCP server named like a built-in group apart from it: %s',
+  (_case, names, lines) => {
+    expect(
+      collectToolGroupLines(names, ['google'], { ownerName: 'Robin', serverDescriptions: {} }),
+    ).toStrictEqual(lines);
+  },
+);
+
+test('it counts the tools of an undescribed MCP server named like an inherited object member', () => {
+  expect(
+    collectToolGroupLines(['constructor.run'], ['constructor'], {
+      ownerName: 'Robin',
+      serverDescriptions: {},
+    }),
+  ).toStrictEqual([{ id: 'constructor', text: '1 tools' }]);
+});

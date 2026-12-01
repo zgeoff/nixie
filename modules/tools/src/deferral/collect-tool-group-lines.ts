@@ -1,5 +1,6 @@
 import { findServerOfTool } from './find-server-of-tool';
 import { findToolGroup } from './find-tool-group';
+import { pickServerDescription } from './pick-server-description';
 import { toolGroups } from './tool-groups';
 import type { ToolGroup, ToolGroupContext, ToolGroupLine } from './types';
 
@@ -10,27 +11,40 @@ export function collectToolGroupLines(
   serverIDs: readonly string[],
   context: ToolGroupContext,
 ): readonly ToolGroupLine[] {
-  const counts = new Map<string, number>();
+  // Separate counts, because an MCP server may take the ID of a built-in group, such as `google`.
+  const serverCounts = new Map<string, number>();
+  const groupIDs = new Set<string>();
 
   for (const name of names) {
-    const id = findServerOfTool(name, serverIDs) ?? findToolGroup(name)?.id ?? null;
+    const serverID = findServerOfTool(name, serverIDs);
 
-    if (id !== null) {
-      counts.set(id, (counts.get(id) ?? 0) + 1);
+    if (serverID === null) {
+      const group = findToolGroup(name);
+
+      if (group !== null) {
+        groupIDs.add(group.id);
+      }
+    } else {
+      serverCounts.set(serverID, (serverCounts.get(serverID) ?? 0) + 1);
     }
   }
 
   const collectFixed = (groups: readonly ToolGroup[]) =>
     groups.flatMap((group) =>
-      counts.has(group.id) ? [{ id: group.id, text: group.buildText(context.ownerName) }] : [],
+      groupIDs.has(group.id) ? [{ id: group.id, text: group.buildText(context.ownerName) }] : [],
     );
 
   const servers = serverIDs.flatMap((serverID) => {
-    const count = counts.get(serverID);
+    const count = serverCounts.get(serverID);
 
     return count === undefined
       ? []
-      : [{ id: serverID, text: context.serverDescriptions[serverID] ?? `${String(count)} tools` }];
+      : [
+          {
+            id: serverID,
+            text: pickServerDescription(context, serverID) ?? `${String(count)} tools`,
+          },
+        ];
   });
 
   return [...collectFixed(toolGroups.leading), ...servers, ...collectFixed(toolGroups.trailing)];

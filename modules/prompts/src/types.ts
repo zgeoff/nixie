@@ -27,6 +27,9 @@ export interface PromptContexts {
     // The tools the turn loads with a search, by group; absent when the turn loads every tool in
     // full.
     readonly deferredTools?: readonly DeferredToolGroup[];
+
+    // false for a session that holds no tool to start a task, such as a call
+    readonly canStartTask?: boolean;
   };
   readonly compaction: {
     readonly owner: PromptOwner;

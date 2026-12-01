@@ -82,13 +82,13 @@ already answered or lapsed, a stale proposal, or an edit that fails the checks i
 A template reads `parts.<name>` for each part of its prompt, and every path in its row. A part reads
 every path in its row and the parts listed before it.
 
-| Prompt               | Parts                                                                  | Paths                                                                                           |
-| -------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `content-checker`    | `nameRule`, `instruction`, `safety`                                    | `owner.name`, `owner.nameAtSentenceStart`                                                       |
-| `retirement-checker` | `instruction`, `safety`                                                | none                                                                                            |
-| `session`            | `skillCatalog`, `placement`, `deferredTools`, `output`, `safety`       | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
-| `compaction`         | `instruction`, `safety`                                                | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
-| `task`               | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety` | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
+| Prompt               | Parts                                                                             | Paths                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `content-checker`    | `nameRule`, `instruction`, `safety`                                               | `owner.name`, `owner.nameAtSentenceStart`                                                       |
+| `retirement-checker` | `instruction`, `safety`                                                           | none                                                                                            |
+| `session`            | `skillCatalog`, `placement`, `placementTask`, `deferredTools`, `output`, `safety` | `persona`, `skillCatalog`, `owner.name`, `deferredTools`                                        |
+| `compaction`         | `instruction`, `safety`                                                           | `owner.name`, `owner.nameAtSentenceStart`, `summary.words`                                      |
+| `task`               | `persona`, `frame`, `skillCatalog`, `inputs`, `instructions`, `safety`            | `persona`, `skillCatalog`, `owner.name`, `task.name`, `task.brief`, `task.reportTargetSentence` |
 
 Each path holds one value:
 
@@ -115,4 +115,5 @@ wrote it, so a configured `river` reads as `River`. With no name set, it reads "
 A part with a condition renders as empty text when its condition fails, whatever its text: `persona`
 when no persona is in force or the task runs without one, `nameRule` when no name is configured or
 the name is the default "your human", `skillCatalog` when the conversation or the job run has no
-skills, and `deferredTools` when the turn loads every tool in full or no group has a tool.
+skills, `placementTask` in a phone call, which holds no tool to start a task, and `deferredTools`
+when the turn loads every tool in full or no group has a tool.

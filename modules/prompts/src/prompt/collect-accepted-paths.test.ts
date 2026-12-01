@@ -14,7 +14,11 @@ test('it accepts each earlier part in a later part', () => {
     'persona',
     'skillCatalog',
     'owner.name',
+    'deferredTools',
     'parts.skillCatalog',
+    'parts.placement',
+    'parts.placementTask',
+    'parts.deferredTools',
     'parts.output',
   ]);
 });
