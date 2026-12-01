@@ -16,7 +16,7 @@ export type { GmailAccess, GmailDeps, GoogleToolkit } from './gmail/types';
 export { buildGmailActions } from './gmail/build-gmail-actions';
 export { buildGoogleActions } from './actions/build-google-actions';
 export { calendarCheckName, calendarToolNames } from './calendar/calendar-tool-names';
-export { driveCheckName, driveToolNames } from './drive/drive-tool-names';
+export { driveCheckName, driveScope, driveToolNames } from './drive/drive-tool-names';
 export { readGoogleBodyFields } from './actions/read-google-body-fields';
 export { gmailCheckNames, gmailToolNames } from './gmail/gmail-tool-names';
 export { gmailDeclarations } from './gmail/gmail-declarations';

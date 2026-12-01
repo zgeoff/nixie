@@ -1,3 +1,4 @@
+import { driveScope } from '../../drive/drive-tool-names';
 import { buildFakeHold } from '../fake-gmail/build-fake-hold';
 import { answerFakeDrive } from './answer-fake-drive';
 import { buildFakeModifiedTime } from './build-fake-modified-time';
@@ -14,7 +15,7 @@ export function createFakeDrive(): FakeDrive {
     failures: [],
     holds: [],
     emptyListPages: 0,
-    scope: 'drive',
+    scope: driveScope,
     hold: (line) => {
       const hold = buildFakeHold(line);
 

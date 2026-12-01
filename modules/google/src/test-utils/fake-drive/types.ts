@@ -49,9 +49,10 @@ export interface FakeDrive {
   readonly hold: (line: string) => FakeHold;
   readonly holds: FakeHold[];
 
-  // What the granted token reaches: every file with `drive`, and only the files that carry a marker
-  // of the client that made them with `drive.file`.
-  scope: 'drive' | 'drive.file';
+  // The Drive scope the granted token holds, which the tools ask for by default. Google reaches
+  // every file with `drive`, and only the files that carry a marker of the client that made them
+  // with any narrower scope.
+  scope: string;
 
   // how many leading pages of a file list hold no file but name a next page, as Drive can answer
   emptyListPages: number;
