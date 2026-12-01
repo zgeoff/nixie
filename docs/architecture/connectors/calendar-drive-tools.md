@@ -180,9 +180,9 @@ lacks it, such as a Gmail-only connection or one with the Drive API off. A conne
 nixie asked for `drive` holds `drive.file`, so its Drive tools are held back and its page lists
 `drive` as missing, with the button that consents again. The daily check never grants a scope that
 the connection never held or that an earlier check found not granted, because a read of the Drive
-file list passes for a `drive.file` token too, so only a consent grants `drive`. The user publishes
-the OAuth client's app to production and connects Google again, as the
-[guide](../../guides/google.md#publish-the-app) says.
+file list passes for a `drive.file` token too, so only a consent grants `drive`. The user then asks
+Google again from the connection's page, as the [guide](../../guides/google.md#connect-an-account)
+says.
 
 `drive.search` takes `query`, `folder` or both. A `folder` is the item ID of a folder that an
 earlier search returned, and lists the files whose parent is that folder, so a folder's contents
