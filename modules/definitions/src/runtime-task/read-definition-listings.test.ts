@@ -40,7 +40,6 @@ test('it lists a definition in force with no reason', async () => {
       outOfForce: null,
       removedBy: null,
       held: null,
-      isUnreadable: false,
       trigger: {
         schedule: {
           repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'], starts: '2026-11-20' },
@@ -82,7 +81,6 @@ test('it lists a repo definition that a change removed as removed, with the shor
       outOfForce: 'removed',
       removedBy: removal.shortID,
       held: null,
-      isUnreadable: false,
       trigger: {
         schedule: {
           repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'], starts: '2026-11-20' },
@@ -117,7 +115,6 @@ test('it lists a disabled definition as disabled', async () => {
       outOfForce: 'disabled',
       removedBy: null,
       held: null,
-      isUnreadable: false,
       trigger: {
         schedule: {
           repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'], starts: '2026-11-20' },
@@ -164,7 +161,6 @@ test('it lists a one-shot that has fired as spent', async () => {
       outOfForce: 'spent',
       removedBy: null,
       held: null,
-      isUnreadable: false,
       trigger: { at: '2027-03-09T14:00:00Z' },
       rendered: 'once on Tue 9 Mar at 14:00',
       next: null,
@@ -195,7 +191,6 @@ test('it lists a definition from a change whose version is lost as unreadable', 
       outOfForce: 'unreadable',
       removedBy: null,
       held: null,
-      isUnreadable: true,
       trigger: null,
       rendered: null,
       next: null,
@@ -226,12 +221,48 @@ test('it lists a repo definition whose version is lost as unreadable, with no na
       outOfForce: 'unreadable',
       removedBy: null,
       held: null,
-      isUnreadable: true,
       trigger: null,
       rendered: null,
       next: null,
       tools: [],
       origin: 'definitions',
+    },
+  ]);
+});
+
+test('it lists a removed repo definition whose earlier version is lost as removed, with no name', async () => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(Date.parse('2027-03-08T00:00:00Z') - ctx.clock.now());
+
+  await ctx.writeRepoTask('water-the-tomatoes', buildTestTaskYaml());
+  await ctx.seed();
+
+  const removal = await requestDefinitionChange(ctx.context, {
+    kind: 'undefine',
+    definitionID: 'water-the-tomatoes',
+  });
+
+  invariant(removal.status === 'changed', 'the undefine removed the definition');
+
+  await seedLostTaskVersions(ctx.writer);
+
+  const listed = await ctx.list();
+
+  expect(listed).toStrictEqual([
+    {
+      definitionID: 'water-the-tomatoes',
+      name: null,
+      enabled: false,
+      isInForce: false,
+      outOfForce: 'removed',
+      removedBy: removal.shortID,
+      held: null,
+      trigger: null,
+      rendered: null,
+      next: null,
+      tools: [],
+      origin: 'nixie',
     },
   ]);
 });

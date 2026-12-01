@@ -28,5 +28,5 @@ test.each([
     expected: 'spent',
   },
 ])('#pickOutOfForce gives $title', (row) => {
-  expect(pickOutOfForce(row.input)).toBe(row.expected);
+  expect(pickOutOfForce(row.input)).toStrictEqual(row.expected);
 });

@@ -22,8 +22,6 @@ export interface DefinitionListing {
 
   // a short ID, because the model reads it
   readonly removedBy: string | null;
-
-  readonly isUnreadable: boolean;
   readonly trigger: Trigger | null;
 
   // null with no trigger or when unreadable
@@ -100,7 +98,6 @@ export async function readDefinitionListings(
       removedBy:
         definition.hash === null ? (removals.get(definition.definitionID)?.shortID ?? null) : null,
       held,
-      isUnreadable: outOfForce === 'unreadable',
       trigger: form?.trigger ?? null,
       rendered: rendered.rendered,
       next: isInForce && held === null ? rendered.next : null,
