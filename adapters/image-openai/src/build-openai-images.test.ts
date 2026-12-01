@@ -196,6 +196,34 @@ test('it returns another error status as an unbilled failure that names the stat
   });
 });
 
+test('it returns a 429 as an unbilled rate limit with the time that Retry-After names', async () => {
+  const ctx = setupTest();
+
+  network.use(
+    http.post(`${openAIImagesAPIURL}/images/generations`, () =>
+      HttpResponse.json(
+        { error: { message: 'Slow down.' } },
+        { status: 429, headers: { 'retry-after': '7' } },
+      ),
+    ),
+  );
+
+  const reply = await ctx.provider.draw({
+    model: 'model-a',
+    prompt: 'a scene',
+    size: '1024x1024',
+    references: [],
+    signal: ctx.signal,
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'rate_limited',
+    reason: 'OpenAI answered 429: Slow down.',
+    retryAfterMs: 7000,
+    isBilled: false,
+  });
+});
+
 test('it returns a reply with no image as a billed failure', async () => {
   const ctx = setupTest();
 

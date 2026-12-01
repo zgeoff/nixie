@@ -53,4 +53,6 @@ export type {
   PaidTool,
 } from '../../types';
 
+export type { ConnectionUnavailable } from '../../failure/types';
+export { buildConnectionUnavailable } from '../../failure/build-connection-unavailable';
 export { ToolResultRefusedError } from '../../types';

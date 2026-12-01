@@ -5067,6 +5067,39 @@ test('it tries a failed call of a tool that reaches a provider again and returns
   expect(run).toHaveBeenCalledTimes(2);
 });
 
+test('it never retries a failure that the provider billed', async () => {
+  const run = mock(() =>
+    Promise.resolve<ToolOutcome>({
+      status: 'error',
+      message: 'Provider answered 503',
+      failure: { code: 'failed', status: 503, detail: 'Provider answered 503' },
+      billed: true,
+    }),
+  );
+
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read', reachesProvider: true, run })],
+    retry: { random: () => 0.5 },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect({ isError: result.isError, attempts: run.mock.calls.length }).toStrictEqual({
+    isError: true,
+    attempts: 1,
+  });
+});
+
 test('it gives the model a failure that outlasts the attempts as one JSON error', async () => {
   const clock = createFakeClock({ startMs: Date.parse('2026-03-02T09:14:00Z') });
 

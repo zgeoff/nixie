@@ -69,6 +69,7 @@ export async function startFakeGmailSite(connection = 'k3x9m2p7qa'): Promise<Fak
     connection,
     account: gmail.account,
     fetch: sendRequest,
+    readUnavailable: () => Promise.resolve(null),
   };
 
   const live: ConnectorContext[] = [context];

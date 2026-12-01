@@ -11,6 +11,7 @@ function setupTest() {
     connection,
     account: `${connection}@example.com`,
     fetch: answerNothing,
+    readUnavailable: () => Promise.resolve(null),
   });
 
   return { work: build('k3x9m2p7qa'), personal: build('p8d2v6n4rc') };

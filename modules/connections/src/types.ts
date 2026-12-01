@@ -1,6 +1,7 @@
 import type { CredentialRecorder } from '@heynixie/credentials';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
+import type { ConnectionUnavailable } from '@heynixie/tools/definition';
 import type { Generated, Selectable } from 'kysely';
 
 interface OAuthClientRow {
@@ -249,4 +250,9 @@ export interface ConnectionContext {
   readonly connection: string;
   readonly account: string;
   readonly fetch: (input: string, init?: RequestInit) => Promise<Response>;
+
+  // Reads the connection's status now, and gives what the model learns while the status stops the
+  // connection's calls, which only `needs_consent` does; null while they run. A tool's context notes
+  // a call that this stops as one that failed during the break.
+  readonly readUnavailable: () => Promise<ConnectionUnavailable | null>;
 }

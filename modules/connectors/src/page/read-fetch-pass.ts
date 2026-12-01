@@ -1,3 +1,4 @@
+import type { ConnectorFailure } from '@heynixie/tools/definition';
 import type { FetchReply } from '@heynixie/wire/fetch';
 import { buildCacheURL } from '../web/build-cache-url';
 import { readCachedWebFetchPage } from '../web/read-cached-web-fetch-page';
@@ -19,7 +20,7 @@ export type PassOutcome =
       readonly sentURL: string;
     }
   | { readonly kind: 'cached'; readonly page: StoredPage }
-  | { readonly kind: 'ended'; readonly reason: string }
+  | { readonly kind: 'ended'; readonly failure: ConnectorFailure }
   | { readonly kind: 'paused'; readonly host: string; readonly leftMs: number };
 
 export async function readFetchPass(
@@ -36,7 +37,7 @@ export async function readFetchPass(
   const refusal = secretRefusal ?? placeRefusal;
 
   if (refusal !== null) {
-    return { kind: 'ended', reason: refusal };
+    return { kind: 'ended', failure: { code: 'fetch_refused', detail: refusal } };
   }
 
   if (readsCache) {
@@ -47,7 +48,7 @@ export async function readFetchPass(
       cached === null || cached.url === url ? null : await refuseBlockedPlace(fetching, cached.url);
 
     if (landingRefusal !== null) {
-      return { kind: 'ended', reason: landingRefusal };
+      return { kind: 'ended', failure: { code: 'fetch_refused', detail: landingRefusal } };
     }
 
     if (cached !== null) {
@@ -63,8 +64,12 @@ export async function readFetchPass(
 
   const reply = await fetching.readPage(url, { scanHop: makeHopScan(scan, fetching) });
 
-  if (reply.kind === 'refused' || reply.kind === 'failed') {
-    return { kind: 'ended', reason: reply.reason };
+  if (reply.kind === 'refused') {
+    return { kind: 'ended', failure: { code: 'fetch_refused', detail: reply.reason } };
+  }
+
+  if (reply.kind === 'failed') {
+    return { kind: 'ended', failure: { code: 'no_answer', detail: reply.reason } };
   }
 
   setReplyPause(fetching, url, reply);

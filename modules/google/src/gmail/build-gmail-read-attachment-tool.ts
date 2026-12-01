@@ -1,6 +1,7 @@
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
+import { buildMissingOutcome } from '../call/build-missing-outcome';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { maxAttachmentBytes, readAttachmentContent } from '../call/read-attachment-content';
 import { collectMessageContent } from './collect-message-content';
@@ -92,10 +93,7 @@ export function buildGmailReadAttachmentTool(deps: GmailDeps): ToolDefinition {
 
       if (read.kind !== 'message') {
         return read.kind === 'missing'
-          ? {
-              status: 'error',
-              message: `UNKNOWN_MESSAGE: no message has the ID ${parsed.data.message}`,
-            }
+          ? buildMissingOutcome(`no message has the ID ${parsed.data.message}`)
           : buildFailureOutcome(read.failure);
       }
 

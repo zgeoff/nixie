@@ -110,6 +110,10 @@ test('it refuses a URL with a key that nobody typed, starts no sandbox and logs 
   expect(fetched.outcome).toStrictEqual({
     status: 'error',
     message: 'the URL holds a secret (rule github-pat), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail: 'the URL holds a secret (rule github-pat), so it was not fetched',
+    },
   });
 
   expect(fetched.adapter.created).toHaveLength(0);
@@ -153,6 +157,10 @@ test('it refuses a URL with a key that sits in a pasted span', async () => {
   expect(fetched.outcome).toStrictEqual({
     status: 'error',
     message: 'the URL holds a secret (rule github-pat), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail: 'the URL holds a secret (rule github-pat), so it was not fetched',
+    },
   });
 });
 
@@ -203,6 +211,11 @@ test('it refuses a clean typed URL that redirects to a URL with a key, under nam
     status: 'error',
     message:
       'example.test redirected to a URL that holds a secret (rule github-pat), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail:
+        'example.test redirected to a URL that holds a secret (rule github-pat), so it was not fetched',
+    },
   });
 
   expect(ctx.logged).toStrictEqual([
@@ -254,6 +267,11 @@ test('it refuses a clean typed URL that redirects to a URL with an own value, un
     status: 'error',
     message:
       'example.test redirected to a URL that holds a secret (rule nixie-secret), so it was not fetched',
+    failure: {
+      code: 'fetch_refused',
+      detail:
+        'example.test redirected to a URL that holds a secret (rule nixie-secret), so it was not fetched',
+    },
   });
 
   expect(ctx.logged).toStrictEqual([

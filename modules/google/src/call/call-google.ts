@@ -1,8 +1,10 @@
 import type { ConnectorContext } from '@heynixie/connections/connector';
+import type { ConnectionUnavailable } from '@heynixie/tools/definition';
 import { readRetryAfterMs } from '@heynixie/tools/run';
 import { parseJSONOrNull } from '@heynixie/wire/guest';
 import type { GoogleHosts } from '../types';
 import { readGoogleError } from './read-google-error';
+import { readUnavailableReply } from './read-unavailable-reply';
 
 export type GoogleCall =
   | {
@@ -23,6 +25,9 @@ export type GoogleCall =
       // Google's own quota answer: 429, or 403 with a rate-limit reason
       readonly isRateLimit: boolean;
       readonly retryAfterMs: number | null;
+
+      // set when the connection needs consent now, whatever Google answered
+      readonly unavailable?: ConnectionUnavailable;
     };
 
 export interface GoogleRequest {
@@ -89,6 +94,7 @@ export async function callGoogle(
     reason: error.reason,
     isRateLimit: error.isRateLimit,
     retryAfterMs: readRetryAfterMs(response.headers, Date.now()),
+    ...(await readUnavailableReply(context, response.status)),
   };
 }
 

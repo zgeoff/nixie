@@ -1,3 +1,4 @@
+import { readRetryAfterMs } from '@heynixie/connectors/connector';
 import type { ProviderFetch } from '@heynixie/connectors/connector';
 import type { DrawImage, DrawReply, DrawRequest, ImageProvider } from '@heynixie/connectors/image';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
@@ -54,7 +55,7 @@ async function readOpenAIReply(
 
   const text = await response.text();
 
-  return parseOpenAIResponse(response.status, text);
+  return parseOpenAIResponse(response, text);
 }
 
 // The source comes first, so the provider edits it, and each reference follows.
@@ -84,11 +85,11 @@ function buildGenerationBody(request: DrawRequest) {
   return { model: request.model, prompt: request.prompt, size: request.size, n: 1 };
 }
 
-function parseOpenAIResponse(status: number, text: string): DrawReply {
+function parseOpenAIResponse(response: Response, text: string): DrawReply {
   const body = parseJSONOrNull(text);
 
-  if (status !== 200) {
-    return parseOpenAIError(status, body);
+  if (response.status !== 200) {
+    return parseOpenAIError(response, body);
   }
 
   const parsed = openaiImagesSchema.response.safeParse(body);
@@ -106,7 +107,8 @@ function parseOpenAIResponse(status: number, text: string): DrawReply {
   return { kind: 'image', mediaType: 'image/png', bytes: Buffer.from(encoded, 'base64') };
 }
 
-function parseOpenAIError(status: number, body: unknown): DrawReply {
+function parseOpenAIError(response: Response, body: unknown): DrawReply {
+  const status = response.status;
   const parsed = openaiImagesSchema.error.safeParse(body);
   const error = parsed.success ? parsed.data.error : undefined;
   const message = error?.message ?? 'no error detail';
@@ -119,6 +121,15 @@ function parseOpenAIError(status: number, body: unknown): DrawReply {
 
       // a block of the output came after the image was drawn
       isBilled: error.moderation_details?.moderation_stage === 'output',
+    };
+  }
+
+  if (status === 429) {
+    return {
+      kind: 'rate_limited',
+      reason: `OpenAI answered ${String(status)}: ${message}`,
+      retryAfterMs: readRetryAfterMs(response.headers, Date.now()),
+      isBilled: false,
     };
   }
 

@@ -23,6 +23,7 @@ const results = new Collection({
 const requests = new Collection({
   schema: z.object({
     authorization: z.string().default(''),
+    receivedAtMs: z.number().default(0),
   }),
 });
 
@@ -31,7 +32,11 @@ const hooks: {
 
   // the status that every request gets in place of a search answer; null answers as usual
   failWith: number | null;
-} = { onRequest: null, failWith: null };
+
+  // the failures that the next requests get in place of a search answer, one each in order, before
+  // any request answers as usual; `retryAfterSeconds` goes in the Retry-After header
+  failFirst: { status: number; retryAfterSeconds?: number }[];
+} = { onRequest: null, failWith: null, failFirst: [] };
 
 export const kagiStore = {
   keys,
@@ -48,5 +53,6 @@ export const kagiStore = {
 
     hooks.onRequest = null;
     hooks.failWith = null;
+    hooks.failFirst = [];
   },
 };

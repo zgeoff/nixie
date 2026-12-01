@@ -7,6 +7,7 @@ import type {
 } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureOutcome } from '../call/build-failure-outcome';
+import { buildMissingOutcome } from '../call/build-missing-outcome';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { buildItemID } from './build-item-id';
 import { collectAddresses } from './collect-addresses';
@@ -111,10 +112,7 @@ export function buildGmailReadTool(deps: GmailDeps): ToolDefinition {
       const read = await readGmailMessage(deps.hosts, context, { id: item.id, format: 'full' });
 
       if (read.kind === 'missing') {
-        return {
-          status: 'error',
-          message: `UNKNOWN_MESSAGE: no message has the ID ${parsed.data.message}`,
-        };
+        return buildMissingOutcome(`no message has the ID ${parsed.data.message}`);
       }
 
       if (read.kind === 'failed') {
