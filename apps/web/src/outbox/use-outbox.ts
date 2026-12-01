@@ -8,12 +8,13 @@ import type { OutboxMessage } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { startPlatformTimer } from '../utils/start-platform-timer';
 import { useNixieClient } from '../utils/use-nixie-client';
+import { audioRefusalReasons } from './audio-refusal-reasons';
 import { isOutboxMessageStale } from './is-outbox-message-stale';
 import { loadOutboxImages } from './load-outbox-images';
 import { updateDiscardedOutboxIDs } from './update-discarded-outbox-ids';
 import { useStoredOutbox } from './use-stored-outbox';
 
-export type AudioRefusalReason = 'too_large' | 'too_long' | 'too_many' | 'unsupported_type';
+export type AudioRefusalReason = (typeof audioRefusalReasons)[number];
 
 export interface OutboxEntry {
   readonly message: OutboxMessage;
@@ -402,6 +403,6 @@ function readAudioRefusal(error: unknown): AudioRefusalReason | null {
     typeof data === 'object' && data !== null ? Reflect.get(data, 'reason') : null;
 
   return match(reason)
-    .with('too_large', 'too_long', 'too_many', 'unsupported_type', (known) => known)
+    .with(...audioRefusalReasons, (known) => known)
     .otherwise(() => null);
 }
