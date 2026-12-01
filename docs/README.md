@@ -364,7 +364,7 @@ Forgetting, and the memory writes that skip review.
 The client and voice.
 
 - [0006: The first channel](decisions/0006-own-client.md) — nixie's own client holds the
-  conversation, approvals and voice, and chat apps carry content-free pushes
+  conversation, approvals and voice, and the installed app carries content-free pushes
 - [0014: What speaks a voice call](decisions/0014-voice-pipeline.md) — GPT-Live hears and speaks the
   call, and nixie's turn writes every answer
 

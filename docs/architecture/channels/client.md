@@ -78,9 +78,9 @@ the build output only, and it runs as an unprivileged user.
 The web client is installable as an app. Every page links a web app manifest, which holds the app's
 name, nixie, a standalone display with no browser bar, and the dark theme's canvas colour. The
 manifest and its icons keep fixed names, so the web server lets a browser keep them for a short
-while only, and an installed app picks up a changed icon. The client registers no service worker,
-because Chrome offers its install from the browser menu without one, and the client has no offline
-mode for one to serve.
+while only, and an installed app picks up a changed icon. The only service worker is the one that
+shows [notices](./notices.md), which the notices page registers. The client has no offline mode, so
+the worker caches nothing.
 
 ## The conversation view
 
@@ -635,15 +635,15 @@ setup, and `/settings/connections/<connection>` shows one connection. The return
 
 ## The app shell
 
-Every page sits in one shell, which the root route renders. Its bar holds 21 links: Conversation,
-Call, Memory, Proposals, Mandates, Moments, Tasks, Ended runs, Files, Images, Computer, Device view,
-Notebook, Definitions, Reminders, Spending, Passkeys, Admin, Connections, MCP servers and Add a
-device. The link of the current page carries `aria-current="page"`, and a detail page marks its
-parent, so a task marks Tasks. A page with no entry marks nothing. Below 768px the links fold into a
-menu button that opens a side drawer. The drawer is a native modal dialog, so the rest of the page
-goes inert while it is open. It closes on a link tap, on Escape and on a tap outside it, and focus
-returns to the menu button. CSS alone switches between the bar and the button, so the server render
-matches the client. The conversation fills the height below the bar.
+Every page sits in one shell, which the root route renders. Its bar holds 23 links: Conversation,
+Call, Memory, Proposals, Mandates, Places, Moments, Tasks, Ended runs, Files, Images, Computer,
+Device view, Notebook, Definitions, Reminders, Spending, Notices, Passkeys, Admin, Connections, MCP
+servers and Add a device. The link of the current page carries `aria-current="page"`, and a detail
+page marks its parent, so a task marks Tasks. A page with no entry marks nothing. Below 768px the
+links fold into a menu button that opens a side drawer. The drawer is a native modal dialog, so the
+rest of the page goes inert while it is open. It closes on a link tap, on Escape and on a tap
+outside it, and focus returns to the menu button. CSS alone switches between the bar and the button,
+so the server render matches the client. The conversation fills the height below the bar.
 
 ## Approvals
 

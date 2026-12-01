@@ -341,8 +341,9 @@ Entry state:
   entry.
 - A `sign_up` entry turns `ready` when the sign-up reaches `signed_in` or `next_step`. Otherwise it
   stays `pending` until its first `sign_in` does. A pending entry signs in like a ready one.
-- After `pending_notice_after` with no sign-in, a pending entry raises a push notice that links the
-  vault screen, where you keep or forget it. nixie never forgets a filled entry on its own.
+- After `pending_notice_after` with no sign-in, a pending entry raises a push notice that counts it
+  with the other items that wait, and its link opens the proposals page. Keep or forget the entry on
+  the vault screen. nixie never forgets a filled entry on its own.
 - Forget is the one verb for an entry. A forget of an entry, or of its `vault.entry_added` or
   `vault.secret_changed` record, runs through the erasure runner as one `vault_entry` kind, with the
   capture cause `{ entryID }`. It destroys the entry's keys, its sealed values and their wrappers,
