@@ -10,10 +10,6 @@
     "socket.yml",
     ".github/workflows/pr.yml",
     ".github/workflows/audit-fix.yml",
-    ".agents/skills/testing/**",
-    ".agents/skills/code-style/**",
-    ".agents/skills/docs-writing/**",
-    ".agents/skills/skill-writing/**",
     ".claude/hooks/start.ts"
   ]
 }

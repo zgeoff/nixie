@@ -26,10 +26,10 @@ metadata:
 
 ## Facts
 
-| Fact          | Where                                                                                                                                                                                                                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the testing skill's [slow tests reference](../testing/references/slow-tests.md) |
-| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                                                                                 |
+| Fact          | Where                                                                                                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test commands | the `test:*` scripts in the root [`package.json`](../../../package.json); `lanes` in [`rig.config.ts`](../../../rig.config.ts) for each lane nixie adds or changes, with its limit. Every other lane keeps its limit from the `testing` skill's "Slow tests" reference |
+| Test utils    | [`libs/testing/src/`](../../../libs/testing/src/) for a helper that 2 server packages share; otherwise `src/test-utils/` in the package that owns what the helper starts, builds or fakes                                                                              |
 
 Count as a server package any package the nixie server runs: the server app, a module, an adapter or
 a lib.
@@ -37,10 +37,9 @@ a lib.
 ## Departures
 
 - Run the `*.model-api.test.ts` and `*.gpt-live.test.ts` files by hand. CI never runs them: nixie's
-  CI holds no model credential. This replaces the rule in
-  [Where each test runs](../testing/references/slow-tests.md#where-each-test-runs) to run the
-  `model-api` lane nightly and on an SDK bump. For when to run them and where their output goes,
-  read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
+  CI holds no model credential. This replaces the `testing` skill's "Where each test runs" rule to
+  run the `model-api` lane nightly and on an SDK bump. For when to run them and where their output
+  goes, read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
 - Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
   in one process, and `@heynixie/mock-server` builds one test network for all of them, with
   `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
@@ -59,9 +58,9 @@ a lib.
   whose preload comes last in [`bunfig.toml`](../../../bunfig.toml) wins. Each preload's
   `addMockHandlers` calls `network.use` before each test, and `network.use` puts the handlers it
   gets in front.
-- For one test's handler, call `network.use(...)`, as
-  [Per-test handlers](../testing/references/http.md#per-test-handlers) says. After each test,
-  `@heynixie/mock-server` resets the handlers to those that `addMockHandlers` added.
+- For one test's handler, call `network.use(...)`, as the `testing` skill's "Per-test handlers"
+  section says. After each test, `@heynixie/mock-server` resets the handlers to those that
+  `addMockHandlers` added.
 - When the code under test takes a resolver for host names, as the code in `guests/fetch/` does, use
   a `.test` host. Map it to a loopback address with
   [`buildStubResolver`](../../../libs/egress/src/test-utils/build-stub-resolver.ts), and serve the
@@ -95,7 +94,7 @@ test file, run each one that the file needs, from the repo root:
 
 - Run `bun run models` to fetch the memory encoder's model files, for a file in
   `adapters/encoder-onnx/` or one that loads the encoder. Without them, `bun test` skips the
-  encoder's suites, and a skipped suite has not passed.
+  encoder's suites.
 - Run `bun run test:chromium` to install the headless browser that the render guest starts, for a
   file in `guests/render/` or one that draws a preview. Without it, the file fails at the browser
   launch. When the browser driver of `bun verify` starts a different build of the browser, the
@@ -111,9 +110,9 @@ test file, run each one that the file needs, from the repo root:
 ### One file of another lane
 
 - Pass the file's path to the lane's command, such as `bun run test:agent-sdk <path>`. The test
-  runner `@zgeoff/rig`, called rig, runs only the lane's own files among the paths you pass. Never
-  run such a file with a bare `bun test`. That gives the file the unit lane's limit, and skips the
-  start hook that builds what the bundle, restic and Agent SDK lanes read.
+  runner rig, `@zgeoff/rig`, runs only the lane's own files among the paths you pass. Never run such
+  a file with a bare `bun test`. That gives the file the unit lane's limit, and skips the start hook
+  that builds what the bundle, restic and Agent SDK lanes read.
 - For one file under `e2e/`, follow
   [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
@@ -129,12 +128,10 @@ test file, run each one that the file needs, from the repo root:
   `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
 - Run the model API tests inside an imp, with the steps in the
   [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md). Outside an imp they
-  fail: only the imp's broker supplies the model credential. To run one file, add its path to the
-  table's command. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes with no
-  test run.
-- Run the GPT-Live test, which needs `OPENAI_API_KEY` and the headless browser from
-  `bun run test:chromium`, with `NIXIE_GPT_LIVE=1 bun run test:gpt-live`. Without
-  `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
+  fail: only the imp's broker supplies the model credential. Without `NIXIE_SDK_CONTRACT=1`, every
+  test skips and the command passes with no test run.
+- Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.
+  Without `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
 
 ### The userns lane
 
@@ -185,8 +182,7 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
 ## Where e2e code lives
 
 - Put each `e2e/` suite in the folder of the app it starts, with a prefix from the testing skill's
-  [E2e prefixes](../testing/references/system-tests.md#e2e-prefixes). `rig.config.ts` declares each
-  app's program under `programs`.
+  "E2e prefixes" section. `rig.config.ts` declares each app's program under `programs`.
 - Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`, and nixie with
   [`startE2ENixie`](../../../apps/server/src/test-utils/start-e2e-nixie.ts) from
   `@heynixie/server/test-utils`.
