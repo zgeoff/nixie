@@ -7,7 +7,7 @@ test('it builds a store whose database credentials register against its backend'
   const clock = createFakeClock({ startMs: Date.parse('2026-10-16T09:00:00Z') });
 
   const testLog = await startCredentialTestLog({ clock });
-  const held = await createHeldTestStore({ log: testLog.log, ca: '', now: clock.now });
+  const held = await createHeldTestStore({ log: testLog.log, ca: '', clock });
 
   await held.backend.remove('credential');
 

@@ -144,7 +144,7 @@ export async function startConnectionsHarness(
   const held = await createDatabaseTestStore({
     log: testLog.log,
     ca: provider.ca,
-    now: () => clock.now(),
+    clock,
     tokenRequestTimeoutMs: options.tokenRequestTimeoutMs ?? 1000,
     hooks,
   });

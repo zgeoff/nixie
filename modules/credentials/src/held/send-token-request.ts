@@ -1,5 +1,7 @@
+import type { Clock } from '@heynixie/clock';
 import { z } from 'zod';
 import type { CredentialFetch } from '../types';
+import { withDeadline } from './with-deadline';
 
 const tokenReplySchema = z.object({
   access_token: z.string().min(1),
@@ -27,6 +29,11 @@ const refusalErrors: ReadonlySet<string> = new Set([
 
 const errorReplySchema = z.object({ error: z.string() });
 
+export interface RequestDeadline {
+  readonly clock: Pick<Clock, 'sleep'>;
+  readonly timeoutMs: number;
+}
+
 // Sends a form to the provider's token endpoint through the credential fetcher, so the pinned
 // connection, the body cap and the scrub apply, and sorts the answer. A provider that has not
 // answered after the deadline counts as no answer.
@@ -34,21 +41,26 @@ export async function sendTokenRequest(
   send: CredentialFetch,
   tokenURL: string,
   form: Readonly<Record<string, string>>,
-  timeoutMs: number,
+  deadline: RequestDeadline,
 ): Promise<TokenRequestResult> {
-  let response: Response;
-
-  try {
-    response = await send(tokenURL, {
+  const answer = await withDeadline(deadline.clock, deadline.timeoutMs, async (signal) => {
+    const response = await send(tokenURL, {
       method: 'POST',
       body: new URLSearchParams(form),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
-  } catch {
+
+    const body: unknown = await response.json().catch(() => null);
+
+    return { response, body };
+  }).catch(() => null);
+
+  if (answer === null) {
     return { kind: 'no_answer' };
   }
 
-  const body: unknown = await response.json().catch(() => null);
+  const response = answer.response;
+  const body = answer.body;
 
   if (response.ok) {
     const parsed = tokenReplySchema.safeParse(body);

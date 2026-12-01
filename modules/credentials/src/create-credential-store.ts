@@ -1,3 +1,5 @@
+import { systemClock } from '@heynixie/clock';
+import type { Clock } from '@heynixie/clock';
 import type { AddressCheck } from '@heynixie/egress/address';
 import { makeAddressCheck } from '@heynixie/egress/address';
 import type { WriteGuard } from '@heynixie/log/records';
@@ -57,11 +59,11 @@ export interface CredentialStoreOptions {
   // server can build the store before the log it needs has started.
   readonly held?: () => HeldWiring;
 
-  // the time a refresh reads, in ms; the system clock by default
-  readonly now?: () => number;
+  // the clock a refresh reads, and that times each provider request; the system clock by default
+  readonly clock?: Clock;
 
-  // how long a request to an OAuth provider's token or revoke endpoint may take, in ms; 30 seconds
-  // by default
+  // how long a request to an OAuth provider's token or revoke endpoint may take, in ms on the
+  // clock; 30 seconds by default
   readonly tokenRequestTimeoutMs?: number;
 
   // what a test replaces to reach a loopback site
@@ -180,7 +182,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
   const ids = new Map<string, string>();
 
   const checkAddress = options.test?.checkAddress ?? makeAddressCheck(options.denied);
-  const now = options.now ?? (() => Date.now());
+  const clock = options.clock ?? systemClock;
 
   const fetcherChecks = {
     resolveHost: options.resolveHost,
@@ -215,7 +217,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
       recorder: wiring.recorder,
       fingerprintKey: options.secrets.fingerprintKey,
       ownValues: options.secrets.ownValues,
-      now,
+      clock,
       requestTimeoutMs: options.tokenRequestTimeoutMs ?? defaultTokenRequestTimeoutMs,
       makeProviderFetch: (provider, bodyValues) =>
         createCredentialFetcher(fetcherChecks, {

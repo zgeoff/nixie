@@ -1,4 +1,9 @@
-import type { CredentialRecorder, CredentialStore, OwnValueSet } from '@heynixie/credentials';
+import type {
+  CredentialRecorder,
+  CredentialStore,
+  CredentialStoreOptions,
+  OwnValueSet,
+} from '@heynixie/credentials';
 import {
   createCredentialRecorder,
   createCredentialStore,
@@ -15,7 +20,7 @@ export interface DatabaseTestStoreOptions {
 
   // the certificate authority that signs the fake provider's site
   readonly ca: string;
-  readonly now: () => number;
+  readonly clock: NonNullable<CredentialStoreOptions['clock']>;
 
   // the lookup of a host name; every name goes to the loopback address by default
   readonly resolveHost?: (host: string) => Promise<readonly string[]>;
@@ -41,7 +46,7 @@ export async function createDatabaseTestStore(
     log: options.log,
     definitions: readTestDefinitions,
     recorder,
-    now: options.now,
+    now: () => options.clock.now(),
     ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
   });
 
@@ -56,7 +61,7 @@ export async function createDatabaseTestStore(
     resolveHost: options.resolveHost ?? (() => Promise.resolve(['127.0.0.1'])),
     denied: [],
     held: () => ({ backend, recorder }),
-    now: options.now,
+    clock: options.clock,
     ...(options.tokenRequestTimeoutMs === undefined
       ? {}
       : { tokenRequestTimeoutMs: options.tokenRequestTimeoutMs }),

@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { match } from 'ts-pattern';
 import { readFingerprint } from '../fingerprint/read-fingerprint';
@@ -36,9 +37,9 @@ export interface HeldOptions {
   readonly recorder: CredentialRecorder;
   readonly fingerprintKey: CryptoKey;
   readonly ownValues: OwnValueSet;
-  readonly now: () => number;
+  readonly clock: Clock;
 
-  // how long a request to the provider's token or revoke endpoint may take, in ms
+  // how long a request to the provider's token or revoke endpoint may take, in ms, on the clock
   readonly requestTimeoutMs: number;
 
   // a fetcher for the provider's origin, with these values cut from what it returns
@@ -203,7 +204,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
       await writeState(
         handle.credentialID,
         token.state,
-        { ...token.state, status: 'needs_consent', sinceMs: options.now() },
+        { ...token.state, status: 'needs_consent', sinceMs: options.clock.now() },
         handle.removalCounter,
       );
 
@@ -232,7 +233,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
         refresh_token: token.refreshToken,
         ...buildClientFields(handle.provider, client.clientSecret),
       },
-      options.requestTimeoutMs,
+      { clock: options.clock, timeoutMs: options.requestTimeoutMs },
     );
 
     if (result.kind !== 'tokens') {
@@ -241,7 +242,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
       return writeFailure(handle, { token, attemptID, kind: result.kind });
     }
 
-    const nowMs = options.now();
+    const nowMs = options.clock.now();
 
     const renewed: HeldToken = {
       accessToken: result.reply.access_token,
@@ -326,7 +327,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
     handle: HeldHandle,
     failure: FailureInput,
   ): Promise<RefreshOutcome> => {
-    const nowMs = options.now();
+    const nowMs = options.clock.now();
     const next = pickFailureState(failure.token.state, failure.kind, nowMs);
 
     await options.recorder.write({
@@ -381,7 +382,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
       token === null ||
       token.refreshToken === null ||
       token.state.status === 'needs_consent' ||
-      !isDue(token, options.now())
+      !isDue(token, options.clock.now())
     ) {
       return null;
     }
@@ -411,7 +412,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
 
   const exchangeWriter = {
     backend,
-    now: options.now,
+    now: () => options.clock.now(),
     writeState,
     addOwnValues: addCurrentOwnValues,
   };
@@ -450,7 +451,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
           ...buildClientFields(client.provider, secret.clientSecret),
           ...(request.codeVerifier === undefined ? {} : { code_verifier: request.codeVerifier }),
         },
-        options.requestTimeoutMs,
+        { clock: options.clock, timeoutMs: options.requestTimeoutMs },
       );
 
       if (result.kind !== 'tokens') {
@@ -467,7 +468,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
         await revoke(client, secret.clientSecret, pickRevocable(result.reply));
       };
 
-      const account = await readAccount(result.reply, client.provider, options.now(), () =>
+      const account = await readAccount(result.reply, client.provider, options.clock.now(), () =>
         dropTokens(null),
       );
 
@@ -539,7 +540,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
       await writeState(
         handle.credentialID,
         token.state,
-        { ...token.state, status: 'failing', reason, sinceMs: options.now() },
+        { ...token.state, status: 'failing', reason, sinceMs: options.clock.now() },
         handle.removalCounter,
       );
     },
@@ -596,7 +597,7 @@ export function createHeldCredentials(options: HeldOptions): HeldCredentials {
       recoverLostRefreshes({
         backend,
         recorder: options.recorder,
-        now: options.now,
+        now: () => options.clock.now(),
         writeState,
       }),
   };

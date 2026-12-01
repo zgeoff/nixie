@@ -1,3 +1,4 @@
+import { systemClock } from '@heynixie/clock';
 import type { BackendHooks, DatabaseTestStore } from '@heynixie/connections/test-build';
 import { createDatabaseTestStore } from '@heynixie/connections/test-build';
 import type { TasksContext } from '@heynixie/tasks/task';
@@ -12,7 +13,7 @@ export function createTestCredentialStore(
   return createDatabaseTestStore({
     log: context.log,
     ca,
-    now: () => Date.now(),
+    clock: systemClock,
     ...(hooks === undefined ? {} : { hooks }),
   });
 }

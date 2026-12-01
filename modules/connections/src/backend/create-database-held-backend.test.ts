@@ -80,7 +80,7 @@ test('it refreshes a token that a restart left without an access token', async (
   const restarted = await createDatabaseTestStore({
     log: ctx.log,
     ca: ctx.provider.ca,
-    now: () => ctx.clock.now(),
+    clock: ctx.clock,
   });
 
   const token = await restarted.store.registerDatabase(
