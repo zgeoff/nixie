@@ -122,6 +122,12 @@ jobs:
           COMPUTER: ${{ env.REGISTRY }}/nixie-computer@${{ steps.computer.outputs.digest }}
         run: bun run --silent ci:images:check-computer-image
 
+      # the full Chromium starts, and fonts draw Chinese, Japanese and Thai text
+      - name: Check that the computer image starts its browser and draws CJK text
+        env:
+          IMAGE: ${{ env.REGISTRY }}/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: bun run --silent ci:images:check-browser-image computer
+
       - name: Build the render image
         id: render
         uses: ./.github/actions/build-image
@@ -129,6 +135,12 @@ jobs:
           repository: ${{ env.REGISTRY }}/nixie-render
           dockerfile: guests/render/Dockerfile
           cache-scope: render
+
+      # the headless shell starts, and fonts draw Chinese, Japanese and Thai text
+      - name: Check that the render image starts its browser and draws CJK text
+        env:
+          IMAGE: ${{ env.REGISTRY }}/nixie-render@${{ steps.render.outputs.digest }}
+        run: bun run --silent ci:images:check-browser-image render
 
       - name: Build the codex image
         id: codex

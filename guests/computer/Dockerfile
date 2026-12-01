@@ -7,8 +7,9 @@
 # windows, and scrot takes the desktop's picture. The guest runs each as the `screen` account.
 #
 # ffmpeg and imagemagick (its `magick` command) give the terminal a video and an image editor. Like
-# every apt package here, they have no version pin: each build installs what the distro's mirror
-# holds then, and the image's size budget catches a build that grows.
+# the other tools in the first apt line, they have no version pin: each build installs what the
+# distro's mirror holds then, and the image's size budget catches a build that grows. The libraries
+# and fonts that Chromium needs have an exact version.
 #
 # Chromium's system libraries and fonts are the lists that Playwright 1.65.1 names for Chromium on
 # Debian 13. The image does not use `install --with-deps`, which adds the Mesa software renderer
@@ -35,8 +36,37 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
 COPY --from=build /out/playwright-core /app/node_modules/playwright-core
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git curl ca-certificates python3 jq unzip iproute2 util-linux procps xvfb openbox xterm x11vnc xdotool x11-utils scrot ffmpeg imagemagick \
-    libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
-    fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
+    libasound2t64=1.2.14-1+deb13u1 \
+    libatk-bridge2.0-0t64=2.56.2-1+deb13u2 \
+    libatk1.0-0t64=2.56.2-1+deb13u2 \
+    libatspi2.0-0t64=2.56.2-1+deb13u2 \
+    libcairo2=1.18.4-1+b1 \
+    libcups2t64=2.4.10-3+deb13u2 \
+    libdbus-1-3=1.16.2-2 \
+    libdrm2=2.4.124-2 \
+    libgbm1=25.0.7-2+deb13u1 \
+    libglib2.0-0t64=2.84.4-3~deb13u5 \
+    libnspr4=2:4.36-1 \
+    libnss3=2:3.110-1+deb13u5 \
+    libpango-1.0-0=1.56.3-1 \
+    libx11-6=2:1.8.12-1 \
+    libxcb1=1.17.0-2+b1 \
+    libxcomposite1=1:0.4.6-1 \
+    libxdamage1=1:1.1.6-1+b2 \
+    libxext6=2:1.3.4-1+b3 \
+    libxfixes3=1:6.0.0-2+b4 \
+    libxkbcommon0=1.7.0-2 \
+    libxrandr2=2:1.5.4-1+b3 \
+    fonts-noto-color-emoji=2.051-0+deb13u1 \
+    fonts-unifont=1:15.1.01-1 \
+    libfontconfig1=2.15.0-2.3 \
+    libfreetype6=2.13.3+dfsg-1+deb13u2 \
+    xfonts-scalable=1:1.0.3-1.3 \
+    fonts-liberation=1:2.1.5-3 \
+    fonts-ipafont-gothic=00303-23 \
+    fonts-wqy-zenhei=0.9.45-8 \
+    fonts-tlwg-loma-otf=1:0.7.3-1 \
+    fonts-freefont-ttf=20211204+svn4273-2 \
   && dpkg --purge --force-depends libglx-mesa0 libgl1-mesa-dri mesa-libgallium libllvm19 libz3-4 \
   && bun /app/node_modules/playwright-core/cli.js install --no-shell chromium \
   && rm -rf /var/lib/apt/lists/* \

@@ -17,18 +17,22 @@ function setupTest() {
     repoPath: directory,
     binPath: join(directory, 'bin'),
     scriptPath: join(import.meta.dir, 'check-image-size.ts'),
-    pullArgs: ['pull', '--quiet', 'r/nixie-fetch@sha256:ee55'],
-    inspectArgs: ['image', 'inspect', '--format', '{{.Size}}', 'r/nixie-fetch@sha256:ee55'],
+    inspectArgs: ['buildx', 'imagetools', 'inspect', '--raw', 'r/nixie-fetch@sha256:ee55'],
   };
 }
 
-test('it passes an image within its budget after it pulls the image', async () => {
+test('it passes an image within its budget by the compressed size in its manifest', async () => {
   const ctx = setupTest();
 
   createStubBin(ctx.binPath, 'docker', {
     answers: [
-      { args: ctx.pullArgs },
-      { args: ctx.inspectArgs, stdout: `${imageSizeBudgets.fetch * 1024 * 1024}\n` },
+      {
+        args: ctx.inspectArgs,
+        stdout: JSON.stringify({
+          config: { size: 1000 },
+          layers: [{ size: imageSizeBudgets.fetch * 1024 * 1024 - 1000 }],
+        }),
+      },
     ],
   });
 
@@ -40,10 +44,7 @@ test('it passes an image within its budget after it pulls the image', async () =
 
   expect({ exitCode: result.exitCode, calls: readStubCalls(ctx.binPath) }).toMatchObject({
     exitCode: 0,
-    calls: [
-      { name: 'docker', argv: ctx.pullArgs },
-      { name: 'docker', argv: ctx.inspectArgs },
-    ],
+    calls: [{ name: 'docker', argv: ctx.inspectArgs }],
   });
 });
 
@@ -53,8 +54,13 @@ test('it fails an image over its budget and names its size', async () => {
 
   createStubBin(ctx.binPath, 'docker', {
     answers: [
-      { args: ctx.pullArgs },
-      { args: ctx.inspectArgs, stdout: `${(budgetMiB + 5) * 1024 * 1024}\n` },
+      {
+        args: ctx.inspectArgs,
+        stdout: JSON.stringify({
+          config: { size: 1000 },
+          layers: [{ size: (budgetMiB + 5) * 1024 * 1024 - 1000 }],
+        }),
+      },
     ],
   });
 

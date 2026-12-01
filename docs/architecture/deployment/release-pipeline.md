@@ -50,7 +50,13 @@ rollout:
   only the headless shell when the image never opens a window.
 - Delete a package cache, an installer or a build tool in the same `RUN` that adds it. A later layer
   that deletes a file hides it and still ships it.
-- Add the image to `scripts/images/image-size-budgets.ts`, at its measured compressed size plus 15%.
+- Delete a layer's leftovers only in a stage that a later stage copies whole into one layer, when
+  the base image added them, because the base's own layers ship whatever the image deletes.
+- Add a browser image to the browser check in `scripts/images/check-browser-image.ts`, so the Images
+  workflow starts its browser and draws CJK and Thai text.
+- Pin each apt package to an exact version.
+- Add the image to `scripts/images/image-size-budgets.ts`, at its compressed size plus 15%. The size
+  check sums the config and layers in the image's registry manifest.
 
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never

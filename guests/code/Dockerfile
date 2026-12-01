@@ -5,13 +5,15 @@
 
 FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS bun
 
-FROM python:3.13.18-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72
+# The Python base installs apt and pip in its own layers, and a deletion in a later layer hides their
+# files and still ships them. This stage deletes them, and the last stage copies the whole result
+# into one new layer, which holds none of the deleted bytes.
+FROM python:3.13.18-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72 AS assemble
 
 # bash, coreutils, findutils, grep, sed, tar and util-linux (which holds setpriv) come with the base.
 #
-# The image holds no package installer: no apt, and no pip, setuptools or wheel. Each layer deletes
-# the installer it used in the layer that added it, because a later layer's deletion hides the
-# files and still ships them. dpkg stays, because the package database needs it.
+# The image holds no package installer: no apt, and no pip, setuptools or wheel. dpkg stays, because
+# the package database needs it.
 RUN apt-get update \
   && apt-get install --no-install-recommends --yes \
     bc=1.07.1-3+b1 \
@@ -76,8 +78,16 @@ RUN useradd --create-home --home-dir /home/code --shell /bin/bash code \
   && chown root:root /skills \
   && chmod 755 /skills
 
-ENV HOME=/home/code \
+FROM scratch
+COPY --from=assemble / /
+
+# The environment of the Python base that the program reads, which a copy into scratch does not carry, then this image's own.
+ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=C.UTF-8 \
+    PYTHON_VERSION=3.13.18 \
+    HOME=/home/code \
     MPLBACKEND=Agg \
     MPLCONFIGDIR=/tmp/matplotlib \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /work
+CMD ["python3"]
