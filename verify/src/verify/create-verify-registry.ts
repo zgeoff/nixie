@@ -47,6 +47,7 @@ import { runEnrolCode } from './run-enrol-code';
 import { runHostCLI } from './run-host-cli';
 import { runPauseFromHost } from './run-pause-from-host';
 import { sessionsSchema } from './sessions-schema';
+import { signInCommand } from './sign-in-command';
 import { startFeatures } from './start-features';
 import { taskCommand } from './task-command';
 import { waitForProposals } from './wait-for-proposals';
@@ -349,6 +350,7 @@ export function createVerifyRegistry(): Wringer {
       run: (args, ctx) => readConversationTurn(ctx.drivers.stream, args),
     })
     .command(taskCommand)
+    .command(signInCommand)
     .command({
       path: ['model', 'received'],
       summary: 'Check that a request of the scripted model holds --text, waiting up to 10 seconds',
