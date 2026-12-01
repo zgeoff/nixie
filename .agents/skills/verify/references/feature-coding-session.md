@@ -103,7 +103,7 @@ Before you start:
 7. Open the task's page. Put the `taskID` from step 6 in place of `<taskID>`.
 
    ```bash
-   bun verify browser goto /tasks/<taskID>
+   bun verify browser goto '/tasks/<taskID>'
    bun verify browser snapshot
    ```
 

@@ -73,7 +73,7 @@ Before you start:
 4. Open the task's page. Put the `taskID` from step 3 in place of `<taskID>`.
 
    ```bash
-   bun verify browser goto /tasks/<taskID>
+   bun verify browser goto '/tasks/<taskID>'
    bun verify browser snapshot
    ```
 
@@ -135,7 +135,7 @@ Before you start:
 10. Stop the task from its page. Press Stop, then confirm:
 
     ```bash
-    bun verify browser goto /tasks/<taskID>
+    bun verify browser goto '/tasks/<taskID>'
     bun verify browser click --role button --name Stop
     bun verify browser click --role button --name 'Stop the task'
     ```
