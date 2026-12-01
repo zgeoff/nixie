@@ -19,6 +19,7 @@ function setupTest() {
     'live',
     'passkeys',
     'places',
+    'push',
     'reminders',
     'records',
     'recovery',
