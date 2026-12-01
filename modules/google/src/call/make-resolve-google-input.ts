@@ -54,7 +54,7 @@ export function makeResolveGoogleInput(
     if (wanted !== undefined) {
       const [chosen] = live;
 
-      return chosen === undefined ? forgottenOutcome : await resolveLiveConnection(chosen, input);
+      return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
 
     const [only] = live;
@@ -69,7 +69,7 @@ export function makeResolveGoogleInput(
       return buildConnectionChoice(live);
     }
 
-    return await resolveLiveConnection(only, input);
+    return resolveLiveConnection(only, input);
   };
 }
 
