@@ -44,8 +44,8 @@ Before you start:
 
    Expect: the snapshot's heading is `verify@example.test`, with the status "Active".
 
-2. Script the model's next turn: it searches the files for "plan", creates a text file, and then
-   answers. The create runs only after a search that found a file.
+2. Script the model's next turn to search the files for "plan", create a text file and then answer.
+   The create runs only after a search that found a file.
 
    ```bash
    bun verify action script-reply --text 'The file is made.' --drive-create '{"query":"plan","name":"Packing list","text":"Passport and charger."}'
@@ -74,11 +74,11 @@ Before you start:
    bun verify drive files --name 'Packing list' --text 'Passport and charger.'
    ```
 
-   Expect: `model received` exits 0, because the search's result gave the model "Trip plan". It
-   fails with `check-failed` when the search returned an error or no file. `proposals` exits 0. The
-   query returns one row with `status` `done`. `drive files` exits 0: the fake Drive holds exactly
-   one file named "Packing list", with that text. It fails with `check-failed` for no file, for a
-   double create and for other text.
+   Expect: `model received` exits 0, because the search result held "Trip plan". It fails with
+   `check-failed` when the search returned an error or no file. `proposals` exits 0. The query
+   returns one row with `status` `done`. `drive files` exits 0: the fake Drive holds exactly one
+   file named "Packing list", with that text. It fails with `check-failed` for no file, for a double
+   create and for other text.
 
 5. Once step 4 matches, run `bun verify done`. Expect: `ok: true`.
 

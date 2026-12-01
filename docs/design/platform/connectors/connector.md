@@ -176,8 +176,8 @@ production client kept a working refresh token past that limit.
   good. The connector offers no mail delete action. **Why:** a purge needs the full mail scope,
   which also grants IMAP access, and the trash keeps a message restorable for 30 days.
 
-The [Google connections](../../../architecture/connectors/google-connections.md) doc holds the
-consent, the refresh and Forget, and what a tool gets from a connection.
+For the consent, the refresh and Forget, and what a tool gets from a connection, read the
+[Google connections](../../../architecture/connectors/google-connections.md) doc.
 
 ## Search
 

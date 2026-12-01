@@ -102,12 +102,12 @@ Before you start:
 
 ## End state
 
-- Step 1: the page lists the 6 setup steps in order, and Connect stays disabled until a client is
-  registered.
-- Step 2: the registered client shows its redirect URI, and a fingerprint of the secret. The secret
-  appears nowhere on the page.
-- Step 3: the consent comes back through the return route to the connection's page, with the account
-  from the ID token, the status "Active" and no missing scopes.
-- Step 5: the Forget status shows the erasure and the revocation apart from the key backups. The row
-  is `removed` and `forgotten`, and holds neither a refresh token nor an account.
-- Step 6: the list marks the connection as forgotten, with no account.
+- After step 1, the page lists the 6 setup steps in order, and Connect stays disabled until a client
+  is registered.
+- After step 2, the registered client shows its redirect URI and a fingerprint of the secret. The
+  secret appears nowhere on the page.
+- After step 3, the consent has come back through the return route to the connection's page, with
+  the account from the ID token, the status "Active" and no missing scopes.
+- After step 5, the Forget status shows the erasure and the revocation apart from the key backups.
+  The row is `removed` and `forgotten`, and holds neither a refresh token nor an account.
+- After step 6, the list marks the connection as forgotten, with no account.
