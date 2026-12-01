@@ -135,8 +135,6 @@ export type RegisterClientResult =
   | { readonly kind: 'invalid_origin' }
   | { readonly kind: 'client_exists' };
 
-export type SetPickerResult = { readonly kind: 'ok' } | { readonly kind: 'client_not_found' };
-
 export type RemoveClientResult =
   | { readonly kind: 'ok' }
   | { readonly kind: 'client_not_found' }
@@ -229,8 +227,6 @@ export interface RegisteredClient {
   readonly origin: string;
   readonly redirectURI: string;
   readonly fingerprint: string;
-  readonly pickerKey: string | null;
-  readonly projectNumber: string | null;
 }
 
 export interface SetupReply {

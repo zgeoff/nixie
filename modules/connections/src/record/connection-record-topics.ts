@@ -6,7 +6,6 @@ export const connectionRecordTopics = {
   'connection.revocation_recorded': ['connections'],
   'connection.client_registered': ['connections'],
   'connection.client_removed': ['connections'],
-  'connection.picker_set': ['connections'],
   'connection.connected': ['connections'],
   'connection.consent_discarded': [],
   'connection.call_failed': [],

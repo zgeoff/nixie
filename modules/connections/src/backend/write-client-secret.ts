@@ -11,8 +11,6 @@ export interface ClientRegistration {
   readonly shortID: string;
   readonly origin: string;
   readonly redirectURI: string;
-  readonly pickerKey: string | null;
-  readonly projectNumber: string | null;
   readonly secretFingerprint: string;
 
   // runs in the same transaction, after the record
@@ -113,8 +111,6 @@ function toRegistrationColumns(registration: ClientRegistration | null) {
     short_id: registration.shortID,
     origin: registration.origin,
     redirect_uri: registration.redirectURI,
-    picker_key: registration.pickerKey,
-    project_number: registration.projectNumber,
     secret_fingerprint: registration.secretFingerprint,
   };
 }

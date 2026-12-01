@@ -131,15 +131,6 @@ export interface ErasureStuckPort {
   readonly retryStuck: () => Promise<readonly StuckForget[]>;
 }
 
-// One file that the owner picked in a provider's file picker.
-export interface PickedFile {
-  readonly file: string;
-
-  // null when nixie cannot see the file
-  readonly name: string | null;
-  readonly isVisible: boolean;
-}
-
 // The runner's handles for the two kinds that the API begins: a record, and an image that its
 // records hold.
 export interface RecordForgets {
@@ -194,13 +185,6 @@ export interface APIContext extends TasksContext {
   // The Google connections, which start after the API context. Null before they start, and absent
   // where the server holds none.
   readonly readConnections?: () => ConnectionsPort | null;
-
-  // Reads each file that the owner picked in Drive's picker, with the connection's own token. Null
-  // when the connection is not live, and absent where the server holds none.
-  readonly readPickedFiles?: (
-    connection: string,
-    files: readonly string[],
-  ) => Promise<readonly PickedFile[] | null>;
 
   // The notebook, which starts after the API context. Null before it starts, and absent where the
   // server holds none.

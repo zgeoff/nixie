@@ -30,8 +30,6 @@ export function ClientForm(): ReactNode {
   const action = useActionID();
   const [clientID, setClientID] = useState('');
   const [clientSecret, setClientSecret] = useState('');
-  const [pickerKey, setPickerKey] = useState('');
-  const [projectNumber, setProjectNumber] = useState('');
 
   const register = useMutation({
     mutationFn: () =>
@@ -41,8 +39,6 @@ export function ClientForm(): ReactNode {
         clientID: clientID.trim(),
         clientSecret: clientSecret.trim(),
         origin: globalThis.location.origin,
-        ...(pickerKey.trim() === '' ? {} : { pickerKey: pickerKey.trim() }),
-        ...(projectNumber.trim() === '' ? {} : { projectNumber: projectNumber.trim() }),
       }),
     onSuccess: () => {
       setClientSecret('');
@@ -84,27 +80,6 @@ export function ClientForm(): ReactNode {
             required
             type="password"
             value={clientSecret}
-          />
-        </label>
-        <label className={field}>
-          Picker API key (optional)
-          <input
-            autoComplete="off"
-            onChange={(event) => {
-              setPickerKey(event.target.value);
-            }}
-            value={pickerKey}
-          />
-        </label>
-        <label className={field}>
-          Project number (optional)
-          <input
-            autoComplete="off"
-            inputMode="numeric"
-            onChange={(event) => {
-              setProjectNumber(event.target.value);
-            }}
-            value={projectNumber}
           />
         </label>
         <button type="submit">Register the client</button>

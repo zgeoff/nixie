@@ -172,3 +172,7 @@ GEO-2881: POST /mcp/connect added `subschema #1` to the response body `oneOf` li
 GEO-2881: POST /mcp/finishSignIn added `subschema #1` to the response body `oneOf` list for the response status `409`
 GEO-2881: POST /mcp/listServers added `subschema #1` to the response body `oneOf` list for the response status `409`
 GEO-2881: POST /mcp/readNotices added `subschema #1` to the response body `oneOf` list for the response status `409`
+GEO-2938: POST /connections/checkPicked api path removed without deprecation
+GEO-2938: POST /connections/readSetup removed the required property `client/anyOf[subschema #1]/pickerKey` from the response with the `200` status
+GEO-2938: POST /connections/readSetup removed the required property `client/anyOf[subschema #1]/projectNumber` from the response with the `200` status
+GEO-2938: POST /connections/setPicker api path removed without deprecation

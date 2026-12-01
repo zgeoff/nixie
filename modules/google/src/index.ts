@@ -29,8 +29,6 @@ export { buildGmailArrivalSource } from './gmail/poll/build-gmail-arrival-source
 export { collectGmailConnections } from './gmail/poll/collect-gmail-connections';
 export { isGmailPolled } from './gmail/poll/is-gmail-polled';
 export { gmailConfigSchema } from './gmail/gmail-config-schema';
-export { readPickedFiles } from './drive/read-picked-files';
-export type { PickedFile } from './drive/read-picked-files';
 export { googleConfigSchema } from './connector/google-config-schema';
 export { googleToolPrefixes } from './actions/google-tool-prefixes';
 export { buildGmailMailbox, gmailSourceID } from './gmail/build-gmail-mailbox';

@@ -12,8 +12,6 @@ async function setupTest(options: { connectorID?: string } = {}) {
       clientSecret: 'fake-client-secret-value',
       origin: input.origin ?? origin,
       headerOrigin: 'headerOrigin' in input ? input.headerOrigin : origin,
-      pickerKey: 'AIzaKey',
-      projectNumber: '123456789012',
     });
 
   return { ...harness, register, origin };
@@ -49,8 +47,6 @@ test('it seals the secret and keeps the public values in the row', async () => {
       origin: ctx.origin,
       redirectURI: 'https://nixie.example.org/connections/google/return',
       fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
-      pickerKey: 'AIzaKey',
-      projectNumber: '123456789012',
     },
     false,
   ]);
@@ -113,8 +109,6 @@ test('it saves the registration and the step that stores its outcome in one tran
       clientSecret: 'fake-client-secret-value',
       origin: ctx.origin,
       headerOrigin: ctx.origin,
-      pickerKey: null,
-      projectNumber: null,
     },
     { isRetry: false, settle: () => Promise.reject(new Error('the outcome could not be stored')) },
   );

@@ -39,8 +39,6 @@ const registeredClientSchema = z.object({
   origin: z.string(),
   redirectURI: z.string(),
   fingerprint: z.string(),
-  pickerKey: z.string().nullable(),
-  projectNumber: z.string().nullable(),
 });
 
 const forgetStatusSchema = z.object({
@@ -71,22 +69,6 @@ const listedConnectionSchema = z.object({
 const shortIDSchema = z.string().min(1).max(100);
 const shortIDsSchema = z.array(shortIDSchema).min(1).max(50);
 const listedForgetSchema = forgetStatusSchema.extend({ connection: z.string() });
-const pickerKeySchema = z.string().min(1).max(200);
-
-const pickedFileSchema = z.object({
-  file: z.string(),
-
-  // null when nixie cannot see the file
-  name: z.string().nullable(),
-  isVisible: z.boolean(),
-});
-
-const pickedInputSchema = z.object({
-  connection: shortIDSchema,
-  files: z.array(z.string().min(1).max(200)).min(1).max(50),
-});
-
-const projectNumberSchema = z.string().regex(/^\d{4,20}$/u);
 
 export const connectionsContract = {
   readSetup: connectionsProcedure
@@ -111,29 +93,9 @@ export const connectionsContract = {
         clientID: z.string().min(1).max(500),
         clientSecret: z.string().min(1).max(500),
         origin: z.string().min(1).max(2048),
-        pickerKey: pickerKeySchema.optional(),
-        projectNumber: projectNumberSchema.optional(),
       }),
     )
     .output(z.object({ client: z.string(), redirectURI: z.string() })),
-
-  setPicker: checkedAction
-    .errors({ CLIENT_NOT_FOUND: clientNotFound })
-    .input(
-      z
-        .object({
-          clientActionID: z.uuid(),
-          client: shortIDSchema,
-
-          // both values, or null for both to remove them
-          pickerKey: pickerKeySchema.nullable(),
-          projectNumber: projectNumberSchema.nullable(),
-        })
-        .refine((input) => (input.pickerKey === null) === (input.projectNumber === null), {
-          message: 'Give both the picker key and the project number, or neither',
-        }),
-    )
-    .output(z.object({})),
 
   removeClient: checkedAction
     .errors({
@@ -202,11 +164,6 @@ export const connectionsContract = {
     .errors({ CONNECTION_NOT_FOUND: connectionNotFound })
     .input(z.object({ clientActionID: z.uuid(), connection: shortIDSchema }))
     .output(forgetStatusSchema),
-
-  checkPicked: connectionsProcedure
-    .errors({ CONNECTION_NOT_FOUND: connectionNotFound })
-    .input(pickedInputSchema)
-    .output(z.array(pickedFileSchema)),
 
   readForgetStatus: connectionsProcedure
     .errors({ CONNECTION_NOT_FOUND: connectionNotFound })

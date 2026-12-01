@@ -2,13 +2,8 @@ import type { Clock } from '@heynixie/clock';
 import type { ConnectorAction } from '@heynixie/connections/connector';
 import type { ConnectionContext, ConnectionState } from '@heynixie/connections/runtime';
 import { googleHosts } from '@heynixie/connector-google';
-import type { GoogleHosts, PickedFile } from '@heynixie/google';
-import {
-  buildGoogleActions,
-  collectGmailConnections,
-  isGmailPolled,
-  readPickedFiles,
-} from '@heynixie/google';
+import type { GoogleHosts } from '@heynixie/google';
+import { buildGoogleActions, collectGmailConnections, isGmailPolled } from '@heynixie/google';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { FetchReply } from '@heynixie/wire/fetch';
 import invariant from 'tiny-invariant';
@@ -36,13 +31,6 @@ export interface GoogleToolsPart {
   // the Google connector's tools, which the tool list and the action queue need before the
   // connections and the fetch sandbox have started
   readonly actions: readonly ConnectorAction[];
-
-  // reads each file that the owner picked in Drive's picker with the connection's own token; null
-  // when the connection is not live
-  readonly readPickedFiles: (
-    connection: string,
-    files: readonly string[],
-  ) => Promise<readonly PickedFile[] | null>;
 
   // the live connections, the log and the clock, once they run; a tool finds no connection before
   // that
@@ -122,21 +110,6 @@ export function startGoogleToolsPart(inputs: ServerInputs): GoogleToolsPart {
   return {
     hosts,
     actions,
-    readPickedFiles: (connection, files) =>
-      readPickedFiles(
-        {
-          hosts,
-          access: {
-            readLiveContexts: (name) => {
-              const runtime = bound.runtime;
-
-              return runtime === null ? Promise.resolve([]) : runtime.readLiveContexts(name);
-            },
-          },
-        },
-        connection,
-        files,
-      ),
     bindRuntime: (runtime) => {
       bound.runtime = runtime;
     },

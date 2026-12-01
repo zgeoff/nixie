@@ -2,7 +2,6 @@ export type ConnectionRecordKind =
   | 'connection.revocation_recorded'
   | 'connection.client_registered'
   | 'connection.client_removed'
-  | 'connection.picker_set'
   | 'connection.connected'
   | 'connection.consent_discarded'
   | 'connection.call_failed'
