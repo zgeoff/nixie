@@ -41,7 +41,14 @@ test('it creates the table of push subscriptions', async () => {
 
   const columns = await ctx.readColumns();
 
-  expect(columns).toStrictEqual(['endpoint', 'identity_id', 'p256dh', 'auth', 'created_at']);
+  expect(columns).toStrictEqual([
+    'endpoint',
+    'identity_id',
+    'p256dh',
+    'auth',
+    'generation',
+    'created_at',
+  ]);
 });
 
 test('it runs twice with no change', async () => {
@@ -52,5 +59,5 @@ test('it runs twice with no change', async () => {
 
   const columns = await ctx.readColumns();
 
-  expect(columns).toHaveLength(5);
+  expect(columns).toHaveLength(6);
 });

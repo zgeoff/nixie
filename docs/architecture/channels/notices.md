@@ -20,7 +20,9 @@ themselves. `push.readKey` gives the public key, or `null` when the config has n
 `push.subscribe` then answers `NOT_CONFIGURED`.
 
 The `push_subscriptions` table keeps one row for each endpoint, which names the browser, with the
-session that subscribed. A browser that subscribes again replaces its row. A revoke or a sign-out of
+session that subscribed. A browser that subscribes again replaces its row, which takes a new
+generation, and a removal that the push service's 404 or 410 asks for names the generation it read,
+so a late answer about an old send never removes the row that replaced it. A revoke or a sign-out of
 the session removes its rows in the same transaction, through the session hooks, so a revoked
 browser gets no more notices. A `subscribe` call stores its row only if the session is still live in
 the same write transaction, so a revoke that lands mid-call leaves no row. Only https endpoints are

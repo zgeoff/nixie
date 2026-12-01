@@ -25,6 +25,12 @@ export interface PushTarget {
   readonly auth: string;
 }
 
+// A stored subscription. Each write of its endpoint gives the row a new generation, so a removal
+// that names a generation never takes away a row that a later write replaced.
+export interface StoredPushTarget extends PushTarget {
+  readonly generation: string;
+}
+
 export type PushResult =
   | { readonly status: 'sent' }
 
@@ -48,6 +54,7 @@ export type ChannelTables = CheckedTables<
       readonly identity_id: string;
       readonly p256dh: string;
       readonly auth: string;
+      readonly generation: string;
       readonly created_at: number;
     };
   }>

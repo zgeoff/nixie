@@ -669,6 +669,7 @@ export interface NixieTables {
     readonly identity_id: string;
     readonly p256dh: string;
     readonly auth: string;
+    readonly generation: string;
     readonly created_at: number;
   };
   readonly record_attachments: {

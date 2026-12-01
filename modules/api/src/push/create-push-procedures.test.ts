@@ -42,7 +42,7 @@ test('#subscribe stores the subscription of the calling browser', async () => {
 
   const stored = await ctx.readStored();
 
-  expect(stored).toStrictEqual([
+  expect(stored).toMatchObject([
     { endpoint: ctx.subscription.endpoint, p256dh: 'browser-key', auth: 'browser-secret' },
   ]);
 });

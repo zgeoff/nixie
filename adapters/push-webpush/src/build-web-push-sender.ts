@@ -9,11 +9,11 @@ export interface WebPushOptions {
     readonly publicKey: string;
     readonly privateKey: string;
   };
-  readonly fetch: typeof globalThis.fetch;
 
-  // whether a host resolves only to public addresses; a subscription's endpoint is the browser's
-  // word, so the sender posts to no host that fails this check
-  readonly isPublicHost: (host: string) => Promise<boolean>;
+  // Posts the request. A subscription's endpoint is the browser's word, so this fetch must resolve
+  // the host once and connect to an address it checked as public; a check that is separate from the
+  // connection leaves the host free to change its answer between the two.
+  readonly fetch: (url: string, init: RequestInit) => Promise<Response>;
 }
 
 // Signs and encrypts each notice with the web-push library, and sends it to the browser's push
@@ -49,10 +49,6 @@ async function sendNotice(
       urgency: notice.level === 'loud' ? 'high' : 'low',
     },
   );
-
-  if (!(await options.isPublicHost(new URL(request.endpoint).hostname))) {
-    return { status: 'failed' };
-  }
 
   const response = await options.fetch(request.endpoint, {
     method: request.method,

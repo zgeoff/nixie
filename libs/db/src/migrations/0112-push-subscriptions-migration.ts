@@ -12,6 +12,7 @@ export const pushSubscriptionsMigration: Migration = {
       identity_id text not null,
       p256dh text not null,
       auth text not null,
+      generation text not null,
       created_at integer not null
     ) strict`.execute(tx);
 

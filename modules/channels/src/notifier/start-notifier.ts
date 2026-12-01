@@ -3,7 +3,7 @@ import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 import { buildNotice } from '../notice/build-notice';
 import type { PushSubscriptions } from '../subscription/create-push-subscriptions';
-import type { PushNotice, PushResult, PushSender, PushTarget } from '../types';
+import type { PushNotice, PushResult, PushSender, PushTarget, StoredPushTarget } from '../types';
 import type { LiveNotice, Window } from './pick-plan';
 import { mergeWindow, pickPlan } from './pick-plan';
 import type { NoticeRecord } from './pick-trigger';
@@ -266,7 +266,7 @@ async function sendOne(
 
 async function removeGone(
   options: NotifierOptions,
-  results: readonly { readonly target: PushTarget; readonly result: PushResult }[],
+  results: readonly { readonly target: StoredPushTarget; readonly result: PushResult }[],
 ): Promise<void> {
   for (const outcome of results) {
     if (outcome.result.status === 'gone') {
@@ -281,8 +281,8 @@ async function removeGone(
 // revoked during the wait gets no retry, and a device that subscribed again gets its new keys.
 async function readStoredTargets(
   options: NotifierOptions,
-  targets: readonly PushTarget[],
-): Promise<readonly PushTarget[]> {
+  targets: readonly StoredPushTarget[],
+): Promise<readonly StoredPushTarget[]> {
   const endpoints = new Set(targets.map((target) => target.endpoint));
 
   const stored = await options.subscriptions.read();

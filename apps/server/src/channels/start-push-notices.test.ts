@@ -72,9 +72,30 @@ async function setupTest() {
     await waitForCondition(() => requests.length > 0);
   };
 
+  const askToTakeOver = async () => {
+    nixie.guest.addReplies(
+      {
+        toolUse: {
+          name: 'computer.handover',
+          input: { reason: 'a CAPTCHA blocks the sign-in' },
+        },
+      },
+      { text: 'I need you to take over.' },
+    );
+
+    await sendClientMessage(
+      api.client,
+      { text: 'Sign in to the library.' },
+      'I need you to take over.',
+    );
+
+    await waitForCondition(() => requests.length > 0);
+  };
+
   return {
     nixie,
     api,
+    askToTakeOver,
     privateKey,
     requests,
     askToRemember,
@@ -95,6 +116,14 @@ test('it sends a web push notice to a subscribed browser when a proposal waits a
     request?.headers.get('urgency'),
     request?.headers.get('authorization')?.includes(`k=${ctx.vapidPublicKey}`),
   ]).toStrictEqual([1, 'aes128gcm', 'low', true]);
+});
+
+test('it sends one notice when an open ask to take over the computer is the only thing that waits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.askToTakeOver();
+
+  expect(ctx.requests).toHaveLength(1);
 });
 
 test('it keeps the VAPID private key out of the log, the data files and the log events', async () => {

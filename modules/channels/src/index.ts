@@ -5,6 +5,7 @@ export type {
   PushResult,
   PushSender,
   PushTarget,
+  StoredPushTarget,
 } from './types';
 
 export { renderNoticeText } from './notice/render-notice-text';

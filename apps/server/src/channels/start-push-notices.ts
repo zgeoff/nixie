@@ -3,9 +3,8 @@ import type { NoticeRecord } from '@heynixie/channels';
 import { createPushSubscriptions, startNotifier } from '@heynixie/channels';
 import {
   makeAddressCheck,
-  pickConnectAddress,
   resolveHostAddresses,
-  toBareHost,
+  startCheckingProxy,
 } from '@heynixie/egress/address';
 import { readRecords, subscribeToRecords } from '@heynixie/log/records';
 import { pickReturnAt } from '@heynixie/proposals';
@@ -41,6 +40,18 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
 
   const resolveHost = NIXIE_TEST_BUILD ? resolveTestHostAddresses : resolveHostAddresses;
 
+  const proxy = await startCheckingProxy({
+    checkAddress: makeAddressCheck([]),
+    resolveHost,
+    scanURL: () => Promise.resolve(),
+    scanText: () => Promise.resolve(),
+    canTunnel: true,
+  });
+
+  await parts.cleanup.defer(() => proxy.stop());
+
+  const proxyURL = `http://127.0.0.1:${String(proxy.port)}`;
+
   const notifier = startNotifier({
     clock: context.clock,
     log: parts.log,
@@ -53,8 +64,10 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
         publicKey: options.push.vapid_public_key,
         privateKey: options.vapidPrivateKey,
       },
-      fetch: globalThis.fetch,
-      isPublicHost: makePublicHostCheck(resolveHost),
+
+      // a subscription's endpoint is the browser's word, so each post leaves through the proxy,
+      // which resolves the host once and connects to an address it checked as public
+      fetch: (url, init) => globalThis.fetch(url, { ...init, proxy: proxyURL }),
     }),
     subscriptions: createPushSubscriptions(context.log.writer),
     followRecords: (signal) => followNoticeRecords(parts, newest?.record.sequence ?? 0, signal),
@@ -85,25 +98,6 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
   });
 
   await parts.cleanup.defer(() => notifier.stop());
-}
-
-// A subscription's endpoint comes from the browser that subscribed, so the notifier posts only to a
-// host whose every address is public.
-function makePublicHostCheck(
-  resolveHost: (host: string) => Promise<readonly string[]>,
-): (host: string) => Promise<boolean> {
-  const checkAddress = makeAddressCheck([]);
-
-  return async (host) => {
-    const bareHost = toBareHost(host);
-
-    const addresses = await resolveHost(bareHost);
-
-    return (
-      pickConnectAddress(bareHost, addresses, checkAddress, { allowIPv6Only: true }).kind ===
-      'connect'
-    );
-  };
 }
 
 async function* followNoticeRecords(

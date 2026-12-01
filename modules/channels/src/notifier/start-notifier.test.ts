@@ -30,12 +30,16 @@ async function setupTest() {
 
     // runs once, as the notifier reads the quiet hours, so a record can arrive during the read
     onRead: (() => Promise<void>) | null;
+
+    // runs once, as a sender answers, so a device can subscribe again while its send is in flight
+    onSend: (() => Promise<void>) | null;
   } = {
     count: 0,
     isStopStanding: false,
     isPresent: false,
     quietEndMs: null,
     onRead: null,
+    onSend: null,
   };
 
   const notifier = startNotifier({
@@ -58,10 +62,16 @@ async function setupTest() {
       return world.quietEndMs;
     },
     sender: {
-      send: (target: PushTarget, notice: PushNotice) => {
+      send: async (target: PushTarget, notice: PushNotice) => {
         sent.push({ endpoint: target.endpoint, notice });
 
-        return Promise.resolve(answers.get(target.endpoint)?.shift() ?? { status: 'sent' });
+        const onSend = world.onSend;
+
+        world.onSend = null;
+
+        await onSend?.();
+
+        return answers.get(target.endpoint)?.shift() ?? { status: 'sent' };
       },
     },
   });
@@ -355,6 +365,31 @@ test('it removes a subscription that the push service answers gone', async () =>
     const endpoints = await ctx.readEndpoints();
 
     expect(endpoints).toStrictEqual(['https://push.example.test/kept']);
+  });
+});
+
+test('it keeps a subscription that registered again, with the same keys, while its old send was in flight', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a-renewed');
+  await ctx.subscribe('https://push.example.test/b-gone');
+
+  ctx.answerWith('https://push.example.test/a-renewed', [{ status: 'gone' }]);
+  ctx.answerWith('https://push.example.test/b-gone', [{ status: 'gone' }]);
+
+  ctx.world.onSend = () => ctx.subscribe('https://push.example.test/a-renewed', 'session-b');
+  ctx.world.count = 1;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(async () => {
+    const endpoints = await ctx.readEndpoints();
+
+    expect(endpoints).toStrictEqual(['https://push.example.test/a-renewed']);
   });
 });
 

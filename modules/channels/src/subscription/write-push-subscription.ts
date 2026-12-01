@@ -7,7 +7,7 @@ export interface NewPushSubscription extends PushTarget {
 }
 
 // Stores the subscription of a session's browser. A browser that subscribes again, or under another
-// session, replaces its row, because the endpoint names the browser.
+// session, replaces its row, because the endpoint names the browser, and the row takes a new generation.
 export async function writePushSubscription(
   tx: Transaction<unknown>,
   subscription: NewPushSubscription,
@@ -17,6 +17,7 @@ export async function writePushSubscription(
     identity_id: subscription.identityID,
     p256dh: subscription.p256dh,
     auth: subscription.auth,
+    generation: crypto.randomUUID(),
     created_at: subscription.nowMs,
   };
 
