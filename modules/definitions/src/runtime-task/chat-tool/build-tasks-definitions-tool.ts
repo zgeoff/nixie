@@ -15,7 +15,10 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
       'you change one with task.define or remove one with task.undefine. To check what a task ' +
       'did, use tasks.runs. A definition that the user stopped, paused or held at a limit shows ' +
       'that hold in held, and no next fire until the user acts on it. A definition out of force ' +
-      'says why in outOfForce, and a removed one has nothing left for task.undefine to remove.',
+      'says why in outOfForce: disabled, spent for a one-shot that fired or was skipped, ' +
+      'removed, or unreadable for a version whose body is lost. A removed one gives in ' +
+      'removedBy the changeID that task.undefine returned, and has nothing left for ' +
+      'task.undefine to remove.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',
