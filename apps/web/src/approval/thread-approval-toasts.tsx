@@ -12,7 +12,7 @@ export interface ThreadApprovalToastsProps {
 }
 
 const toast = css({
-  background: 'bg',
+  backgroundColor: 'canvas',
   borderRadius: 'md',
   borderWidth: '1px',
   bottom: '24',
@@ -24,7 +24,7 @@ const toast = css({
   position: 'fixed',
   right: '4',
   width: 'full',
-  zIndex: 'overlay',
+  zIndex: '30',
 });
 
 const toastBar = css({
