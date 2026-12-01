@@ -158,10 +158,10 @@ a secret value, and never write one to a file in the repo.
 ## Toolchain
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
-- Run the tests for your change with `bun run test:related`, which finds the branch's changed files
-  itself, and rerun the test files you're working on by naming them, as the `project-testing` skill
-  says. Expect a related run to take seconds to a minute or two. When one runs longer, stop it and
-  report it as friction.
+- Run `bun run test:related` for your change: it finds the branch's changed files itself. Rerun the
+  test files you're working on by naming them, with the commands in the `project-testing` skill.
+  Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
   Outside CI, rig and the test preload refuse a wide test run and say why.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a

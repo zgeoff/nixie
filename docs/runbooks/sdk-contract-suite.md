@@ -29,8 +29,8 @@ either, because each probe starts the CLI with an empty config directory.
 
 `NIXIE_SDK_CONTRACT=1` turns the probes on. Without it every probe skips, so a plain `bun test`
 never calls the model. With it and neither credential variable set, every probe fails. Each command
-below sets `RIG_ALLOW_WIDE_RUN=1`, because outside CI rig and the test preload refuse a run of a
-whole lane or folder.
+below sets `RIG_ALLOW_WIDE_RUN=1`, because outside CI rig and the test preload refuse to run a whole
+lane or folder without it.
 
 1. Check out the pull request's head commit:
 
