@@ -130,6 +130,7 @@ test('it reads each skill of a snapshot with its frontmatter, its files and no a
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: [],
       },
       files: new Map([['SKILL.md', skill]]),
     },

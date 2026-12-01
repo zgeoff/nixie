@@ -123,6 +123,9 @@ function renderFields(frontmatter: SkillFrontmatter): string {
     allowed === null
       ? '- `allowed-tools`: not set'
       : `- \`allowed-tools\`: ${renderCode(allowed)}. nixie never grants these: each call still passes policy.`,
+    frontmatter.tools.length === 0
+      ? '- `tools`: not set'
+      : `- \`tools\`: ${frontmatter.tools.map((tool) => renderCode(tool)).join(', ')}. The first call of one of these tools in a context shows the model this skill's body.`,
     compatibility === null
       ? '- `compatibility`: not set'
       : `- \`compatibility\`: ${renderCode(compatibility)}`,

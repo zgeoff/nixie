@@ -267,6 +267,7 @@ test('it reads each skill under format 2, and lists none of its files as unappli
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
         files: new Map([
           ['SKILL.md', skill],

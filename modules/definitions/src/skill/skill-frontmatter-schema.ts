@@ -17,4 +17,5 @@ export const skillFrontmatterSchema = z.object({
   compatibility: z.string().min(1).max(500).optional(),
   metadata: z.record(z.string(), z.string()).optional(),
   'allowed-tools': z.string().optional(),
+  tools: z.array(z.string().min(1)).default([]),
 });

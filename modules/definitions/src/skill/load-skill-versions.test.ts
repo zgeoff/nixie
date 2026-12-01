@@ -39,10 +39,22 @@ async function setupTest() {
   };
 }
 
-test('it reads each seeded skill version by its content hash, with its frontmatter and files', async () => {
+test('it reads each seeded skill version by its content hash, with its frontmatter, tools and files', async () => {
   const ctx = await setupTest();
 
-  const skill = '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n';
+  const skill = [
+    '---',
+    'name: tide-tables',
+    'description: Reads a tide table.',
+    'tools:',
+    '  - web_fetch',
+    '  - harbour.*',
+    '  - web_fetch',
+    '  - mcp__nixie__memory_export',
+    '---',
+    '# Tides',
+    '',
+  ].join('\n');
 
   await mkdir(join(ctx.root, 'skills', 'tide-tables'), { recursive: true });
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -71,6 +83,7 @@ test('it reads each seeded skill version by its content hash, with its frontmatt
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: ['web_fetch', 'harbour.*', 'mcp__nixie__memory_export'],
       },
       files: new Map([['SKILL.md', skill]]),
     },

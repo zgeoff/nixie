@@ -828,7 +828,7 @@ test("it stores a skill's frontmatter fields with its version", async () => {
 
   await writeFile(
     join(ctx.root, 'skills', 'tide-tables', 'SKILL.md'),
-    '---\nname: tide-tables\ndescription: Reads a tide table.\ncompatibility: Needs Python 3.\nmetadata:\n  team: harbour\n  version: "1.2"\n---\n# Tides\n',
+    '---\nname: tide-tables\ndescription: Reads a tide table.\ncompatibility: Needs Python 3.\nmetadata:\n  team: harbour\n  version: "1.2"\ntools:\n  - web_fetch\n  - harbour.*\n  - web_fetch\n---\n# Tides\n',
   );
 
   const seeded = await runSeed({
@@ -850,6 +850,7 @@ test("it stores a skill's frontmatter fields with its version", async () => {
       compatibility: 'Needs Python 3.',
       allowedTools: null,
       metadata: { team: 'harbour', version: '1.2' },
+      tools: ['web_fetch', 'harbour.*'],
     },
   ]);
 });

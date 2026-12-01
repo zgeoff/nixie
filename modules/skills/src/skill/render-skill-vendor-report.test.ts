@@ -22,6 +22,7 @@ test('it renders the tokens, the commands, the fields, the signature and the rev
         compatibility: 'Needs Python 3.12',
         allowedTools: 'Bash(python:*) Read',
         metadata: {},
+        tools: ['web_fetch', 'harbour.*'],
       },
       signature: { status: 'verified' },
       skipped: ['.github/workflows/ci.yml'],
@@ -51,6 +52,7 @@ test('it renders the tokens, the commands, the fields, the signature and the rev
     ### Fields the skill declares
 
     - \`allowed-tools\`: \`Bash(python:*) Read\`. nixie never grants these: each call still passes policy.
+    - \`tools\`: \`web_fetch\`, \`harbour.*\`. The first call of one of these tools in a context shows the model this skill's body.
     - \`compatibility\`: \`Needs Python 3.12\`
 
     ### Publisher signature
@@ -81,6 +83,7 @@ test('it renders the same report for the same skill', () => {
       compatibility: null,
       allowedTools: null,
       metadata: {},
+      tools: [],
     },
     signature: { status: 'unsigned' } as const,
     skipped: [],
@@ -103,13 +106,14 @@ test('it leaves out the signature section for an unsigned commit and says when n
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: [],
       },
       signature: { status: 'unsigned' },
       skipped: [],
       review: null,
     }),
   ).toBe(
-    "## Review report\n\nnixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.\n\n### Destination-like tokens\n\nNone found.\n\n### Commands that install a package or reach the network\n\nNone found.\n\n### Fields the skill declares\n\n- `allowed-tools`: not set\n- `compatibility`: not set",
+    "## Review report\n\nnixie built this report in code from the skill's files. It points at what to read; it approves nothing, and only your merge lets the skill in.\n\n### Destination-like tokens\n\nNone found.\n\n### Commands that install a package or reach the network\n\nNone found.\n\n### Fields the skill declares\n\n- `allowed-tools`: not set\n- `tools`: not set\n- `compatibility`: not set",
   );
 });
 
@@ -124,6 +128,7 @@ test('it names the reason the repository host gives for a signature it could not
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: [],
       },
       signature: { status: 'unverified', reason: 'unknown_key' },
       skipped: [],
@@ -145,6 +150,7 @@ test('it says when the advisory review did not finish', () => {
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: [],
       },
       signature: { status: 'unsigned' },
       skipped: [],
@@ -164,6 +170,7 @@ test('it fences text holding backticks so the text cannot close its code span', 
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: [],
       },
       signature: { status: 'unsigned' },
       skipped: [],
@@ -184,6 +191,7 @@ test('it cuts a value past 300 characters', () => {
       compatibility: null,
       allowedTools: 'a'.repeat(70_000),
       metadata: {},
+      tools: [],
     },
     signature: { status: 'unsigned' },
     skipped: [],
@@ -214,6 +222,7 @@ test('it cuts the report at a line end before 60,000 characters and says so', ()
       compatibility: null,
       allowedTools: null,
       metadata: {},
+      tools: [],
     },
     signature: { status: 'unsigned' },
     skipped: Array.from(
@@ -251,6 +260,7 @@ test('it lists at most 50 findings in a section and counts the rest', () => {
         compatibility: null,
         allowedTools: null,
         metadata: {},
+        tools: [],
       },
       signature: { status: 'unsigned' },
       skipped: [],

@@ -86,6 +86,10 @@ export interface SkillFrontmatter {
   readonly compatibility: string | null;
   readonly allowedTools: string | null;
   readonly metadata: Readonly<Record<string, string>>;
+
+  // the tools whose first call in a context shows the skill's body: nixie's own names, SDK names,
+  // or `<server>.*`
+  readonly tools: readonly string[];
 }
 
 export interface SkillVersion {

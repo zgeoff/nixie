@@ -38,6 +38,7 @@ export { readDefinitionsSkills } from './definition/read-definitions-skills';
 export type { ResetSeed } from './seed/read-reset-seed';
 export { readResetSeed } from './seed/read-reset-seed';
 export { isDefinitionsPath } from './definition/is-definitions-path';
+export { loadSkillFrontmatters } from './skill/load-skill-frontmatters';
 export { loadSkillVersions } from './skill/load-skill-versions';
 export { loadSnapshotSkills } from './skill/load-snapshot-skills';
 export { probeWrittenSkillsPending } from './written/probe-written-skills-pending';

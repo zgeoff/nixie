@@ -14,6 +14,7 @@ test('it renders one line per skill in name order after the catalog head', () =>
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
       },
       {
@@ -25,6 +26,7 @@ test('it renders one line per skill in name order after the catalog head', () =>
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
       },
     ],
@@ -54,6 +56,7 @@ test('it lists the skills past the cap by name alone', () => {
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
       },
       {
@@ -65,6 +68,7 @@ test('it lists the skills past the cap by name alone', () => {
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
       },
     ],
@@ -92,6 +96,7 @@ test('it keeps the descriptions that fit the cap and lists the rest by name', ()
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
       },
       {
@@ -104,6 +109,7 @@ test('it keeps the descriptions that fit the cap and lists the rest by name', ()
           compatibility: null,
           allowedTools: null,
           metadata: {},
+          tools: [],
         },
       },
     ],

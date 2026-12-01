@@ -22,6 +22,7 @@ test('it returns the checked skill for a folder that passes every check', () => 
       compatibility: null,
       metadata: {},
       allowedTools: null,
+      tools: [],
     },
     files: new Map([
       ['SKILL.md', '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n'],

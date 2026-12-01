@@ -27,9 +27,48 @@ test('it reads every field nixie keeps, and the body after the frontmatter', () 
       compatibility: 'Needs Python 3.14 and pypdf',
       allowedTools: 'Bash(python:*) Read',
       metadata: { author: 'example-org', version: '1.0' },
+      tools: [],
     },
     body: '# Filling a form\n',
   });
+});
+
+test('it reads the tools list with each name once, in the order written', () => {
+  const text = [
+    '---',
+    'name: tide-tables',
+    'description: Reads a tide table.',
+    'tools:',
+    '  - web_fetch',
+    '  - mcp__nixie__memory_export',
+    '  - web_fetch',
+    '  - harbour.*',
+    '---',
+    '',
+  ].join('\n');
+
+  const parsed = parseSkillFrontmatter(text);
+
+  invariant('frontmatter' in parsed);
+
+  expect(parsed.frontmatter.tools).toStrictEqual([
+    'web_fetch',
+    'mcp__nixie__memory_export',
+    'harbour.*',
+  ]);
+});
+
+test.each([
+  ['a single string', 'tools: web_fetch'],
+  ['an empty name', "tools:\n  - ''"],
+  ['a number', 'tools:\n  - 7'],
+])('it refuses a tools field that holds %s', (_label, field) => {
+  const text = `---\nname: tide-tables\ndescription: Reads a tide table.\n${field}\n---\n`;
+  const reasons = parseSkillFrontmatter(text);
+
+  invariant(Array.isArray(reasons));
+
+  expect(reasons).toStrictEqual([expect.stringMatching(/^tools/u)]);
 });
 
 test.each([

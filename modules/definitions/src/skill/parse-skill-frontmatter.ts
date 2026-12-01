@@ -38,6 +38,7 @@ export function parseSkillFrontmatter(text: string): SkillDocument | readonly st
       compatibility: parsed.data.compatibility ?? null,
       allowedTools: parsed.data['allowed-tools'] ?? null,
       metadata: parsed.data.metadata ?? {},
+      tools: [...new Set(parsed.data.tools)],
     },
     body: text.slice(match[0].length),
   };
