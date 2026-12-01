@@ -9,8 +9,28 @@ async function setupTest() {
 
   const tool = ctx.findAction('drive.search').tool;
 
+  const runGoogleSearch = (input: Record<string, string | number>) =>
+    buildDriveSearchTool({
+      ...ctx.deps,
+      hosts: { ...ctx.deps.hosts, apisOrigin: 'https://www.googleapis.com' },
+      access: {
+        ...ctx.deps.access,
+        readLiveContexts: () =>
+          Promise.resolve([{ ...ctx.site.context, fetch: (url, init) => fetch(url, init) }]),
+      },
+    }).run(
+      {
+        callID: 'call-1',
+        tool: 'drive.search',
+        input: { connection: 'k3x9m2p7qa', ...input },
+        toolUseID: null,
+      },
+      ctx.buildContext(),
+    );
+
   return {
     ...ctx,
+    runGoogleSearch,
     runSearch: (input: Record<string, string | number>) =>
       tool.run(
         {
@@ -115,25 +135,7 @@ test('it asks Google for a file that nixie did not make, across every drive the 
     }),
   );
 
-  const tool = buildDriveSearchTool({
-    ...ctx.deps,
-    hosts: { ...ctx.deps.hosts, apisOrigin: 'https://www.googleapis.com' },
-    access: {
-      ...ctx.deps.access,
-      readLiveContexts: () =>
-        Promise.resolve([{ ...ctx.site.context, fetch: (input, init) => fetch(input, init) }]),
-    },
-  });
-
-  const outcome = await tool.run(
-    {
-      callID: 'call-1',
-      tool: 'drive.search',
-      input: { connection: 'k3x9m2p7qa', query: 'Tax' },
-      toolUseID: null,
-    },
-    ctx.buildContext(),
-  );
+  const outcome = await ctx.runGoogleSearch({ query: 'Tax' });
 
   expect([outcome, requests.map((url) => Object.fromEntries(url.searchParams))]).toMatchObject([
     { status: 'ok', record: { files: [{ name: 'Tax return 2025' }] } },
@@ -141,14 +143,34 @@ test('it asks Google for a file that nixie did not make, across every drive the 
   ]);
 });
 
-test('it finds a file that nixie did not make and the user never picked', async () => {
+test('it asks Google for a file that nixie did not make with no restriction to the files nixie made', async () => {
   const ctx = await setupTest();
 
-  ctx.site.drive.seed({ name: 'Tax return 2025', text: 'Filed in March' });
+  const queries: string[] = [];
 
-  const outcome = await ctx.runSearch({ query: 'Tax' });
+  network.use(
+    http.get('https://www.googleapis.com/drive/v3/files', (info) => {
+      queries.push(new URL(info.request.url).searchParams.get('q') ?? '');
 
-  expect(outcome).toMatchObject({ status: 'ok', record: { files: [{ name: 'Tax return 2025' }] } });
+      return HttpResponse.json({
+        files: [
+          {
+            id: 'f1',
+            name: 'Tax return 2025',
+            mimeType: 'text/plain',
+            modifiedTime: '2026-11-20T09:01:00.000Z',
+          },
+        ],
+      });
+    }),
+  );
+
+  const outcome = await ctx.runGoogleSearch({ query: 'Tax' });
+
+  expect([outcome, queries]).toMatchObject([
+    { status: 'ok', record: { files: [{ name: 'Tax return 2025' }] } },
+    [expect.not.stringContaining('appProperties')],
+  ]);
 });
 
 test('it answers an old drive.file grant with the files nixie made, and finds no other file', async () => {
@@ -164,24 +186,33 @@ test('it answers an old drive.file grant with the files nixie made, and finds no
   expect(outcome).toMatchObject({ status: 'ok', record: { files: [{ name: 'Tax notes' }] } });
 });
 
-test('it lists the files in a folder, and the folders show as folders', async () => {
+test('it asks Google for the files in a folder, and the folders show as folders', async () => {
   const ctx = await setupTest();
 
-  const folder = ctx.site.drive.seed({
-    name: 'Trips',
-    mimeType: 'application/vnd.google-apps.folder',
-  });
+  const queries: string[] = [];
 
-  const inside = ctx.site.drive.seed({ name: 'Lisbon', text: 'Notes', parentID: folder.id });
+  network.use(
+    http.get('https://www.googleapis.com/drive/v3/files', (info) => {
+      queries.push(new URL(info.request.url).searchParams.get('q') ?? '');
 
-  ctx.site.drive.seed({ name: 'Elsewhere', text: 'Notes' });
+      return HttpResponse.json({
+        files: [
+          {
+            id: 'f1',
+            name: 'Lisbon',
+            mimeType: 'application/vnd.google-apps.folder',
+            modifiedTime: '2026-11-20T09:01:00.000Z',
+          },
+        ],
+      });
+    }),
+  );
 
-  const root = await ctx.runSearch({ query: 'Trips' });
-  const listed = await ctx.runSearch({ folder: `k3x9m2p7qa.${folder.id}` });
+  const outcome = await ctx.runGoogleSearch({ folder: 'k3x9m2p7qa.trips1' });
 
-  expect([root, listed]).toMatchObject([
-    { status: 'ok', result: { files: [{ file: `k3x9m2p7qa.${folder.id}`, type: 'folder' }] } },
-    { status: 'ok', result: { files: [{ file: `k3x9m2p7qa.${inside.id}`, type: 'text' }] } },
+  expect([outcome, queries]).toMatchObject([
+    { status: 'ok', result: { files: [{ file: 'k3x9m2p7qa.f1', type: 'folder' }] } },
+    ["trashed = false and 'trips1' in parents"],
   ]);
 });
 

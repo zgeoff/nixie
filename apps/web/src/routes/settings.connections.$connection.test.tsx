@@ -22,7 +22,7 @@ test('it names each missing scope on the connection page, with its reason and th
 
   expect([...notice.querySelectorAll('li')].map((item) => item.textContent)).toStrictEqual([
     'gmail.modify: Google did not grant it. This holds back every gmail tool.',
-    'drive: its API is off in your Google Cloud project. This holds back full access to your Drive, so the drive tools reach only the files that nixie made.',
+    'drive: its API is off in your Google Cloud project. This holds back every drive tool.',
   ]);
 });
 
