@@ -1,6 +1,7 @@
 import type { JSONObject, Log } from '@heynixie/log/records';
 import { buildSchemaParser } from '@heynixie/tools/definition';
 import type { RegisteredTool, SchemaCheck, ToolSource } from '@heynixie/tools/definition';
+import type { Kysely, Transaction } from 'kysely';
 import { runProxiedCall } from '../call/run-proxied-call';
 import type { ProxiedCallResult } from '../call/run-proxied-call';
 import type { ProxyCalls } from '../call/types';
@@ -13,9 +14,10 @@ import type { ReadOverrides, ToolDeclaration, ToolForm } from '../types';
 import { buildProxiedTool } from './build-proxied-tool';
 
 export interface ToolCatalog extends ToolSource {
-  // Reads the tool rows again. The tool names and definitions change only here, so a read of them
-  // never waits on the database.
-  readonly refresh: () => Promise<void>;
+  // Reads the tool rows again, through the handle it is given when a write transaction holds the
+  // change that the rows must show. The tool names and definitions change only here, so a read of
+  // them never waits on the database.
+  readonly refresh: (db?: Kysely<unknown> | Transaction<unknown>) => Promise<void>;
 
   // Runs one approved call of a served tool through the same clearance as the model's call, once the
   // current form accepts its arguments. Null when the tool is not served.
@@ -81,9 +83,9 @@ export function createToolCatalog(
 
       return runProxiedCall({ tool, form: found.form, pinnedHash: found.hash, input }, calls);
     },
-    refresh: async () => {
-      const servers = await readServerRows(log.writer.db);
-      const rows = await readToolRows(log.writer.db);
+    refresh: async (db = log.writer.db) => {
+      const servers = await readServerRows(db);
+      const rows = await readToolRows(db);
 
       const live = new Set(
         servers.filter((server) => server.state !== 'removed').map((server) => server.server_id),
@@ -98,10 +100,10 @@ export function createToolCatalog(
             row.state === 'stopped_unfit'),
       );
 
-      const inForce = await readOverrides(log.writer.db);
+      const inForce = await readOverrides(db);
 
       const forms = await readFormsByHash(
-        log,
+        { deploymentKey: log.deploymentKey, writer: { ...log.writer, db } },
         listed.flatMap((row) => row.pinned_hash ?? []),
       );
 

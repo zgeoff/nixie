@@ -1,12 +1,13 @@
 import invariant from 'tiny-invariant';
 import { writeStepCommit } from '../step/write-step-commit';
 import { claimTask } from '../task/projection/claim-task';
-import type { StartedClaim, TaskLimits, TasksContext } from '../types';
+import type { StartedClaim, TaskLimits, TaskRunOptions, TasksContext } from '../types';
 import { seedTask } from './seed-task';
 
 export interface PausedTaskSeed {
   readonly starter: StartedClaim;
   readonly limits: TaskLimits;
+  readonly options?: Partial<TaskRunOptions>;
 }
 
 // A started task whose step met its limit, committed and paused.
@@ -15,7 +16,7 @@ export async function seedPausedTask(context: TasksContext, seed: PausedTaskSeed
     starter: seed.starter,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { limits: seed.limits },
+    options: { ...seed.options, limits: seed.limits },
   });
 
   const claim = await claimTask(context, { holder: 'seed-runner', leaseMs: 60_000, taskID });
