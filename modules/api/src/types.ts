@@ -19,6 +19,7 @@ import type {
   MemoryStore,
   MomentStore,
 } from '@heynixie/memory';
+import type { ModelMeter } from '@heynixie/models';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
 import type { DecisionPoint } from '@heynixie/policy/rules';
@@ -171,6 +172,13 @@ export interface APIContext extends TasksContext {
     taskIDs: readonly string[],
   ) => Promise<ReadonlyMap<string, ApprovalChainSession>>;
 
+  // The model gateway's control port, for the admin page's health. Absent, the server holds no
+  // gateway, and the page says so.
+  readonly gateway?: Pick<ModelMeter, 'readStatus' | 'readPlanLogins'>;
+
+  // The model keys that profiles name as stored. Absent, the server holds none.
+  readonly modelKeys?: ModelKeysPort;
+
   // absent, the server holds no computer to watch
   readonly computerWatch?: ComputerWatchPort;
 
@@ -196,6 +204,24 @@ export interface APIContext extends TasksContext {
     db: Kysely<unknown>,
     changeIDs: readonly string[],
   ) => Promise<ReadonlyMap<string, DefinitionNotice>>;
+}
+
+// A key that the admin page stores for the model profiles that name it as `stored:<name>`.
+export interface ModelKeySlot {
+  readonly name: string;
+  readonly profiles: readonly string[];
+
+  // null while no key is stored
+  readonly fingerprint: string | null;
+  readonly updatedAtMs: number | null;
+}
+
+// The API's way into the keys that model profiles name as stored. It holds no way to read a value.
+export interface ModelKeysPort {
+  readonly readSlots: () => Promise<readonly ModelKeySlot[]>;
+
+  // Stores the key under the name and returns its fingerprint, or null when no profile names it.
+  readonly write: (name: string, value: string) => Promise<{ readonly fingerprint: string } | null>;
 }
 
 export type HostTurnInputs = Pick<TurnInputs, 'list' | 'open' | 'set'>;

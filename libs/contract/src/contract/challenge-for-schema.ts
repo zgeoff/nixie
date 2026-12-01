@@ -27,6 +27,13 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
     target: z.string().min(1).max(500),
     trust: z.enum(['blocked', 'known', 'read', 'act']).optional(),
   }),
+  z.object({
+    kind: z.literal('admin'),
+    action: z.enum(['set_model_key', 'turn_connection_off', 'turn_connection_on']),
+
+    // the stored credential's name, or the connection's short ID: the key's value is never bound
+    target: z.string().min(1).max(200),
+  }),
   z.object({ kind: z.literal('register') }),
   z.object({ kind: z.literal('revoke'), passkeyID: z.string().min(1).max(200) }),
 ]);

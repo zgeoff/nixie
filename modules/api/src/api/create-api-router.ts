@@ -1,4 +1,5 @@
 import type { DefinitionsContext } from '@heynixie/definitions';
+import { createAdminProcedures } from '../admin/create-admin-procedures';
 import { createApprovalProcedures } from '../approval/create-approval-procedures';
 import { createComputerProcedures } from '../computer/create-computer-procedures';
 import { createConnectionProcedures } from '../connection/create-connection-procedures';
@@ -42,6 +43,7 @@ export function createAPIRouter(
   const views = createViewProcedures(context);
 
   return apiImplementer.router({
+    admin: createAdminProcedures(context),
     approvals: createApprovalProcedures(context, parts),
     backups: createBackupProcedures(context),
     calls: (context.readFeatureProcedures?.().calls ?? createCallsOffProcedures)(context),

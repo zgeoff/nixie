@@ -134,7 +134,14 @@ interface TestAPIOptions {
   // context holds.
   readonly extend?: (
     base: Pick<APIContext, 'log' | 'clock'> & { readonly contextClock: FakeClock },
-  ) => Pick<APIContext, 'readFeatureProcedures' | 'collectProposalHandlers' | 'readChainSessions'>;
+  ) => Pick<
+    APIContext,
+    | 'readFeatureProcedures'
+    | 'collectProposalHandlers'
+    | 'readChainSessions'
+    | 'gateway'
+    | 'modelKeys'
+  >;
 
   // the features that nixie.read reports as on, none when unset
   readonly features?: APIContext['features'];

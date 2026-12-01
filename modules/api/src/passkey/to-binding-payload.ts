@@ -29,6 +29,10 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
     };
   }
 
+  if (binding.kind === 'admin') {
+    return { kind: binding.kind, action: binding.action, target: binding.target };
+  }
+
   if (binding.kind === 'revoke') {
     return { kind: binding.kind, passkeyID: binding.passkeyID };
   }
