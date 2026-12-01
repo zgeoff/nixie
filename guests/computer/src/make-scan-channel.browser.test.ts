@@ -66,6 +66,16 @@ async function setupTest() {
     void send(answer);
   };
 
+  const browser = makeBrowserHandler({
+    home,
+    gate: channel,
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    checkAddress: () => true,
+    timeZone: 'UTC',
+    deniedRanges: [],
+    isHeadless: true,
+  });
+
   const running = runComputerGuest(
     {
       input: inbound.readable,
@@ -86,15 +96,7 @@ async function setupTest() {
       },
     },
     makeComputerHandler({
-      browser: makeBrowserHandler({
-        home,
-        gate: channel,
-        resolveHost: () => Promise.resolve(['127.0.0.1']),
-        checkAddress: () => true,
-        timeZone: 'UTC',
-        deniedRanges: [],
-        isHeadless: true,
-      }),
+      browser,
       shell: () => Promise.resolve({ kind: 'closed', ok: true }),
     }),
     10_000_000,
@@ -105,6 +107,8 @@ async function setupTest() {
     await writer.close();
 
     await running;
+
+    await browser.stop();
   });
 
   const waitForFrame = async (isWanted: (frame: ComputerGuestFrame) => boolean): Promise<void> => {
