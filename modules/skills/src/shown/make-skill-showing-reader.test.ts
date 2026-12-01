@@ -13,7 +13,11 @@ import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillReadTool } from '../skill/build-skill-read-tool';
+import { loadSkillPin } from '../skill/load-skill-pin';
+import { planSkillReload } from '../skill/plan-skill-reload';
 import { recordSkillPin } from '../skill/record-skill-pin';
+import { recordSkillReload } from '../skill/record-skill-reload';
+import type { SkillToolStatus } from './make-skill-showing-reader';
 import { makeSkillShowingReader } from './make-skill-showing-reader';
 import type { SkillShownTables } from './skill-shown-tables';
 
@@ -44,7 +48,11 @@ async function setupTest() {
   const inForce: { current: DefinitionsInForce | null } = { current: null };
   const serverIDs: string[] = [];
 
-  const knownNames = new Set(['web_fetch', 'memory_export', 'harbour.tides']);
+  const statuses = new Map<string, SkillToolStatus>([
+    ['web_fetch', 'known'],
+    ['memory_export', 'known'],
+    ['ferry.times', 'unlisted'],
+  ]);
 
   const reader = makeSkillShowingReader({
     log,
@@ -58,8 +66,62 @@ async function setupTest() {
         return serverIDs;
       },
     },
-    isToolKnown: (name) => (name.startsWith('ferry.') ? null : knownNames.has(name)),
+    pickToolStatus: (name) => statuses.get(name) ?? 'unknown',
   });
+
+  const writeDefinitions = async (skills: readonly TestSkill[]) => {
+    await mkdir(join(root, 'skills'), { recursive: true });
+    await writeFile(join(root, 'nixie.yaml'), 'format: 2\n');
+    await writeFile(join(root, 'persona.md'), '# Persona\n');
+
+    for (const skill of skills) {
+      await mkdir(join(root, 'skills', skill.name, 'references'), { recursive: true });
+      await writeFile(join(root, 'skills', skill.name, 'references', 'ports.md'), '# Ports\n');
+
+      await writeFile(
+        join(root, 'skills', skill.name, 'SKILL.md'),
+        [
+          '---',
+          `name: ${skill.name}`,
+          'description: Reads a table.',
+          'tools:',
+          ...skill.tools.map((tool) => `  - ${tool}`),
+          '---',
+          skill.body,
+        ].join('\n'),
+      );
+    }
+
+    const seeded = await runSeed({
+      tasks: buildTestTaskSeed(),
+      log,
+      source: createPathSource({ directory: root }),
+      buildPolicy: () => ({ rules: [], tools: [] }),
+    });
+
+    invariant(seeded.inForce);
+
+    inForce.current = seeded.inForce;
+
+    return seeded.inForce;
+  };
+
+  const readPinHashes = async () => {
+    const pin = await loadSkillPin(log, 'conversation');
+
+    invariant(pin);
+
+    return {
+      skillHashes: pin.map((skill) => skill.skillHash),
+      hashOf: (name: string) => {
+        const pinned = pin.find((skill) => skill.name === name);
+
+        invariant(pinned);
+
+        return pinned.skillHash;
+      },
+    };
+  };
 
   const readTool = buildSkillReadTool({
     log,
@@ -97,55 +159,32 @@ async function setupTest() {
     },
     seed: {
       pinnedSkills: async (skills: readonly TestSkill[]) => {
-        await mkdir(join(root, 'skills'), { recursive: true });
-        await writeFile(join(root, 'nixie.yaml'), 'format: 2\n');
-        await writeFile(join(root, 'persona.md'), '# Persona\n');
+        const seeded = await writeDefinitions(skills);
 
-        for (const skill of skills) {
-          await mkdir(join(root, 'skills', skill.name, 'references'), { recursive: true });
-          await writeFile(join(root, 'skills', skill.name, 'references', 'ports.md'), '# Ports\n');
-
-          await writeFile(
-            join(root, 'skills', skill.name, 'SKILL.md'),
-            [
-              '---',
-              `name: ${skill.name}`,
-              'description: Reads a table.',
-              'tools:',
-              ...skill.tools.map((tool) => `  - ${tool}`),
-              '---',
-              skill.body,
-            ].join('\n'),
-          );
-        }
-
-        const seeded = await runSeed({
-          tasks: buildTestTaskSeed(),
-          log,
-          source: createPathSource({ directory: root }),
-          buildPolicy: () => ({ rules: [], tools: [] }),
-        });
-
-        invariant(seeded.inForce);
-
-        inForce.current = seeded.inForce;
-
-        const pin = await recordSkillPin(log, {
+        await recordSkillPin(log, {
           thread: 'conversation',
-          inForce: seeded.inForce,
+          inForce: seeded,
           list: skills.map((skill) => skill.name),
         });
 
-        return {
-          skillHashes: pin.map((skill) => skill.skillHash),
-          hashOf: (name: string) => {
-            const pinned = pin.find((skill) => skill.name === name);
+        return readPinHashes();
+      },
+      reloadedSkills: async (skills: readonly TestSkill[]) => {
+        const seeded = await writeDefinitions(skills);
+        const pinned = await loadSkillPin(log, 'conversation');
 
-            invariant(pinned);
+        invariant(pinned);
 
-            return pinned.skillHash;
-          },
-        };
+        const plan = planSkillReload({
+          pinned,
+          inForce: seeded,
+          list: skills.map((skill) => skill.name),
+          name: null,
+        });
+
+        await recordSkillReload(log, { thread: 'conversation', inForce: seeded, plan });
+
+        return readPinHashes();
       },
     },
   };
@@ -233,6 +272,38 @@ test('it shows a skill again in a new session of the same thread', async () => {
 
   expect(showing?.skills).toStrictEqual([
     { name: 'tide-tables', skillHash: pin.hashOf('tide-tables'), body: '# Tides' },
+  ]);
+});
+
+test('it shows the new body after a reload moves the pin to a new version', async () => {
+  const ctx = await setupTest();
+
+  const pin = await ctx.seed.pinnedSkills([
+    { name: 'tide-tables', tools: ['web_fetch'], body: '# Tides' },
+  ]);
+
+  const run = buildMockToolContext({
+    run: {
+      tools: ['web_fetch'],
+      stepRunID: 'step-1@1',
+      session: { key: crypto.randomUUID(), invalidatedThrough: 0 },
+    },
+  }).run;
+
+  await ctx.writeShown([pin.hashOf('tide-tables')], run);
+
+  const reloaded = await ctx.seed.reloadedSkills([
+    { name: 'tide-tables', tools: ['web_fetch'], body: '# Tides\n\nRead the spring tides too.' },
+  ]);
+
+  const showing = await ctx.readSkillsToShow('web_fetch', run);
+
+  expect(showing?.skills).toStrictEqual([
+    {
+      name: 'tide-tables',
+      skillHash: reloaded.hashOf('tide-tables'),
+      body: '# Tides\n\nRead the spring tides too.',
+    },
   ]);
 });
 

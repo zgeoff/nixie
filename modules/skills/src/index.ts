@@ -45,5 +45,5 @@ export { mapSkillProposalRecord } from './skill/map-skill-proposal-record';
 export { skillsWriteApprovedCodec } from './write/skills-write-approved-codec';
 export { skillsWriteAppliedCodec } from './write/skills-write-applied-codec';
 export { skillsRecordTopics } from './skill/skills-record-topics';
-export type { SkillShowingContext } from './shown/make-skill-showing-reader';
+export type { SkillShowingContext, SkillToolStatus } from './shown/make-skill-showing-reader';
 export { makeSkillShowingReader } from './shown/make-skill-showing-reader';

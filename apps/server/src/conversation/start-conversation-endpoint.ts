@@ -45,6 +45,7 @@ import {
 import { buildSilentEndTool } from '@heynixie/sessions/turn';
 import type { WorkerTool } from '@heynixie/sessions/worker';
 import type { SkillVendorContext } from '@heynixie/skills';
+import { makeSkillShowingReader } from '@heynixie/skills';
 import { buildTaskStartTool } from '@heynixie/tasks/runner';
 import { buildTaskReportTool, buildTasksRunsTool } from '@heynixie/tasks/runs';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
@@ -78,6 +79,8 @@ import { buildPlacesProposeTool } from '../place/build-places-propose-tool';
 import { buildMandateTool } from '../rule/build-mandate-tool';
 import { buildRulesListTool } from '../rule/build-rules-list-tool';
 import { makeReadZone } from '../server/make-read-zone';
+import { pickSkillToolStatus } from '../skill/pick-skill-tool-status';
+import { readRunSkillList } from '../skill/read-run-skill-list';
 import { buildTaskStartBounds } from '../task/build-task-start-bounds';
 import type { BuildCodingStart, ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
@@ -501,6 +504,14 @@ export async function startConversationEndpoint(
     readOwnValues: tools.readOwnValues,
     readHeldBackTools: tools.readHeldBackTools,
     readLiveConnections: tools.readLiveConnections,
+    readSkillsToShow: makeSkillShowingReader({
+      log: options.context.log,
+      logger: options.log,
+      readInForce: tools.readInForce,
+      readSkillList: readRunSkillList,
+      registry,
+      pickToolStatus: (name) => pickSkillToolStatus(name, registry),
+    }),
     proposalConfig: buildProposalConfig(options.config),
     requireStepHeld: (tx, run) => requireStepHeld(tx, run, options.context.clock.now()),
     retry: options.config.tools.retry,

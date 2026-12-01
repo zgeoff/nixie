@@ -68,6 +68,7 @@ fails a PR that changes a feature with no verdict.
 | trusted-places     | Trust a site once                         | [references/feature-trusted-places.md](references/feature-trusted-places.md)         |
 | place-trust-card   | Trust a place from a card                 | [references/feature-place-trust-card.md](references/feature-place-trust-card.md)     |
 | job-skills         | Give a job its skills                     | [references/feature-job-skills.md](references/feature-job-skills.md)                 |
+| skill-tools        | Show skills before tools                  | [references/feature-skill-tools.md](references/feature-skill-tools.md)               |
 | calls-off          | Turn calls off                            | [references/feature-calls-off.md](references/feature-calls-off.md)                   |
 | devices-off        | Turn devices off                          | [references/feature-devices-off.md](references/feature-devices-off.md)               |
 | mcp-off            | Turn MCP off                              | [references/feature-mcp-off.md](references/feature-mcp-off.md)                       |
@@ -149,11 +150,11 @@ command runs on the registry's first target.
 
 <!-- repo: targets -->
 
-| Target    | Start with                                                  | Access     | Notes                                                               |
-| --------- | ----------------------------------------------------------- | ---------- | ------------------------------------------------------------------- |
-| `local`   | `bun verify use --target local`, then `bun verify up`       | read-write | Test build, scripted model.                                         |
-| `preview` | `bun verify use --target preview`, then `bun verify attach` | read-write | The PR's preview, real model; [setup](references/preview-setup.md). |
-| `prod`    | `bun verify use --target prod`, then `bun verify attach`    | read-only  | [The prod check](references/prod-check.md).                         |
+| Target    | Start with                                                  | Access     | Notes                                                         |
+| --------- | ----------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
+| `local`   | `bun verify use --target local`, then `bun verify up`       | read-write | Test build, scripted model.                                   |
+| `preview` | `bun verify use --target preview`, then `bun verify attach` | read-write | PR preview, real model; [setup](references/preview-setup.md). |
+| `prod`    | `bun verify use --target prod`, then `bun verify attach`    | read-only  | [The prod check](references/prod-check.md).                   |
 
 <!-- /repo -->
 
@@ -179,7 +180,7 @@ command's flags, or `<group> --help` for a group such as `action`.
 Declare the registry in
 [`create-verify-registry.ts`](../../../verify/src/verify/create-verify-registry.ts) and each
 feature's paths in [`build-feature-files.ts`](../../../verify/src/verify/build-feature-files.ts).
-Put code that every turn runs in its core paths.
+Put code every turn runs in core paths.
 
 <!-- /repo -->
 

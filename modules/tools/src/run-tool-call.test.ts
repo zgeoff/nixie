@@ -5776,6 +5776,63 @@ test('it marks the shown skills under the sequence of the refused result', async
   ]);
 });
 
+test('it opens exactly one proposal for an asking tool, from the retry of the call its skill refused', async () => {
+  const shown = { current: false };
+
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'files_delete',
+        execution: 'queued',
+        declaration: { effects: ['delete'] },
+      }),
+    ],
+    readSkillsToShow: () => {
+      const showing = shown.current
+        ? null
+        : {
+            skills: [{ name: 'tidy-files', skillHash: 'a'.repeat(64), body: '# Tidy' }],
+            writeShown: () => {
+              shown.current = true;
+
+              return Promise.resolve();
+            },
+          };
+
+      return Promise.resolve(showing);
+    },
+  });
+
+  const run = {
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['files_delete'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+  };
+
+  await runToolCall(
+    { tool: 'files_delete', input: { query: 'old' }, toolUseID: 'toolu_1' },
+    run,
+    ctx.options,
+  );
+
+  const retried = await runToolCall(
+    { tool: 'files_delete', input: { query: 'old' }, toolUseID: 'toolu_2' },
+    run,
+    ctx.options,
+  );
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  const proposals = entries.filter((entry) => entry.record.kind === 'policy.action_proposed');
+
+  expect([retried.content, proposals.length]).toStrictEqual([
+    [{ type: 'text', text: expect.stringMatching(/^Waiting for approval as `[^`]+`\./u) }],
+    1,
+  ]);
+});
+
 test('it runs a call whose context was shown its skills as any call runs', async () => {
   const ctx = await setupTest({
     tools: [buildMockToolDefinition({ name: 'notes_read' })],

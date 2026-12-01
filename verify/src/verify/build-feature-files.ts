@@ -401,6 +401,16 @@ const ownPaths = {
     'apps/server/src/skill/**',
     ...definitions,
   ],
+  'skill-tools': [
+    'modules/skills/src/shown/**',
+    'modules/skills/src/skill/build-skill-read-tool.ts',
+    'modules/tools/src/skill-showing/**',
+    'modules/tools/src/run-tool-call.ts',
+    'modules/tools/src/call-record/write-showing-call.ts',
+    'apps/server/src/skill/**',
+    'apps/server/src/conversation/start-conversation-endpoint.ts',
+    'verify/src/verify/harness/skill-tool-definitions.ts',
+  ],
   'spend-routes': [
     ...spend,
     'apps/model-gateway/**',

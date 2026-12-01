@@ -116,6 +116,97 @@ The next turn's catalog renders the new pin. The server names each skill the rel
 turn's [events block](./conversation-turns.md#the-events-block), and tells the model to read the
 skill again, because a body the model read before the reload stays in its context.
 
+## A skill's body before its tools
+
+A skill's `tools` field names the tools the skill is for, in the forms that
+[the definitions](./definitions.md#skills) list. The first time a model calls one of those tools in
+a context, nixie refuses the call and puts the skill's pinned body in its result, so the model reads
+the skill before the call does anything. The model then makes the call again, and the retry goes on
+as any call does. Without this step, a body reaches the model only through `skill_read`, and a
+compaction drops a body read before it with no sign to the model.
+
+A context is one stretch of the model's memory that nixie can name with a random key:
+
+- **A conversation or job run turn.** The key of the session the turn runs on. A compaction or a
+  rebuild opens a session under a new key, so every body counts as unshown again after it.
+- **A worker run.** The worker's own tool run ID. A worker shares its caller's thread and pin but
+  not its caller's context, so a body its caller read counts for nothing in the worker. nixie never
+  compacts a worker, so a worker's context lasts its worker run.
+
+A session that an older release opened under a key of the form `opening-<sequence>` shows no skill,
+because a sequence number never keys a stored row. Its calls run at once until a compaction or a
+rebuild opens a session under a random key.
+
+A call can show only the skills that `skill_read` can read in its run: the pinned skills on the
+run's [skill list](#skill-lists). The step reads the pin and records none, so a thread with no pin
+yet shows nothing. A reload moves the pin to a new skill hash, and a context that was shown the old
+version is shown the new one at its next call of a listed tool.
+
+### The refusal
+
+The step runs right after the input check of a listed tool, before nixie resolves the call's input
+or reaches its destinations, as [the call steps](../connectors/tool-calls.md#the-call-steps)
+describe. A refused call therefore reads nothing from a provider, and it records its call with no
+decision, so no rule runs and no proposal opens. A tool off the run's tool list skips the step, and
+the decision point denies it as before.
+
+One refusal holds every unshown skill that names the tool, in name order. It opens with nixie's
+sentence, then gives each body inside its own
+`<tool-result source="untrusted" skill="<name>" version="<skill hash>">` element, which carries a
+random ID that the body cannot close early, because a vendored body is someone else's text. The
+whole reply stays within 20,000 UTF-8 bytes, twice the CLI's tool output limit in tokens less 4,000,
+because the CLI cuts a longer result and the cut would drop a body's closing tag. A body past the
+room left gets one line in its place that tells the model to read the skill with `skill_read`, and
+that skill still counts as shown, so a long skill never refuses every call. A skill whose line no
+longer fits stays out of the refusal and unshown, and the next call of the tool shows it.
+
+Calls in one model request run side by side, and each reads the shown rows when it reaches the step.
+A sibling that reads after the refusal's rows commit runs before the model has read the body. The
+model still reads the body with that batch's results, before its next request.
+
+Holding a skill and calling one of its tools is the authority to see its body. The step never asks
+the decision point, so a deployment that denies `skill_read` by rule still shows a body on the first
+call of a listed tool. The [vendor report](#vendored-skills) lists a vendored skill's `tools`, so
+the user who merges it sees which calls show it.
+
+### Shown rows
+
+Each refusal writes one row per skill it shows or names into `skill_shown`, in the transaction of
+its result record, so a skill counts as shown only once its result commits. A `skill_read` that
+returns the instructions, with no path or with the path `SKILL.md`, writes a row for its skill the
+same way when the skill lists tools. A `skill_read` of any other file writes none. A row holds the
+context key, the skill hash, the thread, the step key and lease generation of the call, and the
+sequence of the result record.
+
+A row counts only while the model's context still holds the body, and a step attempt that fails
+leaves the session at its last committed boundary, as [compaction](./compaction.md) describes. A row
+counts when one of these holds:
+
+- it belongs to a worker run, whose calls run in no step;
+- it belongs to the step attempt that is calling now;
+- its step committed after it, the newest start of that step before the commit has the row's
+  generation, and a turn ended between the row and the commit.
+
+A row of a failed attempt, or of a late call from an attempt whose lease expired, never counts,
+because the rerun forks the session from the boundary before it and starts under the next
+generation. A step that commits only a limit result keeps its old session boundary and writes no
+turn record, so its rows never count either. To decide, the server reads the context's rows, then
+the thread's step and turn records from the newest commit before the oldest row.
+
+A forget ends the session, and the next step opens a session under a new key, so no row of the old
+key can count again. A forget therefore removes no row. The rows stay in the database, a few per
+session and per worker run that calls a listed tool, and they hold a key, a hash, a thread, a step
+and sequences, none of the user's content.
+
+### An unknown name
+
+The seed and `skill_write` refuse no skill for a name in `tools`, because a proxied MCP server lists
+its tools after the seed runs. The server logs `skills.tool_unknown` at `warn` once per skill
+version and name, the first time a run that holds the skill calls one of its tools, for a name the
+registry does not know. A name under a configured MCP server that has no tool in the registry yet
+logs nothing, and the server checks it again at the next call, because that server's tools may still
+appear.
+
 ## No skill from the SDK
 
 Every model loop sets `skills: []`, `verbatimPrompts: true` and the setting

@@ -43,6 +43,7 @@ import { runDeviceLayout } from './run-device-layout';
 import { runDeviceShow } from './run-device-show';
 import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
+import { skillToolDefinitions } from './skill-tool-definitions';
 import { startAPIRelay } from './start-api-relay';
 import { startFakeRateSite } from './start-fake-rate-site';
 import { trustSite } from './trust-site';
@@ -148,10 +149,15 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_JOB_SKILLS=1 puts 2 skills and a job in the definitions: the job lists
   // one skill and fires every 5 minutes.
   const isJobSkillsOn = process.env['NIXIE_VERIFY_JOB_SKILLS'] === '1';
+
+  // A start with NIXIE_VERIFY_SKILL_TOOLS=1 puts a skill written for the time tool and a job that
+  // holds both in the definitions.
+  const isSkillToolsOn = process.env['NIXIE_VERIFY_SKILL_TOOLS'] === '1';
   const push = buildPushConfig();
 
   const nixie = await createSpawnedNixie(stack, {
     ...(isJobSkillsOn ? jobSkillDefinitions : {}),
+    ...(isSkillToolsOn ? skillToolDefinitions : {}),
     ...(isComputerOff ? { isComputerOff: true } : {}),
     ...(isDevicesOff ? { isDevicesOff: true } : {}),
     ...(isMcpOff ? { isMcpOff: true } : {}),

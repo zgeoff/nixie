@@ -10,6 +10,11 @@ export const lastFeatures = [
     ...buildFeatureFiles('job-skills'),
   },
   {
+    name: 'skill-tools',
+    summary: 'Show skills before tools',
+    ...buildFeatureFiles('skill-tools'),
+  },
+  {
     name: 'calls-off',
     summary: 'Turn calls off',
     ...buildFeatureFiles('calls-off'),

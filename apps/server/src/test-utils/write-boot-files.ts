@@ -29,6 +29,9 @@ interface BootSkill {
 
   // the text under the frontmatter of SKILL.md
   readonly body: string;
+
+  // the frontmatter's tools list, which the frontmatter leaves out when absent
+  readonly tools?: readonly string[];
 }
 
 export interface BootFileExtras {
@@ -150,9 +153,11 @@ async function writeDefinitions(definitionsDir: string, files: DefinitionsFiles)
 
     await mkdir(skillDir, { recursive: true });
 
+    const tools = (skill.tools ?? []).map((tool) => `  - ${tool}\n`).join('');
+
     await writeFile(
       join(skillDir, 'SKILL.md'),
-      `---\nname: ${skill.name}\ndescription: ${skill.description}\n---\n${skill.body}\n`,
+      `---\nname: ${skill.name}\ndescription: ${skill.description}\n${tools === '' ? '' : `tools:\n${tools}`}---\n${skill.body}\n`,
     );
   }
 

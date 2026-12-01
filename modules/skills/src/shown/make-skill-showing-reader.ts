@@ -3,6 +3,7 @@ import { loadSkillFrontmatters, loadSkillVersions } from '@heynixie/definitions'
 import type { Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { SkillShowing, ToolRegistry, ToolRun } from '@heynixie/tools/definition';
+import { match } from 'ts-pattern';
 import { loadSkillPin } from '../skill/load-skill-pin';
 import { findShownContext } from './find-shown-context';
 import { isSkillForTool } from './is-skill-for-tool';
@@ -10,16 +11,17 @@ import { readShownHashes } from './read-shown-hashes';
 import { toSkillBody } from './to-skill-body';
 import { writeShownMarks } from './write-shown-marks';
 
+// What the registry knows of a tools entry. An unlisted name sits under a configured server that has
+// not listed its tools yet, so its tools may still appear.
+export type SkillToolStatus = 'known' | 'unknown' | 'unlisted';
+
 export interface SkillShowingContext {
   readonly log: Log;
   readonly logger: Logger;
   readonly readInForce: () => DefinitionsInForce | null;
   readonly readSkillList: (run: ToolRun, inForce: DefinitionsInForce | null) => readonly string[];
   readonly registry: Pick<ToolRegistry, 'serverIDs'>;
-
-  // true for a known tool name, false for an unknown one, and null for a name under a configured
-  // server that has not listed its tools yet
-  readonly isToolKnown: (name: string) => boolean | null;
+  readonly pickToolStatus: (name: string) => SkillToolStatus;
 }
 
 // Reads the skills a call shows: the pinned skills the run may read, whose tools list names the
@@ -136,20 +138,20 @@ function writeUnknownNames(
       continue;
     }
 
-    const isKnown = context.isToolKnown(name);
+    match(context.pickToolStatus(name))
+      .with('unlisted', () => {})
+      .with('known', () => {
+        checkedNames.add(key);
+      })
+      .with('unknown', () => {
+        checkedNames.add(key);
 
-    if (isKnown === null) {
-      continue;
-    }
-
-    checkedNames.add(key);
-
-    if (!isKnown) {
-      context.logger(
-        'skills.tool_unknown',
-        { skill: skill.name, skillHash: skill.skillHash, tool: name },
-        'warn',
-      );
-    }
+        context.logger(
+          'skills.tool_unknown',
+          { skill: skill.name, skillHash: skill.skillHash, tool: name },
+          'warn',
+        );
+      })
+      .exhaustive();
   }
 }

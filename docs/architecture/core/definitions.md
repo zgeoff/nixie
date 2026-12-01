@@ -143,9 +143,9 @@ frontmatter. The seed refuses the whole snapshot when any skill fails one of its
 error lists each file with its fault:
 
 1. The `SKILL.md` frontmatter follows the format's rules for its name, description, compatibility
-   and metadata fields, and its name matches the folder's name. The seed ignores the fields the
-   format leaves to each product, and keeps `allowed-tools` only to show it, because a skill grants
-   nothing.
+   and metadata fields, and its name matches the folder's name. A `tools` field, when present, is a
+   list of non-empty names. The seed ignores the other fields the format leaves to each product, and
+   keeps `allowed-tools` only to show it, because a skill grants nothing.
 2. Every file is UTF-8 text within the size limits, which the filter checks for every source.
 3. No file holds an invisible or bidirectional control character, such as a tag character, a
    zero-width space or a right-to-left override, because such a character hides text from the person
@@ -162,6 +162,16 @@ frontmatter and its files, and the version stays after a later seed changes the 
 pinned to it keeps reading it. A new or changed skill applies with the seed, with no confirmation,
 because a skill widens nothing. The seed's record lists the skills it added, changed and removed
 against the definitions it replaced, as the skill notice.
+
+A skill's `tools` field lists the tools whose first call in a context shows the model the skill's
+body, as [a skill's body before its tools](./skills.md#a-skills-body-before-its-tools) describes.
+Each entry takes one of the forms of a task definition's tool list: nixie's own name, such as
+`web_fetch`, the name the model sees, such as `mcp__nixie__web_fetch`, or `<server>.*` for every
+tool of a configured MCP server. The stored version keeps each name once, in the order written, and
+a version stored before the field existed reads back with an empty list. A name that no tool answers
+to fails no seed, because a proxied server lists its tools after the seed; the server logs it as
+`skills.tool_unknown` instead. The skill hash covers the `SKILL.md` text, so a change to `tools`
+makes a new skill version, which reaches a task's pin only through a reload.
 
 The seed stores the conversation's skill list from the manifest's `skills` field, and the list holds
 every skill when the field is unset. A listed name with no skill folder fails the snapshot, because

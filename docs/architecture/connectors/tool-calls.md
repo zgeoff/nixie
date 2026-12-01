@@ -30,7 +30,9 @@ endpoint issues a step token for each turn and revokes it once the turn ends, an
 arrives with it carries the identity of the turn's step: the step key, which identifies the step in
 the log, and the generation of the step's lease. Each call carries the key of the conversation
 session the turn runs on too, which a tool that keeps something for one session, such as the web
-fetch tool's links, keys its rows by.
+fetch tool's links, keys its rows by. A job run's turn runs through the same step code, so its calls
+carry its step identity and the key of the job's own session too. A worker's calls arrive under the
+worker's tool run token and carry neither.
 
 A runner that takes over an expired lease runs the same step at the next generation, so the guest of
 the step it replaced keeps a generation that no longer matches the lease the task holds now. The
@@ -115,15 +117,20 @@ own name or its SDK name, stays out of the tool list, and the endpoint logs the 
 
 ## The call steps
 
-Each call runs through five steps in order:
+Each call runs through six steps in order:
 
 1. The endpoint checks the input of a listed tool against its input schema. An input that breaks the
    schema never reaches the decision point.
-2. It asks the decision point, with the tool run's tool list.
-3. It records the call with its decision, before the tool runs.
-4. It runs an allowed direct tool, or passes an allowed queued call to the action queue and waits a
+2. When a skill the run holds lists the tool and the call's context has not been shown it, the
+   endpoint records the call with no decision and refuses it with the skill's body, as
+   [a skill's body before its tools](../core/skills.md#a-skills-body-before-its-tools) describes.
+   The refusal comes before the endpoint resolves the call's input, reaches its destinations or asks
+   the decision point, so it reads nothing from a provider and opens no proposal.
+3. It asks the decision point, with the tool run's tool list.
+4. It records the call with its decision, before the tool runs.
+5. It runs an allowed direct tool, or passes an allowed queued call to the action queue and waits a
    bounded time for its outcome.
-5. It checks a typed result against the output schema, and records the result.
+6. It checks a typed result against the output schema, and records the result.
 
 A tool missing from the tool run's list skips the schema check, and the decision point denies it at
 its registry or scope stage, the first two of [its stages](../policy/decision-point.md#the-stages),
@@ -137,19 +144,20 @@ the 2 exceptions, which the paragraphs after the table cover. Claude Code serial
 content as JSON for the model and drops any content blocks beside it, so a tool cannot send the
 model a typed object and a different text rendering of it:
 
-| Outcome           | What the model receives                                             | Error |
-| ----------------- | ------------------------------------------------------------------- | ----- |
-| Allowed, direct   | The tool's typed result                                             | No    |
-| Allowed, queued   | The action's typed result once it is done                           | No    |
-| Queued, not done  | The action ID, once the wait runs out                               | No    |
-| Queued, failed    | The action ID and its reason                                        | No    |
-| Proxied, refused  | The server's reason inside `tool-result` markers                    | Yes   |
-| Denied            | The decision point's sentence                                       | Yes   |
-| Asked             | "Waiting for approval as `<shortID>`", with the proposal's short ID | No    |
-| Invalid input     | The schema errors                                                   | Yes   |
-| Tool error        | The tool's message, or what it threw                                | Yes   |
-| Connector failure | One JSON object that holds a connector error code                   | Yes   |
-| Result off schema | A refusal with the tool's name                                      | Yes   |
+| Outcome             | What the model receives                                               | Error |
+| ------------------- | --------------------------------------------------------------------- | ----- |
+| Allowed, direct     | The tool's typed result                                               | No    |
+| Allowed, queued     | The action's typed result once it is done                             | No    |
+| Queued, not done    | The action ID, once the wait runs out                                 | No    |
+| Queued, failed      | The action ID and its reason                                          | No    |
+| Proxied, refused    | The server's reason inside `tool-result` markers                      | Yes   |
+| Denied              | The decision point's sentence                                         | Yes   |
+| Asked               | "Waiting for approval as `<shortID>`", with the proposal's short ID   | No    |
+| Invalid input       | The schema errors                                                     | Yes   |
+| Skill to read first | nixie's sentence, then each skill's body inside `tool-result` markers | Yes   |
+| Tool error          | The tool's message, or what it threw                                  | Yes   |
+| Connector failure   | One JSON object that holds a connector error code                     | Yes   |
+| Result off schema   | A refusal with the tool's name                                        | Yes   |
 
 A direct tool can return images beside its typed result, and the model then receives content blocks
 in place of structured content: the typed result as JSON in one text block, then one image block for

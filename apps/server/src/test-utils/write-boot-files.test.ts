@@ -342,6 +342,41 @@ test('it writes each task definition into its folder and puts the definitions at
   ]);
 });
 
+test.each([
+  {
+    label: 'with a tools list',
+    tools: ['time_now', 'harbour.*'],
+    text: '---\nname: tide-tables\ndescription: Reads a tide table.\ntools:\n  - time_now\n  - harbour.*\n---\n# Tides\n',
+  },
+  {
+    label: 'with no tools list',
+    tools: undefined,
+    text: '---\nname: tide-tables\ndescription: Reads a tide table.\n---\n# Tides\n',
+  },
+])('it writes the SKILL.md of a skill $label', async (row) => {
+  const ctx = await setupTest();
+
+  await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    skills: [
+      {
+        name: 'tide-tables',
+        description: 'Reads a tide table.',
+        body: '# Tides',
+        ...(row.tools === undefined ? {} : { tools: row.tools }),
+      },
+    ],
+  });
+
+  const text = await readFile(
+    join(ctx.directory, 'definitions', 'skills', 'tide-tables', 'SKILL.md'),
+    'utf8',
+  );
+
+  expect(text).toBe(row.text);
+});
+
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {
   const ctx = await setupTest();
 
