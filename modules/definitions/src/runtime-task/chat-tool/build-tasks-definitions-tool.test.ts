@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { readDefinitionTaskInTransaction, writeTaskControl } from '@heynixie/tasks/task';
+import { buildSchemaParser } from '@heynixie/tools/definition';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildTestDefineInput } from '../../test-utils/build-test-define-input';
@@ -50,12 +51,19 @@ test('it lists a definition from the repo with the default task tools', async ()
           name: 'Water the tomatoes',
           enabled: true,
           isInForce: true,
+          outOfForce: null,
+          removedBy: null,
           held: null,
-          isUnreadable: false,
-          trigger: expect.any(Object),
+          trigger: {
+            schedule: {
+              repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'], starts: '2026-11-20' },
+              zone: 'owner',
+              catchUp: 'once',
+            },
+          },
           rendered: 'every Friday at 08:00 (UTC)',
           next: 'Fri 12 Mar',
-          tools: expect.arrayContaining(['tasks.list', 'task.message']),
+          tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
           origin: 'definitions',
         },
       ],
@@ -121,7 +129,28 @@ test('it lists a disabled definition as out of force with no next fire', async (
   expect(outcome).toStrictEqual({
     status: 'ok',
     result: {
-      definitions: [expect.objectContaining({ enabled: false, isInForce: false, next: null })],
+      definitions: [
+        {
+          definitionID: 'water-the-tomatoes',
+          name: 'Water the tomatoes',
+          enabled: false,
+          isInForce: false,
+          outOfForce: 'disabled',
+          removedBy: null,
+          held: null,
+          trigger: {
+            schedule: {
+              repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'], starts: '2026-11-20' },
+              zone: 'owner',
+              catchUp: 'once',
+            },
+          },
+          rendered: 'every Friday at 08:00 (UTC)',
+          next: null,
+          tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+          origin: 'definitions',
+        },
+      ],
     },
   });
 });
@@ -140,15 +169,41 @@ test('it lists a definition whose version is lost as unreadable', async () => {
     status: 'ok',
     result: {
       definitions: [
-        expect.objectContaining({
-          isUnreadable: true,
-          isInForce: false,
+        {
+          definitionID: 'water-the-tomatoes',
           name: null,
+          enabled: false,
+          isInForce: false,
+          outOfForce: 'unreadable',
+          removedBy: null,
+          held: null,
+          trigger: null,
+          rendered: null,
           next: null,
-        }),
+          tools: [],
+          origin: 'nixie',
+        },
       ],
     },
   });
+});
+
+test('it gives a result that matches its own output schema, with a removed definition', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRepoTask('water-the-tomatoes', buildTestTaskYaml());
+  await ctx.seed();
+
+  await requestDefinitionChange(ctx.context, {
+    kind: 'undefine',
+    definitionID: 'water-the-tomatoes',
+  });
+
+  const outcome = await ctx.list();
+
+  invariant(outcome.status === 'ok', 'the list read the definitions');
+
+  expect(buildSchemaParser(ctx.tool.output)(outcome.result)).toStrictEqual({ isValid: true });
 });
 
 test('it returns an error before the definitions are started', async () => {

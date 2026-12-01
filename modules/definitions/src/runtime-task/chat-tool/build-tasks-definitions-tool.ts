@@ -11,8 +11,14 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
     description:
       'Lists every task definition: its ID, name, trigger in words, next fire and ' +
       'tools, whether it is in force, and whether it comes from the definitions repo or from ' +
-      'a change made here. A definition that the user stopped, paused or held at a limit shows ' +
-      'that hold in held, and no next fire until the user acts on it.',
+      'a change made here. Use it to see which tasks you have and when they fire, and before ' +
+      'you change one with task.define or remove one with task.undefine. To check what a task ' +
+      'did, use tasks.runs. A definition that the user stopped, paused or held at a limit shows ' +
+      'that hold in held, and no next fire until the user acts on it. A definition out of force ' +
+      'says why in outOfForce: disabled, spent for a one-shot that fired or was skipped, ' +
+      'removed, or unreadable for a version whose body is lost. A removed one gives in ' +
+      'removedBy the changeID that task.undefine returned, and has nothing left for ' +
+      'task.undefine to remove.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',
@@ -26,8 +32,21 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
               name: { type: ['string', 'null'] },
               enabled: { type: 'boolean' },
               isInForce: { type: 'boolean' },
+              outOfForce: {
+                type: ['string', 'null'],
+                enum: ['disabled', 'spent', 'removed', 'unreadable', null],
+                description:
+                  'why the definition is out of force, or null when it is in force: spent for a ' +
+                  'one-shot whose time has fired or was skipped, removed for one that a change ' +
+                  'removed, unreadable for a version whose body is lost',
+              },
+              removedBy: {
+                type: ['string', 'null'],
+                description:
+                  'the short ID of the change that removed the definition, the changeID that ' +
+                  'task.undefine returned; null unless outOfForce is removed',
+              },
               held: { type: ['string', 'null'], enum: ['stopped', 'paused', 'limit', null] },
-              isUnreadable: { type: 'boolean' },
               trigger: { type: ['object', 'null'] },
               rendered: { type: ['string', 'null'] },
               next: { type: ['string', 'null'] },
@@ -39,8 +58,9 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
               'name',
               'enabled',
               'isInForce',
+              'outOfForce',
+              'removedBy',
               'held',
-              'isUnreadable',
               'trigger',
               'rendered',
               'next',

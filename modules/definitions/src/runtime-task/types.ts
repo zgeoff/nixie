@@ -4,6 +4,8 @@ import type { InForceSeedOptions } from '../seed/run-in-force-seed';
 import type { CheckTaskStart } from '../task/types';
 import type { DefinitionOperation } from '../types';
 
+export type OutOfForce = 'disabled' | 'spent' | 'removed' | 'unreadable';
+
 export type DefinitionRefusal =
   | { readonly code: 'ID_TAKEN' }
   | { readonly code: 'NOT_FOUND' }

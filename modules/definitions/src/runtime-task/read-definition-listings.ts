@@ -4,9 +4,11 @@ import { readDefinitionHold } from '@heynixie/tasks/task';
 import { readSpentOneShots } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables } from '../types';
+import { pickOutOfForce } from './pick-out-of-force';
 import type { TriggerViewOptions } from './read-definition-forms';
 import { readDefinitionForms, readRenderedTrigger } from './read-definition-forms';
 import { readTaskDefinitionsOverlay } from './read-task-definitions-overlay';
+import type { OutOfForce } from './types';
 
 export interface DefinitionListing {
   readonly definitionID: string;
@@ -15,11 +17,11 @@ export interface DefinitionListing {
   readonly name: string | null;
   readonly enabled: boolean;
 
-  // false when disabled, spent, unreadable, or removed by a runtime change in force
   readonly isInForce: boolean;
+  readonly outOfForce: OutOfForce | null;
 
-  // the key of the version is lost
-  readonly isUnreadable: boolean;
+  // a short ID, because the model reads it
+  readonly removedBy: string | null;
   readonly trigger: Trigger | null;
 
   // null with no trigger or when unreadable
@@ -43,13 +45,13 @@ export async function readDefinitionListings(
 
   const removed = overlay.filter((definition) => definition.hash === null);
 
-  const previous = await readRemovedVersions(
+  const removals = await readRemovals(
     db,
     removed.map((definition) => definition.changeID),
   );
 
   const shownHash = (definitionID: string, hash: string | null): string | null =>
-    hash ?? previous.get(definitionID) ?? null;
+    hash ?? removals.get(definitionID)?.previousHash ?? null;
 
   const forms = await readDefinitionForms(
     db,
@@ -77,12 +79,14 @@ export async function readDefinitionListings(
 
     const rendered = await readRenderedTrigger(form?.trigger ?? null, options);
 
-    const isInForce =
-      definition.hash !== null &&
-      !definition.isUnreadable &&
-      form?.enabled === true &&
-      !spent.has(definition.definitionID);
+    const outOfForce = pickOutOfForce({
+      isRemoved: definition.hash === null,
+      isUnreadable: definition.isUnreadable || form === undefined,
+      isEnabled: form?.enabled === true,
+      isSpent: spent.has(definition.definitionID),
+    });
 
+    const isInForce = outOfForce === null;
     const held = isInForce ? await readDefinitionHold(db, definition.definitionID) : null;
 
     listed.push({
@@ -90,8 +94,10 @@ export async function readDefinitionListings(
       name: form?.name ?? null,
       enabled: form?.enabled ?? false,
       isInForce,
+      outOfForce,
+      removedBy:
+        definition.hash === null ? (removals.get(definition.definitionID)?.shortID ?? null) : null,
       held,
-      isUnreadable: definition.isUnreadable,
       trigger: form?.trigger ?? null,
       rendered: rendered.rendered,
       next: isInForce && held === null ? rendered.next : null,
@@ -103,12 +109,17 @@ export async function readDefinitionListings(
   return listed;
 }
 
-// The version in force just before each removal, by definition ID, so a removed definition keeps
-// its name in the list
-async function readRemovedVersions(
+interface Removal {
+  // the version in force just before the removal, so a removed definition keeps its name in the
+  // list
+  readonly previousHash: string | null;
+  readonly shortID: string;
+}
+
+async function readRemovals(
   db: Kysely<unknown>,
   changeIDs: readonly (string | null)[],
-): Promise<ReadonlyMap<string, string>> {
+): Promise<ReadonlyMap<string, Removal>> {
   const ids = changeIDs.flatMap((changeID) => (changeID === null ? [] : [changeID]));
 
   if (ids.length === 0) {
@@ -118,13 +129,14 @@ async function readRemovedVersions(
   const rows = await db
     .$extendTables<DefinitionsTables>()
     .selectFrom('runtime_task_definitions')
-    .select(['definition_id', 'previous_hash'])
+    .select(['definition_id', 'previous_hash', 'short_id'])
     .where('change_id', 'in', ids)
     .execute();
 
   return new Map(
-    rows.flatMap((row) =>
-      row.previous_hash === null ? [] : [[row.definition_id, row.previous_hash] as const],
-    ),
+    rows.map((row) => [
+      row.definition_id,
+      { previousHash: row.previous_hash, shortID: row.short_id },
+    ]),
   );
 }
