@@ -13,7 +13,8 @@ alone decides it. The labels were written before any model saw a case.
 ## Run it
 
 The [memory checker eval runbook](../../runbooks/memory-checker-eval.md) runs a set through the
-production checker, rewrites its report and checks the reports with `bun run test evals`.
+production checker, rewrites its report and checks the reports with
+`bun run test evals/memory-checker/memory-checker.test.ts`.
 
 ## Results
 

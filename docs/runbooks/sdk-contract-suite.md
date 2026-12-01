@@ -28,7 +28,9 @@ either, because each probe starts the CLI with an empty config directory.
 ## Run the suite
 
 `NIXIE_SDK_CONTRACT=1` turns the probes on. Without it every probe skips, so a plain `bun test`
-never calls the model. With it and neither credential variable set, every probe fails.
+never calls the model. With it and neither credential variable set, every probe fails. Each command
+below sets `RIG_ALLOW_WIDE_RUN=1`, because outside CI rig and the test preload refuse a run of a
+whole lane or folder.
 
 1. Check out the pull request's head commit:
 
@@ -47,7 +49,8 @@ never calls the model. With it and neither credential variable set, every probe 
 3. Run the probes, with a placeholder credential:
 
    ```bash
-   ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 bun run test:model-api
+   RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
+     bun run test:model-api
    ```
 
    The lane runs the SDK contract probes and the pinned-memory model test in `guests/conversation`.
@@ -77,7 +80,7 @@ variable set, it runs Haiku 5.5 on the default endpoint.
 2. Run the probes with the model and its pinned provider:
 
    ```bash
-   ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
+   RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
      NIXIE_SDK_CONTRACT_MODEL=<model> NIXIE_SDK_CONTRACT_BASE_URL=<base_url> \
      bun run test:model-api
    ```
@@ -110,7 +113,8 @@ error printed after that line comes from the stopped probe, so ignore it.
 2. Run the suite with a JUnit report:
 
    ```bash
-   ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 bun test evals/sdk-contract \
+   RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
+     bun test evals/sdk-contract \
      --reporter=junit --reporter-outfile=<report_file>
    ```
 

@@ -22,7 +22,7 @@ research, design, and decide. Decisions are recorded as research settles each qu
 
 ```sh
 bun install
-bun run check        # every check CI runs
+RIG_ALLOW_WIDE_RUN=1 bun run check  # every check CI runs, the whole test suite among them
 ```
 
 ## Layout

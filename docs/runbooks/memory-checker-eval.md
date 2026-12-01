@@ -19,7 +19,7 @@ query and your local Claude Code login.
 2. Check the reports:
 
    ```bash
-   bun run test evals
+   bun run test evals/memory-checker/memory-checker.test.ts
    ```
 
    Expect every test to pass. The suite fails when a report came from another prompt, skipped a pair
