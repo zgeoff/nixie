@@ -554,9 +554,9 @@ test('it checks each call of a running worker against the current pin after a ch
 
   const results = ctx.host.toolResults.map((result) => result.result);
 
-  const workerTurns = ctx.host.guest.received.filter(
-    (received) => received.owner.startsWith('worker_run:') && received.frame.type === 'turn',
-  );
+  const workerFrameTypes = ctx.host.guest.received
+    .filter((received) => received.owner.startsWith('worker_run:'))
+    .map((received) => received.frame.type);
 
   const oldForm = {
     name: 'tracker.item_get',
@@ -564,6 +564,9 @@ test('it checks each call of a running worker against the current pin after a ch
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   };
 
+  // the worker's guest gets its one turn frame and no frame after the pin moves, so it never learns
+  // of the new form
+  expect(workerFrameTypes).toStrictEqual(['turn']);
   expect(outcome).toMatchObject({ status: 'ok', result: { answer: 'Done.' } });
   expect(started).toStrictEqual([[oldForm]]);
 
@@ -576,7 +579,6 @@ test('it checks each call of a running worker against the current pin after a ch
   expect(results[1]).toInclude('data/id must be equal to one of the allowed values');
   expect(results[1]).toInclude('"isError":true');
   expect(results[2]).toInclude('called item_get');
-  expect(workerTurns).toHaveLength(1);
 });
 
 // The stub guest stands in for the SDK. The agent-sdk lane drives the real SDK through a resume
