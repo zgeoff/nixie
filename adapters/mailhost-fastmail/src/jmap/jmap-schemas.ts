@@ -17,6 +17,7 @@ const email = z.object({
   from: z.array(address).nullish(),
   subject: z.string().nullish(),
   messageId: z.array(z.string()).nullish(),
+  'header:X-Delivered-To:asText:all': z.array(z.string()).nullish(),
 });
 
 const mailboxIDs = z.record(z.string(), z.boolean());

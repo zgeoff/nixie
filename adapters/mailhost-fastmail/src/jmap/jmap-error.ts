@@ -16,8 +16,50 @@ export class JMAPError extends MailHostError {
   }
 }
 
-// A JMAP error type is a short word such as cannotCalculateChanges. Any other text is the server's
-// own, so it never reaches a reason.
+// The error types that RFC 8620 and RFC 8621 name. Any other text is the server's own, so it never
+// reaches a reason.
+const knownErrorTypes: ReadonlySet<string> = new Set([
+  'serverUnavailable',
+  'serverFail',
+  'serverPartialFail',
+  'unknownMethod',
+  'invalidArguments',
+  'invalidResultReference',
+  'forbidden',
+  'accountNotFound',
+  'accountNotSupportedByMethod',
+  'accountReadOnly',
+  'overQuota',
+  'tooLarge',
+  'rateLimit',
+  'notFound',
+  'invalidPatch',
+  'willDestroy',
+  'invalidProperties',
+  'singleton',
+  'alreadyExists',
+  'requestTooLarge',
+  'stateMismatch',
+  'cannotCalculateChanges',
+  'anchorNotFound',
+  'unsupportedSort',
+  'unsupportedFilter',
+  'tooManyChanges',
+  'mailboxHasChild',
+  'mailboxHasEmail',
+  'blobNotFound',
+  'tooManyKeywords',
+  'tooManyMailboxes',
+  'invalidEmail',
+  'tooManyRecipients',
+  'noRecipients',
+  'invalidRecipients',
+  'forbiddenMailFrom',
+  'forbiddenFrom',
+  'forbiddenToSend',
+  'cannotUnsend',
+]);
+
 export function toErrorType(text: string): string {
-  return /^[A-Za-z]{1,64}$/u.test(text) ? text : 'unknown';
+  return knownErrorTypes.has(text) ? text : 'unknown';
 }

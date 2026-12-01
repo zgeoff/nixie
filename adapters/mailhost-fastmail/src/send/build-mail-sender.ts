@@ -94,6 +94,47 @@ export function buildMailSender(client: JMAPClient, account: Account, address: s
     }
   };
 
+  // The header filter matches any message whose header holds the text, so each hit is checked
+  // against the parsed Message-ID.
+  const readByMessageID = async (
+    mailboxID: string,
+    messageIDHeader: string,
+  ): Promise<string | null> => {
+    const hits: string[] = [];
+
+    for (;;) {
+      const page = await client.call(
+        'Email/query',
+        {
+          filter: { inMailbox: mailboxID, header: ['Message-ID', `<${messageIDHeader}>`] },
+          position: hits.length,
+          limit: pageSize,
+        },
+        jmapSchemas.emailQuery,
+      );
+
+      if (page.ids.length === 0) {
+        return null;
+      }
+
+      hits.push(...page.ids);
+
+      const emails = await client.call(
+        'Email/get',
+        { ids: page.ids, properties: ['id', 'messageId'] },
+        jmapSchemas.sentLookup,
+      );
+
+      const exact = emails.list.find(
+        (email) => email.messageId?.includes(messageIDHeader) === true,
+      );
+
+      if (exact !== undefined) {
+        return exact.id;
+      }
+    }
+  };
+
   return {
     send: async (mail) => {
       const draftsID = await account.readMailboxID('drafts');
@@ -118,42 +159,22 @@ export function buildMailSender(client: JMAPClient, account: Account, address: s
     },
     readSentTexts: async (messageIDHeader) => {
       const sentID = await account.readMailboxID('sent');
+      const inSent = await readByMessageID(sentID, messageIDHeader);
 
-      // The header filter matches any message whose header holds the text, so each hit is checked
-      // against the parsed Message-ID.
-      const hits: string[] = [];
-
-      for (;;) {
-        const page = await client.call(
-          'Email/query',
-          {
-            filter: { inMailbox: sentID, header: ['Message-ID', `<${messageIDHeader}>`] },
-            position: hits.length,
-            limit: pageSize,
-          },
-          jmapSchemas.emailQuery,
-        );
-
-        if (page.ids.length === 0) {
-          return null;
-        }
-
-        hits.push(...page.ids);
-
-        const emails = await client.call(
-          'Email/get',
-          { ids: page.ids, properties: ['id', 'messageId'] },
-          jmapSchemas.sentLookup,
-        );
-
-        const exact = emails.list.find(
-          (email) => email.messageId?.includes(messageIDHeader) === true,
-        );
-
-        if (exact !== undefined) {
-          return { hostMessageID: exact.id };
-        }
+      if (inSent !== null) {
+        return { hostMessageID: inSent };
       }
+
+      // A mail that Fastmail took for submission and then failed to file stays in the drafts, and
+      // it is delivered all the same.
+      const draftsID = await account.readMailboxID('drafts');
+      const inDrafts = await readByMessageID(draftsID, messageIDHeader);
+
+      if (inDrafts === null || !(await probeSubmitted(inDrafts))) {
+        return null;
+      }
+
+      return { hostMessageID: inDrafts };
     },
   };
 }

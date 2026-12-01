@@ -201,6 +201,7 @@ function toJMAPEmail(email: MockEmail): Record<string, unknown> {
     from,
     subject: findHeader(email, 'Subject'),
     messageId: collectMessageIDs(email),
+    'header:X-Delivered-To:asText:all': collectHeaders(email, 'X-Delivered-To'),
   };
 }
 
@@ -223,6 +224,18 @@ function collectMessageIDs(email: MockEmail): string[] {
   const value = findHeader(email, 'Message-ID') ?? '';
 
   return [...value.matchAll(/<(?<id>[^<>]+)>/gu)].map((match) => match.groups?.['id'] ?? '');
+}
+
+function collectHeaders(email: MockEmail, name: string): string[] | null {
+  const head = new TextDecoder().decode(email.raw).split('\r\n\r\n')[0] ?? '';
+  const prefix = `${name.toLowerCase()}:`;
+
+  const values = head
+    .split('\r\n')
+    .filter((entry) => entry.toLowerCase().startsWith(prefix))
+    .map((entry) => entry.slice(prefix.length).trim());
+
+  return values.length === 0 ? null : values;
 }
 
 function answerChanges(args: Record<string, unknown>): Record<string, unknown> | string {

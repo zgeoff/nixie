@@ -15,6 +15,7 @@ type Cursor = z.output<typeof jmapSchemas.hostCursor>;
 
 type Email = z.output<typeof jmapSchemas.emailGet>['list'][number];
 
+const deliveredToProperty = 'header:X-Delivered-To:asText:all';
 const mebibyte = 1024 * 1024;
 
 // The most mail ids that one request lists or reads.
@@ -101,6 +102,7 @@ export function buildMailReader(client: JMAPClient, account: Account, address: s
           'from',
           'subject',
           'messageId',
+          deliveredToProperty,
         ],
       },
       jmapSchemas.emailGet,
@@ -238,9 +240,18 @@ export function buildMailReader(client: JMAPClient, account: Account, address: s
   };
 }
 
-// Mail that names another identity of the account and not this address belongs to that identity,
-// which shares the inbox. Mail that names none of them, such as a list's mail, is the address's.
+// The address a delivered-to header names owns the mail, even when it was only in the Bcc. Without
+// the header, mail that names another identity and not this address belongs to that identity; mail
+// that names none, such as a list's, is this address's.
 function isForAddress(email: Email, address: string, others: readonly string[]): boolean {
+  const delivered = (email[deliveredToProperty] ?? []).map((entry) =>
+    entry.replaceAll(/[<>\s]/gu, '').toLowerCase(),
+  );
+
+  if (delivered.length > 0) {
+    return delivered.includes(address.toLowerCase());
+  }
+
   const named = [...(email.to ?? []), ...(email.cc ?? [])].map((entry) =>
     entry.email.toLowerCase(),
   );

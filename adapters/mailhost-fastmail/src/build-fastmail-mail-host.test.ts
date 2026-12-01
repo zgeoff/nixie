@@ -43,6 +43,9 @@ function setupTest() {
         '',
       ].join('\r\n'),
 
+    withDeliveredTo: (raw: string, deliveredTo: string): string =>
+      `X-Delivered-To: ${deliveredTo}\r\n${raw}`,
+
     // one read of the host, as its batch
     readBatch: async (cursor: HostCursor) => {
       const changes = await host.readChanges(cursor);
@@ -586,16 +589,85 @@ test('it submits the draft that an import left once, when the retry finds it alr
   ]);
 });
 
-test('it names no server text in the error of a refused import', async () => {
+test('it finds a mail whose move to the sent mailbox failed after the submission', async () => {
   const ctx = setupTest();
 
-  jmapStore.hooks.rawAnswers.set('Email/import', {
-    notCreated: { draft: { type: 'refused for fm-token-a' } },
+  const raw = new TextEncoder().encode(
+    ctx.buildMessage('Re: Hi', 'Hi.', 'action-1@nixie.example.org'),
+  );
+
+  jmapStore.hooks.methodErrors.set('Email/set', 'serverFail');
+
+  await expect(ctx.host.send({ raw })).rejects.toThrow('Fastmail refused Email/set: serverFail');
+
+  const found = await ctx.host.readSentTexts('action-1@nixie.example.org');
+
+  expect(found).toStrictEqual({ hostMessageID: 'email-2' });
+});
+
+test('it finds no mail in the drafts that was never submitted', async () => {
+  const ctx = setupTest();
+
+  jmapStore.deliver(
+    ctx.buildMessage('Draft', 'Draft.', 'action-1@nixie.example.org'),
+    '2027-03-09T00:00:01Z',
+    'drafts',
+  );
+
+  const found = await ctx.host.readSentTexts('action-1@nixie.example.org');
+
+  expect(found).toBeNull();
+});
+
+test('it leaves out a mail that only the Bcc of another address delivered to the inbox', async () => {
+  const ctx = setupTest();
+
+  jmapStore.hooks.identities = [
+    jmapStore.assistantIdentity,
+    { id: 'identity-2', email: 'other@nixie.example.org' },
+  ];
+
+  const cursor = await ctx.host.begin();
+
+  jmapStore.deliver(
+    ctx.withDeliveredTo(
+      ctx.buildMessage('Bcc', 'Bcc.', 'b@x', 'list@site.example.org'),
+      'other@nixie.example.org',
+    ),
+    '2027-03-09T00:00:01Z',
+  );
+
+  jmapStore.deliver(
+    ctx.withDeliveredTo(
+      ctx.buildMessage('Ours', 'Ours.', 'u@x', 'list@site.example.org'),
+      testMailAddress,
+    ),
+    '2027-03-09T00:00:02Z',
+  );
+
+  const batch = await ctx.readBatch(cursor);
+
+  expect(batch.ids).toStrictEqual(['email-2']);
+});
+
+test.each([
+  ['a refused import', 'Email/import', 'draft', 'Fastmail did not take the mail: unknown'],
+  [
+    'a refused submission',
+    'EmailSubmission/set',
+    'submission',
+    'Fastmail did not send the mail: unknown',
+  ],
+])('it names no server text in the error of %s', async (_name, method, key, reason) => {
+  const ctx = setupTest();
+
+  jmapStore.hooks.rawAnswers.set(method, {
+    notCreated: { [key]: { type: 'SyntheticServerText' } },
   });
 
   const sending = ctx.host.send({ raw: new TextEncoder().encode(ctx.buildMessage('Hi', 'Hi.')) });
 
-  await expect(sending).rejects.toThrow('Fastmail did not take the mail: unknown');
+  await expect(sending).rejects.toThrow(reason);
   await expect(sending).rejects.not.toThrow(ctx.token);
 });
 
