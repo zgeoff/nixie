@@ -20,9 +20,10 @@ Add a `google` section to the config to turn Google on, and write `google: {}` f
 `google.gmail.poll_interval` sets how often the Gmail arrival source polls, and takes a duration
 such as `30s` or `2m`. `google.break_notice` sets how long a broken connection stays broken before
 [the events block](../core/conversation-turns.md#the-events-block) tells the model once more, and
-takes a duration; it defaults to `2d`. The section holds the `gmail` section of earlier releases,
-and a config that still has `gmail` at the top level fails to load. With no `google` section, nixie
-has no Google:
+takes a duration; it defaults to `2d`. Earlier releases kept the Gmail settings in a top-level
+`gmail` section. Move them under `google.gmail`: the loader drops a top-level `gmail` as an unknown
+key, logs a [warning](../deployment/configuration.md#the-schema), and runs with the defaults. With
+no `google` section, nixie has no Google:
 
 - the `google_tools`, `connections` and `gmail_source` server parts never start, so the model is
   offered no Gmail, Calendar or Drive tool, no mailbox is polled and the daily scope check runs

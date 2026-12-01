@@ -236,10 +236,10 @@ sandbox adapter, limited to the model host, and the adapter returns the broker's
   as for any other credential nixie holds. A runner reads the stored fingerprint before each step
   and grants again when it changed. The conversation runner then makes a new sandbox, which takes
   over the session of the old one, and a task's imp is replaced the same way before its next step,
-  so no step runs on a revoked key. A name that holds no key yet leaves a start with nothing to
-  grant, so nixie starts, issues its enrolment code, and grants at the first step once the admin
-  page has stored the key. `writeStored` takes a guard that runs in the write transaction, and a
-  refusal stores nothing and removes the key it made.
+  so no step runs on a revoked key. When a name holds no key at start, nixie has nothing to grant,
+  starts anyway and issues its enrolment code, and grants at the first step after the admin page
+  stores the key. `writeStored` takes a guard that runs in the write transaction, and a refusal
+  stores nothing and removes the key it made.
 - A runner caches its grant and makes sandboxes from it later, so the cleanup after a destroy never
   removes a name the running server added. Such a name stays in the broker until the next start,
   when cleanup removes it if no live sandbox holds it. Adds and removals run one at a time.
