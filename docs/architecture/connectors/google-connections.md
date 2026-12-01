@@ -145,7 +145,7 @@ tool adds its actions there. The default label of a Google connection is the ID 
 | `gmail.modify`                   | every `gmail.*` tool                                                           |
 | `calendar.events`                | every `calendar.*` tool except `calendar.list_calendars`                       |
 | `calendar.calendarlist.readonly` | `calendar.list_calendars` (`calendar.events` does not cover the calendar list) |
-| `drive`                          | full Drive access; the `drive.*` tools name no scope and answer without it     |
+| `drive`                          | every `drive.*` tool, which reaches every file and folder in the Drive         |
 
 Each action lists its scopes in `ConnectorAction.scopes`, and the held-back filter drops an action
 whose scope is missing. A connection with only the identity scopes still connects and lists no

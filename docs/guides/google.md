@@ -54,7 +54,6 @@ missing, with the reason "its API is off in your Google Cloud project".
 1. Open [Audience](https://console.cloud.google.com/auth/audience).
 2. Choose External.
 3. Publish the app to production, with no test users.
-4. Connect Google again from Settings → Connections, so the grant covers full Drive access.
 
 An app in testing status ends each consent after 7 days, so nixie would ask you to consent again
 each week.
