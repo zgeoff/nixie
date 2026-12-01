@@ -84,7 +84,7 @@ export async function startStandInMcp(options: StandInMcpOptions = {}): Promise<
   const held = await createHeldTestStore({
     log: test.log,
     ca: site.ca,
-    now: () => test.clock.now(),
+    clock: test.clock,
     checkAddress: () => false,
   });
 

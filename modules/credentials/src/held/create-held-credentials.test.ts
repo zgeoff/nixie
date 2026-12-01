@@ -39,7 +39,7 @@ async function setupTest() {
     },
     log: testLog.log,
     ca: provider.ca,
-    now: () => clock.now(),
+    clock,
     checkAddress: (address) => hooks.checkAddress?.(address) ?? address === '127.0.0.1',
     resolveHost: async () => {
       lookups.count += 1;
@@ -1163,7 +1163,15 @@ test('it counts a provider that never answers a refresh as no answer after the d
 
   ctx.provider.answerToken(() => new Promise<Response>(() => {}));
 
-  const outcome = await ctx.store.refresh(connection.token);
+  const refreshing = ctx.store.refresh(connection.token);
+
+  await waitFor(() => {
+    expect(ctx.countRefreshRequests()).toBe(1);
+  });
+
+  ctx.clock.advance(1000);
+
+  const outcome = await refreshing;
   const status = await ctx.store.readStatus(connection.token);
   const failed = await ctx.readRecordPayloads('credential.refresh_failed');
 
@@ -1178,8 +1186,25 @@ test('it sends the next refresh after one that never got an answer', async () =>
 
   ctx.provider.answerToken(() => new Promise<Response>(() => {}));
 
-  await ctx.store.refresh(connection.token);
-  await ctx.store.refresh(connection.token);
+  const first = ctx.store.refresh(connection.token);
+
+  await waitFor(() => {
+    expect(ctx.countRefreshRequests()).toBe(1);
+  });
+
+  ctx.clock.advance(1000);
+
+  await first;
+
+  const second = ctx.store.refresh(connection.token);
+
+  await waitFor(() => {
+    expect(ctx.countRefreshRequests()).toBe(2);
+  });
+
+  ctx.clock.advance(1000);
+
+  await second;
 
   expect(ctx.countRefreshRequests()).toBe(2);
 });

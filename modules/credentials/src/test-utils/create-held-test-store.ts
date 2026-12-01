@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { AddressCheck } from '@heynixie/egress/address';
 import type { Log } from '@heynixie/log/records';
 import { createCredentialStore } from '../create-credential-store';
@@ -12,7 +13,7 @@ import type { InMemoryHeldBackend } from './create-in-memory-held-backend';
 export interface HeldTestStoreOptions {
   readonly log: Log;
   readonly ca: string;
-  readonly now: () => number;
+  readonly clock: Clock;
 
   // a JSON file that keeps the backend's data across processes
   readonly backendFile?: string;
@@ -71,7 +72,7 @@ export async function createHeldTestStore(options: HeldTestStoreOptions): Promis
     resolveHost: options.resolveHost ?? (() => Promise.resolve(['127.0.0.1'])),
     denied: [],
     held: () => ({ backend, recorder }),
-    now: options.now,
+    clock: options.clock,
     ...(options.tokenRequestTimeoutMs === undefined
       ? {}
       : { tokenRequestTimeoutMs: options.tokenRequestTimeoutMs }),

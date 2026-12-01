@@ -11,7 +11,7 @@ async function setupTest() {
   const clock = createFakeClock({ startMs: Date.parse('2026-10-16T09:00:00Z') });
 
   const testLog = await startCredentialTestLog({ clock });
-  const held = await createHeldTestStore({ log: testLog.log, ca: provider.ca, now: clock.now });
+  const held = await createHeldTestStore({ log: testLog.log, ca: provider.ca, clock });
 
   return { provider, held };
 }
