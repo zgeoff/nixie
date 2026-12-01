@@ -70,22 +70,22 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
     },
     {
       text: 'Started.',
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
       toolUse: { name: 'mcp__nixie__memory_recall', input: { itemIDs: [itemID] } },
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
+      when: (body) => !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
       toolUse: {
         name: 'mcp__nixie__memory_edit',
         input: { itemID, version: 1, text: 'Your dentist is on Marsh Road.' },
       },
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
+      when: (body) => !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
       text: 'The edit waits for review.',
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
+      when: (body) => !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
   );
 
@@ -107,11 +107,11 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
   ctx.nixie.model.addReplies(
     {
       toolUse: { name: 'mcp__nixie__memory_recall', input: { itemIDs: [itemID] } },
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
       text: 'Read it.',
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
   );
 

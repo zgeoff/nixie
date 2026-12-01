@@ -83,13 +83,13 @@ test('it fires the daily moment reflection example and labels its reflection wit
   ].map((reply) =>
     Object.assign(reply, {
       when: (body: RequestBody) =>
-        collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
+        !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     }),
   );
 
   ctx.nixie.model.addReplies(...taskReplies, {
     text: 'Noted.',
-    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
   });
 
   // The first slot is 04:00 in Sydney, which is clock 64_800_000 ms, and the clock starts at
@@ -119,10 +119,11 @@ test('it fires the daily moment reflection example and labels its reflection wit
   invariant(typeof runModel === 'string');
 
   // A task's request holds no task_start, which every conversation request holds.
-  const taskRequest = ctx.nixie.model.requests.find(
-    (request) =>
-      collectOfferedToolNames(request.body ?? {}).includes('mcp__nixie__task_start') === false,
-  );
+  const taskRequest = ctx.nixie.model.requests.find((request) => {
+    const offered = collectOfferedToolNames(request.body ?? {});
+
+    return offered.length > 0 && !offered.includes('mcp__nixie__task_start');
+  });
 
   const toolNames = collectOfferedToolNames(taskRequest?.body ?? {});
 

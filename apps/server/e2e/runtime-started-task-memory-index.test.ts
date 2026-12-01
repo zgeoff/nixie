@@ -68,11 +68,11 @@ test('it opens a started task that reads memory with the count of remembered ite
     },
     {
       text: 'Started.',
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
       text: 'Hello.',
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
+      when: (body) => !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
   );
 

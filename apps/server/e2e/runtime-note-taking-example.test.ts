@@ -40,7 +40,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
 
   ctx.nixie.model.addReplies({
     text: 'Noted.',
-    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
   });
 
   ctx.nixie.checkerModel.addReplies({
@@ -84,7 +84,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   ].map((reply) =>
     Object.assign(reply, {
       when: (body: RequestBody) =>
-        collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
+        !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     }),
   );
 
@@ -108,11 +108,11 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   ctx.nixie.model.addReplies(
     {
       toolUse: { name: 'mcp__nixie__memory_recall', input: {} },
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
     {
       text: 'Read it.',
-      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     },
   );
 
@@ -147,10 +147,11 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   const records = await ctx.nixie.readRecords();
   const oracle = await runOracle(ctx.nixie);
 
-  const taskRequests = ctx.nixie.model.requests.filter(
-    (request) =>
-      collectOfferedToolNames(request.body ?? {}).includes('mcp__nixie__task_start') === false,
-  );
+  const taskRequests = ctx.nixie.model.requests.filter((request) => {
+    const offered = collectOfferedToolNames(request.body ?? {});
+
+    return offered.length > 0 && !offered.includes('mcp__nixie__task_start');
+  });
 
   const writes = records.filter(
     (record) => record.kind === 'memory.version_added' || record.kind === 'memory.proposed',
