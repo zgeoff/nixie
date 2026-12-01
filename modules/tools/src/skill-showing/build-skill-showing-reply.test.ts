@@ -48,10 +48,10 @@ test('it leaves out and unmarked each skill whose line no longer fits', () => {
     { name: 'tide-tables', skillHash: 'a'.repeat(64), body: '# Tides' },
   ]);
 
-  expect(reply).toStrictEqual({
-    text: expect.not.stringContaining('tide-tables'),
-    skillHashes: ['b'.repeat(64)],
-  });
+  expect([reply.text.includes('tide-tables'), reply.skillHashes]).toStrictEqual([
+    false,
+    ['b'.repeat(64)],
+  ]);
 });
 
 test('it keeps the reply within 20,000 UTF-8 bytes', () => {

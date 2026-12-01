@@ -1,4 +1,5 @@
 import type { LogTables } from '@heynixie/log/records';
+import { parseJSONObject } from '@heynixie/log/records';
 import { modelTurnEndedCodec } from '@heynixie/models';
 import { taskStepStartedCodec } from '@heynixie/tasks/runner';
 import { taskStepCommittedCodec } from '@heynixie/tasks/task';
@@ -76,7 +77,7 @@ async function readStepRecords(
   return rows.flatMap((row): readonly StepRecord[] =>
     match(row.kind)
       .with(taskStepStartedCodec.kind, () => {
-        const started = taskStepStartedCodec.decode(JSON.parse(row.payload));
+        const started = taskStepStartedCodec.decode(parseJSONObject(row.payload));
 
         return [
           {
