@@ -373,6 +373,13 @@ const ownPaths = {
   'device-in-browser': devices,
   'device-screen': devices,
   'device-layout': [...devices, ...fetch],
+  'admin-page': [
+    ...google,
+    'modules/api/src/admin/**',
+    'apps/server/src/admin/**',
+    'apps/web/src/admin/**',
+    'apps/web/src/routes/admin.tsx',
+  ],
   'mcp-servers': mcp,
   'mcp-off': mcp,
   'live-updates': pause,
