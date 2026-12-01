@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { network } from '@heynixie/mock-server';
+import { HttpResponse, http } from 'msw';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
+import { buildDriveSearchTool } from './build-drive-search-tool';
 
 async function setupTest() {
   const ctx = await startGmailTools();
@@ -88,6 +91,54 @@ test('it finds no file whose name holds the query only inside a word', async () 
   const outcome = await ctx.runSearch({ query: 'plan' });
 
   expect(outcome).toMatchObject({ status: 'ok', result: { files: [] } });
+});
+
+test('it asks Google for a file that nixie did not make, across every drive the user belongs to', async () => {
+  const ctx = await setupTest();
+
+  const requests: URL[] = [];
+
+  network.use(
+    http.get('https://www.googleapis.com/drive/v3/files', (info) => {
+      requests.push(new URL(info.request.url));
+
+      return HttpResponse.json({
+        files: [
+          {
+            id: 'f1',
+            name: 'Tax return 2025',
+            mimeType: 'text/plain',
+            modifiedTime: '2026-11-20T09:01:00.000Z',
+          },
+        ],
+      });
+    }),
+  );
+
+  const tool = buildDriveSearchTool({
+    ...ctx.deps,
+    hosts: { ...ctx.deps.hosts, apisOrigin: 'https://www.googleapis.com' },
+    access: {
+      ...ctx.deps.access,
+      readLiveContexts: () =>
+        Promise.resolve([{ ...ctx.site.context, fetch: (input, init) => fetch(input, init) }]),
+    },
+  });
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'drive.search',
+      input: { connection: 'k3x9m2p7qa', query: 'Tax' },
+      toolUseID: null,
+    },
+    ctx.buildContext(),
+  );
+
+  expect([outcome, requests.map((url) => Object.fromEntries(url.searchParams))]).toMatchObject([
+    { status: 'ok', record: { files: [{ name: 'Tax return 2025' }] } },
+    [{ corpora: 'allDrives', includeItemsFromAllDrives: 'true', supportsAllDrives: 'true' }],
+  ]);
 });
 
 test('it finds a file that nixie did not make and the user never picked', async () => {

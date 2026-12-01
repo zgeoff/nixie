@@ -5,27 +5,32 @@ export interface CheckedScopes {
   readonly missing: readonly ConnectionMissingScope[];
 }
 
-// The scopes to keep after a check. A read can pass for a token that holds a narrower scope, such
-// as one that Drive lets list its files, so a scope the connection's last check never saw stays
-// missing until a consent grants it. A connection with no earlier check takes the report as it is.
+// A read can pass for a token that holds a narrower scope. So a scope the connection never held, or
+// that an earlier check found not granted, stays missing until a consent grants it. A scope missing
+// because its API was off clears once its read passes.
 export function collectCheckedScopes(
   report: CheckedScopes,
   previous: CheckedScopes,
 ): CheckedScopes {
-  const seen = new Set([...previous.granted, ...previous.missing.map((entry) => entry.scope)]);
-
-  if (seen.size === 0) {
+  if (previous.granted.length === 0 && previous.missing.length === 0) {
     return report;
   }
 
-  const isSeen = (scope: string): boolean => seen.has(scope);
+  const trusted = new Set([
+    ...previous.granted,
+    ...previous.missing
+      .filter((entry) => entry.reason === 'api_disabled')
+      .map((entry) => entry.scope),
+  ]);
+
+  const isTrusted = (scope: string): boolean => trusted.has(scope);
 
   return {
-    granted: report.granted.filter(isSeen),
+    granted: report.granted.filter(isTrusted),
     missing: [
       ...report.missing,
       ...report.granted
-        .filter((scope) => !isSeen(scope))
+        .filter((scope) => !isTrusted(scope))
         .map((scope) => ({ scope, reason: 'not_granted' as const })),
     ],
   };

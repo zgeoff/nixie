@@ -35,6 +35,28 @@ test('it clears a scope that was missing once the API is on again', async () => 
   );
 });
 
+test('it keeps the drive scope missing on every daily check of a connection that holds only drive.file', async () => {
+  const ctx = await startGoogleConnections();
+
+  ctx.google.accounts.set('code-narrow', {
+    sub: 'sub-narrow',
+    email: 'narrow@example.test',
+    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive.file'],
+    hasRefreshToken: true,
+  });
+
+  await ctx.connect('code-narrow');
+  await ctx.connections.runDailyChecks();
+  await ctx.connections.runDailyChecks();
+
+  const [listed] = await ctx.connections.list();
+
+  expect([listed?.missing, listed?.scopes.includes('drive')]).toStrictEqual([
+    [{ scope: 'drive', reason: 'not_granted' }],
+    false,
+  ]);
+});
+
 test('it announces a change of the connections when a check saves its result', async () => {
   const ctx = await setupTest();
 

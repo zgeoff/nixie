@@ -49,13 +49,12 @@ missing, with the reason "its API is off in your Google Cloud project".
 2. Give an app name and your email.
 3. Give the address of your home page and of your privacy policy page. Publishing needs both.
 
-## Set the audience
+## Publish the app
 
 1. Open [Audience](https://console.cloud.google.com/auth/audience).
-2. Set the audience to Personal mode. When you want an External app instead, publish it to
-   production, with no test users.
-3. After you change the audience, connect Google again from Settings → Connections, so the grant
-   covers full Drive access.
+2. Choose External.
+3. Publish the app to production, with no test users.
+4. Connect Google again from Settings → Connections, so the grant covers full Drive access.
 
 An app in testing status ends each consent after 7 days, so nixie would ask you to consent again
 each week.
@@ -89,8 +88,8 @@ When you untick a scope on Google's page, the connection still works. Its page l
 scope, and a button to ask Google again. The conversation never shows that notice.
 
 A connection that you made before nixie asked for full Drive access holds `drive.file` and lacks the
-`drive` scope. Its Drive tools still answer, but only on the files nixie made, and its page lists
-`drive` as missing. Ask Google again from that page to give nixie full Drive access.
+`drive` scope. nixie holds back its Drive tools, and its page lists `drive` as missing. Ask Google
+again from that page to give nixie full Drive access.
 
 ## What the assistant does with your mail
 
@@ -170,8 +169,7 @@ steps in Settings → Connections the same.
 - nixie's address starts with `https://`, has a domain name and matches the OAuth client exactly,
   because Google checks it.
 - The only authorised redirect URI is the nixie address plus `/connections/google/return`.
-- The audience is Personal mode or published to production, because testing status ends each consent
-  after 7 days.
+- The app is published to production, because testing status ends each consent after 7 days.
 - One Google Cloud project serves one nixie, because a revocation reaches every client of a project.
 - All 3 APIs are on, or the scope shows as missing.
 - Remove the client is refused while a connection that is not forgotten uses it.

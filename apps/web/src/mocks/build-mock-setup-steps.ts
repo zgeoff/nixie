@@ -36,8 +36,8 @@ const steps: readonly MockSetupStep[] = [
   },
   {
     id: 'audience',
-    title: 'Set the audience',
-    body: 'Set the audience to Personal mode, or publish the app to production with no test users. In testing status, Google ends each consent after 7 days. nixie asks for full Drive access, so connect Google again after you change the audience.',
+    title: 'Publish the app',
+    body: 'Choose External, then publish to production with no test users. In testing status, Google ends each consent after 7 days. nixie asks for full Drive access, so connect Google again after you publish.',
     links: [{ label: 'Audience', url: `${consoleURL}/auth/audience` }],
   },
   {

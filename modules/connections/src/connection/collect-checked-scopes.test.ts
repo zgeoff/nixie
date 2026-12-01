@@ -27,3 +27,17 @@ test('it takes the report as it is for a connection with no earlier check', () =
 
   expect(collectCheckedScopes(report, { granted: [], missing: [] })).toStrictEqual(report);
 });
+
+test('it keeps a scope missing on the checks after the first, until a consent grants it', () => {
+  const first = collectCheckedScopes(
+    { granted: ['gmail.modify', 'drive'], missing: [] },
+    { granted: ['gmail.modify', 'drive.file'], missing: [] },
+  );
+
+  const second = collectCheckedScopes({ granted: ['gmail.modify', 'drive'], missing: [] }, first);
+
+  expect(second).toStrictEqual({
+    granted: ['gmail.modify'],
+    missing: [{ scope: 'drive', reason: 'not_granted' }],
+  });
+});

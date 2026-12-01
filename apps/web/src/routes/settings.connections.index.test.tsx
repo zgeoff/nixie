@@ -18,7 +18,7 @@ test('it shows the 6 setup steps in order, each with its title', async () => {
     'Create a Google Cloud project',
     'Turn on the APIs',
     'Fill in the branding',
-    'Set the audience',
+    'Publish the app',
     'Create a web client',
     'Connect an account',
   ]);

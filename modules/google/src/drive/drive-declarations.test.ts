@@ -19,7 +19,7 @@ test.each([
   ]);
 });
 
-test('it holds back for no scope, and checks each write after 5 minutes with a retry', async () => {
+test('it needs the drive scope, and checks each write after 5 minutes with a retry', async () => {
   const ctx = await startGmailTools();
 
   const rows = ctx.driveActions.map((action) => [
@@ -31,10 +31,10 @@ test('it holds back for no scope, and checks each write after 5 minutes with a r
   ]);
 
   expect(rows).toStrictEqual([
-    ['drive.search', [], null],
-    ['drive.read', [], null],
-    ['drive.create', [], [300_000, 'retry']],
-    ['drive.change', [], [300_000, 'retry']],
+    ['drive.search', ['drive'], null],
+    ['drive.read', ['drive'], null],
+    ['drive.create', ['drive'], [300_000, 'retry']],
+    ['drive.change', ['drive'], [300_000, 'retry']],
   ]);
 });
 

@@ -35,8 +35,8 @@ Before you start:
 
    Expect: the heading "Connections" and the text "No account is connected yet". The list "Setup
    steps" holds 6 items: "Create a Google Cloud project", "Turn on the APIs", "Fill in the
-   branding", "Set the audience", "Create a web client" and "Connect an account". The button
-   "Connect a Google account" is disabled.
+   branding", "Publish the app", "Create a web client" and "Connect an account". The button "Connect
+   a Google account" is disabled.
 
 2. Register the OAuth client:
 

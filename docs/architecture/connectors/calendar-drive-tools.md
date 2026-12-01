@@ -175,13 +175,14 @@ Gmail, Calendar and Drive cards for the approvals API.
 ## Drive access
 
 The connection asks for the `drive` scope, which reaches every file and folder the account can see.
-The Drive actions name no scope, so the held-back filter never drops them. A connection made before
-nixie asked for `drive` holds `drive.file`, which Drive limits to the files nixie made. Its Drive
-tools still answer, on the files it reaches, and its page lists `drive` as missing with the button
-that consents again. The daily check never grants a scope that the connection's last check did not
-see, because a read of the Drive file list passes for a `drive.file` token too, so only a consent
-grants `drive`. The user sets the OAuth client's audience to Personal mode, or publishes it, and
-connects Google again, as the [guide](../../guides/google.md#set-the-audience) says.
+Each Drive action needs `drive`, so the held-back filter drops the tools when every live connection
+lacks it, such as a Gmail-only connection or one with the Drive API off. A connection made before
+nixie asked for `drive` holds `drive.file`, so its Drive tools are held back and its page lists
+`drive` as missing, with the button that consents again. The daily check never grants a scope that
+the connection never held or that an earlier check found not granted, because a read of the Drive
+file list passes for a `drive.file` token too, so only a consent grants `drive`. The user publishes
+the OAuth client's app to production and connects Google again, as the
+[guide](../../guides/google.md#publish-the-app) says.
 
 `drive.search` takes `query`, `folder` or both. A `folder` is the item ID of a folder that an
 earlier search returned, and lists the files whose parent is that folder, so a folder's contents
