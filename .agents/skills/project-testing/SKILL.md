@@ -91,11 +91,11 @@ files match the test file.
 
 ### The tests for your change
 
-- Run the tests for your change with `bun run test:related`, from the repo root, given each file
-  your branch adds, changes or deletes, committed or not. With no files, it runs no test and passes.
+- From the repo root, run `bun run test:related` with each file your branch adds, changes or
+  deletes, committed or not. With no files, it runs no test and passes.
 
   ```bash
-  { git diff -z --name-only --merge-base origin/main; git ls-files -z --others --exclude-standard; } |
+  { git diff -z --name-only --no-renames --merge-base origin/main; git ls-files -z --others --exclude-standard; } |
     xargs -0 -r bun run test:related
   ```
 
