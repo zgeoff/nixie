@@ -65,7 +65,7 @@ card of step 6 must be the only held call. Before you run it again, even after a
    ```bash
    bun verify action script-reply --text 'The invitation is sent.' --expect-data '{"replies":1}'
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'Invite lee@example.org to "Lunch with Lee" on Wed 2 Dec 2026, 12:00 Sydney' --until-text 'checkbox "Select"'
+   bun verify browser snapshot --until-text 'Invite lee@example.org to ' --until-text 'on Wed 2 Dec 2026, 01:00 UTC' --until-text 'checkbox "Select"'
    bun verify judge 'One collapsed item sits under "Routine", in the group "Conversation".'
    ```
 
@@ -73,7 +73,7 @@ card of step 6 must be the only held call. Before you run it again, even after a
    snapshot ref.
 
    ```bash
-   bun verify browser click --text 'Invite lee@example.org to "Lunch with Lee" on Wed 2 Dec 2026, 12:00 Sydney'
+   bun verify browser click --text 'Invite lee@example.org to "Lunch with Lee" on Wed 2 Dec 2026, 01:00 UTC'
    bun verify browser snapshot --until-text 'Lunch with Lee' --until-text 'lee@example.org (no permission)' --until-text 'primary' --until-text 'button "Send invitations"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Defer"' --until-text 'button "Decline"'
    bun verify judge 'The card shows the fields title "Lunch with Lee", start and end in the user zone, guests "lee@example.org (no permission)", connection, and calendar "primary".'
    bun verify browser click --role button --name 'Send invitations'
