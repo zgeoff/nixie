@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.138.0](https://github.com/zgeoff/nixie/compare/v0.137.0...v0.138.0) (2026-12-01)
+
+
+### Features
+
+* **channels:** send web push notices to the installed app ([#1703](https://github.com/zgeoff/nixie/issues/1703)) ([71c831a](https://github.com/zgeoff/nixie/commit/71c831a2894531e045b8e5ad5939477caa147ea0))
+* **connectors:** let nix listen to a dropped audio file ([#1709](https://github.com/zgeoff/nixie/issues/1709)) ([c68082a](https://github.com/zgeoff/nixie/commit/c68082a96faec5efd39710990f68657ca7938cb3))
+* **tools:** defer most tools and list each group in the prompt ([#1700](https://github.com/zgeoff/nixie/issues/1700)) ([49bef1d](https://github.com/zgeoff/nixie/commit/49bef1d67bdde02ff7b023022bf6bec2668a9ecc))
+* **web:** add the admin page ([#1697](https://github.com/zgeoff/nixie/issues/1697)) ([8bfbb4e](https://github.com/zgeoff/nixie/commit/8bfbb4ea5e73cf054e21236b38667a7c56d6c745))
+
+
+### Bug Fixes
+
+* **computer:** clear another host's browser lock before launch ([#1710](https://github.com/zgeoff/nixie/issues/1710)) ([01543f8](https://github.com/zgeoff/nixie/commit/01543f811bc9f8644d38d2b81fd92b692f577f15))
+* **credentials:** time provider requests on the injected clock ([#1708](https://github.com/zgeoff/nixie/issues/1708)) ([707140a](https://github.com/zgeoff/nixie/commit/707140a71721a2fa3b5737b5cf76e564a2c5b51b))
+
 ## [0.137.0](https://github.com/zgeoff/nixie/compare/v0.136.0...v0.137.0) (2026-12-01)
 
 
