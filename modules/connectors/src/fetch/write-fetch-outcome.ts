@@ -49,10 +49,10 @@ function buildFetchFailure(failure: ConnectorFailure): ToolOutcome {
   return { status: 'error', message: failure.detail ?? failure.code, failure };
 }
 
-// A site's server error is a failure that can clear, so the call retries it. A page that a block
-// page stands in for stays a page, because the block says why.
+// A site's server error is a failure that can clear, so the call retries it, whether or not a
+// block page came with it.
 function isServerError(reply: Extract<PassOutcome, { kind: 'reply' }>['reply']): boolean {
-  return reply.status >= 500 && (reply.kind === 'image' || reply.blocked === null);
+  return reply.status >= 500;
 }
 
 type ImageReply = Extract<FetchReply, { readonly kind: 'image' }>;

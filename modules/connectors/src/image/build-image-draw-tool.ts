@@ -89,6 +89,10 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
     output: drawOutput.output,
     declaration: { ...noteDeclaration, effects: ['fetch'], results: drawOutput.results },
     execution: 'direct',
+
+    // The endpoint retries a rate limit, or a failure the provider never billed, within one
+    // budget. A draw outlasts that budget, so it keeps its own timeout and ignores the signal.
+    reachesProvider: true,
     paid: {
       priceMicros: async (input) => {
         const sources = await readDrawSources(options, drawArguments.parse(input));

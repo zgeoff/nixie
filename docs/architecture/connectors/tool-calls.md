@@ -160,12 +160,12 @@ covers.
 ## A failed direct call
 
 A direct tool that sets `reachesProvider` calls a provider. The Google tools that read, the search
-tool and `web_fetch` set it. A call of such a tool fails in one of 4 places: the connection is gone,
-the fetcher refuses the request, the provider sends no answer, or the provider answers with an
-error. The tool reports the failure as a connector error code in the `failure` field of its error
-outcome, and the endpoint decides whether to try again and what the model reads. **Why:** every
-connector then retries and reports in the same way, and no connector can send the provider's text to
-the model uncapped.
+tool, `web_fetch` and `image.draw` set it. A call of such a tool fails in one of 4 places: the
+connection is gone, the fetcher refuses the request, the provider sends no answer, or the provider
+answers with an error. The tool reports the failure as a connector error code in the `failure` field
+of its error outcome, and the endpoint decides whether to try again and what the model reads.
+**Why:** every connector then retries and reports in the same way, and no connector can send the
+provider's text to the model uncapped.
 
 The connector error codes are the only codes a connector's failure carries:
 
@@ -206,7 +206,8 @@ A call makes at most `retry_attempts` attempts within `retry_budget_ms`, which
 - A refusal returns at once. A 401 is the fetcher's: it refreshes the credential and retries once,
   as [credentials](credentials.md#refresh) describes.
 
-A paid tool such as search charges once for the call, however many attempts it makes.
+A paid tool such as search charges once for the call, however many attempts it makes. A failure that
+the provider billed returns at once, because a retry would pay for the call twice.
 
 The model reads the failure as an error: one text block that holds a JSON object that nixie writes.
 

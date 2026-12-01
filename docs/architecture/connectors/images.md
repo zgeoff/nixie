@@ -130,8 +130,11 @@ adapter returns with `[secret removed]`. The tool never keeps the text of a thro
 | `image-gemini` | `interactions` with an image `response_format` for JPEG, the one image type the API gives; the aspect ratio follows the size | A reply with no image block, billed; a 400 that names a safety block, not billed |
 
 On a 429, the adapter returns `rate_limited` unbilled, with the retry time that the `Retry-After`
-header names, and the tool reports it as `rate_limited`. On any other HTTP error, or when the host
-is unreachable, the adapter returns `failed` unbilled. On a 200 reply that it cannot read, it
+header names, and the tool reports it as `rate_limited`. `image.draw` sets `reachesProvider`, so the
+endpoint [retries](tool-calls.md#a-failed-direct-call) a rate limit and any unbilled failure that
+can clear. A draw outlasts the endpoint's time budget, so it keeps its own timeout and ignores the
+budget's abort signal, and a billed failure is never retried. On any other HTTP error, or when the
+host is unreachable, the adapter returns `failed` unbilled. On a 200 reply that it cannot read, it
 returns `failed` billed, because the provider answered.
 
 ## The config

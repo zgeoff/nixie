@@ -244,14 +244,22 @@ test('it returns a server error of the site as a failure that names the status, 
   });
 });
 
-test('it keeps a 5xx reply that holds a blocked reason as a page', async () => {
+test('it returns a 5xx reply that holds a blocked reason as a failure, like any other 5xx', async () => {
   const ctx = await setupTest((url) =>
     buildMockPageReply(url, { status: 503, blocked: 'challenge', text: 'Checking your browser' }),
   );
 
   const outcome = await ctx.runFetch('https://example.com/docs');
 
-  expect(outcome).toMatchObject({ status: 'ok', result: { status: 503, blocked: 'challenge' } });
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'https://example.com/docs answered 503',
+    failure: {
+      code: 'failed',
+      status: 503,
+      detail: 'https://example.com/docs answered 503',
+    },
+  });
 });
 
 test('it sets off no fallback for a 403 with a blocked reason on the rewritten URL', async () => {

@@ -33,12 +33,12 @@ because the page and every redirect along the way came from someone other than t
 schema marks the status code, the part number, the count of parts, the truncated mark and `isCached`
 as endorsed types, because a number and a boolean cannot carry the page's words, while a URL can
 carry text in its path. A refused fetch returns `fetch_refused` and a failed one `no_answer`, each
-with its reason as the `detail`. A reply with a status of 500 or more and no blocked reason returns
-`failed` with that status and stores no page. The tool sets `reachesProvider`, so the endpoint
+with its reason as the `detail`. A reply with a status of 500 or more returns `failed` with that
+status and stores no page. The tool sets `reachesProvider`, so the endpoint
 [retries](tool-calls.md#a-failed-direct-call) a failure that can clear, and the model reads the
-failure as an error. When a site's bot protection answers in place of the page, the result is a page
-with its status and a blocked reason, so the model can tell the user why the fetch has no content
-instead of retrying.
+failure as an error. When a site's bot protection answers below 500 in place of the page, the result
+is a page with its status and a blocked reason, so the model can tell the user why the fetch has no
+content instead of retrying.
 
 A call names a page in one of these ways, and the tool refuses any other mix of keys:
 
