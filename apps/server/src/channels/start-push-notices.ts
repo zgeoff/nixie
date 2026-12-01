@@ -12,6 +12,7 @@ import { buildWebPushSender } from '@heynixie/push-webpush';
 import { resolveTestHostAddresses } from '../server/resolve-test-host-addresses';
 import type { ServerParts } from '../types';
 import type { PushSection } from './channels-section-schema';
+import { isProxyBypassed } from './is-proxy-bypassed';
 import { readNoticeState } from './read-notice-state';
 
 export interface PushNoticesOptions {
@@ -51,6 +52,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
   await parts.cleanup.defer(() => proxy.stop());
 
   const proxyURL = `http://127.0.0.1:${String(proxy.port)}`;
+  const noProxy = [process.env['NO_PROXY'], process.env['no_proxy']].filter(Boolean).join(',');
 
   const notifier = startNotifier({
     clock: context.clock,
@@ -67,7 +69,10 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
 
       // a subscription's endpoint is the browser's word, so each post leaves through the proxy,
       // which resolves the host once and connects to an address it checked as public
-      fetch: (url, init) => globalThis.fetch(url, { ...init, proxy: proxyURL }),
+      fetch: (url, init) =>
+        isProxyBypassed(url, noProxy)
+          ? Promise.reject(new Error('NO_PROXY exempts the endpoint from the checking proxy'))
+          : globalThis.fetch(url, { ...init, proxy: proxyURL }),
     }),
     subscriptions: createPushSubscriptions(context.log.writer),
     followRecords: (signal) => followNoticeRecords(parts, newest?.record.sequence ?? 0, signal),
