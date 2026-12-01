@@ -176,3 +176,4 @@ GEO-2938: POST /connections/checkPicked api path removed without deprecation
 GEO-2938: POST /connections/readSetup removed the required property `client/anyOf[subschema #1]/pickerKey` from the response with the `200` status
 GEO-2938: POST /connections/readSetup removed the required property `client/anyOf[subschema #1]/projectNumber` from the response with the `200` status
 GEO-2938: POST /connections/setPicker api path removed without deprecation
+GEO-2876: POST /connections/list added the new `disconnected` enum value to the `items/status` response property for the response status `200`
