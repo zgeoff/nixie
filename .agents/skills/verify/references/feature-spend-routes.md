@@ -21,28 +21,24 @@ Run this journey on `local` only, on an `up` of its own:
   which has a day limit of 1.50 dollars and a month limit of 50 dollars.
 - On `preview`, skip this journey, and list the feature as not verified there in your reply.
 
-Before you start:
-
-- Run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun verify doctor`, then
-  [sign-in-enrol](feature-sign-in-enrol.md).
+Before you start, run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command of this journey under this feature. Then send a request to the route
-   `second` twice. The first reply costs 2 dollars, which passes the day limit of 1.50 dollars of
-   the provider `reserve`:
+1. Sign the browser in, then send a request to the route `second` twice. The first reply costs 2
+   dollars, which passes the day limit of 1.50 dollars of the provider `reserve`, so the second
+   request fails:
 
    ```bash
    bun verify use --feature spend-routes
-   bun verify action probe-route --route second
-   bun verify action probe-route --route second
+   bun verify sign-in
+   bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
+   bun verify action probe-route --route second --expect-data '{"status":403,"error":{"type":"limit_reached","counter":"provider_day","route":"second","provider":"reserve"}}'
    ```
 
-   Expect: the first `data` is `{"status":200,"error":null}`. The second `data` is
-   `{"status":403,"error":{"type":"limit_reached","counter":"provider_day","route":"second","provider":"reserve"}}`.
-
 2. With the route `second` at its limit, run a turn on the route `scripted`. Its reply reports
-   125,000 output tokens, which the gateway prices at 0.50 dollars:
+   125,000 output tokens, which the gateway prices at 0.50 dollars. The turn completes on `scripted`
+   while the provider `reserve` is stopped.
 
    ```bash
    bun verify action script-reply --text 'The heron left the pond at dawn.' --output-tokens 125000
@@ -52,23 +48,21 @@ Before you start:
    bun verify conversation turn --message 'Where did the heron go?' --reply 'The heron left the pond at dawn.'
    ```
 
-   Expect: `conversation turn` exits 0, so the turn completed on `scripted` while the provider
-   `reserve` was stopped.
-
-3. Read the spending page, then raise the day limit of the provider `reserve` to the amount that the
-   offer proposes, and probe the route again. Before the raise, the provider refuses the route:
+3. Read the spending page and check each count, then raise the day limit of the provider `reserve`
+   to the amount that the offer proposes, and probe the route again. Before the raise, the provider
+   refuses the route. The first snapshot holds the counts of the end state, and the second holds the
+   raised limit.
 
    ```bash
    bun verify browser goto /spend
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'Provider test' --until-text 'Today: $0.50 (about A$0.76) of $10,000.00 (about A$15,200)' --until-text 'This month: $0.50 (about A$0.76) of $100,000.00 (about A$152,000)' --until-text 'Today: $0.50 (about A$0.76) of $100.00 (about A$152)' --until-text 'This month: $0.50 (about A$0.76) of $1,000.00 (about A$1,520)' --until-text 'Provider reserve' --until-text 'Today: $2.00 (about A$3.04) of $1.50 (about A$2.28) (limit reached)' --until-text 'This month: $2.00 (about A$3.04) of $50.00 (about A$76)' --until-text 'no limit of its own' --until-text 'button "Reset today for provider reserve"'
+   bun verify judge 'Under the heading Provider test, the heading scripted holds the counts of $0.50, and under the heading Provider reserve, the route second holds $2.00 with no limit of its own.'
+   bun verify judge 'The page says that the figures in Australian dollars are approximate.'
    bun verify browser click --role button --name 'Raise the day limit of provider reserve'
    bun verify browser click --role button --name 'Confirm raise of provider reserve'
-   bun verify browser snapshot
-   bun verify action probe-route --route second
+   bun verify browser snapshot --until-text 'Today: $2.00 (about A$3.04) of $2.25 (about A$3.42)' --until-no-text '(limit reached)'
+   bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
    ```
-
-   Expect: the probe's `data` is `{"status":200,"error":null}`, so the new limit took effect. Read
-   the first snapshot for the end state's counts, and the second for the raised limit.
 
 4. The probe of step 3 cost 2 dollars more, which passes the raised limit. Reset the day count of
    the provider `reserve` with one confirm, and probe the route again:
@@ -76,14 +70,14 @@ Before you start:
    ```bash
    bun verify browser click --role button --name 'Reset today for provider reserve'
    bun verify browser click --role button --name 'Confirm reset today for provider reserve'
-   bun verify browser snapshot
-   bun verify action probe-route --route second
+   bun verify browser snapshot --until-text 'Today: $0.00 (about A$0.00) of $2.25 (about A$3.42)'
+   bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
    ```
 
-   Expect: the probe's `data` is `{"status":200,"error":null}`. Read the snapshot for the reset.
-
 5. Start a task on the route `scripted`, and read the dollars of its task run. The gateway counts
-   the task's sandbox, so the task run's dollars are that count, which the task meter writes:
+   the task's sandbox, so the task run's dollars are that count, which the task meter writes. The
+   meter has a `run_start` read of 0 and a `step_end` read above 0, in that order, and the ledger's
+   amount equals the `step_end` micros.
 
    ```bash
    bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted."}'
@@ -91,12 +85,12 @@ Before you start:
    bun verify browser type --role textbox --name Message --value 'Start a task that writes down the tides.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Start a task that writes down the tides.' --reply 'I started the tide tables.'
-   bun verify task --name 'Tide tables' --state waiting --record task.step_committed
-   bun verify db query "select json_extract(payload, '$.reason') as reason, json_extract(payload, '$.countMicros') as micros from records where kind = 'task.meter_read' order by sequence"
-   bun verify db query "select counter, amount from spend_ledger where counter like 'task_run:%'"
+   bun verify task --name 'Tide tables' --state waiting --record task.step_committed --wait-ms 10000
+   STEP_END=$(bun verify db query "select json_extract(payload, '$.reason') as reason, json_extract(payload, '$.countMicros') as micros from records where kind = 'task.meter_read' order by sequence" --expect-data '{"rows":[{"reason":"run_start","micros":0},{"reason":"step_end"}]}' --get 'rows[1].micros')
+   [[ $STEP_END -gt 0 ]]
+   LEDGER=$(bun verify db query "select counter, amount from spend_ledger where counter like 'task_run:%'" --expect-data '{"rows":[{}]}' --get 'rows[0].amount')
+   [[ $LEDGER == "$STEP_END" ]]
    ```
-
-   Expect: `task` exits 0, and on exit 1 run it again, up to 5 runs in all.
 
 ## End state
 

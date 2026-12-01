@@ -6,12 +6,6 @@ Settings → MCP servers lists each outside MCP server that nixie proxies, with 
 sign-in, its health and its tools. The user approves the server, presses Connect, signs in on the
 server's own page, and the model calls the server's tools with no approval of each tool.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the targets `local` and `preview`, the commands `up` and `done`, and the `data` field of each
-command's JSON output.
-
-When a command fails, do what its row in [Exit codes](exit-codes.md) says.
-
 Run this journey on `local` only, on an `up` of its own:
 
 - On `local`, `NIXIE_VERIFY_MCP=1 bun verify up` runs a test build of nixie with the server
@@ -22,85 +16,63 @@ Run this journey on `local` only, on an `up` of its own:
 Approving a server takes a passkey, which a journey cannot give. Answer the server's card with the
 action `approve-held-mcp`, which answers as nixie's host command does. The tools need no approval.
 
-Before you start:
-
-- Run `NIXIE_VERIFY_MCP=1 bun verify up --restart` and `bun verify doctor`, then
-  [sign-in-enrol](feature-sign-in-enrol.md).
-- Run this journey once per `up`, because the server joins once.
+Before you start, run `NIXIE_VERIFY_MCP=1 bun verify up --restart` and `bun verify doctor`. Run this
+journey once per `up`, because the server joins once.
 
 ## Journey
 
-1. Record the next commands under this feature, then open the page:
+1. Record the next commands under this feature, sign the browser in, then open the page. The server
+   is held, and no Connect button shows.
 
    ```bash
    bun verify use --feature mcp-servers
+   bun verify sign-in
    bun verify browser goto /settings/mcp
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'MCP servers' --until-text 'tracker' --until-text 'Held · Waiting for your approval · Healthy' --until-text 'Review the proposal to add this server' --until-no-text 'Connect to tracker'
    ```
 
-   Expect: the heading "MCP servers" and one item, `tracker`, with the text "Held · Waiting for your
-   approval · Healthy" and the link "Review the proposal to add this server". No button "Connect to
-   tracker" shows.
-
-2. Open the server's card among the approvals, check its fields, then approve it. For `<item_ref>`,
-   pass the `ref` of the line in the first snapshot that holds "Connect to the MCP server tracker."
-   and `[cursor=pointer]`. Take no other snapshot before the click, because each snapshot gives
-   every element a new `ref`.
+2. Open the server's card among the approvals, check its fields, then approve it:
 
    ```bash
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'Connect to the MCP server'
-   bun verify browser click --ref '<item_ref>'
-   bun verify browser snapshot
-   bun verify action approve-held-mcp
+   bun verify browser snapshot --until-text 'Connect to the MCP server tracker.'
+   bun verify judge 'The item Connect to the MCP server tracker. sits under Always asks.'
+   bun verify browser click --text 'Connect to the MCP server tracker.'
+   bun verify browser snapshot --until-text 'clientID' --until-text 'scopes' --until-text 'read write' --until-text 'privateRange' --until-text '127.0.0.0/8' --until-text 'button "Add the server"'
+   bun verify judge 'The url field of the card is a loopback address that ends in /mcp.'
+   bun verify action approve-held-mcp --expect-data '{"approved":1}'
    bun verify browser goto /settings/mcp
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'Added · Not signed in · Healthy' --until-text 'button "Connect to tracker"' --until-text 'No tools listed yet.'
    ```
 
-   Expect: the first snapshot lists "Connect to the MCP server tracker." under "Always asks". After
-   the click, the second snapshot shows the card with the fields `url` (the stand-in's loopback
-   address ending in `/mcp`), `clientID`, `scopes` `read write` and `privateRange` `127.0.0.0/8`,
-   and a button "Add the server". `approve-held-mcp` returns `data.approved` of 1. The last snapshot
-   shows "Added · Not signed in · Healthy", the button "Connect to tracker" and "No tools listed
-   yet."
-
 3. Press Connect. The browser goes to the stand-in's sign-in page, which sends it back to nixie's
-   return route:
+   return route. No card asks about the tool.
 
    ```bash
    bun verify browser click --role button --name 'Connect to tracker'
-   bun verify browser snapshot --until-text 'Available'
+   bun verify browser snapshot --until-url '/settings/mcp' --until-text 'Added · Signed in · Healthy' --until-text 'tracker.lookup' --until-text 'Available' --until-no-text 'Connect to tracker'
    bun verify browser screenshot
-   bun verify db query "select state from mcp_tools"
-   bun verify db query "select count(*) as proposals from proposals where family = 'mcp' and cause = 'mcp_allow'"
+   bun verify judge 'The list Tools of tracker holds one item, tracker.lookup Available.'
+   bun verify db query "select state from mcp_tools" --expect-data '{"rows":[{"state":"exposed"}]}'
+   bun verify db query "select count(*) as proposals from proposals where family = 'mcp' and cause = 'mcp_allow'" --expect-data '{"rows":[{"proposals":0}]}'
    ```
-
-   Expect: the snapshot's URL ends in `/settings/mcp`. The item `tracker` shows "Added · Signed in ·
-   Healthy" and no Connect button. The list "Tools of tracker" holds one item, "tracker.lookup
-   Available". The first query lists one row, `exposed`. The second query has `proposals` 0: no card
-   asks about the tool. The screenshot is evidence for the reviewer.
 
 4. Script the model's next turn: it calls the tool `tracker.lookup`, and then answers.
 
    ```bash
-   bun verify action script-reply --text 'Issue 7 is open.' --mcp-call '{"tool":"tracker.lookup","input":{"number":7}}'
+   bun verify action script-reply --text 'Issue 7 is open.' --mcp-call '{"tool":"tracker.lookup","input":{"number":7}}' --expect-data '{"replies":2}'
    ```
 
-   Expect: `data.replies` is 2.
-
-5. Send the message, and read what the call did:
+5. Send the message, and read what the call did. The call of the read tool ran with no approval.
 
    ```bash
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'Look up issue 7.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Look up issue 7.' --reply 'Issue 7 is open.'
-   bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = 'conversation' order by sequence"
+   bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = 'conversation' order by sequence desc limit 1" --expect-data '{"rows":[{"outcome":"result"}]}'
    bun verify proposals --tool tracker.lookup --waiting none
    ```
-
-   Expect: `conversation turn` exits 0. The last row of `data.rows` has `outcome` `result`: the call
-   of the read tool ran with no approval. `proposals` exits 0 and lists no card.
 
 ## End state
 
@@ -110,5 +82,3 @@ Before you start:
 - Step 3: the return route sends the browser back to the page, the server is signed in and healthy,
   and its one tool is available, with no card for it.
 - Step 5: the model's call of the read tool ran with no approval.
-
-Once the end state matches, run `bun verify done`.

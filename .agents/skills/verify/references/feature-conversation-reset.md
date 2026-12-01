@@ -8,61 +8,52 @@ writes `erasure.finished` and the `log_reset` record in one transaction. The ser
 the next turn starts with no history. The memory items, the other threads and the signed-in browsers
 stay.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the commands `up` and `done`, and for the `data` field of each command's JSON output.
-
 Run this journey on `local` only, and after every other journey, because the reset restarts the
 server. On `preview`, skip this journey and run no `done`. In your reply, list the feature as not
 verified on `preview`.
 
-Before you start:
-
-- When you have not run [sign-in-enrol](feature-sign-in-enrol.md) since `up`, run it first.
-- Run this journey once per `up`. Before you run it again, even after a failed pass, run
-  `bun verify up --restart` and `bun verify doctor`. Then run sign-in-enrol.
+Run this journey once per `up`. Before you run it again, even after a failed pass, run
+`bun verify up --restart` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command of this journey under this feature. Then send a message, and count the
-   records the reset will forget:
+1. Sign the browser in, send a message, and count the records the reset will forget:
 
    ```bash
    bun verify use --feature conversation-reset
+   bun verify sign-in
    bun verify action script-reply --text 'The ferry leaves at six.'
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'When does the ferry leave?'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'When does the ferry leave?' --reply 'The ferry leaves at six.'
-   bun verify db query "select count(*) as readable from records where thread = 'conversation' and key_id is not null"
+   READABLE=$(bun verify db query "select count(*) as readable from records where thread = 'conversation' and key_id is not null" --get 'rows[0].readable')
+   [[ $READABLE -ge 2 ]]
    ```
 
-   Expect: `conversation turn` exits 0, and `readable` is 2 or more.
-
-2. Reset the conversation from the host:
+2. Reset the conversation from the host. The host command prints the count of keys removed and a
+   "Key backups" line:
 
    ```bash
-   bun verify action reset-conversations-from-host
+   PRINTED=$(bun verify action reset-conversations-from-host --get printed)
+   [[ $PRINTED == 'nixie removed'* ]]
+   grep -q '^Key backups' <<<"$PRINTED"
    ```
 
-   Expect: `data.printed` starts with "nixie removed" and holds a line that starts with "Key
-   backups".
-
-3. Wait for the server to start again, then check what the log holds and what the page shows:
+3. Wait for the server to start again, then check what the log holds and what the page shows. The
+   log lists `erasure.started`, `erasure.finished` and then `log_reset`, and `erasure.finished`
+   removed 1 or more keys. A record keeps its `key_id` after the reset: the key is gone from the key
+   store.
 
    ```bash
    bun verify browser goto /
-   bun verify browser snapshot --until-text 'Send'
-   bun verify db query "select kind, json_extract(payload, '$.kind') as target, json_extract(payload, '$.removedKeys') as removed from records where kind in ('erasure.started', 'erasure.finished', 'log_reset') and (kind = 'log_reset' or json_extract(payload, '$.kind') = 'conversation') order by sequence"
+   bun verify browser snapshot --until-text 'Send' --until-no-text 'When does the ferry leave?' --until-no-text 'The ferry leaves at six.'
+   bun verify db query "select kind, case when kind = 'erasure.finished' then json_extract(payload, '$.removedKeys') >= 1 else 1 end as ok from records where kind in ('erasure.started', 'erasure.finished', 'log_reset') and (kind = 'log_reset' or json_extract(payload, '$.kind') = 'conversation') order by sequence" --expect-data '{"rows":[{"kind":"erasure.started","ok":1},{"kind":"erasure.finished","ok":1},{"kind":"log_reset","ok":1}]}'
    ```
-
-   Expect: the query lists `erasure.started`, `erasure.finished` and then `log_reset`, and `removed`
-   on `erasure.finished` is 1 or more. The snapshot shows neither "When does the ferry leave?" nor
-   "The ferry leaves at six."
 
 ## End state
 
 - Step 1: the conversation thread holds at least 2 records that still have a key.
 - Step 2: the host command exits 0 and prints the count of keys removed and a "Key backups" line.
 - Step 3: the log holds one finished erasure of the conversation, followed by `log_reset`, and the
-  page shows neither message. A record keeps its `key_id` after the reset: the key is gone from the
-  key store.
+  page shows neither message.

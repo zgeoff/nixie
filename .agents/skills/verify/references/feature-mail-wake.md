@@ -6,33 +6,26 @@ The assistant has a mailbox of its own. A mail wakes the conversation only when 
 model set matches it, and the model reads the mail with its mail tools. Each tool result that holds
 a mail's sender, subject or text counts as outside content, and the model reads its links by number.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the targets `local` and `preview`, the commands `up` and `done`, and the `data` field of each
-command's JSON output.
-
 Run this journey on `local` only, on an `up` of its own:
 
 - On `local`, `NIXIE_VERIFY_MAIL=1 bun verify up` runs a test build of nixie with a scripted model
   and a mailbox on a host in memory. `bun verify action deliver-mail` puts mail in that mailbox.
 - On `preview`, skip this journey, and list the feature as not verified there in your reply.
 
-Before you start:
-
-- Run `NIXIE_VERIFY_MAIL=1 bun verify up --restart` and `bun verify doctor`, then
-  [sign-in-enrol](feature-sign-in-enrol.md).
-- Run this journey once per `up`, because the counts in steps 4 and 6 start from an empty mailbox.
+Before you start, run `NIXIE_VERIFY_MAIL=1 bun verify up --restart` and `bun verify doctor`. Run
+this journey once per `up`, because the counts in steps 4 and 6 start from an empty mailbox.
 
 ## Journey
 
-1. Record every later command of this journey under this feature. Then script the model's next turn:
-   it sets a wake rule for mail from the library's domain, then replies.
+1. Record every later command of this journey under this feature, and sign the browser in. Then
+   script the model's next turn: it sets a wake rule for mail from the library's domain, then
+   replies.
 
    ```bash
    bun verify use --feature mail-wake
-   bun verify action script-reply --text 'I will watch for the mail.' --mail-watch '{"from":"@library.example.org"}'
+   bun verify sign-in
+   bun verify action script-reply --text 'I will watch for the mail.' --mail-watch '{"from":"@library.example.org"}' --expect-data '{"replies":2}'
    ```
-
-   Expect: `data.replies` is 2.
 
 2. Send the message:
 
@@ -43,54 +36,43 @@ Before you start:
    bun verify conversation turn --message 'Watch for a mail from the library.' --reply 'I will watch for the mail.'
    ```
 
-   Expect: `conversation turn` exits 0.
-
-3. Check the rule:
+3. Check the rule. It stores the address in a list.
 
    ```bash
-   bun verify db query "select json_extract(match, '$.from') as from_match, window_ms from wake_rules"
+   bun verify db query "select json_extract(match, '$.from') as from_match, window_ms from wake_rules" --expect-data '{"rows":[{"from_match":"[\"@library.example.org\"]","window_ms":60000}]}'
    ```
 
-   Expect: one row, with `window_ms` 60000 and `from_match` `["@library.example.org"]`: the rule
-   stores the address in a list.
-
 4. Deliver a mail that no rule matches, and check that it wakes nothing. The mail reaches the
-   mailbox within a second, so run the first query again when it counts 0.
+   mailbox within a second, so the first query waits for it.
 
    ```bash
    bun verify action deliver-mail --from news@school.example.org --subject 'Term dates' --text 'Term starts on Monday.'
-   bun verify db query "select count(*) as stored from mail_messages"
-   bun verify db query "select count(*) as wakes from records where kind = 'trigger.mail_woke'"
+   bun verify db query "select count(*) as stored from mail_messages" --wait-ms 10000 --expect-data '{"rows":[{"stored":1}]}'
+   bun verify db query "select count(*) as wakes from records where kind = 'trigger.mail_woke'" --expect-data '{"rows":[{"wakes":0}]}'
    ```
-
-   Expect: `stored` is 1 and `wakes` is 0.
 
 5. Script the turn that the next wake starts: the model lists the unread mail from the library,
    opens the newest, then replies. Then deliver the library's reset mail, which holds its link in an
    HTML body, and wait for the model to receive the opened mail.
 
    ```bash
-   bun verify action script-reply --text 'I read the sign-in mail.' --mail-read '{"from":"@library.example.org"}'
+   bun verify action script-reply --text 'I read the sign-in mail.' --mail-read '{"from":"@library.example.org"}' --expect-data '{"replies":3}'
    bun verify action deliver-mail --from hello@library.example.org --subject 'Reset your password' --text '' --html '<p>Tap <a href="https://library.example.org/reset?token=t0k3n">Reset password</a>.</p>'
    bun verify model received --text 'library.example.org/reset'
    ```
 
-   Expect: `data.replies` is 3 for the first command, and `data.requests` is 1 or more for the last.
-
-6. Check the wake and the outside content:
+6. Check the wake and the outside content. The model's input holds the link in the text of the
+   opened mail as a numbered tag, and never the URL with its token. `web_fetch_links` holds the full
+   URL, which `web_fetch` opens by that number. The first mail is still unread, and the second is
+   read.
 
    ```bash
-   bun verify model input --contains 'library.example.org/reset'
-   bun verify db query "select number, url from web_fetch_links"
-   bun verify db query "select count(*) as wakes from records where kind = 'trigger.mail_woke'"
-   bun verify db query "select content_source from records where kind = 'tool_result' order by sequence desc limit 2"
-   bun verify db query "select direction, unread from mail_messages order by received_at"
+   bun verify model input --contains '[L1' --lacks 't0k3n'
+   bun verify db query "select number, url from web_fetch_links" --expect-data '{"rows":[{"number":1,"url":"https://library.example.org/reset?token=t0k3n"}]}'
+   bun verify db query "select count(*) as wakes from records where kind = 'trigger.mail_woke'" --expect-data '{"rows":[{"wakes":1}]}'
+   bun verify db query "select content_source from records where kind = 'tool_result' order by sequence desc limit 2" --expect-data '{"rows":[{"content_source":"untrusted"},{"content_source":"untrusted"}]}'
+   bun verify db query "select direction, unread from mail_messages order by received_at" --expect-data '{"rows":[{"direction":"in","unread":1},{"direction":"in","unread":0}]}'
    ```
-
-   Expect: the model's input holds the link in the text of the opened mail as a numbered tag, such
-   as `[L1 · library.example.org/reset]`, and never the URL with its token. `web_fetch_links` has
-   one row, number 1, with the full URL, which `web.fetch` opens by that ID. `wakes` is 1. Both
-   `content_source` values are `untrusted`. The first mail is still unread, and the second is read.
 
 ## End state
 

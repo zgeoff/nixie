@@ -15,51 +15,42 @@ focused field and text the desktop copies reaches the user's clipboard. nixie dr
 messages from any other viewer. `local`'s test build serves a fixed gradient picture in place of a
 real desktop.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the commands `up` and `done`, and for the `data` field of each command's JSON output.
-
 Run this journey on `local` only. The stand-in desktop exists only in `local`'s test build. On
 `preview`, skip the journey and run no `done`. In your reply, list the feature as not verified
 because it needs `local`.
 
-Before you start, run [sign-in-enrol](feature-sign-in-enrol.md) in the same `up`, when you have not
-run it since `up`. Run [computer-browser](feature-computer-browser.md) first in the same `up`: its
-tab is `t1`, which step 8 expects the 2 new tabs to follow.
+Run [computer-browser](feature-computer-browser.md) first in the same `up`: its tab is `t1`, which
+step 8 expects the 2 new tabs to follow.
 
-After this journey, run `bun verify up --restart`, `bun verify doctor` and sign-in-enrol before any
-journey that sends a message. The hand-back record starts a conversation turn, and the journey gives
-that turn no reply, so the turn fails.
+After this journey, run `bun verify up --restart` and `bun verify doctor` before any journey that
+sends a message. The hand-back record starts a conversation turn, and the journey gives that turn no
+reply, so the turn fails.
 
 ## Journey
 
-1. Record every later command of this journey under this feature:
+1. Sign the browser in:
 
    ```bash
    bun verify use --feature computer-watch
+   bun verify sign-in
    ```
 
-2. Open the computer page, and wait for the desktop:
+2. Open the computer page, and wait for the desktop. The status text appears once the viewer has
+   drawn the picture, so the wait times out on a blank desktop.
 
    ```bash
    bun verify browser goto /computer
-   bun verify browser snapshot --until-text 'reach the computer until you take over'
+   bun verify browser snapshot --until-url '/computer' --until-text 'heading "Computer"' --until-text "Your input won't reach the computer until you take over." --until-text 'button "Take over"' --until-text "The computer's desktop"
    ```
 
-   Expect: both commands exit 0. The status text appears once the viewer has drawn the picture, so
-   the wait times out on a blank desktop. The snapshot shows the heading "Computer", the status
-   "Your input won't reach the computer until you take over.", a button "Take over" and an image
-   named "The computer's desktop".
-
-3. Check that nixie stored no watch address:
+3. Check that nixie stored no watch address. The stored result holds none, because a retry of the
+   call mints a fresh one.
 
    ```bash
-   bun verify db query "select count(*) as leaked from client_actions where procedure = 'computer.watch' and result like '%ticket%'"
+   bun verify db query "select count(*) as leaked from client_actions where procedure = 'computer.watch' and result like '%ticket%'" --expect-data '{"rows":[{"leaked":0}]}'
    ```
 
-   Expect: one row, with `leaked` 0. The stored result holds no address, because a retry of the call
-   mints a fresh one.
-
-4. Leave the page, and come back to it:
+4. Leave the page, and come back to it. The second visit watches again with a new address.
 
    ```bash
    bun verify browser goto /images
@@ -67,69 +58,56 @@ that turn no reply, so the turn fails.
    bun verify browser snapshot --until-text 'reach the computer until you take over'
    ```
 
-   Expect: all three commands exit 0. The second visit watches again with a new address.
-
 5. Open 2 tabs in the assistant's browser, so the hand-back in step 8 has 2 tabs to list. Both opens
    run at once, because they only fetch and no place of the
-   [directory](../../../../docs/architecture/policy/places.md) names the site:
+   [directory](../../../../docs/architecture/policy/places.md) names the site. The count is 3: the
+   open of computer-browser and the 2 new ones.
 
    ```bash
-   bun verify action use-computer --kind browser-two-tabs --text 'The assistant opened 2 tabs.'
+   bun verify action use-computer --kind browser-two-tabs --text 'The assistant opened 2 tabs.' --expect-data '{"replies":3}'
    bun verify conversation turn --message 'Open the page in two tabs of your browser.' --reply 'The assistant opened 2 tabs.'
    bun verify proposals --tool computer.browser_open --waiting none
-   bun verify db query "select count(*) as opened from records where kind = 'tool_called' and json_extract(payload, '$.tool') = 'computer.browser_open' and json_extract(decision, '$.outcome') = 'allow'"
+   bun verify db query "select count(*) as opened from records where kind = 'tool_called' and json_extract(payload, '$.tool') = 'computer.browser_open' and json_extract(decision, '$.outcome') = 'allow'" --expect-data '{"rows":[{"opened":3}]}'
    ```
 
-   Expect: each command exits 0, and `data.replies` of the first is 3. The query returns one row,
-   with `opened` 3: the open of computer-browser and the 2 new ones.
-
 6. Script the assistant's ask for a take-over, send a message, and wait for the banner. The scripted
-   turn calls `computer.handover` with the reason, then replies:
+   turn calls `computer.handover` with the reason, then replies. The banner shows the reason and a
+   button "Take over".
 
    ```bash
-   bun verify action script-reply --handover '{"reason":"itch.io asks for a CAPTCHA"}' --text 'I asked you to take over.'
+   bun verify action script-reply --handover '{"reason":"itch.io asks for a CAPTCHA"}' --text 'I asked you to take over.' --expect-data '{"replies":3}'
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'Please sign in on itch.io.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Please sign in on itch.io.' --reply 'I asked you to take over.'
-   bun verify browser snapshot --until-text 'asks you to take over the computer: itch.io asks for a CAPTCHA'
-   bun verify db query "select kind from records where kind like 'computer.handover_%' order by sequence"
+   bun verify browser snapshot --until-text 'asks you to take over the computer: itch.io asks for a CAPTCHA' --until-text 'button "Take over"'
+   bun verify db query "select kind from records where kind like 'computer.handover_%' order by sequence" --expect-data '{"rows":[{"kind":"computer.handover_asked"}]}'
    ```
 
-   Expect: each command exits 0, and `data.replies` of the first is 3. The snapshot shows a banner
-   with the reason and a button "Take over". The query returns one row, `computer.handover_asked`.
-
-7. Answer the ask with the banner's Take over button, and check the records:
+7. Answer the ask with the banner's Take over button. The banner can stay a few seconds after the
+   page shows the take-over, so the snapshot waits for it to go. No `computer.handover_closed`
+   record follows, because the user answered the ask by taking over.
 
    ```bash
    bun verify browser click --role button --name 'Take over'
-   bun verify browser snapshot --until-text 'You have taken over the computer'
-   bun verify browser snapshot --until-no-text 'asks you to take over the computer'
-   bun verify db query "select kind from records where kind like 'computer.takeover_%' order by sequence"
+   bun verify browser snapshot --until-url '/computer' --until-text 'You have taken over the computer' --until-text 'button "Hand back"' --until-no-text 'asks you to take over the computer'
+   bun verify db query "select kind from records where kind like 'computer.takeover_%' order by sequence" --expect-data '{"rows":[{"kind":"computer.takeover_started"}]}'
+   bun verify db query "select count(*) as closed from records where kind = 'computer.handover_closed'" --expect-data '{"rows":[{"closed":0}]}'
    ```
 
-   Expect: all four commands exit 0. The banner can stay a few seconds after the page shows the
-   take-over, so the second snapshot waits for it to go. The page is `/computer`. It shows a button
-   "Hand back" and no banner. The query returns one row, `computer.takeover_started`. No
-   `computer.handover_closed` record follows, because the user answered the ask by taking over.
-
-8. Hand the desktop back, and check the records:
+8. Hand the desktop back. The hand-back record's fields are erasable, so no query reads its tab
+   list. The model's request for the turn that the record wakes lists both tabs from step 5 by tab
+   ID and site, `t2` and `t3`, because computer-browser opened `t1`. `model received` counts every
+   request that holds its text and needs 1 or more. The journey gives that turn no reply, so nixie
+   retries it, and each retry sends the same request.
 
    ```bash
    bun verify browser click --role button --name 'Hand back'
-   bun verify browser snapshot --until-text 'Take over'
-   bun verify db query "select kind from records where kind like 'computer.takeover_%' order by sequence"
+   bun verify browser snapshot --until-text 'button "Take over"'
+   bun verify db query "select kind from records where kind like 'computer.takeover_%' order by sequence" --expect-data '{"rows":[{"kind":"computer.takeover_started"},{"kind":"computer.takeover_ended"}]}'
    bun verify model received --text ', t2 http://pages.test'
    bun verify model received --text ', t3 http://pages.test'
    ```
-
-   Expect: all five commands exit 0. The query returns 2 rows, `computer.takeover_started` then
-   `computer.takeover_ended`. The hand-back record's fields are erasable, so the query cannot read
-   its tab list. The model's request for the turn that the record wakes lists both tabs from step 5
-   by tab ID and site, `t2` and `t3`, because the computer-browser journey opened `t1`. Each
-   `model received` counts every request that holds its text, and `data.requests` is 1 or more for
-   each. The journey gives that turn no reply, so nixie retries it, and each retry sends the same
-   request.
 
 ## End state
 
@@ -145,5 +123,3 @@ that turn no reply, so the turn fails.
   banner, and nixie held one start record.
 - In step 8, the page offered "Take over" again, nixie held the start record and the end record, and
   the model received a hand-back that lists both tabs.
-
-Once the end state matches, run `bun verify done`.

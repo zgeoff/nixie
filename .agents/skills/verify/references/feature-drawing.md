@@ -7,37 +7,29 @@ change, and nixie calls `image.draw` again with `from` set to the first image's 
 image. nixie stores each image in the `images` table, and the `image.list` tool lists both. The
 conversation page groups the turn's tool calls under "Tools", followed by the number of calls.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the commands `up` and `done`, and for the `data` field of each command's JSON output.
-
 Run this journey on `local` only. On `local`, the test build answers each image call with a stub, so
 no image provider is called and nothing is billed. `preview` holds only a placeholder image key, so
 no image call works there. There, skip this journey and run no `done`. In your reply, list the
 feature as not verified on `preview`.
 
-Before you start:
-
-- When you have not run [sign-in-enrol](feature-sign-in-enrol.md) since `up`, run it first.
-- Run this journey once per `up`. Step 3 expects 2 rows in the `images` table.
-- Before you run the journey again, even after a failed pass, run `bun verify up --restart` and
-  `bun verify doctor`. Then run sign-in-enrol. `up --restart` starts nixie on a new, empty database.
+Run this journey once per `up`, because step 3 expects 2 rows in the `images` table. Before you run
+it again, even after a failed pass, run `bun verify up --restart` and `bun verify doctor`, which
+starts nixie on a new, empty database.
 
 ## Journey
 
-1. Record every later command of this journey under this feature. Then script the model's next turn.
-   `--draw` queues 4 tool calls: `image.draw` with the `prompt`, `image.draw` with the `edit` text
-   as its prompt and `from` set to the first image, `image.list`, and `file.send` of the image that
-   the list names last. `--text` queues the reply that follows them.
+1. Sign the browser in, and script the model's next turn. `--draw` queues 4 tool calls: `image.draw`
+   with the `prompt`, `image.draw` with the `edit` text as its prompt and `from` set to the first
+   image, `image.list`, and `file.send` of the image that the list names last. `--text` queues the
+   reply that follows them, so `replies` is 5.
 
    ```bash
    bun verify use --feature drawing
-   bun verify action script-reply --draw '{"prompt":"A heron standing in a pond at dawn.","edit":"Make the sky pink.","send":true}' --text 'Here are the heron and its pink-sky edit.'
+   bun verify sign-in
+   bun verify action script-reply --draw '{"prompt":"A heron standing in a pond at dawn.","edit":"Make the sky pink.","send":true}' --text 'Here are the heron and its pink-sky edit.' --expect-data '{"replies":5}'
    ```
 
-   Expect: `data.replies` is 5, the 4 tool calls and the reply.
-
-2. Send the message. `conversation turn` waits up to 10 s for the message and the reply in the event
-   log.
+2. Send the message:
 
    ```bash
    bun verify browser goto /
@@ -46,35 +38,29 @@ Before you start:
    bun verify conversation turn --message 'Draw me a heron, then make the sky pink.' --reply 'Here are the heron and its pink-sky edit.'
    ```
 
-   Expect: `conversation turn` exits 0. On a failure, do what its row in [Exit codes](exit-codes.md)
-   says.
-
-3. Check that nixie stored both images, and that the second came from the first:
+3. Check that nixie stored both images, and that the second came from the first. Both rows have
+   `source` `draw`, because an edit is a draw with `from`.
 
    ```bash
-   bun verify db query "select image_id, parent_id, source from images order by created_at, rowid"
+   bun verify db query "select source, parent_id is null as is_root, coalesce(parent_id = (select image_id from images order by created_at, rowid limit 1), 0) as from_first from images order by created_at, rowid" --expect-data '{"rows":[{"source":"draw","is_root":1,"from_first":0},{"source":"draw","is_root":0,"from_first":1}]}'
    ```
 
-   Expect: `data.rowCount` is 2. Both rows have `source` `draw`, because an edit is a draw with
-   `from`. The first row has `parent_id` `null`. The second row's `parent_id` is the first row's
-   `image_id`.
-
-4. Open the turn's tool calls on the page. Each snapshot gives every element a new `ref`, so take
-   each `ref` from the snapshot just before its click.
-   - In the first snapshot, the turn is one collapsed line. Its text starts with "conversation" and
-     holds "image draw:", and it has `[cursor=pointer]`. Pass its `ref` as `<turn_ref>`.
-   - In the second snapshot, find the line that starts with `group "Tools 4"`. Pass its `ref` as
-     `<tools_ref>`.
+4. Open the turn's tool calls on the page. The turn is one collapsed line that holds "image draw:",
+   and its tool calls sit in the group "Tools 4". The page shows each image ID, so the snapshot must
+   hold both.
 
    ```bash
-   bun verify browser snapshot
-   bun verify browser click --ref '<turn_ref>'
-   bun verify browser snapshot
-   bun verify browser click --ref '<tools_ref>'
-   bun verify browser snapshot
+   FIRST=$(bun verify db query "select image_id from images order by created_at, rowid" --get 'rows[0].image_id')
+   SECOND=$(bun verify db query "select image_id from images order by created_at, rowid" --get 'rows[1].image_id')
+   bun verify browser snapshot --until-text 'image draw:'
+   bun verify browser click --text 'image draw:'
+   bun verify browser snapshot --until-text 'group "Tools 4"'
+   bun verify browser click --role group --name 'Tools 4'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'A heron standing in a pond at dawn.' --until-text 'Make the sky pink.' --until-text 'image-test-1' --until-text "$FIRST.png" --get snapshot)
+   [[ $SNAPSHOT == *"$FIRST"* && $SNAPSHOT == *"$SECOND"* ]]
+   bun verify judge 'Under Tools 4 are 4 tool calls in this order, and each shows its input and result. First, image.draw with the heron prompt, with a result whose image is the first image ID, from null, profile openai and model image-test-1. Second, image.draw with the prompt Make the sky pink and from set to the first image ID, with a result whose image is the second image ID, from the first image ID and model image-test-1. Third, image.list with an empty input and an images list of 2 entries, the second image ID first and the first image ID second. Fourth, file.send with the first image ID as its file.'
+   bun verify judge 'The Conversation list ends with an item labelled nixie that holds Here are the heron and its pink-sky edit., followed by an image named after the first image ID with .png, with its size under it.'
    ```
-
-   Expect: every command exits 0. The last snapshot is the evidence for the end state.
 
 ## End state
 

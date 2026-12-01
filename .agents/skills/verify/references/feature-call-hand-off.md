@@ -23,22 +23,16 @@ Before you start:
 - Run this journey once per `up`, because each step expects the first call since that `up`. To run
   it again, run the `up --restart` and `doctor` above first.
 
-When a step exits with a code other than 0, do what its row in [Exit codes](exit-codes.md) says.
-When a step exits 0 and its `data` differs from the Expect line, compare the app with the end state
-below, as step 5 of Check a change in the [verify skill](../SKILL.md#check-a-change) says.
-
 ## Journey
 
-1. Record every later command of this journey under this feature, then start the call. The step
-   connects it with no device.
+1. Start the call, with no device. The speech layer holds one open session and has said or answered
+   nothing.
 
    ```bash
    bun verify use --feature call-hand-off
-   bun verify action call-step --step start
+   CALL_ID=$(bun verify action call-step --step start --expect-data '{"speech":[{"method":"open","text":null}]}' --get callID)
+   [[ -n $CALL_ID && $CALL_ID != null ]]
    ```
-
-   Expect: exit 0, a `data.callID`, and `data.speech` that holds one `open` call and no `answer` or
-   `say`.
 
 2. Have the speech layer hand off one question. The model's reply to it waits.
 
@@ -46,36 +40,31 @@ below, as step 5 of Check a change in the [verify skill](../SKILL.md#check-a-cha
    bun verify action call-step --step hand-off
    ```
 
-   Expect: exit 0.
-
-3. Move the clock past the hold time. The step waits for the holding line.
-
-   ```bash
-   bun verify action call-step --step hold
-   ```
-
-   Expect: `data.speech` holds a `say` call whose `text` is "One moment.", and no `answer` call.
-
-4. Release the reply.
+3. Move the clock past the hold time. The step waits for the holding line, and no answer has
+   started.
 
    ```bash
-   bun verify action call-step --step release
+   SPEECH=$(bun verify action call-step --step hold --get speech)
+   [[ $SPEECH == *'One moment.'* && $SPEECH == *'"say"'* ]]
+   [[ $SPEECH != *'"answer"'* ]]
    ```
 
-   Expect: `data.speech` holds exactly one `answer` call, whose `text` is "You have two things
-   today.", after the `say` call.
+4. Release the reply. The speech layer gets exactly one answer, after the holding line.
 
-5. Hang the call up, then read the records of the call.
+   ```bash
+   SPEECH=$(bun verify action call-step --step release --get speech)
+   [[ $SPEECH == *'One moment.'*'You have two things today.'* ]]
+   [[ $(grep -o '"answer"' <<<"$SPEECH" | wc -l) -eq 1 ]]
+   ```
+
+5. Hang the call up, then read the records of the call. The call's thread holds the small talk, the
+   hand-off, the holding line and the closing, and the conversation holds the call's report.
 
    ```bash
    bun verify action call-step --step hang-up
-   bun verify db query "select kind from records where kind like 'call.%' order by sequence"
-   bun verify db query "select count(*) as reports from records where kind = 'task_message' and json_extract(payload, '$.kind') = 'report'"
+   bun verify db query "select kind from records where kind like 'call.%' order by sequence" --expect-data '{"rows":[{"kind":"call.started"},{"kind":"call.answered"},{"kind":"call.spoke"},{"kind":"call.handed_off"},{"kind":"call.spoke"},{"kind":"call.closing"},{"kind":"call.ended"}]}'
+   bun verify db query "select count(*) >= 1 as has_report from records where kind = 'task_message' and json_extract(payload, '$.kind') = 'report'" --expect-data '{"rows":[{"has_report":1}]}'
    ```
-
-   Expect: the first query lists `call.started`, `call.answered`, `call.spoke` for the small talk,
-   `call.handed_off`, `call.spoke` for the holding line, `call.closing` and `call.ended`, in that
-   order. The second query returns 1 or more.
 
 ## End state
 

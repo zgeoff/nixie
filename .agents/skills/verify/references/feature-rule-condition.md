@@ -7,34 +7,27 @@ with a note. The rule matches a call only when its fixed fields match and the co
 approval card shows the rule's sentence, the note, the condition in words and the expression behind
 a control.
 
-Run this journey on `local` only, because the scripted model exists only in the test build. Run it
-once per `up`, after [sign-in-enrol](feature-sign-in-enrol.md), because it needs an enrolled,
-signed-in user. The test build's scripted model proposes a mandate whose one allow rule covers
-`memory.remember` under a condition on its `subject` argument. A memory item that the user's own
-words do not state waits for approval unless an allow rule covers the write. The starter rules cover
-no memory write, so a write waits unless the condition covers it, and then nixie keeps it at once.
-The scripted call leaves `subject` out, so the subject is `owner`. The first condition is never true
-and the second always is.
+Run this journey on `local` only, because the scripted model exists only in the test build. The test
+build's scripted model proposes a mandate whose one allow rule covers `memory.remember` under a
+condition on its `subject` argument. A memory item that the user's own words do not state waits for
+approval unless an allow rule covers the write. The starter rules cover no memory write, so a write
+waits unless the condition covers it, and then nixie keeps it at once. The scripted call leaves
+`subject` out, so the subject is `owner`. The first condition is never true and the second always
+is.
 
-Before you start:
-
-- When you have not run [sign-in-enrol](feature-sign-in-enrol.md) since `up`, run it first.
-- Step 1 records every later command under this feature, so run the steps in order in one session.
-- Run this journey once per `up`: a second pass fails at step 5, where the `memory_items` table must
-  be empty. Before a second pass, run `bun verify up --restart` and `bun verify doctor`, then
-  sign-in-enrol.
+Run the steps in order, once per `up`: a second pass fails at step 5, where the `memory_items` table
+must be empty. Before a second pass, run `bun verify up --restart` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command under this feature, then script the model: it proposes a mandate whose
-   condition is never true, then replies.
+1. Sign the browser in, then script the model: it proposes a mandate whose condition is never true,
+   then replies.
 
    ```bash
    bun verify use --feature rule-condition
-   bun verify action script-reply --rule-condition '{"title":"Shared facts","cel":"args.subject == \"shared\"","note":"Only for facts about shared things."}' --text 'The mandate waits for your approval.'
+   bun verify sign-in
+   bun verify action script-reply --rule-condition '{"title":"Shared facts","cel":"args.subject == \"shared\"","note":"Only for facts about shared things."}' --text 'The mandate waits for your approval.' --expect-data '{"replies":2}'
    ```
-
-   Expect: `data.replies` is 2.
 
 2. Send the message.
 
@@ -45,35 +38,33 @@ Before you start:
    bun verify conversation turn --message 'Let me remember shared facts without asking.' --reply 'The mandate waits for your approval.'
    ```
 
-   Expect: `conversation turn` exits 0.
-
-3. Open the approvals page and read the card.
+3. Open the approvals page and read the card. The "Always asks" list holds "Allow memory.remember,
+   until <time>, when its condition holds." The time is the end of the mandate's term on the test
+   build's clock, so the check only looks for a clock time. Then expand the item. The expanded card
+   shows "nixie's note:" with the note, "The condition:" with the condition in words, and a "Show
+   the expression" control that holds the expression, each under the rule it belongs to.
 
    ```bash
    bun verify browser goto /proposals
-   bun verify browser snapshot
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Always asks' --until-text 'Allow memory.remember, until' --until-text 'when its condition holds.' --get snapshot)
+   PATTERN='until .*[0-9]{2}:[0-9]{2}.*when its condition holds'
+   [[ $SNAPSHOT =~ $PATTERN ]]
+   bun verify browser click --text 'when its condition holds'
+   bun verify browser snapshot --until-text "nixie's note:" --until-text 'Only for facts about shared things.' --until-text 'The condition:' --until-text 'args.subject' --until-text 'is "shared"' --until-text 'Show the expression' --until-text 'args.subject == "shared"'
+   bun verify judge 'The note, the condition in words and the expression each sit under the "Allow memory.remember" rule they belong to, and the note is labelled as nixie note.'
    ```
-
-   Expect: the "Always asks" list holds "Allow memory.remember, until <time>, when its condition
-   holds." The `<time>` is the end of the mandate's term on the test build's clock. Check only that
-   it is a timestamp. To expand the item, click the line that holds the rule's sentence and
-   `[cursor=pointer]`, using its `ref`. The expanded card shows "nixie's note:" with "Only for facts
-   about shared things.", "The condition:" with "`args.subject` is "shared"", and a "Show the
-   expression" control that holds `args.subject == "shared"`, each under the rule it belongs to.
 
 4. Approve the mandate. The approvals page asks for a passkey, which a journey cannot give, so the
    action answers with the exemption that a host answer has.
 
    ```bash
-   bun verify action approve-held-mandate
-   bun verify db query "select state from proposals where family = 'rule_change'"
+   bun verify action approve-held-mandate --expect-data '{"approved":1}'
+   bun verify db query "select state from proposals where family = 'rule_change'" --expect-data '{"rows":[{"state":"approved"}]}'
    ```
 
-   Expect: the action exits 0 with `data.approved` 1, and the query returns one row with `state`
-   `approved`.
-
 5. Make a call that the condition does not cover. The scripted model remembers a fact about the
-   user, then replies. The message does not state the fact.
+   user, then replies. The message does not state the fact. The mandate's rule does not match, so
+   nixie holds the item.
 
    ```bash
    bun verify action script-reply --memory 'The user keeps bees on the allotment.' --text 'I will ask before I remember that.'
@@ -81,12 +72,9 @@ Before you start:
    bun verify browser type --role textbox --name Message --value 'I took the bees some sugar water today.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'I took the bees some sugar water today.' --reply 'I will ask before I remember that.'
-   bun verify db query "select state from memory_items"
-   bun verify db query "select state from proposals where family = 'memory'"
+   bun verify db query "select state from memory_items" --expect-data '{"rows":[]}'
+   bun verify db query "select state from proposals where family = 'memory'" --expect-data '{"rows":[{"state":"pending"}]}'
    ```
-
-   Expect: `conversation turn` exits 0. The first query returns no row, and the second returns one
-   row with `state` `pending`: the mandate's rule did not match, so nixie held the item.
 
 6. Script a second mandate whose condition is always true, and send the message.
 
@@ -98,18 +86,15 @@ Before you start:
    bun verify conversation turn --message 'Let me remember facts about me without asking.' --reply 'The second mandate waits for your approval.'
    ```
 
-   Expect: `conversation turn` exits 0.
-
 7. Approve the second mandate, then check both mandates.
 
    ```bash
    bun verify action approve-held-mandate
-   bun verify db query "select state from proposals where family = 'rule_change' order by created_at"
+   bun verify db query "select state from proposals where family = 'rule_change' order by created_at" --expect-data '{"rows":[{"state":"approved"},{"state":"approved"}]}'
    ```
 
-   Expect: the action exits 0, and the query returns two rows, each with `state` `approved`.
-
-8. Make a call that the second condition covers.
+8. Make a call that the second condition covers. The second mandate's rule matches, so nixie keeps
+   the item with no hold, and the proposals still hold only the `pending` row of step 5.
 
    ```bash
    bun verify action script-reply --memory 'The user keeps hens on the allotment.' --text 'I remembered that.'
@@ -117,13 +102,9 @@ Before you start:
    bun verify browser type --role textbox --name Message --value 'I fed the hens this morning.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'I fed the hens this morning.' --reply 'I remembered that.'
-   bun verify db query "select state from memory_items"
-   bun verify db query "select state from proposals where family = 'memory'"
+   bun verify db query "select state from memory_items" --expect-data '{"rows":[{"state":"active"}]}'
+   bun verify db query "select state from proposals where family = 'memory'" --expect-data '{"rows":[{"state":"pending"}]}'
    ```
-
-   Expect: `conversation turn` exits 0. The first query returns one row with `state` `active`, and
-   the second still returns only the one `pending` row of step 5: the second mandate's rule matched,
-   so nixie kept the item with no hold.
 
 ## End state
 

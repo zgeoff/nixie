@@ -8,48 +8,40 @@ the mail it answers. The send passes the decision point like any other: when a r
 permission, nixie holds the call on a card, and the mail goes out once the user approves. The mail
 carries the action's ID in its `Message-ID` and in no other header.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the commands `up` and `done`, and for the `data` field of each command's JSON output.
-
 Run this journey on `local` only. There, the test build reaches Google's endpoints at a fake Google
 that the harness serves. The fake holds one mail from `Sam Lee <sam@example.org>`, subject "Q3
 numbers", whose `Reply-To` is `reports@example.org`, so the reply goes to that address. That address
 has no permission. `preview` and `prod` reach the real Google. On them, skip this journey and run no
 `done`. In your reply, list the feature as not verified there.
 
-Before you start:
-
-- When you have not run [sign-in-enrol](feature-sign-in-enrol.md) since `up`, run it first.
-- Run this journey once per `up`, because a deployment registers one client and the card of step 6
-  must be the only held call. Before you run it again, even after a failed pass, run
-  `bun verify up --restart` and `bun verify doctor`. Then run sign-in-enrol.
+Run this journey once per `up`, because a deployment registers one client and the card of step 6
+must be the only held call. Before you run it again, even after a failed pass, run
+`bun verify up --restart` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command of this journey under this feature. Then register the OAuth client and
-   connect the account, as in steps 1 to 3 of [google-connections](feature-google-connections.md):
+1. Sign the browser in, register the OAuth client and connect the account, as in steps 1 to 3 of
+   [google-connections](feature-google-connections.md). The page shows the heading
+   `verify@example.test` with the status "Active".
 
    ```bash
    bun verify use --feature gmail-tools
+   bun verify sign-in
    bun verify browser goto /settings/connections
    bun verify browser type --role textbox --name 'Client ID' --value 'verify-client.apps.test'
    bun verify browser type --label 'Client secret' --value 'verify-secret-value'
    bun verify browser click --role button --name 'Register the client'
    bun verify browser snapshot --until-text 'Secret fingerprint'
    bun verify browser click --role button --name 'Connect a Google account'
-   bun verify browser snapshot --until-text 'Scopes granted'
+   bun verify browser snapshot --until-text 'Scopes granted' --until-text 'verify@example.test' --until-text 'Active'
    ```
-
-   Expect: the snapshot's heading is `verify@example.test`, with the status "Active".
 
 2. Script the model's next turn: it searches the mail for "numbers", opens the first mail, replies
    to it, and then answers.
 
    ```bash
-   bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet."}'
+   bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet."}' --expect-data '{"replies":4}'
    ```
-
-   Expect: `data.replies` is 4.
 
 3. Send the message:
 
@@ -60,59 +52,46 @@ Before you start:
    bun verify conversation turn --message 'Answer the mail about the numbers.' --reply 'The reply waits for your approval.'
    ```
 
-   Expect: `conversation turn` exits 0.
-
-4. Check the calls that the model made. The reply call's result is `queued`, with no action.
+4. Check the calls that the model made: the search, the read and the reply. The reply call's result
+   is `queued`, with no action.
 
    ```bash
-   bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = 'conversation' order by sequence"
-   bun verify proposals --tool gmail.reply --waiting pending
+   bun verify db query "select outcome from (select sequence, json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = 'conversation' order by sequence desc limit 3) order by sequence" --expect-data '{"rows":[{"outcome":"result"},{"outcome":"result"},{"outcome":"queued"}]}'
+   bun verify proposals --tool gmail.reply --waiting pending --wait-ms 10000
    ```
 
-   Expect: the last 3 rows of `data.rows` have `outcome` `result`, `result` and `queued`: the
-   search, the read and the reply. `proposals` exits 0.
-
-5. Script a text reply for the turn that the call's outcome starts, then open the approvals page:
+5. Script a text reply for the turn that the call's outcome starts, then open the approvals page.
+   The page shows one collapsed item, with a checkbox "Select" and no approve button.
 
    ```bash
    bun verify action script-reply --text 'The reply is sent.'
    bun verify browser goto /proposals
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'Routine' --until-text 'Conversation' --until-text 'Reply to reports@example.org from verify@example.test: "Re: Q3 numbers"' --until-text 'checkbox "Select"' --until-no-text 'Send reply'
+   bun verify judge 'One collapsed item sits under Routine, in the group Conversation.'
    ```
 
-   Expect: one collapsed item under "Routine", in the group "Conversation". It reads
-   `Reply to reports@example.org from verify@example.test: "Re: Q3 numbers"`, holds a checkbox
-   "Select" and shows no approve button.
-
-6. Expand the item, check its card, and approve it. For `<item_ref>`, pass the `ref` of the line in
-   the step 5 snapshot that holds the item's text and `[cursor=pointer]`. Take no other snapshot
-   before the first click, because each snapshot gives every element a new `ref`.
+6. Expand the item, check its card, and approve it. The card shows the fields `from`
+   `verify@example.test`, `to` `reports@example.org (no permission)`, `subject` "Re: Q3 numbers" and
+   `text`, the text of the reply. It also shows the fields `message`, `connection`, `inReplyTo` and
+   `replyWake`. The approve button reads "Send reply", beside "Trust this place to read", "Trust
+   this place to act", "Always allow", "Defer" and "Decline", because the one recipient is one
+   place.
 
    ```bash
-   bun verify browser click --ref '<item_ref>'
-   bun verify browser snapshot
+   bun verify browser click --text 'Reply to reports@example.org from verify@example.test: "Re: Q3 numbers"'
+   bun verify browser snapshot --until-text 'reports@example.org (no permission)' --until-text 'Thanks, I will look at the sheet.' --until-text 'inReplyTo' --until-text 'replyWake' --until-text 'button "Send reply"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Always allow"' --until-text 'button "Defer"' --until-text 'button "Decline"'
    bun verify browser click --role button --name 'Send reply'
    ```
 
-   Expect: the card shows the fields `from` `verify@example.test`, `to`
-   `reports@example.org (no permission)`, `subject` "Re: Q3 numbers" and `text`, the text of the
-   reply. It also shows the fields `message`, `connection`, `inReplyTo` and `replyWake`. The approve
-   button reads "Send reply", beside "Trust this place to read", "Trust this place to act", "Always
-   allow", "Defer" and "Decline", because the one recipient is one place. Both clicks exit 0.
-
-7. Check that the mail went out once:
+7. Check that the mail went out once. `gmail sent` fails with `check-failed` for a double send, for
+   no send, and for a mail to any other address.
 
    ```bash
-   bun verify proposals --tool gmail.reply --waiting none
-   bun verify db query "select state from proposals where family = 'action'"
-   bun verify db query "select json_extract(payload, '$.status') as status from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'gmail.reply'"
+   bun verify proposals --tool gmail.reply --waiting none --wait-ms 10000
+   bun verify db query "select state from proposals where family = 'action'" --expect-data '{"rows":[{"state":"approved"}]}'
+   bun verify db query "select json_extract(payload, '$.status') as status from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'gmail.reply'" --expect-data '{"rows":[{"status":"done"}]}'
    bun verify gmail sent --count 1 --to reports@example.org
    ```
-
-   Expect: `proposals` exits 0. The first query returns one row with `state` `approved`. The second
-   returns one row with `status` `done`. `gmail sent` exits 0: the fake Gmail took exactly one sent
-   mail, addressed to `reports@example.org`. It fails with `check-failed` for a double send, for no
-   send, and for a mail to any other address.
 
 ## End state
 
