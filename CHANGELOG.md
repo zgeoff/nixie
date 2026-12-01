@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.136.0](https://github.com/zgeoff/nixie/compare/v0.135.0...v0.136.0) (2026-12-01)
+
+
+### Features
+
+* **mcp:** apply a changed tool to running tasks at the next step ([#1676](https://github.com/zgeoff/nixie/issues/1676)) ([813204c](https://github.com/zgeoff/nixie/commit/813204c53d735e99d0c51ed9891b6f472b11e279))
+* **skills:** read vendored skills through an adapter ([#1663](https://github.com/zgeoff/nixie/issues/1663)) ([70aa65a](https://github.com/zgeoff/nixie/commit/70aa65ae145b2f76146d4531e9c0567752a412e0))
+* **tasks:** withdraw a stopped task's open proposals ([#1668](https://github.com/zgeoff/nixie/issues/1668)) ([667b8b8](https://github.com/zgeoff/nixie/commit/667b8b8f61c62ba2c94b6f1c522c3b0a6a4c517c))
+
+
+### Bug Fixes
+
+* **verify:** install the headless shell that the browser driver starts ([74b1e26](https://github.com/zgeoff/nixie/commit/74b1e2669e9cee4659759e6f9d0b82b4070ec548))
+
 ## [0.135.0](https://github.com/zgeoff/nixie/compare/v0.134.0...v0.135.0) (2026-11-30)
 
 
