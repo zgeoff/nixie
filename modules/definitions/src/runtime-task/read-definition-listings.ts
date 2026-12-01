@@ -3,13 +3,12 @@ import type { DefinitionHold } from '@heynixie/tasks/task';
 import { readDefinitionHold } from '@heynixie/tasks/task';
 import { readSpentOneShots } from '@heynixie/triggers/source';
 import type { Kysely } from 'kysely';
-import { match } from 'ts-pattern';
 import type { DefinitionsTables } from '../types';
+import { pickOutOfForce } from './pick-out-of-force';
 import type { TriggerViewOptions } from './read-definition-forms';
 import { readDefinitionForms, readRenderedTrigger } from './read-definition-forms';
 import { readTaskDefinitionsOverlay } from './read-task-definitions-overlay';
-
-type OutOfForce = 'disabled' | 'spent' | 'removed' | 'unreadable';
+import type { OutOfForce } from './types';
 
 export interface DefinitionListing {
   readonly definitionID: string;
@@ -143,23 +142,4 @@ async function readRemovals(
       { previousHash: row.previous_hash, shortID: row.short_id },
     ]),
   );
-}
-
-interface OutOfForceInput {
-  readonly isRemoved: boolean;
-  readonly isUnreadable: boolean;
-  readonly isEnabled: boolean;
-  readonly isSpent: boolean;
-}
-
-// A removal hides the other reasons, because the form shown is the one in force before it
-function pickOutOfForce(input: OutOfForceInput): OutOfForce | null {
-  return match(input)
-    .returnType<OutOfForce | null>()
-    .with({ isRemoved: true }, () => 'removed')
-    .with({ isUnreadable: true }, () => 'unreadable')
-    .with({ isEnabled: false }, () => 'disabled')
-    .with({ isSpent: true }, () => 'spent')
-    .with({ isSpent: false }, () => null)
-    .exhaustive();
 }
