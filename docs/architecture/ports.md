@@ -24,6 +24,9 @@ the rules for ports, providers and adapters, and lists where the code departs fr
 - Search has `SearchProvider` and one real provider, so the config has no provider key for search,
   and its `search` section turns the feature on. The `search-kagi` adapter holds Kagi's API URL, its
   credential label and its price, and the config's `api_url` and `price_micros` override them.
+- Listen has `AudioListener` and one real listener, so the config has no provider key for it, and
+  its `listen` section turns the feature on. The `audio-gemini` adapter holds Gemini's API URL, its
+  model and its two prices, and the config overrides each.
 - Each image adapter holds its provider's API URL and where the key goes. An image profile's
   `provider` is any string in the connectors module, and the composition root refuses an ID that no
   adapter has, at config load.

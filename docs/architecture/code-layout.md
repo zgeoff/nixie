@@ -193,7 +193,7 @@ package.
 | `tools`       | The [tool endpoint](connectors/tool-calls.md) per task run                                                                                                                             |
 | `credentials` | The [credential store](connectors/credentials.md): the reference resolver, the fetcher, the model grant and the own-value set                                                          |
 | `connections` | The [credential database](connectors/credential-database.md): the database backend for OAuth tokens and the forget of a connection                                                     |
-| `connectors`  | The [web fetch](connectors/web-fetch.md), [time](connectors/time.md) and [search](connectors/search.md) and [image](connectors/images.md) tools                                        |
+| `connectors`  | The [web fetch](connectors/web-fetch.md), [time](connectors/time.md) and [search](connectors/search.md), [listen](connectors/listen.md) and [image](connectors/images.md) tools        |
 | `google`      | [Google](connectors/google-connections.md): the connector, the Gmail, Calendar and Drive tools, the Gmail arrival source and the provider interface                                    |
 | `coding`      | [Coding tasks](core/coding-tasks.md): the runner, its tools, the trigger source on a session's events and the release of a session                                                     |
 | `memory`      | The [memory store](memory/store.md) and its context                                                                                                                                    |
@@ -224,6 +224,7 @@ The other packages each hold one piece the modules and apps share:
   it reads a skill's folder at one commit, through a page reader that the server passes in from the
   web fetch.
 - `adapters/search-kagi` is the search tool's provider on Kagi's search API.
+- `adapters/audio-gemini` is the listen tool's listener on the Gemini API.
 - `adapters/connector-google` is the google module's provider on Google: its hosts, its OAuth
   consent, its setup steps and its scope check.
 - `adapters/coding-atc` is the coding module's adapter on atc's typed fleet API, and the one package

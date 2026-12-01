@@ -39,6 +39,8 @@ Read each part's doc for the meaning of its settings. The sections cover:
   [time](../connectors/time.md) tool's default zone
 - the [search](../connectors/search.md) tool's daily call cap, its API URL and its key as a
   reference
+- the [listen](../connectors/listen.md) tool's key as a reference, its model and API URL, and its
+  prices for each second and each call
 - the [images](../connectors/images.md) profiles: each provider, model, price for each size and key
   as a reference, and `images.default`, the profile a draw uses when it names none. Set it: the
   shipped configs use `openai`. Every `image.draw` result names the profile and its `model`, and

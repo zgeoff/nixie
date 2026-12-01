@@ -17,13 +17,14 @@ The record's fields are encrypted with the key ID bound in as additional data, s
 copied onto another record fails to decrypt. A record with no free text and no attachments gets no
 key.
 
-An attachment is a block of bytes that belongs to a record, such as an image the user sends with a
-message. Its bytes are too large for the erasable fields, so they sit in an attachments table of
-their own, keyed by the record's sequence and the attachment's position, and sealed under the
-record's own key. The key ID and the position are bound in as additional data, so an attachment
-copied onto another record, or moved to another position, fails to decrypt. The table is append-only
-like the log, and a forget leaves its rows in place, unreadable with the record's text. The payload
-holds only what describes an attachment, such as an image's media type.
+An attachment is a block of bytes that belongs to a record, such as an image or an audio file the
+user sends with a message. Its bytes are too large for the erasable fields, so they sit in an
+attachments table of their own, keyed by the record's sequence and the attachment's position, and
+sealed under the record's own key. The key ID and the position are bound in as additional data, so
+an attachment copied onto another record, or moved to another position, fails to decrypt. The table
+is append-only like the log, and a forget leaves its rows in place, unreadable with the record's
+text. The payload holds only what describes an attachment, such as an image's media type or an audio
+file's length.
 
 The payload never holds free text, and no projection reads the erasable fields. The one exception is
 a memory version's text. The memory store seals it under its item's key, and the payload holds only
