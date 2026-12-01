@@ -14,6 +14,7 @@ const findArguments = z.object({
   by: z.enum(['words', 'meaning', 'both']).optional(),
   order: z.enum(['newest', 'oldest']).optional(),
   after: z.string().optional(),
+  includeRetired: z.boolean().optional(),
 });
 
 export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolDefinition {
@@ -26,7 +27,8 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
       'that hold every one. Without a query it lists notes by last edit, newest first, or oldest ' +
       'first with order: oldest, which finds the old notes you may want to tidy, with no match ' +
       'or score. Notes written or edited just now encode for a few seconds; until then ' +
-      'isMeaningPartial is true and those notes match by words only. Pass after with the next ' +
+      'isMeaningPartial is true and those notes match by words only. Retired notes are left out ' +
+      'unless includeRetired is true. Pass after with the next ' +
       'cursor for the next call.',
     input: {
       type: 'object',
@@ -43,6 +45,10 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
           type: 'string',
           pattern: '^[0-9A-Za-z.]{1,40}$',
           description: 'the next cursor of the last result',
+        },
+        includeRetired: {
+          type: 'boolean',
+          description: 'also list retired notes, each marked isRetired',
         },
       },
       additionalProperties: false,
@@ -83,6 +89,7 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
         ...(input.by === undefined ? {} : { by: input.by }),
         ...(input.order === undefined ? {} : { order: input.order }),
         ...(input.after === undefined ? {} : { after: input.after }),
+        isRetiredShown: input.includeRetired === true,
       });
 
       const notes = found.notes.map((entry): JSONObject => ({
@@ -90,6 +97,7 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
         title: entry.meta.title,
         tags: [...entry.meta.tags],
         version: entry.meta.version,
+        ...(entry.isRetired ? { isRetired: true } : {}),
         updatedAt: formatUTC(entry.meta.editedAt),
         ...(entry.match === null ? {} : { match: entry.match }),
         ...(entry.score === null ? {} : { score: entry.score }),

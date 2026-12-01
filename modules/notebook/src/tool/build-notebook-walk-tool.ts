@@ -26,7 +26,7 @@ export function buildNotebookWalkTool(readStore: () => NotebookToolStore): ToolD
       'makes, and the links other notes make to each note it reaches, so a walk passes through a ' +
       'memory item to the other notes that cite it. It answers references and labels, never text: ' +
       "a note's title, an item's gist and state, a moment's title and state, and an event's time " +
-      'and role. An item shows its gist only when you hold memory.recall, and an event shows its ' +
+      'and role. Each note shows its state, active or retired. An item shows its gist only when you hold memory.recall, and an event shows its ' +
       'time and role only when it sits on your own thread and you hold log.read. gone lists each ' +
       'target that was forgotten or destroyed, and the walk goes no further from it. A walk stops ' +
       'at 200 nodes, or sooner at the output limit, and sets isCut. types narrows the links it ' +

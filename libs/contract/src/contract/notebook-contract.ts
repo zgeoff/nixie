@@ -22,6 +22,7 @@ const noteSummarySchema = z.object({
   updatedAt: z.date(),
   backlinkCount: z.int().nonnegative(),
   isPrivate: z.boolean(),
+  isRetired: z.boolean(),
   match: z.string().nullable(),
 });
 
@@ -29,6 +30,7 @@ const listSchema = z.object({
   query: z.string().max(500).optional(),
   tags: z.array(z.string().min(1).max(40)).max(10).optional(),
   showPrivate: z.boolean().optional(),
+  showRetired: z.boolean().optional(),
   after: z.string().max(200).optional(),
 });
 
@@ -72,6 +74,8 @@ const noteSchema = z.object({
   title: z.string(),
   tags: z.array(z.string()),
   isPrivate: z.boolean(),
+  isRetired: z.boolean(),
+  retiredAt: z.date().nullable(),
 
   // null for a private note, which only the checked open returns
   body: z.string().nullable(),

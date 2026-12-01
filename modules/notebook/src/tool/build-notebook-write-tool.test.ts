@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { pickText, startTestNotebook } from '../test-utils';
 import { buildNotebookTools } from './build-notebook-tools';
 
@@ -97,6 +98,25 @@ test('it refuses a write past max_notes with NOTEBOOK_FULL', async () => {
   const outcome = await ctx.call('notebook.write', { title: 'Second', body: 'Body.' });
 
   expect(outcome).toMatchObject({ refusalCode: 'NOTEBOOK_FULL' });
+});
+
+test('it counts a retired note toward max_notes and suggests forgetting one', async () => {
+  const ctx = await startTestNotebook({ settings: { maxNotes: 1 } });
+  const first = await ctx.call('notebook.write', { title: 'First', body: 'Body.' });
+
+  invariant(first.status === 'ok');
+
+  await ctx.call('notebook.retire', { note: pickText(first.result['note']) });
+
+  const outcome = await ctx.call('notebook.write', { title: 'Second', body: 'Body.' });
+
+  expect(outcome).toMatchObject({
+    refusalCode: 'NOTEBOOK_FULL',
+    result: {
+      message:
+        'the notebook holds 1 notes, retired ones included; edit or link an existing one, or forget a note you no longer need',
+    },
+  });
 });
 
 test('it checks NOTE_TOO_LONG before NOTEBOOK_FULL', async () => {

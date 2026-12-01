@@ -32,6 +32,7 @@ import { readWalk } from './walk/read-walk';
 import { writeNote } from './write/write-note';
 import { writeNoteEdit } from './write/write-note-edit';
 import { writeNoteLink } from './write/write-note-link';
+import { writeNoteRetire } from './write/write-note-retire';
 import { writeNoteUnlink } from './write/write-note-unlink';
 
 // The notebook's own calls beside the tools': the client's reads, the owner's open of a private
@@ -181,6 +182,7 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
     link: (request) => writeNoteLink(context, request),
     unlink: (request) => writeNoteUnlink(context, request),
     walk: (access, request) => readWalk(context, index, access, request),
+    retire: (request) => writeNoteRetire(context, request),
     forgetBeside,
 
     listNotes: (request) => listClientNotes(context, index, request),

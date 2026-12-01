@@ -6,6 +6,12 @@ test.each<[Record<string, unknown>, NotebookSearch]>([
   [{ private: '1' }, { private: 1 as const }],
   [{ private: 1 }, { private: 1 as const }],
   [{ private: '0' }, {}],
+  [{ retired: '1' }, { retired: 1 as const }],
+  [
+    { retired: 1, private: 1 },
+    { private: 1 as const, retired: 1 as const },
+  ],
+  [{ retired: '0' }, {}],
   [
     { query: 'boiler', tags: 'home,heat', version: '3' },
     { query: 'boiler', tags: 'home,heat', version: 3 },

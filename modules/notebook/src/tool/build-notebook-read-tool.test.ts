@@ -37,6 +37,8 @@ test('it reads a note with its version, its versions, its title, its tags and it
       title: 'Boiler',
       tags: ['home'],
       isPrivate: false,
+      isRetired: false,
+      retiredAt: null,
       body: 'Trips after cold nights.',
       part: 1,
       parts: 1,
@@ -203,6 +205,69 @@ test('it lists the links and the backlinks of a note on part 1, with the totals'
       backlinkCount: 1,
     },
   });
+});
+
+test("it reads a retired note's body, links and backlinks, with isRetired and retiredAt", async () => {
+  const ctx = await setupTest();
+  const boiler = await ctx.write({ title: 'Boiler notes', body: 'Trips after cold nights.' });
+  const heating = await ctx.write({ title: 'Heating', body: 'Body.' });
+  const quotes = await ctx.write({ title: 'Plumber quotes', body: 'Body.' });
+
+  await ctx.call('notebook.link', { from: boiler, to: { note: quotes }, type: 'cites' });
+  await ctx.call('notebook.link', { from: heating, to: { note: boiler }, type: 'cites' });
+
+  ctx.clock.advance(60_000);
+
+  await ctx.call('notebook.retire', { note: boiler });
+
+  const outcome = await ctx.call('notebook.read', { note: boiler });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: {
+      note: boiler,
+      version: 1,
+      versionCount: 1,
+      title: 'Boiler notes',
+      tags: [],
+      isPrivate: false,
+      isRetired: true,
+      retiredAt: '2026-11-21T08:01:00Z',
+      updatedAt: '2026-11-21T08:00:00Z',
+      readAt: null,
+      links: [{ type: 'cites', to: { note: quotes } }],
+      backlinks: [{ type: 'cites', from: heating, title: 'Heating' }],
+      linkCount: 1,
+      backlinkCount: 1,
+      body: 'Trips after cold nights.',
+      part: 1,
+      parts: 1,
+    },
+    record: { note: boiler, version: 1, part: 1, parts: 1 },
+    hidden: { uuids: { [boiler]: expect.any(String) } },
+  });
+});
+
+test('it starts part 2 where part 1 ended when the note is unretired between the 2 reads', async () => {
+  const ctx = await setupTest();
+
+  const body = Array.from({ length: 30_000 }, (_, index) => String(index)).join('');
+
+  const note = await ctx.write({ title: 'Long', body });
+
+  await ctx.call('notebook.retire', { note });
+
+  const first = await ctx.call('notebook.read', { note, part: 1 });
+
+  await ctx.call('notebook.unretire', { note });
+
+  const second = await ctx.call('notebook.read', { note, part: 2 });
+
+  invariant(first.status === 'ok' && second.status === 'ok');
+
+  const read = pickText(first.result['body']) + pickText(second.result['body']);
+
+  expect(read).toBe(body.slice(0, read.length));
 });
 
 test('it keeps the note UUID under hidden.uuids and the find text out of the call record', async () => {

@@ -54,7 +54,7 @@ fails a PR that changes a feature with no verdict.
 | drawing            | Draw a picture, edit it, and list both       | [references/feature-drawing.md](references/feature-drawing.md)                       |
 | images-page        | Browse and forget images                     | [references/feature-images-page.md](references/feature-images-page.md)               |
 | places-page        | Manage places                                | [references/feature-places-page.md](references/feature-places-page.md)               |
-| notebook-pages     | Browse and forget notes                      | [references/feature-notebook-pages.md](references/feature-notebook-pages.md)         |
+| notebook-pages     | Browse, retire and forget notes              | [references/feature-notebook-pages.md](references/feature-notebook-pages.md)         |
 | google-connections | Connect a Google account and forget it       | [references/feature-google-connections.md](references/feature-google-connections.md) |
 | google-off         | Turn Google off                              | [references/feature-google-off.md](references/feature-google-off.md)                 |
 | mcp-servers        | Connect an MCP server, and call its tool     | [references/feature-mcp-servers.md](references/feature-mcp-servers.md)               |

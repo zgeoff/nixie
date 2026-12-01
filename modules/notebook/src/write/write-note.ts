@@ -90,7 +90,7 @@ export async function writeNote(
       status: 'refused',
       refusal: buildRefusal(
         'NOTEBOOK_FULL',
-        `the notebook holds ${String(context.settings.maxNotes)} notes; edit or link an existing one`,
+        `the notebook holds ${String(context.settings.maxNotes)} notes, retired ones included; edit or link an existing one, or forget a note you no longer need`,
       ),
     };
   }

@@ -16810,6 +16810,9 @@
                   "showPrivate": {
                     "type": "boolean"
                   },
+                  "showRetired": {
+                    "type": "boolean"
+                  },
                   "after": {
                     "type": "string",
                     "maxLength": 200
@@ -16863,6 +16866,9 @@
                           "isPrivate": {
                             "type": "boolean"
                           },
+                          "isRetired": {
+                            "type": "boolean"
+                          },
                           "match": {
                             "anyOf": [
                               {
@@ -16882,6 +16888,7 @@
                           "updatedAt",
                           "backlinkCount",
                           "isPrivate",
+                          "isRetired",
                           "match"
                         ]
                       }
@@ -17105,6 +17112,21 @@
                         "isPrivate": {
                           "type": "boolean"
                         },
+                        "isRetired": {
+                          "type": "boolean"
+                        },
+                        "retiredAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-native-type": "date"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "body": {
                           "anyOf": [
                             {
@@ -17309,6 +17331,8 @@
                         "title",
                         "tags",
                         "isPrivate",
+                        "isRetired",
+                        "retiredAt",
                         "body",
                         "links",
                         "backlinks",

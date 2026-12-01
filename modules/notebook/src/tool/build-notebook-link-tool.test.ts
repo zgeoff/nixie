@@ -102,6 +102,36 @@ test.each([
   expect(outcome).toMatchObject({ refusalCode: 'BAD_LINK' });
 });
 
+test.each(['from', 'to'])('it links from and to a retired note: %s it', async (direction) => {
+  const ctx = await setupTest();
+  const retired = await ctx.write('Boiler notes');
+  const other = await ctx.write('Heating');
+
+  await ctx.call('notebook.retire', { note: retired });
+
+  const ends: Record<string, { from: string; to: string }> = {
+    from: { from: retired, to: other },
+    to: { from: other, to: retired },
+  };
+
+  const end = ends[direction];
+
+  invariant(end);
+
+  const outcome = await ctx.call('notebook.link', {
+    from: end.from,
+    to: { note: end.to },
+    type: 'cites',
+  });
+
+  expect(outcome).toStrictEqual({
+    status: 'ok',
+    result: { linked: true },
+    record: { from: end.from, to: { note: end.to }, type: 'cites' },
+    hidden: { uuids: { [end.from]: expect.any(String), [end.to]: expect.any(String) } },
+  });
+});
+
 test('it refuses an unknown source note with UNKNOWN_NOTE', async () => {
   const ctx = await setupTest();
   const other = await ctx.write('Other');
