@@ -43,14 +43,22 @@ run the checks that `main` requires.
 
 ### Writing an image
 
-A new image follows these rules, because each image's size costs disk and pull time at every
-rollout:
+Follow these rules when you write an image, because each image's size costs disk and pull time at
+every rollout:
 
 - Start from the `-slim` variant of the base, such as `oven/bun:<version>-slim`, and add only the
   packages the image runs.
-- Install a browser's system libraries by name, from the list that
-  `playwright install-deps --dry-run chromium` prints for the base distro. Never run
-  `playwright install --with-deps`, because it adds a software renderer that Chromium does not use.
+- Install a browser's system libraries by name, from the `chromium` and `tools` lists for the base
+  distro in Playwright's `lib/coreBundle.js`, at the version the image pins. Do not take the list
+  from `playwright install-deps --dry-run`, which prints only the packages missing on the machine
+  that runs it, with their dependencies. Never run `playwright install --with-deps`, because it adds
+  a software renderer that Chromium does not use.
+- Keep Mesa out of the image. Even a library list by name pulls Mesa and LLVM in through `libgbm1`
+  (and through `xvfb`, where the image has one). In the `RUN` that installs the libraries, purge
+  those packages right after apt installs them:
+  `dpkg --purge --force-depends libglx-mesa0 libgl1-mesa-dri mesa-libgallium libllvm19 libz3-4`.
+  Chromium paints with its own SwiftShader, so it never loads them. `--force-depends` is required,
+  because `libgbm1` still depends on them.
 - Install one browser at most. Pass `--no-shell` when the image runs headed Chromium, and install
   only the headless shell when the image never opens a window.
 - Delete a package cache, an installer or a build tool in the same `RUN` that adds it. A later layer
