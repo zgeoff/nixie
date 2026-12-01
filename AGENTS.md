@@ -161,7 +161,7 @@ a secret value, and never write one to a file in the repo.
 - Run the tests for your change with `bun run test:related`, given each file your branch adds,
   changes or deletes. Run the unit tests of one folder with `bun run test <folder>`, which runs
   `rig unit <folder>`. For the full command, see the `project-testing` skill. Leave the whole suite
-  and the other lanes to CI.
+  to CI, and run a file of another lane as that skill says.
 - `bun run check` chains the main checks that CI runs, including `lint:full`. CI also runs the
   `test:userns` and `test:restic` lanes and the `ci:*` scripts that `check` leaves out. Locally, run
   the scripts it chains one at a time, and skip `lint:full` and the `test` scripts.

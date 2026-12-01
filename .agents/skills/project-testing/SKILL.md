@@ -70,10 +70,9 @@ a lib.
 
 ## Test commands
 
-Run the tests for your change with the commands in
-[The tests for your change](#the-tests-for-your-change). For a file of another lane, pass its path
-to the command from this table, such as `bun run test:agent-sdk <path>`. Use the first row whose
-files match the test file.
+To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
+rerun a test file, pass its path to the command from this table, such as
+`bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
 
 | Files                                                                                                               | Command                                                                                                                                          | In CI                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
@@ -86,29 +85,27 @@ files match the test file.
 | `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                               | no                        |
 | `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                            | in `shell-namespaces.yml` |
 | `*.model-api.test.ts`                                                                                               | `NIXIE_SDK_CONTRACT=1 bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | no                        |
-| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live`                                                                                                         | no                        |
-| every other `*.test.ts`: the unit tests                                                                             | `bun run test`                                                                                                                                   | in `pr.yml`               |
+| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                                  | no                        |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                            | in `pr.yml`               |
 
 ### The tests for your change
 
-- From the repo root, run `bun run test:related` with each file your branch adds, changes or
-  deletes, committed or not. With no files, it runs no test and passes.
-
-  ```bash
-  { git diff -z --name-only --no-renames --merge-base origin/main; git ls-files -z --others --exclude-standard; } |
-    xargs -0 -r bun run test:related
-  ```
-
-- Run the unit tests of one folder or file with `bun run test <path>`, which runs `rig unit <path>`.
-  rig keeps only the unit tests under the path that git tracks, so `git add` a new test file first.
-  Run it for each folder of code you changed when `test:related` finds no test or skips, as it does
-  after a change to a `test-utils/` folder or a bunfig.
+- From the repo root, run `bun run test:related`. It reads the files your branch adds, changes,
+  renames or deletes against `origin/main`, committed or not, and runs the unit tests they reach.
+  When it says `origin/main` is missing, run `git fetch origin main` and run it again.
+- To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
+  or the lane's command from the table for a lane file. Name each file, because rig refuses a
+  folder. rig runs only files that git tracks, so `git add` a new test file first.
+- Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
+  preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
+  suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
+- Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction. Don't wait for it.
 - Both commands first fetch the memory encoder's model files, install the headless browser, and
   build the test bundles and the migrated-data template. Without them, a unit test skips or runs
   past its limit.
-- Never run a folder or a list of found files with a bare `bun test`. It runs every lane's files
-  there under the unit lane's settings, and the other lanes' files fail. For one file under `e2e/`,
-  follow [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
+- For one file under `e2e/`, follow
+  [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
 ### Lanes that need a real system
 
