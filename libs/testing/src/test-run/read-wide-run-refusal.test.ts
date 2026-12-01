@@ -18,6 +18,7 @@ test.each([
   [['./src/kettle.test.ts', '-t', 'boils', '--timeout', '9000'], {}],
   [['/repo/src/kettle.test.ts'], {}],
   [['--retry', '1', 'src/kettle.test.ts'], {}],
+  [['--parallel', 'src/kettle.test.ts'], {}],
   [[], { RIG_TEST_RUN: '1' }],
   [[], { CI: 'true' }],
   [['src'], { RIG_ALLOW_WIDE_RUN: '1' }],
@@ -40,6 +41,7 @@ test.each([
   [['src/kettle.test.ts', ''], {}],
   [['-t', '--timeout', '.', 'src/kettle.test.ts'], {}],
   [[], { RIG_TEST_RUN: '0' }],
+  [['--parallel', '.', '--parallel=1', 'src/kettle.test.ts'], {}],
 ])('it refuses bun test %p given %p', (args, environment) => {
   expect(setupTest().readRefusal(args, environment)).toStartWith(
     'You may be running in a small sandbox.',

@@ -59,7 +59,6 @@ const valueOptions = new Set([
   '--env-file',
   '--tsconfig-override',
   '--retry',
-  '--parallel',
 ]);
 
 // An option from the list takes the next argument as its value, whatever that argument holds.
