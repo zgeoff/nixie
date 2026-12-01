@@ -35,6 +35,7 @@ import { collectActionProposals } from './collect-action-proposals';
 import { collectGuestAddresses } from './collect-guest-addresses';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
+import { makeListenToAudio } from './make-listen-to-audio';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
 import type { CallState } from './run-call-step';
 import { runCallStep } from './run-call-step';
@@ -196,6 +197,8 @@ export async function runVerifyHarness(): Promise<void> {
             '      credential: deployment:images',
             '      prices: { 1024x1024: 40000, 1536x1024: 60000, 1024x1536: 60000 }',
           ]),
+      'listen:',
+      '  credential: deployment:listen',
       ...(isSearchOff
         ? []
         : ['search:', '  credential: deployment:search', '  api_url: https://search.test']),
@@ -211,6 +214,7 @@ export async function runVerifyHarness(): Promise<void> {
       'connector_credentials:',
       '  images: stub-image-key',
       '  search: stub-search-key',
+      '  listen: stub-listen-key',
       '  twilio: stub-twilio-secret',
       ...(gateway === null ? [] : [`  atc_token: ${gateway.token}`]),
       'settings:',
@@ -353,6 +357,7 @@ export async function runVerifyHarness(): Promise<void> {
         siteURL: `http://pages.test:${String(site.port)}/`,
       }),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
+    listenToAudio: makeListenToAudio(api.client, nixie.model),
     layoutOnDevice: (layout) => {
       // the owner's answers, which the journey's browser holds a device session too narrow to give
       if (layout.step === 'approve') {

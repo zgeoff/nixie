@@ -215,6 +215,16 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.showOnDevice, input),
     })
     .action({
+      name: 'listen-to-audio',
+      summary:
+        'Queue the scripted model turn that listens to the dropped audio file with the question --question, and closes with the reply --text. --step drop first sends the owner message that holds a 60 second MP3, and --step follow-up sends a second message and asks about the same file, between --from and --to when they are given. Needs a start with the listen section, which the test build has',
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.listenToAudio.input,
+      data: controlRoutes.listenToAudio.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.listenToAudio, input),
+    })
+    .action({
       name: 'layout-on-device',
       summary:
         'Send an owner message, and queue the scripted model turn that works on the first device enrolled with a code: --step set lays its screen out in 3 regions and fills them, the first for 1 minute, and --step update replaces the text of the second region, --step save saves the layout as evening, --step change lays the screen out again in 2 regions, the second on a teal background, --step restore restores evening, --step preview previews its screen, and --step install asks for the package ripple-count 1.0.0, --step approve-install approves that held call as the owner would and returns once the package is stored, --step package fills the second region with a page that loads it and reads the declared fetch of https://tides.test/today, and --step approve approves the held device.region call as the owner would. --text is the closing reply',

@@ -305,6 +305,9 @@ const ownPaths = {
   'chat-turn': [
     connectionStatus,
 
+    // the listener of the audio that the user drops into the conversation
+    'adapters/audio-gemini/**',
+
     // the pages that the conversation page's navigation links, which no journey opens
     'apps/web/src/routes/{definitions,files,passkeys,reminders}.tsx',
   ],
