@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { buildFakeFileJSON } from './build-fake-file-json';
 import { buildFakeModifiedTime } from './build-fake-modified-time';
+import { isReachable } from './list-fake-files';
 import { parseFakeMultipart } from './parse-fake-multipart';
 import type { FakeDrive, FakeDriveCall, FakeDriveState, StoredFile } from './types';
 
@@ -58,7 +59,7 @@ export async function uploadFakeFile(
 
   const stored = drive.files.get(call.id);
 
-  if (stored === undefined) {
+  if (stored === undefined || !isReachable(drive, stored)) {
     return new Response('{"error":{"errors":[{"reason":"notFound"}]}}', { status: 404 });
   }
 
