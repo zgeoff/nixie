@@ -2,7 +2,12 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPathSource, readWrittenSkills, runSeed } from '@heynixie/definitions';
+import {
+  createPathSource,
+  loadSkillFrontmatters,
+  readWrittenSkills,
+  runSeed,
+} from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
@@ -725,6 +730,74 @@ test('it applies a skill at once under an allow rule that names skill_write, and
   ]);
 
   expect(seeds).toStrictEqual(['seed']);
+});
+
+test('it stores the tools list the model wrote with a skill it applies under an allow rule', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+
+  const seeded = await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => ({ rules: [], tools: [] }),
+  });
+
+  const registry = buildToolRegistry([
+    buildSkillWriteTool({
+      log: ctx.log,
+      clock: createFakeClock({ startMs: 1_794_550_000_000 }),
+      readInForce: () => seeded.inForce,
+      runInForceSeed: () => Promise.resolve(),
+      refreshDefinitions: () => Promise.resolve(seeded.inForce),
+      readSkillList: () => [],
+    }),
+  ]);
+
+  const tool = registry.findTool('skill_write');
+
+  invariant(tool);
+
+  await tool.definition.run(
+    {
+      callID: 'call-1',
+      tool: 'skill_write',
+      input: {
+        name: 'kite-forecast',
+        files: [
+          {
+            path: 'SKILL.md',
+            text: '---\nname: kite-forecast\ndescription: Reads the wind for kites.\ntools:\n  - web_fetch\n  - mcp__nixie__time_now\n---\n# Wind\n',
+          },
+        ],
+      },
+      toolUseID: null,
+    },
+    {
+      callSequence: 1,
+      namingRules: [{ id: 'allow-skill-writes', revision: 3 }],
+      run: {
+        runID: 'run-1',
+        thread: 'conversation',
+        logThread: 'conversation',
+        tools: [],
+        model: { model: 'test-model', profile: 'standard' },
+      },
+    },
+  );
+
+  const [stored] = await readWrittenSkills(ctx.log.writer.db);
+
+  invariant(stored, 'the write stored a skill');
+
+  const frontmatters = await loadSkillFrontmatters(ctx.log.writer.db, [stored.skillHash]);
+
+  expect(frontmatters.get(stored.skillHash)?.tools).toStrictEqual([
+    'web_fetch',
+    'mcp__nixie__time_now',
+  ]);
 });
 
 test('it applies a skill that names a place the owner never typed, under an allow rule that names skill_write', async () => {
