@@ -4,22 +4,11 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sql } from 'kysely';
-import type { Kysely } from 'kysely';
+import invariant from 'tiny-invariant';
 import { startDatabase } from '../database/start-database';
-import { memoryPinProposalsMigration } from '../migrations/0025-memory-pin-proposals-migration';
-import { actionCancelMigration } from '../migrations/0033-action-cancel-migration';
-import { webFetchPagesMigration } from '../migrations/0037-web-fetch-pages-migration';
-import { clientDevicesMigration } from '../migrations/0096-client-devices-migration';
-import { proposalsPromptFamilyMigration } from '../migrations/0097-proposals-prompt-family-migration';
-import { memoryItemErasureMigration } from '../migrations/0098-memory-item-erasure-migration';
-import { placesMigration } from '../migrations/0100-places-migration';
-import { erasureTargetIndexMigration } from '../migrations/0102-erasure-target-index-migration';
-import { expiredKeysMigration } from '../migrations/0103-expired-keys-migration';
-import { dropKnownContactsMigration } from '../migrations/0105-drop-known-contacts-migration';
 import { nixieSchema } from '../schema/nixie-schema';
 import { SchemaTooNewError } from '../schema/schema-too-new-error';
 import { buildGrowingSchema } from '../test-utils/build-growing-schema';
-import { buildSchemaBefore } from '../test-utils/build-schema-before';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import type { BuildSchema, Migration } from '../types';
 import { closeToOlderReaders } from './close-to-older-readers';
@@ -44,7 +33,11 @@ async function setupTest() {
   return {
     directory,
     db,
-    openBefore: async (migration: Migration) => {
+    openBeforeVersion: async (version: number) => {
+      const migration = nixieSchema.migrations[version - 1];
+
+      invariant(migration, `no migration ${version}`);
+
       const testDB = await createMigrationTestDB({ before: migration });
 
       return stack.use(testDB);
@@ -672,18 +665,11 @@ test('it removes a stale partial copy on a start that takes a copy', async () =>
   expect(copies).toStrictEqual(['nixie-schema-1.db']);
 });
 
-test.each([
-  [96, clientDevicesMigration],
-  [98, memoryItemErasureMigration],
-  [100, placesMigration],
-  [102, erasureTargetIndexMigration],
-  [103, expiredKeysMigration],
-  [105, dropKnownContactsMigration],
-])(
+test.each([[96], [98], [100], [102], [103], [105]])(
   'it refuses to open a database upgraded through migration %i to the release before it',
-  async (version, migration) => {
+  async (version) => {
     const ctx = await setupTest();
-    const testDB = await ctx.openBefore(migration);
+    const testDB = await ctx.openBeforeVersion(version);
 
     await runMigrations(testDB.db, { schema: nixieSchema, copyDir: testDB.directory });
 
@@ -701,33 +687,26 @@ test.each([
 test.each([
   {
     version: 25,
-    migration: memoryPinProposalsMigration,
-    schema: buildSchemaBefore(nixieSchema, proposalsPromptFamilyMigration),
-    writeRows: async (db: Kysely<unknown>) => {
-      await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
+    upgradeTo: 96,
+    writes: [
+      `insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
         values (1, 1767225600000, 'memory.proposed', 'snapshot-a', '{}'),
-          (2, 1767229200000, 'memory.proposal_rejected', 'snapshot-a', '{}')`.execute(db);
-
-      await sql`insert into memory_proposals (proposal_id, item_id, is_new_item, operation,
+          (2, 1767229200000, 'memory.proposal_rejected', 'snapshot-a', '{}')`,
+      `insert into memory_proposals (proposal_id, item_id, is_new_item, operation,
         target_version, is_pinned, review_reason, status, action_hash, sealed, evidence, origin,
         source, task_id, thread, cap_group, checks, model, notice_key, created_sequence, created_at,
         lapse_at, resolved_sequence, kind, subject) values
         ('5a0e7c3d-2b9f-4f61-a8d4-3c6e1b7f0a92', '8d2e4b71-0c5f-4e9a-b3d6-1f7a9c2e5b80', 0, 'remember',
           3, 1, 'checker_unsure', 'rejected', 'hash-a', 'sealed-a', '{"quote":"Plays cello"}', 'task',
           'untrusted', 'task-a', 'thread-a', 'group-a', '{"pin":"review"}', 'model-a', 'notice-a', 1,
-          1767225600000, 1767830400000, 2, 'preference', 'shared')`.execute(db);
-
-      await sql`insert into memory_proposal_merges (merge_id, proposal_id, origin, sequence,
+          1767225600000, 1767830400000, 2, 'preference', 'shared')`,
+      `insert into memory_proposal_merges (merge_id, proposal_id, origin, sequence,
         recorded_at) values
-        ('merge-a', '5a0e7c3d-2b9f-4f61-a8d4-3c6e1b7f0a92', 'memory_writer', 1, 1767225600000)`.execute(
-        db,
-      );
-    },
-    read: async (db: Kysely<unknown>) => {
-      const proposals = await sql`select * from memory_proposals`.execute(db);
-      const broken = await sql`select * from pragma_foreign_key_check`.execute(db);
-
-      return { proposals: proposals.rows, broken: broken.rows };
+        ('merge-a', '5a0e7c3d-2b9f-4f61-a8d4-3c6e1b7f0a92', 'memory_writer', 1, 1767225600000)`,
+    ],
+    reads: {
+      proposals: `select * from memory_proposals`,
+      broken: `select * from pragma_foreign_key_check`,
     },
     expected: {
       proposals: [
@@ -768,19 +747,16 @@ test.each([
   },
   {
     version: 33,
-    migration: actionCancelMigration,
-    schema: nixieSchema,
-    writeRows: async (db: Kysely<unknown>) => {
-      await sql`insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
+    upgradeTo: nixieSchema.migrations.length,
+    writes: [
+      `insert into records (sequence, recorded_at, kind, snapshot_hash, payload)
         values (1, 1767225600000, 'task.created', 'snapshot-a', '{}'),
           (2, 1767225600000, 'action.queued', 'snapshot-a', '{}'),
-          (3, 1767225600000, 'action.outcome', 'snapshot-a', '{}')`.execute(db);
-
-      await sql`insert into tasks (task_id, is_conversation, state, read_cursor, last_inbox_sequence,
+          (3, 1767225600000, 'action.outcome', 'snapshot-a', '{}')`,
+      `insert into tasks (task_id, is_conversation, state, read_cursor, last_inbox_sequence,
         committed_steps, step_errors, claimable_at, created_sequence, updated_sequence)
-        values ('k3v8n2p6wd', 0, 'waiting', 1, 1, 1, 0, 0, 1, 1)`.execute(db);
-
-      await sql`insert into actions (action_id, task_id, step_key, action_hash, tool, status,
+        values ('k3v8n2p6wd', 0, 'waiting', 1, 1, 1, 0, 0, 1, 1)`,
+      `insert into actions (action_id, task_id, step_key, action_hash, tool, status,
         attempt_count, attempt_open, next_attempt_at, reason, queued_sequence, outcome_sequence,
         updated_sequence)
         values
@@ -791,21 +767,15 @@ test.each([
           ('c8f4a0b6-3d92-4e17-8b5a-61e0f7c2d9a4', 'k3v8n2p6wd', 'k3v8n2p6wd:1', 'hash-c', 'send',
             'failed', 1, 0, 1767225600000, 'refused', 2, 3, 3),
           ('e2b9d5f1-7a03-4c6e-92d8-4f1a8b3c0e57', 'k3v8n2p6wd', 'k3v8n2p6wd:1', 'hash-d', 'send',
-            'unknown', 1, 0, 1767225600000, 'ambiguous', 2, 3, 3)`.execute(db);
-    },
-    read: async (db: Kysely<unknown>) => {
-      const actions = await sql`select action_id, status, attempt_count, reason, outcome_sequence,
-        updated_sequence, cancelled_sequence from actions order by action_hash`.execute(db);
-
-      const indexes = await sql`select name, sql from sqlite_schema
-        where type = 'index' and tbl_name = 'actions' and sql is not null order by name`.execute(
-        db,
-      );
-
-      const foreignKeys = await sql`select "table", "from", "to"
-        from pragma_foreign_key_list('actions') order by "from"`.execute(db);
-
-      return { actions: actions.rows, indexes: indexes.rows, foreignKeys: foreignKeys.rows };
+            'unknown', 1, 0, 1767225600000, 'ambiguous', 2, 3, 3)`,
+    ],
+    reads: {
+      actions: `select action_id, status, attempt_count, reason, outcome_sequence,
+        updated_sequence, cancelled_sequence from actions order by action_hash`,
+      indexes: `select name, sql from sqlite_schema
+        where type = 'index' and tbl_name = 'actions' and sql is not null order by name`,
+      foreignKeys: `select "table", "from", "to"
+        from pragma_foreign_key_list('actions') order by "from"`,
     },
     expected: {
       actions: [
@@ -871,52 +841,69 @@ test.each([
   },
   {
     version: 37,
-    migration: webFetchPagesMigration,
-    schema: nixieSchema,
-    writeRows: async (db: Kysely<unknown>) => {
-      await sql`insert into web_fetch_links (session_key, number, url, thread)
-        values ('session-a', 1, 'https://harbour.test/ferries', 'conversation')`.execute(db);
-    },
-    read: async (db: Kysely<unknown>) => {
-      await sql`insert into web_fetch_pages (session_key, page_id, thread, url, status, content_type,
-        is_truncated, blocked, parts, bytes, stored_at)
-        values ('session-a', 'qx7f2m9kpa', 'conversation', 'https://harbour.test/ferries', 200,
-          'text/html', 0, null, '["Ferries leave at nine."]', 23, 1767225600000)`.execute(db);
-
-      const links = await sql`select url from web_fetch_links`.execute(db);
-      const pages = await sql`select * from web_fetch_pages`.execute(db);
-
-      return { links: links.rows, pages: pages.rows };
+    upgradeTo: nixieSchema.migrations.length,
+    writes: [
+      `insert into web_fetch_links (session_key, number, url, thread)
+        values ('session-a', 1, 'https://harbour.test/ferries', 'conversation')`,
+    ],
+    reads: {
+      links: `select url from web_fetch_links`,
     },
     expected: {
       links: [{ url: 'https://harbour.test/ferries' }],
-      pages: [
-        {
-          session_key: 'session-a',
-          page_id: 'qx7f2m9kpa',
-          thread: 'conversation',
-          url: 'https://harbour.test/ferries',
-          fetch_url: null,
-          status: 200,
-          content_type: 'text/html',
-          is_truncated: 0,
-          blocked: null,
-          parts: '["Ferries leave at nine."]',
-          bytes: 23,
-          stored_at: 1_767_225_600_000,
-        },
-      ],
     },
   },
 ])('it keeps what migration $version holds through every later migration', async (row) => {
   const ctx = await setupTest();
-  const testDB = await ctx.openBefore(row.migration);
+  const testDB = await ctx.openBeforeVersion(row.version);
 
-  await row.writeRows(testDB.db);
+  for (const statement of row.writes) {
+    await sql.raw(statement).execute(testDB.db);
+  }
 
-  await runMigrations(testDB.db, { schema: row.schema, copyDir: testDB.directory });
+  await runMigrations(testDB.db, {
+    schema: { ...nixieSchema, migrations: nixieSchema.migrations.slice(0, row.upgradeTo) },
+    copyDir: testDB.directory,
+  });
 
-  const held: unknown = await row.read(testDB.db);
+  const held: Record<string, unknown> = {};
+
+  for (const [name, statement] of Object.entries(row.reads)) {
+    const result = await sql.raw(statement).execute(testDB.db);
+
+    held[name] = result.rows;
+  }
 
   expect(held).toStrictEqual(row.expected);
+});
+
+test('it stores a page in a database upgraded from before migration 37', async () => {
+  const ctx = await setupTest();
+  const testDB = await ctx.openBeforeVersion(37);
+
+  await runMigrations(testDB.db, { schema: nixieSchema, copyDir: testDB.directory });
+
+  await sql`insert into web_fetch_pages (session_key, page_id, thread, url, status, content_type,
+    is_truncated, blocked, parts, bytes, stored_at)
+    values ('session-a', 'qx7f2m9kpa', 'conversation', 'https://harbour.test/ferries', 200,
+      'text/html', 0, null, '["Ferries leave at nine."]', 23, 1767225600000)`.execute(testDB.db);
+
+  const pages = await sql`select * from web_fetch_pages`.execute(testDB.db);
+
+  expect(pages.rows).toStrictEqual([
+    {
+      session_key: 'session-a',
+      page_id: 'qx7f2m9kpa',
+      thread: 'conversation',
+      url: 'https://harbour.test/ferries',
+      fetch_url: null,
+      status: 200,
+      content_type: 'text/html',
+      is_truncated: 0,
+      blocked: null,
+      parts: '["Ferries leave at nine."]',
+      bytes: 23,
+      stored_at: 1_767_225_600_000,
+    },
+  ]);
 });
