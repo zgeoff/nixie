@@ -21,7 +21,7 @@ test('it holds only a text, an alert flag and the digest link in each notice the
   const ctx = setupTest();
 
   expect(ctx.everyNotice).toSatisfyAll(
-    (payload) =>
+    (payload: PushNoticePayload) =>
       Object.keys(payload).toSorted().join(',') === 'isLoud,link,text' &&
       payload.link === 'https://nixie.example.org/proposals',
   );
@@ -36,7 +36,7 @@ test('it says one of the 3 sentences in each notice the notifier can build', () 
     /^Model spending stopped, and every task is paused\. \d+ things? waits? for you\.$/u,
   ];
 
-  expect(ctx.everyNotice.map((payload) => payload.text)).toSatisfyAll((text) =>
+  expect(ctx.everyNotice.map((payload) => payload.text)).toSatisfyAll((text: string) =>
     sentences.some((sentence) => sentence.test(text)),
   );
 });
