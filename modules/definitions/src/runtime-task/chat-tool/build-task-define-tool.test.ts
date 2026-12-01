@@ -1,7 +1,22 @@
-import { expect, mock, test } from 'bun:test';
-import { parseJSONObject } from '@heynixie/log/records';
+import { expect, mock, onTestFinished, test } from 'bun:test';
+import { join } from 'node:path';
+import { parseJSONObject, readRecords } from '@heynixie/log/records';
+import type { PolicyCall, Rule } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
+import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import { createConversationTask } from '@heynixie/tasks/task';
+import { waitForCondition } from '@heynixie/testing';
+import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
-import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
+import {
+  buildMockToolCall,
+  buildMockToolContext,
+  buildMockToolDefinition,
+  withTestToolClient,
+} from '@heynixie/tools/test-utils';
+import { buildScheduleSource } from '@heynixie/triggers/schedule';
+import { deliverTriggerBatch } from '@heynixie/triggers/source';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -46,6 +61,141 @@ async function setupTest() {
       const rows = await readTestRuntimeTasks(ctx.writer);
 
       return rows.flatMap((row) => (row.definition_hash === null ? [] : [row.definition_hash]));
+    },
+
+    // The decision the policy gives a call of the tool under the rules
+    decideDefine: async (input: object, rules: readonly Rule[]) => {
+      invariant(tool.prepare, 'task.define prepares its call');
+
+      const json = parseJSONObject(JSON.stringify(input));
+
+      const prepared = await tool.prepare(json, buildMockToolContext());
+
+      invariant('destinations' in prepared, 'the prepare reads no result of its own');
+
+      const decide = makeDecisionPoint({
+        findDeclaration: (name) => (name === 'task.define' ? tool.declaration : null),
+        readInputs: () =>
+          Promise.resolve({
+            rules: rules.map((rule) => ({ id: rule.id, revision: 1, rule })),
+            places: [],
+            tools: new Map(),
+          }),
+        findTaskDestinations: () => [],
+        readConsent: () => Promise.resolve(null),
+      });
+
+      const call: PolicyCall = {
+        tool: 'task.define',
+        toolList: ['task.define'],
+        context: 'conversation',
+        definitionID: null,
+        args: json,
+        destinations: [],
+        sources: ['owner'],
+        at: ctx.clock.now(),
+        turnMessageSequence: null,
+        onBehalfOf: [],
+        snapshot: 'sha256:test',
+        ...(prepared.effects === undefined ? {} : { effects: prepared.effects }),
+      };
+
+      return decide(call);
+    },
+    readFiredHash: async () => {
+      const [fired] = await readRecords(ctx.log, { afterSequence: 0, kinds: ['trigger.fired'] });
+
+      return z.string().parse(fired?.record.payload['definitionHash']);
+    },
+    readVersion: (hash: string) => readDefinitionVersion(ctx.writer.db, hash),
+
+    // The sandbox runner starts a definition's task run endpoint on the version's tools, and the
+    // guest offers the model what the endpoint lists.
+    readRunTools: async (tools: readonly string[]) => {
+      const registry = buildToolRegistry(
+        ['tasks.list', 'task.message', 'task.report', 'time.now'].map((name) =>
+          buildMockToolDefinition({
+            name,
+            execution: 'direct',
+            declaration: {
+              effects: ['read'],
+              destinations: [],
+              amount: null,
+              content: [],
+              results: { text: 'owner_data' },
+            },
+          }),
+        ),
+      );
+
+      const endpoint = await startToolEndpoint({
+        logger: () => {},
+        socketDir: join(ctx.root, '..', 'run-tools'),
+        registry,
+        decide: readStarterDecisionPoint(
+          (name) => registry.findTool(name)?.definition.declaration ?? null,
+        ),
+        log: ctx.log,
+        definitions: () => ({ snapshotHash: 'sha256:test' }),
+        queue: {
+          enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),
+          readOpenRepeat: () => Promise.resolve(null),
+          readOpenAsk: () => Promise.resolve(null),
+          waitForOutcome: () => Promise.resolve(null),
+        },
+      });
+
+      onTestFinished(() => endpoint.stop());
+
+      const run = await endpoint.startRun({
+        runID: 'run-fire',
+        toolUseMetaKey: null,
+        thread: 'run-fire',
+        logThread: 'run-fire',
+        tools: [...tools],
+        model: { model: 'claude-test-errands', profile: 'errands' },
+      });
+
+      const step = run.startStep('step-fire');
+
+      return withTestToolClient({ target: run.target, token: step.token }, async (client) => {
+        const listed = await client.listTools();
+
+        return listed.tools.map((listedTool) => listedTool.name);
+      });
+    },
+    runFireAt: async (instant: string) => {
+      const controller = new AbortController();
+
+      const source = buildScheduleSource({
+        db: ctx.writer.db,
+        clock: ctx.clock,
+        readZone: () => Promise.resolve('UTC'),
+        readLastMessageAt: () => Promise.resolve(null),
+      });
+
+      onTestFinished(async () => {
+        controller.abort();
+
+        await source.stop();
+      });
+
+      await source.start({
+        cursor: null,
+        deliver: (batch) => deliverTriggerBatch(ctx.core, 'schedule', batch),
+        reportHealth: () => {},
+        signal: controller.signal,
+      });
+
+      await waitForCondition(() => ctx.clock.countPending() === 1);
+
+      ctx.clock.advance(Date.parse(instant) - ctx.clock.now());
+
+      await waitForCondition(async () => {
+        const fired = await readRecords(ctx.log, { afterSequence: 0, kinds: ['trigger.fired'] });
+
+        return fired.length === 1;
+      });
     },
   };
 }
@@ -259,6 +409,87 @@ test('it declares policy_widen for a call that sets self notes, so the call asks
     { destinations: [] },
     { destinations: [] },
   ]);
+});
+
+test('it asks before a define that sets self notes applies, though an allow rule covers a plain define', async () => {
+  const ctx = await setupTest();
+
+  const rules = [
+    { id: 'allow-schedule', outcome: 'allow', effects: ['schedule'] },
+  ] satisfies Rule[];
+
+  const plain = await ctx.decideDefine(buildTestDefineInput({}), rules);
+  const granting = await ctx.decideDefine(buildTestDefineInput({ memory: 'self_notes' }), rules);
+
+  expect([
+    [plain.decision.outcome, plain.decision.cause],
+    [granting.decision.outcome, granting.decision.cause],
+  ]).toStrictEqual([
+    ['allow', undefined],
+    ['ask', 'always_ask'],
+  ]);
+});
+
+test('it denies a define that sets self notes under a deny rule on schedule', async () => {
+  const ctx = await setupTest();
+
+  const granting = await ctx.decideDefine(buildTestDefineInput({ memory: 'self_notes' }), [
+    { id: 'allow-schedule', outcome: 'allow', effects: ['schedule'] },
+    { id: 'deny-schedule', outcome: 'deny', effects: ['schedule'] },
+  ]);
+
+  expect([granting.decision.outcome, granting.decision.stage]).toStrictEqual(['deny', 3]);
+});
+
+test.each([
+  ['the tools it lists as nixie names them', ['tasks.list', 'time.now']],
+  [
+    'the tools it lists as the tool list shows them',
+    ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'],
+  ],
+  ['the base tools beside the one tool it lists', ['mcp__nixie__time_now']],
+])('it offers the scheduled task run of a definition from chat %s', async (_form, tools) => {
+  const ctx = await setupTest();
+
+  ctx.clock.advance(Date.parse('2027-03-08T00:00:00Z') - ctx.clock.now());
+
+  await ctx.seed();
+
+  await createConversationTask(ctx.tasks);
+
+  const tool = buildTaskDefineTool({
+    readDefinitions: () => ctx.context,
+    readZone: () => Promise.resolve('UTC'),
+  });
+
+  const input = parseJSONObject(
+    JSON.stringify({
+      name: 'Check the tide times',
+      brief: 'Read the tide table and report the next high tide.',
+      trigger: {
+        schedule: { repeat: { frequency: 'weekly', byDay: ['fri'], at: ['08:00'] }, zone: 'owner' },
+      },
+      tools,
+    }),
+  );
+
+  const defined = await tool.run(
+    buildMockToolCall({ tool: 'task.define', input }),
+    buildMockToolContext(),
+  );
+
+  invariant(defined.status === 'ok', 'task.define accepted the definition');
+
+  await ctx.runFireAt('2027-03-12T08:01:00Z');
+
+  const hash = await ctx.readFiredHash();
+  const version = await ctx.readVersion(hash);
+
+  invariant(version, 'the fired version is stored');
+
+  const offered = await ctx.readRunTools(version.tools);
+
+  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report', 'time.now']);
 });
 
 test('it refuses a schedule that mixes fields with the field and a fix', async () => {

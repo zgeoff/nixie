@@ -16,11 +16,11 @@ export const ignoredPaths = [
   '**/*.test.tsx',
   'research/**',
   'evals/**',
-  'integration/**',
 
   // The braces also match the deleted files of the removed root e2e workspace, whose verify CLI and
-  // helpers moved to `verify/` and each app's `test-utils`, which map as core paths.
-  '{e2e,apps/*/e2e}/**',
+  // helpers moved to `verify/` and each app's `test-utils`, which map as core paths, and of the
+  // removed integration workspace, whose suites and helpers moved beside the modules that wire them.
+  '{e2e,apps/*/e2e,integration}/**',
 
   // 2. Build, lint, CI and editor wiring, which Bun never reads when it runs the source.
   '**/tsconfig*.json',

@@ -1,6 +1,6 @@
 import { readLiveAddressRefs } from '@heynixie/connections/runtime';
 import type { DefinitionsExportSweep } from '@heynixie/definitions';
-import { seedInForceInTransaction } from '@heynixie/definitions';
+import { runInForceSeedInTransaction } from '@heynixie/definitions';
 import { queueCommitHook } from '@heynixie/log/records';
 import type { PlaceContext } from '@heynixie/policy/place';
 import { readArmedReminders } from '@heynixie/reminders';
@@ -14,7 +14,7 @@ export function makePlaceSeed(
   exports: DefinitionsExportSweep | null,
 ): PlaceContext['runInForce'] {
   return async (tx) => {
-    const result = await seedInForceInTransaction(tx, {
+    const result = await runInForceSeedInTransaction(tx, {
       log: parts.context.log,
       buildPolicy: parts.buildPolicy,
       builtInBudgets: parts.context.budgets?.builtIn() ?? [],

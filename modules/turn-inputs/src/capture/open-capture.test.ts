@@ -183,7 +183,6 @@ test.each([
   const ctx = await setupTest({
     config: {
       sources: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the key of the deployment's config
         gateway: { base_url: 'https://gw.example.test', dir: '/spool' },
       },
     },

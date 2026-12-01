@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-// @ts-expect-error sherpa-onnx-node ships no type declarations for its entry point.
 import sherpa from 'sherpa-onnx-node';
 import { classifyUtterance } from './classify-utterance.ts';
 import { createVad, modelsDir } from './speech.ts';

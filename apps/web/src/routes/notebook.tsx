@@ -1,5 +1,3 @@
-// oxlint-disable zgeoff/file-named-for-export -- TanStack Router builds the route from this file path and its Route export
-
 import { Outlet, createFileRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 

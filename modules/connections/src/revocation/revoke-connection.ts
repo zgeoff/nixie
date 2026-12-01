@@ -7,7 +7,7 @@ import type { RevocationWriter } from './write-revocation-recorded';
 import { writeRevocationRecorded } from './write-revocation-recorded';
 
 export interface RevocationDependencies extends RevocationWriter {
-  readonly store: Pick<CredentialStore, 'register' | 'revoke'>;
+  readonly store: Pick<CredentialStore, 'registerDatabase' | 'revoke'>;
   readonly backend: Pick<HeldBackend, 'readClient'>;
   readonly endpoints: ProviderEndpoints;
 
@@ -56,7 +56,7 @@ async function sendRevocation(
     return { outcome: 'not_attempted', status: null, providerError: null };
   }
 
-  const binding = await dependencies.store.register(
+  const binding = await dependencies.store.registerDatabase(
     { backend: 'database', credentialID: connectionID },
     buildProviderSpec(dependencies.endpoints, { kind: 'oauth_token', clientID: client.clientID }),
   );

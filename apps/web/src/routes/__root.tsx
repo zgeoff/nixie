@@ -1,5 +1,3 @@
-// oxlint-disable zgeoff/file-named-for-export -- TanStack Router finds the root route by this file path
-
 import {
   HeadContent,
   Outlet,

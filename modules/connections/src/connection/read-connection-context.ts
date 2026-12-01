@@ -61,7 +61,7 @@ export async function readRowContext(
   // A call registers the binding itself, so a context a tool holds across a consent that renewed the
   // connection reads the counter of its own time.
   const readResponse: ConnectionContext['fetch'] = async (input, init) => {
-    const binding = await context.store.register(
+    const binding = await context.store.registerDatabase(
       { backend: 'database', credentialID: row.connection_id },
       buildProviderSpec(context.endpoints, {
         kind: 'oauth_token',

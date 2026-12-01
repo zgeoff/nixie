@@ -99,3 +99,24 @@ test('it refuses a start no session opens with', () => {
     }),
   ).toThrow(/"path": \[\s+"kind"\s+\]/u);
 });
+
+test('it partly decodes an opening that holds a brief sequence', () => {
+  const decoded = modelSessionOpenedCodec.tryDecodePartial({
+    model: 'claude-test-1',
+    profile: 'default',
+    kind: 'first',
+    reason: null,
+    lostSessionID: null,
+    summarySequence: null,
+    recentRecords: 0,
+    recentEvents: 0,
+    recalledThrough: 0,
+    status: { start: 'first' },
+    personaHash: 'sha256:persona',
+    policyHash: 'sha256:policy',
+    sessionKey: crypto.randomUUID(),
+    briefSequence: 2,
+  });
+
+  expect(decoded?.model).toBe('claude-test-1');
+});

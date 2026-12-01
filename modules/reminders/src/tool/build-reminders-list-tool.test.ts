@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { withWriteTransaction } from '@heynixie/log/records';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { z } from 'zod';
 import { writeReminderSet } from '../reminder/write-reminder-set';
@@ -28,6 +29,23 @@ async function setupTest() {
       list.run(buildReminderToolCall('reminders.list', input), buildMockToolContext()),
   };
 }
+
+test('#reminders.list is allowed under the starter rules with no approval', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildRemindersListTool(ctx.reminders);
+  const decide = readStarterDecisionPoint(() => tool.declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'reminders.list',
+      toolList: ['reminders.list'],
+      context: 'conversation',
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow' });
+});
 
 test('#reminders.list lists a reminder with its ID, words, state and next fire', async () => {
   const ctx = await setupTest();

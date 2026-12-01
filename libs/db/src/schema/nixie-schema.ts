@@ -1,8 +1,8 @@
-import { join } from 'node:path';
-import { readMigrations } from '../migration/read-migrations';
+import { buildMigrations } from '../migration/build-migrations';
+import { migrationFiles } from '../migrations';
 import type { BuildSchema } from '../types';
 
 export const nixieSchema: BuildSchema = {
-  migrations: await readMigrations(join(import.meta.dir, '..', 'migrations')),
+  migrations: buildMigrations(migrationFiles),
   oldestReader: 105,
 };

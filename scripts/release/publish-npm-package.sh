@@ -138,7 +138,7 @@ EOF
       # no OpenTelemetry skips the check of declaration files, as the workspace does
       skip_lib_check=true
       companions=("@orpc/client@$(jq -r '.dependencies["@orpc/client"]' <<< "$packed")")
-      # the expected error proves the client's type is the contract's, not any
+      # the check of a route the contract lacks proves the client's type is the contract's, not any
       cat > "$consumer/main.ts" << EOF
 import { createORPCClient } from '@orpc/client';
 import { RPCLink } from '@orpc/client/fetch';
@@ -146,8 +146,8 @@ import { contract } from '$name';
 import type { ContractClient } from '$name';
 const client: ContractClient = createORPCClient(new RPCLink({ url: 'https://nixie.example/rpc' }));
 export const read: ContractClient['conversation']['read'] = client.conversation.read;
-// @ts-expect-error the contract has no such route
-export const missing = client.conversation.missing;
+type HasNoMissingRoute = 'missing' extends keyof ContractClient['conversation'] ? never : true;
+export const hasNoMissingRoute: HasNoMissingRoute = true;
 export const routes = Object.keys(contract);
 EOF
       ;;

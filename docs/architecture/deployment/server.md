@@ -152,14 +152,15 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
 - The release notes of a release that adds a switch to a feature that was always on say so, and the
   deployment's config gets the feature's section when it updates.
 - A test or a test utility follows the import rule of its package. A test that needs a core module
-  and a feature together lives in `integration/` or in an app's e2e suite.
+  and a feature together sits in `apps/server/src/`, beside the source file that wires them, or in
+  an app's e2e suite.
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.
 - `listFeaturesOn` in `apps/server` works out the list of features that are on from the config. The
   part plan and `nixie.read` use that list, and `nixie.read` reports it to the web client. The
-  functions that fill the lists below do not call it: each reads the config section of its own
-  feature and tests that the section is there, by the same rule.
+  functions that fill the lists below do not call it. Each one that depends on a feature tests that
+  its own feature's config section is there, as `listFeaturesOn` does.
 - Set `feature` on a part declaration to the feature it belongs to, and `requires` to the other
   features whose parts it needs. The part plan leaves out each part whose feature is off, and the
   images of that part. `parts.find` answers null for a part left out, so list a feature part in a
@@ -185,9 +186,10 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   name is no leak inside that path. A path covers only the name of its feature, and the test fails
   on an owned path that holds none.
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
-  server fills each list in a function that runs before any part starts, and each function leaves
-  its list empty when its feature is off, except `fillDefinitionSections`, `fillProposalKinds` and
-  `fillCodingVocabulary`, which keep the entries they add:
+  server fills each list in a function that runs before any part starts, and most functions leave
+  their list empty when its feature is off. Three do not: `fillProposalKinds` and
+  `fillCodingVocabulary` read no config and always add their entries, and `fillDefinitionSections`
+  always keeps the `mcp/` folder. The functions fill these lists:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
   - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
@@ -198,6 +200,8 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   - `fillMailLists` fills the triggers module's list of own mailboxes with the assistant's, from the
     `mail` section. With no `mail` section the list is empty, so the core refuses an arrival from an
     own mailbox and keeps its held matches held.
+  - `fillPhoneLists` fills the triggers module's list of text sources that the wake rules accept
+    with the phone's text source, from the `phone` section.
   - `fillSpendLists` fills the API's resume refusals with the refusal while the spending stop
     stands, and its raise hooks with the follow-up that sets the sandbox's limit after a raise, from
     the `spendStop` section. It also fills the tasks module's holds with the spending stop's, so the
@@ -223,9 +227,11 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   the proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
   sessions, which name the coding session that a task in an approval chain binds, and the coding
   record topics are registered only then. The mail record topics are registered only when mail is
-  on, and the spend record topics only when the `spendStop` section is there. Core names no inbox
-  kind of calls or devices: the root fills in which of their records are in the inbox and which wake
-  a task. A list is global to the process, so reset each list that a test sets when the test ends.
+  on, and the spend record topics only when the `spendStop` section is there. A topic marks each
+  record that commits, and a feature that is off commits none of its records, while its projections
+  still fold the records it wrote before. Core names no inbox kind of calls or devices: the root
+  fills in which of their records are in the inbox and which wake a task. A list is global to the
+  process, so reset each list that a test sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
@@ -269,11 +275,13 @@ Service, and nixie runs as the only endpoint there:
 | backups            | dependency | A backup set published within twice the backup interval     |
 | conversation turns | advisory   | The conversation's turns are not failing                    |
 
-A readiness part that fails makes the status unready and the answer 503, because nixie cannot answer
-a request without it. A dependency part that fails makes the status degraded and the answer 200, so
-a slow impd or a full disk keeps the API and the web UI answering, and the report's body names the
-part. An advisory part shows in the body and never changes the status. A deployment alerts on a
-status that stays degraded, because the probe never sees one.
+A readiness part that fails makes the status unready and the answer 503, so the probe takes nixie
+out of its Service. The runners keep claiming work while nixie is out of its Service. After a
+refused seed, for example, nixie runs on the definitions in force, but the API and the web UI stay
+unreachable until a seed applies. A dependency part that fails makes the status degraded and the
+answer 200, so a slow impd or a full disk keeps the API and the web UI answering, and the report's
+body names the part. An advisory part shows in the body and never changes the status. Alert on a
+status that stays degraded, because the probe sees only the 200.
 
 Every readiness check reads state that nixie holds in memory, so a readiness request never waits on
 another service. A refresh loop checks impd and the data volume on an interval and keeps each
@@ -308,14 +316,16 @@ API, the web UI and the health endpoint keep answering while the conversation re
 
 ## Logs
 
-nixie logs JSON lines to stdout. Each line holds envelope fields only: an event name, IDs, kinds,
-counts and outcomes. Message text, tool arguments and tool results never reach a log line, because a
-line that copied them would keep them after their key is gone
-([erasable fields](../core/erasable-fields.md)). The logger passes each event to LogTape, and its
-formatter writes the time, the event name and the level ahead of the fields, so a field never
-overwrites any of them. The formatter writes only fields that hold one value, so an object or a list
-never reaches a line. Each line goes to stdout before the logging call returns, so it lands in order
-with what a command prints, and none waits in a buffer when the process exits.
+nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes, and a
+failure line adds the error's name. A failure line adds the error's message only where the message
+cannot quote the turn's work, and the end of this section names the lines that do. Message text,
+tool arguments and tool results never reach a log line, because a line that copied them would keep
+them after their key is gone ([erasable fields](../core/erasable-fields.md)). The logger passes each
+event to LogTape. nixie's formatter writes the time, the event name and any level other than info
+ahead of the fields, and drops any field named time, event or level, so a field never overwrites
+them. The formatter writes only fields that hold one value, so an object or a list never reaches a
+line. Each line goes to stdout before the logging call returns, so it lands in order with what a
+command prints, and none waits in a buffer when the process exits.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log
@@ -324,19 +334,20 @@ before then still logs. A line names its level unless the level is info, so an i
 same as a line from before nixie had levels. A field named level never reaches a line, so an info
 line cannot pass for another level.
 
-Most events log only when nixie acts, such as a start, a seed or a check, so a conversation turn and
-an idle nixie write no line. The definitions poll logs each probe, whether or not the definitions
-changed, so the log shows the process and its timers alive between seeds. A seed logs only when the
-probe finds a revision of the definitions that has not seeded yet. A seed logs its result with the
-revision, the content hash and the snapshot hash of the definitions in force afterwards, so a
-refused seed shows the last good seed, and the revision traces a behaviour to a commit of the
-definitions. A refused seed adds its error's name and message, such as a definitions directory that
-is not checked out yet, because the name alone leaves the cause to guesswork. A step error logs the
-task, the step, the errors in a row, the task's next state, its retry time and the error's name, so
-the log shows a failure that a retry hid. The error's message stays on the task's thread, because it
-may quote a provider's reply or the model's input. A sandbox host error adds the call that failed,
-the host's code and the host's own message, such as impd refusing a wake because its memory budget
-is full, because that text names the failure and never quotes the turn's work.
+Most events log only when nixie acts, such as a start, a seed or a check, so a conversation turn
+writes no line, and an idle nixie writes only the definitions poll's lines. The poll logs each
+probe, whether or not the definitions changed, so the log shows the process and its timers alive
+between seeds. A seed logs only when the probe finds a revision of the definitions that has not
+seeded yet. A seed logs its result with the revision, the content hash and the snapshot hash of the
+definitions in force afterwards, so a refused seed shows the last good seed, and the revision traces
+a behaviour to a commit of the definitions. A refused seed adds its error's name and message, such
+as a definitions directory that is not checked out yet, because the name alone leaves the cause to
+guesswork. A step error logs the task, the step, the errors in a row, the task's next state, its
+retry time and the error's name, so the log shows a failure that a retry hid. The error's message
+stays on the task's thread, because it may quote a provider's reply or the model's input. A sandbox
+host error adds the call that failed, the host's code and the host's own message, such as impd
+refusing a wake because its memory budget is full, because that text names the failure and never
+quotes the turn's work.
 
 ## Stopping
 

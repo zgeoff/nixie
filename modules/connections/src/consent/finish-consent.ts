@@ -51,7 +51,7 @@ export async function finishConsent(
 
   const credentialID = crypto.randomUUID();
 
-  const clientBinding = await context.store.register(
+  const clientBinding = await context.store.registerDatabase(
     { backend: 'database', credentialID: client.oauth_client_id },
     buildProviderSpec(context.endpoints, {
       kind: 'oauth_client',

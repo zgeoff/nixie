@@ -13,14 +13,16 @@ import { seedPaidBudgetSpend } from '../test-utils/seed-paid-budget-spend';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
-async function setupTest() {
-  const nixie = await startInProcessNixie();
-
-  return nixie;
+function setupTest() {
+  return {
+    startNixie: () => startInProcessNixie(),
+  };
 }
 
 test('it serves prompt_read to the conversation, which returns the built-in compaction prompt', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
@@ -51,7 +53,9 @@ test('it serves prompt_read to the conversation, which returns the built-in comp
 });
 
 test("it refuses the conversation's silent end on a turn that holds your message, and records the reply it then writes", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
@@ -142,7 +146,9 @@ test('it refuses a prompt_write proposal whose template reads a path the prompt 
 });
 
 test('it starts a task from the conversation, and lists it under the name the conversation gave', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -178,7 +184,9 @@ test('it starts a task from the conversation, and lists it under the name the co
 });
 
 test('it refuses a task start from the conversation that gives the task tasks.definitions', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -223,7 +231,9 @@ test('it refuses a task start from the conversation that gives the task tasks.de
 });
 
 test("it lists the conversation's reminders to a started task that holds reminders.list", async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -273,7 +283,9 @@ test.each([
   'reminder.snooze',
   'reminder.skip',
 ])('it refuses a task start from the conversation that gives the task %s', async (name) => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -297,7 +309,9 @@ test.each([
 });
 
 test('it holds a started task waiting with its message unread, and never fails it', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -346,7 +360,9 @@ test('it holds a started task waiting with its message unread, and never fails i
 });
 
 test('it closes a started task from the conversation with task.close, and shows the model no sandbox', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(
@@ -467,7 +483,9 @@ test('it closes a started task from the conversation with task.close, and shows 
 });
 
 test('it puts no task board in the turn after a task starts, and keeps the system prompt the same bytes between turns', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addKindReplies(

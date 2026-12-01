@@ -1,11 +1,58 @@
 import { expect, test } from 'bun:test';
 import { waitForCondition } from '@heynixie/testing';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readStoppedProposal } from '../test-utils';
 import { createTestClient } from '../test-utils/create-test-client';
 import { runHostCommand } from '../test-utils/run-host-command';
 import type { HeldTasks } from '../test-utils/seed-held-tasks';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
+
+function setupTest() {
+  return {
+    startOpenTakeover: () =>
+      startInProcessNixie({
+        beforeStart: async (_files, seed) => {
+          await seed.openTakeover();
+        },
+      }),
+
+    startRuleStartCheck: async (extraConfig: readonly string[]) => {
+      const nixie = await startInProcessNixie({
+        hasStarterRules: false,
+        extraConfig,
+        beforeStart: (_files, seed) => seed.uncheckedRuleApprovals(),
+      });
+
+      await nixie.waitForLogEvent('ready');
+
+      return {
+        nixie,
+
+        // the rule that the start check proposed, read once nixie has stopped
+        stopAndReadProposedRule: async () => {
+          nixie.signalStop();
+
+          const exit = await nixie.waitForExit();
+
+          const proposed = exit.records.find(
+            (record) =>
+              record.kind === 'proposals.proposed' && record.payload['family'] === 'rule_change',
+          );
+
+          invariant(proposed, 'the start check proposed a rule');
+
+          const proposalID = proposed.payload['proposalID'];
+
+          invariant(typeof proposalID === 'string', 'the proposed record names its proposal');
+
+          return readStoppedProposal(nixie, proposalID);
+        },
+      };
+    },
+  };
+}
 
 test('it logs a skill export that fails at the error level', async () => {
   // nothing listens on the discard port, so the export's first request fails
@@ -109,4 +156,37 @@ test('it claims no call task at server start while the config has no voice secti
       (record) => record.thread === tasks.callTaskID && record.kind !== 'task.created',
     ),
   ).toStrictEqual([]);
+});
+
+test('it writes the restart end of a hold that was open when nixie stopped, as the server starts', async () => {
+  const base = setupTest();
+
+  const nixie = await base.startOpenTakeover();
+
+  await nixie.waitForLogEvent('ready');
+
+  nixie.signalStop();
+
+  const exit = await nixie.waitForExit();
+
+  expect(
+    exit.records
+      .filter((record) => record.kind.startsWith('computer.takeover_'))
+      .map((record) => [record.kind, record.payload['by']]),
+  ).toStrictEqual([
+    ['computer.takeover_started', undefined],
+    ['computer.takeover_ended', 'restart'],
+  ]);
+});
+
+test('it lapses a rule that the start check proposes after the days the config sets', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startRuleStartCheck(['approvals:', '  lapse_days:', '    rule_change: 9']);
+  const row = await ctx.stopAndReadProposedRule();
+
+  const nineDaysMs = 9 * 24 * 60 * 60 * 1000;
+  const createdAt = row?.createdAt ?? 0;
+
+  expect(row?.lapsesAt).toBeWithin(createdAt + nineDaysMs - 1000, createdAt + nineDaysMs + 1000);
 });

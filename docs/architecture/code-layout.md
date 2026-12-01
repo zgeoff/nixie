@@ -36,13 +36,12 @@ libs/       shared code that belongs to no domain
   such as `libs/wire` and `libs/egress`, and speaks to nixie through the wire formats of `libs/wire`
   over the sandbox's route back to nixie.
 
-The workspace globs cover those 5 folders, the Pulumi component, the root `verify/`, `integration/`
-and `evals/` packages, and each spike in `research/` except those the root `workspaces` list
-excludes. The spikes join the workspace so that CI typechecks them, and they stand outside the
-package rules here: a spike pins the exact versions it ran against, imports product files by path
-with a `@boundaries-ignore` comment, and has no tests that CI runs. A spike whose pins conflict with
-the workspace stays out of it and installs on its own, as do the Agent SDK spikes under
-`docs/design/`.
+The workspace globs cover those 5 folders, the Pulumi component, the root `verify/` and `evals/`
+packages, and each spike in `research/` except those the root `workspaces` list excludes. The spikes
+join the workspace so that CI typechecks them, and they stand outside the package rules here: a
+spike pins the exact versions it ran against, imports product files by path with a
+`@boundaries-ignore` comment, and has no tests that CI runs. A spike whose pins conflict with the
+workspace stays out of it and installs on its own.
 
 `deploy/` holds the deployment artifacts nixie ships: the Compose recipe in `deploy/compose/`, the
 [reference Kubernetes manifests](deployment/kubernetes.md) in `deploy/kubernetes/`, and the
@@ -61,8 +60,8 @@ Pulumi program supplies them. That is the one exception to the catalog rule belo
 pins the versions the component's tests run against. These rules don't cover the spikes in
 `research/`.
 
-A library package is consumed as source, and nothing builds it before use. Its `exports` map lists a
-few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
+A workspace package is consumed as source, and nothing builds it before use. Its `exports` map lists
+a few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
 Those entry files sit in `src/entries/<area>/index.ts`: `@heynixie/tools/registry` is
 `modules/tools/src/entries/registry/index.ts`. A package that is one area, such as `libs/retry`,
 keeps `.`, pointing at `./src/index.ts`. A package with several areas has no `.`. These packages are
@@ -113,36 +112,35 @@ dependency against the rules in the root `turbo.json`. The check fails on a depe
 deny, an import of a workspace package that the importer does not declare, an import of a file
 outside the importer's package, and a cycle between packages.
 
-| Tag           | Packages                            | May depend on                                                         |
-| ------------- | ----------------------------------- | --------------------------------------------------------------------- |
-| `app`         | `apps/server`, `apps/model-gateway` | the other apps, the client, the backup job, modules, adapters, libs   |
-| `client`      | `apps/web`                          | libs without `server-only`                                            |
-| `sidecar`     | `apps/backup-job`                   | modules, libs                                                         |
-| `core`        | the core modules                    | core modules, libs                                                    |
-| `feature`     | the feature modules                 | modules, libs                                                         |
-| `leaking`     | no module today                     | modules, libs                                                         |
-| `adapter`     | `adapters/*`                        | modules, libs                                                         |
-| `guest`       | `guests/*`                          | libs without `server-only`                                            |
-| `lib`         | `libs/*`                            | libs                                                                  |
-| `deploy`      | `deploy/pulumi-k8s`                 | no workspace package                                                  |
-| `verify`      | `verify/`                           | the apps, the client, the backup job, modules, adapters, libs         |
-| `integration` | `integration/`                      | the apps, the client, the backup job, modules, adapters, libs         |
-| `eval`        | `evals/`                            | the apps, the client, the backup job, modules, adapters, guests, libs |
+| Tag       | Packages                            | May depend on                                                         |
+| --------- | ----------------------------------- | --------------------------------------------------------------------- |
+| `app`     | `apps/server`, `apps/model-gateway` | the other apps, the client, the backup job, modules, adapters, libs   |
+| `client`  | `apps/web`                          | libs without `server-only`                                            |
+| `sidecar` | `apps/backup-job`                   | modules, libs                                                         |
+| `core`    | the core modules                    | core modules, libs                                                    |
+| `feature` | the feature modules                 | modules, libs                                                         |
+| `leaking` | no module today                     | modules, libs                                                         |
+| `adapter` | `adapters/*`                        | modules, libs                                                         |
+| `guest`   | `guests/*`                          | libs without `server-only`                                            |
+| `lib`     | `libs/*`                            | libs; a `server-only` lib only from a `server-only` lib               |
+| `deploy`  | `deploy/pulumi-k8s`                 | no workspace package                                                  |
+| `verify`  | `verify/`                           | the apps, the client, the backup job, modules, adapters, libs         |
+| `eval`    | `evals/`                            | the apps, the client, the backup job, modules, adapters, guests, libs |
 
 The backup job's own source imports libs alone, so it never reaches the modules that hold the
 deployment key; its `e2e/` suites seed real log data, so its dev dependencies reach the modules. An
 app may depend on the other deployables, so its `e2e/` suites can read their test helpers. Nothing
-depends on the `verify`, `integration` and `eval` packages, so their wide rules never let production
-code reach test code. A module tagged `core` never depends on a feature module. A module tagged
-`leaking` still does, until the work item that removes its leak lands, as
+depends on the `verify` and `eval` packages, so their wide rules never let production code reach
+them. A module tagged `core` never depends on a feature module. The `leaking` tag lets a module
+depend on a feature module while its leak stays open, and no module holds it today, as
 [feature switches](deployment/server.md#feature-switches) explains.
 
 - **Libs depend only on libs.** A guest or a client therefore never reaches a module through a lib,
   because no lib can depend on one.
 - **`server-only`** marks a lib that only server-side packages and the test suites may use:
   `libs/db` and `libs/secret-scan`. Its rule allows dependents tagged `app`, `sidecar`, `core`,
-  `leaking`, `feature`, `adapter`, `server-only`, `verify`, `integration` or `eval`, so a guest or a
-  client that declares it fails the check.
+  `leaking`, `feature`, `adapter`, `server-only`, `verify` or `eval`, so a guest or a client that
+  declares it fails the check.
 - **An adapter depends only on the module that owns its interface.** Check this rule in review,
   because the tags allow any module.
 - **Modules form no cycles.** `turbo boundaries` refuses a cycle, so a module that needs work from a
@@ -233,8 +231,9 @@ The other packages each hold one piece the modules and apps share:
   and on the Gemini API.
 - `adapters/speech-gpt-live` is the calls module's speech layer on OpenAI's GPT-Live.
 - `adapters/phone-twilio` is the phone module's provider on Twilio.
-- `adapters/spend-model-gateway` is the models module's client of the model gateway's
-  [control listener](policy/model-gateway.md#the-control-listener).
+- `adapters/spend-model-gateway` gives the models module its spend reads and limits through the
+  model gateway's [control listener](policy/model-gateway.md#the-control-listener). The gateway runs
+  as its own process, outside the server, so the server reaches it as an outside system.
 - `adapters/rates-frankfurter` is the spend module's source of the
   [display currency's](policy/metering.md#the-display-currency) rate, on the Frankfurter API.
 - `adapters/encoder-onnx` is the memory module's text encoder, which runs a pinned embedding model
@@ -270,15 +269,16 @@ The other packages each hold one piece the modules and apps share:
 
 ## Tests and checks
 
-Tests run on `bun test`, and each unit test sits beside the module it tests, as `x.test.ts` beside
-`x.ts`. A lint rule refuses a test file outside `e2e/` and `integration/` with no module of its name
-beside it. The only test folders at the root are `integration/`, which runs one flow across several
-packages in one process, and `evals/`, which checks committed evaluation reports against the code.
-Each app that a test starts as a program holds its whole-program suites in its own `e2e/` folder,
-such as the [crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in
-packages: the spawned-nixie harness in the server's test utilities, the helpers that build the web
-client and the backup job in those apps' test utilities, and the eval helpers in the memory module
-and the conversation guest.
+Tests run on `bun test`, and each unit test sits beside the source file it tests, as `x.test.ts`
+beside `x.ts`. A lint rule refuses a test file outside `e2e/` with no source file of its name beside
+it. A test that runs one flow across several packages sits beside the source file that wires those
+packages, most often in the server's `apps/server/src/`. The only test folder at the root is
+`evals/`, which checks committed evaluation reports against the code. Each app that a test starts as
+a program holds its whole-program suites in its own `e2e/` folder, such as the
+[crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in packages: the
+spawned-nixie harness in the server's test utilities, the helpers that build the web client and the
+backup job in those apps' test utilities, and the eval helpers in the memory module and the
+conversation guest.
 
 The product tests that run the Agent SDK's `query()` live in `guests/conversation`, the one product
 package that imports the SDK. They run against the guest's own stub model, so none of them needs an
@@ -300,10 +300,10 @@ A test outside a module seeds that module's records through the module, so a sch
 only the module and its tests. The actions, tasks, memory, connectors, backup, prompts and log
 modules publish a seeder from their `test-utils` export, and the API module publishes the identity
 seeder. The db lib keeps row seeds for its own storage tests, because it sits below every module.
-The API module, the sessions module, the server app, the backup job and `integration/` each have a
-`buildSeeder`, and a test of those reaches the seeds through `ctx.seed`. The lint rules
-`zgeoff/seed-only` and `zgeoff/test-beside-seed` run as errors. The `testing` skill's "Seeding"
-reference holds the rules for writing a seed.
+The API module, the sessions module, the server app and the backup job each have a `buildSeeder`,
+and a test of those reaches the seeds through `ctx.seed`. The lint rules `zgeoff/seed-only` and
+`zgeoff/test-beside-seed` run as errors. The `testing` skill's "Seeding" reference holds the rules
+for writing a seed.
 
 ### Test builds
 

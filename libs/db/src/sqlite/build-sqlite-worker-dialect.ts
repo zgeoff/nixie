@@ -1,4 +1,5 @@
-import { isSQLQueryBinding, toQueryRows } from '@zgeoff/kysely-bun-sqlite';
+import { isSQLQueryBinding } from '@zgeoff/kysely-bun-sqlite';
+import { toRows } from '@zgeoff/std';
 import type { DatabaseConnection, Dialect, Driver, QueryResult, TransactionSettings } from 'kysely';
 import { CompiledQuery, SqliteAdapter, SqliteIntrospector, SqliteQueryCompiler } from 'kysely';
 import { DatabaseError } from '../database/database-error';
@@ -175,7 +176,7 @@ function toWorkerParameters(parameters: readonly unknown[]): WorkerParameters {
 
 function buildQueryResult<R>(result: WorkerQueryResult): QueryResult<R> {
   return {
-    rows: toQueryRows<R>(result.rows),
+    rows: toRows<R>(result.rows),
     ...(result.changes === undefined ? {} : { numAffectedRows: BigInt(result.changes) }),
     ...(result.lastInsertRowid === undefined ? {} : { insertId: BigInt(result.lastInsertRowid) }),
   };

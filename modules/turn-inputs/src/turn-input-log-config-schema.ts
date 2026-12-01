@@ -36,7 +36,6 @@ const roleSchema = z.union([z.enum(turnInputRoles), refusedRoleSchema]);
 const sourceSchema = z.strictObject({
   base_url: z.url({ protocol: /^https?$/u }),
 
-  // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the key of the deployment's config
   dir: z.string().refine((path) => path.startsWith('/'), { message: 'an absolute path' }),
 });
 

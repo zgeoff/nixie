@@ -43,12 +43,11 @@ export interface InForceSeedOptions {
 }
 
 export function runInForceSeed(options: InForceSeedOptions): Promise<SeedResult> {
-  return withWriteTransaction(options.log.writer, (tx) => seedInForceInTransaction(tx, options));
+  return withWriteTransaction(options.log.writer, (tx) => runInForceSeedInTransaction(tx, options));
 }
 
 // The caller owns the transaction, so a runtime change and its seed commit or roll back together.
-// oxlint-disable-next-line zgeoff/function-verb -- the design names the in-force seed this way
-export async function seedInForceInTransaction(
+export async function runInForceSeedInTransaction(
   tx: Transaction<unknown>,
   options: InForceSeedOptions,
 ): Promise<SeedResult> {

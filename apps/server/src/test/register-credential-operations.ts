@@ -29,7 +29,7 @@ export function registerCredentialOperations(
       clientSecret: 'fake-client-secret',
     });
 
-    const client = await held.store.register(
+    const client = await held.store.registerDatabase(
       { backend: 'database', credentialID: args.clientCredentialID },
       buildHeldSpec(args, 'oauth_client'),
     );
@@ -53,7 +53,7 @@ export function registerCredentialOperations(
       afterTokenSaved: () => waitAt('credential.refresh.token_saved'),
     });
 
-    const token = await held.store.register(
+    const token = await held.store.registerDatabase(
       { backend: 'database', credentialID: args.tokenCredentialID },
       buildHeldSpec(args, 'oauth_token'),
     );
@@ -64,7 +64,7 @@ export function registerCredentialOperations(
   link.registerOperation('readCredentialStatus', schemas.readCredentialStatus, async (args) => {
     const held = await createTestCredentialStore(context, args.ca);
 
-    const token = await held.store.register(
+    const token = await held.store.registerDatabase(
       { backend: 'database', credentialID: args.tokenCredentialID },
       buildHeldSpec(args, 'oauth_token'),
     );

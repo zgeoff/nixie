@@ -126,7 +126,6 @@ export const taskImpMachine = setup({
     },
     startingEndpoint: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'startEndpoint',
         input: (entered) => entered.context.parts,
         onDone: {
@@ -146,7 +145,6 @@ export const taskImpMachine = setup({
     },
     preparing: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'prepare',
         input: (entered) => ({
           parts: entered.context.parts,
@@ -194,7 +192,6 @@ export const taskImpMachine = setup({
     // A failed sleep leaves the imp awake and the step's work standing: it costs only host memory.
     sleeping: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'sleep',
         input: (entered) => entered.context.sandbox,
         onDone: {
@@ -235,7 +232,6 @@ export const taskImpMachine = setup({
     },
     removing: {
       invoke: {
-        // oxlint-disable-next-line zgeoff/no-abbreviated-names -- xstate names the invoked actor `src`
         src: 'remove',
         input: (entered) => entered.context,
         onDone: {

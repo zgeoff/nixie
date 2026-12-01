@@ -4,11 +4,12 @@ A crash test runs nixie as a child process, holds one of its runners at a named 
 the process with `SIGKILL`, and starts it again on the same data directory. When the scenario ends,
 the test checks the event log and the projections against one oracle. Every test ends with the same
 oracle, so each one proves the same thing: a crash at that point loses nothing and repeats nothing.
-The suites live in the server's `e2e/` folder, `apps/server/e2e/`. The harness that spawns nixie
-lives in the server's test utilities, and the parts it builds on, such as the crash harness and the
-doubles, live in `libs/testing`. [Leases and the restart sweep](./leases-and-restart-sweep.md)
-covers the fault points and the restart sweep that each start runs. [Actions](./actions.md) covers
-the action queue whose repeats the tests look for.
+The suites live in the server's `e2e/` folder, `apps/server/e2e/`. The harness that spawns nixie,
+`createSpawnedNixie`, lives in the server's test utilities. It builds on the crash harness, the
+harness link and the doubles in `libs/testing`.
+[Leases and the restart sweep](./leases-and-restart-sweep.md) covers the fault points and the
+restart sweep that each start runs. [Actions](./actions.md) covers the action queue whose repeats
+the tests look for.
 
 ```mermaid
 flowchart LR
@@ -41,9 +42,10 @@ adds these test-only parts:
 - A fake speech layer stands in for the speech provider when the config holds a `voice` section. The
   harness operations `placeHarnessCall`, `emitSpeech` and `readSpeechCalls` start a call as the user
   and play the provider, so a test hands a request off with no device.
-- The process kills every guest it started before it exits on its own, as on a graceful stop or a
-  stale writer epoch. A guest leads its own process group and would otherwise outlive nixie, which a
-  host that loses nixie never allows.
+- Before the process exits on its own, such as after a graceful stop or on a stale writer epoch, it
+  kills every guest the process sandbox adapter started. A guest leads its own process group, so it
+  would otherwise keep running after nixie exits. A release build runs its guests in imps, and its
+  graceful stop stops those imps.
 
 The release build also drops these test-only paths:
 
@@ -195,6 +197,10 @@ is open, and then releases it.
 `session.checked` sits behind the same flag, right after a session token passes its check in the
 API. A unit test of the page form of `live.follow` sets a handler that revokes the session there,
 and checks that the stream still ends with `UNAUTHORIZED`.
+
+`rule_change.started` sits behind the same flag, where a rule edit or removal starts, once the
+change queued before it has settled. A unit test of the rule procedures records when each change
+reaches it, and checks that an edit starts only after an earlier removal's held seed has ended.
 
 ## The graceful stop
 

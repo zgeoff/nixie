@@ -1,7 +1,6 @@
 // The on-host speech candidates: 3 speech-to-text models, 2 text-to-speech voices, the caller's
 // voice, and Silero voice activity detection, all through sherpa-onnx.
 import { join } from 'node:path';
-// @ts-expect-error sherpa-onnx-node ships no type declarations for its entry point.
 import sherpa from 'sherpa-onnx-node';
 
 export interface Recognizer {

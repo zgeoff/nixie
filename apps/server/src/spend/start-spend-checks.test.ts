@@ -1,9 +1,48 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
+import { makeKeyedFetch } from '@heynixie/egress/test-utils';
 import type { Logger } from '@heynixie/logger';
+import { startTestModelGateway } from '@heynixie/model-gateway/test-utils';
 import { createPlanLoginsHolder } from '@heynixie/models';
 import { buildMockModelsConfig, buildStubModelMeter } from '@heynixie/models/test-utils';
+import { checkSpendStart } from '@heynixie/spend';
+import { createSpendGateway } from '@heynixie/spend-model-gateway';
+import { startScriptedModel } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { startSpendChecks } from './start-spend-checks';
+
+function setupTest() {
+  return {
+    startSpendGateway: async () => {
+      const model = startScriptedModel();
+
+      onTestFinished(() => model.stop());
+
+      const gateway = await startTestModelGateway({
+        upstreamURL: model.url,
+        periods: {
+          zone: 'Europe/London',
+          countBySandbox: true,
+        },
+      });
+
+      const spend = createSpendGateway({
+        url: gateway.control.url,
+        fetch: makeKeyedFetch('authorization', `Bearer ${gateway.control.token}`),
+      });
+
+      const options = {
+        gateway: spend,
+        planLogins: createPlanLoginsHolder(),
+        defaultZone: 'Europe/London',
+        credentialCount: 0,
+        pathProfileIDs: [],
+        log: () => {},
+      };
+
+      return { spend, options };
+    },
+  };
+}
 
 test('it calls no gateway when the config sets no spendStop', async () => {
   const log = mock<Logger>(() => {});
@@ -107,4 +146,26 @@ test('it says the gateway did not answer when it gives no status', async () => {
   });
 
   expect(result).toBe('unanswered');
+});
+
+test('it finds a gateway in the default zone, which holds a limit for its route', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startSpendGateway();
+  const result = await checkSpendStart(ctx.options);
+  const status = await ctx.spend.readStatus();
+
+  invariant(status.kind === 'ok');
+
+  expect([result, status.value.routes['scripted']?.day.limit]).toStrictEqual(['answered', 100]);
+});
+
+test('it refuses to start when the gateway counts its periods in another zone', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startSpendGateway();
+
+  const started = checkSpendStart({ ...ctx.options, defaultZone: 'Australia/Sydney' });
+
+  expect(started).rejects.toThrow(/Europe\/London.*Australia\/Sydney/u);
 });

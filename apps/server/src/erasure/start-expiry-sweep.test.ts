@@ -1,4 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
 import { startTestMemory } from '@heynixie/memory/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
@@ -7,80 +9,138 @@ import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
+import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
 import { startExpirySweep } from './start-expiry-sweep';
 
-async function setupTest() {
-  const dayMs = 86_400_000;
-  const hourMs = 3_600_000;
-  const clock = createFakeClock({ startMs: Date.UTC(2026, 0, 1) });
-
-  const memory = await startTestMemory({ logClock: clock });
-
-  const lookup = buildMockToolDefinition({ name: 'notes.lookup' });
-  const logged: string[] = [];
-
+function setupTest() {
   return {
-    dayMs,
-    hourMs,
-    clock,
-    memory,
-    logged,
-    callLookup: () =>
-      runToolCall(
-        { tool: 'notes.lookup', input: { query: 'locker' }, toolUseID: null },
-        {
-          runID: 'run-1',
-          thread: 'conversation',
-          logThread: 'conversation',
-          tools: ['notes.lookup'],
-          model: { model: 'test-model', profile: 'standard' },
-        },
-        {
-          registry: buildToolRegistry([lookup]),
-          decide: buildAllowingDecisionPoint(),
-          log: memory.log,
-          definitions: () => ({ snapshotHash: 'sha256:test' }),
-          queue: {
-            enqueue: () => Promise.reject(new Error('the lookup runs direct')),
-            readOpenRepeat: () => Promise.resolve(null),
-            readOpenAsk: () => Promise.resolve(null),
-            waitForOutcome: () => Promise.resolve(null),
-          },
-          queuedWaitMs: 1000,
-        },
-      ),
-    startSweep: (expireAfterMs: number) =>
-      startExpirySweep(
-        {
-          context: { clock },
-          config: { erasure: { expireAfterMs } },
-          log: (event) => {
-            logged.push(event);
-          },
-          cleanup: {
-            defer: (cleanup) => {
-              onTestFinished(cleanup);
+    startSweepMemory: async () => {
+      const dayMs = 86_400_000;
+      const hourMs = 3_600_000;
+      const clock = createFakeClock({ startMs: Date.UTC(2026, 0, 1) });
 
-              return Promise.resolve();
+      const memory = await startTestMemory({ logClock: clock });
+
+      const lookup = buildMockToolDefinition({ name: 'notes.lookup' });
+      const logged: string[] = [];
+
+      return {
+        dayMs,
+        hourMs,
+        clock,
+        memory,
+        logged,
+        callLookup: () =>
+          runToolCall(
+            { tool: 'notes.lookup', input: { query: 'locker' }, toolUseID: null },
+            {
+              runID: 'run-1',
+              thread: 'conversation',
+              logThread: 'conversation',
+              tools: ['notes.lookup'],
+              model: { model: 'test-model', profile: 'standard' },
             },
-          },
+            {
+              registry: buildToolRegistry([lookup]),
+              decide: buildAllowingDecisionPoint(),
+              log: memory.log,
+              definitions: () => ({ snapshotHash: 'sha256:test' }),
+              queue: {
+                enqueue: () => Promise.reject(new Error('the lookup runs direct')),
+                readOpenRepeat: () => Promise.resolve(null),
+                readOpenAsk: () => Promise.resolve(null),
+                waitForOutcome: () => Promise.resolve(null),
+              },
+              queuedWaitMs: 1000,
+            },
+          ),
+        startSweep: (expireAfterMs: number) =>
+          startExpirySweep(
+            {
+              context: { clock },
+              config: { erasure: { expireAfterMs } },
+              log: (event) => {
+                logged.push(event);
+              },
+              cleanup: {
+                defer: (cleanup) => {
+                  onTestFinished(cleanup);
+
+                  return Promise.resolve();
+                },
+              },
+            },
+            { expire: memory.expiry },
+          ),
+        readStatuses: async () => {
+          const records = await readRecords(memory.log, {
+            afterSequence: 0,
+            kinds: ['tool_result'],
+            limit: 10,
+          });
+
+          return records.map((read) => read.record.erasable.status);
         },
-        { expire: memory.expiry },
-      ),
-    readStatuses: async () => {
-      const records = await readRecords(memory.log, {
-        afterSequence: 0,
-        kinds: ['tool_result'],
-        limit: 10,
+      };
+    },
+
+    // An age of under a millisecond, so every payload that the first run wrote is old at the next start.
+    startNixieRun: async () => {
+      const nixie = await startInProcessNixie({
+        hasStarterRules: false,
+        extraConfig: ['erasure:', '  expire_after_days: 0.00000001'],
+        beforeStart: async (files) => {
+          const definitions = join(dirname(files.configPath), 'definitions');
+
+          await writeFile(join(definitions, 'nixie.yaml'), 'format: 3\n');
+          await mkdir(join(definitions, 'rules'));
+
+          await writeFile(
+            join(definitions, 'rules', 'start.yaml'),
+            'allow-tools:\n  outcome: allow\n  tools: [time.now, log.forget]\n',
+          );
+        },
       });
 
-      return records.map((read) => read.record.erasable.status);
+      await nixie.waitForLogEvent('ready');
+
+      const api = await createTestClient(nixie);
+
+      nixie.guest.addKindReplies('conversation', { text: 'Noted.' });
+
+      const sent = await sendClientMessage(
+        api.client,
+        { text: 'The shed key is under the pot.' },
+        'Noted.',
+      );
+
+      const reply = sent.find((record) => record.kind === 'model.reply');
+
+      invariant(reply, 'the first reply is in the thread');
+
+      nixie.guest.addKindReplies(
+        'conversation',
+        { toolUse: { name: 'time.now', input: {} } },
+        { toolUse: { name: 'log.forget', input: { record: String(reply.sequence) } } },
+        { text: 'Removed it.' },
+      );
+
+      await sendClientMessage(
+        api.client,
+        { text: 'What time is it? Then forget your reply.' },
+        'Removed it.',
+      );
+
+      return { nixie };
     },
   };
 }
 
 test('it sleeps an hour between passes', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSweepMemory();
 
   await ctx.startSweep(365 * ctx.dayMs);
 
@@ -90,7 +150,9 @@ test('it sleeps an hour between passes', async () => {
 });
 
 test('it expires a payload that outgrows the configured age at a later hourly pass, not at the first', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSweepMemory();
 
   await ctx.callLookup();
 
@@ -114,7 +176,9 @@ test('it expires a payload that outgrows the configured age at a later hourly pa
 });
 
 test('it leaves a payload alone while the configured age has not passed', async () => {
-  const ctx = await setupTest();
+  const base = setupTest();
+
+  const ctx = await base.startSweepMemory();
 
   await ctx.callLookup();
 
@@ -132,4 +196,54 @@ test('it leaves a payload alone while the configured age has not passed', async 
 
   expect(statuses).toStrictEqual(['readable']);
   expect(ctx.logged).toStrictEqual([]);
+});
+
+test('it expires the tool result and the connector result of a past run at the next start, and leaves the owner message', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startNixieRun();
+
+  ctx.nixie.signalStop();
+
+  const first = await ctx.nixie.waitForExit();
+
+  const again = ctx.nixie.startAgain();
+
+  await again.waitForLogEvent('expiry.finished');
+
+  again.signalStop();
+
+  const second = await again.waitForExit();
+
+  const isForgetOutcome = (record: (typeof first.records)[number]) =>
+    record.kind === 'action.outcome' && record.payload['tool'] === 'log.forget';
+
+  const expirable = first.records.filter(
+    (record) =>
+      (record.kind === 'tool_result' || isForgetOutcome(record)) &&
+      record.erasable.status === 'readable',
+  );
+
+  const owner = first.records.filter((record) => record.kind === 'owner_message');
+
+  const statusOf = (sequence: number) =>
+    second.records.find((record) => record.sequence === sequence)?.erasable.status;
+
+  expect(
+    first.records
+      .filter(isForgetOutcome)
+      .map((record) => [record.payload['status'], record.erasable.status]),
+  ).toStrictEqual([['done', 'readable']]);
+
+  expect(new Set(expirable.map((record) => record.kind))).toStrictEqual(
+    new Set(['tool_result', 'action.outcome']),
+  );
+
+  expect(expirable.map((record) => statusOf(record.sequence))).toSatisfyAll(
+    (status) => status === 'shredded',
+  );
+
+  expect(owner.map((record) => statusOf(record.sequence))).toSatisfyAll(
+    (status) => status === 'readable',
+  );
 });

@@ -1,26 +1,13 @@
-import { expect, test } from 'bun:test';
+import { expectTypeOf, test } from 'bun:test';
 import type { AgentSDKProfile } from '../agent/agent-sdk-harness-definition';
-import { agentSDKHarnessDefinition } from '../agent/agent-sdk-harness-definition';
-import type { HarnessDefinition } from './harness';
+import type { HarnessDefinition, HarnessSession } from './harness';
 
-test('it refuses at type-check a definition whose session disagrees with its capabilities', () => {
-  const codexWithSession: HarnessDefinition<'codex', AgentSDKProfile> = {
-    id: 'codex',
-    profileSchema: agentSDKHarnessDefinition.profileSchema,
-    bind: agentSDKHarnessDefinition.bind,
+test('it types the session of a harness without resume as null', () => {
+  expectTypeOf<HarnessDefinition<'codex', AgentSDKProfile>['session']>().toBeNull();
+});
 
-    // @ts-expect-error a harness without resume has no session
-    session: agentSDKHarnessDefinition.session,
-  };
-
-  const agentSDKWithoutSession: HarnessDefinition<'agent-sdk', AgentSDKProfile> = {
-    id: 'agent-sdk',
-    profileSchema: agentSDKHarnessDefinition.profileSchema,
-    bind: agentSDKHarnessDefinition.bind,
-
-    // @ts-expect-error a harness with resume has a session
-    session: null,
-  };
-
-  expect([codexWithSession.id, agentSDKWithoutSession.id]).toStrictEqual(['codex', 'agent-sdk']);
+test('it types the session of a harness with resume as a session', () => {
+  expectTypeOf<
+    HarnessDefinition<'agent-sdk', AgentSDKProfile>['session']
+  >().toEqualTypeOf<HarnessSession>();
 });

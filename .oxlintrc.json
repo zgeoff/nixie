@@ -32,6 +32,37 @@
     // a read of the secrets file's groups goes through the credentials module
     "nixie/no-credential-group-reads": "error",
     "zgeoff/seed-only": "error",
+    "zgeoff/file-named-for-export": [
+      "error",
+      {
+        "loaderFiles": [
+          // TanStack Router builds each route from its file path and its Route export
+          { "files": ["apps/web/src/routes/**/*.tsx"], "exports": ["Route"] },
+          // TanStack Start loads the router and the server entry from these file paths
+          { "files": ["apps/web/src/router.tsx", "apps/web/src/server.ts"] },
+          // buildMigrations orders the migrations by the number in each file name, so the name cannot match the export
+          { "files": ["libs/db/src/migrations/*.ts"] }
+        ]
+      }
+    ],
+    // the deployment's config file fixes the key of a turn-input source's folder
+    "zgeoff/no-abbreviated-names": [
+      "error",
+      {
+        "allowedKeys": [
+          {
+            "key": "dir",
+            "files": [
+              "modules/turn-inputs/src/turn-input-log-config-schema.ts",
+              "modules/turn-inputs/src/turn-input-log-config-schema.test.ts",
+              "modules/turn-inputs/src/capture/open-capture.test.ts",
+              "modules/turn-inputs/src/capture/pick-capture-plan.test.ts",
+              "modules/turn-inputs/src/test-utils/start-test-turn-inputs.ts"
+            ]
+          }
+        ]
+      }
+    ],
     "zgeoff/test-beside-seed": "error",
     // the import boundaries: each outside system has one package that may import it, and every
     // import names its module where the zones can see it
@@ -148,31 +179,10 @@
       }
     },
     {
-      "files": ["verify/src/verify/prod/prod-target.test.ts"],
-      // the test runs the verify CLI as a process, so no single module sits beside it
-      "rules": {
-        "zgeoff/test-beside-module": "off"
-      }
-    },
-    {
-      "files": ["integration/*.test.ts"],
-      // each test drives one flow across several packages, so no single module sits beside it
-      "rules": {
-        "zgeoff/test-beside-module": "off"
-      }
-    },
-    {
       "files": ["libs/db/src/nixie-tables.ts"],
       // generated from the migrations: its length grows with the schema, not with complexity
       "rules": {
         "max-lines": "off"
-      }
-    },
-    {
-      "files": ["libs/db/src/migrations/[0-9][0-9][0-9][0-9]-*.ts"],
-      // the number in the file name orders the migrations, so the name cannot match the export
-      "rules": {
-        "zgeoff/file-named-for-export": "off"
       }
     }
   ]

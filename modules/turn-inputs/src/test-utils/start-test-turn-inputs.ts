@@ -92,7 +92,6 @@ export async function startTestTurnInputs(options: TestTurnInputsOptions = {}) {
       : turnInputLogConfigSchema.parse({
           close_wait: '500ms',
           sources: {
-            // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the key of the deployment's config
             gateway: { base_url: gatewayURL, dir: spoolDir },
           },
           ...options.config,

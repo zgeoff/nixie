@@ -48,6 +48,7 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'erasure.turn_inputs_removed': 'erasure.turn_inputs_removed',
   'backup.set.copied': 'backup.set.copied',
   'session.checked': 'session.checked',
+  'rule_change.started': 'rule_change.started',
 };
 
 export const testBuildIDs: readonly string[] = [

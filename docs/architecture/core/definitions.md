@@ -110,8 +110,11 @@ these files, and the seed lists as unapplied each file from a format later than 
 
 The prompt and task exports raise the manifest's `format` line to the format they need, as
 [prompts](prompts.md) and [the export of task definitions](#the-export-of-task-definitions)
-describe. The seed applies no other file, and lists each one in its record as unapplied. Each
-unapplied YAML or JSON file must still parse.
+describe. The seed applies no file outside the formats above, and lists each such file in its record
+as unapplied. The seed refuses the repo over an unapplied YAML or JSON file that does not parse,
+except a file under `tasks/` from format 4 on and a file in the folder of a section, such as
+`voice/`. A section that the deployment holds judges its own files, as the voice section does, and
+the seed lists the folder of a section that the deployment leaves out without reading it.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
@@ -275,9 +278,9 @@ title alone and the pull request's body holds the notes.
 ## Task definitions
 
 A task definition is a folder `tasks/<id>/`. Its name is the definition ID, 1 to 64 characters from
-`a-z`, `0-9` and `-`. The folder holds a required `task.yaml`, an optional `instructions.md`, and
-one step file, a `.ts` file that `step.file` names. The seed never runs a step file, and it hashes
-the file.
+`a-z`, `0-9` and `-`. The folder holds a required `task.yaml`, an optional `instructions.md`, and an
+optional step file, a `.ts` file that `step.file` names. The seed refuses the repo over a `.ts` file
+that `step.file` does not name. The seed hashes a step file and never runs it.
 
 `task.yaml` holds the keys of the `task.start` input of the sandbox runner (`name`, `brief`,
 `model`, `persona`, `memory`, `log`, `tools`, `report`, `reportShape`, `limits`) and these keys of
@@ -295,9 +298,9 @@ the definition:
 | `skills`       | a list of skill names, each a skill that the definitions hold                     | none    |
 | `connections`  | a map from a listed tool name to the short IDs of the connections it may use      | `{}`    |
 
-List `skills` to give each job run of the definition the [skill tools](./skills.md#the-skill-tools)
+List `skills` to give each task run of the definition the [skill tools](./skills.md#the-skill-tools)
 that read and reload, the skill catalog and the code tool's `/skills/<name>/`, limited to that list.
-Leave the key out to give its job runs no skills. The seed refuses a name that no skill in the
+Leave the key out to give its task runs no skills. The seed refuses a name that no skill in the
 definitions carries with `bad_definition`, as the manifest's `skills` list does. The parse stores
 the list sorted, with no repeats, and omits the key when the file leaves it out, so a definition
 that never listed skills keeps its hash.
@@ -333,7 +336,8 @@ grant that [started tasks](./started-tasks.md#start-options) describes. The chec
 such a version as `read`, because the grant holds every tool that `read` does, and a `task.start`
 from the conversation still refuses the value.
 
-One fault refuses the whole seed, and the definitions of the last accepted seed stay in force. The
+The seed refuses the whole repo over one fault, and the definitions of the last accepted seed stay
+in force. An unknown field is no fault, and the seed skips only the definition that holds it. The
 refusal is a `TaskSeedRefusedError`, a kind of definitions parse error. Its `problems` field, which
 every definitions parse error has, and its own `faults` field both list each file's path with its
 fault code:
@@ -573,11 +577,11 @@ holds it.
 `pickDefinitionMove`, covers a define, an undefine and an undo, so every caller meets the same
 refusals. An undefine and an undo first run the seed of the definitions source, and go on with the
 repo version last read when that seed fails. In one write transaction the function then decides the
-move, writes `definition.changed` and runs `seedInForceInTransaction`, the body of the in-force
+move, writes `definition.changed` and runs `runInForceSeedInTransaction`, the body of the in-force
 seed, so the seed's hooks bind the task and arm the trigger at the commit. When that seed refuses,
-`seedInForceInTransaction` returns the refusal as a value and the function throws its error, so the
-transaction leaves no record. After the commit the function wakes the export without waiting for it.
-A fire written before the change keeps the hash it holds, because a record never changes.
+`runInForceSeedInTransaction` returns the refusal as a value and the function throws its error, so
+the transaction leaves no record. After the commit the function wakes the export without waiting for
+it. A fire written before the change keeps the hash it holds, because a record never changes.
 
 `nixie definitions resolve <id> --keep nixie|repo` ends a conflict. `nixie` moves the base to the
 repo's version. `repo` retires the change, and the seed in the same transaction puts the repo's
@@ -653,12 +657,14 @@ and `tasks.runs`, which [tasks](./tasks.md) describes, are conversation tools to
   approves a call that the define refuses, its card shows it as failed with the refusal code.
 - **`task.undefine`** takes a definition ID and answers the same way.
 - **`tasks.definitions`** lists every definition with its trigger in words and its next fire, and
-  marks a disabled, spent, removed or unreadable one as not in force. For a definition in force
-  whose task holds its fires, the tool gives the hold in `held`, as `stopped`, `paused` or `limit`,
-  and no next fire. The tool gives `paused` for a failed task whose step failed while the user's
-  pause request waited on it. For a failed task with no other hold, the tool gives no hold, because
-  the next fire revives the task. For a definition from the repo whose version names no tools, the
-  tool lists the default task tools.
+  marks a disabled, spent, removed or unreadable one as not in force. The mark means only that the
+  definition never fires, and a disabled definition still enters the
+  [snapshot hash](#the-snapshot-hash). For a definition in force whose task holds its fires, the
+  tool gives the hold in `held`, as `stopped`, `paused` or `limit`, and no next fire. The tool gives
+  `paused` for a failed task whose step failed while the user's pause request waited on it. For a
+  failed task with no other hold, the tool gives no hold, because the next fire revives the task.
+  For a definition from the repo whose version names no tools, the tool lists the default task
+  tools.
 
 A define over a definition whose version has an `instructions.md` file, a step file or a file-only
 key off its default (`context`, `wakeable`, `maxCalls`, `step`, `reportShape`, `log`,
@@ -784,12 +790,13 @@ run from a trigger. When a task run's pinned hash has no row in the version stor
 and after the step error limit the task is `failed`. The definitions module imports the tasks module
 for the start input, and the tasks module imports nothing from the definitions module.
 
-A task definition that holds a fault refuses the seed too. A refused seed comes back as a value with
-its error and the definitions still in force, never as a throw, so the caller reports the refusal
-while the last good seed keeps serving. A half-applied seed would leave definitions from two
-revisions in force at once. A failure inside the transaction, such as a projection's fold, therefore
-rolls the whole seed back and throws. The caller runs one seed at a time, because two overlapping
-seeds could commit an older revision after a newer one.
+The seed also refuses a repo whose task definition holds a fault, and skips only a definition with
+an unknown field. A refused seed comes back as a value with its error and the definitions still in
+force, never as a throw, so the caller reports the refusal while the last good seed keeps serving. A
+failure inside the transaction, such as a projection's fold, rolls the whole seed back and throws,
+because a half-applied seed would leave definitions from two revisions in force at once. The caller
+runs one seed at a time, because two overlapping seeds could commit an older revision after a newer
+one.
 
 A seed's rules reach running tasks at once, because every tool call reads the rules in force at the
 call. A task keeps the skill versions it started with until a reload moves it on, as

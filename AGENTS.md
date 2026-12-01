@@ -48,7 +48,6 @@ adapters/          one outside system each, named <interface>-<system> (sandbox-
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
 libs/              shared code that belongs to no domain
 verify/            the verify CLI, which checks a change in a running nixie
-integration/       in-process suites of one flow across several packages
 evals/             checks committed evaluation reports against the code
 research/<name>/   spikes: a Bun package each, indexed in research/README.md; CI typechecks
                    those in the workspace and runs none, and product code never imports them
@@ -63,6 +62,9 @@ docs/
   runbooks/        operator and contributor procedures
   reference/       generated reference
 ```
+
+Put a test that spans packages beside the source file that wires those packages. The server wires
+most of them, so most such tests sit in `apps/server/src/`.
 
 ## Packages
 
@@ -89,7 +91,7 @@ Boundaries:
 - An adapter depends only on the module that owns its interface. The tags allow any module, so check
   this rule yourself in review.
 
-The `zgeoff/import-zones` lint rule refuses each of these imports outside its one package:
+The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
 - The Agent SDK: `guests/conversation`. The SDK contract suite in `evals/sdk-contract/` and the
   runners of the memory checker and writer evals may import it too, because they drive the SDK
@@ -125,8 +127,9 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside its on
 - Every ID that keys the key store is random, from `crypto.randomUUID()`, and never a row number or
   any other sequence. [The database](docs/architecture/core/database.md#key-store-ids) gives the
   reason.
-- A migration is a new numbered file in `libs/db/src/migrations/`. It takes the next free number,
-  renames to the next free number when another PR took it first, and never changes a released one.
+- Add each migration as a new numbered file in `libs/db/src/migrations/`, and import and list it in
+  `index.ts` there. Give it the next free number, move it to the next free number when another PR
+  takes that number first, and never change a released migration.
 - Every new record the model can see exposes a short ID from `createShortID` in `libs/db`, and the
   model reads and passes that ID, never the record's UUID.
   [Short IDs](docs/architecture/core/database.md#short-ids) gives the reason.

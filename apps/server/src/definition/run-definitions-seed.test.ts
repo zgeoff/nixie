@@ -2,12 +2,27 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPathSource } from '@heynixie/definitions';
+import { nixieSchema } from '@heynixie/db/migration';
+import {
+  createPathSource,
+  readDefinitionsInForce,
+  readRuleProposals,
+  readRulesInForce,
+  readSnapshotPolicy,
+} from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
+import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
 import { readPlaces } from '@heynixie/policy/place';
+import type { PolicyCall, RuleForm } from '@heynixie/policy/rules';
+import { makeDecisionPoint } from '@heynixie/policy/rules';
 import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test-utils';
+import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { createServerContext } from '../server/create-server-context';
+import { buildOldRuleRow, toCanonical } from '../test-utils/build-old-rule-row';
+import { seedClosedRuleProposal } from '../test-utils/seed-closed-rule-proposal';
+import { seedOldRuleNames } from '../test-utils/seed-old-rule-names';
 import { startTestLog } from '../test-utils/start-test-log';
 import { buildStartState } from '../utils/build-start-state';
 import { readSnapshotPlaces } from '../utils/read-snapshot-places';
@@ -38,7 +53,165 @@ async function setupTest() {
     runners: buildTestTaskRunners(),
   });
 
-  return { root, context };
+  return {
+    root,
+    context,
+
+    // A database that seeds a rules file with the new rule names, which a test then turns back to
+    // the old names and migrates forward again.
+    startRulesMigration: async () => {
+      const db = log.writer.db;
+      const migrationRoot = join(dataDir, 'rules-definitions');
+
+      // The file spells some rules with the new names and some with the old ones.
+      const rulesFile = `deny-triage-sends:
+  outcome: deny
+  tools: [mail.send]
+  contexts: [task]
+  definitions: [inbox-triage]
+deny-chat-tasks:
+  outcome: deny
+  tools: [mail.bulk]
+  contexts: [job, task]
+ask-in-chat:
+  outcome: ask
+  tools: [mail.send]
+  contexts: [conversation]
+deny-old-names:
+  outcome: deny
+  tools: [mail.archive]
+  contexts: [job]
+  jobs: [nightly-sweep]
+`;
+
+      await mkdir(join(migrationRoot, 'rules'), { recursive: true });
+      await writeFile(join(migrationRoot, 'nixie.yaml'), 'format: 3\n');
+      await writeFile(join(migrationRoot, 'persona.md'), '# Persona\n');
+      await writeFile(join(migrationRoot, 'rules', 'mail.yaml'), rulesFile);
+
+      const migration = nixieSchema.migrations.find(
+        (candidate) => candidate.name === 'store rules in the new names definitions and task',
+      );
+
+      invariant(migration);
+
+      const ruleHashTables = [
+        ['rules', 'rule_hash'],
+        ['rule_revisions', 'rule_hash'],
+        ['definition_rules', 'rule_hash'],
+        ['seeded_rules', 'rule_hash'],
+        ['snapshot_rules', 'rule_hash'],
+      ] as const;
+
+      const decide = makeDecisionPoint({
+        findDeclaration: () => ({
+          effects: ['send'],
+          destinations: [],
+          amount: null,
+          content: [],
+          results: { delivered: 'untrusted' },
+        }),
+        readInputs: async (snapshot) => {
+          const read = await readSnapshotPolicy(db, snapshot);
+
+          return { rules: read.rules, places: [], tools: read.tools };
+        },
+        findTaskDestinations: () => [],
+        readConsent: () => Promise.resolve(null),
+      });
+
+      return {
+        runSeedAgain: () =>
+          runDefinitionsSeed({
+            config: {},
+            context: context.apiContext,
+            source: createPathSource({ directory: migrationRoot }),
+            tasks: buildTestTaskSeed(),
+            buildPolicy: () => ({ rules: [], tools: [] }),
+            inForce: context.inForce,
+            state: buildStartState({ isReady: true, reason: null }),
+            log: () => {},
+          }),
+        migrate: () => withWriteTransaction(log.writer, (tx) => migration.up(tx)),
+        downgrade: () => seedOldRuleNames(log.writer),
+        rebuild: () => runProjectionRebuild(context.apiContext.log),
+        readStored: async () => {
+          const versions = await sql`select rule_hash, rule from rule_versions
+            order by rule_hash`.execute(db);
+
+          const references = [];
+
+          for (const [table, column] of ruleHashTables) {
+            const rows = await sql`select * from ${sql.table(table)}
+              order by ${sql.id(column)}, 1, 2`.execute(db);
+
+            references.push([table, rows.rows]);
+          }
+
+          const snapshots = await sql`select snapshot_hash, form from definition_snapshots
+            order by snapshot_hash`.execute(db);
+
+          return { versions: versions.rows, references, snapshots: snapshots.rows };
+        },
+        readOldNames: async () => {
+          const rows = await sql`select rule from rule_versions where rule like '%"jobs"%'`.execute(
+            db,
+          );
+
+          return rows.rows.length;
+        },
+        decideAll: async () => {
+          const inForce = await readDefinitionsInForce(db);
+
+          invariant(inForce, 'the seed put definitions in force');
+
+          const call = (overrides: Partial<PolicyCall>): PolicyCall => ({
+            tool: 'mail.send',
+            toolList: ['mail.send', 'mail.bulk', 'mail.archive'],
+            context: 'conversation',
+            definitionID: null,
+            args: {},
+            destinations: [],
+            sources: ['owner'],
+            at: context.apiContext.clock.now(),
+            turnMessageSequence: null,
+            onBehalfOf: [],
+            snapshot: inForce.snapshotHash,
+            ...overrides,
+          });
+
+          const calls = [
+            call({ context: 'task', definitionID: 'inbox-triage' }),
+            call({ context: 'task', definitionID: 'other-definition' }),
+            call({ tool: 'mail.bulk', context: 'task' }),
+            call({ tool: 'mail.archive', context: 'task', definitionID: 'nightly-sweep' }),
+            call({ tool: 'mail.archive', context: 'task', definitionID: 'other-definition' }),
+            call({}),
+          ];
+
+          const decisions = await Promise.all(calls.map((entry) => decide(entry)));
+
+          return decisions.map((entry) => entry.decision.rule?.id ?? null);
+        },
+        readInForce: async () => {
+          const rules = await readRulesInForce(db);
+
+          return rules.map((entry) => [entry.ruleID, entry.rule.rule]);
+        },
+        writeRulesFile: (text: string) =>
+          writeFile(join(migrationRoot, 'rules', 'mail.yaml'), text),
+        writeClosedProposal: (hash: string) => seedClosedRuleProposal(log.writer, hash),
+        readProposals: async () => {
+          const proposals = await readRuleProposals(db);
+
+          return proposals.map((state) => ({
+            outcome: state.outcome,
+            changes: state.proposal.changes.map((change) => change.ruleID),
+          }));
+        },
+      };
+    },
+  };
 }
 
 test('it turns the definitions part unready while a refused snapshot is pending, and keeps the last good seed in force', async () => {
@@ -202,5 +375,146 @@ test('it turns the definitions part unready when a task definition has a fault',
   expect(parts.state.read().definitions).toStrictEqual({
     isReady: false,
     reason: 'the last snapshot was refused: TaskSeedRefusedError',
+  });
+});
+
+test('it leaves the rows the new code writes for the same rules, and the rules match the same calls', async () => {
+  const base = await setupTest();
+  const ctx = await base.startRulesMigration();
+
+  await ctx.runSeedAgain();
+
+  const written = await ctx.readStored();
+  const decidedBefore = await ctx.decideAll();
+
+  await ctx.downgrade();
+
+  const oldRows = await ctx.readOldNames();
+
+  await ctx.migrate();
+
+  const migrated = await ctx.readStored();
+  const decidedAfter = await ctx.decideAll();
+
+  expect(oldRows).toBe(2);
+  expect(migrated).toStrictEqual(written);
+
+  expect(decidedBefore).toStrictEqual([
+    'deny-triage-sends',
+    null,
+    'deny-chat-tasks',
+    'deny-old-names',
+    null,
+    'ask-in-chat',
+  ]);
+
+  expect(decidedAfter).toStrictEqual(decidedBefore);
+});
+
+test('it records no new revision and no conflict when the same rules file seeds again', async () => {
+  const base = await setupTest();
+  const ctx = await base.startRulesMigration();
+
+  await ctx.runSeedAgain();
+  await ctx.downgrade();
+  await ctx.migrate();
+
+  const before = await ctx.readStored();
+  const result = await ctx.runSeedAgain();
+  const after = await ctx.readStored();
+
+  expect(result.status).toBe('unchanged');
+  expect(after).toStrictEqual(before);
+});
+
+test('it gives the same rows after a projection rebuild as the migration left', async () => {
+  const base = await setupTest();
+  const ctx = await base.startRulesMigration();
+
+  await ctx.runSeedAgain();
+  await ctx.downgrade();
+  await ctx.migrate();
+
+  const migrated = await ctx.readStored();
+  const inForce = await ctx.readInForce();
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.readStored();
+  const rebuiltInForce = await ctx.readInForce();
+
+  expect(rebuilt).toStrictEqual(migrated);
+  expect(rebuiltInForce).toStrictEqual(inForce);
+});
+
+test('it puts a widening in force after the migration, even one rejected before a log reset', async () => {
+  const base = await setupTest();
+  const ctx = await base.startRulesMigration();
+
+  await ctx.runSeedAgain();
+  await ctx.downgrade();
+
+  const stored: RuleForm = {
+    id: 'deny-old-names',
+    outcome: 'deny',
+    tools: ['mail.archive'],
+    contexts: ['task'],
+    definitions: ['nightly-sweep'],
+  };
+
+  const before = buildOldRuleRow(stored);
+  const after = buildOldRuleRow({ ...stored, outcome: 'ask' });
+
+  invariant(before && after);
+
+  const hasher = new Bun.CryptoHasher('sha256');
+
+  hasher.update(toCanonical([{ ruleID: stored.id, before: before.hash, after: after.hash }]));
+
+  await ctx.writeClosedProposal(hasher.digest('hex'));
+  await ctx.migrate();
+
+  await ctx.writeRulesFile(`deny-triage-sends:
+  outcome: deny
+  tools: [mail.send]
+  contexts: [task]
+  definitions: [inbox-triage]
+deny-chat-tasks:
+  outcome: deny
+  tools: [mail.bulk]
+  contexts: [job, task]
+ask-in-chat:
+  outcome: ask
+  tools: [mail.send]
+  contexts: [conversation]
+deny-old-names:
+  outcome: ask
+  tools: [mail.archive]
+  contexts: [task]
+  definitions: [nightly-sweep]
+`);
+
+  await ctx.runSeedAgain();
+
+  const inForce = await ctx.readInForce();
+  const proposals = await ctx.readProposals();
+
+  expect({
+    widened: inForce.filter(([ruleID]) => ruleID === 'deny-old-names'),
+    proposals,
+  }).toStrictEqual({
+    widened: [
+      [
+        'deny-old-names',
+        {
+          id: 'deny-old-names',
+          outcome: 'ask',
+          tools: ['mail.archive'],
+          contexts: ['task'],
+          definitions: ['nightly-sweep'],
+        },
+      ],
+    ],
+    proposals: [],
   });
 });

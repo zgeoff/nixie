@@ -8,7 +8,7 @@ import type { ConnectionErasureRequest, ReadConnectionWakes } from './start-conn
 import { startConnectionErasure } from './start-connection-erasure';
 
 export interface ConnectionErasableOptions extends RevocationDependencies {
-  readonly store: Pick<CredentialStore, 'register' | 'revoke' | 'remove'>;
+  readonly store: Pick<CredentialStore, 'registerDatabase' | 'revoke' | 'remove'>;
   readonly now: () => number;
   readonly eraseDependents: (connectionID: string) => Promise<void>;
 

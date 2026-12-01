@@ -72,3 +72,25 @@ test('it decodes the mark of a started task', () => {
     disposable: true,
   });
 });
+
+test('it partly decodes the creation payload of a started task that holds a brief message ID', () => {
+  const decoded = taskCreatedCodec.tryDecodePartial({
+    taskID: 't4m2',
+    isConversation: false,
+    state: 'ready',
+    startedBy: 'conversation',
+    startStep: 'conversation:1',
+    options: {
+      model: null,
+      profile: null,
+      persona: 'none',
+      memory: 'none',
+      tools: [],
+      report: 'wake',
+      limits: { turns: 25, dollars: 2 },
+    },
+    briefMessageID: 'm7k2',
+  });
+
+  expect(decoded?.taskID).toBe('t4m2');
+});

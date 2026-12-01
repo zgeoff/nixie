@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
+import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { reminderSetCodec } from '../record/reminder-set-codec';
@@ -42,6 +43,23 @@ async function setupTest() {
     },
   };
 }
+
+test('#reminder.snooze is allowed under the starter rules with no approval', async () => {
+  const ctx = await setupTest();
+
+  const tool = buildReminderSnoozeTool(ctx.reminders);
+  const decide = readStarterDecisionPoint(() => tool.declaration);
+
+  const decided = await decide(
+    buildPolicyCall({
+      tool: 'reminder.snooze',
+      toolList: ['reminder.snooze'],
+      context: 'conversation',
+    }),
+  );
+
+  expect(decided.decision).toMatchObject({ outcome: 'allow' });
+});
 
 test('#reminder.snooze moves the next fire to the time and keeps the ones after it', async () => {
   const ctx = await setupTest();

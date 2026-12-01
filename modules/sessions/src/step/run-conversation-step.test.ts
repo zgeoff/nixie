@@ -15,8 +15,14 @@ import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/t
 import type { StubGuestScript } from '@heynixie/sandbox/test-utils';
 import { buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
+import { writeStepCommit } from '@heynixie/tasks/runner';
 import { claimTask, createConversationTask } from '@heynixie/tasks/task';
-import { readTestTaskProgress } from '@heynixie/tasks/test-utils';
+import {
+  readTestTaskProgress,
+  seedDefinitionTask,
+  seedOpenDefinitionRun,
+  writeTestTaskMessage,
+} from '@heynixie/tasks/test-utils';
 import type { InboxMessage } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import type { ConversationRunnerOptions } from '../session/start-conversation-runner';
@@ -1450,4 +1456,63 @@ test('it voids a reply that no step commit kept before it takes the task, and vo
   expect(voids.map((record) => record.payload)).toStrictEqual([
     { replySequence: lost.sequence, runID: 'conversation:2@1', reason: 'attempt_lost' },
   ]);
+});
+
+test('it names the sender of a one-off task report once the task run ended and the definition left force', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  const definition = { definitionID: 'book-the-dentist', definitionHash: 'hash-dentist' };
+  const version = { name: 'Book the dentist', brief: 'Book the dentist.' };
+
+  const taskID = await seedDefinitionTask(ctx, { ...definition, version });
+  const claim = await seedOpenDefinitionRun(ctx.context, { taskID, ...definition });
+
+  const conversation = {
+    taskID: 'conversation',
+    name: 'Conversation',
+    brief: 'Talks with the owner.',
+    wakeable: true,
+    speaker: 'conversation' as const,
+  };
+
+  const sent = await writeTestTaskMessage(
+    ctx.context,
+    { directory: [conversation], hopLimit: 20 },
+    {
+      from: taskID,
+      to: 'conversation',
+      kind: 'report',
+      body: 'Booked the dentist for Tuesday.',
+      replyTo: null,
+      onBehalfOf: [],
+      wake: true,
+    },
+  );
+
+  invariant(sent.status === 'sent', 'the report was sent');
+
+  await writeStepCommit(ctx.context, claim, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+    run: { activity: 'worked', report: { summary: 'Booked the dentist for Tuesday.' } },
+  });
+
+  await seedDefinitionTask(ctx, {
+    definitionID: 'book-the-dentist',
+    definitionHash: null,
+    version,
+  });
+
+  await ctx.runNextStep(runner);
+
+  const texts = ctx.sandboxes.turns.flatMap((turn) => turn.input.map((message) => message.text));
+
+  expect(texts.join('\n')).toInclude(
+    `from="nixie (task: Book the dentist (${taskID}))" kind="report"`,
+  );
 });

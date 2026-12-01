@@ -6,7 +6,6 @@ import { pickCapturePlan } from './pick-capture-plan';
 function setupTest() {
   const config = turnInputLogConfigSchema.parse({
     sources: {
-      // oxlint-disable-next-line zgeoff/no-abbreviated-names -- the key of the deployment's config
       gateway: { base_url: 'https://gw.example.test', dir: '/spool' },
     },
   });

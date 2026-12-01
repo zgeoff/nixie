@@ -81,11 +81,13 @@ interface GrantSandboxes {
 type GrantSource = BindingRef<'file'> | { readonly hostHeld: true };
 
 export interface CredentialStore {
+  readonly register: (ref: FileCredentialRef, spec: CredentialSpec) => BindingRef<'file'>;
+
   // A database reference reads its removal counter, so its binding carries the counter's value.
-  readonly register: {
-    (ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'>;
-    (ref: DatabaseCredentialRef, spec: CredentialSpec): Promise<BindingRef<'database'>>;
-  };
+  readonly registerDatabase: (
+    ref: DatabaseCredentialRef,
+    spec: CredentialSpec,
+  ) => Promise<BindingRef<'database'>>;
 
   // `openSocket` takes a file credential alone, and a `wss` URL matches the https origin of its host.
   // null: no credential, the same checks. A database binding takes an OAuth token: the fetcher
@@ -255,22 +257,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     return { bindingID, backend: 'database', removalCounter };
   };
 
-  function register(ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'>;
-
-  function register(
-    ref: DatabaseCredentialRef,
-    spec: CredentialSpec,
-  ): Promise<BindingRef<'database'>>;
-
-  // oxlint-disable-next-line zgeoff/no-nested-function-declaration -- overloads need the function keyword
-  function register(
-    ref: CredentialRef,
-    spec: CredentialSpec,
-  ): BindingRef<'file'> | Promise<BindingRef<'database'>> {
-    if (ref.backend === 'database') {
-      return registerDatabase(ref, spec);
-    }
-
+  const register = (ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'> => {
     const bindingID = addBinding(ref, spec);
 
     options.secrets.ownValues.add({
@@ -281,7 +268,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     });
 
     return { bindingID, backend: 'file', removalCounter: 0 };
-  }
+  };
 
   const createFetch = (
     ref: BindingRef | null,
@@ -431,6 +418,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
 
   return {
     register,
+    registerDatabase,
     fetcher: (ref, origins, fetchOptions) =>
       Object.assign(createFetch(ref, origins, fetchOptions), {
         openSocket: createSocketOpener(ref, origins),
