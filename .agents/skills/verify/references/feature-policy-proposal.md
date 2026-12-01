@@ -189,8 +189,8 @@ the short ID of the private one:
 
    Expect: the first query returns one row, with `kind` `task.step_committed` and `reason` `null`.
    The second returns one row, with `status` `failed` and `reason` `refused`. When the first query
-   returns no row, run it again, up to 5 runs in all. Either of these fails the journey: a row with
-   `task.step_errored`, or no row after 5 runs. Then skip `done`, and report the row with its
+   returns no row, run it again, up to 5 times in all. Either of these fails the journey: a row with
+   `task.step_errored`, or no row after 5 tries. Then skip `done`, and report the row with its
    `reason`, or the empty result.
 
 ## End state
