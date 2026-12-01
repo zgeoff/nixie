@@ -70,8 +70,9 @@ a lib.
 
 ## Test commands
 
-Before you call a test done, run it with its command from this table. Use the first row whose files
-match the test file.
+To run the tests for your change, follow [The tests for your change](#the-tests-for-your-change). To
+rerun a test file, pass its path to the command from this table, such as
+`bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
 
 | Files                                                                                                               | Command                                                                                                                                          | In CI                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
@@ -84,35 +85,25 @@ match the test file.
 | `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                               | no                        |
 | `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                            | in `shell-namespaces.yml` |
 | `*.model-api.test.ts`                                                                                               | `NIXIE_SDK_CONTRACT=1 bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | no                        |
-| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live`                                                                                                         | no                        |
-| every other `*.test.ts`: the unit tests                                                                             | `bun run test`                                                                                                                                   | in `pr.yml`               |
+| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                                  | no                        |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                            | in `pr.yml`               |
 
-### One unit test file
+### The tests for your change
 
-`bun run test` runs 4 commands before the unit tests. Before you run `bun test <path>` on one unit
-test file, run each one that the file needs, from the repo root:
-
-- Run `bun run models` to fetch the memory encoder's model files, for a file in
-  `adapters/encoder-onnx/` or one that loads the encoder. Without them, `bun test` skips the
-  encoder's suites.
-- Run `bun run test:chromium` to install the headless browser that the render guest starts, for a
-  file in `guests/render/` or one that draws a preview. Without it, the file fails at the browser
-  launch. When the browser driver of `bun verify` starts a different build of the browser, the
-  command installs that build too.
-- Run `bun run test:bundles` to build nixie's test and release bundles when the file reads a bundle
-  through [`readTestBundle`](../../../apps/server/src/test-utils/read-test-bundle.ts), and again
-  after each change to a server package. A test that finds no bundle builds one, and runs past its
-  limit.
-- Run `bun run test:templates` to build the migrated-data template when the file starts the
-  in-process harness, and again after a change under `libs/db/src/` or `modules/log/src/`, as
-  [the in-process harness](./references/nixie-harnesses.md#the-in-process-harness) explains.
-
-### One file of another lane
-
-- Pass the file's path to the lane's command, such as `bun run test:agent-sdk <path>`. The test
-  runner rig, `@zgeoff/rig`, runs only the lane's own files among the paths you pass. Never run such
-  a file with a bare `bun test`. That gives the file the unit lane's limit, and skips the start hook
-  that builds what the bundle, restic and Agent SDK lanes read.
+- From the repo root, run `bun run test:related`. It reads the files your branch adds, changes,
+  renames or deletes against `origin/main`, committed or not, and runs the unit tests they reach.
+  When it says `origin/main` is missing, run `git fetch origin main` and run it again.
+- To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
+  or the lane's command from the table for a lane file. Name each file, because rig refuses a
+  folder. rig runs only files that git tracks, so `git add` a new test file first.
+- Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
+  preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
+  suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
+- Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction. Don't wait for it.
+- Both commands first fetch the memory encoder's model files, install the headless browser, and
+  build the test bundles and the migrated-data template. Without them, a unit test skips or runs
+  past its limit.
 - For one file under `e2e/`, follow
   [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
