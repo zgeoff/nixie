@@ -34,10 +34,14 @@ export const pushContract = {
 
 // What each push holds, as the service worker reads it: the notice's text and its link, and whether
 // the notice alerts.
+export interface PushNoticePayload {
+  readonly text: string;
+  readonly link: string;
+  readonly isLoud: boolean;
+}
+
 export const pushNoticePayloadSchema = z.strictObject({
   text: z.string(),
   link: z.url(),
   isLoud: z.boolean(),
-});
-
-export type PushNoticePayload = z.output<typeof pushNoticePayloadSchema>;
+}) satisfies z.ZodType<PushNoticePayload>;

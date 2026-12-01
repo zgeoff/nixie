@@ -11,7 +11,7 @@ export const mockPushProcedures = {
     return { publicKey: pushStore.keys.publicKey };
   }),
 
-  subscribe: push.subscribe.handler(async (options) => {
+  subscribe: push.subscribe.handler((options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
     if (pushStore.calls.failuresLeft > 0) {
@@ -22,11 +22,11 @@ export const mockPushProcedures = {
     const input = options.input;
 
     // an endpoint that the mock already holds gets its keys replaced, as the server does
-    await pushStore.subscriptions.delete((query) =>
+    pushStore.subscriptions.delete((query) =>
       query.where((row) => row.endpoint === input.endpoint),
     );
 
-    await pushStore.subscriptions.create({
+    pushStore.subscriptions.create({
       endpoint: input.endpoint,
       p256dh: input.keys.p256dh,
       auth: input.keys.auth,

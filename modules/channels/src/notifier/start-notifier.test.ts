@@ -49,7 +49,7 @@ async function setupTest() {
     presenceMs,
     batchMs,
     subscriptions: createPushSubscriptions(testLog.writer),
-    followRecords: feed.follow,
+    followRecords: (signal) => feed.follow(signal),
     readState: () => Promise.resolve({ count: world.count, isStopStanding: world.isStopStanding }),
     isPresent: () => world.isPresent,
     readQuietEndMs: async () => {
