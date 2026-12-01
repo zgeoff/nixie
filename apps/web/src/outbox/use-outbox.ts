@@ -2,6 +2,7 @@ import type { ContractClient } from '@heynixie/contract';
 import { planBackoffDelay } from '@heynixie/retry';
 import { ORPCError } from '@orpc/client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isAudioFile } from '../audio/is-audio-file';
 import type { OutboxMessage } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { startPlatformTimer } from '../utils/start-platform-timer';
@@ -348,7 +349,7 @@ async function trySendMessage(
       thread: message.thread,
       ...(message.timeZone === undefined ? {} : { timeZone: message.timeZone }),
       ...(message.writtenAt === undefined ? {} : { writtenAt: message.writtenAt }),
-      ...(message.images === undefined ? {} : { images: [...message.images] }),
+      ...pickFiles(message.images ?? []),
     });
 
     return { sequence: sent.sequence, status: 'sent' };
@@ -360,4 +361,15 @@ async function trySendMessage(
           : 'unanswered',
     };
   }
+}
+
+// The message's files go to the server as its images and its audio, which their types tell apart.
+function pickFiles(files: readonly File[]) {
+  const audio = files.filter((file) => isAudioFile(file));
+  const images = files.filter((file) => !isAudioFile(file));
+
+  return {
+    ...(images.length === 0 ? {} : { images }),
+    ...(audio.length === 0 ? {} : { audio }),
+  };
 }

@@ -2,16 +2,21 @@ import type { SpanState } from '@heynixie/contract';
 import { buildSpanState } from '@heynixie/contract';
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { useAttachedAudio } from '../audio/use-attached-audio';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { normalizeImage as normalizeInBrowser } from '../image/normalize-image';
 import { useAttachedImages } from '../image/use-attached-images';
 import { css } from '../styled-system/css';
 import { usePendingInput } from '../task/use-pending-input';
+import { AttachedAudio } from './attached-audio';
 import { AttachedImages } from './attached-images';
+import { AudioPicker } from './audio-picker';
 import { buildTrimmedMessage } from './build-trimmed-message';
 import { ImagePickers } from './image-pickers';
 
 export interface ComposedMessage extends SpanState {
+  // the files the message carries: its images, then its audio file, which the outbox tells apart
+  // by type
   readonly images?: readonly File[];
 }
 
@@ -19,6 +24,9 @@ export interface ComposerProps {
   readonly onSend: (message: ComposedMessage) => void;
 
   readonly normalizeImage?: (image: File) => Promise<File>;
+
+  // true when the deployment can listen to audio, which adds the audio picker
+  readonly hasAudio?: boolean;
 }
 
 const emptyMessage: SpanState = { spans: [], text: '' };
@@ -48,30 +56,48 @@ export function Composer(props: ComposerProps): ReactNode {
   const textBox = useRef<HTMLTextAreaElement>(null);
   const pendingInput = usePendingInput(textBox);
   const attached = useAttachedImages(props.normalizeImage ?? normalizeInBrowser);
+  const attachedAudio = useAttachedAudio();
+  const hasAudio = props.hasAudio === true;
+
+  const attachFiles = (files: readonly File[]): void => {
+    void attached.attach(files);
+
+    if (hasAudio) {
+      attachedAudio.attach(files);
+    }
+  };
 
   return (
     <form
       className={composer}
       onDragOver={handleDragOver}
-      onDrop={(event) => void attached.attach(readDroppedFiles(event))}
+      onDrop={(event) => {
+        attachFiles(readDroppedFiles(event));
+      }}
       onSubmit={(event) => {
         event.preventDefault();
 
         // The browser submits on Enter even while the send button is disabled, so this check repeats
         // the button's wait for an image that still scales.
         if (message.text.trim() !== '' && !attached.isPending) {
-          const images = attached.images.map((image) => image.file);
+          const files = [
+            ...attached.images.map((image) => image.file),
+            ...attachedAudio.audio.map((item) => item.file),
+          ];
 
-          props.onSend({ ...buildTrimmedMessage(message), ...pickImages(images) });
+          props.onSend({ ...buildTrimmedMessage(message), ...pickFiles(files) });
 
           setMessage(emptyMessage);
 
           attached.clear();
+          attachedAudio.clear();
         }
       }}
     >
       <AttachedImages images={attached.images} onRemove={attached.remove} />
+      <AttachedAudio audio={attachedAudio.audio} onRemove={attachedAudio.remove} />
       {attached.notice === null ? null : <p role="status">{attached.notice}</p>}
+      {attachedAudio.notice === null ? null : <p role="status">{attachedAudio.notice}</p>}
       <div className={inputRow}>
         <textarea
           aria-label="Message"
@@ -86,12 +112,15 @@ export function Composer(props: ComposerProps): ReactNode {
           className={messageBox}
           disabled={!isHydrated}
           onKeyDown={handleKeyDown}
-          onPaste={(event) => void attached.attach(readPastedFiles(event))}
+          onPaste={(event) => {
+            attachFiles(readPastedFiles(event));
+          }}
           ref={textBox}
           rows={3}
           value={message.text}
         />
         <ImagePickers onPick={(files) => void attached.attach(files)} />
+        {hasAudio ? <AudioPicker onPick={attachedAudio.attach} /> : null}
         <button className={sendButton} disabled={attached.isPending || !isHydrated} type="submit">
           Send
         </button>
@@ -116,8 +145,8 @@ function readDroppedFiles(event: DragEvent<HTMLFormElement>): readonly File[] {
   return files;
 }
 
-function pickImages(images: readonly File[]): Pick<ComposedMessage, 'images'> {
-  return images.length === 0 ? {} : { images };
+function pickFiles(files: readonly File[]): Pick<ComposedMessage, 'images'> {
+  return files.length === 0 ? {} : { images: files };
 }
 
 function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {

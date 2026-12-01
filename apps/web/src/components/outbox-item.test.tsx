@@ -63,3 +63,23 @@ test('it shows a refused send as not sent with only the Retry button', () => {
     'Retry',
   ]);
 });
+
+test('it lists the name of an audio file a send carries', () => {
+  const message = {
+    clientMessageId: '4e6a8c0b-2d4f-4a6c-8e0b-3d5f7a9c1e24',
+    images: [new File([new Uint8Array([1])], 'song.mp3', { type: 'audio/mpeg' })],
+    spans: [],
+    text: 'The chorus?',
+    thread: 'conversation',
+  };
+
+  const rendered = render(
+    <OutboxItem
+      entry={{ message, status: 'sending' }}
+      onDiscard={() => {}}
+      onRetry={() => Promise.resolve()}
+    />,
+  );
+
+  expect(rendered.getByRole('list', { name: 'Audio' })).toHaveTextContent('song.mp3');
+});

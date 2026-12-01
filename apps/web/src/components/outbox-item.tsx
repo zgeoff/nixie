@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
+import { isAudioFile } from '../audio/is-audio-file';
 import { formatOutboxAge } from '../outbox/format-outbox-age';
 import type { OutboxEntry } from '../outbox/use-outbox';
 import { css } from '../styled-system/css';
@@ -19,7 +20,8 @@ export function OutboxItem(props: OutboxItemProps): ReactNode {
       <span className={css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' })}>
         {props.entry.message.text}
       </span>{' '}
-      {renderImages(props.entry.message.images ?? [])}
+      {renderImages((props.entry.message.images ?? []).filter((file) => !isAudioFile(file)))}
+      {renderAudio((props.entry.message.images ?? []).filter((file) => isAudioFile(file)))}
       {renderStatus(props)}
     </li>
   );
@@ -36,6 +38,20 @@ function renderImages(images: readonly File[]): ReactNode {
         <li key={index}>
           <ImageThumbnail alt={`Image ${index + 1}`} image={image} />
         </li>
+      ))}
+    </ul>
+  );
+}
+
+function renderAudio(audio: readonly File[]): ReactNode {
+  if (audio.length === 0) {
+    return null;
+  }
+
+  return (
+    <ul aria-label="Audio" className={css({ display: 'flex', flexWrap: 'wrap', gap: '2' })}>
+      {audio.map((file, index) => (
+        <li key={index}>{file.name}</li>
       ))}
     </ul>
   );

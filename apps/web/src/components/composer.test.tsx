@@ -364,3 +364,96 @@ test('it renders the message box and Send disabled on the server, before React c
     /<button[^>]*disabled=""[^>]*>Send<\/button>/u.test(markup),
   ]).toStrictEqual([true, true]);
 });
+
+test('it shows no audio picker unless the deployment can listen to audio', () => {
+  const rendered = render(<Composer onSend={mock<(message: ComposedMessage) => void>()} />);
+
+  expect(rendered.queryByLabelText('Audio')).toBeNull();
+});
+
+test('it attaches an MP3 from the audio picker, shows its name, and sends it as it is with the message', async () => {
+  const user = userEvent.setup();
+  const onSend = mock<(message: ComposedMessage) => void>();
+
+  const song = new File([new Uint8Array([0xff, 0xfb, 0x90, 0])], 'song.mp3', {
+    type: 'audio/mpeg',
+  });
+
+  const rendered = render(<Composer hasAudio onSend={onSend} />);
+
+  await user.upload(rendered.getByLabelText('Audio'), song);
+
+  expect(rendered.getByRole('list', { name: 'Attached audio' })).toHaveTextContent('song.mp3');
+
+  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'The chorus?{Enter}');
+
+  expect(onSend).toHaveBeenCalledExactlyOnceWith({
+    images: [song],
+    spans: [{ end: 11, source: 'typed', start: 0 }],
+    text: 'The chorus?',
+  });
+});
+
+test('it attaches a dropped audio file', async () => {
+  const song = new File([new Uint8Array([1])], 'memo.m4a');
+
+  const rendered = render(
+    <Composer hasAudio onSend={mock<(message: ComposedMessage) => void>()} />,
+  );
+
+  fireEvent.drop(rendered.getByRole('textbox', { name: 'Message' }), {
+    dataTransfer: { files: [song], types: ['Files'] },
+  });
+
+  const attached = await rendered.findByRole('list', { name: 'Attached audio' });
+
+  expect(attached).toHaveTextContent('memo.m4a');
+});
+
+test('it removes an attached audio file when you remove it', async () => {
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <Composer hasAudio onSend={mock<(message: ComposedMessage) => void>()} />,
+  );
+
+  await user.upload(rendered.getByLabelText('Audio'), new File([new Uint8Array([1])], 'song.mp3'));
+  await user.click(rendered.getByRole('button', { name: 'Remove song.mp3' }));
+
+  expect(rendered.queryByRole('list', { name: 'Attached audio' })).toBeNull();
+});
+
+test('it takes one audio file and says why it left the second out', async () => {
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <Composer hasAudio onSend={mock<(message: ComposedMessage) => void>()} />,
+  );
+
+  await user.upload(rendered.getByLabelText('Audio'), new File([new Uint8Array([1])], 'one.mp3'));
+  await user.upload(rendered.getByLabelText('Audio'), new File([new Uint8Array([2])], 'two.mp3'));
+
+  expect([
+    rendered.getByRole('list', { name: 'Attached audio' }).textContent,
+    rendered.getByRole('status').textContent,
+  ]).toStrictEqual([expect.stringContaining('one.mp3'), 'A message takes 1 audio file.']);
+});
+
+test('it leaves out an audio file over 50 MB and says so', async () => {
+  const user = userEvent.setup();
+
+  const rendered = render(
+    <Composer hasAudio onSend={mock<(message: ComposedMessage) => void>()} />,
+  );
+
+  const big = new File([new Uint8Array(1)], 'long.wav');
+
+  Object.defineProperty(big, 'size', { value: 50 * 1024 * 1024 + 1 });
+
+  await user.upload(rendered.getByLabelText('Audio'), big);
+
+  expect([
+    rendered.queryByRole('list', { name: 'Attached audio' }),
+    rendered.getByRole('status').textContent,
+  ]).toStrictEqual([null, 'An audio file can be up to 50 MB.']);
+});

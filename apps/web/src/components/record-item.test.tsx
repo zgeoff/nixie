@@ -252,3 +252,21 @@ test('it shows a reply that no void names without a label', () => {
 
   expect(rendered.queryByText(/Not sent/u)).toBeNull();
 });
+
+test('it shows the name and length of the audio file of your message', () => {
+  const rendered = render(
+    <RecordItem
+      record={buildMockLogRecord({
+        kind: 'owner_message',
+        message: {
+          audio: [
+            { mediaType: 'audio/mpeg', bytes: 3_400_000, durationSeconds: 214, name: 'song.mp3' },
+          ],
+          text: 'The chorus?',
+        },
+      })}
+    />,
+  );
+
+  expect(rendered.getByRole('list', { name: 'Audio' })).toHaveTextContent('song.mp3 · 3:34');
+});

@@ -4,6 +4,8 @@ import { ThreadApprovalToasts } from '../approval/thread-approval-toasts';
 import { useThreadApprovals } from '../approval/use-thread-approvals';
 import { hasTaskMessage } from '../conversation/has-task-message';
 import { useConversationRecords } from '../conversation/use-conversation-records';
+import { isFeatureOn } from '../features/is-feature-on';
+import { useFeatures } from '../features/use-features';
 import { useMemoryNotices } from '../memory/use-memory-notices';
 import { useOutbox } from '../outbox/use-outbox';
 import { css } from '../styled-system/css';
@@ -116,6 +118,8 @@ export function Conversation(props: ConversationProps): ReactNode {
     linkedMessageRef.current?.scrollIntoView({ block: 'center' });
   }, [isLinkedMessageShown, messageID]);
 
+  const features = useFeatures();
+
   const outbox = useOutbox(conversation.forgottenClientMessageIDs, {
     resetSequence: conversation.liveResetSequence,
   });
@@ -194,6 +198,7 @@ export function Conversation(props: ConversationProps): ReactNode {
       <div className={composerBar}>
         {props.composerNotice === undefined ? (
           <Composer
+            hasAudio={isFeatureOn(features, 'listen')}
             onSend={(message) => {
               setSends(sends + 1);
 

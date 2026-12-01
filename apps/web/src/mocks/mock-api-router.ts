@@ -118,6 +118,16 @@ export const mockAPIRouter = os.router({
             spans: input.spans,
             text: input.text,
             ...(images.length === 0 ? {} : { images }),
+            ...(input.audio === undefined || input.audio.length === 0
+              ? {}
+              : {
+                  audio: input.audio.map((file) => ({
+                    mediaType: 'audio/mpeg' as const,
+                    bytes: file.size,
+                    durationSeconds: 0,
+                    name: file.name,
+                  })),
+                }),
           },
           thread: input.thread,
         });

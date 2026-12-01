@@ -663,3 +663,56 @@ test('it starts no retry for a send that fails after the page leaves the convers
   expect(ctx.timer.countPending()).toBe(0);
   expect(store.records.count()).toBe(0);
 });
+
+test('it sends the audio file of a message apart from its images', async () => {
+  const ctx = setupTest();
+  const parts: [string, string | null][] = [];
+
+  await createDeviceSession();
+
+  server.use(
+    http.post('*/rpc/conversation/send', async (info) => {
+      const form = await info.request.clone().formData();
+
+      const entries: [string, unknown][] = [...form.entries()];
+
+      for (const [key, value] of entries) {
+        parts.push([key, value instanceof File ? value.name : String(value)]);
+      }
+
+      return HttpResponse.json({ json: { duplicate: false, sequence: 1 } });
+    }),
+  );
+
+  act(() => {
+    ctx.rendered.result.current.add({
+      clientMessageId: '5c7e9a1b-3d4f-4a6c-8e0b-1f3a5b7d9c21',
+      images: [
+        new File([new Uint8Array([0x89, 0x50])], 'image.png', { type: 'image/png' }),
+        new File([new Uint8Array([0xff, 0xfb, 0x90, 0])], 'song.mp3', { type: 'audio/mpeg' }),
+      ],
+      spans: [{ end: 11, source: 'typed', start: 0 }],
+      text: 'The chorus?',
+      thread: 'conversation',
+    });
+  });
+
+  await waitFor(() => {
+    expect(parts.length).toBeGreaterThan(0);
+  });
+
+  const [data] = parts;
+
+  expect(JSON.parse(data?.[1] ?? '{}')).toMatchObject({
+    json: { images: [{}], audio: [{}] },
+    maps: [
+      ['images', 0],
+      ['audio', 0],
+    ],
+  });
+
+  expect(parts.slice(1)).toStrictEqual([
+    ['0', 'image.png'],
+    ['1', 'song.mp3'],
+  ]);
+});
