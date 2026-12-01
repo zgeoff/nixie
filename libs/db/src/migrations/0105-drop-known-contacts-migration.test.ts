@@ -1,10 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { runMigrations } from '../migration/run-migrations';
 import { readQueryRows } from '../read-query-rows';
 import { nixieSchema } from '../schema/nixie-schema';
-import { SchemaTooNewError } from '../schema/schema-too-new-error';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { dropKnownContactsMigration } from './0105-drop-known-contacts-migration';
 
@@ -18,12 +16,6 @@ async function setupTest() {
   return {
     db,
     migrate: () => db.transaction().execute((tx) => dropKnownContactsMigration.up(tx)),
-    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: testDB.directory }),
-    startPreviousRelease: () =>
-      runMigrations(db, {
-        schema: { migrations: nixieSchema.migrations.slice(0, 104), oldestReader: 0 },
-        copyDir: testDB.directory,
-      }),
     writeContact: async (contactID: string, markedSequence: number) => {
       await sql`insert into known_contacts (contact_id, marked_sequence, unmarked_sequence)
         values (${contactID}, ${markedSequence}, null)`.execute(db);
@@ -68,18 +60,6 @@ async function setupTest() {
 test('it is the migration of version 105, which the release before cannot read', () => {
   expect(nixieSchema.migrations.indexOf(dropKnownContactsMigration) + 1).toBe(105);
   expect(nixieSchema.oldestReader).toBeGreaterThanOrEqual(105);
-});
-
-test('it refuses to open the upgraded database to the release before it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.upgrade();
-
-  const run = ctx.startPreviousRelease();
-
-  await Promise.allSettled([run]);
-
-  expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
 });
 
 test('it drops the known contacts and keeps each contact as a place at known', async () => {

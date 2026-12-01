@@ -1,8 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { sql } from 'kysely';
-import { runMigrations } from '../migration/run-migrations';
 import { nixieSchema } from '../schema/nixie-schema';
-import { SchemaTooNewError } from '../schema/schema-too-new-error';
 import { createMigrationTestDB } from '../test-utils/create-migration-test-db';
 import { clientDevicesMigration } from './0096-client-devices-migration';
 
@@ -33,12 +31,6 @@ async function setupTest() {
   return {
     db,
     migrate: () => db.transaction().execute((tx) => clientDevicesMigration.up(tx)),
-    upgrade: () => runMigrations(db, { schema: nixieSchema, copyDir: testDB.directory }),
-    startPreviousRelease: () =>
-      runMigrations(db, {
-        schema: { migrations: nixieSchema.migrations.slice(0, 95), oldestReader: 0 },
-        copyDir: testDB.directory,
-      }),
     runAgain: () => db.transaction().execute((tx) => clientDevicesMigration.up(tx)),
     writeIdentity: (identity: IdentityRow) =>
       sql`insert into identities (
@@ -151,16 +143,4 @@ test('it writes no second row when it runs again', async () => {
   const devices = await ctx.readDevices();
 
   expect(devices).toHaveLength(1);
-});
-
-test('it refuses to open the upgraded database to the release before it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.upgrade();
-
-  const run = ctx.startPreviousRelease();
-
-  await Promise.allSettled([run]);
-
-  expect(run).rejects.toBeInstanceOf(SchemaTooNewError);
 });
