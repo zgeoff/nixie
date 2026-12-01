@@ -11,7 +11,7 @@ export const mockPushProcedures = {
     return { publicKey: pushStore.keys.publicKey };
   }),
 
-  subscribe: push.subscribe.handler((options) => {
+  subscribe: push.subscribe.handler(async (options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
     if (pushStore.calls.failuresLeft > 0) {
@@ -26,7 +26,7 @@ export const mockPushProcedures = {
       query.where((row) => row.endpoint === input.endpoint),
     );
 
-    pushStore.subscriptions.create({
+    await pushStore.subscriptions.create({
       endpoint: input.endpoint,
       p256dh: input.keys.p256dh,
       auth: input.keys.auth,

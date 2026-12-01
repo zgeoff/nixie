@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
+import type { PushNoticePayload } from '@heynixie/contract';
 import { buildNotice } from './build-notice';
 import { buildNoticePayload } from './build-notice-payload';
 
 function setupTest() {
   const clientURL = 'https://nixie.example.org';
 
-  const everyNotice = [0, 1, 2, 3, 12].flatMap((count) =>
+  const everyNotice: PushNoticePayload[] = [0, 1, 2, 3, 12].flatMap((count) =>
     [false, true].flatMap((isStopStanding) =>
       (['quiet', 'loud'] as const).map((level) =>
         buildNoticePayload(buildNotice({ level, count, isStopStanding, clientURL })),
