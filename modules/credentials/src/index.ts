@@ -1,4 +1,6 @@
 export { deploymentReference } from './deployment-reference';
+export { parseStoredReference, storedReference } from './stored-reference';
+export { MissingStoredCredentialError } from './file/missing-stored-credential-error';
 export { createResolver } from './file/create-resolver';
 export type { OwnValueEntry, OwnValueFilter, OwnValueSet } from './own-values/create-own-value-set';
 export { createOwnValueSet } from './own-values/create-own-value-set';
@@ -28,6 +30,7 @@ export type {
   GrantRequest,
   ResolveCredential,
   SecretsFile,
+  StoredCredentialRef,
 } from './types';
 
 export { buildHostHeldName } from './grant/build-host-held-name';
@@ -63,6 +66,8 @@ export type {
   HeldClient,
   HeldState,
   HeldToken,
+  StoredInfo,
+  StoredSecret,
   OpenRefresh,
   ClientGuard,
   RefreshOutcome,

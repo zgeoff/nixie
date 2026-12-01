@@ -8,6 +8,7 @@ import type {
   HeldClient,
   HeldState,
   HeldToken,
+  StoredSecret,
 } from '../held/types';
 
 export interface InMemoryHeldBackend extends HeldBackend {
@@ -94,6 +95,7 @@ export function createInMemoryHeldBackend(
   const tokens = new Map<string, HeldToken>(stored.tokens);
   const counters = new Map<string, number>(stored.counters);
   const keys = new Set<string>(stored.keys);
+  const storedSecrets = new Map<string, StoredSecret>();
 
   const pending = [...stored.pending];
   const readCounter = (credentialID: string): number => counters.get(credentialID) ?? 0;
@@ -182,6 +184,20 @@ export function createInMemoryHeldBackend(
       mirror();
 
       return Promise.resolve('saved');
+    },
+    readStored: (name) => Promise.resolve(storedSecrets.get(name) ?? null),
+    readStoredInfo: () =>
+      Promise.resolve(
+        [...storedSecrets].map(([name, secret]) => ({
+          name,
+          fingerprint: secret.fingerprint,
+          updatedAtMs: secret.updatedAtMs,
+        })),
+      ),
+    writeStored: (name, value, fingerprint) => {
+      storedSecrets.set(name, { value, fingerprint, updatedAtMs: Date.now() });
+
+      return Promise.resolve();
     },
     createKey: async () => {
       await options.beforeKeyCreated?.();

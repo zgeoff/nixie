@@ -7,6 +7,7 @@ import { writeRecords } from '@heynixie/log/records';
 import type { ModelMeter } from '@heynixie/models';
 import { buildTaskRunLimits, modelsConfigSchema, withSandboxCounts } from '@heynixie/models';
 import { buildStubModelMeter } from '@heynixie/models/test-utils';
+import type { SecretSpec } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { buildStepRunID, buildTaskStartTool, writeStepCommit } from '@heynixie/tasks/runner';
 import { readOpenRun } from '@heynixie/tasks/runs';
@@ -55,6 +56,9 @@ async function setupTest(
     readonly isGatewayMetered?: boolean;
     readonly taskRunLimits?: { readonly default: { readonly turns: number } };
     readonly sources?: readonly ToolSource[];
+
+    // the credential of the task role's profile
+    readonly taskCredential?: string;
   } = {},
 ) {
   const clock = createFakeClock({ startMs: 1_000_000 });
@@ -72,7 +76,7 @@ async function setupTest(
       errands: {
         harness: 'agent-sdk',
         base_url: 'https://models.example.test',
-        credential: 'deployment:anthropic',
+        credential: options.taskCredential ?? 'deployment:anthropic',
         auth_header: 'x-api-key',
         model: 'claude-test-errands',
         effort: 'low',
@@ -188,6 +192,7 @@ async function setupTest(
   return {
     ...host,
     clock,
+    credentials,
     runs: tools.runs,
     steps: tools.steps,
     events,
@@ -4187,4 +4192,54 @@ test('it serves a definition task that names one server tool only that tool', as
   await stepping;
 
   expect(names).toStrictEqual(['boxxy.item_list']);
+});
+
+test('it runs a task step on a key that the credential store holds under a stored name, and on the new value after a replacement', async () => {
+  const ctx = await setupTest({ taskCredential: 'stored:work-key' });
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-1');
+
+  const added: SecretSpec[] = [];
+
+  const sandboxes = {
+    ...ctx.sandboxes,
+    addSecret: (secret: SecretSpec) => {
+      added.push(secret);
+
+      return ctx.sandboxes.addSecret(secret);
+    },
+  };
+
+  const starter = await ctx.seed.conversationStep();
+
+  await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+    options: { tools: ['tasks.list', 'task.message', 'web_fetch'] },
+  });
+
+  const runner = await ctx.startRunner({ sandboxes });
+
+  await ctx.runNextStep(runner);
+
+  const first = added.map((secret) => [secret.value, secret.reference]);
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-2');
+
+  await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Bus times',
+    brief: 'Find the bus times for Sunday.',
+    options: { tools: ['tasks.list', 'task.message', 'web_fetch'] },
+  });
+
+  await ctx.runNextStep(runner);
+
+  const second = added.slice(first.length).map((secret) => [secret.value, secret.reference]);
+
+  expect({ first, second }).toStrictEqual({
+    first: [['not-a-real-stored-key-1', 'stored:work-key']],
+    second: [['not-a-real-stored-key-2', 'stored:work-key']],
+  });
 });

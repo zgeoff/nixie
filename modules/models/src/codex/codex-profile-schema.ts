@@ -1,4 +1,4 @@
-import { deploymentReference } from '@heynixie/credentials';
+import { deploymentReference, storedReference } from '@heynixie/credentials';
 import { codexEfforts } from '@heynixie/wire/guest';
 import { z } from 'zod';
 import { modelPricesSchema } from '../agent/model-prices-schema';
@@ -10,7 +10,7 @@ export const codexProfileSchema = z
   .strictObject({
     harness: z.literal('codex'),
     base_url: z.url({ protocol: /^https?$/u }),
-    credential: deploymentReference,
+    credential: z.union([deploymentReference, storedReference]),
     model: z.string().min(1),
     effort: z.enum(codexEfforts),
     prices: modelPricesSchema.optional(),

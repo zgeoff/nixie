@@ -5,13 +5,10 @@ import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import {
   SandboxCountsUnreachableError,
-  bindHarness,
-  grantModelSecret,
   modelSessionCleanupCompletedCodec,
   modelSessionInvalidatedCodec,
   resolveModelCredentials,
 } from '@heynixie/models';
-import type { GrantSpec } from '@heynixie/sandbox';
 import { readSandboxOwners } from '@heynixie/sandbox';
 import type { TaskRun } from '@heynixie/tasks/runs';
 import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
@@ -53,6 +50,8 @@ import type { StartedRun } from './read-started-run';
 import { readStartedRun } from './read-started-run';
 import { releaseTaskImp } from './release-task-imp';
 import { removeTaskSandboxes } from './remove-task-sandboxes';
+import { resolveModelGrant } from './resolve-model-grant';
+import type { ModelGrantHolder } from './resolve-model-grant';
 import type { SandboxRunnerOptions } from './sandbox-runner-options';
 
 export interface SandboxRunner {
@@ -68,12 +67,10 @@ export interface SandboxRunner {
 
 type TaskImpActor = Actor<typeof taskImpMachine>;
 
-interface TaskRunner {
-  readonly options: SandboxRunnerOptions;
+interface TaskRunner extends ModelGrantHolder {
   readonly session: SystemTaskSession;
   readonly profiles: Readonly<Record<string, ResolvedProfile>>;
 
-  readonly grants: Map<string, Promise<GrantSpec>>;
   readonly imps: Map<string, TaskImpActor>;
 
   // the version hash that each running endpoint started with, null for a task that has none
@@ -122,37 +119,6 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     };
   },
 });
-
-function resolveModelGrant(runner: TaskRunner, profile: ResolvedProfile): Promise<GrantSpec> {
-  const held = runner.grants.get(profile.profile.id);
-
-  if (held !== undefined) {
-    return held;
-  }
-
-  const granted = createModelGrant(runner, profile);
-
-  runner.grants.set(profile.profile.id, granted);
-
-  return granted;
-}
-
-// A failed add leaves no grant behind, so the next step that needs the profile tries again.
-async function createModelGrant(runner: TaskRunner, profile: ResolvedProfile): Promise<GrantSpec> {
-  const harness = bindHarness(profile.profile);
-
-  try {
-    const secret = await grantModelSecret(profile, harness, {
-      store: runner.options.credentials.store,
-      sandboxes: runner.options.sandboxes,
-    });
-
-    return harness.buildGrant(secret);
-  } catch (error) {
-    runner.grants.delete(profile.profile.id);
-    throw error;
-  }
-}
 
 async function stopTaskImps(runner: TaskRunner): Promise<void> {
   const imps = [...runner.imps.values()];

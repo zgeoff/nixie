@@ -75,3 +75,67 @@ test('it hands the value to the sandbox adapter alone, never to the caller', asy
   expect(JSON.stringify(secret)).not.toContain('not-a-real-key-1234');
   expect(ctx.added).toMatchObject([{ value: 'not-a-real-key-1234' }]);
 });
+
+test('it refuses a stored credential that holds no key, and grants nothing to the sandbox', async () => {
+  const ctx = await setupTest();
+
+  const granting = grantModelSecret(
+    { profile: ctx.profile, credential: { backend: 'stored', name: 'work-key' } },
+    ctx.harness,
+    { store: ctx.credentials.store, sandboxes: ctx.sandboxes },
+  );
+
+  await expect(granting).rejects.toThrow(/holds no key yet/u);
+
+  expect(ctx.added).toStrictEqual([]);
+});
+
+test('it grants a key stored after the start, with its stored reference', async () => {
+  const ctx = await setupTest();
+  const fingerprint = await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  const secret = await grantModelSecret(
+    { profile: ctx.profile, credential: { backend: 'stored', name: 'work-key' } },
+    ctx.harness,
+    { store: ctx.credentials.store, sandboxes: ctx.sandboxes },
+  );
+
+  expect({ secret, added: ctx.added.map((spec) => spec.value) }).toStrictEqual({
+    secret: {
+      name: expect.stringMatching(/^nixie-model-[0-9a-f]{19}$/u),
+      host: 'api.anthropic.com',
+      header: 'bearer',
+      reference: 'stored:work-key',
+      fingerprint,
+    },
+    added: ['not-a-stored-key-1'],
+  });
+});
+
+test('it grants a replaced key under a new name, so a later step runs on the new value', async () => {
+  const ctx = await setupTest();
+
+  const credential = { backend: 'stored', name: 'work-key' } as const;
+  const options = { store: ctx.credentials.store, sandboxes: ctx.sandboxes };
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  const first = await grantModelSecret({ profile: ctx.profile, credential }, ctx.harness, options);
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-2');
+
+  const second = await grantModelSecret({ profile: ctx.profile, credential }, ctx.harness, options);
+
+  expect({
+    isRenamed: first.name !== second.name,
+    added: ctx.added.map((spec) => spec.value),
+  }).toStrictEqual({ isRenamed: true, added: ['not-a-stored-key-1', 'not-a-stored-key-2'] });
+});
+
+test('it adds a stored key to the own values, so a scan cuts it from a result', async () => {
+  const ctx = await setupTest();
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  expect(ctx.credentials.ownValues.read({ minChars: 1 })).toContain('not-a-stored-key-1');
+});

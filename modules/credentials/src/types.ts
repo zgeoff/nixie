@@ -20,6 +20,13 @@ export interface DatabaseCredentialRef {
 
 export type CredentialRef = FileCredentialRef | DatabaseCredentialRef;
 
+// A key that the user stored from the admin page, kept sealed in the database under the name that a
+// model profile's `stored:<name>` reference holds.
+export interface StoredCredentialRef {
+  readonly backend: 'stored';
+  readonly name: string;
+}
+
 export interface CredentialQuery {
   readonly class: 'model' | 'connector' | 'setting';
 

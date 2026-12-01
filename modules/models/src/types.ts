@@ -1,4 +1,9 @@
-import type { CredentialStore, FileCredentialRef, ResolveCredential } from '@heynixie/credentials';
+import type {
+  CredentialStore,
+  FileCredentialRef,
+  ResolveCredential,
+  StoredCredentialRef,
+} from '@heynixie/credentials';
 import type { HarnessID } from '@heynixie/wire/guest';
 import type { AgentSDKProfile } from './agent/agent-sdk-harness-definition';
 import type { CodexProfile } from './codex/codex-harness-definition';
@@ -93,6 +98,7 @@ export interface ModelCredentials {
 export interface ResolvedProfile {
   readonly profile: HarnessProfile;
 
-  // null when the sandbox host holds the credential
-  readonly credential: FileCredentialRef | null;
+  // null when the sandbox host holds the credential; a stored reference names a key that the user
+  // stores from the admin page
+  readonly credential: FileCredentialRef | StoredCredentialRef | null;
 }

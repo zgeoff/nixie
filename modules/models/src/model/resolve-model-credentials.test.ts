@@ -48,3 +48,15 @@ test('it resolves a profile whose reference holds a dot', async () => {
 
   expect(resolved['chat']?.credential).toMatchObject({ name: 'router.v2' });
 });
+
+test('it resolves a stored reference to its name, whether or not a key is stored yet', async () => {
+  const credentials = await createTestCredentials({});
+
+  const config = buildMockModelsConfig({
+    profiles: { chat: { credential: 'stored:work-key' } },
+  });
+
+  const resolved = resolveModelCredentials(config, credentials.resolveCredential);
+
+  expect(resolved['chat']?.credential).toStrictEqual({ backend: 'stored', name: 'work-key' });
+});
