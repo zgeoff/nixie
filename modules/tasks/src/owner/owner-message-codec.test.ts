@@ -39,3 +39,27 @@ test('it refuses an image of a type the model does not take', () => {
     }),
   ).toThrow(/"path": \[\s+"images",\s+0,\s+"mediaType"\s+\]/u);
 });
+
+test('it decodes the audio files of a message', () => {
+  const payload = ownerMessageCodec.encode({
+    clientMessageId: 'client-1',
+    identityID: 'identity-1',
+    spans: 'as_sent',
+    audio: [{ mediaType: 'audio/mpeg', bytes: 3_400_000, durationSeconds: 214 }],
+  });
+
+  expect(ownerMessageCodec.decode(payload).audio).toStrictEqual([
+    { mediaType: 'audio/mpeg', bytes: 3_400_000, durationSeconds: 214 },
+  ]);
+});
+
+test('it refuses an audio file of a type the listener does not take', () => {
+  expect(() =>
+    ownerMessageCodec.decode({
+      clientMessageId: 'client-1',
+      identityID: 'identity-1',
+      spans: 'as_sent',
+      audio: [{ mediaType: 'audio/midi', bytes: 10, durationSeconds: 1 }],
+    }),
+  ).toThrow(/"audio"/u);
+});

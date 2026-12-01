@@ -20,6 +20,8 @@ export {
 export { workerViewSchema } from './contract/worker-view-schema';
 export { clipRecordPayloads } from './contract/clip-record-payloads';
 export { payloadClipBytes } from './contract/payload-clip-bytes';
+export { audioLimits } from './contract/audio-limits';
+export { formatClockDuration } from './message/format-clock-duration';
 export { imageLimits } from './contract/image-limits';
 export { isTimeZone } from './contract/is-time-zone';
 
@@ -63,6 +65,7 @@ export type {
   ContractOutputs,
   HostContractClient,
   HostContractInputs,
+  AudioMediaType,
   ImageMediaType,
   LogRecord,
   PendingInput,

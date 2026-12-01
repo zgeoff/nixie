@@ -8,6 +8,7 @@ import type { TaskMessageView } from '../task/render-task-message';
 import { renderTaskMessage } from '../task/render-task-message';
 import type { MessageTimeOptions } from '../types';
 import { findSessionLabel } from '../utils/find-session-label';
+import { renderAudioMarkers } from '../utils/render-audio-markers';
 import { renderOwnerText } from '../utils/render-owner-text';
 import { renderActionFailure } from './render-action-failure';
 import type { ActionResultBlock } from './render-action-result';
@@ -121,6 +122,7 @@ function renderOwnerMessage(
   return [
     `<owner-message ${attributes.map(([name, value]) => `${name}="${escapeAttribute(value ?? '')}"`).join(' ')}>`,
     renderOwnerText(record),
+    ...renderAudioMarkers(record),
     '</owner-message>',
   ].join('\n');
 }

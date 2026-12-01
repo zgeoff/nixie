@@ -8,6 +8,7 @@
     "./computer": "./src/entries/computer/index.ts",
     "./connector": "./src/entries/connector/index.ts",
     "./image": "./src/entries/image/index.ts",
+    "./listen": "./src/entries/listen/index.ts",
     "./search": "./src/entries/search/index.ts",
     "./time": "./src/entries/time/index.ts",
     "./web": "./src/entries/web/index.ts",

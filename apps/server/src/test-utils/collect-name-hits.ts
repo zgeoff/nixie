@@ -55,6 +55,7 @@ const plainWordNames: ReadonlySet<string> = new Set([
   'devices',
   'images',
   'imp',
+  'listen',
   'mail',
   'search',
   'spend',

@@ -980,6 +980,37 @@
         }
       ]
     },
+    "listen": {
+      "type": "object",
+      "properties": {
+        "credential": {
+          "type": "string",
+          "pattern": "^deployment:.+$"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "api_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "price_micros_per_second": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "price_micros_per_call": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "credential"
+      ],
+      "additionalProperties": false
+    },
     "time": {
       "default": {
         "default_zone": "Australia/Sydney"

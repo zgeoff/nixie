@@ -1,0 +1,55 @@
+import { expect, test } from 'bun:test';
+import {
+  buildADTSBytes,
+  buildFLACBytes,
+  buildMP3Bytes,
+  buildMP4Bytes,
+  buildOpusBytes,
+  buildWAVBytes,
+} from '@heynixie/testing';
+import { findAudioInfo } from './find-audio-info';
+
+test.each([
+  ['a 214 second MP3', buildMP3Bytes(214), 'audio/mpeg', 214],
+  ['a 12 second WAV', buildWAVBytes(12), 'audio/wav', 12],
+  [
+    'a FLAC of 90 seconds',
+    buildFLACBytes({ sampleRate: 44_100, samples: 90 * 44_100 }),
+    'audio/flac',
+    90,
+  ],
+  [
+    'an Opus file',
+    buildOpusBytes({ preSkip: 312, lastGranule: 48_000 * 20 + 312 }),
+    'audio/ogg',
+    20,
+  ],
+  [
+    'an M4A of 3 minutes and a half',
+    buildMP4Bytes({ timescale: 1000, duration: 210_500 }),
+    'audio/mp4',
+    211,
+  ],
+  ['an ADTS AAC file', buildADTSBytes(430), 'audio/aac', 10],
+] as const)(
+  '#findAudioInfo reads the type and length of %s',
+  (_name, bytes, mediaType, seconds) => {
+    expect(findAudioInfo(bytes)).toStrictEqual({ mediaType, durationSeconds: seconds });
+  },
+);
+
+test('#findAudioInfo reads an MP3 that follows an ID3 tag', () => {
+  const tag = [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 4, 9, 9, 9, 9];
+  const bytes = Uint8Array.from([...tag, ...buildMP3Bytes(30)]);
+
+  expect(findAudioInfo(bytes)).toStrictEqual({ mediaType: 'audio/mpeg', durationSeconds: 30 });
+});
+
+test.each([
+  ['an empty file', new Uint8Array(0)],
+  ['text', new TextEncoder().encode('just some words, not sound at all '.repeat(40))],
+  ['a PNG image', Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7, 7])],
+  ['a FLAC that leaves its sample count at 0', buildFLACBytes({ sampleRate: 44_100, samples: 0 })],
+])('#findAudioInfo returns null for %s', (_name, bytes) => {
+  expect(findAudioInfo(bytes)).toBeNull();
+});

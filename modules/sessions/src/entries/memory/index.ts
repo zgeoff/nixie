@@ -1,4 +1,5 @@
 export { formatMemoryDay } from '../../utils/format-memory-day';
+export { renderAudioMarkers } from '../../utils/render-audio-markers';
 export { renderImageMarkers } from '../../utils/render-image-markers';
 export { renderOwnerText } from '../../utils/render-owner-text';
 export { renderMemoryItem } from '../../memory/render-memory-item';

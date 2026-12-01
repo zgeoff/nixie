@@ -5,9 +5,23 @@ export { isInboxRecord } from '../../utils/is-inbox-record';
 export { isWakingRecord } from '../../utils/is-waking-record';
 export { isQueuedApproval } from '../../utils/is-queued-approval';
 export type { OwnerImageMediaType } from '../../owner/owner-message-codec';
-export { ownerImageMediaTypes, ownerMessageCodec } from '../../owner/owner-message-codec';
+
+export {
+  ownerAudioMediaTypes,
+  ownerImageMediaTypes,
+  ownerMessageCodec,
+} from '../../owner/owner-message-codec';
+
 export type { OwnerImage, OwnerImageQuery } from '../../owner/read-owner-image';
 export { readOwnerImage } from '../../owner/read-owner-image';
+
+export type {
+  OwnerAudio,
+  OwnerAudioLengthQuery,
+  OwnerAudioQuery,
+} from '../../owner/read-owner-audio';
+
+export { readOwnerAudio, readOwnerAudioLength } from '../../owner/read-owner-audio';
 export { readInbox } from '../../inbox/read-inbox';
 export { toolChangedCodec } from '../../inbox/tool-changed-codec';
 export { waitNoticeCodec } from '../../inbox/wait-notice-codec';

@@ -35,6 +35,7 @@ import {
 import { toolCalledCodec, toolResultCodec } from '@heynixie/tools/records';
 import { z } from 'zod';
 import { forgetToolName } from '../proposal/read-forget-body-fields';
+import { toContractAudio } from './to-contract-audio';
 import { toGap } from './to-gap';
 import { toPlaceActed } from './to-place-acted';
 import { toPlaceNarrowed } from './to-place-narrowed';
@@ -180,6 +181,7 @@ function toMessage(record: LogRecord, lookups: RecordLookups): Message | undefin
   return {
     ...(owner?.clientMessageId === undefined ? {} : { clientMessageId: owner.clientMessageId }),
     ...(owner?.images === undefined ? {} : { images: [...owner.images] }),
+    ...toContractAudio(owner?.audio, record.erasable.fields['audioNames']),
     ...(voidReason === undefined ? {} : { isVoided: true as const, voidReason }),
     ...(spans === undefined ? {} : { spans: [...spans] }),
     text,

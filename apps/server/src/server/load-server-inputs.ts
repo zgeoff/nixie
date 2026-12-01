@@ -18,6 +18,7 @@ import { resolveSandboxSettings } from '../sandbox/resolve-sandbox-settings';
 import { createSpendInputs } from '../spend/create-spend-inputs';
 import { buildTestCredentialChecks } from './build-test-credential-checks';
 import { createImageSettings } from './create-image-settings';
+import { createListenSettings } from './create-listen-settings';
 import { createSearchSettings } from './create-search-settings';
 import type { ServerOptions, ServerPartsOptions } from './start-server';
 
@@ -31,6 +32,7 @@ export type ServerInputs = Pick<
   | 'sandbox'
   | 'definitionsExport'
   | 'search'
+  | 'listenSettings'
   | 'phone'
   | 'imageSettings'
   | 'spend'
@@ -79,6 +81,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
   });
 
   const search = createSearchSettings(loaded.search, credentials);
+  const listenSettings = createListenSettings(loaded.listen, credentials);
 
   const phone = createPhoneInputs(readPhoneSection(loaded.phone, secrets.readSetting), {
     credentials,
@@ -110,6 +113,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
     sandbox,
     definitionsExport,
     search,
+    listenSettings,
     phone,
     imageSettings,
     spend,

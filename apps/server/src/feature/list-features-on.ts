@@ -15,6 +15,7 @@ export interface FeatureConfig {
   readonly coding?: unknown;
   readonly spendStop?: unknown;
   readonly search?: unknown;
+  readonly listen?: unknown;
 }
 
 // The one place that works out which features a deployment has on, from its config. A feature with
@@ -32,6 +33,7 @@ export function listFeaturesOn(config: FeatureConfig): readonly FeatureID[] {
     coding: config.coding !== undefined,
     spend: config.spendStop !== undefined,
     search: config.search !== undefined,
+    listen: config.listen !== undefined,
     phone: config.phone !== undefined,
   };
 

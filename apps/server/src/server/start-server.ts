@@ -33,6 +33,7 @@ import type { Cleanup, ServerParts } from '../types';
 import { buildCleanup } from './build-cleanup';
 import type { TestCredentialSite } from './build-test-credential-checks';
 import type { ImageSettings } from './create-image-settings';
+import type { ListenSettings } from './create-listen-settings';
 import type { SearchSettings } from './create-search-settings';
 import type { CrashHarness } from './join-crash-harness';
 import { loadServerInputs } from './load-server-inputs';
@@ -84,6 +85,7 @@ export interface ServerPartsOptions extends ServerOptions {
 
   readonly definitionsExport: DefinitionsExportSettings | null;
   readonly search: SearchSettings | null;
+  readonly listenSettings: ListenSettings | null;
   readonly phone: PhoneInputs | null;
   readonly imageSettings: ImageSettings | null;
 

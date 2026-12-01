@@ -64,12 +64,13 @@ test('it declares a missing device session, a reused action ID and an unknown se
   ]);
 });
 
-test('it declares a missing device session, a reused action ID, an unknown thread and a refused image for a send', () => {
+test('it declares a missing device session, a reused action ID, an unknown thread, a refused image and a refused audio file for a send', () => {
   expect(contract.conversation.send['~orpc'].errorMap).toContainAllKeys([
     'UNAUTHORIZED',
     'CLIENT_ACTION_ID_REUSED',
     'THREAD_NOT_FOUND',
     'IMAGE_REFUSED',
+    'AUDIO_REFUSED',
   ]);
 });
 

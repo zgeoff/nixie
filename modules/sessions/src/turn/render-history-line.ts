@@ -6,6 +6,7 @@ import { formatMessageTime } from '../message/format-message-time';
 import { renderTaskMessage } from '../task/render-task-message';
 import type { TaskMessageView } from '../task/render-task-message';
 import type { MessageTimeOptions } from '../types';
+import { renderAudioMarkers } from '../utils/render-audio-markers';
 import { renderImageMarkers } from '../utils/render-image-markers';
 import { renderOwnerText } from '../utils/render-owner-text';
 import type { HistoryTurn } from './read-recent-turns';
@@ -44,7 +45,9 @@ export function renderHistoryLine(
 
   const words = `[${formatMessageStamp(record, times)}] owner: ${renderOwnerText(record, mint)}`;
 
-  return [words, ...renderImageMarkers(record, mint)].join('\n');
+  return [words, ...renderImageMarkers(record, mint), ...renderAudioMarkers(record, mint)].join(
+    '\n',
+  );
 }
 
 // A reply that the user talked over shows up to the point they heard, then marks the rest.

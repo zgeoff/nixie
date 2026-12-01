@@ -18,6 +18,7 @@
     "@heynixie/actions": "workspace:*",
     "@heynixie/api": "workspace:*",
     "@heynixie/async": "workspace:*",
+    "@heynixie/audio-gemini": "workspace:*",
     "@heynixie/backup": "workspace:*",
     "@heynixie/budgets": "workspace:*",
     "@heynixie/calls": "workspace:*",

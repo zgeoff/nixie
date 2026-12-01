@@ -62,6 +62,11 @@ export const leakExceptions: LeakExceptions = {
       'modules/sessions/src/worker/create-worker-stops.ts',
       'modules/sessions/src/worker/run-worker.ts',
     ],
+    listen: [
+      'modules/connectors/src/listen',
+      'modules/connectors/src/entries/listen',
+      'modules/api/src/record/create-conversation-procedures.ts',
+    ],
     search: [
       'modules/tools/src/deferral/is-tool-deferred.ts',
       'modules/connectors/src/search',

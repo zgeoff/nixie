@@ -29,6 +29,20 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/audio-gemini": {
+      "name": "@heynixie/audio-gemini",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/connectors": "workspace:*",
+        "@heynixie/egress": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/mock-server": "workspace:*",
+        "msw": "catalog:",
+      },
+    },
     "adapters/coding-atc": {
       "name": "@heynixie/coding-atc",
       "version": "0.0.0",
@@ -283,6 +297,7 @@
         "@heynixie/actions": "workspace:*",
         "@heynixie/api": "workspace:*",
         "@heynixie/async": "workspace:*",
+        "@heynixie/audio-gemini": "workspace:*",
         "@heynixie/backup": "workspace:*",
         "@heynixie/budgets": "workspace:*",
         "@heynixie/calls": "workspace:*",
@@ -1947,6 +1962,8 @@
     "@heynixie/api": ["@heynixie/api@workspace:modules/api"],
 
     "@heynixie/async": ["@heynixie/async@workspace:libs/async"],
+
+    "@heynixie/audio-gemini": ["@heynixie/audio-gemini@workspace:adapters/audio-gemini"],
 
     "@heynixie/backup": ["@heynixie/backup@workspace:modules/backup"],
 

@@ -6,6 +6,7 @@ import { codingConfigSchema } from '@heynixie/coding';
 import { codeConfigSchema } from '@heynixie/connectors/code';
 import { computerConfigSchema } from '@heynixie/connectors/computer';
 import { imagesConfigSchema } from '@heynixie/connectors/image';
+import { listenConfigSchema } from '@heynixie/connectors/listen';
 import { searchConfigSchema } from '@heynixie/connectors/search';
 import { timeConfigSchema } from '@heynixie/connectors/time';
 import { webFetchConfigSchema } from '@heynixie/connectors/web';
@@ -53,6 +54,7 @@ export const deploymentConfigSchema = z
     code: codeConfigSchema.optional(),
     search: searchConfigSchema.optional(),
     images: imagesConfigSchema.nullable().default(null),
+    listen: listenConfigSchema.optional(),
     time: timeConfigSchema.default(timeConfigSchema.parse({})),
     tools: toolsConfigSchema.default(toolsConfigSchema.parse({})),
     tasks: tasksConfigSchema.default(tasksConfigSchema.parse({})),

@@ -9,7 +9,7 @@ import type {
 } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { readVoidedReplies } from '@heynixie/models';
-import { renderImageMarkers, renderOwnerText } from '@heynixie/sessions/memory';
+import { renderAudioMarkers, renderImageMarkers, renderOwnerText } from '@heynixie/sessions/memory';
 import { z } from 'zod';
 import { formatToolEntry } from '../tool/format-tool-entry';
 import { readToolShortIDs } from '../tool/read-tool-short-ids';
@@ -363,7 +363,11 @@ function buildScannedEntry(
 }
 
 function renderOwnerEntry(record: LogRecord): string {
-  return [renderOwnerText(record), ...renderImageMarkers(record)].join('\n');
+  return [
+    renderOwnerText(record),
+    ...renderImageMarkers(record),
+    ...renderAudioMarkers(record),
+  ].join('\n');
 }
 
 const taskMessageFields = z.object({ body: z.string() });
