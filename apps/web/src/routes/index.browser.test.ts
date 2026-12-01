@@ -498,3 +498,44 @@ test('it shows a card from its records when the model reply claims the action is
     store.approvalRows.findFirst((query) => query.where({ proposalID: row.proposalID }))?.state,
   ).toBe('approved');
 });
+
+test('it hides a dismissed toast in the conversation and keeps its proposal open on the approvals page', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+  const row = await store.approvalRows.create({ sentence: 'Send the tide table to the harbour.' });
+
+  await store.records.create({
+    kind: 'policy.action_proposed',
+    proposal: { proposalID: row.proposalID, shortID: row.shortID },
+  });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+
+  await waitForPage(
+    ctx.view,
+    `document.querySelector('aside[aria-label="Approval"] [aria-label="Routine proposal"]') !== null`,
+    10_000,
+  );
+
+  await ctx.view.evaluate(
+    'document.querySelector(\'aside[aria-label="Approval"] button[type=button]\').click()',
+  );
+
+  await waitForPage(
+    ctx.view,
+    `document.querySelector('aside[aria-label="Approval"]') === null`,
+    10_000,
+  );
+
+  await ctx.view.navigate(`${ctx.appURL}/proposals`);
+
+  await waitForPage(
+    ctx.view,
+    `document.querySelector('li[aria-label="Send the tide table to the harbour."]') !== null`,
+    10_000,
+  );
+
+  expect(
+    store.approvalRows.findFirst((query) => query.where({ proposalID: row.proposalID }))?.state,
+  ).toBe('pending');
+});

@@ -4,7 +4,7 @@ import type { LiveRecord } from '../conversation/use-live-records';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { collectProposalIDBatches } from './collect-proposal-id-batches';
 import { collectProposalIDs } from './collect-proposal-ids';
-import type { ThreadApprovals } from './thread-approvals-context';
+import type { ThreadApprovals } from './types';
 import { useDeferSettings } from './use-defer-settings';
 
 // The state of every card in a thread, read for the proposals the records on screen created, in

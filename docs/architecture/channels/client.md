@@ -606,10 +606,15 @@ client. The conversation fills the height below the bar.
 
 ## Approvals
 
-A proposal shows as a card, in the conversation under the record that created it and on the
-approvals page at `/proposals`. The card's text and state come from the proposal's row, read through
-`approvals.readProposals`, and never from a model's reply, so a reply that claims the action is done
-leaves the card pending.
+A proposal shows as a card on the approvals page at `/proposals`, and in the conversation as a toast
+beside the message list, never in it. The toast shows the newest card that was open since the page
+loaded, with a count of the others and a link to the approvals page, and has the same buttons as the
+page. The user can dismiss a toast, a card that needs a passkey included. Dismissing hides the toast
+for the browser session, kept in session storage and never sent to the host, and never answers,
+declines or withdraws the proposal, so the card stays open on the approvals page. An answered card
+stays in its toast until it is dismissed. The card's text and state come from the proposal's row,
+read through `approvals.readProposals`, and never from a model's reply, so a reply that claims the
+action is done leaves the card pending.
 
 A rule's [sentence](../policy/rules.md#rendering) marks its outcome with `**` and each value with
 backticks. The client shows the outcome in bold and each value as code wherever it shows a rule: the
