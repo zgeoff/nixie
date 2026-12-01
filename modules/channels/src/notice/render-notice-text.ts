@@ -1,7 +1,6 @@
 import { match } from 'ts-pattern';
 import type { PushNotice } from '../types';
 
-// The only sentences a notice holds, with the count filled in. A count of 1 takes the singular.
 export function renderNoticeText(notice: Pick<PushNotice, 'count' | 'sentence'>): string {
   const isOne = notice.count === 1;
   const things = `${String(notice.count)} ${isOne ? 'thing' : 'things'}`;

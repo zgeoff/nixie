@@ -72,6 +72,23 @@ async function setupTest() {
     await waitForCondition(() => requests.length > 0);
   };
 
+  // a second notice starts only after the first round of sends has finished, so every send of the
+  // first round has settled when this resolves
+  const askToRememberAgain = async () => {
+    nixie.guest.addReplies(
+      {
+        toolUse: {
+          name: 'memory.remember',
+          input: { gist: 'another gist', topic: 'another topic', text: 'Runs on Sundays' },
+        },
+      },
+      { text: 'Noted again.' },
+    );
+
+    await sendClientMessage(api.client, { text: 'I ran on Sunday.' }, 'Noted again.');
+    await waitForCondition(() => requests.length > 1);
+  };
+
   const askToTakeOver = async () => {
     nixie.guest.addReplies(
       {
@@ -99,6 +116,7 @@ async function setupTest() {
     privateKey,
     requests,
     askToRemember,
+    askToRememberAgain,
     vapidPublicKey: vapid.getPublicKey().toString('base64url'),
   };
 }
@@ -172,12 +190,20 @@ test('it connects to no subscription whose host is a private address', async () 
 
   invariant(address !== null && typeof address === 'object', 'the server listens on a port');
 
+  const other = createECDH('prime256v1');
+
+  other.generateKeys();
+
   await ctx.api.client.push.subscribe({
     endpoint: `https://127.0.0.1:${String(address.port)}/send/inside`,
-    keys: { p256dh: 'browser-key', auth: 'browser-secret' },
+    keys: {
+      p256dh: other.getPublicKey().toString('base64url'),
+      auth: randomBytes(16).toString('base64url'),
+    },
   });
 
   await ctx.askToRemember();
+  await ctx.askToRememberAgain();
 
-  expect([connections.length, ctx.requests.length]).toStrictEqual([0, 1]);
+  expect([connections.length, ctx.requests.length]).toStrictEqual([0, 2]);
 });
