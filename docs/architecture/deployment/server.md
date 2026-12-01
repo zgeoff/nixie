@@ -159,8 +159,8 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   names a feature from it.
 - `listFeaturesOn` in `apps/server` works out the list of features that are on from the config. The
   part plan and `nixie.read` use that list, and `nixie.read` reports it to the web client. The
-  functions that fill the lists below do not call it. Each one that depends on a feature reads the
-  config section of its own feature and tests that the section is there, by the same rule.
+  functions that fill the lists below do not call it. Each one that depends on a feature tests that
+  its own feature's config section is there, as `listFeaturesOn` does.
 - Set `feature` on a part declaration to the feature it belongs to, and `requires` to the other
   features whose parts it needs. The part plan leaves out each part whose feature is off, and the
   images of that part. `parts.find` answers null for a part left out, so list a feature part in a
@@ -188,7 +188,8 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
   server fills each list in a function that runs before any part starts, and each function leaves
   its list empty when its feature is off. `fillProposalKinds` and `fillCodingVocabulary` read no
-  config and always add their entries, and `fillDefinitionSections` always keeps the `mcp/` folder:
+  config and always add their entries, and `fillDefinitionSections` always keeps the `mcp/` folder.
+  The functions fill these lists:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
   - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
@@ -199,8 +200,8 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   - `fillMailLists` fills the triggers module's list of own mailboxes with the assistant's, from the
     `mail` section. With no `mail` section the list is empty, so the core refuses an arrival from an
     own mailbox and keeps its held matches held.
-  - `fillPhoneLists` fills the triggers module's text sources that the wake rules accept with the
-    phone's, from the `phone` section.
+  - `fillPhoneLists` fills the triggers module's list of text sources that the wake rules accept
+    with the phone's text source, from the `phone` section.
   - `fillSpendLists` fills the API's resume refusals with the refusal while the spending stop
     stands, and its raise hooks with the follow-up that sets the sandbox's limit after a raise, from
     the `spendStop` section. It also fills the tasks module's holds with the spending stop's, so the
@@ -273,12 +274,12 @@ Service, and nixie runs as the only endpoint there:
 | conversation turns | advisory   | The conversation's turns are not failing                    |
 
 A readiness part that fails makes the status unready and the answer 503, so the probe takes nixie
-out of its Service. The runners keep claiming work while it is out: after a refused seed, for
-example, nixie runs on the definitions in force, but the API and the web UI stay unreachable until a
-seed applies. A dependency part that fails makes the status degraded and the answer 200, so a slow
-impd or a full disk keeps the API and the web UI answering, and the report's body names the part. An
-advisory part shows in the body and never changes the status. A deployment alerts on a status that
-stays degraded, because the probe never sees one.
+out of its Service. The runners keep claiming work while nixie is out of its Service. After a
+refused seed, for example, nixie runs on the definitions in force, but the API and the web UI stay
+unreachable until a seed applies. A dependency part that fails makes the status degraded and the
+answer 200, so a slow impd or a full disk keeps the API and the web UI answering, and the report's
+body names the part. An advisory part shows in the body and never changes the status. Alert on a
+status that stays degraded, because the probe sees only the 200.
 
 Every readiness check reads state that nixie holds in memory, so a readiness request never waits on
 another service. A refresh loop checks impd and the data volume on an interval and keeps each
@@ -316,11 +317,12 @@ API, the web UI and the health endpoint keep answering while the conversation re
 nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes, and a
 failure line adds the error's name and message. Message text, tool arguments and tool results never
 reach a log line, because a line that copied them would keep them after their key is gone
-([erasable fields](../core/erasable-fields.md)). The logger passes each event to LogTape, and its
-formatter writes the time, the event name and any level other than info ahead of the fields, so a
-field never overwrites any of them. The formatter writes only fields that hold one value, so an
-object or a list never reaches a line. Each line goes to stdout before the logging call returns, so
-it lands in order with what a command prints, and none waits in a buffer when the process exits.
+([erasable fields](../core/erasable-fields.md)). The logger passes each event to LogTape. nixie's
+formatter writes the time, the event name and any level other than info ahead of the fields, and
+drops any field named time, event or level, so a field never overwrites them. The formatter writes
+only fields that hold one value, so an object or a list never reaches a line. Each line goes to
+stdout before the logging call returns, so it lands in order with what a command prints, and none
+waits in a buffer when the process exits.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log

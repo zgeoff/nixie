@@ -31,9 +31,10 @@ test impd from `@impz/testing`, and impz's own e2e suites check that an imp reac
 
 `apps/server/src/part/list-image-needs.imp.test.ts` runs the pinned Codex CLI in a sandbox on the
 codex image. Build the image into impd from `guests/codex/Dockerfile` with the repo root as the
-build folder, as step 1 of [the fetch sandbox tests](#the-fetch-sandbox-tests) does for the fetch
-image. Set `NIXIE_IMP_TEST_CODEX_IMAGE=<codex_image_name>` beside `NIXIE_IMP_TEST_URL` and
-`NIXIE_IMP_TEST_TOKEN`. Rebuild it after each change under `guests/codex/`.
+build folder, the way you build the fetch image in step 1 of
+[the fetch sandbox tests](#the-fetch-sandbox-tests). Set
+`NIXIE_IMP_TEST_CODEX_IMAGE=<codex_image_name>` beside `NIXIE_IMP_TEST_URL` and
+`NIXIE_IMP_TEST_TOKEN`. Rebuild the image after each change under `guests/codex/`.
 
 ### The codex gates
 
@@ -74,9 +75,10 @@ each connection through a reverse forward to the gateway on this machine.
    `NIXIE_IMP_TEST_CODEX_IMAGE`, the 2 variables above and
    `bun run test:imp apps/server/src/sandbox/create-sandbox-adapter.imp.test.ts apps/server/src/part/list-image-needs.imp.test.ts`.
 
-To check that the path works before a run, call `https://models-<id>.example.com/` from a second imp
-on the codex image that holds a grant of a secret with that host and the relay's `upstream`. The
-request must reach a listener on the gateway's port with `authorization: Bearer <secret value>`.
+To check the path before a test run, create a second imp on the codex image, grant it a secret with
+the host `models-<id>.example.com` and the relay's `upstream`, and call
+`https://models-<id>.example.com/` from it. The request must reach a listener on the gateway's port
+with `authorization: Bearer <secret value>`.
 
 ### The plan login checks
 
@@ -103,27 +105,28 @@ the account's plan, so a run spends plan usage.
 
 ### Clean up and check the result
 
-These steps cover every suite in this section. Every `impz` call takes its target from `IMP_URL` and
-`IMP_TOKEN`, set on the command, never from a saved host. Each case creates its own imp, named
-`nixie-<id>` by the adapter, and its own secret named `nixie-test-<id>`. A stopped run leaves them
-behind. When the run ends, remove the relay, the `impz proxy` and `bun relay-forward.ts` processes,
-and any imp, secret or image that the run recorded, each by its exact name and never by a pattern,
-because the impd holds other people's `nixie-*` imps.
+Do these steps for every suite above. Give every `impz` call its target in `IMP_URL` and
+`IMP_TOKEN`, set on the command, never from a saved host.
 
-Expect `0 fail`. A test skips until its variables are set, such as the route test without
-`NIXIE_IMP_TEST_UPSTREAM_HOST`, and a skipped test has not passed. The `test:imp` script runs the
+Each test creates its own imp, which the adapter names `nixie-<id>`, and its own secret named
+`nixie-test-<id>` with a dummy value. A test refuses a secret name that impd holds already, because
+the test run did not add that secret, and it removes only a secret it added. When a test ends,
+fails, or fails part way through setup, it removes its imps first and its secret after. A test run
+that you stop with Ctrl-C skips that cleanup and leaves them behind.
+
+When the test run ends, remove the relay, the `impz proxy` and `bun relay-forward.ts` processes, and
+any imp, secret or image that the test run recorded. After a stopped test run, also remove the
+`nixie-<id>` imps and `nixie-test-<id>` secrets it left, with impd's API. Remove each by its exact
+name and never by a pattern, because the impd holds other people's `nixie-*` imps.
+
+Expect `0 fail`, and count a skipped test as not passed. A test skips until its variables are set,
+as the route test does without `NIXIE_IMP_TEST_UPSTREAM_HOST`. The `test:imp` script runs the
 `*.imp.test.ts` files under the imp lane's limit per test.
 
-The script runs the tests with `bunfig.imp.toml`, which leaves out the web test preload, whose mock
-server and DOM take over `fetch` and `WebSocket`, so no call would reach impd. A plain `bun test`
-loads the web preload, and the suite fails at once with `the web test preload is loaded`.
-
-Each test creates its own imp and its own secret named `nixie-test-<id>` with a dummy value. A test
-refuses a secret name that impd holds already, because the run did not add that secret, and it
-removes only a secret it added. When a test ends, fails, or fails part way through setup, it removes
-its imps first and its secret after. A run that you stop with Ctrl-C skips that cleanup. Remove what
-it left with impd's API: the imps the run created, each named `nixie-<id>`, and each
-`nixie-test-<id>` secret.
+The script runs the tests with `bunfig.imp.toml`, which leaves out the web test preload. That
+preload's mock server and DOM take over `fetch` and `WebSocket`, so no call would reach impd. A
+plain `bun test` loads the web preload, and the suite fails at once with
+`the web test preload is loaded`.
 
 ## The fetch sandbox tests
 

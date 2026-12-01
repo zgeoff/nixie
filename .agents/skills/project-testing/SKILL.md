@@ -181,12 +181,14 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
 ## Where e2e code lives
 
 - Put each `e2e/` suite in the folder of the app it starts, with a prefix from the testing skill's
-  "E2e prefixes" section. `rig.config.ts` declares each app's program under `programs`.
-- Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`, and nixie with
+  "E2e prefixes" section. Declare each app's program under `programs` in `rig.config.ts`.
+- Start the web client and the backup job from `resolveProgram` in `@zgeoff/rig/e2e`. Outside a
+  journey, start nixie with
   [`startE2ENixie`](../../../apps/server/src/test-utils/start-e2e-nixie.ts) from
-  `@heynixie/server/test-utils`, except in a journey.
+  `@heynixie/server/test-utils`.
 - Put a helper that `e2e/` suites share in `src/test-utils/` of the package that owns what it
   starts, with its own test beside it, such as
   [`start-web-journey.ts`](../../../apps/server/src/test-utils/start-web-journey.ts).
 - Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`,
-  and start it with `startWebJourney`, which starts nixie from the test bundle and the web app.
+  and start it with `startWebJourney`, which starts nixie from the test bundle, then the built web
+  app.
