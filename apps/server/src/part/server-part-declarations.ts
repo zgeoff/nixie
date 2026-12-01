@@ -1,5 +1,6 @@
 import type { AnyPartDeclaration } from '../types';
 import { callsPartDeclarations } from './calls-part-declarations';
+import { channelsPartDeclarations } from './channels-part-declarations';
 import { devicesPartDeclarations } from './devices-part-declarations';
 import { frontPartDeclarations } from './front-part-declarations';
 import { memoryPartDeclarations } from './memory-part-declarations';
@@ -19,4 +20,5 @@ export const serverPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   ...restartSweepPartDeclarations,
   ...memoryPartDeclarations,
   ...workPartDeclarations,
+  ...channelsPartDeclarations,
 ];
