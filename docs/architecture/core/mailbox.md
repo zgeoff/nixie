@@ -63,16 +63,17 @@ JSON, for the one address that the account serves.
 - **Own address.** The account's inbox may serve other identities too. The host skips mail that
   names another identity of the account and not the assistant's address, and delivers every other
   mail, such as a list's.
-- **Batches.** A read hands over at most 25 mails and 32 MiB of raw mail. The cursor keeps the ids
-  that a read leaves and the place of a resync's listing, so the source stores each batch before the
-  next read, and a large backlog never sits in memory at once. A message over 30 MiB, which the
-  credential store's fetcher cannot buffer, arrives as a short stand-in that keeps its sender,
+- **Batches.** A read hands over a capped number of mails and a capped size of raw mail. The cursor
+  keeps the ids that a read leaves and the place of a resync's listing, so the source stores each
+  batch before the next read, and a large backlog never sits in memory at once. A message too large
+  for the credential store's fetcher to buffer, arrives as a short stand-in that keeps its sender,
   subject and Message-ID.
 - **Failures.** An answer that is not a success, a JMAP method error, or a reply whose call ID or
   method is not the request's makes `readChanges` answer `failed`, with the `Retry-After` time when
   Fastmail names one. A failure of `begin` carries the same time, and the source waits it. A reason
-  holds the status or the JMAP error type and nothing that Fastmail wrote, so no reason carries the
-  token. When a reply reports a new session state, the next call reads the session again.
+  holds only the status or the JMAP error type, never text that Fastmail wrote, because that text
+  could echo the token. When a reply reports a new session state, the next call reads the session
+  again.
 - **Send.** `send` uploads the message, imports it as a draft, submits it under the identity of the
   assistant's address, and then moves it to the sent mailbox. Each step is safe to repeat: an import
   of mail that Fastmail holds answers with that mail, a mail with a submission is not submitted
