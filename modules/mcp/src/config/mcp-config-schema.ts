@@ -48,7 +48,7 @@ function buildServerSchema(isTestBuild: boolean) {
         .string()
         .min(1)
         .max(200)
-        .refine((text) => !/[\r\n]/u.test(text), { message: 'a description is one line' })
+        .regex(/^[^\r\n]+$/u, { message: 'a description is one line' })
         .optional(),
     })
     .superRefine((server, issues) => {
