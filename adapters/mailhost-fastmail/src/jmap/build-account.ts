@@ -2,7 +2,7 @@ import type { JMAPClient } from './build-jmap-client';
 import { JMAPError } from './jmap-error';
 import { jmapSchemas } from './jmap-schemas';
 
-export type Role = 'inbox' | 'drafts' | 'sent';
+type Role = 'inbox' | 'drafts' | 'sent';
 
 export interface Account {
   readonly readMailboxID: (role: Role) => Promise<string>;
