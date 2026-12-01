@@ -6,9 +6,13 @@ import type { AttentionStatus } from './types';
 // `needs_consent` status past the grant's end, and no other write records either time. A store that
 // marks the connection as needing consent after its grant ended leaves the status from that end.
 export function pickStatusSince(
-  row: Pick<ConnectionRow, 'status' | 'status_since' | 'refresh_expires_at'>,
+  row: Pick<ConnectionRow, 'status' | 'status_since' | 'refresh_expires_at' | 'turned_off_at'>,
   status: AttentionStatus,
 ): number {
+  if (status === 'disconnected') {
+    return row.turned_off_at ?? row.status_since;
+  }
+
   const endsAtMs = row.refresh_expires_at;
 
   if (endsAtMs === null) {

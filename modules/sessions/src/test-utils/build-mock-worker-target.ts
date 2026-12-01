@@ -29,7 +29,7 @@ export function buildMockWorkerTarget(id: string, model: string): WorkerTarget {
     harness: bindHarness(profile),
     image: `image-${id}`,
     size: { vcpus: 1, memoryMiB: 512, diskMiB: 1024 },
-    modelGrant: { secret: id, host: 'models.example.test', env: {} },
+    readModelGrant: () => Promise.resolve({ secret: id, host: 'models.example.test', env: {} }),
     command: { argv: ['guest'], env: {} },
   };
 }

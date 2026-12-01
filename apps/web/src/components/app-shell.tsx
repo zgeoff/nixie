@@ -35,6 +35,7 @@ const entries = [
   { exact: false, label: 'Reminders', to: '/reminders' },
   { exact: false, label: 'Spending', to: '/spend', feature: 'spend' },
   { exact: false, label: 'Passkeys', to: '/passkeys' },
+  { exact: false, label: 'Admin', to: '/admin' },
   { exact: false, label: 'Connections', to: '/settings/connections', feature: 'google' },
   { exact: false, label: 'MCP servers', to: '/settings/mcp', feature: 'mcp' },
   { exact: false, label: 'Add a device', to: '/add-device', feature: 'devices' },

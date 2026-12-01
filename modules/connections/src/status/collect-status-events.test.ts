@@ -290,3 +290,95 @@ test('it leaves out the events of a connection that no longer lives', () => {
 
   expect(events).toStrictEqual([]);
 });
+
+test('it makes an event of a change into disconnected that names every tool it stopped', () => {
+  const ctx = setupTest();
+  const events = ctx.collect([ctx.buildStep(5, { kind: 'disconnected' })], {}, [0, 9]);
+
+  expect(events).toStrictEqual([
+    {
+      sequence: 5,
+      atMs: 5000,
+      who: ctx.who,
+      kind: 'changed',
+      status: 'disconnected',
+      reason: null,
+      lastSuccessAtMs: 4000,
+      removedTools: ['gmail.search', 'gmail.read'],
+    },
+  ]);
+});
+
+test('it makes an event of turning a connection on again', () => {
+  const ctx = setupTest();
+
+  const events = ctx.collect(
+    [ctx.buildStep(5, { kind: 'disconnected' }), ctx.buildStep(6, { kind: 'turned_on' })],
+    {},
+    [5, 9],
+  );
+
+  expect(events).toStrictEqual([{ sequence: 6, atMs: 6000, who: ctx.who, kind: 'turned_on' }]);
+});
+
+test('it makes no event of a renewal of consent while the connection is off', () => {
+  const ctx = setupTest();
+
+  const events = ctx.collect(
+    [
+      ctx.buildStep(5, { kind: 'disconnected' }),
+      ctx.buildStep(6, { kind: 'active', wasAttending: true }),
+    ],
+    {},
+    [5, 9],
+  );
+
+  expect(events).toStrictEqual([]);
+});
+
+test('it makes no event of a status that a renewal brings while the connection is off', () => {
+  const ctx = setupTest();
+
+  const events = ctx.collect(
+    [ctx.buildStep(5, { kind: 'disconnected' }), ctx.buildStep(6, { kind: 'expiring' })],
+    {},
+    [5, 9],
+  );
+
+  expect(events).toStrictEqual([]);
+});
+
+test('it makes an event of the break that stands when a connection that was off is turned on', () => {
+  const ctx = setupTest();
+
+  const events = ctx.collect(
+    [
+      ctx.buildStep(5, { kind: 'disconnected' }),
+      ctx.buildStep(6, { kind: 'needs_consent' }),
+      ctx.buildStep(7, { kind: 'turned_on' }),
+    ],
+    {},
+    [6, 9],
+  );
+
+  expect(events.map((event) => [event.kind, event.sequence])).toStrictEqual([
+    ['turned_on', 7],
+    ['changed', 7],
+  ]);
+});
+
+test('it makes no return event of a connection turned on after a renewal while it was off', () => {
+  const ctx = setupTest();
+
+  const events = ctx.collect(
+    [
+      ctx.buildStep(5, { kind: 'disconnected' }),
+      ctx.buildStep(6, { kind: 'active', wasAttending: true }),
+      ctx.buildStep(7, { kind: 'turned_on' }),
+    ],
+    {},
+    [0, 9],
+  );
+
+  expect(events.map((event) => event.kind)).toStrictEqual(['changed', 'turned_on']);
+});

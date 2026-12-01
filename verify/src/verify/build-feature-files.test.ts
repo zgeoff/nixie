@@ -155,6 +155,7 @@ test('it flags the Google journeys and the smoke journeys alone for a change to 
     ...smokeFeatures,
     'google-connections',
     'google-off',
+    'admin-page',
     'gmail-tools',
     'gmail-wake',
     'calendar-tools',

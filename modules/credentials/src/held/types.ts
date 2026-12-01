@@ -1,3 +1,5 @@
+import type { WriteGuard } from '@heynixie/log/records';
+
 export type CredentialStatus = 'active' | 'failing' | 'needs_consent';
 
 export type FailingReason = 'unauthorised' | 'service_error' | 'no_answer';
@@ -45,7 +47,25 @@ export interface HeldClient {
   readonly connectorID?: string;
 }
 
+// A stored key as the backend holds it, opened.
+export interface StoredSecret {
+  readonly value: string;
+
+  // the keyed fingerprint of the value, which shows a replacement without showing the value
+  readonly fingerprint: string;
+  readonly updatedAtMs: number;
+}
+
+// What the user may read of a stored key: that it exists, and which value it is.
+export interface StoredInfo {
+  readonly name: string;
+  readonly fingerprint: string;
+  readonly updatedAtMs: number;
+}
+
 export type WriteTokenResult = 'saved' | 'removed';
+
+export type WriteStoredResult = 'saved' | 'refused';
 
 // The OAuth client that issued a token, and the removal counter the caller read for it. A token
 // write checks it in the write transaction, so a client removed after the caller's last check never
@@ -108,6 +128,22 @@ export interface HeldBackend {
     state: HeldState,
     expectedCounter: number,
   ) => Promise<WriteTokenResult>;
+
+  // The key stored under a name, or null when none is stored or its key is gone.
+  readonly readStored: (name: string) => Promise<StoredSecret | null>;
+
+  // What each stored key shows, with no value.
+  readonly readStoredInfo: () => Promise<readonly StoredInfo[]>;
+
+  // Seals the value under a key of its own and saves it under the name. A key stored before is
+  // replaced, and its old key is deleted once the new row commits. The guard runs in the write
+  // transaction, and a refusal saves nothing and leaves the key stored before.
+  readonly writeStored: (
+    name: string,
+    value: string,
+    fingerprint: string,
+    guard?: WriteGuard,
+  ) => Promise<WriteStoredResult>;
   readonly createKey: () => Promise<string>;
   readonly removeKey: (keyID: string) => Promise<void>;
 

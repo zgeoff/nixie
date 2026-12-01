@@ -44,6 +44,9 @@ interface ConnectionTableRow {
   readonly missing_scopes: Generated<string>;
   readonly refresh_expires_at: number | null;
   readonly token_fingerprint: string | null;
+
+  // when the user turned the connection off, or null while it is on
+  readonly turned_off_at: number | null;
 }
 
 interface ConsentRequestRow {
@@ -59,6 +62,15 @@ interface ConsentRequestRow {
   readonly claimed_at: number | null;
   readonly created_at: number;
   readonly expires_at: number;
+}
+
+// A key that the user stored for a model profile, sealed under a key of its own.
+interface StoredCredentialRow {
+  readonly name: string;
+  readonly key_id: string;
+  readonly value_sealed: Uint8Array<ArrayBuffer>;
+  readonly fingerprint: string;
+  readonly updated_at: number;
 }
 
 interface KeyMarkRow {
@@ -88,6 +100,7 @@ export type ConnectionTables = CheckedTables<
     connections: ConnectionTableRow;
     consent_requests: ConsentRequestRow;
     key_marks: KeyMarkRow;
+    stored_credentials: StoredCredentialRow;
     connection_addresses: ConnectionAddressRow;
   }>
 >;
@@ -190,7 +203,7 @@ export interface ConnectionState {
 
   // the short ID
   readonly connection: string;
-  readonly status: 'active' | 'failing' | 'needs_consent' | 'expiring';
+  readonly status: 'active' | 'failing' | 'needs_consent' | 'expiring' | 'disconnected';
   readonly scopes: readonly string[];
 }
 
@@ -201,7 +214,13 @@ export interface ListedConnection {
   // null for a forgotten connection
   readonly label: string | null;
   readonly account: string | null;
-  readonly status: 'active' | 'failing' | 'needs_consent' | 'expiring' | 'forgotten';
+  readonly status:
+    | 'active'
+    | 'failing'
+    | 'needs_consent'
+    | 'expiring'
+    | 'disconnected'
+    | 'forgotten';
   readonly reason: 'unauthorised' | 'service_error' | 'no_answer' | null;
   readonly statusSince: number;
   readonly lastSuccessAt: number | null;
@@ -212,6 +231,12 @@ export interface ListedConnection {
   // null while the connection lives
   readonly forget: ForgetState | null;
 }
+
+export type TurnConnectionResult =
+  | { readonly kind: 'changed' }
+  | { readonly kind: 'unchanged' }
+  | { readonly kind: 'refused' }
+  | { readonly kind: 'connection_not_found' };
 
 export type ForgetConnectionResult =
   | { readonly kind: 'forgotten'; readonly connectionID: string; readonly state: ForgetState }

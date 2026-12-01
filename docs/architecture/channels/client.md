@@ -567,6 +567,39 @@ Each link between the pages carries the parameter along.
 - The record forget's confirmation lists the active notes that link to the record, with "A private
   note" in place of a private note's title.
 
+## The admin page
+
+`/admin` holds the controls that correct nixie's own state, in 4 sections. The page reads from the
+procedures of the `admin` namespace and the `connections` namespace, and its Admin entry sits in the
+app shell's bar.
+
+- **Health** reads `admin.readHealth` and asks for no passkey. It shows whether the model gateway
+  answers and which routes sit at a limit, the status of each ChatGPT plan login, and the time of
+  the last backup that reached the repository. The plan logins come from the gateway's
+  `GET /chatgpt-logins`, and the page never shows a token, an email address or an account ID. A
+  deployment with no gateway reads "Off", and one whose gateway does not answer reads "Not
+  answering".
+- **Model keys** lists each name that a model profile holds as `stored:<name>`, with the profiles
+  that use it and the fingerprint of its key. A password field adds or replaces the key through
+  `admin.setModelKey`. The key goes to the server and never comes back: the page shows the
+  fingerprint only, the key stays out of the passkey's binding, the audit record and the query
+  cache, and the field empties when the call answers.
+- **Connections** shows a switch for each connection that is not forgotten, which calls
+  `connections.turnOff` or `connections.turnOn`, as
+  [Google connections](../connectors/google-connections.md#turning-a-connection-off) describes. The
+  section shows only when the `google` feature is on.
+- **Pages that correct state in place** links to spending, proposals and mandates. The spending page
+  keeps its own reset of a count.
+
+Each call that changes something asks for a passkey as a risky approval does. The page sends the
+call without an assertion, and on `PASSKEY_REQUIRED` asks the passkey and sends the call again. An
+earlier tap covers the check inside its window. The binding of the assertion holds the `admin` kind,
+the action and the target, which is the stored name or the connection's short ID. A call with no
+passkey registered answers `NO_PASSKEY`, and one whose assertion binds another target or action
+answers `PASSKEY_FAILED`. Each refusal leaves the state as it was. The write checks again, in its
+own transaction, that the session is live, so a device revoked after the passkey check changes
+nothing and gets `UNAUTHORIZED`.
+
 ## The connections pages
 
 Settings → Connections is 2 routes: `/settings/connections` lists the connections and the Google
@@ -593,15 +626,15 @@ setup, and `/settings/connections/<connection>` shows one connection. The return
 
 ## The app shell
 
-Every page sits in one shell, which the root route renders. Its bar holds 20 links: Conversation,
+Every page sits in one shell, which the root route renders. Its bar holds 21 links: Conversation,
 Call, Memory, Proposals, Mandates, Moments, Tasks, Ended runs, Files, Images, Computer, Device view,
-Notebook, Definitions, Reminders, Spending, Passkeys, Connections, MCP servers and Add a device. The
-link of the current page carries `aria-current="page"`, and a detail page marks its parent, so a
-task marks Tasks. A page with no entry marks nothing. Below 768px the links fold into a menu button
-that opens a side drawer. The drawer is a native modal dialog, so the rest of the page goes inert
-while it is open. It closes on a link tap, on Escape and on a tap outside it, and focus returns to
-the menu button. CSS alone switches between the bar and the button, so the server render matches the
-client. The conversation fills the height below the bar.
+Notebook, Definitions, Reminders, Spending, Passkeys, Admin, Connections, MCP servers and Add a
+device. The link of the current page carries `aria-current="page"`, and a detail page marks its
+parent, so a task marks Tasks. A page with no entry marks nothing. Below 768px the links fold into a
+menu button that opens a side drawer. The drawer is a native modal dialog, so the rest of the page
+goes inert while it is open. It closes on a link tap, on Escape and on a tap outside it, and focus
+returns to the menu button. CSS alone switches between the bar and the button, so the server render
+matches the client. The conversation fills the height below the bar.
 
 ## Approvals
 

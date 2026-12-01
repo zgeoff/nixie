@@ -104,7 +104,9 @@ export interface WorkerTarget {
   readonly harness: Harness;
   readonly image: string;
   readonly size: SandboxLimits;
-  readonly modelGrant: GrantSpec;
+
+  // the grant of the profile's key as it stands now, which a replaced stored key changes
+  readonly readModelGrant: () => Promise<GrantSpec>;
   readonly command: GuestCommand;
 }
 

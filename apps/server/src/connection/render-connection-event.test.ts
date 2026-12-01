@@ -106,3 +106,28 @@ test('it renders a break that lasted with the time it began', () => {
     'The google connection "Work" (sam@example.com) has been broken since Wed 18 Nov, 09:00, London. Tell the owner once, at a natural moment.',
   );
 });
+
+test('it renders a change into disconnected with the tools it stopped and where to turn it on', () => {
+  const ctx = setupTest();
+
+  const line = ctx.render({
+    ...ctx.base,
+    kind: 'changed',
+    status: 'disconnected',
+    reason: null,
+    lastSuccessAtMs: Date.parse('2026-11-20T08:30:00Z'),
+    removedTools: ['gmail.search'],
+  });
+
+  expect(line).toBe(
+    'The google connection "Work" (sam@example.com) is now disconnected. Last success Fri 20 Nov, 08:30, London. Calls to these tools stop: gmail.search. You turned it off. Turn it on again in Admin.',
+  );
+});
+
+test('it renders the turn on of a connection as a line that needs no new consent', () => {
+  const ctx = setupTest();
+
+  expect(ctx.render({ ...ctx.base, kind: 'turned_on' })).toBe(
+    'The google connection "Work" (sam@example.com) is turned on again. It works with no new consent.',
+  );
+});

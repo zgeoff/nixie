@@ -5,6 +5,7 @@ import { deriveFingerprintKey } from '../fingerprint/derive-fingerprint-key';
 import { createOwnValueSet } from '../own-values/create-own-value-set';
 import type { OwnValueSet } from '../own-values/create-own-value-set';
 import type { FileCredentialRef, ResolveCredential, SecretsFile } from '../types';
+import { createInMemoryHeldBackend } from './create-in-memory-held-backend';
 
 export interface TestCredentials {
   readonly resolveCredential: ResolveCredential;
@@ -47,6 +48,13 @@ export async function createTestCredentials(
   const addresses = buildSiteAddresses(site);
   const siteTest = site === undefined ? {} : { test: buildSiteTest(site) };
 
+  const recorder = {
+    write: () => Promise.resolve(),
+    readOpenRefreshes: () => Promise.resolve([]),
+  };
+
+  const backend = createInMemoryHeldBackend({ recorder });
+
   const store = createCredentialStore({
     secrets: {
       readFileValue: (ref: FileCredentialRef) => file[ref.group][ref.name] ?? '',
@@ -55,6 +63,7 @@ export async function createTestCredentials(
     },
     resolveHost: () => Promise.resolve(addresses),
     denied: [],
+    held: () => ({ backend, recorder }),
     ...siteTest,
   });
 

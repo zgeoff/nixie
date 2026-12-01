@@ -57,6 +57,7 @@ fails a PR that changes a feature with no verdict.
 | notebook-pages     | Browse, retire and forget notes              | [references/feature-notebook-pages.md](references/feature-notebook-pages.md)         |
 | google-connections | Connect a Google account and forget it       | [references/feature-google-connections.md](references/feature-google-connections.md) |
 | google-off         | Turn Google off                              | [references/feature-google-off.md](references/feature-google-off.md)                 |
+| admin-page         | Read health, meet the passkey                | [references/feature-admin-page.md](references/feature-admin-page.md)                 |
 | mcp-servers        | Connect an MCP server, and call its tool     | [references/feature-mcp-servers.md](references/feature-mcp-servers.md)               |
 | computer-shell     | Write and read back a shell file             | [references/feature-computer-shell.md](references/feature-computer-shell.md)         |
 | computer-browser   | Open a page in the assistant's browser       | [references/feature-computer-browser.md](references/feature-computer-browser.md)     |
@@ -76,16 +77,16 @@ fails a PR that changes a feature with no verdict.
 | spend-routes       | Read each route's counts                     | [references/feature-spend-routes.md](references/feature-spend-routes.md)             |
 | device-in-browser  | Open the browser's own device full screen    | [references/feature-device-in-browser.md](references/feature-device-in-browser.md)   |
 | device-view        | Open the browser's own device                | [references/feature-device-view.md](references/feature-device-view.md)               |
-| live-updates       | Pause from the host, see it on the page      | [references/feature-live-updates.md](references/feature-live-updates.md)             |
+| live-updates       | Pause from the host, see it                  | [references/feature-live-updates.md](references/feature-live-updates.md)             |
 | device-screen      | Enrol a device and see a picture on it       | [references/feature-device-screen.md](references/feature-device-screen.md)           |
 | mail-wake          | Mail wakes the chat                          | [references/feature-mail-wake.md](references/feature-mail-wake.md)                   |
 | phone-text         | A text wakes the chat                        | [references/feature-phone-text.md](references/feature-phone-text.md)                 |
-| gmail-tools        | Search and read a mail, and approve a reply  | [references/feature-gmail-tools.md](references/feature-gmail-tools.md)               |
+| gmail-tools        | Read a mail, approve a reply                 | [references/feature-gmail-tools.md](references/feature-gmail-tools.md)               |
 | gmail-wake         | A matching Gmail mail wakes the chat         | [references/feature-gmail-wake.md](references/feature-gmail-wake.md)                 |
-| calendar-tools     | Read the calendar, and approve an invitation | [references/feature-calendar-tools.md](references/feature-calendar-tools.md)         |
+| calendar-tools     | Read the calendar, approve an invite         | [references/feature-calendar-tools.md](references/feature-calendar-tools.md)         |
 | drive-tools        | Search the files, and create a text file     | [references/feature-drive-tools.md](references/feature-drive-tools.md)               |
 | conversation-reset | Reset the conversation from the host         | [references/feature-conversation-reset.md](references/feature-conversation-reset.md) |
-| device-layout      | Lay out a screen in regions, and change them | [references/feature-device-layout.md](references/feature-device-layout.md)           |
+| device-layout      | Lay out a screen in regions                  | [references/feature-device-layout.md](references/feature-device-layout.md)           |
 
 <!-- /wringer:features -->
 

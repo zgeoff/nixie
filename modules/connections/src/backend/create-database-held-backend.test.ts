@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { CredentialRemovedError } from '@heynixie/credentials';
 import { buildHeldSpec } from '@heynixie/credentials/test-utils';
+import { readRecordKeys } from '@heynixie/log/records';
 import { createDatabaseTestStore } from '../test-build/create-database-test-store';
 import { startConnectionsHarness } from '../test-utils/start-connections-harness';
+import type { ConnectionTables } from '../types';
 import { createDatabaseHeldBackend } from './create-database-held-backend';
 
 async function setupTest() {
@@ -268,4 +270,82 @@ test('it drops the secret and the key of a client that is removed', async () => 
   const keysAfter = await ctx.readKeyIDs();
 
   expect([client, keysBefore.length - keysAfter.length]).toStrictEqual([null, 1]);
+});
+
+test('it keeps a stored key sealed, and a restart reads it back with its fingerprint', async () => {
+  const ctx = await setupTest();
+
+  await ctx.held.backend.writeStored('work-key', 'sk-stored-value-1', 'a1b2c3d4');
+
+  const row = await ctx.log.writer.db
+    .$extendTables<ConnectionTables>()
+    .selectFrom('stored_credentials')
+    .select(['value_sealed'])
+    .executeTakeFirstOrThrow();
+
+  const restarted = await ctx.restart().readStored('work-key');
+
+  expect({
+    leaks: Buffer.from(row.value_sealed).includes('sk-stored-value-1'),
+    read: restarted === null ? null : [restarted.value, restarted.fingerprint],
+  }).toStrictEqual({ leaks: false, read: ['sk-stored-value-1', 'a1b2c3d4'] });
+});
+
+test('it replaces a stored key and deletes the key that sealed the old value', async () => {
+  const ctx = await setupTest();
+
+  await ctx.held.backend.writeStored('work-key', 'sk-stored-value-1', 'a1b2c3d4');
+
+  const first = await ctx.log.writer.db
+    .$extendTables<ConnectionTables>()
+    .selectFrom('stored_credentials')
+    .select('key_id')
+    .executeTakeFirstOrThrow();
+
+  await ctx.held.backend.writeStored('work-key', 'sk-stored-value-2', 'e5f6a7b8');
+
+  const oldKeys = await readRecordKeys(ctx.log, [first.key_id]);
+  const read = await ctx.held.backend.readStored('work-key');
+  const infos = await ctx.held.backend.readStoredInfo();
+
+  expect({
+    oldKeyGone: oldKeys.get(first.key_id) ?? null,
+    value: read?.value,
+    info: infos.map((info) => [info.name, info.fingerprint]),
+  }).toStrictEqual({
+    oldKeyGone: null,
+    value: 'sk-stored-value-2',
+    info: [['work-key', 'e5f6a7b8']],
+  });
+});
+
+test('it stores nothing and removes the key it made when its guard refuses the write', async () => {
+  const ctx = await setupTest();
+
+  await ctx.held.backend.writeStored('work-key', 'sk-stored-value-1', 'a1b2c3d4');
+
+  const keysBefore = await ctx.readKeyIDs();
+
+  const result = await ctx.held.backend.writeStored(
+    'work-key',
+    'sk-stored-value-2',
+    'e5f6a7b8',
+    () => Promise.resolve(false),
+  );
+
+  const read = await ctx.held.backend.readStored('work-key');
+  const keysAfter = await ctx.readKeyIDs();
+
+  expect({ result, value: read?.value, keysAfter }).toStrictEqual({
+    result: 'refused',
+    value: 'sk-stored-value-1',
+    keysAfter: keysBefore,
+  });
+});
+
+test('it reads no stored key for a name that holds none', async () => {
+  const ctx = await setupTest();
+  const read = await ctx.held.backend.readStored('work-key');
+
+  expect(read).toBeNull();
 });

@@ -2,7 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { Definitions, Log } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
-import { bindHarness, grantModelSecret, resolveModelCredentials } from '@heynixie/models';
+import { bindHarness, resolveModelCredentials } from '@heynixie/models';
 import { sandboxSizes } from '@heynixie/sandbox';
 import type { TaskStartBounds, WorkerRunsConfig } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
@@ -12,6 +12,8 @@ import { getHarnessImage } from '../task/get-harness-image';
 import type { SystemTaskOptions } from '../task/make-system-task-runner';
 import { makeSystemTaskRunner } from '../task/make-system-task-runner';
 import type { TurnStop } from '../types';
+import { resolveModelGrant } from '../utils/resolve-model-grant';
+import type { ModelGrantHolder } from '../utils/resolve-model-grant';
 import { buildWorkerRunTool } from './build-worker-run-tool';
 import { makeWorkerSlots } from './make-worker-slots';
 import type { WorkerDeps, WorkerSkills, WorkerTarget } from './types';
@@ -43,7 +45,8 @@ export interface WorkerTool {
 }
 
 // The model's secret goes in at start, so a deployment that lacks it fails here and not at the first
-// worker. A stop refuses every later call and waits for the destroys in flight.
+// worker, except a stored key, which waits for the first worker. A stop refuses every later call and
+// waits for the destroys in flight.
 export const startWorkerTool = makeSystemTaskRunner<WorkerToolOptions, WorkerTool>({
   role: 'worker',
   entry: 'turn',
@@ -54,6 +57,7 @@ export const startWorkerTool = makeSystemTaskRunner<WorkerToolOptions, WorkerToo
     );
 
     const targets = new Map<string, WorkerTarget>();
+    const grants: ModelGrantHolder['grants'] = new Map();
 
     // One target and one secret for each distinct profile, so a missing credential fails the start.
     const createTarget = async (profile: ResolvedProfile): Promise<WorkerTarget> => {
@@ -65,19 +69,20 @@ export const startWorkerTool = makeSystemTaskRunner<WorkerToolOptions, WorkerToo
 
       const harness = bindHarness(profile.profile);
 
-      const secret = await grantModelSecret(profile, harness, {
-        store: options.credentials.store,
-        sandboxes: options.sandboxes,
-      });
-
       const target: WorkerTarget = {
         profile,
         harness,
         image: getHarnessImage(options.images, harness.imageKey),
         size: sandboxSizes[harness.sizeRows.systemTask],
-        modelGrant: harness.buildGrant(secret),
+        readModelGrant: () => resolveModelGrant({ options, grants }, profile),
         command: buildGuestCommand(options.sandboxes, harness.guest, 'turn'),
       };
+
+      // A stored key sits in the database, which starts after this tool, so its grant waits for the
+      // first worker.
+      if (profile.credential?.backend !== 'stored') {
+        await target.readModelGrant();
+      }
 
       targets.set(profile.profile.id, target);
 

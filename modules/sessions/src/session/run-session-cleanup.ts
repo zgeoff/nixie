@@ -8,10 +8,11 @@ import { runGuestPurge } from '../utils/run-guest-purge';
 import { waitForStepEnd } from '../utils/wait-for-step-end';
 import { writeSessionInvalidated } from './write-session-invalidated';
 
+// A null sandbox is a runner that holds no key yet, so no guest holds a session to purge.
 type CleanupRun = Pick<
   ConversationRun,
-  'context' | 'harness' | 'sandbox' | 'command' | 'session' | 'clearFetchPauses'
->;
+  'context' | 'harness' | 'command' | 'session' | 'clearFetchPauses'
+> & { readonly sandbox: ConversationRun['sandbox'] | null };
 
 export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): Promise<void> {
   return run.session.withInvalidation(async (lastStep, stopping) => {
@@ -22,7 +23,10 @@ export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): 
     await writeSessionInvalidated(run.context, cause);
     await removeSummaryKeys(run.context.log, conversationTaskID);
     await removeWebFetchThread(run.context.log, conversationTaskID);
-    await runGuestPurge(run);
+
+    if (run.sandbox !== null) {
+      await runGuestPurge({ harness: run.harness, sandbox: run.sandbox, command: run.command });
+    }
 
     await writeRecords(run.context.log, [
       {

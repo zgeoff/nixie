@@ -2,6 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { codeFileSchema } from '../file/code-file-schema';
 import { sentSpanSchema } from '../span/span-schema';
+import { adminContract } from './admin-contract';
 import { approvalContract } from './approval-contract';
 import { callsContract } from './calls-contract';
 import { computerContract } from './computer-contract';
@@ -376,6 +377,7 @@ export const contract = {
   approvals: approvalContract,
   passkeys: passkeyContract,
   places: placesContract,
+  admin: adminContract,
   live: { follow: followLive },
   records: { readPayload: readPayloadContract },
   sessions: {

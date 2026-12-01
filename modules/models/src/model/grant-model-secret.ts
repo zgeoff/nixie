@@ -29,14 +29,7 @@ export async function grantModelSecret(
     host: baseURL.hostname,
   };
 
-  const source =
-    resolved.credential === null
-      ? { hostHeld: true as const }
-      : options.store.register(resolved.credential, {
-          kind: 'model',
-          label: resolved.profile.id,
-          origins: [baseURL.origin],
-        });
+  const source = pickGrantSource(resolved, options.store, baseURL.origin);
 
   const granted: GrantedSecret = await options.store.grant(source, options.sandboxes, request);
 
@@ -47,4 +40,22 @@ export async function grantModelSecret(
     ...(granted.reference === undefined ? {} : { reference: granted.reference }),
     ...(granted.fingerprint === undefined ? {} : { fingerprint: granted.fingerprint }),
   };
+}
+
+function pickGrantSource(resolved: ResolvedProfile, store: CredentialStore, origin: string) {
+  const credential = resolved.credential;
+
+  if (credential === null) {
+    return { hostHeld: true as const };
+  }
+
+  if (credential.backend === 'stored') {
+    return { stored: credential };
+  }
+
+  return store.register(credential, {
+    kind: 'model',
+    label: resolved.profile.id,
+    origins: [origin],
+  });
 }

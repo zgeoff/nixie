@@ -4,10 +4,15 @@
 export const connectionStatusText = {
   reconnectPlace: 'Settings → Connections',
 
+  // what to tell the model to do about a status: reconnect a connection, or ask the user to turn a
+  // connection that they turned off back on
+  reconnectFix: ' Reconnect it in {{ place }}.',
+  turnOnFix: ' You turned it off. Turn it on again in Admin.',
+
   statusIntro: 'Connections that need attention:',
 
   statusLine:
-    '- {{ connector }} connection "{{ label }}"{{ account }}: {{ status }}{{ reason }} since {{ since }}; last success {{ lastSuccess }}.{{ removed }} Reconnect it in {{ place }}.',
+    '- {{ connector }} connection "{{ label }}"{{ account }}: {{ status }}{{ reason }} since {{ since }}; last success {{ lastSuccess }}.{{ removed }}{{ fix }}',
 
   noSuccess: 'none yet',
 
@@ -25,13 +30,16 @@ export const connectionStatusText = {
   ].join('\n'),
 
   changedLine:
-    'The {{ connector }} connection "{{ label }}"{{ account }} is now {{ status }}{{ reason }}. Last success {{ lastSuccess }}.{{ removed }} Reconnect it in {{ place }}.',
+    'The {{ connector }} connection "{{ label }}"{{ account }} is now {{ status }}{{ reason }}. Last success {{ lastSuccess }}.{{ removed }}{{ fix }}',
 
   returnedLine:
     'The {{ connector }} connection "{{ label }}"{{ account }} is active again. {{ failed }}{{ runs }}',
 
   lastedLine:
     'The {{ connector }} connection "{{ label }}"{{ account }} has been broken since {{ since }}. Tell the owner once, at a natural moment.',
+
+  turnedOnLine:
+    'The {{ connector }} connection "{{ label }}"{{ account }} is turned on again. It works with no new consent.',
 
   accountPart: ' ({{ account }})',
 
@@ -45,5 +53,6 @@ export const connectionStatusText = {
     needs_consent: 'needs consent',
     failing: 'failing',
     expiring: 'expiring',
+    disconnected: 'disconnected',
   },
 } as const;

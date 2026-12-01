@@ -30,6 +30,7 @@ export async function listConnections(context: ServiceContext): Promise<ListedCo
       const status = pickConnectionStatus({
         binding: row.binding,
         status: row.status,
+        isOff: row.turned_off_at !== null,
         refreshExpiresAtMs: row.refresh_expires_at,
         nowMs: context.now(),
       });

@@ -5,13 +5,12 @@ import { toErrorFields } from '@heynixie/logger';
 import type { ResolvedProfile } from '@heynixie/models';
 import {
   SandboxCountsUnreachableError,
-  bindHarness,
-  grantModelSecret,
   modelSessionCleanupCompletedCodec,
   modelSessionInvalidatedCodec,
+  probeStoredKeyMissing,
   resolveModelCredentials,
 } from '@heynixie/models';
-import type { GrantSpec } from '@heynixie/sandbox';
+import type { Sandbox } from '@heynixie/sandbox';
 import { readSandboxOwners } from '@heynixie/sandbox';
 import type { TaskRun } from '@heynixie/tasks/runs';
 import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/task';
@@ -32,6 +31,8 @@ import type { SessionCleanupCause } from '../types';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import type { SessionGuard } from '../utils/make-session-guard';
 import { makeSessionGuard } from '../utils/make-session-guard';
+import { resolveModelGrant } from '../utils/resolve-model-grant';
+import type { ModelGrantHolder } from '../utils/resolve-model-grant';
 import { runGuestPurge } from '../utils/run-guest-purge';
 import { waitForStepEnd } from '../utils/wait-for-step-end';
 import { buildLimitResult } from './build-limit-result';
@@ -68,12 +69,11 @@ export interface SandboxRunner {
 
 type TaskImpActor = Actor<typeof taskImpMachine>;
 
-interface TaskRunner {
+interface TaskRunner extends ModelGrantHolder {
   readonly options: SandboxRunnerOptions;
   readonly session: SystemTaskSession;
   readonly profiles: Readonly<Record<string, ResolvedProfile>>;
 
-  readonly grants: Map<string, Promise<GrantSpec>>;
   readonly imps: Map<string, TaskImpActor>;
 
   // the version hash that each running endpoint started with, null for a task that has none
@@ -99,8 +99,10 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     };
 
     // The task role's secret goes in at start, so a deployment that lacks it fails here and not at
-    // the first started task.
-    await resolveModelGrant(runner, session.profile);
+    // the first started task. A stored key that no one has added yet waits for the first step.
+    if (!(await probeStoredKeyMissing(options.credentials.store, session.profile))) {
+      await resolveModelGrant(runner, session.profile);
+    }
 
     session.defer(() => {
       runner.shutdown.abort(new Error('nixie is stopping'));
@@ -122,37 +124,6 @@ export const startSandboxRunner = makeSystemTaskRunner<SandboxRunnerOptions, San
     };
   },
 });
-
-function resolveModelGrant(runner: TaskRunner, profile: ResolvedProfile): Promise<GrantSpec> {
-  const held = runner.grants.get(profile.profile.id);
-
-  if (held !== undefined) {
-    return held;
-  }
-
-  const granted = createModelGrant(runner, profile);
-
-  runner.grants.set(profile.profile.id, granted);
-
-  return granted;
-}
-
-// A failed add leaves no grant behind, so the next step that needs the profile tries again.
-async function createModelGrant(runner: TaskRunner, profile: ResolvedProfile): Promise<GrantSpec> {
-  const harness = bindHarness(profile.profile);
-
-  try {
-    const secret = await grantModelSecret(profile, harness, {
-      store: runner.options.credentials.store,
-      sandboxes: runner.options.sandboxes,
-    });
-
-    return harness.buildGrant(secret);
-  } catch (error) {
-    runner.grants.delete(profile.profile.id);
-    throw error;
-  }
-}
 
 async function stopTaskImps(runner: TaskRunner): Promise<void> {
   const imps = [...runner.imps.values()];
@@ -291,7 +262,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
         toolUseMetaKey: run.harness.toolUseMetaKey,
       });
     },
-    readSandbox: (id) => options.sandboxes.read(id),
+    readSandbox: (id) => readCurrentSandbox(runner, taskID, id),
     createSandbox: async () => {
       const run = await readStartedRun(runner, taskID);
       const modelGrant = await resolveModelGrant(runner, run.profile);
@@ -316,6 +287,25 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
       options.log('sandbox_runner.sleep_failed', { taskID, ...toErrorFields(error) }, 'error');
     },
   };
+}
+
+// The task's imp keeps its sandbox from step to step. A sandbox whose grant names an older stored
+// key is no sandbox to keep, so the imp makes a new one that holds the replaced key.
+async function readCurrentSandbox(
+  runner: TaskRunner,
+  taskID: string,
+  id: string,
+): Promise<Sandbox | null> {
+  const current = await runner.options.sandboxes.read(id);
+
+  if (current === null) {
+    return null;
+  }
+
+  const run = await readStartedRun(runner, taskID);
+  const modelGrant = await resolveModelGrant(runner, run.profile);
+
+  return current.spec.grants.some((grant) => Bun.deepEquals(grant, modelGrant)) ? current : null;
 }
 
 // A forget's cleanup waits for the whole step, the imp's acquire and release included, so its purge

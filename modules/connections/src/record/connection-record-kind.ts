@@ -7,7 +7,9 @@ export type ConnectionRecordKind =
   | 'connection.call_failed'
   | 'connection.status_reached'
   | 'connection.break_lasted'
-  | 'connection.run_without';
+  | 'connection.run_without'
+  | 'connection.turned_off'
+  | 'connection.turned_on';
 
 declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry

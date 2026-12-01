@@ -7,7 +7,7 @@ export interface RetryConfig {
 // What the model learns from `connection_unavailable`: the status that stops the connection's
 // tools and where the user reconnects it. A call that names a forgotten connection carries none.
 export interface ConnectionUnavailable {
-  readonly status?: 'needs_consent' | 'failing' | 'expiring';
+  readonly status?: 'needs_consent' | 'failing' | 'expiring' | 'disconnected';
   readonly reason?: 'unauthorised' | 'service_error' | 'no_answer';
 
   // when the status began

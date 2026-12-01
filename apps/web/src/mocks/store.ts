@@ -3,14 +3,11 @@ import { workerViewSchema } from '@heynixie/contract';
 import { Collection } from '@msw/data';
 import { z } from 'zod';
 import { approvalRows } from './approval-rows';
-import { deviceStore } from './device-store';
 import { fileRows } from './file-rows';
 import { mockSequence } from './mock-sequence';
-import { mockViewStore } from './mock-view-store';
 import { passkeyChecks, passkeyRows } from './passkey-rows';
-import { pauseStore } from './pause-store';
 import { placeRows } from './place-rows';
-import { spendStore } from './spend-store';
+import { resetSubStores } from './reset-sub-stores';
 import { taskRows } from './task-rows';
 import { unknownOutcomeRows } from './unknown-outcome-rows';
 
@@ -543,10 +540,7 @@ export const store = {
       collection.clear();
     }
 
-    deviceStore.reset();
-    pauseStore.reset();
-    spendStore.reset();
-    mockViewStore.reset();
+    resetSubStores();
 
     mockSequence.lastSequence = 0;
   },

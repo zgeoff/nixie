@@ -61,7 +61,7 @@ export const lastFeatures = [
   },
   {
     name: 'live-updates',
-    summary: 'Pause from the host, see it on the page',
+    summary: 'Pause from the host, see it',
     ...buildFeatureFiles('live-updates'),
   },
   {
@@ -81,7 +81,7 @@ export const lastFeatures = [
   },
   {
     name: 'gmail-tools',
-    summary: 'Search and read a mail, and approve a reply',
+    summary: 'Read a mail, approve a reply',
     ...buildFeatureFiles('gmail-tools'),
   },
   {
@@ -91,7 +91,7 @@ export const lastFeatures = [
   },
   {
     name: 'calendar-tools',
-    summary: 'Read the calendar, and approve an invitation',
+    summary: 'Read the calendar, approve an invite',
     ...buildFeatureFiles('calendar-tools'),
   },
   {
@@ -106,7 +106,7 @@ export const lastFeatures = [
   },
   {
     name: 'device-layout',
-    summary: 'Lay out a screen in regions, and change them',
+    summary: 'Lay out a screen in regions',
     ...buildFeatureFiles('device-layout'),
   },
 ] as const;

@@ -784,3 +784,42 @@ test.each([
       'a provider pin changes the request body, which nixie does only for a profile outside Claude',
   });
 });
+
+test('it reads a profile that names a stored credential beside the deployment form', () => {
+  const result = modelsConfigSchema.safeParse({
+    profiles: {
+      'chat-stored': {
+        harness: 'agent-sdk',
+        base_url: 'https://api.anthropic.com',
+        credential: 'stored:work-key',
+        auth_header: 'x-api-key',
+        model: 'claude-sonnet-5-5',
+        effort: 'medium',
+      },
+    },
+    roles: { conversation: 'chat-stored' },
+  });
+
+  expect(result.data?.profiles['chat-stored']?.credential).toBe('stored:work-key');
+});
+
+test.each(['stored:', 'stored:Work Key', 'vault:work-key'])(
+  'it refuses the credential %p',
+  (credential) => {
+    const result = modelsConfigSchema.safeParse({
+      profiles: {
+        chat: {
+          harness: 'agent-sdk',
+          base_url: 'https://api.anthropic.com',
+          credential,
+          auth_header: 'x-api-key',
+          model: 'claude-sonnet-5-5',
+          effort: 'medium',
+        },
+      },
+      roles: { conversation: 'chat' },
+    });
+
+    expect(result.success).toBe(false);
+  },
+);

@@ -14,8 +14,9 @@ conversation runs its turns on its role's profile.
 The deployment configuration holds the profiles, each under its ID, and the role map: the
 conversation, other tasks, workers, the checker and voice calls. The `call` role is the one a
 [voice call](../channels/calls.md#the-call-thread) runs its turns on. The models module owns the
-schema of that section, and the server composes it into the root schema of the whole file, which
-refuses a key no module reads, so a typo never passes as a default.
+schema of that section, and the server composes it into the root schema of the whole file. The
+loader drops a key no module reads and logs a warning that names it, so check the log after a typo:
+the setting keeps its default.
 
 The conversation role is the one role nixie needs, and the schema refuses a file that leaves it
 unset, so nixie stops at start rather than failing its first turn. A role left unset uses the
@@ -307,7 +308,11 @@ that session's cache. The checker passes no lifetime setting.
 ## Credentials
 
 A profile holds a reference to its credential, never the credential. A reference reads
-`deployment:<name>`, and the schema refuses a reference in any other form.
+`deployment:<name>` or `stored:<name>`, and the schema refuses a reference in any other form. A
+`stored:<name>` reference names a key that the user adds or replaces on
+[the admin page](../channels/client.md#the-admin-page). nixie starts with a stored key missing, so
+the admin page can add it. A profile whose stored key is missing fails each step that needs it, and
+never falls back to a secret on the sandbox host.
 
 A model loop's guest never holds the credential either. The sandbox host holds it as a secret, and
 adds it to each request to the profile's host, in the profile's auth header: a bearer header for a

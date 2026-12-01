@@ -41,6 +41,10 @@ export interface OutboxMessage {
 
 export type PauseCause = NonNullable<ContractOutputs['nixie']['read']['paused']>['cause'];
 
+export type AdminHealth = ContractOutputs['admin']['readHealth'];
+
+export type ModelKey = ContractOutputs['admin']['readModelKeys']['keys'][number];
+
 export type SpendStop = ContractOutputs['spend']['read'];
 
 export type SpendTrip = Extract<SpendStop, { readonly state: 'tripped' }>;

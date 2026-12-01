@@ -237,7 +237,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'sandbox_runner',
-    needs: ['server_parts', 'add_images'],
+    needs: ['server_parts', 'add_images', 'held_credentials'],
     uses: ['memory', 'calls', 'connections'],
     start: makeRetriedStart('sandbox_runner', (parts, reader) =>
       startSandboxTaskRunner(

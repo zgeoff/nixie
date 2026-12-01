@@ -10,6 +10,10 @@ import { pendingTopics } from './pending-topics';
 // the transaction that withWriteTransaction passes to its callback
 export type WriteTransaction = Transaction<unknown>;
 
+// A check that a change runs inside its own write transaction, so a state that moves between the
+// check and the change, such as a device that is revoked, still stops the change. False refuses it.
+export type WriteGuard = (tx: WriteTransaction) => Promise<boolean>;
+
 export async function withWriteTransaction<T>(
   writer: Pick<Writer, 'commits' | 'db' | 'epoch'>,
   fn: (tx: WriteTransaction) => Promise<T>,

@@ -8,6 +8,9 @@ import type { JSONObject } from '@heynixie/log/records';
 import { ORPCError } from '@orpc/server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { checkAdminPasskey } from '../admin/check-admin-passkey';
+import { makeAdminGuard } from '../admin/make-admin-guard';
+import { throwAdminRefusal } from '../admin/throw-admin-refusal';
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
@@ -354,6 +357,79 @@ export function createConnectionProcedures(context: APIContext) {
       const current = await port.readForgetState(input.connection);
 
       return readContractForgetStatus(context, current?.state ?? forgetSchema.parse(run.result));
+    }),
+
+    turnOff: connections.turnOff.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      requireFeature(context, 'google', options.errors.FEATURE_OFF);
+
+      const port = requirePort(options.errors.CONNECTIONS_NOT_STARTED);
+      const input = options.input;
+
+      const refusal = await checkAdminPasskey(context, {
+        caller,
+        assertion: input.passkey,
+        binding: { kind: 'admin', action: 'turn_connection_off', target: input.connection },
+      });
+
+      if (refusal !== null) {
+        throwAdminRefusal(refusal, options.errors);
+      }
+
+      const result = await port.turnConnectionOff(
+        input.connection,
+        makeAdminGuard(context, caller),
+      );
+
+      if (result.kind === 'connection_not_found') {
+        throw options.errors.CONNECTION_NOT_FOUND();
+      }
+
+      if (result.kind === 'refused') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      return {};
+    }),
+
+    turnOn: connections.turnOn.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      requireFeature(context, 'google', options.errors.FEATURE_OFF);
+
+      const port = requirePort(options.errors.CONNECTIONS_NOT_STARTED);
+      const input = options.input;
+
+      const refusal = await checkAdminPasskey(context, {
+        caller,
+        assertion: input.passkey,
+        binding: { kind: 'admin', action: 'turn_connection_on', target: input.connection },
+      });
+
+      if (refusal !== null) {
+        throwAdminRefusal(refusal, options.errors);
+      }
+
+      const result = await port.turnConnectionOn(input.connection, makeAdminGuard(context, caller));
+
+      if (result.kind === 'connection_not_found') {
+        throw options.errors.CONNECTION_NOT_FOUND();
+      }
+
+      if (result.kind === 'refused') {
+        throw options.errors.UNAUTHORIZED();
+      }
+
+      return {};
     }),
 
     readForgetStatus: connections.readForgetStatus.handler(async (options) => {

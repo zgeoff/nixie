@@ -796,6 +796,7 @@
       "dependencies": {
         "@heynixie/credentials": "workspace:*",
         "@heynixie/db": "workspace:*",
+        "@heynixie/egress": "workspace:*",
         "@heynixie/log": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "kysely": "catalog:",

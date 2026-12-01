@@ -156,6 +156,7 @@ export interface NixieTables {
     readonly missing_scopes: string;
     readonly refresh_expires_at: number | null;
     readonly token_fingerprint: string | null;
+    readonly turned_off_at: number | null;
   };
   readonly consent_requests: {
     readonly consent_id: string;
@@ -914,6 +915,13 @@ export interface NixieTables {
   readonly spend_turns_folded: {
     readonly id: number;
     readonly through_sequence: number;
+  };
+  readonly stored_credentials: {
+    readonly name: string;
+    readonly key_id: string;
+    readonly value_sealed: Uint8Array<ArrayBuffer>;
+    readonly fingerprint: string;
+    readonly updated_at: number;
   };
   readonly suggested_rule_answers: {
     readonly proposal_id: string;

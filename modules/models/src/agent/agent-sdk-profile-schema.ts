@@ -1,4 +1,4 @@
-import { deploymentReference } from '@heynixie/credentials';
+import { deploymentReference, storedReference } from '@heynixie/credentials';
 import { z } from 'zod';
 import type { AgentSDKProfile } from './agent-sdk-harness-definition';
 import { getCLIContextWindow } from './get-cli-context-window';
@@ -11,7 +11,7 @@ export const agentSDKProfileSchema = z
   .strictObject({
     harness: z.literal('agent-sdk'),
     base_url: z.url({ protocol: /^https?$/u }),
-    credential: deploymentReference,
+    credential: z.union([deploymentReference, storedReference]),
     auth_header: z.enum(['bearer', 'x-api-key']),
     model: z.string().min(1),
     effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),

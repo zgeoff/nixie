@@ -1,6 +1,10 @@
 import { z } from 'zod';
+import { authenticationResponseSchema } from './authentication-response-schema';
 import { featureOffErrors } from './feature-off-errors';
 import { forgetBackupSchema } from './forget-backup-schema';
+import { noPasskeyError } from './no-passkey-error';
+import { passkeyFailedError } from './passkey-failed-error';
+import { passkeyRequiredError } from './passkey-required-error';
 import { reusedIDErrors } from './reused-id-errors';
 import { signedIn } from './signed-in';
 
@@ -54,7 +58,7 @@ const listedConnectionSchema = z.object({
   // null for a forgotten connection
   label: z.string().nullable(),
   account: z.string().nullable(),
-  status: z.enum(['active', 'failing', 'needs_consent', 'expiring', 'forgotten']),
+  status: z.enum(['active', 'failing', 'needs_consent', 'expiring', 'disconnected', 'forgotten']),
   reason: z.enum(['unauthorised', 'service_error', 'no_answer']).nullable(),
   statusSince: z.date(),
   lastSuccessAt: z.date().nullable(),
@@ -164,6 +168,29 @@ export const connectionsContract = {
     .errors({ CONNECTION_NOT_FOUND: connectionNotFound })
     .input(z.object({ clientActionID: z.uuid(), connection: shortIDSchema }))
     .output(forgetStatusSchema),
+
+  // Turns a connection off without forgetting it: it keeps its grant and its keys. Off and on each
+  // ask for a passkey, as a risky approval does.
+  turnOff: connectionsProcedure
+    .errors(noPasskeyError)
+    .errors(passkeyFailedError)
+    .errors(passkeyRequiredError)
+    .errors({ CONNECTION_NOT_FOUND: connectionNotFound })
+    .input(
+      z.object({ connection: shortIDSchema, passkey: authenticationResponseSchema.optional() }),
+    )
+    .output(z.object({})),
+
+  // Turns a connection that was off back on. The grant is still there, so no consent runs.
+  turnOn: connectionsProcedure
+    .errors(noPasskeyError)
+    .errors(passkeyFailedError)
+    .errors(passkeyRequiredError)
+    .errors({ CONNECTION_NOT_FOUND: connectionNotFound })
+    .input(
+      z.object({ connection: shortIDSchema, passkey: authenticationResponseSchema.optional() }),
+    )
+    .output(z.object({})),
 
   readForgetStatus: connectionsProcedure
     .errors({ CONNECTION_NOT_FOUND: connectionNotFound })

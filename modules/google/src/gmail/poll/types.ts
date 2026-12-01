@@ -11,7 +11,7 @@ export interface GmailConnection {
 
   // the short ID, the prefix of the IDs that a Gmail tool takes
   readonly connection: string;
-  readonly status: 'active' | 'failing' | 'needs_consent' | 'expiring';
+  readonly status: 'active' | 'failing' | 'needs_consent' | 'expiring' | 'disconnected';
 }
 
 export interface GmailArrivalSourceInput {

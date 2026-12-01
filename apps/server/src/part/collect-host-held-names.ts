@@ -1,4 +1,4 @@
-import { buildHostHeldName } from '@heynixie/credentials';
+import { buildHostHeldName, parseStoredReference } from '@heynixie/credentials';
 import type { ModelCredentials, ModelsConfig } from '@heynixie/models';
 import { bindHarness } from '@heynixie/models';
 
@@ -11,6 +11,7 @@ export function collectHostHeldNames(
   return Object.values(models.profiles)
     .filter(
       (profile) =>
+        parseStoredReference(profile.credential) === null &&
         credentials.resolveCredential({ class: 'model', reference: profile.credential }) === null,
     )
     .map((profile) =>

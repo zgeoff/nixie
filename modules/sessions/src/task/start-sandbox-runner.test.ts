@@ -7,6 +7,7 @@ import { writeRecords } from '@heynixie/log/records';
 import type { ModelMeter } from '@heynixie/models';
 import { buildTaskRunLimits, modelsConfigSchema, withSandboxCounts } from '@heynixie/models';
 import { buildStubModelMeter } from '@heynixie/models/test-utils';
+import type { SecretSpec } from '@heynixie/sandbox';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import { buildStepRunID, buildTaskStartTool, writeStepCommit } from '@heynixie/tasks/runner';
 import { readOpenRun } from '@heynixie/tasks/runs';
@@ -55,6 +56,9 @@ async function setupTest(
     readonly isGatewayMetered?: boolean;
     readonly taskRunLimits?: { readonly default: { readonly turns: number } };
     readonly sources?: readonly ToolSource[];
+
+    // the credential of the task role's profile
+    readonly taskCredential?: string;
   } = {},
 ) {
   const clock = createFakeClock({ startMs: 1_000_000 });
@@ -72,7 +76,7 @@ async function setupTest(
       errands: {
         harness: 'agent-sdk',
         base_url: 'https://models.example.test',
-        credential: 'deployment:anthropic',
+        credential: options.taskCredential ?? 'deployment:anthropic',
         auth_header: 'x-api-key',
         model: 'claude-test-errands',
         effort: 'low',
@@ -188,6 +192,7 @@ async function setupTest(
   return {
     ...host,
     clock,
+    credentials,
     runs: tools.runs,
     steps: tools.steps,
     events,
@@ -4187,4 +4192,86 @@ test('it serves a definition task that names one server tool only that tool', as
   await stepping;
 
   expect(names).toStrictEqual(['boxxy.item_list']);
+});
+
+test('it runs a task step on a key that the credential store holds under a stored name', async () => {
+  const ctx = await setupTest({ taskCredential: 'stored:work-key' });
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-1');
+
+  const added: SecretSpec[] = [];
+
+  const sandboxes = {
+    ...ctx.sandboxes,
+    addSecret: (secret: SecretSpec) => {
+      added.push(secret);
+
+      return ctx.sandboxes.addSecret(secret);
+    },
+  };
+
+  const starter = await ctx.seed.conversationStep();
+
+  await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const runner = await ctx.startRunner({ sandboxes });
+
+  await ctx.runNextStep(runner);
+
+  expect(added.map((secret) => [secret.value, secret.reference])).toStrictEqual([
+    ['not-a-real-stored-key-1', 'stored:work-key'],
+  ]);
+});
+
+test('it runs the next step of a task on a new imp that holds the replaced key, and removes the old imp', async () => {
+  const ctx = await setupTest({ taskCredential: 'stored:work-key' });
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-1');
+
+  const added: SecretSpec[] = [];
+
+  const sandboxes = {
+    ...ctx.sandboxes,
+    addSecret: (secret: SecretSpec) => {
+      added.push(secret);
+
+      return ctx.sandboxes.addSecret(secret);
+    },
+  };
+
+  const starter = await ctx.seed.conversationStep();
+
+  const taskID = await ctx.seed.task({
+    starter: starter.claim,
+    name: 'Tide tables',
+    brief: 'Find the high tides for Saturday.',
+  });
+
+  const runner = await ctx.startRunner({ sandboxes });
+
+  await ctx.runNextStep(runner);
+
+  const before = await ctx.sandboxes.list(taskID);
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-real-stored-key-2');
+  await ctx.writeMessage(taskID, 'Only the morning tide, please.');
+  await ctx.runNextStep(runner);
+
+  const after = await ctx.sandboxes.list(taskID);
+
+  const secretNames = new Map(added.map((secret) => [secret.value, secret.name]));
+
+  expect({
+    before: before.map((sandbox) => sandbox.spec.grants[0]?.secret),
+    after: after.map((sandbox) => sandbox.spec.grants[0]?.secret),
+    turnSandboxes: [...new Set(ctx.guest.received.map((received) => received.sandboxID))],
+  }).toStrictEqual({
+    before: [secretNames.get('not-a-real-stored-key-1')],
+    after: [secretNames.get('not-a-real-stored-key-2')],
+    turnSandboxes: [...before, ...after].map((sandbox) => sandbox.id),
+  });
 });

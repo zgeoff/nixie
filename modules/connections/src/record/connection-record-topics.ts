@@ -12,4 +12,6 @@ export const connectionRecordTopics = {
   'connection.status_reached': [],
   'connection.break_lasted': [],
   'connection.run_without': [],
+  'connection.turned_off': ['connections'],
+  'connection.turned_on': ['connections'],
 } as const satisfies Record<ConnectionRecordKind, readonly LiveTopic[]>;

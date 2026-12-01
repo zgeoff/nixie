@@ -10,7 +10,7 @@ import {
   readLinkTarget,
   startFetchSandbox,
 } from '@heynixie/connectors/web';
-import type { FileCredentialRef } from '@heynixie/credentials';
+import type { FileCredentialRef, StoredCredentialRef } from '@heynixie/credentials';
 import { buildMockCredentialRef, createTestCredentials } from '@heynixie/credentials/test-utils';
 import type { RecordInput } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
@@ -45,7 +45,7 @@ import { startConversationRunner } from './start-conversation-runner';
 
 interface RunnerConfig {
   readonly models: ReturnType<typeof buildMockModelsConfig>;
-  readonly credential: FileCredentialRef | null;
+  readonly credential: FileCredentialRef | StoredCredentialRef | null;
   readonly toolNames: readonly string[];
   readonly memory?: Pick<ConversationRunnerOptions, 'readTurnNote' | 'loadOrPinSkillCatalog'>;
 
@@ -111,6 +111,7 @@ async function setupTest() {
   return {
     ...tasks,
     seed: buildSeeder(tasks),
+    credentials,
     sandboxes,
     readTurnMemory,
     runs: tools.runs,
@@ -3649,6 +3650,76 @@ test('it keeps the session boundary and runs no turn for a step with nothing unr
   });
 
   expect(ctx.sandboxes.turns).toStrictEqual([]);
+});
+
+test('it starts with a stored key that no one has added yet, and grants nothing until the key arrives', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: { backend: 'stored', name: 'work-key' },
+    toolNames: ['notes_read'],
+  });
+
+  expect({ created: ctx.sandboxes.created, secrets: ctx.sandboxes.secrets }).toStrictEqual({
+    created: [],
+    secrets: [],
+  });
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+  await ctx.sendMessage(runner, 'Hi.');
+
+  expect(ctx.sandboxes.secrets.map((secret) => [secret.value, secret.reference])).toStrictEqual([
+    ['not-a-stored-key-1', 'stored:work-key'],
+  ]);
+});
+
+test('it runs a session cleanup on a runner that holds no stored key yet', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: { backend: 'stored', name: 'work-key' },
+    toolNames: ['notes_read'],
+  });
+
+  await runner.cleanupSessions({ noteID: 'k3x9m2p7qa' });
+
+  const cleaned = await ctx.readKinds('model.session_cleanup_completed');
+
+  expect(cleaned).toHaveLength(1);
+});
+
+test('it runs the step after a stored key is replaced on a new conversation sandbox that holds the new key', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-1');
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: { backend: 'stored', name: 'work-key' },
+    toolNames: ['notes_read'],
+  });
+
+  await ctx.sendMessage(runner, 'Hi.');
+  await ctx.credentials.store.writeStored('work-key', 'not-a-stored-key-2');
+  await ctx.sendMessage(runner, 'Hi again.');
+
+  expect({
+    values: ctx.sandboxes.secrets.map((secret) => secret.value),
+    grantedSecrets: ctx.sandboxes.created.map((spec) => spec.grants[0]?.secret),
+    destroyed: ctx.sandboxes.destroyed.length,
+  }).toStrictEqual({
+    values: ['not-a-stored-key-1', 'not-a-stored-key-2'],
+    grantedSecrets: ctx.sandboxes.secrets.map((secret) => secret.name),
+    destroyed: 1,
+  });
 });
 
 test('it keeps the conversation sandbox across restarts on one profile and replaces it on another', async () => {

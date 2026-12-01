@@ -1,3 +1,4 @@
+import { collectHeardSteps } from './collect-heard-steps';
 import { collectRemovedToolNames } from './collect-removed-tool-names';
 import { isBreakEnd } from './is-break-end';
 import { pickBreakStartMs } from './pick-break-start-ms';
@@ -27,6 +28,8 @@ export interface StatusStep {
         readonly endedAtMs?: number;
       }
     | { readonly kind: 'needs_consent' }
+    | { readonly kind: 'disconnected' }
+    | { readonly kind: 'turned_on' }
     | {
         readonly kind: 'expiring';
 
@@ -64,12 +67,23 @@ export function collectStatusEvents(facts: StatusFacts, range: StatusEventRange)
 
   const events: StatusEvent[] = [];
 
-  for (const step of facts.steps) {
+  for (const step of collectHeardSteps(facts.steps)) {
     const found = facts.facts.get(step.connection);
     const who = found === undefined ? undefined : toIdentity(found);
     const base = { sequence: step.sequence, atMs: step.atMs };
     const change = step.step;
     const isInRange = step.sequence > range.after && step.sequence <= range.through;
+
+    if (change.kind === 'turned_on') {
+      held.delete(step.connection);
+      away.delete(step.connection);
+
+      if (isInRange && who !== undefined) {
+        events.push({ ...base, who, kind: 'turned_on' });
+      }
+
+      continue;
+    }
 
     if (change.kind === 'active') {
       held.delete(step.connection);

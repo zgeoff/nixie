@@ -1,12 +1,13 @@
 import type { AddressCheck } from '@heynixie/egress/address';
 import { makeAddressCheck } from '@heynixie/egress/address';
+import type { WriteGuard } from '@heynixie/log/records';
 import type { SecretSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 import { createCredentialFetcher } from './fetch/create-credential-fetcher';
 import type { Secrets } from './file/load-secrets';
 import { readFingerprint } from './fingerprint/read-fingerprint';
 import { buildHostHeldName } from './grant/build-host-held-name';
-import { modelSecretNameLength, modelSecretPrefix } from './grant/constants';
+import { readHeldName } from './grant/read-held-name';
 import { createHeldCredentials } from './held/create-held-credentials';
 import type { HeldCredentials, HeldHandle } from './held/create-held-credentials';
 import { CredentialRemovedError } from './held/credential-removed-error';
@@ -16,10 +17,13 @@ import type {
   HeldState,
   RefreshOutcome,
   RevokeResult,
+  StoredInfo,
   TokenExchange,
   TokenResult,
 } from './held/types';
 import { createCredentialSocketOpener } from './socket/create-credential-socket-opener';
+import { readStoredValue } from './stored/read-stored-value';
+import { writeStoredValue } from './stored/write-stored-value';
 import type {
   BindingRef,
   CredentialFetch,
@@ -33,6 +37,7 @@ import type {
   GrantRequest,
   OAuthProvider,
   ResolveCredential,
+  StoredCredentialRef,
 } from './types';
 
 export interface HeldWiring {
@@ -78,7 +83,10 @@ interface GrantSandboxes {
   readonly addSecret: (secret: SecretSpec) => Promise<void>;
 }
 
-type GrantSource = BindingRef<'file'> | { readonly hostHeld: true };
+type GrantSource =
+  | BindingRef<'file'>
+  | { readonly hostHeld: true }
+  | { readonly stored: StoredCredentialRef };
 
 export interface CredentialStore {
   readonly register: (ref: FileCredentialRef, spec: CredentialSpec) => BindingRef<'file'>;
@@ -105,6 +113,14 @@ export interface CredentialStore {
     sandboxes: GrantSandboxes,
     request: GrantRequest,
   ) => Promise<GrantedSecret>;
+
+  // Seals a key under the name and saves it, replacing the key stored before, and returns its
+  // fingerprint. The value joins the live set of own values at once. The guard runs in the write
+  // transaction, and a refusal stores nothing and returns null.
+  readonly writeStored: (name: string, value: string, guard?: WriteGuard) => Promise<string | null>;
+
+  // What each stored key shows: its name, its fingerprint and when it was saved. Never a value.
+  readonly readStoredInfo: () => Promise<readonly StoredInfo[]>;
 
   // Turns an OAuth client's code into tokens, saved under the credential the request names.
   readonly exchange: (
@@ -174,14 +190,21 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
   };
 
   const heldHolder: { current: HeldCredentials | null } = { current: null };
+  const heldWiringHolder: { current: HeldWiring | null } = { current: null };
 
-  const requireHeld = (): HeldCredentials => {
+  const requireHeldWiring = (): HeldWiring => {
     invariant(
       options.held !== undefined,
-      'a database credential needs the store to be made with a held backend',
+      'a database or stored credential needs the store to be made with a held backend',
     );
 
-    heldHolder.current ??= createHeld(options.held());
+    heldWiringHolder.current ??= options.held();
+
+    return heldWiringHolder.current;
+  };
+
+  const requireHeld = (): HeldCredentials => {
+    heldHolder.current ??= createHeld(requireHeldWiring());
 
     return heldHolder.current;
   };
@@ -416,6 +439,29 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     });
   };
 
+  const readGrantValue = async (
+    source: BindingRef<'file'> | { readonly stored: StoredCredentialRef },
+  ): Promise<{ reference: string; value: string }> => {
+    if ('stored' in source) {
+      const name = source.stored.name;
+      const backend = requireHeldWiring().backend;
+
+      return {
+        reference: `stored:${name}`,
+        value: await readStoredValue(backend, options.secrets.ownValues, name),
+      };
+    }
+
+    const binding = getBinding(source);
+
+    invariant(binding.ref.backend === 'file', 'a file binding names a file reference');
+
+    return {
+      reference: `deployment:${binding.ref.name}`,
+      value: options.secrets.readFileValue(binding.ref),
+    };
+  };
+
   return {
     register,
     registerDatabase,
@@ -437,16 +483,13 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
         return { secret: name };
       }
 
-      const binding = getBinding(source);
+      const granted = await readGrantValue(source);
 
-      invariant(binding.ref.backend === 'file', 'a file binding names a file reference');
-
-      const value = options.secrets.readFileValue(binding.ref);
+      const reference = granted.reference;
+      const value = granted.value;
 
       const fingerprint = await readFingerprint(value, options.secrets.fingerprintKey);
       const name = await readHeldName(request, value, options.secrets.fingerprintKey);
-
-      const reference = `deployment:${binding.ref.name}`;
 
       await sandboxes.addSecret({
         name,
@@ -459,6 +502,9 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
 
       return { secret: name, reference, fingerprint };
     },
+    writeStored: (name, value, guard) =>
+      writeStoredValue(requireHeldWiring().backend, options.secrets, { name, value, guard }),
+    readStoredInfo: () => requireHeldWiring().backend.readStoredInfo(),
     exchange: (client, request) => requireHeld().exchange(toHandle(client), request),
     refresh: (binding) => requireHeld().refresh(toHandle(binding)),
     refreshIfDue: (binding) => requireHeld().refreshIfDue(toHandle(binding)),
@@ -565,24 +611,4 @@ function waitForCallerAbort(signal: AbortSignal | null | undefined): Promise<'ab
   }
 
   return aborted.promise;
-}
-
-// A value nixie holds goes into a keyed digest, because the broker keeps a granted secret under its
-// name and nixie cannot replace its value: a rotation gives a new name.
-async function readHeldName(
-  request: GrantRequest,
-  value: string,
-  fingerprintKey: CryptoKey,
-): Promise<string> {
-  const parts = [request.profileID, request.header, request.host, value].join('\n');
-
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    fingerprintKey,
-    new TextEncoder().encode(parts),
-  );
-
-  const digest = Buffer.from(signature).toString('hex');
-
-  return `${modelSecretPrefix}${digest.slice(0, modelSecretNameLength - modelSecretPrefix.length)}`;
 }

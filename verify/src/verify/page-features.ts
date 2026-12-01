@@ -39,6 +39,11 @@ export const pageFeatures = [
     ...buildFeatureFiles('google-off'),
   },
   {
+    name: 'admin-page',
+    summary: 'Read health, meet the passkey',
+    ...buildFeatureFiles('admin-page'),
+  },
+  {
     name: 'mcp-servers',
     summary: 'Connect an MCP server, and call its tool',
     ...buildFeatureFiles('mcp-servers'),

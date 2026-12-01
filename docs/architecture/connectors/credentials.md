@@ -32,9 +32,10 @@ flowchart LR
 ## References and the resolver
 
 A config key that names a credential holds a `deployment:<name>` reference, which one schema
-validates for every key. The resolver turns a reference and its class into an entry of the secrets
-file: `model` reads `model_credentials`, `connector` reads `connector_credentials` and `setting`
-reads `settings`.
+validates for every key. A model profile's credential may hold a `stored:<name>` reference instead,
+which names a key that the user stored from [the admin page](../channels/client.md#the-admin-page).
+The resolver turns a reference and its class into an entry of the secrets file: `model` reads
+`model_credentials`, `connector` reads `connector_credentials` and `setting` reads `settings`.
 
 - A missing connector or setting entry stops the server at start with `MissingCredentialError`.
 - A missing model entry resolves to `null`, because a model credential that the sandbox host holds
@@ -227,6 +228,18 @@ sandbox adapter, limited to the model host, and the adapter returns the broker's
   added a name. A name that only other `sandbox.granted` records give stays, because a credential
   the sandbox host holds has no reference and its secret belongs to that host, even after its
   profile leaves the config.
+- A profile that names `stored:<name>` takes its value from the stored key, read through the
+  database backend, with the reference `stored:<name>`. A name that holds no key fails the grant
+  with an error that says to add one on the admin page, and never falls back to the sandbox host's
+  secret. `writeStored` seals a key under a key of the key store, saves its fingerprint, deletes the
+  key it replaces and adds the value to the own-value set. A replaced value gets a new secret name,
+  as for any other credential nixie holds. A runner reads the stored fingerprint before each step
+  and grants again when it changed. The conversation runner then makes a new sandbox, which takes
+  over the session of the old one, and a task's imp is replaced the same way before its next step,
+  so no step runs on a revoked key. When a name holds no key at start, nixie has nothing to grant,
+  starts anyway and issues its enrolment code, and grants at the first step after the admin page
+  stores the key. `writeStored` takes a guard that runs in the write transaction, and a refusal
+  stores nothing and removes the key it made.
 - A runner caches its grant and makes sandboxes from it later, so the cleanup after a destroy never
   removes a name the running server added. Such a name stays in the broker until the next start,
   when cleanup removes it if no live sandbox holds it. Adds and removals run one at a time.
