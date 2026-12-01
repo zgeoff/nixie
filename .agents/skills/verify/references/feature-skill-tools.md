@@ -4,13 +4,13 @@ Contents: [Journey](#journey), [End state](#end-state).
 
 A skill's `tools` field lists the tools it is for. The first time the model calls one of them in a
 context, nixie refuses the call and puts the skill's body in the result, and the model makes the
-call again. In this journey, the conversation and then a job run each call the time tool twice: you
-check that the first call of each was refused with the skill's body and that the second ran.
+call again. In this journey, the conversation and then a job run each call the time tool twice.
+Check that the first call of each was refused with the skill's body, and that the second ran.
 
-Run this journey on `local` only. It needs a start with `NIXIE_VERIFY_SKILL_TOOLS=1`, which puts the
-skill `tide-tables` in the definitions, with `time.now` in its `tools`, and a job named "Check the
-tide". The job holds the skill and the time tool, keeps its session from one job run to the next,
-and fires every 5 minutes.
+Run this journey on `local` only. The start flag `NIXIE_VERIFY_SKILL_TOOLS=1` puts the skill
+`tide-tables` in the definitions, with `time.now` in its `tools`, and a job named "Check the tide".
+The job holds the skill and the time tool, keeps its session from one job run to the next, and fires
+every 5 minutes.
 
 Before you start, run `NIXIE_VERIFY_SKILL_TOOLS=1 bun verify up --restart` and `bun verify doctor`.
 The restart starts a browser with no sign-in, so run [sign-in-enrol](feature-sign-in-enrol.md) next.
@@ -81,9 +81,9 @@ The restart starts a browser with no sign-in, so run [sign-in-enrol](feature-sig
    bun verify task --name 'Check the tide' --state waiting --record task.run_ended
    ```
 
-   Expect: exit 0. On exit 1, the job run can still be in its turn, so follow this rule in place of
-   the exit-1 row of [Exit codes](exit-codes.md): run the same command again, up to 5 times in all.
-   After the fifth failure, skip `done`, and report the entry from `data.tasks`.
+   Expect: exit 0. On exit 1, the job run can still be in its turn. In place of the exit-1 row of
+   [Exit codes](exit-codes.md), run the same command again, up to 5 times in all. After the fifth
+   failure, skip `done`, and report the entry from `data.tasks`.
 
 8. Check that the job run's refusal put the skill's body in front of the model:
 

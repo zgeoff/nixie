@@ -130,8 +130,8 @@ A context is one stretch of the model's memory that nixie can name with a random
 - **A conversation or job run turn.** The key of the session the turn runs on. A compaction or a
   rebuild opens a session under a new key, so every body counts as unshown again after it.
 - **A worker run.** The worker's own tool run ID. A worker shares its caller's thread and pin but
-  not its caller's context, so a body its caller read counts for nothing in the worker. nixie never
-  compacts a worker, so a worker's context lasts its worker run.
+  not its caller's context, so a body its caller read does not count as shown in the worker. nixie
+  never compacts a worker, so a worker's context lasts its worker run.
 
 A session that an older release opened under a key of the form `opening-<sequence>` shows no skill,
 because a sequence number never keys a stored row. Its calls run at once until a compaction or a
@@ -139,7 +139,7 @@ rebuild opens a session under a random key.
 
 A call can show only the skills that `skill_read` can read in its run: the pinned skills on the
 run's [skill list](#skill-lists). Unlike a task's first read of its skills, this step never records
-a pin: a thread with no pin yet shows nothing, and the catalog records the pin as each step begins.
+a pin. A thread with no pin yet shows nothing, and the catalog records the pin as each step begins.
 A reload moves the pin to a new skill hash, and a context that was shown the old version is shown
 the new one at its next call of a listed tool.
 
@@ -147,19 +147,22 @@ the new one at its next call of a listed tool.
 
 The step runs right after the input check of a listed tool, before nixie resolves the call's input
 or reaches its destinations, as [the call steps](../connectors/tool-calls.md#the-call-steps)
-describe. A refused call therefore reads nothing from a provider, and it records its call with no
+describe. A refused call therefore reads nothing from a provider, and nixie records it with no
 decision, so no rule runs and no proposal opens. A tool off the run's tool list skips the step, and
-the decision point denies it as before.
+the decision point denies it.
 
 One refusal holds every unshown skill that names the tool, in name order. It opens with nixie's
 sentence, then gives each body inside its own
-`<tool-result source="untrusted" skill="<name>" version="<skill hash>">` element, which carries a
-random ID that the body cannot close early, because a vendored body is someone else's text. The
-whole reply stays within 20,000 UTF-8 bytes, twice the CLI's tool output limit in tokens less 4,000,
-because the CLI cuts a longer result and the cut would drop a body's closing tag. A body past the
-room left gets one line in its place that tells the model to read the skill with `skill_read`, and
-that skill still counts as shown, so a long skill never refuses every call. A skill whose line no
-longer fits stays out of the refusal and unshown, and the next call of the tool shows it.
+`<tool-result source="untrusted" skill="<name>" version="<skill hash>">` element. The element
+carries a random ID so that a body, which may be someone else's vendored text, cannot close it
+early.
+
+The whole reply stays within 20,000 UTF-8 bytes, twice the CLI's tool output limit in tokens less
+4,000, because the CLI cuts a longer result and the cut would drop a body's closing tag. When a body
+does not fit in the room left, one line takes its place and tells the model to read the skill with
+`skill_read`. That skill still counts as shown, so a long skill never blocks every call of its
+tools. A skill whose line no longer fits stays out of the refusal and unshown, and the next call of
+the tool shows it.
 
 Calls in one model request run side by side, and each reads the shown rows when it reaches the step.
 A sibling that reads after the refusal's rows commit runs before the model has read the body. The
@@ -196,17 +199,17 @@ the thread's step and turn records from the newest commit before the oldest row.
 
 A forget ends the session, and the next step opens a session under a new key, so no row of the old
 key can count again. A forget therefore removes no row. The rows stay in the database, a few per
-session and per worker run that calls a listed tool, and they hold a key, a hash, a thread, a step
-and sequences, none of the user's content.
+session and per worker run that calls a listed tool. Each row holds a key, a hash, a thread, a step
+and sequences, and none of the user's content.
 
 ### An unknown name
 
 The seed and `skill_write` refuse no skill for a name in `tools`, because a proxied MCP server lists
-its tools after the seed runs. The server logs `skills.tool_unknown` at `warn` once per skill
-version and name, the first time a run that holds the skill calls one of its tools, for a name the
-registry does not know. A name under a configured MCP server that has no tool in the registry yet
-logs nothing, and the server checks it again at the next call, because that server's tools may still
-appear.
+its tools after the seed runs. For each name the registry does not know, the server logs
+`skills.tool_unknown` at `warn` once per skill version, the first time a run that holds the skill
+calls one of its tools. The server logs nothing for a name under a configured MCP server that has no
+tool in the registry yet, and checks it again at the next call, because that server's tools may
+still appear.
 
 ## No skill from the SDK
 
