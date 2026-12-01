@@ -65,8 +65,8 @@ docs/
   reference/       generated reference
 ```
 
-Put a test that spans packages beside the module that wires those packages, in the package that
-wires them. That package is mostly the server, so most of these tests sit in `apps/server/src/`.
+Put a test that spans packages beside the source file that wires those packages. The server wires
+most of them, so most such tests sit in `apps/server/src/`.
 
 ## Packages
 
@@ -93,7 +93,7 @@ Boundaries:
 - An adapter depends only on the module that owns its interface. The tags allow any module, so check
   this rule yourself in review.
 
-The `zgeoff/import-zones` lint rule refuses each of these imports outside its one package:
+The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
 - The Agent SDK: `guests/conversation`. The SDK contract suite in `evals/sdk-contract/` and the
   runners of the memory checker and writer evals may import it too, because they drive the SDK
@@ -129,9 +129,9 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside its on
 - Every ID that keys the key store is random, from `crypto.randomUUID()`, and never a row number or
   any other sequence. [The database](docs/architecture/core/database.md#key-store-ids) gives the
   reason.
-- A migration is a new numbered file in `libs/db/src/migrations/`, with its import and its line in
-  `index.ts` there. It takes the next free number, renames to the next free number when another PR
-  took it first, and never changes a released one.
+- Add each migration as a new numbered file in `libs/db/src/migrations/`, and import and list it in
+  `index.ts` there. Give it the next free number, move it to the next free number when another PR
+  takes that number first, and never change a released migration.
 - Every new record the model can see exposes a short ID from `createShortID` in `libs/db`, and the
   model reads and passes that ID, never the record's UUID.
   [Short IDs](docs/architecture/core/database.md#short-ids) gives the reason.

@@ -152,8 +152,8 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
 - The release notes of a release that adds a switch to a feature that was always on say so, and the
   deployment's config gets the feature's section when it updates.
 - A test or a test utility follows the import rule of its package. A test that needs a core module
-  and a feature together sits in `apps/server/src/`, beside the module that wires them, or in an
-  app's e2e suite.
+  and a feature together sits in `apps/server/src/`, beside the source file that wires them, or in
+  an app's e2e suite.
 
 - `featureIDs` in `libs/contract` is the one list of features. Derive every union and schema that
   names a feature from it.

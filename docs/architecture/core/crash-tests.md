@@ -196,10 +196,9 @@ is open, and then releases it.
 API. A unit test of the page form of `live.follow` sets a handler that revokes the session there,
 and checks that the stream still ends with `UNAUTHORIZED`.
 
-`rule_change.started` sits behind the same flag, where a rule edit or removal starts its change,
-after the change before it in the queue has finished its in-force seed. A unit test of the rule
-procedures records when it arrives, and checks that an edit starts only after an earlier removal's
-held seed has ended.
+`rule_change.started` sits behind the same flag, where a rule edit or removal starts, once the
+change queued before it has settled. A unit test of the rule procedures records when each change
+reaches it, and checks that an edit starts only after an earlier removal's held seed has ended.
 
 ## The graceful stop
 

@@ -60,8 +60,8 @@ Pulumi program supplies them. That is the one exception to the catalog rule belo
 pins the versions the component's tests run against. These rules don't cover the spikes in
 `research/`.
 
-A library package is consumed as source, and nothing builds it before use. Its `exports` map lists a
-few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
+A workspace package is consumed as source, and nothing builds it before use. Its `exports` map lists
+a few subpaths, one per area, each pointing at a small entry file that re-exports only that area.
 Those entry files sit in `src/entries/<area>/index.ts`: `@heynixie/tools/registry` is
 `modules/tools/src/entries/registry/index.ts`. A package that is one area, such as `libs/retry`,
 keeps `.`, pointing at `./src/index.ts`. A package with several areas has no `.`. These packages are
@@ -131,8 +131,8 @@ The backup job's own source imports libs alone, so it never reaches the modules 
 deployment key; its `e2e/` suites seed real log data, so its dev dependencies reach the modules. An
 app may depend on the other deployables, so its `e2e/` suites can read their test helpers. Nothing
 depends on the `verify` and `eval` packages, so their wide rules never let production code reach
-test code. A module tagged `core` never depends on a feature module. A module tagged `leaking` still
-does, until the work item that removes its leak lands, as
+test code. A module tagged `core` never depends on a feature module. The `leaking` tag lets a module
+depend on a feature module while its leak stays open, and no module holds it today, as
 [feature switches](deployment/server.md#feature-switches) explains.
 
 - **Libs depend only on libs.** A guest or a client therefore never reaches a module through a lib,
@@ -268,12 +268,12 @@ The other packages each hold one piece the modules and apps share:
 
 ## Tests and checks
 
-Tests run on `bun test`, and each unit test sits beside the module it tests, as `x.test.ts` beside
-`x.ts`. A lint rule refuses a test file outside `e2e/` with no module of its name beside it. A test
-that runs one flow across several packages sits beside the module that wires those packages, in the
-package that wires them, which is mostly the server in `apps/server/src/`. The only test folder at
-the root is `evals/`, which checks committed evaluation reports against the code. Each app that a
-test starts as a program holds its whole-program suites in its own `e2e/` folder, such as the
+Tests run on `bun test`, and each unit test sits beside the source file it tests, as `x.test.ts`
+beside `x.ts`. A lint rule refuses a test file outside `e2e/` with no source file of its name beside
+it. A test that runs one flow across several packages sits beside the source file that wires those
+packages, most often in the server's `apps/server/src/`. The only test folder at the root is
+`evals/`, which checks committed evaluation reports against the code. Each app that a test starts as
+a program holds its whole-program suites in its own `e2e/` folder, such as the
 [crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in packages: the
 spawned-nixie harness in the server's test utilities, the helpers that build the web client and the
 backup job in those apps' test utilities, and the eval helpers in the memory module and the
