@@ -7,6 +7,7 @@ import { waitForModelInput } from './wait-for-model-input';
 
 const argsSchema = z.strictObject({
   contains: z.string().min(1),
+  lacks: z.string().min(1).optional(),
   inSystem: z.boolean().optional(),
   waitMs: z.int().positive().optional(),
 });
@@ -16,11 +17,12 @@ interface ModelInputContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// The `model input` command waits for the model's last input to hold --contains, and returns it.
+// The `model input` command waits for the model's last input to hold --contains and lack --lacks,
+// and returns it.
 export const modelInputCommand = {
   path: ['model', 'input'],
   summary:
-    "Check that the model's last input holds the text --contains, or its system prompt with --in-system, waiting up to --wait-ms (10000 by default), and return that input; the outcome of an approved call reaches the model in it",
+    "Check that the model's last input holds the text --contains and lacks the text --lacks, or its system prompt with --in-system, waiting up to --wait-ms (10000 by default), and return that input; the outcome of an approved call reaches the model in it",
   effect: 'read',
   args: argsSchema,
   data: z.strictObject({ text: z.string() }),

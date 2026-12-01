@@ -19,3 +19,12 @@ test('#waitForModelInput fails with check-failed when the text never comes', () 
 
   expect(result).rejects.toMatchObject({ code: 'check-failed' });
 });
+
+test('#waitForModelInput fails with check-failed when the input keeps the text in --lacks', () => {
+  const result = waitForModelInput(
+    () => Promise.resolve({ text: '[L1] https://library.test/reset?token=abc' }),
+    { contains: '[L1]', lacks: 'token=', waitMs: 1 },
+  );
+
+  expect(result).rejects.toMatchObject({ code: 'check-failed' });
+});
