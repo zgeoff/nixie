@@ -25,7 +25,6 @@ import { lastFeatures } from './last-features';
 import { liveOpensCommand } from './live-opens-command';
 import { modelInputCommand } from './model-input-command';
 import { pageFeatures } from './page-features';
-import { pickTaskRefusal } from './pick-task-refusal';
 import { postControl } from './post-control';
 import { checkPreviewCommit } from './preview/check-preview-commit';
 import { createPreviewHost } from './preview/create-preview-host';
@@ -49,7 +48,7 @@ import { runHostCLI } from './run-host-cli';
 import { runPauseFromHost } from './run-pause-from-host';
 import { sessionsSchema } from './sessions-schema';
 import { startFeatures } from './start-features';
-import { throwRefusal } from './throw-refusal';
+import { taskCommand } from './task-command';
 import { waitForProposals } from './wait-for-proposals';
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
@@ -349,27 +348,7 @@ export function createVerifyRegistry(): Wringer {
       data: conversationTurnSchema,
       run: (args, ctx) => readConversationTurn(ctx.drivers.stream, args),
     })
-    .command({
-      path: ['task'],
-      summary:
-        'Check that the task named --name is in the state --state, and that its last record is --record',
-      effect: 'read',
-      args: z.strictObject({
-        name: z.string().min(1),
-        state: z.string().min(1),
-        record: z.string().min(1),
-      }),
-      data: controlRoutes.tasks.output,
-      run: async (args, ctx) => {
-        refuseHarnessless(ctx.target, 'task');
-
-        const listed = await postControl(ctx.drivers.http, controlRoutes.tasks, {});
-
-        throwRefusal(pickTaskRefusal(listed.tasks, args), listed);
-
-        return listed;
-      },
-    })
+    .command(taskCommand)
     .command({
       path: ['model', 'received'],
       summary: 'Check that a request of the scripted model holds --text, waiting up to 10 seconds',
