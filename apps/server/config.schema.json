@@ -1002,7 +1002,7 @@
         },
         "price_micros_per_call": {
           "type": "integer",
-          "exclusiveMinimum": 0,
+          "minimum": 8250,
           "maximum": 9007199254740991
         }
       },

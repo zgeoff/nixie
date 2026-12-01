@@ -105,13 +105,13 @@ Listen is on only when the deployment config has a `listen` section, as
 section gets no listen tool, and `nixie.read` leaves `listen` out of its features. The section
 holds:
 
-| Setting                   | Default                    | What it sets                                                      |
-| ------------------------- | -------------------------- | ----------------------------------------------------------------- |
-| `credential`              | none; the section needs it | the key, as a reference of the form `deployment:<name>`           |
-| `model`                   | the adapter's              | the model that listens                                            |
-| `api_url`                 | the adapter's              | the base URL of Gemini's API                                      |
-| `price_micros_per_second` | the adapter's, 50          | the charge for each second of the file, in millionths of a dollar |
-| `price_micros_per_call`   | the adapter's, 8,250       | the charge for each call, in millionths of a dollar               |
+| Setting                   | Default                    | What it sets                                                        |
+| ------------------------- | -------------------------- | ------------------------------------------------------------------- |
+| `credential`              | none; the section needs it | the key, as a reference of the form `deployment:<name>`             |
+| `model`                   | the adapter's              | the model that listens                                              |
+| `api_url`                 | the adapter's              | the base URL of Gemini's API                                        |
+| `price_micros_per_second` | the adapter's, 50          | the charge for each second of the file, in millionths of a dollar   |
+| `price_micros_per_call`   | the adapter's, 8,250       | the charge for each call, in millionths of a dollar, at least 8,250 |
 
 Put the key in the [secrets file](../deployment/server.md#configuration-and-secrets) under
 `connector_credentials`, with the name the reference uses. The key stays in the server's memory: the
