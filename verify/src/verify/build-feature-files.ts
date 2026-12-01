@@ -85,7 +85,7 @@ export const ignoredPaths = [
   //    journey drives. A new package's test helpers stay unmapped until you choose.
   'modules/{api,budgets,compaction,connections,devices,models,notebook,ops,phone,prompts,proposals,reminders,sessions,skills,spend,tools,triggers,turn-inputs}/src/test-utils/**',
   'adapters/{connector-google,definitions-repo-github,encoder-onnx,image-gemini,image-openai,phone-twilio,rates-frankfurter,sandbox-imp,search-kagi,skill-source-github,speech-gpt-live,spend-model-gateway}/src/test-utils/**',
-  'guests/{codex,conversation}/src/test-utils/**',
+  'guests/{codex,computer,conversation}/src/test-utils/**',
   'libs/{async,clock,contract,db,logger,periods,retry,secret-scan,task-control,wire}/src/test-utils/**',
   '{modules,adapters}/*/src/mocks/**',
   'modules/*/src/*-test-record-kind.d.ts',

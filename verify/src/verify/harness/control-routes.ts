@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { callStepSchema } from './run-call-step';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -61,6 +60,19 @@ const writtenNotesSchema = z.strictObject({
 });
 
 const speechCallSchema = z.strictObject({ method: z.string(), text: z.string().nullable() });
+
+export const callStepSchema = z.enum([
+  'start',
+  'prepare',
+  'hand-off',
+  'hold',
+  'release',
+  'propose',
+  'show',
+  'hang-up',
+  'read',
+]);
+
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 
 // The harness's control routes, which the verify CLI's actions and checks call through the http

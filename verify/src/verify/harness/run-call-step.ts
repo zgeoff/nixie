@@ -3,19 +3,8 @@ import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { isConversationTurn } from './build-scripted-replies';
+import type { callStepSchema } from './control-routes';
 import { getOnCallDeviceID } from './get-on-call-device-id';
-
-export const callStepSchema = z.enum([
-  'start',
-  'prepare',
-  'hand-off',
-  'hold',
-  'release',
-  'propose',
-  'show',
-  'hang-up',
-  'read',
-]);
 
 export interface CallStepResult {
   readonly callID: string | null;

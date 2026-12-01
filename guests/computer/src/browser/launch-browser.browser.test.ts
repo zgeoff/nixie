@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCheckingProxy } from '@heynixie/egress/address';
+import { startXvfb } from '../test-utils/start-xvfb';
 import { launchBrowser } from './launch-browser';
 
 async function setupTest() {
@@ -118,4 +119,47 @@ test('it runs the pages in the time zone it is given', async () => {
   const zone = await ctx.page.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   expect(zone).toBe('Pacific/Auckland');
+});
+
+test('it opens a page on a profile that another host locked', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'launch-browser-lock-'));
+  const xvfb = await startXvfb();
+
+  onTestFinished(async () => {
+    xvfb.stop();
+
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  const profile = join(folder, 'browser', 'profile');
+  const links = ['SingletonLock', 'SingletonCookie', 'SingletonSocket'];
+  const staleTarget = (name: string) => join(folder, 'otherhost', name);
+
+  await mkdir(profile, { recursive: true });
+
+  await Promise.all(links.map((name) => symlink(staleTarget(name), join(profile, name))));
+
+  const state = await launchBrowser({
+    home: join(folder, 'browser'),
+    proxyPort: 1,
+    gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
+    timeZone: 'Pacific/Auckland',
+    isHeadless: false,
+    display: xvfb.display,
+  });
+
+  onTestFinished(() => state.context.close());
+
+  const page = await state.context.newPage();
+  const sum = await page.evaluate(() => 1 + 1);
+
+  const remaining = await Promise.all(
+    links.map((name) =>
+      readlink(join(profile, name))
+        .then((target) => target === staleTarget(name))
+        .catch(() => false),
+    ),
+  );
+
+  expect({ sum, remaining }).toStrictEqual({ sum: 2, remaining: [false, false, false] });
 });

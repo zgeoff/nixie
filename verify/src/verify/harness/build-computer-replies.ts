@@ -1,5 +1,6 @@
 import type { ScriptedReply } from '@heynixie/testing';
 import { match } from 'ts-pattern';
+import { isConversationTurn } from './build-scripted-replies';
 
 export interface ComputerSessionInput {
   readonly kind:
@@ -13,11 +14,19 @@ export interface ComputerSessionInput {
   readonly text: string;
 }
 
-// A journey needs a fixed turn for each kind, because the CLI cannot make the model choose.
+// A journey needs a fixed turn for each kind, because the CLI cannot make the model choose. Each
+// reply answers only the conversation's turn: the consent checker asks the same model about a call
+// that waits for approval, and would take the turn's next reply.
 export function buildComputerReplies(
   input: ComputerSessionInput,
   siteURL: string,
 ): ScriptedReply[] {
+  return buildKindReplies(input, siteURL).map((reply) =>
+    Object.assign(reply, { when: isConversationTurn }),
+  );
+}
+
+function buildKindReplies(input: ComputerSessionInput, siteURL: string): ScriptedReply[] {
   return match(input.kind)
     .with('browser', (): ScriptedReply[] => [
       { toolUse: { name: 'mcp__nixie__computer_browser_open', input: { url: siteURL } } },
