@@ -44,6 +44,11 @@ export const pageFeatures = [
     ...buildFeatureFiles('admin-page'),
   },
   {
+    name: 'notices-page',
+    summary: 'Open the page that turns notices on',
+    ...buildFeatureFiles('notices-page'),
+  },
+  {
     name: 'mcp-servers',
     summary: 'Connect an MCP server, and call its tool',
     ...buildFeatureFiles('mcp-servers'),

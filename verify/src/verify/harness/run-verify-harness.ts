@@ -29,6 +29,7 @@ import { approveHeldInstall } from './approve-held-install';
 import { approveHeldMandate } from './approve-held-mandate';
 import { approveHeldMcp } from './approve-held-mcp';
 import { approveHeldRegion } from './approve-held-region';
+import { buildPushConfig } from './build-push-config';
 import { buildScriptedReplies } from './build-scripted-replies';
 import { collectActionProposals } from './collect-action-proposals';
 import { collectGuestAddresses } from './collect-guest-addresses';
@@ -147,6 +148,7 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_JOB_SKILLS=1 puts 2 skills and a job in the definitions: the job lists
   // one skill and fires every 5 minutes.
   const isJobSkillsOn = process.env['NIXIE_VERIFY_JOB_SKILLS'] === '1';
+  const push = buildPushConfig();
 
   const nixie = await createSpawnedNixie(stack, {
     ...(isJobSkillsOn ? jobSkillDefinitions : {}),
@@ -203,6 +205,7 @@ export async function runVerifyHarness(): Promise<void> {
       ...(hasMail ? buildMailConfigLines() : []),
       ...(hasPhone ? buildPhoneConfigLines() : []),
       ...(mcp === null ? [] : buildMcpConfigLines(mcp.mcpURL, mcp.clientID)),
+      ...push.configLines,
     ],
     extraSecrets: [
       'connector_credentials:',
@@ -210,7 +213,9 @@ export async function runVerifyHarness(): Promise<void> {
       '  search: stub-search-key',
       '  twilio: stub-twilio-secret',
       ...(gateway === null ? [] : [`  atc_token: ${gateway.token}`]),
-      ...(isSpendOn ? ['settings:', `  gateway-control: ${testGatewayControlToken}`] : []),
+      'settings:',
+      ...push.secretLines,
+      ...(isSpendOn ? [`  gateway-control: ${testGatewayControlToken}`] : []),
     ],
   });
 

@@ -275,6 +275,17 @@ const fetch = [
   'modules/api/src/place/**',
 ] as const;
 
+const notices = [
+  'modules/channels/**',
+  'adapters/push-webpush/**',
+  'modules/api/src/push/**',
+  'apps/server/src/channels/**',
+  buildPartGlob('channels-part-declarations'),
+  'apps/web/public/service-worker.js',
+  'apps/web/src/push/**',
+  'apps/web/src/routes/notices.tsx',
+] as const;
+
 const pause = [
   'apps/server/src/pause/**',
   'modules/api/src/{live,pause}/**',
@@ -380,6 +391,7 @@ const ownPaths = {
     'apps/web/src/admin/**',
     'apps/web/src/routes/admin.tsx',
   ],
+  'notices-page': notices,
   'mcp-servers': mcp,
   'mcp-off': mcp,
   'live-updates': pause,

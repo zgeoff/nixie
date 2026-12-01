@@ -58,6 +58,7 @@ fails a PR that changes a feature with no verdict.
 | google-connections | Connect a Google account and forget it       | [references/feature-google-connections.md](references/feature-google-connections.md) |
 | google-off         | Turn Google off                              | [references/feature-google-off.md](references/feature-google-off.md)                 |
 | admin-page         | Read health, meet the passkey                | [references/feature-admin-page.md](references/feature-admin-page.md)                 |
+| notices-page       | Open the page that turns notices on          | [references/feature-notices-page.md](references/feature-notices-page.md)             |
 | mcp-servers        | Connect an MCP server, and call its tool     | [references/feature-mcp-servers.md](references/feature-mcp-servers.md)               |
 | computer-shell     | Write and read back a shell file             | [references/feature-computer-shell.md](references/feature-computer-shell.md)         |
 | computer-browser   | Open a page in the assistant's browser       | [references/feature-computer-browser.md](references/feature-computer-browser.md)     |
