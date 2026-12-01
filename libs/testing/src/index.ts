@@ -56,3 +56,5 @@ export { readMemoryTmpdir } from './memory/read-memory-tmpdir';
 export { stopProcesses } from './wait/stop-processes';
 export { stopWithoutGrace } from './wait/stop-without-grace';
 export { nativeWebSocket } from './native-web-socket';
+export type { TestArgsReads } from './test-run/read-test-args';
+export { readTestArgs } from './test-run/read-test-args';

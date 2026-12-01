@@ -12,6 +12,7 @@ test impd from `@impz/testing`, and impz's own e2e suites check that an imp reac
 3. Run the test from the repo root:
 
    ```bash
+   RIG_ALLOW_WIDE_RUN=1 \
    NIXIE_IMP_TEST_URL=<impd_url> \
    NIXIE_IMP_TEST_TOKEN=<impd_token> \
    NIXIE_IMP_TEST_IMAGE=<image_name> \
@@ -159,6 +160,7 @@ failing on it. Run the tests from a machine with IPv6 to prove the IPv6 targets 
 2. Run the tests from the repo root:
 
    ```bash
+   RIG_ALLOW_WIDE_RUN=1 \
    NIXIE_IMP_TEST_URL=<impd_url> \
    NIXIE_IMP_TEST_TOKEN=<impd_token> \
    NIXIE_IMP_TEST_HOST_ADDRESSES=<host_addresses> \

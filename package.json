@@ -77,7 +77,7 @@
       "@wringer/stream": "0.1.10",
       "@wringer/terminal": "0.1.7",
       "@zgeoff/kysely-bun-sqlite": "0.5.3",
-      "@zgeoff/rig": "0.3.9",
+      "@zgeoff/rig": "0.3.10",
       "@zgeoff/std": "0.8.1",
       "@zgeoff/testing": "0.5.4",
       "ajv": "8.20.0",

@@ -44,8 +44,10 @@ minimumReleaseAgeExcludes = [
 # spikes run by hand, and CI only typechecks them
 pathIgnorePatterns = ["docs/design/**", "research/**"]
 
-# registers the jest-extended matchers for `bun test`
+# registers the jest-extended matchers for `bun test`. The first preload refuses a bare `bun test`
+# over a folder or the suite outside CI, before the others start.
 preload = [
+  "./libs/testing/src/refuse-wide-test-run.ts",
   "./libs/testing/src/define-test-build.ts",
   "./libs/testing/src/reset-work-tracker.ts",
   "./libs/testing/src/set-test-tmpdir.ts",

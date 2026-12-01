@@ -158,11 +158,14 @@ a secret value, and never write one to a file in the repo.
 ## Toolchain
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
-- `bun run check` chains the main checks that CI runs, including `lint:full`. CI also runs the
-  `test:userns` and `test:restic` lanes and the `ci:*` scripts that `check` leaves out. Locally, run
-  the scripts it chains one at a time, and skip `lint:full`.
-- lefthook runs the light checks before a commit and a push. Leave the heavier checks to CI, because
-  the host may have little memory.
+- Run `bun run test:related` for your change: it finds the branch's changed files itself. Rerun the
+  test files you're working on by naming them, with the commands in the `project-testing` skill.
+  Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction.
+- Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
+  Outside CI, rig and the test preload refuse a wide test run and say why.
+- lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
+  push. Leave the heavier checks to CI, because the host may have little memory.
 - `bun run lint` runs oxlint on its syntax rules. `bun run lint:full` adds the type-aware pass and
   its type check. Both call oxlint. oxlint finds `tsrs-lint`, a binary the `tsrs` package ships, and
   runs it in tsgolint's place, because stock tsgolint runs out of memory under 2 GiB. The script
