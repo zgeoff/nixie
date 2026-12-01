@@ -6,11 +6,12 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, parseFencedResult } from '@heynixie/tools/test-utils';
+import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { z } from 'zod';
 import { buildListenTool } from '../listen/build-listen-tool';
 import type { AudioListener } from '../types';
-import { readToolResult } from './read-tool-result';
 import type { OwnerAudioSeed } from './seed-owner-audio';
 import { seedOwnerAudio } from './seed-owner-audio';
 import { startTestLog } from './start-test-log';
@@ -19,17 +20,24 @@ export interface TestListenOptions {
   readonly listener: AudioListener;
   readonly listenTimeoutMs?: number;
 
-  // a log that another package's test already started, in place of a new one
+  // the values nixie holds as its own, which no result may carry
+  readonly readOwnValues?: () => readonly string[];
+
+  // a log that another package's test already started, in place of a new one, and the clock that
+  // its writer reads
   readonly log?: Log;
+  readonly clock?: FakeClock;
 }
 
 const thread = 'conversation';
+const resultSchema = z.record(z.string(), z.json());
 
 // Starts the log and the listen tool behind the real tool endpoint, with the budgets that a
 // deployment gives it, so a test sends a call and reads what the model, the budgets and the log
 // hold after it.
 export async function startTestListen(options: TestListenOptions) {
-  const clock = createFakeClock({ startMs: Date.parse('2026-12-01T08:00:00.000Z') });
+  const clock =
+    options.clock ?? createFakeClock({ startMs: Date.parse('2026-12-01T08:00:00.000Z') });
 
   const started = await (options.log ?? startTestLog(clock));
 
@@ -80,6 +88,7 @@ export async function startTestListen(options: TestListenOptions) {
     queue: buildStubActionQueue().queue,
     queuedWaitMs: 1000,
     budgets,
+    ...(options.readOwnValues === undefined ? {} : { readOwnValues: options.readOwnValues }),
   };
 
   return {
@@ -94,7 +103,7 @@ export async function startTestListen(options: TestListenOptions) {
     read: async (input: JSONObject) => {
       const reply = await runToolCall({ tool: 'listen', input, toolUseID: null }, run, toolOptions);
 
-      return readToolResult(reply);
+      return resultSchema.parse(parseFencedResult(reply));
     },
     call: (input: JSONObject) =>
       runToolCall({ tool: 'listen', input, toolUseID: null }, run, toolOptions),

@@ -13,6 +13,10 @@ export const geminiAudioAPI = {
   outputUSDPerMillionTokens: 7.5,
   audioTokensPerSecond: 32,
 
+  // The most tokens an answer can run to, so a call costs no more than the 4,000 below pays for at
+  // the output price.
+  answerLimitTokens: 500,
+
   // What a call charges the budgets, in millionths of a dollar: 50 for each second of the file,
   // which is 32 tokens at the input price with room to spare, and 4,000 for the question and the
   // answer, which the budgets count before the call knows how long the answer runs.

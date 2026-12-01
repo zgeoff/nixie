@@ -352,10 +352,8 @@ export async function startConversationEndpoint(
       : [
           buildListenTool({
             log: options.context.log,
-            listener: tools.listen.listener,
             ownerName: options.config.owner.name,
-            priceMicrosPerSecond: tools.listen.priceMicrosPerSecond,
-            priceMicrosPerCall: tools.listen.priceMicrosPerCall,
+            ...tools.listen,
           }),
         ];
 

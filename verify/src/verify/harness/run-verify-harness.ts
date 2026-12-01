@@ -35,13 +35,13 @@ import { collectActionProposals } from './collect-action-proposals';
 import { collectGuestAddresses } from './collect-guest-addresses';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
-import { makeListenToAudio } from './make-listen-to-audio';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
 import type { CallState } from './run-call-step';
 import { runCallStep } from './run-call-step';
 import { runComputerSession } from './run-computer-session';
 import { runDeviceLayout } from './run-device-layout';
 import { runDeviceShow } from './run-device-show';
+import { runListenToAudio } from './run-listen-to-audio';
 import { sendSpendProbe } from './send-spend-probe';
 import { serveControl } from './serve-control';
 import { startAPIRelay } from './start-api-relay';
@@ -357,7 +357,7 @@ export async function runVerifyHarness(): Promise<void> {
         siteURL: `http://pages.test:${String(site.port)}/`,
       }),
     showOnDevice: (show) => runDeviceShow(api.client, nixie.model, show),
-    listenToAudio: makeListenToAudio(api.client, nixie.model),
+    listenToAudio: (listen) => runListenToAudio(api.client, nixie.model, listen),
     layoutOnDevice: (layout) => {
       // the owner's answers, which the journey's browser holds a device session too narrow to give
       if (layout.step === 'approve') {

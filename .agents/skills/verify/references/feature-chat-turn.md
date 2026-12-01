@@ -51,8 +51,10 @@ again at step 1.
    `done`, and report the missing reply with the last snapshot.
 
 5. On `local`, drop an MP3 and ask about it. The harness sends the message with a 60 second MP3,
-   because a journey browser cannot choose a file. The test build's listener stands in for the real
-   one, and repeats the question it was asked:
+   because a journey browser cannot choose a file. The scripted model names the file by the event ID
+   that it reads beside the file's `<dropped-audio>` marker in its own input, so the call fails when
+   the marker never reaches the model. The test build's listener stands in for the real one, and
+   repeats the question it was asked:
 
    ```bash
    bun verify action listen-to-audio --step drop --question 'What is in this recording?' --text 'It holds the sound of a harbour.'

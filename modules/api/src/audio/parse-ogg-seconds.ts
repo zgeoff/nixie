@@ -12,13 +12,14 @@ export function parseOggSeconds(bytes: Uint8Array): number | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
   const head = parseStreamHead(buffer, view);
-  const granule = findLastGranule(buffer, view);
+  const pages = collectPages(buffer, view);
 
-  if (head === null || granule === null) {
+  // A file of several streams, such as a chain of 2 files, has no one length to price.
+  if (head === null || pages === null || pages.startCount !== 1 || pages.lastGranule === null) {
     return null;
   }
 
-  return Math.max(granule - head.preSkip, 0) / head.sampleRate;
+  return Math.max(pages.lastGranule - head.preSkip, 0) / head.sampleRate;
 }
 
 interface StreamHead {
@@ -44,26 +45,50 @@ function parseStreamHead(buffer: Buffer, view: DataView): StreamHead | null {
   return null;
 }
 
-// A page whose granule position is -1 finished no packet, so the search goes on to the page
-// before it.
-function findLastGranule(buffer: Buffer, view: DataView): number | null {
-  let at = buffer.length;
+interface Pages {
+  readonly startCount: number;
+  readonly lastGranule: number | null;
+}
 
-  for (;;) {
-    at = buffer.lastIndexOf(oggTag, at - 1, 'latin1');
+const beginsStream = 0x02;
 
-    if (at === -1 || at + 14 > buffer.length) {
+// Walks the pages from the first to the last. A page whose granule position is -1 finished no
+// packet, so the last granule is the last one that is not.
+function collectPages(buffer: Buffer, view: DataView): Pages | null {
+  let at = 0;
+  let startCount = 0;
+  let lastGranule: number | null = null;
+
+  while (at < buffer.length) {
+    if (at + 27 > buffer.length || buffer.toString('latin1', at, at + 4) !== oggTag) {
       return null;
+    }
+
+    const segments = view.getUint8(at + 26);
+    const headerSize = 27 + segments;
+
+    if (at + headerSize > buffer.length) {
+      return null;
+    }
+
+    if ((view.getUint8(at + 5) & beginsStream) !== 0) {
+      startCount += 1;
     }
 
     const granule = view.getBigInt64(at + 6, true);
 
     if (granule >= 0n) {
-      return Number(granule);
+      lastGranule = Number(granule);
     }
 
-    if (at === 0) {
-      return null;
+    let payloadSize = 0;
+
+    for (let segment = 0; segment < segments; segment += 1) {
+      payloadSize += view.getUint8(at + 27 + segment);
     }
+
+    at += headerSize + payloadSize;
   }
+
+  return { startCount, lastGranule };
 }

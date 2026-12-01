@@ -8,7 +8,8 @@ export interface OpusOptions {
   readonly lastGranule: number;
 }
 
-// An Ogg file of 2 pages: the Opus header page, and a last page that names the length.
+// An Ogg file of 2 pages: the Opus header page, which begins the stream, and a last page that names
+// the length.
 export function buildOpusBytes(options: OpusOptions): Uint8Array<ArrayBuffer> {
   const head = [
     ...toASCIIBytes('OpusHead'),
@@ -23,12 +24,12 @@ export function buildOpusBytes(options: OpusOptions): Uint8Array<ArrayBuffer> {
   ];
 
   return Uint8Array.from([
-    ...buildPage(0n, head),
-    ...buildPage(BigInt(options.lastGranule), [1, 2, 3]),
+    ...buildPage(0x02, 0n, head),
+    ...buildPage(0, BigInt(options.lastGranule), [1, 2, 3]),
   ]);
 }
 
-function buildPage(granule: bigint, packet: readonly number[]): number[] {
+function buildPage(headerType: number, granule: bigint, packet: readonly number[]): number[] {
   const position = new Uint8Array(8);
 
   new DataView(position.buffer).setBigInt64(0, granule, true);
@@ -36,7 +37,7 @@ function buildPage(granule: bigint, packet: readonly number[]): number[] {
   return [
     ...toASCIIBytes('OggS'),
     0,
-    0,
+    headerType,
     ...position,
     ...toUint32Bytes(1, true),
     ...toUint32Bytes(0, true),

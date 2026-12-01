@@ -30,7 +30,7 @@ export function AudioPicker(props: AudioPickerProps): ReactNode {
     <label className={pickerButton}>
       Audio
       <input
-        accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac"
+        accept="audio/*,.mp3,.m4a,.mp4,.wav,.ogg,.flac,.aac"
         className={hiddenInput}
         disabled={!isHydrated}
         onChange={(event) => {

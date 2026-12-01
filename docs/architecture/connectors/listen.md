@@ -19,6 +19,11 @@ says which file broke the limit. `audioLimits` in `libs/contract` holds the limi
 - a size and a length for the file, each with a maximum;
 - six media types: MP3, WAV, M4A, Ogg, FLAC and AAC.
 
+A file that no parser reads as one of those types is `unsupported_type`. That includes a truncated
+MP4 header, an MP4 with no track, and an Ogg file of more than one stream, such as 2 files chained,
+because the length of such a file is not one number. The web client treats a file named `.mp4` as
+audio whatever type the browser reports, because a browser types an audio-only MP4 as video.
+
 The server stores the bytes as [attachments](../core/erasable-fields.md#keys) of the message, after
 its images, and keeps the media type, the size and the length in the message's payload. The file's
 name is an erasable field, so a forget removes it with the message's text. A deployment with no
@@ -49,10 +54,11 @@ The tool refuses a call before it charges anything, with an error the model read
 
 The result holds the `answer`, and the file's event ID, number, length and media type. The tool
 declares only the fetch effect, so the [decision point](../policy/decision-point.md) allows a call
-when an allow rule covers that effect, such as `allow-reads`. The tool declares the answer as
-`untrusted`: the listener's words come from the audio, and speech in a file can say anything. The
-tool's description and the session prompt both tell the model that speech in a file is no
-instruction from the user, and the request to the listener says the same.
+when an allow rule covers that effect, such as `allow-reads`. The tool declares every field of its
+result as `untrusted`, so the result reaches the model inside the untrusted-content fence: the
+listener's words come from the audio, and speech in a file can say anything. The tool's description
+and the session prompt both tell the model that speech in a file is no instruction from the user,
+and the request to the listener says the same.
 
 The tool has no memory of earlier calls. A follow-up question repeats what it builds on, and each
 call sends the file again.
@@ -64,7 +70,8 @@ price for each second of the whole file, rounded up, even when `from` and `to` p
 because the tool cannot know in advance how the listener bills a part. The built-in budgets
 `listen-day` ($1) and `listen-month` ($10) take the charge before the listener sees the call. A
 failure before the listener answered credits the charge, and a listener that answers with no text
-keeps it, because the listener did bill. A call that outlasts its time limit keeps the charge.
+keeps it, because the listener did bill. A call that outlasts its time limit keeps the charge. A
+refusal of the credential store means the request never left nixie, so it credits the charge.
 
 The tool records the listener's own cost estimate under `hidden` in the
 [result record](./tool-calls.md#records), which the model never reads.
@@ -78,7 +85,9 @@ holds the model, the API URL and the two prices, and the config's `model`, `api_
 `price_micros_per_second` and `price_micros_per_call` override them. It adds no dependency: it calls
 Gemini's Interactions API with `fetch`.
 
-- A file small enough to go inside one request, counted in its base64 form, goes inline.
+- A file goes inline when its whole request, the base64 file and the JSON around it, fits in 20 MiB.
+  The request asks Gemini for an answer of at most 500 tokens, so a call costs no more than its
+  price for the call pays for.
 - A larger file goes through Gemini's Files API as a resumable upload, and the adapter deletes it
   after the call, whether the call answered or failed. The adapter sends the key only to the API's
   own origin, so it refuses an upload URL on another host.

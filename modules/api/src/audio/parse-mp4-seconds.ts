@@ -1,4 +1,4 @@
-// The length of an MP4 or M4A file, from the movie header box inside its movie box.
+// The length of an MP4 or M4A file with a track, from the movie header box inside its movie box.
 export function parseMP4Seconds(bytes: Uint8Array): number | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -11,11 +11,21 @@ export function parseMP4Seconds(bytes: Uint8Array): number | null {
   const header =
     movie === null ? null : findBox(view, { type: 'mvhd', start: movie.start, end: movie.end });
 
-  if (header === null) {
+  const track =
+    movie === null ? null : findBox(view, { type: 'trak', start: movie.start, end: movie.end });
+
+  // a movie with no track holds no sound
+  if (header === null || track === null) {
     return null;
   }
 
   const isLong = view.getUint8(header.start) === 1;
+  const headerBytes = isLong ? 32 : 20;
+
+  if (header.end - header.start < headerBytes) {
+    return null;
+  }
+
   const timescale = view.getUint32(header.start + (isLong ? 20 : 12), false);
 
   const duration = isLong

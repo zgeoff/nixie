@@ -49,6 +49,18 @@ test.each([
   ['an empty file', new Uint8Array(0)],
   ['text', new TextEncoder().encode('just some words, not sound at all '.repeat(40))],
   ['a PNG image', Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7, 7])],
+  ['an M4A with no track', buildMP4Bytes({ timescale: 1000, duration: 5000, tracks: 0 })],
+  [
+    'an M4A cut inside its movie header',
+    buildMP4Bytes({ timescale: 1000, duration: 5000 }).subarray(0, 40),
+  ],
+  [
+    'a chain of an Opus file of 20 minutes and 1 second and one of 1 second',
+    Uint8Array.from([
+      ...buildOpusBytes({ preSkip: 0, lastGranule: 48_000 * 1201 }),
+      ...buildOpusBytes({ preSkip: 0, lastGranule: 48_000 }),
+    ]),
+  ],
   ['a FLAC that leaves its sample count at 0', buildFLACBytes({ sampleRate: 44_100, samples: 0 })],
 ])('#findAudioInfo returns null for %s', (_name, bytes) => {
   expect(findAudioInfo(bytes)).toBeNull();

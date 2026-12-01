@@ -1,50 +1,122 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
 import { geminiAudioAPIURL } from '@heynixie/audio-gemini/mocks';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { startTestListen } from '@heynixie/connectors/test-utils';
-import { makeKeyedFetch } from '@heynixie/egress/test-utils';
+import { createTestCredentials } from '@heynixie/credentials/test-utils';
 import { readRecords } from '@heynixie/log/records';
-import { removeTestRecordKey } from '@heynixie/log/test-utils';
+import { startLineLog } from '@heynixie/logger';
 import { network } from '@heynixie/mock-server';
+import { createConversationTask } from '@heynixie/tasks/task';
 import { buildMP3Bytes } from '@heynixie/testing';
-import { runClockUntil } from '@zgeoff/testing/clock';
+import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
+import { createListenSettings } from '../server/create-listen-settings';
 import { startListenPart } from './start-listen-part';
 
 // The listen tool behind the real tool endpoint, the listener that the listen part builds from the
-// settings, and a fake Gemini API on the test network.
+// settings that the server derives from a config and a credential store, a fake Gemini API on the
+// test network, and a conversation whose message holds the dropped song, sent through the API.
 async function setupTest() {
   const geminiKey = 'gem-live-key-4f9c2b7a';
+  const lines: string[] = [];
 
-  const part = await startListenPart({
-    isHarnessed: false,
-    listenSettings: {
-      fetch: makeKeyedFetch('x-goog-api-key', geminiKey),
-      apiURL: geminiAudioAPIURL,
-      model: 'model-b',
-      priceMicrosPerSecond: 50,
-      priceMicrosPerCall: 4000,
-    },
+  const lineLog = await startLineLog((line) => lines.push(line));
+
+  onTestFinished(lineLog.stop);
+
+  const credentials = await createTestCredentials(
+    { connector_credentials: { listen: geminiKey } },
+    { transport: (url, init) => fetch(url, init) },
+  );
+
+  const clock = createFakeClock({ startMs: Date.parse('2026-12-01T08:00:00.000Z') });
+
+  const api = await startTestAPI(undefined, { features: ['listen'], writerClock: clock });
+
+  await createConversationTask(api.context);
+
+  const laptop = await createDeviceSession(api.context, 'laptop');
+
+  const client = buildTestClient(api.url, laptop.token);
+  const song = buildMP3Bytes(214);
+
+  const sent = await client.conversation.send({
+    clientMessageId: '0b9d8f0e-6f1c-4d2a-9b7e-3c5a1d2e4f60',
+    thread: 'conversation',
+    text: 'What does the vocal do?',
+    spans: [],
+    audio: [new File([song], 'song.mp3', { type: 'audio/mpeg' })],
   });
+
+  const startListening = async (apiURL: string) => {
+    const settings = createListenSettings(
+      { credential: 'deployment:listen', api_url: apiURL },
+      credentials,
+    );
+
+    invariant(settings !== null, 'the config has a listen section');
+
+    const part = await startListenPart({ isHarnessed: false, listenSettings: settings });
+
+    const listen = await startTestListen({
+      listener: part.listener,
+      log: api.context.log,
+      clock,
+      readOwnValues: () => credentials.ownValues.read({ minChars: 1 }),
+    });
+
+    return {
+      ...listen,
+      readSpentMicros: async () => {
+        const ledger = await readBudgetLedger(listen.log.writer.db, listen.budgets, 'listen-day');
+
+        return ledger?.spentMicros;
+      },
+
+      // a failure that billed nothing is retried after waits on the test's clock, and the real
+      // network answers each attempt in between
+      callUntilAnswered: async (input: Parameters<typeof listen.call>[0]) => {
+        const replies: Awaited<ReturnType<typeof listen.call>>[] = [];
+
+        const answered = (async () => {
+          const reply = await listen.call(input);
+
+          replies.push(reply);
+        })();
+
+        await runClockUntil(listen.clock, () => replies.length === 1, { maxMs: 3_600_000 });
+        await answered;
+
+        const [reply] = replies;
+
+        invariant(reply !== undefined, 'the call answered');
+
+        return reply;
+      },
+    };
+  };
+
+  const listening = await startListening(geminiAudioAPIURL);
 
   const asked: { readonly key: string | null; readonly body: unknown }[] = [];
 
-  const ctx = await startTestListen({ listener: part.listener });
-
-  const song = buildMP3Bytes(214);
-
-  const sequence = await ctx.seedAudio({ bytes: song, durationSeconds: 214 });
-
   return {
-    ...ctx,
+    ...listening,
+    startListening,
+    client,
+    runner: api.runner,
     geminiKey,
     song,
-    sequence,
-    file: { eventID: String(sequence), number: 1 },
+    sequence: sent.sequence,
+    file: { eventID: String(sent.sequence), number: 1 },
 
     // what each request to Gemini sent
     asked,
+
+    // every line that nixie logged
+    lines,
 
     answered: {
       status: 'completed',
@@ -54,36 +126,10 @@ async function setupTest() {
       usage: { total_input_tokens: 6848, total_output_tokens: 40 },
     },
     unavailable: { error: { status: 'UNAVAILABLE', message: 'busy' } },
-    readSpentMicros: async () => {
-      const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'listen-day');
-
-      return ledger?.spentMicros;
-    },
     readStoredText: async () => {
-      const records = await readRecords(ctx.log, { afterSequence: 0 });
+      const records = await readRecords(listening.log, { afterSequence: 0 });
 
       return JSON.stringify(records);
-    },
-
-    // a failure that billed nothing is retried after waits on the test's clock, and the real network
-    // answers each attempt in between
-    callUntilAnswered: async (input: Parameters<typeof ctx.call>[0]) => {
-      const replies: Awaited<ReturnType<typeof ctx.call>>[] = [];
-
-      const answered = (async () => {
-        const reply = await ctx.call(input);
-
-        replies.push(reply);
-      })();
-
-      await runClockUntil(ctx.clock, () => replies.length === 1, { maxMs: 3_600_000 });
-      await answered;
-
-      const [reply] = replies;
-
-      invariant(reply !== undefined, 'the call answered');
-
-      return reply;
     },
   };
 }
@@ -159,7 +205,13 @@ test('it returns audio unavailable after a forget, with no call to Gemini', asyn
     }),
   );
 
-  await removeTestRecordKey(ctx.log, ctx.sequence);
+  await ctx.client.conversation.forget({
+    clientActionID: '4c9e2a71-5b3d-4f8e-a06c-1d7b3e9f2a58',
+    thread: 'conversation',
+    sequence: ctx.sequence,
+  });
+
+  await ctx.runner.finishOpen();
 
   const reply = await ctx.call({ audio: ctx.file, question: 'what is this?' });
 
@@ -217,7 +269,7 @@ test('it keeps the charge when Gemini listens and gives no answer', async () => 
   expect(spentMicros).toBe(4000 + 214 * 50);
 });
 
-test('it keeps the Gemini key out of every record, result and error', async () => {
+test('it keeps the Gemini key out of every record, result, error and log line', async () => {
   const ctx = await setupTest();
 
   network.use(
@@ -243,7 +295,26 @@ test('it keeps the Gemini key out of every record, result and error', async () =
     sentKeys: ctx.asked.map((request) => request.key),
     shown: JSON.stringify([answered, failed]).includes(ctx.geminiKey),
     stored: stored.includes(ctx.geminiKey),
-  }).toStrictEqual({ sentKeys: [ctx.geminiKey], shown: false, stored: false });
+    logged: ctx.lines.join('\n').includes(ctx.geminiKey),
+  }).toStrictEqual({ sentKeys: [ctx.geminiKey], shown: false, stored: false, logged: false });
+});
+
+test('it credits the whole charge and calls no Gemini API when the credential store refuses the request', async () => {
+  const ctx = await setupTest();
+  const refusing = await ctx.startListening('https://robin@gemini-audio.test/v1beta');
+
+  network.use(
+    http.post(`${geminiAudioAPIURL}/interactions`, async (info) => {
+      ctx.asked.push({ key: null, body: await info.request.clone().json() });
+
+      return HttpResponse.json(ctx.answered);
+    }),
+  );
+
+  const reply = await refusing.call({ audio: ctx.file, question: 'what is this?' });
+  const spentMicros = await refusing.readSpentMicros();
+
+  expect([reply.isError, ctx.asked, spentMicros]).toStrictEqual([true, [], 0]);
 });
 
 test('it answers with the stand-in listener under a harness, so a journey needs no key', async () => {

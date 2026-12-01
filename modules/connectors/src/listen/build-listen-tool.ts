@@ -1,4 +1,5 @@
 import { audioLimits } from '@heynixie/contract';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import type { Log } from '@heynixie/log/records';
 import type { OwnerAudio } from '@heynixie/tasks/inbox';
 import { readOwnerAudio, readOwnerAudioLength } from '@heynixie/tasks/inbox';
@@ -122,7 +123,7 @@ export function buildListenTool(options: ListenToolOptions): ToolDefinition {
       destinations: [],
       amount: null,
       content: [],
-      results: { answer: 'untrusted', audio: 'owner_data' },
+      results: { answer: 'untrusted', audio: 'untrusted' },
     },
     execution: 'direct',
 
@@ -251,7 +252,15 @@ async function runListen(
       ...(range.toSeconds === undefined ? {} : { toSeconds: range.toSeconds }),
       signal,
     })
-    .catch(() => null);
+    .catch((error: unknown) => {
+      // the fetcher's refusal never reached the provider, so the endpoint reads it as it is and
+      // the charge goes back
+      if (error instanceof CredentialRefusalError) {
+        throw error;
+      }
+
+      return null;
+    });
 
   if (reply === null) {
     // the error's text can quote the request, so it is never kept; the file may have been heard

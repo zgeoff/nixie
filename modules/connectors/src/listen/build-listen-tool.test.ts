@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { audioLimits } from '@heynixie/contract';
+import { CredentialRefusalError } from '@heynixie/egress/credential';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildMP3Bytes } from '@heynixie/testing';
 import { runClockUntil } from '@zgeoff/testing/clock';
@@ -148,6 +149,34 @@ test('it credits the charge when the listener fails before answering', async () 
   expect(spentMicros).toBe(0);
 });
 
+test('it credits the charge when the credential store refuses the request', async () => {
+  const ctx = await setupTest();
+
+  ctx.listener.replyWith(() =>
+    Promise.reject(new CredentialRefusalError('the key may not go there')),
+  );
+
+  const reply = await ctx.call({ audio: ctx.file, question: 'what is this?' });
+  const spentMicros = await ctx.readSpentMicros();
+
+  expect([reply.isError, spentMicros]).toStrictEqual([true, 0]);
+});
+
+test('it fences the whole result as untrusted when the listener answers', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.call({ audio: ctx.file, question: 'what is this?' });
+
+  expect([reply.structuredContent, reply.content[0]]).toStrictEqual([
+    undefined,
+    {
+      type: 'text',
+      text: expect.stringMatching(
+        /^<tool-result source="untrusted" fence="[0-9a-f]+">\n.*"answer"/su,
+      ),
+    },
+  ]);
+});
+
 test('it keeps the charge of a failure the listener billed', async () => {
   const ctx = await setupTest();
 
@@ -291,7 +320,7 @@ test('it declares the answer untrusted, so speech in the file is never read as a
     destinations: [],
     amount: null,
     content: [],
-    results: { answer: 'untrusted', audio: 'owner_data' },
+    results: { answer: 'untrusted', audio: 'untrusted' },
   });
 });
 
