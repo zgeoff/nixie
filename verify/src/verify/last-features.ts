@@ -96,7 +96,7 @@ export const lastFeatures = [
   },
   {
     name: 'drive-tools',
-    summary: 'Search the files, and create a text file',
+    summary: 'Search and create files',
     ...buildFeatureFiles('drive-tools'),
   },
   {

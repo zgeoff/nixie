@@ -5,7 +5,7 @@ import { buildFeatureFiles } from './build-feature-files';
 export const startFeatures = [
   {
     name: 'sign-in-enrol',
-    summary: 'Sign a browser in with an enrol code',
+    summary: 'Enrol a browser',
     ...buildFeatureFiles('sign-in-enrol'),
   },
   {
@@ -25,7 +25,7 @@ export const startFeatures = [
   },
   {
     name: 'rule-condition',
-    summary: 'Approve a conditional rule, and see it match',
+    summary: 'Approve a conditional rule',
     ...buildFeatureFiles('rule-condition'),
   },
 ];
