@@ -90,9 +90,10 @@ rerun a test file, pass its path to the command from this table, such as
 
 ### The tests for your change
 
-- From the repo root, run `bun run test:related`. It reads the files your branch adds, changes,
-  renames or deletes against `origin/main`, committed or not, and runs the unit tests they reach.
-  When it says `origin/main` is missing, run `git fetch origin main` and run it again.
+- The pre-push hook runs `bun run test:related`, so don't run it by hand first. It reads the files
+  your branch adds, changes, renames or deletes against `origin/main`, committed or not, and runs
+  the unit tests they reach. When it says `origin/main` is missing, run `git fetch origin main` and
+  push again.
 - To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
   or the lane's command from the table for a lane file. Name each file, because rig refuses a
   folder. rig runs only files that git tracks, so `git add` a new test file first.
