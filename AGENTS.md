@@ -159,8 +159,8 @@ a secret value, and never write one to a file in the repo.
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
 - Rerun the test files you're working on by naming them, with the commands in the `project-testing`
-  skill. The pre-push hook runs `bun run test:related` on your branch's changed files, so don't run
-  it by hand first.
+  skill. The pre-push hook runs the unit tests related to the files you push, so don't run
+  `bun run test:related` by hand first.
 - Leave folders, lanes, the whole suite and `bun run check` to CI, which runs them on every push.
   Outside CI, rig and the test preload refuse a wide test run and say why.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
