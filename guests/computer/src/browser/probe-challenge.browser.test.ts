@@ -3,24 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ComputerRequest } from '@heynixie/wire/computer';
-import { chromium } from 'playwright-core';
 import { makeStubDriver } from '../screen/make-stub-driver';
 import { makeBrowserHandler } from './make-browser-handler';
 import { isChallengeFrameURL } from './probe-challenge';
 import type { BrowserState } from './types';
-
-const hasChromium = await chromium
-  .launch({ headless: true })
-  .catch(() => null)
-  .then(async (browser) => {
-    if (browser === null) {
-      return false;
-    }
-
-    await browser.close();
-
-    return true;
-  });
 
 async function setupTest() {
   const home = await mkdtemp(join(tmpdir(), 'challenge-'));
@@ -181,31 +167,28 @@ test.each([
   expect(isChallengeFrameURL(address)).toBe(expected);
 });
 
-test.skipIf(!hasChromium)('it finds no challenge on a plain page', async () => {
+test('it finds no challenge on a plain page', async () => {
   const ctx = await setupTest();
   const reply = await ctx.open('/plain');
 
   expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
 });
 
-test.skipIf(!hasChromium)(
-  'it finds no challenge in an ordinary form that is named like one',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.open('/ordinary-form');
+test('it finds no challenge in an ordinary form that is named like one', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.open('/ordinary-form');
 
-    expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
-  },
-);
+  expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
+});
 
-test.skipIf(!hasChromium)('it finds no challenge in words that only talk about one', async () => {
+test('it finds no challenge in words that only talk about one', async () => {
   const ctx = await setupTest();
   const reply = await ctx.open('/words-only');
 
   expect(reply).toMatchObject({ kind: 'page', hasChallenge: false });
 });
 
-test.skipIf(!hasChromium).each([
+test.each([
   ['/recaptcha-frame', 'a reCAPTCHA frame'],
   ['/recaptcha-widget', 'a reCAPTCHA widget'],
   ['/hcaptcha-frame', 'an hCaptcha frame'],
@@ -227,47 +210,41 @@ test.skipIf(!hasChromium).each([
   ]);
 });
 
-test.skipIf(!hasChromium)(
-  'it checks the tab it is asked about, not the one opened last',
-  async () => {
-    const ctx = await setupTest();
+test('it checks the tab it is asked about, not the one opened last', async () => {
+  const ctx = await setupTest();
 
-    await ctx.open('/plain');
-    await ctx.open('/recaptcha-frame');
+  await ctx.open('/plain');
+  await ctx.open('/recaptcha-frame');
 
-    const first = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
-    const second = await ctx.send({ op: 'read', tab: 't2', mode: 'text' });
-    const shotOfFirst = await ctx.send({ op: 'screenshot', tab: 't1' });
+  const first = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+  const second = await ctx.send({ op: 'read', tab: 't2', mode: 'text' });
+  const shotOfFirst = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-    expect([first, second, shotOfFirst]).toMatchObject([
-      { hasChallenge: false },
-      { hasChallenge: true },
-      { hasChallenge: false },
-    ]);
-  },
-);
+  expect([first, second, shotOfFirst]).toMatchObject([
+    { hasChallenge: false },
+    { hasChallenge: true },
+    { hasChallenge: false },
+  ]);
+});
 
-test.skipIf(!hasChromium)(
-  'it finds the challenge of a tab it switches back to, on read and screenshot',
-  async () => {
-    const ctx = await setupTest();
+test('it finds the challenge of a tab it switches back to, on read and screenshot', async () => {
+  const ctx = await setupTest();
 
-    await ctx.open('/recaptcha-frame');
-    await ctx.open('/plain');
+  await ctx.open('/recaptcha-frame');
+  await ctx.open('/plain');
 
-    // the screen tools build the driver, and with it the view of the browser, on their first call
-    const plain = await ctx.send({ op: 'screenshot', tab: 't2' });
+  // the screen tools build the driver, and with it the view of the browser, on their first call
+  const plain = await ctx.send({ op: 'screenshot', tab: 't2' });
 
-    await ctx.send({ op: 'desktopShot' });
-    await ctx.switchTo('t1');
+  await ctx.send({ op: 'desktopShot' });
+  await ctx.switchTo('t1');
 
-    const read = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
-    const shot = await ctx.send({ op: 'screenshot', tab: 't1' });
+  const read = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+  const shot = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-    expect([plain, read, shot]).toMatchObject([
-      { kind: 'screenshot', hasChallenge: false },
-      { kind: 'page', hasChallenge: true },
-      { kind: 'screenshot', hasChallenge: true },
-    ]);
-  },
-);
+  expect([plain, read, shot]).toMatchObject([
+    { kind: 'screenshot', hasChallenge: false },
+    { kind: 'page', hasChallenge: true },
+    { kind: 'screenshot', hasChallenge: true },
+  ]);
+});

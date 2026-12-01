@@ -3,21 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCheckingProxy } from '@heynixie/egress/address';
-import { chromium } from 'playwright-core';
 import { launchBrowser } from './launch-browser';
-
-const hasChromium = await chromium
-  .launch({ headless: true })
-  .catch(() => null)
-  .then(async (browser) => {
-    if (browser === null) {
-      return false;
-    }
-
-    await browser.close();
-
-    return true;
-  });
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'launch-browser-'));
@@ -100,40 +86,34 @@ async function setupTest() {
   return { page, received, scannedTexts };
 }
 
-test.skipIf(!hasChromium)(
-  'it stops an HTTPS request that carries a secret in a header and a body',
-  async () => {
-    const ctx = await setupTest();
+test('it stops an HTTPS request that carries a secret in a header and a body', async () => {
+  const ctx = await setupTest();
 
-    const outcome = await ctx.page.evaluate(() =>
-      fetch('/up', {
-        method: 'POST',
-        headers: { 'X-Note': 'synthetic-secret' },
-        body: 'synthetic-secret',
-      })
-        .then(() => 'sent')
-        .catch(() => 'blocked'),
-    );
+  const outcome = await ctx.page.evaluate(() =>
+    fetch('/up', {
+      method: 'POST',
+      headers: { 'X-Note': 'synthetic-secret' },
+      body: 'synthetic-secret',
+    })
+      .then(() => 'sent')
+      .catch(() => 'blocked'),
+  );
 
-    expect({ outcome, received: ctx.received }).toStrictEqual({ outcome: 'blocked', received: [] });
-  },
-);
+  expect({ outcome, received: ctx.received }).toStrictEqual({ outcome: 'blocked', received: [] });
+});
 
-test.skipIf(!hasChromium)(
-  'it scans the headers and body of an HTTPS request that passes',
-  async () => {
-    const ctx = await setupTest();
+test('it scans the headers and body of an HTTPS request that passes', async () => {
+  const ctx = await setupTest();
 
-    await ctx.page.evaluate(() =>
-      fetch('/up', { method: 'POST', headers: { 'X-Note': 'hello' }, body: 'plain body' }),
-    );
+  await ctx.page.evaluate(() =>
+    fetch('/up', { method: 'POST', headers: { 'X-Note': 'hello' }, body: 'plain body' }),
+  );
 
-    expect(ctx.received).toStrictEqual([{ header: 'hello', body: 'plain body' }]);
-    expect(ctx.scannedTexts).toSatisfyAny((text: string) => text.endsWith('\n\nplain body'));
-  },
-);
+  expect(ctx.received).toStrictEqual([{ header: 'hello', body: 'plain body' }]);
+  expect(ctx.scannedTexts).toSatisfyAny((text: string) => text.endsWith('\n\nplain body'));
+});
 
-test.skipIf(!hasChromium)('it runs the pages in the time zone it is given', async () => {
+test('it runs the pages in the time zone it is given', async () => {
   const ctx = await setupTest();
   const zone = await ctx.page.evaluate(() => new Intl.DateTimeFormat().resolvedOptions().timeZone);
 
