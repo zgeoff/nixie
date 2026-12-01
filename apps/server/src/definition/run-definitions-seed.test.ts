@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startTestAPI } from '@heynixie/api/test-utils';
 import { nixieSchema } from '@heynixie/db/migration';
 import {
   createPathSource,
@@ -10,7 +9,6 @@ import {
   readRuleProposals,
   readRulesInForce,
   readSnapshotPolicy,
-  runSeed,
 } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
@@ -62,10 +60,8 @@ async function setupTest() {
     // A database that seeds a rules file with the new rule names, which a test then turns back to
     // the old names and migrates forward again.
     startRulesMigration: async () => {
-      const api = await startTestAPI();
-
-      const db = api.writer.db;
-      const migrationRoot = join(api.dataDir, 'definitions');
+      const db = log.writer.db;
+      const migrationRoot = join(dataDir, 'rules-definitions');
 
       // The file spells some rules with the new names and some with the old ones.
       const rulesFile = `deny-triage-sends:
@@ -126,15 +122,19 @@ deny-old-names:
 
       return {
         runSeedAgain: () =>
-          runSeed({
-            tasks: buildTestTaskSeed(),
-            log: api.context.log,
+          runDefinitionsSeed({
+            config: {},
+            context: context.apiContext,
             source: createPathSource({ directory: migrationRoot }),
+            tasks: buildTestTaskSeed(),
             buildPolicy: () => ({ rules: [], tools: [] }),
+            inForce: context.inForce,
+            state: buildStartState({ isReady: true, reason: null }),
+            log: () => {},
           }),
-        migrate: () => withWriteTransaction(api.writer, (tx) => migration.up(tx)),
-        downgrade: () => seedOldRuleNames(api.writer),
-        rebuild: () => runProjectionRebuild(api.context.log),
+        migrate: () => withWriteTransaction(log.writer, (tx) => migration.up(tx)),
+        downgrade: () => seedOldRuleNames(log.writer),
+        rebuild: () => runProjectionRebuild(context.apiContext.log),
         readStored: async () => {
           const versions = await sql`select rule_hash, rule from rule_versions
             order by rule_hash`.execute(db);
@@ -173,7 +173,7 @@ deny-old-names:
             args: {},
             destinations: [],
             sources: ['owner'],
-            at: api.clock.now(),
+            at: context.apiContext.clock.now(),
             turnMessageSequence: null,
             onBehalfOf: [],
             snapshot: inForce.snapshotHash,
@@ -200,7 +200,7 @@ deny-old-names:
         },
         writeRulesFile: (text: string) =>
           writeFile(join(migrationRoot, 'rules', 'mail.yaml'), text),
-        writeClosedProposal: (hash: string) => seedClosedRuleProposal(api.writer, hash),
+        writeClosedProposal: (hash: string) => seedClosedRuleProposal(log.writer, hash),
         readProposals: async () => {
           const proposals = await readRuleProposals(db);
 

@@ -13,7 +13,7 @@ import {
 import type { JSONValue, Log } from '@heynixie/log/records';
 import { startWriter } from '@heynixie/log/storage';
 import { mapPromptProposalRecord } from '@heynixie/prompts';
-import { buildProposalsProjection, proposeInTransaction } from '@heynixie/proposals';
+import { proposeInTransaction } from '@heynixie/proposals';
 import { startTestProposals } from '@heynixie/proposals/test-utils';
 import { mapSkillProposalRecord } from '@heynixie/skills';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -22,6 +22,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startInProcessNixie } from '../test-utils';
 import { seedLegacySkillProjection } from '../test-utils/seed-legacy-skill-projection';
+import { buildServerLog } from './build-server-log';
 
 // A database at the schema just before the proposals migration, with the legacy records written
 // through the log, then upgraded by the normal start.
@@ -122,7 +123,6 @@ function setupTest() {
       ) => writeRecords(oldLog, [{ kind, definitions, thread, payload }]);
 
       const mappers = [mapSkillProposalRecord, mapPromptProposalRecord];
-      const projections = [...logProjections, buildProposalsProjection(mappers)];
 
       const upgrade = async () => {
         await before.stop();
@@ -133,7 +133,7 @@ function setupTest() {
 
         return {
           writer,
-          log: { writer, deploymentKey, projections } satisfies Log,
+          log: buildServerLog(writer, deploymentKey),
           readRows: () =>
             readQueryRows(
               sql`select * from proposals order by created_sequence`,
