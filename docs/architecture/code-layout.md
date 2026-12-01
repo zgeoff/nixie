@@ -41,7 +41,7 @@ packages, and each spike in `research/` except those the root `workspaces` list 
 join the workspace so that CI typechecks them, and they stand outside the package rules here: a
 spike pins the exact versions it ran against, imports product files by path with a
 `@boundaries-ignore` comment, and has no tests that CI runs. A spike whose pins conflict with the
-workspace stays out of it and installs on its own, as do the Agent SDK spikes under `docs/design/`.
+workspace stays out of it and installs on its own.
 
 `deploy/` holds the deployment artifacts nixie ships: the Compose recipe in `deploy/compose/`, the
 [reference Kubernetes manifests](deployment/kubernetes.md) in `deploy/kubernetes/`, and the
@@ -122,7 +122,7 @@ outside the importer's package, and a cycle between packages.
 | `leaking` | no module today                     | modules, libs                                                         |
 | `adapter` | `adapters/*`                        | modules, libs                                                         |
 | `guest`   | `guests/*`                          | libs without `server-only`                                            |
-| `lib`     | `libs/*`                            | libs                                                                  |
+| `lib`     | `libs/*`                            | libs; a `server-only` lib only from a `server-only` lib               |
 | `deploy`  | `deploy/pulumi-k8s`                 | no workspace package                                                  |
 | `verify`  | `verify/`                           | the apps, the client, the backup job, modules, adapters, libs         |
 | `eval`    | `evals/`                            | the apps, the client, the backup job, modules, adapters, guests, libs |
@@ -131,7 +131,7 @@ The backup job's own source imports libs alone, so it never reaches the modules 
 deployment key; its `e2e/` suites seed real log data, so its dev dependencies reach the modules. An
 app may depend on the other deployables, so its `e2e/` suites can read their test helpers. Nothing
 depends on the `verify` and `eval` packages, so their wide rules never let production code reach
-test code. A module tagged `core` never depends on a feature module. The `leaking` tag lets a module
+them. A module tagged `core` never depends on a feature module. The `leaking` tag lets a module
 depend on a feature module while its leak stays open, and no module holds it today, as
 [feature switches](deployment/server.md#feature-switches) explains.
 
@@ -231,8 +231,9 @@ The other packages each hold one piece the modules and apps share:
   and on the Gemini API.
 - `adapters/speech-gpt-live` is the calls module's speech layer on OpenAI's GPT-Live.
 - `adapters/phone-twilio` is the phone module's provider on Twilio.
-- `adapters/spend-model-gateway` is the models module's client of the model gateway's
-  [control listener](policy/model-gateway.md#the-control-listener).
+- `adapters/spend-model-gateway` gives the models module its spend reads and limits through the
+  model gateway's [control listener](policy/model-gateway.md#the-control-listener). The gateway runs
+  as its own process, outside the server, so the server reaches it as an outside system.
 - `adapters/rates-frankfurter` is the spend module's source of the
   [display currency's](policy/metering.md#the-display-currency) rate, on the Frankfurter API.
 - `adapters/encoder-onnx` is the memory module's text encoder, which runs a pinned embedding model

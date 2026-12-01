@@ -18,7 +18,7 @@ test impd from `@impz/testing`, and impz's own e2e suites check that an imp reac
    bun run test:imp adapters/sandbox-imp/
    ```
 
-   Set `NIXIE_IMP_TEST_UPSTREAM_HOST=<host_address>` as well to run the route test. It starts a
+   Set `NIXIE_IMP_TEST_UPSTREAM_HOST=<host_address>` as well, or the route test skips. It starts a
    stand-in upstream on that address of the test host, which impd must reach, and checks that a
    sandbox granted the model secret of one route reaches no other route of the gateway.
 
@@ -56,10 +56,10 @@ The suite skips until it has 2 more variables:
 - `NIXIE_IMP_TEST_CODEX_RELAY`: the origin of the relay, `http://<relay_address>:18081`.
 - `NIXIE_IMP_TEST_CODEX_GATEWAY_PORT`: the fixed loopback port that the suite's model gateway binds.
 
-An impd on another host cannot reach this machine, and an imp reaches only `https://` hosts that its
-policy grants, through the broker. Each case therefore gives its secret a host name of its own,
-`models-<id>.example.com`, and an `upstream` that points the broker at a relay imp. The relay passes
-each connection through a reverse forward to the gateway on this machine.
+An impd on another host cannot reach this machine, and the Codex sandbox reaches only the `https://`
+hosts that its policy grants, through the broker. Each case therefore gives its secret a host name
+of its own, `models-<id>.example.com`, and an `upstream` that points the broker at a relay imp. The
+relay passes each connection through a reverse forward to the gateway on this machine.
 
 1. Create the relay on the codex image with no egress:
    `impz new --image <codex_image_name> --policy none agent-test-relay-<id>`.
@@ -95,6 +95,9 @@ variables are set, beside `NIXIE_IMP_TEST_URL`, `NIXIE_IMP_TEST_TOKEN` and
 - `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL` and `NIXIE_IMP_TEST_CODEX_PLAN_CONTROL_TOKEN`: the control
   listener, as this machine reaches it, and its token.
 - `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE_KEY`: the route key.
+
+Set these 2 as well when the gateway's plan route differs from the default:
+
 - `NIXIE_IMP_TEST_CODEX_PLAN_ROUTE`: the plan route's ID, which defaults to `gpt-6-luna`.
 - `NIXIE_IMP_TEST_CODEX_PLAN_MODEL`: the route's model, which defaults to `gpt-6-luna`.
 

@@ -73,19 +73,19 @@ a lib.
 Before you call a test done, run it with its command from this table. Use the first row whose files
 match the test file.
 
-| Files                                                                                                               | Command                                                                                                                     | In CI                     |
-| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                      | in `pr.yml`               |
-| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                    | in `pr.yml`               |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                          | in `pr.yml`               |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                  | in `e2e-browser.yml`      |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                       | in `pr.yml`               |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                       | in `images.yml`           |
-| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                          | no                        |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                       | in `shell-namespaces.yml` |
-| `*.model-api.test.ts`                                                                                               | `bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | no                        |
-| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live`                                                                                    | no                        |
-| every other `*.test.ts`: the unit tests                                                                             | `bun run test`                                                                                                              | in `pr.yml`               |
+| Files                                                                                                               | Command                                                                                                                                          | In CI                     |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                                           | in `pr.yml`               |
+| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                                         | in `pr.yml`               |
+| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                               | in `pr.yml`               |
+| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                                       | in `e2e-browser.yml`      |
+| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                            | in `pr.yml`               |
+| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                            | in `images.yml`           |
+| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                               | no                        |
+| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                            | in `shell-namespaces.yml` |
+| `*.model-api.test.ts`                                                                                               | `NIXIE_SDK_CONTRACT=1 bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | no                        |
+| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live`                                                                                                         | no                        |
+| every other `*.test.ts`: the unit tests                                                                             | `bun run test`                                                                                                                                   | in `pr.yml`               |
 
 ### One unit test file
 
@@ -186,8 +186,8 @@ Its `*.userns.test.ts` suites need a Linux host that allows unprivileged user na
   journey, start nixie with
   [`startE2ENixie`](../../../apps/server/src/test-utils/start-e2e-nixie.ts) from
   `@heynixie/server/test-utils`.
-- Put a helper that `e2e/` suites share in `src/test-utils/` of the package that owns what it
-  starts, with its own test beside it, such as
+- Put a helper that `e2e/` suites share where the Test utils row of the facts table says, with its
+  own test beside it, such as
   [`start-web-journey.ts`](../../../apps/server/src/test-utils/start-web-journey.ts).
 - Put each browser suite of `e2e/` in `apps/server/e2e/`, named `journey-<name>.browser.test.ts`,
   and start it with `startWebJourney`, which starts nixie from the test bundle, then the built web

@@ -208,7 +208,7 @@ to 5 by name and counts the rest. Under the list, the message adds a rule for wh
 kind of line.
 
 - The entry renders nothing, and the session opens with no connections line, while every connection
-  works.
+  and the model credential work.
 - An `expiring` status starts a set time before the grant ends, and reaches `needs_consent` at its
   end. Neither moves the credential store's status, so a sweep, `runStatusWatch`, writes a
   `connection.status_reached` record the first time the clock takes a connection into either. The

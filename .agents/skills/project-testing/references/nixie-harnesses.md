@@ -7,8 +7,9 @@ Pick the harness by what the suite needs:
   directory. Only a child process gives a test those. The conversation guest is the program that
   runs each turn through the Agent SDK inside a sandbox, as the
   [glossary](../../../../docs/glossary.md) says.
-- Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie. Only
-  its test can read the turn frames: the messages each turn sends to the conversation guest.
+- Use the in-process harness, `startInProcessNixie`, for every other suite that starts nixie, except
+  a browser journey, which starts nixie through `startWebJourney`. Only an in-process test can read
+  the turn frames: the messages each turn sends to the conversation guest.
 
 Put an in-process suite in a `*.test.ts` file beside the source file it tests. When it runs one flow
 across several packages, put it beside the source file in `apps/server/src/` that wires those
@@ -63,7 +64,8 @@ Write a crash suite in this order.
 each call.
 
 1. Assign the result of `startE2ENixie()` to `nixie`.
-2. Start the child process with `nixie.harness.start()`, and await its `ready`.
+2. Start the child process with `nixie.harness.start()`, assign its result to `child`, and await
+   `child.ready`.
 3. Await `nixie.waitForQueueCheck()`.
 4. Arm a fault point with `child.request('arm', { point, kind: 'action' })`.
 5. Script the model with `nixie.model.addReplies`, such as a call to the test connector's

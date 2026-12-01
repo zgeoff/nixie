@@ -112,8 +112,9 @@ The prompt and task exports raise the manifest's `format` line to the format the
 [prompts](prompts.md) and [the export of task definitions](#the-export-of-task-definitions)
 describe. The seed applies no file outside the formats above, and lists each such file in its record
 as unapplied. The seed refuses the repo over an unapplied YAML or JSON file that does not parse,
-except a file under `tasks/` from format 4 on and a file in the folder of a section that the
-deployment leaves out, which the seed lists without reading.
+except a file under `tasks/` from format 4 on and a file in the folder of a section, such as
+`voice/`. A section that the deployment holds judges its own files, as the voice section does, and
+the seed lists the folder of a section that the deployment leaves out without reading it.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
@@ -297,9 +298,9 @@ the definition:
 | `skills`       | a list of skill names, each a skill that the definitions hold                     | none    |
 | `connections`  | a map from a listed tool name to the short IDs of the connections it may use      | `{}`    |
 
-List `skills` to give each job run of the definition the [skill tools](./skills.md#the-skill-tools)
+List `skills` to give each task run of the definition the [skill tools](./skills.md#the-skill-tools)
 that read and reload, the skill catalog and the code tool's `/skills/<name>/`, limited to that list.
-Leave the key out to give its job runs no skills. The seed refuses a name that no skill in the
+Leave the key out to give its task runs no skills. The seed refuses a name that no skill in the
 definitions carries with `bad_definition`, as the manifest's `skills` list does. The parse stores
 the list sorted, with no repeats, and omits the key when the file leaves it out, so a definition
 that never listed skills keeps its hash.
