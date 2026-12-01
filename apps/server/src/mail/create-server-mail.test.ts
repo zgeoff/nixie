@@ -141,9 +141,9 @@ test('it reads Fastmail mail with the token over the session, API and download o
     'GET /jmap/download/acct-1/blob-1/message.eml',
   ]);
 
-  expect(jmapStore.hooks.requests).toSatisfyAll(
-    (request) => request.authorization === 'Bearer fm-token-a',
-  );
+  expect([
+    ...new Set(jmapStore.hooks.requests.map((request) => request.authorization)),
+  ]).toStrictEqual(['Bearer fm-token-a']);
 
   expect(JSON.stringify(records)).toContain('mail.received');
   expect(JSON.stringify(records)).not.toContain('fm-token-a');

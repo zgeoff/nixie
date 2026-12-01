@@ -221,7 +221,7 @@ test('it sends a mail through Fastmail and finds it again by its Message-ID', as
   expect([found, missing]).toStrictEqual([sent, null]);
 });
 
-test('it throws a send failure that names no token', async () => {
+test('it throws a send failure that names no token', () => {
   const ctx = setupTest();
 
   jmapStore.writeToken('fm-token-b');
@@ -230,8 +230,8 @@ test('it throws a send failure that names no token', async () => {
 
   const sending = ctx.host.send({ raw: new TextEncoder().encode(ctx.buildMessage('Hi', 'Hi.')) });
 
-  await expect(sending).rejects.toThrow('Fastmail refused the token (status 401)');
-  await expect(sending).rejects.not.toThrow(ctx.token);
+  expect(sending).rejects.toThrow('Fastmail refused the token (status 401)');
+  expect(sending).rejects.not.toThrow(ctx.token);
 });
 
 test('it brings a password reset mail to the inbox and reads its link out, as outside text', async () => {
@@ -529,14 +529,14 @@ test('it answers failed with the retry time of a 503', async () => {
   });
 });
 
-test('it throws the retry time of a 429 when the first state read fails', async () => {
+test('it throws the retry time of a 429 when the first state read fails', () => {
   const ctx = setupTest();
 
   jmapStore.hooks.failFirst.push({ status: 429, retryAfterSeconds: 90 });
 
   const beginning = ctx.host.begin();
 
-  await expect(beginning).rejects.toMatchObject({ afterMs: 90_000 });
+  expect(beginning).rejects.toMatchObject({ afterMs: 90_000 });
 });
 
 test('it sends a mail once when the move to the sent mailbox failed after the submission', async () => {
@@ -550,7 +550,7 @@ test('it sends a mail once when the move to the sent mailbox failed after the su
 
   const failing = ctx.host.send({ raw });
 
-  await expect(failing).rejects.toThrow('Fastmail refused Email/set: serverFail');
+  expect(failing).rejects.toThrow('Fastmail refused Email/set: serverFail');
 
   jmapStore.hooks.methodErrors.delete('Email/set');
 
@@ -575,7 +575,7 @@ test('it submits the draft that an import left once, when the retry finds it alr
 
   const failing = ctx.host.send({ raw });
 
-  await expect(failing).rejects.toThrow('Fastmail refused EmailSubmission/set: serverFail');
+  expect(failing).rejects.toThrow('Fastmail refused EmailSubmission/set: serverFail');
 
   jmapStore.hooks.methodErrors.delete('EmailSubmission/set');
 
@@ -598,7 +598,7 @@ test('it finds a mail whose move to the sent mailbox failed after the submission
 
   jmapStore.hooks.methodErrors.set('Email/set', 'serverFail');
 
-  await expect(ctx.host.send({ raw })).rejects.toThrow('Fastmail refused Email/set: serverFail');
+  expect(ctx.host.send({ raw })).rejects.toThrow('Fastmail refused Email/set: serverFail');
 
   const found = await ctx.host.readSentTexts('action-1@nixie.example.org');
 
@@ -658,7 +658,7 @@ test.each([
     'submission',
     'Fastmail did not send the mail: unknown',
   ],
-])('it names no server text in the error of %s', async (_name, method, key, reason) => {
+])('it names no server text in the error of %s', (_name, method, key, reason) => {
   const ctx = setupTest();
 
   jmapStore.hooks.rawAnswers.set(method, {
@@ -667,8 +667,8 @@ test.each([
 
   const sending = ctx.host.send({ raw: new TextEncoder().encode(ctx.buildMessage('Hi', 'Hi.')) });
 
-  await expect(sending).rejects.toThrow(reason);
-  await expect(sending).rejects.not.toThrow(ctx.token);
+  expect(sending).rejects.toThrow(reason);
+  expect(sending).rejects.not.toThrow(ctx.token);
 });
 
 test('it finds a sent mail by its exact Message-ID, though a longer ID that holds it is listed first', async () => {
