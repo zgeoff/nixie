@@ -4,6 +4,7 @@ import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { ToolGroupContext } from '../deferral/types';
+import type { SkillShowing } from '../skill-showing/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
 
 export interface WrittenAsk {
@@ -49,12 +50,17 @@ export interface ToolCallOptions {
   // that changes it.
   readonly readHeldBackTools?: () => Promise<readonly string[]>;
 
-  // The connections that are not forgotten. A run lists no tool whose pins all name other
-  // connections. Without it, a pin never hides a tool.
   // What the search hint of a deferred tool says. Without it, a tool has no hint.
   readonly toolGroups?: ToolGroupContext;
 
+  // The connections that are not forgotten. A run lists no tool whose pins all name other
+  // connections. Without it, a pin never hides a tool.
   readonly readLiveConnections?: () => Promise<readonly ConnectionChoice[]>;
+
+  // The skills the run holds whose tools list names the call's tool and that the call's context
+  // has not been shown at their pinned version, or null when there are none. Without it, no call
+  // shows a skill.
+  readonly readSkillsToShow?: (tool: string, run: ToolRun) => Promise<SkillShowing | null>;
 }
 
 // How a direct call of a tool that reaches a provider tries again. A call that fails in a way that

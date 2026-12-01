@@ -58,6 +58,8 @@ interface SetupConfig {
   readonly retry?: ToolRetryOptions;
 
   readonly requireStepHeld?: ToolCallOptions['requireStepHeld'];
+
+  readonly readSkillsToShow?: ToolCallOptions['readSkillsToShow'];
 }
 
 async function setupTest(config: SetupConfig) {
@@ -101,6 +103,7 @@ async function setupTest(config: SetupConfig) {
     ...(config.retry === undefined ? {} : { retry: config.retry }),
     ...(config.requireStepHeld === undefined ? {} : { requireStepHeld: config.requireStepHeld }),
     ...(config.ownValues === undefined ? {} : { readOwnValues: config.ownValues }),
+    ...(config.readSkillsToShow === undefined ? {} : { readSkillsToShow: config.readSkillsToShow }),
   };
 
   return {
@@ -5693,5 +5696,131 @@ test('it fences a destination that no place or rule covers inside the held call 
         /Held because no place, task or allow rule covers the destination <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\.$/u,
       ),
     },
+  ]);
+});
+
+test('it refuses a call with the skill it shows, before it resolves, clears or decides anything', async () => {
+  const steps: string[] = [];
+
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        resolveInput: (input) => {
+          steps.push('resolved');
+
+          return Promise.resolve({ status: 'ok', input });
+        },
+        clear: () => {
+          steps.push('cleared');
+
+          return Promise.resolve(null);
+        },
+      }),
+    ],
+    readSkillsToShow: () =>
+      Promise.resolve({
+        skills: [{ name: 'tide-tables', skillHash: 'a'.repeat(64), body: '# Tides' }],
+        writeShown: () => Promise.resolve(),
+      }),
+  });
+
+  const result = await ctx.callNotesRead();
+  const records = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect([result, steps, ctx.queue.actions.length]).toStrictEqual([
+    {
+      content: [
+        {
+          type: 'text',
+          text: expect.stringMatching(
+            /^This call did not run\. Read the skill below, which is written for this tool, then make the call again\.\n\n<tool-result source="untrusted" skill="tide-tables" version="a{64}" fence="[^"]+">\n# Tides\n<\/tool-result fence="[^"]+">$/u,
+          ),
+        },
+      ],
+      isError: true,
+    },
+    [],
+    0,
+  ]);
+
+  expect(records.map((entry) => entry.record)).toMatchObject([
+    { kind: 'tool_called', decision: null },
+    { kind: 'tool_result', contentSource: 'untrusted', payload: { outcome: 'error' } },
+  ]);
+});
+
+test('it marks the shown skills under the sequence of the refused result', async () => {
+  const marks: unknown[] = [];
+
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    readSkillsToShow: () =>
+      Promise.resolve({
+        skills: [
+          { name: 'bird-log', skillHash: 'b'.repeat(64), body: '# Birds' },
+          { name: 'tide-tables', skillHash: 'a'.repeat(64), body: '# Tides' },
+        ],
+        writeShown: (_tx, shown) => {
+          marks.push(shown);
+
+          return Promise.resolve();
+        },
+      }),
+  });
+
+  await ctx.callNotesRead();
+
+  expect(marks).toStrictEqual([
+    { skillHashes: ['b'.repeat(64), 'a'.repeat(64)], resultSequence: 2 },
+  ]);
+});
+
+test('it runs a call whose context was shown its skills as any call runs', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    readSkillsToShow: () => Promise.resolve(null),
+  });
+
+  const result = await ctx.callNotesRead();
+
+  expect(result).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test("it denies a tool off the run's list at the scope stage and shows no skill", async () => {
+  const asked: string[] = [];
+
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    readSkillsToShow: (tool) => {
+      asked.push(tool);
+
+      return Promise.resolve({
+        skills: [{ name: 'tide-tables', skillHash: 'a'.repeat(64), body: '# Tides' }],
+        writeShown: () => Promise.resolve(),
+      });
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: null },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: [],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect([result, asked]).toStrictEqual([
+    {
+      content: [
+        { type: 'text', text: "denied: The tool notes_read is not on this run's tool list." },
+      ],
+      isError: true,
+    },
+    [],
   ]);
 });

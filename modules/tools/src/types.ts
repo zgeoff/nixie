@@ -406,13 +406,14 @@ export interface ToolRun {
     readonly calls: Readonly<Record<string, number>>;
   };
 
-  // the conversation session the step's turn runs on; absent for a call under the run's own token
+  // the session the step's turn runs on, the conversation's or a job run's; absent for a call under
+  // the run's own token, such as a worker's
   readonly session?: ToolSession;
 }
 
-// A conversation session as a tool call sees it: its random key, which a store that lasts a session
-// keys its rows by, and the newest session invalidation the step saw, so a write can refuse once a
-// forget ended the session.
+// A model session as a tool call sees it: its random key, which a store that lasts a session keys
+// its rows by, and the newest session invalidation the step saw, so a write can refuse once a forget
+// ended the session.
 export interface ToolSession {
   readonly key: string;
   readonly invalidatedThrough: number;

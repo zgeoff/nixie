@@ -822,6 +822,14 @@ export interface NixieTables {
     readonly pull_request_url: string;
     readonly updated_at: number;
   };
+  readonly skill_shown: {
+    readonly context_key: string;
+    readonly skill_hash: string;
+    readonly thread: string;
+    readonly step_key: string | null;
+    readonly generation: number | null;
+    readonly result_sequence: number;
+  };
   readonly skill_versions: {
     readonly skill_hash: string;
     readonly name: string;

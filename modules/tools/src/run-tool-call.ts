@@ -13,6 +13,7 @@ import { writeDirectActs } from './call-record/write-direct-acts';
 import { writeDirectResult } from './call-record/write-direct-result';
 import { writeInvalidCall } from './call-record/write-invalid-call';
 import { writeRefusedCall } from './call-record/write-refused-call';
+import { writeShowingCall } from './call-record/write-showing-call';
 import { renderCallCapRefusal } from './cap/render-call-cap-refusal';
 import { findToolPins } from './connection/find-tool-pins';
 import { catchFetchRefusal } from './failure/catch-fetch-refusal';
@@ -99,6 +100,14 @@ export async function runToolCall(
   }
 
   const isListed = found !== null && run.tools.includes(requested.tool);
+
+  // the model reads a skill written for the tool before nixie resolves anything for the call
+  const showing = isListed ? await options.readSkillsToShow?.(requested.tool, run) : null;
+
+  if (showing !== null && showing !== undefined) {
+    return writeShowingCall(requestRecorder, showing);
+  }
+
   const pinned = findToolPins(run.connectionPins, requested.tool);
   const inputResolver = found !== null && isListed ? found.definition.resolveInput : undefined;
 
