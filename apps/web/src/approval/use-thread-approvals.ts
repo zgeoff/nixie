@@ -18,6 +18,7 @@ export function useThreadApprovals(records: readonly LiveRecord[]): ThreadApprov
 
   const read = useQueries({
     combine: (results) => ({
+      loading: results.some((result) => result.isPending),
       proposals: results.flatMap((result) => result.data?.proposals ?? []),
       refetch: () => {
         for (const result of results) {
@@ -41,8 +42,16 @@ export function useThreadApprovals(records: readonly LiveRecord[]): ThreadApprov
     }
   }, [lastSequence, refetch]);
 
+  // A newer proposal changes the batches, so the new read has no data while it loads. Hold the last
+  // loaded reads until it lands, or the open card unmounts and loses its draft.
+  const loaded = useRef<ThreadApprovals['reads']>(new Map());
+
+  if (!read.loading) {
+    loaded.current = new Map(read.proposals.map((item) => [item.proposal.proposalID, item]));
+  }
+
   return {
-    reads: new Map(read.proposals.map((item) => [item.proposal.proposalID, item])),
+    reads: loaded.current,
     defer,
     refresh: refetch,
   };
