@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.137.0](https://github.com/zgeoff/nixie/compare/v0.136.0...v0.137.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mail:** read nix's mailbox through fastmail jmap ([#1694](https://github.com/zgeoff/nixie/issues/1694))
+
+### Features
+
+* **connectors:** share error codes and report connection_unavailable ([#1682](https://github.com/zgeoff/nixie/issues/1682)) ([5229327](https://github.com/zgeoff/nixie/commit/5229327397fb7c723bcdf43163170e74fb3246df))
+* **drive:** ask for full drive access in place of the picker ([#1693](https://github.com/zgeoff/nixie/issues/1693)) ([f042fcf](https://github.com/zgeoff/nixie/commit/f042fcf81368f6227e2406e5166ee95a7acf2b19))
+* **mail:** read nix's mailbox through fastmail jmap ([#1694](https://github.com/zgeoff/nixie/issues/1694)) ([298e5f2](https://github.com/zgeoff/nixie/commit/298e5f26912aab0a0de197a6563a77f7c8cae312))
+* **notebook:** retire a note and unretire it ([fc44b63](https://github.com/zgeoff/nixie/commit/fc44b63229553aaebb47013a33bf8378da557b63))
+* **server:** default the owner's name to your human ([#1655](https://github.com/zgeoff/nixie/issues/1655)) ([4b8f58c](https://github.com/zgeoff/nixie/commit/4b8f58c5f7751c2b6eef9cb114ecc54a17a04ef8))
+* **web:** show approval cards as a dismissable toast ([#1678](https://github.com/zgeoff/nixie/issues/1678)) ([8b960cb](https://github.com/zgeoff/nixie/commit/8b960cb3435f8a4be8a43c23e4eab3017e5ae110))
+
+
+### Bug Fixes
+
+* **definitions:** say why a listed task definition is out of force ([93859ba](https://github.com/zgeoff/nixie/commit/93859bab1e83a549833a7a52ae9142ba3e5f3871))
+* **deps:** update @zgeoff/std to v0.5.0 ([#1653](https://github.com/zgeoff/nixie/issues/1653)) ([7716645](https://github.com/zgeoff/nixie/commit/7716645ce5f8cface82100f0582eb49e69673ac4))
+* **deps:** update cross-spawn, ignore 2 unfixed advisories ([#1628](https://github.com/zgeoff/nixie/issues/1628)) ([0add8e1](https://github.com/zgeoff/nixie/commit/0add8e113eb8e22526befc8f7e6c8cb992cdd14e))
+
+
+### Performance Improvements
+
+* **images:** slim the computer and render images ([#1688](https://github.com/zgeoff/nixie/issues/1688)) ([25ca9a7](https://github.com/zgeoff/nixie/commit/25ca9a77ea76c25cb84222b1a66ad182c68126a2))
+
 ## [0.136.0](https://github.com/zgeoff/nixie/compare/v0.135.0...v0.136.0) (2026-12-01)
 
 
