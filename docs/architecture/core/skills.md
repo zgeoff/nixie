@@ -138,9 +138,10 @@ because a sequence number never keys a stored row. Its calls run at once until a
 rebuild opens a session under a random key.
 
 A call can show only the skills that `skill_read` can read in its run: the pinned skills on the
-run's [skill list](#skill-lists). The step reads the pin and records none, so a thread with no pin
-yet shows nothing. A reload moves the pin to a new skill hash, and a context that was shown the old
-version is shown the new one at its next call of a listed tool.
+run's [skill list](#skill-lists). Unlike a task's first read of its skills, this step never records
+a pin: a thread with no pin yet shows nothing, and the catalog records the pin as each step begins.
+A reload moves the pin to a new skill hash, and a context that was shown the old version is shown
+the new one at its next call of a listed tool.
 
 ### The refusal
 

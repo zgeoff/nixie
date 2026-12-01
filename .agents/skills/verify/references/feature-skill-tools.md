@@ -81,8 +81,9 @@ The restart starts a browser with no sign-in, so run [sign-in-enrol](feature-sig
    bun verify task --name 'Check the tide' --state waiting --record task.run_ended
    ```
 
-   Expect: exit 0. On exit 1, the job run can still be in its turn. Run the same command again, up
-   to 5 times in all. After the fifth failure, skip `done`, and report the entry from `data.tasks`.
+   Expect: exit 0. On exit 1, the job run can still be in its turn, so follow this rule in place of
+   the exit-1 row of [Exit codes](exit-codes.md): run the same command again, up to 5 times in all.
+   After the fifth failure, skip `done`, and report the entry from `data.tasks`.
 
 8. Check that the job run's refusal put the skill's body in front of the model:
 

@@ -168,10 +168,13 @@ body, as [a skill's body before its tools](./skills.md#a-skills-body-before-its-
 Each entry takes one of the forms of a task definition's tool list: nixie's own name, such as
 `web_fetch`, the name the model sees, such as `mcp__nixie__web_fetch`, or `<server>.*` for every
 tool of a configured MCP server. The stored version keeps each name once, in the order written, and
-a version stored before the field existed reads back with an empty list. A name that no tool answers
-to fails no seed, because a proxied server lists its tools after the seed; the server logs it as
-`skills.tool_unknown` instead. The skill hash covers the `SKILL.md` text, so a change to `tools`
-makes a new skill version, which reaches a task's pin only through a reload.
+a version stored before the field existed reads back with an empty list. Unlike a task definition's
+parser, the seed keeps a name that no tool answers to and fails nothing for it, because a proxied
+server lists its tools after the seed. The server logs such a name as `skills.tool_unknown` when a
+run calls one of the skill's tools, except a name under a configured server that has not listed its
+tools yet, as [an unknown name](./skills.md#an-unknown-name) describes. The skill hash covers the
+`SKILL.md` text, so a change to `tools` makes a new skill version, which reaches a task's pin only
+through a reload.
 
 The seed stores the conversation's skill list from the manifest's `skills` field, and the list holds
 every skill when the field is unset. A listed name with no skill folder fails the snapshot, because
