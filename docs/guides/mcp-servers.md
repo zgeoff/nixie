@@ -45,6 +45,9 @@ mcp:
 - `url` is the server's MCP address. It has no user name, query or fragment.
 - `clientID` is the ID from the previous section.
 - `scope` lists the scopes to ask for, separated by spaces.
+- `description` is one line that says what the server is for, such as `issues and releases`. The
+  assistant sees it beside the server's ID. Leave it out and the assistant sees only the count of
+  the server's tools.
 - `privateRange` is a CIDR range. Add it only when the server's host resolves to a private address.
 
 Expect: after the restart, the server shows as Held on Settings → MCP servers, and a proposal waits

@@ -509,7 +509,7 @@ test.each([
     'a part file that reads a path the prompt does not have',
     'format: 3\nprompts:\n  session:\n    safety: prompts/session.md\n',
     [{ path: 'prompts/session.md', text: 'Answer {{ assistant.name }} kindly.\n' }],
-    'prompts/session.md: the safety part of the session prompt reads {{ assistant.name }}, which it does not accept; it accepts persona, skillCatalog, owner.name, parts.skillCatalog, parts.output',
+    'prompts/session.md: the safety part of the session prompt reads {{ assistant.name }}, which it does not accept; it accepts persona, skillCatalog, owner.name, deferredTools, parts.skillCatalog, parts.placement, parts.placementTask, parts.deferredTools, parts.output',
   ],
   [
     'a template that reads a path the prompt does not have',

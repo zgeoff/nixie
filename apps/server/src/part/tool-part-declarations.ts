@@ -336,6 +336,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         webFetch: parts.get('web_fetch'),
         definitions: parts.get('tool_endpoint').definitions,
         taskBounds: parts.get('tool_endpoint').taskBounds,
+        readToolGroups: parts.get('tool_endpoint').readToolGroups,
         actions: {
           ...parts.get('actions'),
           connectors: new Map([

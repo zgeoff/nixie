@@ -1,4 +1,4 @@
-import type { PromptOverrides } from '@heynixie/prompts';
+import type { DeferredToolGroup, PromptOverrides } from '@heynixie/prompts';
 import { renderPrompt } from '@heynixie/prompts';
 import type { TaskRunOpened } from '@heynixie/tasks/runs';
 import type { TaskMessaging } from '@heynixie/tasks/task';
@@ -16,6 +16,10 @@ export interface SessionPromptValues {
   readonly messaging: Pick<TaskMessaging, 'agentName' | 'directory' | 'ownerName' | 'unlisted'>;
   readonly prompts: PromptOverrides;
 
+  // the groups of tools that the turn's model loads with a search, or absent when the turn loads
+  // every tool in full
+  readonly deferredTools?: readonly DeferredToolGroup[] | undefined;
+
   // the report of the step's open task run, or null for a step with none
   readonly report: TaskRunOpened['report'] | null;
 }
@@ -23,21 +27,18 @@ export interface SessionPromptValues {
 export function renderSessionPrompt(frame: SessionFrame, values: SessionPromptValues): string {
   const owner = { name: values.ownerName };
 
+  const session = {
+    persona: values.persona,
+    skillCatalog: values.skillCatalog,
+    owner,
+    ...(values.deferredTools === undefined ? {} : { deferredTools: values.deferredTools }),
+  };
+
   return match(frame)
-    .with({ kind: 'conversation' }, () =>
-      renderPrompt(
-        'session',
-        { persona: values.persona, skillCatalog: values.skillCatalog, owner },
-        values.prompts,
-      ),
-    )
+    .with({ kind: 'conversation' }, () => renderPrompt('session', session, values.prompts))
     .with({ kind: 'call' }, (call) =>
       [
-        renderPrompt(
-          'session',
-          { persona: values.persona, skillCatalog: values.skillCatalog, owner },
-          values.prompts,
-        ),
+        renderPrompt('session', { ...session, canStartTask: false }, values.prompts),
         call.prompt,
       ].join('\n\n'),
     )

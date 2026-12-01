@@ -3,6 +3,7 @@ import type { Definitions, Log } from '@heynixie/log/records';
 import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
+import type { ToolGroupContext } from '../deferral/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
 
 export interface WrittenAsk {
@@ -50,6 +51,9 @@ export interface ToolCallOptions {
 
   // The connections that are not forgotten. A run lists no tool whose pins all name other
   // connections. Without it, a pin never hides a tool.
+  // What the search hint of a deferred tool says. Without it, a tool has no hint.
+  readonly toolGroups?: ToolGroupContext;
+
   readonly readLiveConnections?: () => Promise<readonly ConnectionChoice[]>;
 }
 

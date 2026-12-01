@@ -23,6 +23,8 @@ export interface ConversationOptions {
   readonly tools: Pick<ToolEndpoint, 'startRun'>;
   readonly toolNames: readonly string[];
 
+  readonly readToolGroups?: ConversationRunnerOptions['readToolGroups'];
+
   readonly images: Readonly<Partial<Record<SandboxImageKey, string>>>;
 
   readonly getDefinitions: ConversationRunnerOptions['getDefinitions'];
@@ -78,6 +80,7 @@ export function startConversation(options: ConversationOptions): Promise<Convers
     sandboxes: options.sandboxes,
     tools: options.tools,
     toolNames: options.toolNames,
+    ...(options.readToolGroups === undefined ? {} : { readToolGroups: options.readToolGroups }),
     image: getHarnessImage(options.images, harness.imageKey),
     limits: sandboxSizes[conversationRow],
     command: buildGuestCommand(options.sandboxes, harness.guest),

@@ -323,3 +323,26 @@ test('it names no CLI path when the guest runs from source', () => {
 
   expect(options).not.toContainKey('pathToClaudeCodeExecutable');
 });
+
+test.each([
+  [
+    'a Claude profile with a tool server',
+    null,
+    { type: 'http' as const, url: 'http://127.0.0.1:8901/mcp' },
+    ['ToolSearch'],
+  ],
+  ['a Claude profile with no tool server', null, null, []],
+  [
+    'a profile outside Claude with a tool server',
+    { providerPin: null },
+    { type: 'http' as const, url: 'http://127.0.0.1:8901/mcp' },
+    [],
+  ],
+])('it gives %s the built-in tools %j', (_case, requestRewrite, toolServer, tools) => {
+  const options = buildQueryOptions(
+    buildMockTurnFrame({ profile: { authHeader: 'x-api-key', requestRewrite } }),
+    { env: { HOME: '/home/guest', ANTHROPIC_API_KEY: 'imp-placeholder' }, toolServer },
+  );
+
+  expect(options.tools).toStrictEqual(tools);
+});

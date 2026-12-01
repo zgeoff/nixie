@@ -29,6 +29,7 @@ export type {
   PendingPromptProposal,
   PromptAnswerContext,
   PromptApprovalState,
+  DeferredToolGroup,
   PromptContexts,
   PromptID,
   PromptOverride,

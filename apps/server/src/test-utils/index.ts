@@ -1,4 +1,5 @@
 export { buildTestConversationTools } from './build-test-conversation-tools';
+export { collectOfferedToolNames } from './collect-offered-tool-names';
 export { connectTestGoogle } from './connect-test-google';
 export { createTestClient } from './create-test-client';
 export { makeHasTool } from './make-has-tool';

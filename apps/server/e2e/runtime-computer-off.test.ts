@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  collectOfferedToolNames,
   createTestClient,
   seedOpenHandover,
   seedOpenTakeover,
@@ -29,7 +30,7 @@ test('it starts with no computer and no code image, and offers the model no comp
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   expect({
     hasConversationTool: tools.includes('mcp__nixie__task_start'),

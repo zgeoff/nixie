@@ -10,6 +10,7 @@ import type { SessionTurn } from '../turn/run-planned-turn';
 import type { SessionStart, SessionStep } from '../types';
 import { isTaskWorkCut } from '../utils/is-task-work-cut';
 import { pickBriefPlace } from './pick-brief-place';
+import { readDeferredTools } from './read-deferred-tools';
 import { readTurnTaskState } from './read-turn-task-state';
 
 // `start` is how the session that the turn opens starts, or null for a turn that resumes one.
@@ -57,6 +58,7 @@ export async function readSessionTurn(
     isFirstSession,
 
     isContinuation: step.input.inbox.length === 0 && isTaskWorkCut(step.run.frame, step.marks),
+    deferredTools: await readDeferredTools(step.run),
   });
 
   const taskState = await readTurnTaskState(step.run.context, {

@@ -62,6 +62,7 @@ import type {
   ToolSource,
 } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
+import type { ToolGroupContext, ToolGroupLine } from '@heynixie/tools/groups';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import type { ConnectionChoice, WrittenAsk } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
@@ -84,8 +85,10 @@ import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import { buildConversationMemoryTools } from './build-conversation-memory-tools';
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
+import { collectConversationToolNames } from './collect-conversation-tool-names';
 import type { DeviceFetchingOptions } from './make-device-fetching';
 import { makeDeviceFetching } from './make-device-fetching';
+import { readToolGroups } from './read-tool-groups';
 import { requireStepHeld } from './require-step-held';
 import type { ConversationImages, ConversationSearch } from './types';
 
@@ -191,6 +194,9 @@ export interface ConversationEndpoint {
 
   // the action queue's connectors for the queued tools that only the endpoint can build
   readonly connectors: ReadonlyMap<string, ActionConnector>;
+
+  // one line for each group of tools that the conversation loads with a search
+  readonly readToolGroups: () => Promise<readonly ToolGroupLine[]>;
 }
 
 export async function startConversationEndpoint(
@@ -474,7 +480,17 @@ export async function startConversationEndpoint(
 
   registryHolder.current = registry;
 
+  const toolGroups: ToolGroupContext = {
+    ownerName: options.config.owner.name,
+    serverDescriptions: Object.fromEntries(
+      Object.entries(options.config.mcp?.servers ?? {}).flatMap(([serverID, server]) =>
+        server.description === undefined ? [] : [[serverID, server.description]],
+      ),
+    ),
+  };
+
   const endpoint = await startToolEndpoint({
+    toolGroups,
     socketDir: join(options.config.server.dataDir, 'run', 'tools'),
     registry,
     decide: tools.makeDecide((name) => findToolDeclaration(registry, name)),
@@ -528,6 +544,16 @@ export async function startConversationEndpoint(
     definitions: [...definitions, ...tools.testTools],
     taskBounds: bounds,
     readToolNames: () => registry.toolNames,
+    readToolGroups: () =>
+      readToolGroups({
+        listed: collectConversationToolNames(
+          definitions.map((definition) => definition.name),
+          Object.keys(options.config.mcp?.servers ?? {}),
+        ),
+        registry,
+        readHeldBackTools: tools.readHeldBackTools,
+        context: toolGroups,
+      }),
     connectors: new Map(connectorEntries),
   };
 }

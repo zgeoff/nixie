@@ -3,24 +3,31 @@
 Every new session of the conversation opens from one builder, with the same slots in the same order,
 whatever started it: the first session, a compaction, or a rebuild after the guest lost the session,
 a forget or a persona change invalidated it, or its images left no room for the next message's. The
-system prompt holds only what nixie's definitions set, and everything that changes with the user's
-data goes in the session's first user message. That message stays in the session's transcript for
-the session's life, so the cached prefix holds from turn to turn, and a change during the session
-reaches the model as a note before the next message. [Conversation turns](./conversation-turns.md)
-covers the turn, the fork on each resume and when a turn opens a new session,
-[memory in context](../memory/context.md) covers the pinned core and retrieval, and
-[compaction](./compaction.md) covers the step that writes the summary a session opens with.
+system prompt holds only what nixie's definitions and config set, and everything that changes with
+the user's data goes in the session's first user message. That message stays in the session's
+transcript for the session's life, so the cached prefix holds from turn to turn, and a change during
+the session reaches the model as a note before the next message.
+[Conversation turns](./conversation-turns.md) covers the turn, the fork on each resume and when a
+turn opens a new session, [memory in context](../memory/context.md) covers the pinned core and
+retrieval, and [compaction](./compaction.md) covers the step that writes the summary a session opens
+with.
 
 ## The slots
 
 A new session opens with seven slots, from what defines the model to the current turn:
 
 1. **Persona.** The system prompt holds the persona, the catalog of the conversation's
-   [skills](./skills.md#the-catalog), the rule for pasted and dropped text and images, and the rule
-   for system messages. It holds nothing about memory, so it changes only when nixie's definitions
-   change, when the conversation's [skill pin](./skills.md#the-pin) moves, or when a restart changes
-   the [catalog's cap](./skills.md#the-catalog). Between those changes it stays the stable head of
-   the cached prefix.
+   [skills](./skills.md#the-catalog), a short guide to where each kind of thing goes, the groups of
+   tools the model loads with a search, the rule for pasted and dropped text and images, and the
+   rule for system messages. The group list holds one line for each feature that is on and each
+   connected MCP server, and it is absent on a turn that loads every tool in full, as
+   [deferred tools](../connectors/tool-calls.md#deferred-tools) describes. It holds nothing about
+   memory. It changes only when nixie's definitions change, when the conversation's
+   [skill pin](./skills.md#the-pin) moves, when a restart changes the
+   [catalog's cap](./skills.md#the-catalog), or when the group list changes: a feature turns on or
+   off, a server connects or drops, a server's config `description` changes, or the profile starts
+   or stops loading every tool in full. Between those changes it stays the stable head of the cached
+   prefix.
 2. **Status.** A readout taken when the session opens.
 3. **Pinned memory.** The pinned core as it stands when the session opens, each item with the line
    that says where it came from, or a line that says nothing is pinned.

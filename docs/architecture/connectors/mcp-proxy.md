@@ -34,8 +34,10 @@ flowchart LR
 ## Server facts and approvals
 
 A server's facts are its URL, its OAuth client ID, its scopes and the private address range it may
-sit in. The user sets the facts they want in the config. The log holds the facts in use, which are
-the facts the user last approved.
+sit in. The user sets the facts they want in the config, with an optional one-line `description` of
+what the server is for. The description is no fact that needs approval, because it gives the server
+no reach: the prompt shows it to the model, as [the model's view](#the-models-view) says. The log
+holds the facts in use, which are the facts the user last approved.
 
 At each start nixie compares the two. A fact that gives the server more reach is a widening: a new
 URL or client ID, a scope the server lacked, or a wider range. A widening changes who nixie talks to
@@ -294,6 +296,12 @@ health, the count of its tools that are exposed, stopped and hidden, and each to
 and the reason it is hidden. A tool's name and its hidden reason come from the server, so each
 reaches the model inside `tool-result` markers, as untrusted text. The conversation holds the tool
 beside the proxied tools. The config load refuses `mcp` as a server ID.
+
+The conversation defers every proxied tool: the model sees its name until it loads the tool with a
+search, as [tool calls](./tool-calls.md#deferred-tools) describes. The conversation's prompt gives
+each connected server one line, which holds the server's ID and the `description` from the config,
+or the count of its tools when the config sets none. The prompt never holds text that the server
+sends, such as its `instructions`, because that text comes from outside nixie.
 
 ## The servers page
 

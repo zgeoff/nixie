@@ -42,6 +42,14 @@ function buildServerSchema(isTestBuild: boolean) {
       scope: z.string().min(1),
       privateRange: z.string().nullable().default(null),
       trusted: z.boolean().optional(),
+
+      // what the server is for, in one line; the prompt shows it to the model
+      description: z
+        .string()
+        .min(1)
+        .max(200)
+        .regex(/^[^\r\n]+$/u, { message: 'a description is one line' })
+        .optional(),
     })
     .superRefine((server, issues) => {
       const reason = findUnfitURL(server.url, isTestBuild);

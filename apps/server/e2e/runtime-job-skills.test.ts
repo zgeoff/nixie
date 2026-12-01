@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { collectOfferedToolNames, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 
 async function setupTest(definition: readonly string[]) {
   const skills = [
@@ -64,7 +64,7 @@ test('it gives a job run the skills its definition lists: the tools, the catalog
   await child.kill();
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
   const system = JSON.stringify(request?.body?.system);
 
   const records = await ctx.nixie.readRecords();
@@ -74,7 +74,7 @@ test('it gives a job run the skills its definition lists: the tools, the catalog
     .filter((record) => record.kind === 'tool_result' && record.thread === fired.thread)
     .map((record) => record.payload['outcome']);
 
-  expect(tools.filter((name) => /skill_|code_run/u.test(name))).toStrictEqual([
+  expect(tools.filter((name) => /skill_|code_run/u.test(name)).toSorted()).toStrictEqual([
     'mcp__nixie__code_run',
     'mcp__nixie__skill_read',
     'mcp__nixie__skill_reload',
@@ -117,7 +117,7 @@ test('it gives a job run whose definition lists no skill no skill tool and no ca
   await child.kill();
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
   const system = JSON.stringify(request?.body?.system);
 
   expect(tools.filter((name) => name.includes('skill_'))).toStrictEqual([]);

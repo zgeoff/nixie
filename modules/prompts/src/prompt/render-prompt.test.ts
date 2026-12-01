@@ -13,7 +13,19 @@ test('it keeps template braces in a context value as plain text', () => {
       {},
     ),
   ).toStartWith(
-    'You are {{ owner.name }}.\n\n{{ parts.safety }}\n\nOnly text written outside a tool call is sent to {{ persona }}.',
+    'You are {{ owner.name }}.\n\n{{ parts.safety }}\n\nWhere you put things:\n- Store a fact in memory: something about {{ persona }}',
+  );
+});
+
+test('it keeps template braces in a context value as plain text after the placement part', () => {
+  expect(
+    renderPrompt(
+      'session',
+      { persona: 'You are nixie.', skillCatalog: null, owner: { name: '{{ persona }}' } },
+      {},
+    ),
+  ).toContain(
+    'put it in its own place as well.\n- Start a task for work that should run on its own, and talk to your tasks with task.message.\n\nOnly text written outside a tool call is sent to {{ persona }}.',
   );
 });
 

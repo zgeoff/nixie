@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { collectOfferedToolNames, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
@@ -109,13 +109,13 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
   ].map((reply) =>
     Object.assign(reply, {
       when: (body: RequestBody) =>
-        body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+        !collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
     }),
   );
 
   ctx.nixie.model.addReplies(...taskReplies, {
     text: 'Noted.',
-    when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start'),
   });
 
   await ctx.nixie.harness.advance(180_000, { settle: true });
@@ -135,12 +135,13 @@ test('it fires the weekly memory consolidation example and holds each edit as a 
   const oracle = await runOracle(ctx.nixie);
 
   // A task's request holds no task_start, which every conversation request holds.
-  const taskRequest = ctx.nixie.model.requests.find(
-    (request) =>
-      request.body?.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === false,
-  );
+  const taskRequest = ctx.nixie.model.requests.find((request) => {
+    const offered = collectOfferedToolNames(request.body ?? {});
 
-  const toolNames = taskRequest?.body?.tools?.map((tool) => tool.name) ?? [];
+    return offered.length > 0 && !offered.includes('mcp__nixie__task_start');
+  });
+
+  const toolNames = collectOfferedToolNames(taskRequest?.body ?? {});
   const proposals = records.filter((record) => record.kind === 'memory.proposed');
 
   expect(fired.payload).toMatchObject({

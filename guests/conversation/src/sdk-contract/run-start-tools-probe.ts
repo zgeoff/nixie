@@ -17,7 +17,8 @@ const probeToolsSchema = z.array(probeToolSchema);
 export interface StartToolsRun {
   readonly run: ContractRun;
 
-  // the tool names that the SDK's init message reports, as the model sees them
+  // the tool names that the SDK's init message reports: init lists every tool the run can reach,
+  // deferred tools included
   readonly tools: readonly string[];
 }
 

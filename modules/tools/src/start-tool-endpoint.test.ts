@@ -6,6 +6,7 @@ import type { LogFields, LogLevel } from '@heynixie/logger';
 import { buildActionHash } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from './build-tool-registry';
+import type { ToolGroupContext } from './deferral/types';
 import { startToolEndpoint } from './start-tool-endpoint';
 import { buildMockToolDefinition } from './test-utils/build-mock-tool-definition';
 import { buildServerToolSource } from './test-utils/build-server-tool-source';
@@ -18,6 +19,7 @@ interface SetupConfig {
   readonly heldBack?: readonly string[];
   readonly liveConnections?: readonly string[];
   readonly sources?: readonly ToolSource[];
+  readonly toolGroups?: ToolGroupContext;
 }
 
 async function setupTest(config: SetupConfig) {
@@ -45,6 +47,7 @@ async function setupTest(config: SetupConfig) {
         })),
       ),
     registry,
+    ...(config.toolGroups === undefined ? {} : { toolGroups: config.toolGroups }),
     decide: readStarterDecisionPoint(
       (tool) => registry.findTool(tool)?.definition.declaration ?? null,
     ),
@@ -498,7 +501,7 @@ test('it warns once for each tool of a run that no registered tool answers', asy
   ]);
 });
 
-test("it lists only the run's tools, each with its name, description and input schema alone", async () => {
+test("it lists only the run's tools, each with its name, description, input schema and deferral alone", async () => {
   const ctx = await setupTest({
     tools: [
       buildMockToolDefinition({ name: 'notes_read', description: 'Read one of your notes.' }),
@@ -528,6 +531,7 @@ test("it lists only the run's tools, each with its name, description and input s
         required: ['query'],
         additionalProperties: false,
       },
+      _meta: { 'anthropic/alwaysLoad': false },
     },
   ]);
 });
@@ -1287,4 +1291,78 @@ test('it refuses a call to a tool of a server that the run does not name', async
   const result = await client.callTool({ name: 'boxxy.item_list', arguments: { query: 'milk' } });
 
   expect(result.isError).toBe(true);
+});
+
+test('it marks each tool outside the loaded list as deferred, with its group as the search hint', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({ name: 'memory.recall' }),
+      buildMockToolDefinition({ name: 'phone.send' }),
+      buildMockToolDefinition({ name: 'moment.keep' }),
+    ],
+    toolGroups: { ownerName: 'Robin', serverDescriptions: {} },
+  });
+
+  const run = await ctx.startServerRun(['memory.recall', 'phone.send', 'moment.keep']);
+  const client = await startRunClient(run);
+  const listed = await client.listTools();
+
+  expect(
+    listed.tools.map((tool) => [
+      tool.name,
+      // oxlint-disable-next-line no-underscore-dangle -- _meta is the MCP field's name
+      tool._meta,
+    ]),
+  ).toStrictEqual([
+    ['memory.recall', undefined],
+    [
+      'phone.send',
+      {
+        'anthropic/alwaysLoad': false,
+        'anthropic/searchHint': 'your own number, to read and send texts.',
+      },
+    ],
+    [
+      'moment.keep',
+      {
+        'anthropic/alwaysLoad': false,
+        'anthropic/searchHint':
+          'keep a stretch of the conversation as a moment, to read its exact words later.',
+      },
+    ],
+  ]);
+});
+
+test('it defers a tool that an MCP server exposes and hints it with the description of its server', async () => {
+  const ctx = await setupTest({
+    tools: [],
+    toolGroups: {
+      ownerName: 'Robin',
+      serverDescriptions: { boxxy: 'issues and releases for the harbor project' },
+    },
+  });
+
+  const run = await ctx.startServerRun(['boxxy.*', 'boxxy2.*']);
+  const client = await startRunClient(run);
+
+  ctx.server.expose(['boxxy.item_get', 'boxxy2.other']);
+
+  const listed = await client.listTools();
+
+  expect(
+    listed.tools.map((tool) => [
+      tool.name,
+      // oxlint-disable-next-line no-underscore-dangle -- _meta is the MCP field's name
+      tool._meta,
+    ]),
+  ).toStrictEqual([
+    [
+      'boxxy.item_get',
+      {
+        'anthropic/alwaysLoad': false,
+        'anthropic/searchHint': 'issues and releases for the harbor project',
+      },
+    ],
+    ['boxxy2.other', { 'anthropic/alwaysLoad': false }],
+  ]);
 });

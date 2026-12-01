@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createTestClient, sendClientMessage, startE2ENixie } from '@heynixie/server/test-utils';
+import {
+  collectOfferedToolNames,
+  createTestClient,
+  sendClientMessage,
+  startE2ENixie,
+} from '@heynixie/server/test-utils';
 
 async function setupTest() {
   // a config with no mcp section
@@ -22,7 +27,7 @@ test('it offers the model no MCP tool when the config has no mcp section', async
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   expect({
     hasConversationTool: tools.includes('mcp__nixie__task_start'),
@@ -44,7 +49,7 @@ test('it offers the model the MCP servers tool when the config has an mcp sectio
   });
 
   const request = nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   expect(tools).toContain('mcp__nixie__mcp_servers');
 });

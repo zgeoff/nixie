@@ -6,6 +6,7 @@ import { findCLIPath } from '../utils/find-cli-path';
 import { getConfigDir } from './get-config-dir';
 import { getHome } from './get-home';
 import { getWorkDir } from './get-work-dir';
+import { toolSearchToolName } from './tool-search-tool-name';
 import { toolServerName } from './tool-server-name';
 
 // The guest runs only a turn whose profile is the Agent SDK's, and refuses any other before it
@@ -38,7 +39,7 @@ export function buildQueryOptions(
 
   return {
     ...(cliPath === undefined ? {} : { pathToClaudeCodeExecutable: cliPath }),
-    tools: [],
+    tools: pickBuiltinTools(turn, context.toolServer),
     allowedTools: context.toolServer === null ? [] : [`mcp__${toolServerName}`],
     ...pickMaxTurns(turn, context.toolServer),
     includePartialMessages: true,
@@ -72,6 +73,15 @@ export function buildQueryOptions(
           forkSession: true,
         }),
   };
+}
+
+// A profile outside Claude keeps tool search off: its upstream may not know the deferral fields
+// that the CLI adds to a request, so each tool loads in full.
+function pickBuiltinTools(
+  turn: TurnFrame | SummarizeFrame,
+  toolServer: McpServerConfig | null,
+): string[] {
+  return toolServer !== null && turn.profile.requestRewrite === null ? [toolSearchToolName] : [];
 }
 
 function pickMaxTurns(
