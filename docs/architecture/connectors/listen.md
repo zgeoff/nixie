@@ -110,7 +110,7 @@ holds:
 | `model`                   | the adapter's              | the model that listens                                            |
 | `api_url`                 | the adapter's              | the base URL of Gemini's API                                      |
 | `price_micros_per_second` | the adapter's, 50          | the charge for each second of the file, in millionths of a dollar |
-| `price_micros_per_call`   | the adapter's, 7,500       | the charge for each call, in millionths of a dollar               |
+| `price_micros_per_call`   | the adapter's, 8,250       | the charge for each call, in millionths of a dollar               |
 
 Put the key in the [secrets file](../deployment/server.md#configuration-and-secrets) under
 `connector_credentials`, with the name the reference uses. The key stays in the server's memory: the

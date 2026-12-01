@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, startTestAPI } from '@heynixie/api/test-utils';
+import { geminiAudioAPI } from '@heynixie/audio-gemini';
 import { geminiAudioAPIURL } from '@heynixie/audio-gemini/mocks';
 import { readBudgetLedger } from '@heynixie/budgets';
 import { startTestListen } from '@heynixie/connectors/test-utils';
@@ -64,6 +65,7 @@ async function setupTest() {
       listener: part.listener,
       log: api.context.log,
       clock,
+      priceMicrosPerCall: settings.priceMicrosPerCall,
       readOwnValues: () => credentials.ownValues.read({ minChars: 1 }),
     });
 
@@ -232,7 +234,7 @@ test('it charges the price of the whole file when Gemini answers, and keeps the 
 
   const spentMicros = await ctx.readSpentMicros();
 
-  expect(spentMicros).toBe(7500 + 214 * 50);
+  expect(spentMicros).toBe(geminiAudioAPI.callMicros + 214 * 50);
 });
 
 test('it reserves at least what Gemini bills for the longest answer to a short clip', async () => {
@@ -244,6 +246,29 @@ test('it reserves at least what Gemini bills for the longest answer to a short c
       HttpResponse.json({
         ...ctx.answered,
         usage: { total_input_tokens: 500, total_output_tokens: 500 },
+      }),
+    ),
+  );
+
+  await ctx.call({ audio: { eventID: String(clip), number: 1 }, question: 'what is this?' });
+
+  const spentMicros = await ctx.readSpentMicros();
+  const stored = await ctx.readStoredText();
+
+  const billedUSD = Number(/"costUSD":(?<cost>[0-9.e-]+)/u.exec(stored)?.groups?.['cost']);
+
+  expect(billedUSD * 1_000_000).toBeLessThanOrEqual(spentMicros ?? 0);
+});
+
+test('it reserves at least what Gemini bills when the reply counts more input tokens than the audio and a short question', async () => {
+  const ctx = await setupTest();
+  const clip = await ctx.seedAudio({ bytes: buildMP3Bytes(1), durationSeconds: 1 });
+
+  network.use(
+    http.post(`${geminiAudioAPIURL}/interactions`, () =>
+      HttpResponse.json({
+        ...ctx.answered,
+        usage: { total_input_tokens: 2600, total_output_tokens: 500 },
       }),
     ),
   );
@@ -289,7 +314,7 @@ test('it keeps the charge when Gemini listens and gives no answer', async () => 
 
   const spentMicros = await ctx.readSpentMicros();
 
-  expect(spentMicros).toBe(7500 + 214 * 50);
+  expect(spentMicros).toBe(geminiAudioAPI.callMicros + 214 * 50);
 });
 
 test('it keeps the Gemini key out of every record, result, error and log line', async () => {

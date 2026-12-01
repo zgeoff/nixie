@@ -388,6 +388,34 @@ test('it refuses an upload URL on another host, so the key goes nowhere else', a
   expect([reply.kind, sent]).toStrictEqual(['failed', []]);
 });
 
+test('it refuses a question whose prompt passes what the charge assumes, before it calls', async () => {
+  const ctx = setupTest();
+  const calls: string[] = [];
+
+  network.use(
+    http.post(`${geminiAudioAPIURL}/interactions`, () => {
+      calls.push('interactions');
+
+      return HttpResponse.json(ctx.answered);
+    }),
+  );
+
+  const reply = await ctx.listener.listen({
+    ...ctx.request,
+    question: '\u3042'.repeat(2000),
+    signal: ctx.signal,
+  });
+
+  expect([reply, calls]).toStrictEqual([
+    {
+      kind: 'failed',
+      reason: 'the question is too long for the listener, so shorten it',
+      billed: false,
+    },
+    [],
+  ]);
+});
+
 test('it fails without billing when the API answers an error', async () => {
   const ctx = setupTest();
 

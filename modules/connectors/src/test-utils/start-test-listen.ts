@@ -20,6 +20,9 @@ export interface TestListenOptions {
   readonly listener: AudioListener;
   readonly listenTimeoutMs?: number;
 
+  // the charge for each call, in place of the default, for a test of the charge a deployment sets
+  readonly priceMicrosPerCall?: number;
+
   // the values nixie holds as its own, which no result may carry
   readonly readOwnValues?: () => readonly string[];
 
@@ -52,7 +55,7 @@ export async function startTestListen(options: TestListenOptions) {
     listener: options.listener,
     ownerName: 'Robin',
     priceMicrosPerSecond: 50,
-    priceMicrosPerCall: 7500,
+    priceMicrosPerCall: options.priceMicrosPerCall ?? 7500,
     ...(options.listenTimeoutMs === undefined ? {} : { listenTimeoutMs: options.listenTimeoutMs }),
   });
 
