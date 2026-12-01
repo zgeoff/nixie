@@ -853,7 +853,7 @@ test.each([
       links: [{ url: 'https://harbour.test/ferries' }],
     },
   },
-])('it keeps what migration $version holds through every later migration', async (row) => {
+])('it keeps what migration $version holds through migration $upgradeTo', async (row) => {
   const ctx = await setupTest();
   const testDB = await ctx.openBeforeVersion(row.version);
 
