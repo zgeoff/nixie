@@ -31,7 +31,7 @@ export function makeSkillShowingReader(
 ): (tool: string, run: ToolRun) => Promise<SkillShowing | null> {
   // a stored version never changes, so its tools list holds for the life of the process
   const toolLists = new Map<string, readonly string[]>();
-  const checkedNames = new Set<string>();
+  const loggedNames = new Set<string>();
 
   return async (tool, run) => {
     const shownContext = findShownContext(run);
@@ -51,7 +51,7 @@ export function makeSkillShowingReader(
     await readToolLists(context.log, toolLists, held);
 
     for (const skill of held) {
-      writeUnknownNames(context, checkedNames, skill, toolLists.get(skill.skillHash) ?? []);
+      writeUnknownNames(context, loggedNames, skill, toolLists.get(skill.skillHash) ?? []);
     }
 
     const listed = held.filter((skill) =>
@@ -124,27 +124,25 @@ async function readToolLists(
   }
 }
 
-// A name stays unchecked while its server has not listed, so a later call checks it again.
+// Only a logged name is remembered: a known name can lose its tool when a server relists, and an
+// unlisted one can gain it, so each later call checks them again.
 function writeUnknownNames(
   context: SkillShowingContext,
-  checkedNames: Set<string>,
+  loggedNames: Set<string>,
   skill: SkillRef,
   names: readonly string[],
 ): void {
   for (const name of names) {
     const key = `${skill.skillHash}\0${name}`;
 
-    if (checkedNames.has(key)) {
+    if (loggedNames.has(key)) {
       continue;
     }
 
     match(context.pickToolStatus(name))
-      .with('unlisted', () => {})
-      .with('known', () => {
-        checkedNames.add(key);
-      })
+      .with('known', 'unlisted', () => {})
       .with('unknown', () => {
-        checkedNames.add(key);
+        loggedNames.add(key);
 
         context.logger(
           'skills.tool_unknown',

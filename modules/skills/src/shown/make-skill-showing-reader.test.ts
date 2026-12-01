@@ -135,6 +135,7 @@ async function setupTest() {
   return {
     logged,
     serverIDs,
+    statuses,
     readSkillsToShow: reader,
     readShownRows: () =>
       writer.db.$extendTables<SkillShownTables>().selectFrom('skill_shown').selectAll().execute(),
@@ -414,6 +415,38 @@ test('it logs a tools name the registry does not know once per skill version and
     {
       event: 'skills.tool_unknown',
       fields: { skill: 'tide-tables', skillHash: pin.hashOf('tide-tables'), tool: 'web_fecth' },
+    },
+  ]);
+});
+
+test('it logs a name once its tool leaves the registry, though an earlier call knew it', async () => {
+  const ctx = await setupTest();
+
+  ctx.statuses.set('harbour.tides', 'known');
+
+  const pin = await ctx.seed.pinnedSkills([
+    { name: 'tide-tables', tools: ['web_fetch', 'harbour.tides'], body: '# Tides' },
+  ]);
+
+  const run = buildMockToolContext({
+    run: {
+      tools: ['web_fetch'],
+      stepRunID: 'step-1@1',
+      session: { key: crypto.randomUUID(), invalidatedThrough: 0 },
+    },
+  }).run;
+
+  await ctx.readSkillsToShow('web_fetch', run);
+
+  ctx.statuses.set('harbour.tides', 'unknown');
+
+  await ctx.readSkillsToShow('web_fetch', run);
+  await ctx.readSkillsToShow('web_fetch', run);
+
+  expect(ctx.logged).toStrictEqual([
+    {
+      event: 'skills.tool_unknown',
+      fields: { skill: 'tide-tables', skillHash: pin.hashOf('tide-tables'), tool: 'harbour.tides' },
     },
   ]);
 });
