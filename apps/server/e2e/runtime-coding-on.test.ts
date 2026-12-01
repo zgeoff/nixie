@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { startFakeATCGateway } from '@heynixie/coding-atc/test-utils';
 import {
+  collectOfferedToolNames,
   createTestClient,
   seedCodingApproval,
   sendClientMessage,
@@ -49,7 +50,7 @@ test('it offers the model the coding tools when the config has a coding section'
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   expect(tools).toContain('mcp__nixie__coding_start');
 });

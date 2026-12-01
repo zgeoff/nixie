@@ -5,12 +5,16 @@ import type { LeakExceptions } from '../types';
 // entry that matches nothing.
 export const leakExceptions: LeakExceptions = {
   owned: {
-    google: ['modules/api/src/connection'],
+    google: ['modules/tools/src/deferral/tool-groups.ts', 'modules/api/src/connection'],
+    mail: ['modules/tools/src/deferral/tool-groups.ts'],
+    phone: ['modules/tools/src/deferral/tool-groups.ts'],
+    coding: ['modules/tools/src/deferral/tool-groups.ts'],
     voice: [
       'libs/contract/src/contract/calls-contract.ts',
       'modules/api/src/session/create-calls-off-procedures.ts',
     ],
     devices: [
+      'modules/tools/src/deferral/tool-groups.ts',
       'libs/contract/src/contract/contract.ts',
       'libs/contract/src/contract/devices-contract.ts',
       'modules/api/src/session/create-devices-off-procedures.ts',
@@ -35,6 +39,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/host/create-host-router.ts',
     ],
     images: [
+      'modules/tools/src/deferral/tool-groups.ts',
       'modules/connectors/src/image',
       'modules/connectors/src/entries/image',
       'libs/contract/src/contract/contract.ts',
@@ -58,11 +63,13 @@ export const leakExceptions: LeakExceptions = {
       'modules/sessions/src/worker/run-worker.ts',
     ],
     search: [
+      'modules/tools/src/deferral/is-tool-deferred.ts',
       'modules/connectors/src/search',
       'modules/connectors/src/entries/search',
       'modules/connectors/src/types.ts',
     ],
     computer: [
+      'modules/tools/src/deferral/tool-groups.ts',
       'modules/connectors/src/computer',
       'modules/connectors/src/entries/computer',
       'libs/contract/src/contract/computer-contract.ts',
@@ -76,6 +83,7 @@ export const leakExceptions: LeakExceptions = {
       'modules/sandbox/src/types.ts',
     ],
     code: [
+      'modules/tools/src/deferral/tool-groups.ts',
       'modules/connectors/src/code',
       'modules/connectors/src/entries/code',
       'modules/connectors/src/computer/build-shell-tools.ts',

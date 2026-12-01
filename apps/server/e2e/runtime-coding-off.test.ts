@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  collectOfferedToolNames,
   createTestClient,
   seedCodingApproval,
   sendClientMessage,
@@ -31,7 +32,7 @@ test('it offers the model no coding tool when the config has no coding section',
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   expect({
     hasConversationTool: tools.includes('mcp__nixie__task_start'),

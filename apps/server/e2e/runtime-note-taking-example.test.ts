@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { collectOfferedToolNames, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest } from '@heynixie/testing';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
@@ -40,7 +40,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
 
   ctx.nixie.model.addReplies({
     text: 'Noted.',
-    when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
   });
 
   ctx.nixie.checkerModel.addReplies({
@@ -84,7 +84,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   ].map((reply) =>
     Object.assign(reply, {
       when: (body: RequestBody) =>
-        body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+        collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
     }),
   );
 
@@ -108,11 +108,11 @@ test('it fires the daily note-taking example and saves a memory that cites the m
   ctx.nixie.model.addReplies(
     {
       toolUse: { name: 'mcp__nixie__memory_recall', input: {} },
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
     },
     {
       text: 'Read it.',
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
     },
   );
 
@@ -149,7 +149,7 @@ test('it fires the daily note-taking example and saves a memory that cites the m
 
   const taskRequests = ctx.nixie.model.requests.filter(
     (request) =>
-      request.body?.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === false,
+      collectOfferedToolNames(request.body ?? {}).includes('mcp__nixie__task_start') === false,
   );
 
   const writes = records.filter(

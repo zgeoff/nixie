@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { createTestClient, sendClientMessage, startE2ENixie } from '@heynixie/server/test-utils';
+import {
+  collectOfferedToolNames,
+  createTestClient,
+  sendClientMessage,
+  startE2ENixie,
+} from '@heynixie/server/test-utils';
 
 async function setupTest(extraConfig: string[]) {
   const nixie = await startE2ENixie({ extraConfig });
@@ -19,7 +24,7 @@ test('it offers the model no mail tool and reports mail off when the config has 
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   const read = await ctx.api.client.nixie.read();
 
@@ -40,7 +45,7 @@ test('it offers the model the mail tools and reports mail on when the config has
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   const read = await ctx.api.client.nixie.read();
 

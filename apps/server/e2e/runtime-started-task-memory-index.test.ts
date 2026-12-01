@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startE2ENixie } from '@heynixie/server/test-utils';
+import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 
@@ -68,11 +68,11 @@ test('it opens a started task that reads memory with the count of remembered ite
     },
     {
       text: 'Started.',
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
     },
     {
       text: 'Hello.',
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
     },
   );
 

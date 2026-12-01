@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startE2ENixie } from '@heynixie/server/test-utils';
+import { collectOfferedToolNames, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -70,22 +70,22 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
     },
     {
       text: 'Started.',
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
     },
     {
       toolUse: { name: 'mcp__nixie__memory_recall', input: { itemIDs: [itemID] } },
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
     },
     {
       toolUse: {
         name: 'mcp__nixie__memory_edit',
         input: { itemID, version: 1, text: 'Your dentist is on Marsh Road.' },
       },
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
     },
     {
       text: 'The edit waits for review.',
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
     },
   );
 
@@ -107,11 +107,11 @@ test('it holds the edit of a started task that reads memory as a proposal, made 
   ctx.nixie.model.addReplies(
     {
       toolUse: { name: 'mcp__nixie__memory_recall', input: { itemIDs: [itemID] } },
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
     },
     {
       text: 'Read it.',
-      when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+      when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
     },
   );
 

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  collectOfferedToolNames,
   createTestClient,
   runOracle,
   sendClientMessage,
@@ -82,13 +83,13 @@ test('it fires the daily moment reflection example and labels its reflection wit
   ].map((reply) =>
     Object.assign(reply, {
       when: (body: RequestBody) =>
-        body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') !== true,
+        collectOfferedToolNames(body).includes('mcp__nixie__task_start') !== true,
     }),
   );
 
   ctx.nixie.model.addReplies(...taskReplies, {
     text: 'Noted.',
-    when: (body) => body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true,
+    when: (body) => collectOfferedToolNames(body).includes('mcp__nixie__task_start') === true,
   });
 
   // The first slot is 04:00 in Sydney, which is clock 64_800_000 ms, and the clock starts at
@@ -120,10 +121,10 @@ test('it fires the daily moment reflection example and labels its reflection wit
   // A task's request holds no task_start, which every conversation request holds.
   const taskRequest = ctx.nixie.model.requests.find(
     (request) =>
-      request.body?.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === false,
+      collectOfferedToolNames(request.body ?? {}).includes('mcp__nixie__task_start') === false,
   );
 
-  const toolNames = taskRequest?.body?.tools?.map((tool) => tool.name) ?? [];
+  const toolNames = collectOfferedToolNames(taskRequest?.body ?? {});
 
   expect(fired.payload).toMatchObject({
     definitionID: 'moment-reflection',

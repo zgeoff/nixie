@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFile, writeFile } from 'node:fs/promises';
 import {
+  collectOfferedToolNames,
   connectTestGoogle,
   createTestClient,
   makeHasTool,
@@ -39,7 +40,7 @@ test('it offers the model no Gmail, Calendar or Drive tool when the config has n
   });
 
   const request = ctx.nixie.model.requests.find((entry) => entry.path === '/v1/messages');
-  const tools = request?.body?.tools?.map((tool) => tool.name) ?? [];
+  const tools = collectOfferedToolNames(request?.body ?? {});
 
   expect({
     hasConversationTool: tools.includes('mcp__nixie__task_start'),
