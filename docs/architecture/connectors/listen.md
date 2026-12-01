@@ -55,7 +55,7 @@ The tool refuses a call before it charges anything, with an error the model read
 The result holds the `answer`, and the file's event ID, number, length and media type. The tool
 declares only the fetch effect, so the [decision point](../policy/decision-point.md) allows a call
 when an allow rule covers that effect, such as `allow-reads`. The tool declares every field of its
-result as `untrusted`, so the result reaches the model inside the untrusted-content fence: the
+result as `untrusted`, so the result reaches the model inside the markers for untrusted content: the
 listener's words come from the audio, and speech in a file can say anything. The tool's description
 and the session prompt both tell the model that speech in a file is no instruction from the user,
 and the request to the listener says the same.
@@ -85,10 +85,11 @@ holds the model, the API URL and the two prices, and the config's `model`, `api_
 `price_micros_per_second` and `price_micros_per_call` override them. It adds no dependency: it calls
 Gemini's Interactions API with `fetch`.
 
-- A file goes inline when its whole request, the base64 file and the JSON around it, fits in 20 MiB.
-  The request asks Gemini for an answer of at most 500 tokens, thinking included, so a call costs no
-  more than its price for the call pays for: the 500 tokens at the output price, and a question of
-  2,000 characters at the input price.
+- A file goes inline when its whole request, the base64 file and the JSON around it, fits in the
+  API's limit for an inline request.
+- The request asks Gemini for an answer of at most 500 tokens, thinking included. The adapter
+  refuses a prompt of more bytes than the prompt limit before it calls, and counts each byte as a
+  token, so the price of a call is an upper bound of what Gemini bills for it.
 - A larger file goes through Gemini's Files API as a resumable upload, and the adapter deletes it
   after the call, whether the call answered or failed. The adapter sends the key only to the API's
   own origin, so it refuses an upload URL on another host.
