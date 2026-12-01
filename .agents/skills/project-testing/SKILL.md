@@ -70,8 +70,9 @@ a lib.
 
 ## Test commands
 
-Before you call a test done, run it with its command from this table. Use the first row whose files
-match the test file.
+Run the tests for your change as [The tests for your change](#the-tests-for-your-change) says. For a
+file of another lane, pass its path to the command from this table, such as
+`bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
 
 | Files                                                                                                               | Command                                                                                                                                          | In CI                     |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
@@ -87,34 +88,25 @@ match the test file.
 | `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live`                                                                                                         | no                        |
 | every other `*.test.ts`: the unit tests                                                                             | `bun run test`                                                                                                                                   | in `pr.yml`               |
 
-### One unit test file
+### The tests for your change
 
-`bun run test` runs 4 commands before the unit tests. Before you run `bun test <path>` on one unit
-test file, run each one that the file needs, from the repo root:
+- Run the tests for your change with `bun run test:related`, given each file your branch adds or
+  changes, committed or not. With no files, it runs no test and passes.
 
-- Run `bun run models` to fetch the memory encoder's model files, for a file in
-  `adapters/encoder-onnx/` or one that loads the encoder. Without them, `bun test` skips the
-  encoder's suites.
-- Run `bun run test:chromium` to install the headless browser that the render guest starts, for a
-  file in `guests/render/` or one that draws a preview. Without it, the file fails at the browser
-  launch. When the browser driver of `bun verify` starts a different build of the browser, the
-  command installs that build too.
-- Run `bun run test:bundles` to build nixie's test and release bundles when the file reads a bundle
-  through [`readTestBundle`](../../../apps/server/src/test-utils/read-test-bundle.ts), and again
-  after each change to a server package. A test that finds no bundle builds one, and runs past its
-  limit.
-- Run `bun run test:templates` to build the migrated-data template when the file starts the
-  in-process harness, and again after a change under `libs/db/src/` or `modules/log/src/`, as
-  [the in-process harness](./references/nixie-harnesses.md#the-in-process-harness) explains.
+  ```bash
+  bun run test:related $(git diff --name-only --diff-filter=d --merge-base origin/main) \
+    $(git ls-files --others --exclude-standard)
+  ```
 
-### One file of another lane
-
-- Pass the file's path to the lane's command, such as `bun run test:agent-sdk <path>`. The test
-  runner rig, `@zgeoff/rig`, runs only the lane's own files among the paths you pass. Never run such
-  a file with a bare `bun test`. That gives the file the unit lane's limit, and skips the start hook
-  that builds what the bundle, restic and Agent SDK lanes read.
-- For one file under `e2e/`, follow
-  [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
+- Run the unit tests of one folder or file with `bun run test <path>`, which runs `rig unit <path>`.
+  rig keeps only the unit tests under the path. Run it for each folder your change reaches when
+  `test:related` skips, after a change to a `test-utils/` folder or a bunfig.
+- Both commands first fetch the memory encoder's model files, install the headless browser, and
+  build the test bundles and the migrated-data template. Without them, a unit test skips or runs
+  past its limit.
+- Never run a folder or a list of found files with a bare `bun test`. It runs every lane's files
+  there under the unit lane's settings, and the other lanes' files fail. For one file under `e2e/`,
+  follow [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
 ### Lanes that need a real system
 

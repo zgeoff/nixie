@@ -158,6 +158,10 @@ a secret value, and never write one to a file in the repo.
 ## Toolchain
 
 - Bun is pinned in `.bun-version`. `bun run format` fixes formatting.
+- Run the tests for your change with `bun run test:related`, given each file your branch adds or
+  changes, and the unit tests of one folder with `bun run test <folder>`, which runs
+  `rig unit <folder>`. The `project-testing` skill gives the full command. Leave the whole suite and
+  the other lanes to CI.
 - `bun run check` chains the main checks that CI runs, including `lint:full`. CI also runs the
   `test:userns` and `test:restic` lanes and the `ci:*` scripts that `check` leaves out. Locally, run
   the scripts it chains one at a time, and skip `lint:full`.

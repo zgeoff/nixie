@@ -19,7 +19,7 @@ query and your local Claude Code login.
 2. Check the reports:
 
    ```bash
-   bun test evals
+   bun run test evals
    ```
 
    Expect every test to pass. The suite fails when a report came from another prompt, skipped a pair

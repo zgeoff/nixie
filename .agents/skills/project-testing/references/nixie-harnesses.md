@@ -28,8 +28,8 @@ in place of the sandbox adapter. A turn starts no guest process and no Agent SDK
   the SDK, and no test catches the drift.
 - Run no migration in the test. Each harness start copies its data directory from the migrated-data
   template: a data directory with every migration run.
-  - `bun run test` builds the template with `bun run test:templates` before the unit tests start.
-    Before you run one file with `bun test <path>`, run `bun run test:templates` yourself.
+  - `bun run test` and `bun run test:related` build the template with `bun run test:templates`
+    before the unit tests start.
   - After any change under `libs/db/src/` or `modules/log/src/`, run `bun run test:templates` again.
     The template's name holds a hash of those folders, so the first start after such a change finds
     no template, builds one itself, and can run past the unit lane's 5 s limit.
