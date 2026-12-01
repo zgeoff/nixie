@@ -10,11 +10,19 @@
 # every apt package here, they have no version pin: each build installs what the distro's mirror
 # holds then, and the image's size budget catches a build that grows.
 #
+# Chromium's system libraries and fonts are the lists that Playwright 1.65.1 names for Chromium on
+# Debian 13. The image does not use `install --with-deps`, which adds the Mesa software renderer
+# (libLLVM, libgallium and libz3, about 50 MB compressed): Chromium paints with its own SwiftShader.
+# libgbm1 and xvfb depend on Mesa, so the same layer purges its packages after apt installs them,
+# with dpkg's dependency check off. Only the headed Chromium is installed, because the headless
+# shell is a second browser that nothing here starts. Update the lists with the pinned Playwright
+# version.
+#
 # The guest runs as root. It starts the display, the window manager and the VNC server as the
 # `screen` account, Chromium as `chrome`, and the terminal and every command as `terminal`. The ids
 # below must match desktop-layout.ts, and a test checks that they do.
 
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS build
 WORKDIR /src
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts \
@@ -22,13 +30,15 @@ RUN bun install --frozen-lockfile --ignore-scripts \
   && bun build guests/computer/src/shell/bridge-main.ts --target bun --outfile /out/bridge.js \
   && cp -rL guests/computer/node_modules/playwright-core /out/playwright-core
 
-FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
+FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
+COPY --from=build /out/playwright-core /app/node_modules/playwright-core
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git curl ca-certificates python3 jq unzip iproute2 util-linux procps xvfb openbox xterm x11vnc xdotool x11-utils scrot ffmpeg imagemagick \
-  && rm -rf /var/lib/apt/lists/*
-COPY --from=build /out/playwright-core /app/node_modules/playwright-core
-RUN bun /app/node_modules/playwright-core/cli.js install --with-deps chromium \
+    libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
+    fonts-noto-color-emoji fonts-unifont libfontconfig1 libfreetype6 xfonts-scalable fonts-liberation fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf fonts-freefont-ttf \
+  && dpkg --purge --force-depends libglx-mesa0 libgl1-mesa-dri mesa-libgallium libllvm19 libz3-4 \
+  && bun /app/node_modules/playwright-core/cli.js install --no-shell chromium \
   && rm -rf /var/lib/apt/lists/* \
   && chmod -R a+rX /opt/browsers
 RUN groupadd -g 1001 chrome \

@@ -37,6 +37,21 @@ manifest, so the server knows the release it runs without reading a tag.
 Each image gets the tag `<version>` without the `v`, such as `nixie:0.4.0`, and no image gets
 `latest`, because every consumer pins a digest and a moving tag would invite an unpinned pull.
 
+### Writing an image
+
+A new image follows these rules, because each image's size costs disk and pull time at every
+rollout:
+
+- Start from the `-slim` variant of the base, such as `oven/bun:<version>-slim`, and add only the
+  packages the image runs.
+- Install a browser's system libraries by name from Playwright's list for the base distro. Never run
+  `playwright install --with-deps`, because it adds a software renderer that Chromium does not use.
+- Install one browser at most. Pass `--no-shell` when the image runs headed Chromium, and install
+  only the headless shell when the image never opens a window.
+- Delete a package cache, an installer or a build tool in the same `RUN` that adds it. A later layer
+  that deletes a file hides it and still ships it.
+- Add the image to `scripts/images/image-size-budgets.ts`, at its measured compressed size plus 15%.
+
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never
 run the checks that `main` requires.

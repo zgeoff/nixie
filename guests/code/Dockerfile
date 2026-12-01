@@ -8,6 +8,10 @@ FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3
 FROM python:3.13.18-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72
 
 # bash, coreutils, findutils, grep, sed, tar and util-linux (which holds setpriv) come with the base.
+#
+# The image holds no package installer: no apt, and no pip, setuptools or wheel. Each layer deletes
+# the installer it used in the layer that added it, because a later layer's deletion hides the
+# files and still ships them. dpkg stays, because the package database needs it.
 RUN apt-get update \
   && apt-get install --no-install-recommends --yes \
     bc=1.07.1-3+b1 \
@@ -25,7 +29,8 @@ RUN apt-get update \
     xz-utils=5.4.1-1+deb12u2 \
     zip=3.0-13+deb12u1 \
     zstd=1.5.4+dfsg2-5 \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
+    /usr/bin/apt /usr/bin/apt-* /usr/lib/apt /var/lib/apt /etc/apt
 
 # numpy, pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx, with
 # every package they pull in. The image leaves out ffmpeg, polars and ImageMagick.
@@ -55,18 +60,14 @@ RUN pip install --no-cache-dir --only-binary=:all: \
     python-docx==1.2.0 \
     scipy==1.18.1 \
     typing-extensions==4.16.0 \
-    tzdata==2026.6
+    tzdata==2026.6 \
+  && python -m pip uninstall --yes pip setuptools wheel \
+  && rm -rf /usr/local/lib/python3.13/ensurepip /usr/local/bin/pip /usr/local/bin/pip3 \
+    /usr/local/bin/pip3.13
 
 # Bun runs the javascript and typescript programs. The sandbox has no network, so nothing it
 # installs could arrive.
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-
-# The image holds no package installer: no pip, no ensurepip, and no apt. dpkg stays, because the
-# package database needs it.
-RUN python -m pip uninstall --yes pip setuptools wheel \
-  && rm -rf /usr/local/lib/python3.13/ensurepip /usr/local/bin/pip /usr/local/bin/pip3 \
-    /usr/local/bin/pip3.13 \
-  && rm -rf /usr/bin/apt /usr/bin/apt-* /usr/lib/apt /var/lib/apt /var/cache/apt /etc/apt
 
 # nixie runs the program as the user code, in /work, and copies each skill into /skills as root.
 RUN useradd --create-home --home-dir /home/code --shell /bin/bash code \
