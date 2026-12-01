@@ -53,6 +53,7 @@ export async function startConversationImp(
       parts.tools.definitions.map((definition) => definition.name),
       Object.keys(parts.config.mcp?.servers ?? {}),
     ),
+    readToolGroups: parts.tools.readToolGroups,
     images: toImageNames(parts.images),
     getDefinitions: () => toSessionDefinitions(parts.inForce.read()),
     readTurnNote: makeTurnNoteReader(

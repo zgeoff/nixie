@@ -4,7 +4,7 @@ import type { ContentSource, LogRecord, RecordInput } from '@heynixie/log/record
 import type { Logger } from '@heynixie/logger';
 import type { Harness, PlanLoginsHolder, ResolvedProfile } from '@heynixie/models';
 import type { RuleSource } from '@heynixie/policy/rules';
-import type { PromptOverrides } from '@heynixie/prompts';
+import type { DeferredToolGroup, PromptOverrides } from '@heynixie/prompts';
 import type { GuestCommand, Sandbox } from '@heynixie/sandbox';
 import type { StepInput, TaskMessaging, TaskReport, TasksContext } from '@heynixie/tasks/task';
 import type { RunEndpoint, ToolRunModel, ToolStepHold } from '@heynixie/tools/definition';
@@ -252,6 +252,10 @@ export interface ConversationRun {
   readonly profile: ResolvedProfile;
 
   readonly harness: Harness;
+
+  // The groups of tools that the run's model loads with a search, which the conversation's prompt
+  // lists; read at each turn. Absent, the prompt lists none.
+  readonly readToolGroups?: () => Promise<readonly DeferredToolGroup[]>;
 
   // the harness's turn profile for a kept session, with the capture's base URL once a step opens one
   readonly turnProfile: TurnProfile;

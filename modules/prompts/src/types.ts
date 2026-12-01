@@ -8,6 +8,13 @@ interface PromptOwner {
   readonly name: string;
 }
 
+export interface DeferredToolGroup {
+  readonly id: string;
+
+  // what the group is for, which follows the group's ID
+  readonly text: string;
+}
+
 export interface PromptContexts {
   // the memory checker eval alone passes a null name
   readonly 'content-checker': { readonly owner: { readonly name: string | null } };
@@ -16,6 +23,10 @@ export interface PromptContexts {
     readonly persona: string;
     readonly skillCatalog: string | null;
     readonly owner: PromptOwner;
+
+    // The tools the turn loads with a search, by group; absent when the turn loads every tool in
+    // full.
+    readonly deferredTools?: readonly DeferredToolGroup[];
   };
   readonly compaction: {
     readonly owner: PromptOwner;

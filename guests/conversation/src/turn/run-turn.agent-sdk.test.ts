@@ -10,6 +10,7 @@ import { buildQueryRecorder } from '../test-utils/build-query-recorder';
 import { createStubToolServer } from '../test-utils/create-stub-tool-server';
 import { makeFailedQuery } from '../test-utils/make-failed-query';
 import { startStubChangingToolServer } from '../test-utils/start-stub-changing-tool-server';
+import { startStubDeferringToolServer } from '../test-utils/start-stub-deferring-tool-server';
 import { startStubModel } from '../test-utils/start-stub-model';
 import type { LiveMessage } from '../types';
 import { runTurn } from './run-turn';
@@ -69,7 +70,7 @@ test('it gives every query() nixie tools alone, no settings, skills or SDK memor
 
   expect(ctx.recorder.options).toStrictEqual([
     {
-      tools: [],
+      tools: ['ToolSearch'],
       allowedTools: ['mcp__nixie'],
       includePartialMessages: true,
       thinking: { type: 'adaptive', display: 'summarized' },
@@ -128,7 +129,7 @@ test('it gives every query() the profile base URL, model and effort in its env',
   ]);
 });
 
-test('it offers the model nixie tools alone, on the profile model, with the placeholder credential', async () => {
+test('it offers the model nixie tools alone, with no tool search when the server defers none, on the profile model and with the placeholder credential', async () => {
   const ctx = await setupTest();
 
   ctx.model.addReplies({ text: 'Hello.' });
@@ -146,13 +147,7 @@ test('it offers the model nixie tools alone, on the profile model, with the plac
       body: {
         model: 'model-a',
 
-        // The CLI adds a deferred stub before the last tool; the API never shows a deferred tool
-        // to the model, so the model still sees nixie tools alone.
-        tools: [
-          { name: 'mcp__nixie__note_read' },
-          { name: 'DeferredToolPlaceholder', defer_loading: true },
-          { name: 'mcp__nixie__note_wait' },
-        ],
+        tools: [{ name: 'mcp__nixie__note_read' }, { name: 'mcp__nixie__note_wait' }],
       },
     },
   ]);
@@ -2036,4 +2031,108 @@ test('it still ends the turn at a host interrupt that lands as a message cuts th
 
   expect(ctx.frames.at(-1)).toMatchObject({ type: 'ended', outcome: 'interrupted' });
   expect(ctx.frames.some((frame) => frame.type === 'failed')).toBeFalse();
+});
+
+test('it sends ToolSearch, leaves a deferred tool out of tools and names it in the deferred-tools note on a Claude profile', async () => {
+  const ctx = await setupTest();
+
+  const deferring = startStubDeferringToolServer();
+
+  onTestFinished(() => deferring.stop());
+
+  ctx.model.addReplies({ text: 'Hello.' });
+
+  await runTurn(
+    buildMockTurnFrame({ profile: { model: 'claude-sonnet-5-5', baseURL: ctx.model.url } }),
+    { ...ctx.deps, toolServer: deferring.config },
+  );
+
+  const body = ctx.model.requests.find((request) => request.path === '/v1/messages')?.body;
+
+  expect(body?.tools?.map((tool) => tool.name)).toIncludeAllMembers([
+    'ToolSearch',
+    'mcp__nixie__note_read',
+  ]);
+
+  expect(body?.tools?.map((tool) => tool.name)).not.toContain('mcp__nixie__note_archive');
+  expect(JSON.stringify(body?.messages)).toContain('mcp__nixie__note_archive');
+});
+
+test('it sends a loaded tool in full on a Claude profile', async () => {
+  const ctx = await setupTest();
+
+  const deferring = startStubDeferringToolServer();
+
+  onTestFinished(() => deferring.stop());
+
+  ctx.model.addReplies({ text: 'Hello.' });
+
+  await runTurn(
+    buildMockTurnFrame({ profile: { model: 'claude-sonnet-5-5', baseURL: ctx.model.url } }),
+    { ...ctx.deps, toolServer: deferring.config },
+  );
+
+  const noteRead = ctx.model.requests
+    .find((request) => request.path === '/v1/messages')
+    ?.body?.tools?.find((tool) => tool.name === 'mcp__nixie__note_read');
+
+  expect(noteRead).toMatchObject({
+    description: 'Reads a note by its name.',
+    input_schema: { type: 'object', properties: { name: { type: 'string' } } },
+  });
+});
+
+test('it loads every tool in full and sends no ToolSearch on a profile outside Claude', async () => {
+  const ctx = await setupTest();
+
+  const deferring = startStubDeferringToolServer();
+
+  onTestFinished(() => deferring.stop());
+
+  ctx.model.addReplies({ text: 'Hello.' });
+
+  await runTurn(
+    buildMockTurnFrame({
+      profile: {
+        model: 'glm-test-1',
+        baseURL: ctx.model.url,
+        requestRewrite: { providerPin: null },
+      },
+      systemPrompt: 'You are nixie.',
+    }),
+    { ...ctx.deps, toolServer: deferring.config },
+  );
+
+  const names = ctx.model.requests
+    .find((request) => request.path === '/v1/messages')
+    ?.body?.tools?.map((tool) => tool.name);
+
+  expect(names).toIncludeAllMembers(['mcp__nixie__note_read', 'mcp__nixie__note_archive']);
+  expect(names).not.toContain('ToolSearch');
+});
+
+test('it reaches the tool server with a tool that a select search loaded', async () => {
+  const ctx = await setupTest();
+
+  const deferring = startStubDeferringToolServer();
+
+  onTestFinished(() => deferring.stop());
+
+  ctx.model.addReplies(
+    { toolUse: { name: 'ToolSearch', input: { query: 'select:mcp__nixie__note_archive' } } },
+    { toolUse: { name: 'mcp__nixie__note_archive', input: { name: 'groceries' } } },
+    { text: 'Archived.' },
+  );
+
+  await runTurn(
+    buildMockTurnFrame({ profile: { model: 'claude-sonnet-5-5', baseURL: ctx.model.url } }),
+    { ...ctx.deps, toolServer: deferring.config },
+  );
+
+  const afterSearch = ctx.model.requests
+    .filter((request) => request.path === '/v1/messages')[1]
+    ?.body?.tools?.find((tool) => tool.name === 'mcp__nixie__note_archive');
+
+  expect(afterSearch).toMatchObject({ description: 'Moves a note into the archive.' });
+  expect(deferring.calls).toStrictEqual(['note_archive']);
 });

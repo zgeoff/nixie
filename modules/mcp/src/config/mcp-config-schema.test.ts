@@ -141,3 +141,22 @@ test('it still accepts the trusted key of an earlier release', () => {
     true,
   );
 });
+
+test.each([
+  ['a one-line description', 'Tracks issues and releases for the harbor project', true],
+  ['a description with a line break', 'Tracks issues\nand releases', false],
+  ['an empty description', '', false],
+])('it handles %s', (_name, description, isAccepted) => {
+  const result = buildMcpConfigSchema(false).safeParse({
+    servers: {
+      tracker: {
+        url: 'https://tracker.example.org/mcp',
+        clientID: 'c',
+        scope: 'r',
+        description,
+      },
+    },
+  });
+
+  expect(result.success).toBe(isAccepted);
+});

@@ -46,7 +46,10 @@ export interface ServerPartValues {
   readonly image_tools: ConversationImages;
   readonly worker: WorkerTool | null;
   readonly actions: Tools['actions'];
-  readonly tool_endpoint: Pick<Tools, 'definitions' | 'endpoint' | 'taskBounds'> & {
+  readonly tool_endpoint: Pick<
+    Tools,
+    'definitions' | 'endpoint' | 'taskBounds' | 'readToolGroups'
+  > & {
     readonly connectors: ReadonlyMap<string, ActionConnector>;
     readonly readToolNames: () => readonly string[];
   };

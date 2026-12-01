@@ -1,5 +1,5 @@
 import type { LogRecord } from '@heynixie/log/records';
-import type { PromptOverrides } from '@heynixie/prompts';
+import type { DeferredToolGroup, PromptOverrides } from '@heynixie/prompts';
 import type { TaskRunOpened } from '@heynixie/tasks/runs';
 import type { TaskBrief } from '@heynixie/tasks/task';
 import { renderPinnedMemory } from '../memory/render-pinned-memory';
@@ -49,6 +49,10 @@ export interface TurnContextQuery {
 
   // whether the turn carries on the work that an interrupt cut, with no new message to start it
   readonly isContinuation: boolean;
+
+  // the groups of tools that the model loads with a search, or absent when it loads every tool in
+  // full
+  readonly deferredTools?: readonly DeferredToolGroup[] | undefined;
 }
 
 export interface TurnContext {
@@ -105,6 +109,7 @@ export async function readTurnContext(
       messaging: run.messaging,
       prompts: query.prompts,
       report: query.report ?? null,
+      deferredTools: query.deferredTools,
     }),
     pinnedMemory,
     preamble: renderTurnPreamble(

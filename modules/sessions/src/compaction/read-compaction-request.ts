@@ -1,6 +1,7 @@
 import type { CompactionRequest } from '@heynixie/compaction';
 import type { SessionPoint } from '@heynixie/wire/guest';
 import { formatMessageTime } from '../message/format-message-time';
+import { readDeferredTools } from '../session/read-deferred-tools';
 import { renderSessionPrompt } from '../session/render-session-prompt';
 import type { SessionStep } from '../types';
 
@@ -10,10 +11,10 @@ export interface CompactionCause {
   readonly contextSize: number | null;
 }
 
-export function buildCompactionRequest(
+export async function readCompactionRequest(
   step: SessionStep,
   cause: CompactionCause,
-): CompactionRequest {
+): Promise<CompactionRequest> {
   const run = step.run;
 
   const now = new Date(run.context.clock.now());
@@ -35,6 +36,7 @@ export function buildCompactionRequest(
       messaging: run.messaging,
       prompts: step.definitions.prompts,
       report: step.input.run?.opened.report ?? null,
+      deferredTools: await readDeferredTools(run),
     }),
     at: formatMessageTime(now, null, { defaultZone: run.defaultZone, now }),
     ownerName,

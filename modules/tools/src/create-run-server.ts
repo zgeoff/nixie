@@ -5,6 +5,8 @@ import { buildListedInput } from './connection/build-listed-input';
 import { collectReachableConnections } from './connection/collect-reachable-connections';
 import { collectReachableTools } from './connection/collect-reachable-tools';
 import { findToolPins } from './connection/find-tool-pins';
+import { findToolHint } from './deferral/find-tool-hint';
+import { isToolDeferred } from './deferral/is-tool-deferred';
 import { runToolCall } from './run-tool-call';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
 import type { GuestToolRun } from './types';
@@ -73,6 +75,7 @@ export function createRunServer(guestRun: GuestToolRun, options: ToolCallOptions
           name,
           description: registered.definition.description,
           inputSchema: { ...input, type: 'object' as const },
+          ...buildDeferral(name, options),
         },
       ];
     });
@@ -98,6 +101,30 @@ export function createRunServer(guestRun: GuestToolRun, options: ToolCallOptions
   });
 
   return server;
+}
+
+// The CLI leaves a tool with this key out of the request until the model loads it with a search,
+// and ranks that search by the hint. Neither key has an effect when the guest turns tool search
+// off.
+function buildDeferral(
+  name: string,
+  options: ToolCallOptions,
+): { readonly _meta?: Record<string, unknown> } {
+  if (!isToolDeferred(name)) {
+    return {};
+  }
+
+  const hint =
+    options.toolGroups === undefined
+      ? null
+      : findToolHint(name, options.registry.serverIDs, options.toolGroups);
+
+  return {
+    _meta: {
+      'anthropic/alwaysLoad': false,
+      ...(hint === null ? {} : { 'anthropic/searchHint': hint }),
+    },
+  };
 }
 
 // The guest sends the model's tool-use ID on every tools/call, so the call's record joins its turn.

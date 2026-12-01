@@ -175,3 +175,25 @@ test('it fills no report target sentence for a step with no open task run', () =
 
   expect(prompt).toInclude('with a short summary. Calling it ends the task.');
 });
+
+test('it lists the deferred tool groups in the conversation prompt', () => {
+  const ctx = setupTest();
+
+  const prompt = renderSessionPrompt(
+    { kind: 'conversation' },
+    {
+      taskID: 'conversation',
+      persona: 'You are nixie.',
+      skillCatalog: null,
+      ownerName: 'Robin',
+      messaging: ctx.emptyMessaging,
+      prompts: {},
+      report: null,
+      deferredTools: [{ id: 'phone', text: 'your own number, to read and send texts.' }],
+    },
+  );
+
+  expect(prompt).toContain(
+    'Tools you load when you need them, by group:\n- phone: your own number, to read and send texts.',
+  );
+});

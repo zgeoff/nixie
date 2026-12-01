@@ -1765,6 +1765,11 @@
               },
               "trusted": {
                 "type": "boolean"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
               }
             },
             "required": [

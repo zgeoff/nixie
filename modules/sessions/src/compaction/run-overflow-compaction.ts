@@ -6,7 +6,7 @@ import type { InboxPlan, SessionStep } from '../types';
 import type { DroppedReplies } from '../utils/build-reply-voids';
 import { buildReplyVoids } from '../utils/build-reply-voids';
 import { isTaskWorkCut } from '../utils/is-task-work-cut';
-import { buildCompactionRequest } from './build-compaction-request';
+import { readCompactionRequest } from './read-compaction-request';
 import { writeCompactionFailures } from './write-compaction-failures';
 
 interface OverflowedTurn {
@@ -31,14 +31,13 @@ export async function runOverflowCompaction(
     throw new Error('the conversation turn passed the context window after a failed compaction');
   }
 
-  const outcome = await runSessionCompaction(
-    step.run,
-    buildCompactionRequest(step, {
-      resume: overflow.resume,
-      trigger: 'overflow',
-      contextSize: overflow.contextSize,
-    }),
-  );
+  const request = await readCompactionRequest(step, {
+    resume: overflow.resume,
+    trigger: 'overflow',
+    contextSize: overflow.contextSize,
+  });
+
+  const outcome = await runSessionCompaction(step.run, request);
 
   if (!outcome.isSummarized) {
     await writeCompactionFailures(step, [

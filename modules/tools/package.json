@@ -7,6 +7,7 @@
     "./caps": "./src/entries/caps/index.ts",
     "./definition": "./src/entries/definition/index.ts",
     "./endpoint": "./src/entries/endpoint/index.ts",
+    "./groups": "./src/entries/groups/index.ts",
     "./names": "./src/entries/names/index.ts",
     "./records": "./src/entries/records/index.ts",
     "./registry": "./src/entries/registry/index.ts",
