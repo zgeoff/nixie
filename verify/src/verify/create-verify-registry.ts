@@ -74,6 +74,10 @@ export function createVerifyRegistry(): Wringer {
       access: 'read-write',
       refusalHint,
       host: local(),
+
+      // `up` may first install the browser build, and the test build can take 2 minutes to start
+      // on a loaded machine.
+      readyTimeoutMs: 240_000,
       launch: () => ({
         command: [process.execPath, '--define', 'NIXIE_TEST_BUILD=true', harnessPath],
         ready: readHarnessReady,
