@@ -388,7 +388,7 @@ async function waitUntilActive(
         ? geminiAudioSchema.file.safeParse(parseJSONOrNull(polled.text))
         : null;
 
-    if (polled.kind === 'failed' || !next?.success) {
+    if (polled.kind === 'failed' || next === null || !next.success) {
       return { kind: 'failed', reason: 'Gemini could not process the audio file', billed: false };
     }
 

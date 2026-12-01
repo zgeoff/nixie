@@ -23,7 +23,9 @@ async function setupTest() {
   const geminiKey = 'gem-live-key-4f9c2b7a';
   const lines: string[] = [];
 
-  const lineLog = await startLineLog((line) => lines.push(line));
+  const lineLog = await startLineLog((line) => {
+    lines.push(line);
+  });
 
   onTestFinished(lineLog.stop);
 
