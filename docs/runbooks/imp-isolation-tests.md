@@ -31,9 +31,9 @@ test impd from `@impz/testing`, and impz's own e2e suites check that an imp reac
 
 `apps/server/src/part/list-image-needs.imp.test.ts` runs the pinned Codex CLI in a sandbox on the
 codex image. Build the image into impd from `guests/codex/Dockerfile` with the repo root as the
-build folder, as step 1 does for the fetch image, and set
-`NIXIE_IMP_TEST_CODEX_IMAGE=<codex_image_name>` beside the first 2 variables of step 2. Rebuild it
-after each change under `guests/codex/`.
+build folder, as step 1 of [the fetch sandbox tests](#the-fetch-sandbox-tests) does for the fetch
+image. Set `NIXIE_IMP_TEST_CODEX_IMAGE=<codex_image_name>` beside `NIXIE_IMP_TEST_URL` and
+`NIXIE_IMP_TEST_TOKEN`. Rebuild it after each change under `guests/codex/`.
 
 ### The codex gates
 
@@ -74,6 +74,10 @@ each connection through a reverse forward to the gateway on this machine.
    `NIXIE_IMP_TEST_CODEX_IMAGE`, the 2 variables above and
    `bun run test:imp apps/server/src/sandbox/create-sandbox-adapter.imp.test.ts apps/server/src/part/list-image-needs.imp.test.ts`.
 
+To check that the path works before a run, call `https://models-<id>.example.com/` from a second imp
+on the codex image that holds a grant of a secret with that host and the relay's `upstream`. The
+request must reach a listener on the gateway's port with `authorization: Bearer <secret value>`.
+
 ### The plan login checks
 
 `apps/server/src/spend/create-spend-inputs.imp.test.ts` runs a turn on a real ChatGPT plan login
@@ -97,19 +101,18 @@ The route must show `active` at `GET /chatgpt-logins`. Run the suite from the re
 named `nixie-test-<id>` and a sandbox at the gateway, and remove both when they end. The suite uses
 the account's plan, so a run spends plan usage.
 
-To check that the path works before a run, call `https://models-<id>.example.com/` from a second imp
-on the codex image that holds a grant of a secret with that host and the relay's `upstream`. The
-request must reach a listener on the gateway's port with `authorization: Bearer <secret value>`.
+### Clean up and check the result
 
-Every `impz` call takes its target from `IMP_URL` and `IMP_TOKEN`, set on the command, never from a
-saved host. Each case creates its own imp, named `nixie-<id>` by the adapter, and its own secret
-named `nixie-test-<id>`. A stopped run leaves them behind. When the run ends, remove the relay, the
-`impz proxy` and `bun relay-forward.ts` processes, and any imp, secret or image that the run
-recorded, each by its exact name and never by a pattern, because the impd holds other people's
-`nixie-*` imps.
+These steps cover every suite in this section. Every `impz` call takes its target from `IMP_URL` and
+`IMP_TOKEN`, set on the command, never from a saved host. Each case creates its own imp, named
+`nixie-<id>` by the adapter, and its own secret named `nixie-test-<id>`. A stopped run leaves them
+behind. When the run ends, remove the relay, the `impz proxy` and `bun relay-forward.ts` processes,
+and any imp, secret or image that the run recorded, each by its exact name and never by a pattern,
+because the impd holds other people's `nixie-*` imps.
 
-Expect `0 fail`, with no skipped test. The `test:imp` script runs the `*.imp.test.ts` files under
-the imp lane's limit per test.
+Expect `0 fail`. A test skips until its variables are set, such as the route test without
+`NIXIE_IMP_TEST_UPSTREAM_HOST`, and a skipped test has not passed. The `test:imp` script runs the
+`*.imp.test.ts` files under the imp lane's limit per test.
 
 The script runs the tests with `bunfig.imp.toml`, which leaves out the web test preload, whose mock
 server and DOM take over `fetch` and `WebSocket`, so no call would reach impd. A plain `bun test`

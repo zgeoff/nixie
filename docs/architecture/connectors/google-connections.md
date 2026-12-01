@@ -171,16 +171,17 @@ A task run of a definition keeps the connections its definition names for its li
 - `task.define` takes `connections`, a list of short IDs, and pins each connector tool the task
   holds to those connections that hold the tool's scopes, so a job never reaches an account that
   lacks a tool's scope now and gains it later. An account holds a tool's scope only when the last
-  check found every scope of the tool granted, so a tool that a release added after the account
-  consented pins to no account until the account consents again. Before the decision point, the
-  call's input is rewritten so `connections` holds the short IDs each listed connector tool is
-  pinned to, whether the call named connections or not. A call that names a connection no listed
-  tool can use ends there as an error, before it asks for any approval, because a list approved
-  unresolved could resolve to other pins at save time. A call that reaches the save with pins the
-  host never resolved, such as an approval written before the host resolved pins, is refused with
-  `connections_unresolved` and saves nothing. The approval shows those pins and the saved job holds
-  the same pins, so an account that connects, or gains another tool's scope, while the approval
-  waits never joins the job. A `task.yaml` may carry the same map under `connections`.
+  check found every scope of the tool granted. A tool that a release adds therefore pins to no
+  account until the next check, and the account consents again only when the tool needs a scope it
+  never granted. Before the decision point, the call's input is rewritten so `connections` holds the
+  short IDs each listed connector tool is pinned to, whether the call named connections or not. A
+  call that names a connection no listed tool can use ends there as an error, before it asks for any
+  approval, because a list approved unresolved could resolve to other pins at save time. A call that
+  reaches the save with pins the host never resolved, such as an approval written before the host
+  resolved pins, is refused with `connections_unresolved` and saves nothing. The approval shows
+  those pins and the saved job holds the same pins, so an account that connects, or gains another
+  tool's scope, while the approval waits never joins the job. A `task.yaml` may carry the same map
+  under `connections`.
 - A Google tool resolves its call against the pinned connections only. A call whose `connection`
   argument falls outside the pins fails with `NOT_PINNED` and lists the connections the task may
   use. With no argument, the tool picks among the pinned connections that are live.
