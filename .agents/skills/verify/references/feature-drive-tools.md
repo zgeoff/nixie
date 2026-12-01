@@ -2,18 +2,17 @@
 
 Contents: [Journey](#journey), [End state](#end-state).
 
-With a connected Google account, the assistant searches and reads the files that the owner picked
-for nixie, and the files that nixie made, with the `drive` tools. Each result that holds a file's
-name or text counts as outside content. A new file reaches no one: it is private to the account, so
-nixie runs the create without a card.
+With a connected Google account, the assistant searches and reads the files and folders of the
+account, and lists a folder's files, with the `drive` tools. Each result that holds a file's name or
+text counts as outside content. A new file reaches no one: it is private to the account, so nixie
+runs the create without a card.
 
 Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
 for the commands `up` and `done`, and for the `data` field of each command's JSON output.
 
 Run this journey on `local` only. There, the test build reaches Google's endpoints at a fake Google
-that the harness serves. The fake holds one Google Doc, "Trip plan". Skip choosing files, because
-Google's own file picker pop-up cannot run in a local journey. `preview` and `prod` reach the real
-Google. On them, skip this journey and run no `done`. In your reply, list the feature as not
+that the harness serves. The fake holds one Google Doc, "Trip plan". `preview` and `prod` reach the
+real Google. On them, skip this journey and run no `done`. In your reply, list the feature as not
 verified there.
 
 Before you start:

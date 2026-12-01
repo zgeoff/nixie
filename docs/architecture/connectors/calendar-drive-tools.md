@@ -5,8 +5,8 @@ The Google connector holds 10 `calendar.*` tools and 4 `drive.*` tools beside th
 cards and untrusted words, which the Gmail tools page sets out under
 [Items and connections](gmail-tools.md#items-and-connections), [Sends](gmail-tools.md#sends) and
 [The card](gmail-tools.md#the-card). This page covers only what Calendar and Drive add. For the
-consent and the scopes, see [Google connections](google-connections.md). For the picker setup, see
-the [Google guide](../../guides/google.md).
+consent and the scopes, see [Google connections](google-connections.md). For the setup, see the
+[Google guide](../../guides/google.md).
 
 ## The tools
 
@@ -22,10 +22,10 @@ the [Google guide](../../guides/google.md).
 | `calendar.cancel_event`             | `write` | queued | `calendar.events`                | `calendar.find_change`, then retries |
 | `calendar.cancel_event_with_guests` | `send`  | queued | `calendar.events`                | `calendar.find_change`, then asks    |
 | `calendar.respond`                  | `send`  | queued | `calendar.events`                | `calendar.find_change`, then asks    |
-| `drive.search`                      | `read`  | direct | `drive.file`                     | none                                 |
-| `drive.read`                        | `read`  | direct | `drive.file`                     | none                                 |
-| `drive.create`                      | `write` | queued | `drive.file`                     | `drive.find_change`, then retries    |
-| `drive.change`                      | `write` | queued | `drive.file`                     | `drive.find_change`, then retries    |
+| `drive.search`                      | `read`  | direct | `drive`                          | none                                 |
+| `drive.read`                        | `read`  | direct | `drive`                          | none                                 |
+| `drive.create`                      | `write` | queued | `drive`                          | `drive.find_change`, then retries    |
+| `drive.change`                      | `write` | queued | `drive`                          | `drive.find_change`, then retries    |
 
 Each check is read-only, runs only from the action queue, and trusts a negative answer only after
 the check's wait has passed. A write that a check does not find runs again, because it reaches no
@@ -130,8 +130,8 @@ the same request as its change. Calendar keeps it in `extendedProperties.private
   carries a time that belongs to other content.
 - `drive.search` matches the start of a file's name and a whole word of its name or content, as
   Drive's `name contains` and `fullText contains` do, and escapes each quote in it, so the query's
-  text cannot widen the search. A search that finds nothing tells the model that it searched only
-  the files the user chose and the files nixie made.
+  text cannot widen the search. A `folder` becomes the term `'<folder ID>' in parents`, with each
+  quote escaped the same way.
 
 ## Drive writes
 
@@ -172,32 +172,21 @@ the zone of the user's newest message, else the deployment's default zone.
 [`readGoogleBodyFields`](../../../modules/google/src/actions/read-google-body-fields.ts) chains the
 Gmail, Calendar and Drive cards for the approvals API.
 
-## The Drive picker
+## Drive access
 
-With the `drive.file` scope, nixie sees only the files it made and the files the user chooses. The
-user chooses files on a connection's page with "Choose Drive files":
+The connection asks for the `drive` scope, which reaches every file and folder the account can see.
+The Drive actions name no scope, so the held-back filter never drops them. A connection made before
+nixie asked for `drive` holds `drive.file`, which Drive limits to the files nixie made. Its Drive
+tools still answer, on the files it reaches, and its page lists `drive` as missing with the button
+that consents again. The daily check never grants a scope that the connection's last check did not
+see, because a read of the Drive file list passes for a `drive.file` token too, so only a consent
+grants `drive`. The user sets the OAuth client's audience to Personal mode, or publishes it, and
+connects Google again, as the [guide](../../guides/google.md#set-the-audience) says.
 
-1. The page loads Google's sign-in script when it shows, and enables the button once the script has
-   loaded, because a browser blocks a popup that opens only after the click's short window for
-   popups has passed. On the click it asks Google's sign-in for an access token of its own, with the
-   scope `drive.file`, `include_granted_scopes` false, the connection's OAuth client ID and its
-   account as `login_hint`. The page drops a token whose scope holds anything besides `drive.file`,
-   with an error. The button shows for a connection that holds the `drive.file` scope, whatever
-   other scopes it lacks.
-2. The page opens Google Picker with that token, the client's picker key and its project number as
-   the app ID.
-3. The page sends the chosen file IDs to `connections.checkPicked`, which
-   [the connection procedures](../../../modules/api/src/connection/create-connection-procedures.ts)
-   define. The server reads each file with the connection's own token and answers its name and
-   whether nixie can see it. The page shows a file that nixie cannot see with the likely cause, a
-   choice under another Google account.
-
-The connection's tokens carry `gmail.modify` and never reach the browser, and the browser's token
-never reaches the server. The web server sends
-`Cross-Origin-Opener-Policy: same-origin-allow-popups` on every page, so Google's sign-in window can
-reach back to the page that opened it. A client with no picker key or project number hides the
-button and links the [guide's web client step](../../guides/google.md#create-a-web-client). The
-client's public ID comes back with the setup reading for this purpose.
+`drive.search` takes `query`, `folder` or both. A `folder` is the item ID of a folder that an
+earlier search returned, and lists the files whose parent is that folder, so a folder's contents
+come back page by page like any search. Every Drive change still goes through the decision point
+with its card, and `drive.change` still refuses a shared file.
 
 ## Testing
 
@@ -209,5 +198,5 @@ with 410. Each fake records its requests and writes, and fails or holds a reques
 [`startGmailTools`](../../../modules/google/src/test-utils/start-gmail-tools.ts) builds all three
 groups of tools on one loopback HTTPS site. The test build's fake Google site serves the same fakes
 on their paths, with one event and one file, and the `calendar-tools` and `drive-tools` verify
-journeys run against them. A local journey cannot open Google's own picker window, so the choice of
-files runs only in the web client's tests, against stand-ins for Google's scripts.
+journeys run against them. The fake Drive files each file under a parent folder, the root of My
+Drive by default, and answers the `root` folder that the scope check reads.

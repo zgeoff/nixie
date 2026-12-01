@@ -202,7 +202,7 @@ test('it lists a connection whose account holds no address, under the connector 
 test('it names as removed only the tools that its granted scopes cover', async () => {
   const actions: ConnectorAction[] = [
     { name: 'stub.read_mail', scopes: ['gmail.modify'] },
-    { name: 'stub.read_file', scopes: ['drive.file'] },
+    { name: 'stub.read_file', scopes: ['drive'] },
   ].map((spec) => ({
     tool: buildMockToolDefinition({ name: spec.name }),
     scopes: spec.scopes,

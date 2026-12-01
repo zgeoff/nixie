@@ -37,7 +37,7 @@ export const testConnectorScopes = [
   'gmail.modify',
   'calendar.events',
   'calendar.calendarlist.readonly',
-  'drive.file',
+  'drive',
 ] as const;
 
 export function buildTestOAuthSpec(hosts: TestConnectorHosts): OAuthSpec {
@@ -65,7 +65,7 @@ const readPaths: Readonly<Record<string, string>> = {
   'gmail.modify': '/gmail/v1/users/me/labels',
   'calendar.events': '/calendar/v3/calendars/primary/events?maxResults=1',
   'calendar.calendarlist.readonly': '/calendar/v3/users/me/calendarList?maxResults=1',
-  'drive.file': '/drive/v3/files?pageSize=1&fields=files(id)',
+  drive: '/drive/v3/files?pageSize=1&fields=files(id)',
 };
 
 async function readTestHealth(

@@ -8,6 +8,3 @@ export const driveToolNames = {
 
 // The read-only check that only the action queue calls.
 export const driveCheckName = 'drive.find_change';
-
-// the one scope that every Drive tool needs
-export const driveScope = 'drive.file';

@@ -1,5 +1,5 @@
 import { buildFakeFileJSON } from './build-fake-file-json';
-import { listFakeFiles } from './list-fake-files';
+import { isReachable, listFakeFiles } from './list-fake-files';
 import type { FakeDrive, FakeDriveCall, FakeDriveState } from './types';
 import { uploadFakeFile } from './upload-fake-file';
 
@@ -33,7 +33,7 @@ export function answerFakeDrive(
 
   const stored = drive.files.get(id);
 
-  if (stored === undefined) {
+  if (stored === undefined || !isReachable(drive, stored)) {
     return notFound();
   }
 

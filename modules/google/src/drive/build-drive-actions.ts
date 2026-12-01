@@ -5,7 +5,7 @@ import { buildDriveCreateTool } from './build-drive-create-tool';
 import { buildDriveReadTool } from './build-drive-read-tool';
 import { buildDriveSearchTool } from './build-drive-search-tool';
 import { checkDriveChange } from './check-drive-change';
-import { driveCheckName, driveScope } from './drive-tool-names';
+import { driveCheckName } from './drive-tool-names';
 import { runDriveChange } from './run-drive-change';
 import { runDriveCreate } from './run-drive-create';
 
@@ -18,13 +18,13 @@ const writeReconcile: Reconcile = {
   onNotFound: 'retry',
 };
 
-// The Drive tools as actions of the Google connector, each needing the scope drive.file. The search
-// and the read run in the turn; the create and the change run queued.
+// The Drive tools as actions of the Google connector. They name no scope, so a connection with only
+// the narrower drive.file scope still answers them, on the files it reaches.
 export function buildDriveActions(deps: GoogleDeps): ConnectorAction[] {
   const reads = [buildDriveSearchTool(deps), buildDriveReadTool(deps)].map(
     (tool): ConnectorAction => ({
       tool,
-      scopes: [driveScope],
+      scopes: [],
       reconcile: { kind: 'none' },
     }),
   );
@@ -33,7 +33,7 @@ export function buildDriveActions(deps: GoogleDeps): ConnectorAction[] {
     ...reads,
     {
       tool: buildDriveCreateTool(deps),
-      scopes: [driveScope],
+      scopes: [],
       reconcile: writeReconcile,
       queued: {
         reconcile: writeReconcile,
@@ -43,7 +43,7 @@ export function buildDriveActions(deps: GoogleDeps): ConnectorAction[] {
     },
     {
       tool: buildDriveChangeTool(deps),
-      scopes: [driveScope],
+      scopes: [],
       reconcile: writeReconcile,
       queued: {
         reconcile: writeReconcile,

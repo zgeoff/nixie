@@ -47,6 +47,7 @@ export async function uploadFakeFile(
       isShared: false,
       driveID: null,
       isTrashed: false,
+      parentID: 'root',
       appProperties: keepValues(properties),
     };
 

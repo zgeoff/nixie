@@ -6,9 +6,9 @@ import { collectHeldBackToolNames } from './collect-held-back-tool-names';
 function setupTest() {
   const specs: readonly (readonly [string, readonly string[]])[] = [
     ['stub.read_mail', ['gmail.modify']],
-    ['stub.read_file', ['drive.file']],
+    ['stub.read_file', ['drive']],
     ['stub.plain', []],
-    ['stub.copy_attachment', ['gmail.modify', 'drive.file']],
+    ['stub.copy_attachment', ['gmail.modify', 'drive']],
   ];
 
   const actions = specs.map(([name, scopes]): ConnectorAction => ({
@@ -33,12 +33,12 @@ test.each([
   },
   {
     title: 'a scope the only connection lacks holds its tools back',
-    missing: [[{ scope: 'drive.file', reason: 'not_granted' }]],
+    missing: [[{ scope: 'drive', reason: 'not_granted' }]],
     expected: ['stub.read_file', 'stub.copy_attachment'],
   },
   {
     title: 'a scope that only one of two connections lacks holds nothing back',
-    missing: [[{ scope: 'drive.file', reason: 'not_granted' }], []],
+    missing: [[{ scope: 'drive', reason: 'not_granted' }], []],
     expected: [],
   },
   {
@@ -46,7 +46,7 @@ test.each([
     missing: [
       [{ scope: 'gmail.modify', reason: 'api_disabled' }],
       [
-        { scope: 'drive.file', reason: 'not_granted' },
+        { scope: 'drive', reason: 'not_granted' },
         { scope: 'gmail.modify', reason: 'not_granted' },
       ],
     ],
@@ -56,7 +56,7 @@ test.each([
     title: 'a tool of two scopes that each of two connections lacks one of',
     missing: [
       [{ scope: 'gmail.modify', reason: 'not_granted' }],
-      [{ scope: 'drive.file', reason: 'not_granted' }],
+      [{ scope: 'drive', reason: 'not_granted' }],
     ],
     expected: ['stub.copy_attachment'],
   },

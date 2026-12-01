@@ -100,7 +100,7 @@ test('it registers a client and connects through the return route to the connect
 test('it shows the missing scopes on the connection page and in the list, and never in the conversation', async () => {
   const ctx = await setupTest();
 
-  connectionStore.answers.grantedScopes = ['calendar.events', 'drive.file'];
+  connectionStore.answers.grantedScopes = ['calendar.events', 'drive'];
 
   await ctx.registerClient();
   await ctx.connect();

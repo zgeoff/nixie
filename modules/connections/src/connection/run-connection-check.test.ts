@@ -30,12 +30,9 @@ test('it clears a scope that was missing once the API is on again', async () => 
   const checked = await ctx.connections.runDailyChecks();
   const [after] = await ctx.connections.list();
 
-  expect([
-    before?.missing,
-    checked,
-    after?.missing,
-    after?.scopes.includes('drive.file'),
-  ]).toStrictEqual([[{ scope: 'drive.file', reason: 'api_disabled' }], 1, [], true]);
+  expect([before?.missing, checked, after?.missing, after?.scopes.includes('drive')]).toStrictEqual(
+    [[{ scope: 'drive', reason: 'api_disabled' }], 1, [], true],
+  );
 });
 
 test('it announces a change of the connections when a check saves its result', async () => {
@@ -62,7 +59,7 @@ test('it keeps what the last check found when Google answers with a server error
 
   expect([result, listed?.missing]).toStrictEqual([
     'failed',
-    [{ scope: 'drive.file', reason: 'api_disabled' }],
+    [{ scope: 'drive', reason: 'api_disabled' }],
   ]);
 });
 
@@ -117,6 +114,6 @@ test('it keeps what the last check found when Google answers with a quota error'
 
   expect([result, listed?.missing]).toStrictEqual([
     'failed',
-    [{ scope: 'drive.file', reason: 'api_disabled' }],
+    [{ scope: 'drive', reason: 'api_disabled' }],
   ]);
 });

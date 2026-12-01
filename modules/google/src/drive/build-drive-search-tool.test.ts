@@ -45,7 +45,6 @@ test('it returns each file with its ID, a sealed name and endorsed fields', asyn
         },
       ],
       next: null,
-      note: null,
     },
     record: { files: [{ name: 'Trip plan' }] },
   });
@@ -91,19 +90,71 @@ test('it finds no file whose name holds the query only inside a word', async () 
   expect(outcome).toMatchObject({ status: 'ok', result: { files: [] } });
 });
 
-test('it tells the model what it searched when it finds nothing', async () => {
+test('it finds a file that nixie did not make and the user never picked', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.runSearch({ query: 'budget' });
 
-  expect(outcome).toMatchObject({
-    status: 'ok',
-    result: {
-      files: [],
-      note: expect.stringContaining(
-        'only the files the owner picked for nixie and the files nixie made',
-      ),
-    },
+  ctx.site.drive.seed({ name: 'Tax return 2025', text: 'Filed in March' });
+
+  const outcome = await ctx.runSearch({ query: 'Tax' });
+
+  expect(outcome).toMatchObject({ status: 'ok', record: { files: [{ name: 'Tax return 2025' }] } });
+});
+
+test('it answers an old drive.file grant with the files nixie made, and finds no other file', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.drive.scope = 'drive.file';
+
+  ctx.site.drive.seed({ name: 'Tax return 2025', text: 'Filed in March' });
+  ctx.site.drive.seed({ name: 'Tax notes', text: 'x', appProperties: { nixie: 'a' } });
+
+  const outcome = await ctx.runSearch({ query: 'Tax' });
+
+  expect(outcome).toMatchObject({ status: 'ok', record: { files: [{ name: 'Tax notes' }] } });
+});
+
+test('it lists the files in a folder, and the folders show as folders', async () => {
+  const ctx = await setupTest();
+
+  const folder = ctx.site.drive.seed({
+    name: 'Trips',
+    mimeType: 'application/vnd.google-apps.folder',
   });
+
+  const inside = ctx.site.drive.seed({ name: 'Lisbon', text: 'Notes', parentID: folder.id });
+
+  ctx.site.drive.seed({ name: 'Elsewhere', text: 'Notes' });
+
+  const root = await ctx.runSearch({ query: 'Trips' });
+  const listed = await ctx.runSearch({ folder: `k3x9m2p7qa.${folder.id}` });
+
+  expect([root, listed]).toMatchObject([
+    { status: 'ok', result: { files: [{ file: `k3x9m2p7qa.${folder.id}`, type: 'folder' }] } },
+    { status: 'ok', result: { files: [{ file: `k3x9m2p7qa.${inside.id}`, type: 'text' }] } },
+  ]);
+});
+
+test('it searches inside a folder when it gets a query and a folder', async () => {
+  const ctx = await setupTest();
+
+  const folder = ctx.site.drive.seed({
+    name: 'Trips',
+    mimeType: 'application/vnd.google-apps.folder',
+  });
+
+  ctx.site.drive.seed({ name: 'Lisbon plan', text: 'x', parentID: folder.id });
+  ctx.site.drive.seed({ name: 'Rome plan', text: 'x' });
+
+  const outcome = await ctx.runSearch({ query: 'plan', folder: `k3x9m2p7qa.${folder.id}` });
+
+  expect(outcome).toMatchObject({ status: 'ok', record: { files: [{ name: 'Lisbon plan' }] } });
+});
+
+test('it refuses a call with neither a query nor a folder', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.runSearch({});
+
+  expect(outcome).toMatchObject({ status: 'error' });
 });
 
 test('it escapes a quote in the query, so the text cannot widen the search', async () => {

@@ -114,7 +114,7 @@ const grantedScopes = [
   'gmail.modify',
   'calendar.events',
   'calendar.calendarlist.readonly',
-  'drive.file',
+  'drive',
 ];
 
 function answerToken(form: URLSearchParams, siteURL: string): Response {

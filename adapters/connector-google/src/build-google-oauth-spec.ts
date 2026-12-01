@@ -11,7 +11,7 @@ export function buildGoogleOAuthSpec(hosts: GoogleHosts): OAuthSpec {
     revokeURL: hosts.revokeURL,
     issuer: hosts.issuer,
     identityScopes: ['openid', 'email'],
-    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive.file'],
+    scopes: ['gmail.modify', 'calendar.events', 'calendar.calendarlist.readonly', 'drive'],
     scopePrefix: 'https://www.googleapis.com/auth/',
     authorizeParams: {
       access_type: 'offline',

@@ -14,6 +14,7 @@ export function createFakeDrive(): FakeDrive {
     failures: [],
     holds: [],
     emptyListPages: 0,
+    scope: 'drive',
     hold: (line) => {
       const hold = buildFakeHold(line);
 
@@ -35,6 +36,7 @@ export function createFakeDrive(): FakeDrive {
         isShared: seed.isShared ?? false,
         driveID: seed.driveID ?? null,
         isTrashed: seed.isTrashed ?? false,
+        parentID: seed.parentID ?? 'root',
         appProperties: { ...seed.appProperties },
       });
 

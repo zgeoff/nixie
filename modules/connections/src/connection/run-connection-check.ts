@@ -2,6 +2,8 @@ import { markChanged, withWriteTransaction } from '@heynixie/log/records';
 import { readClientByID } from '../client/read-client-by-id';
 import type { ServiceContext } from '../service-context';
 import type { ConnectionTables } from '../types';
+import { collectCheckedScopes } from './collect-checked-scopes';
+import { readGranted, readMissing } from './list-connections';
 import { readRowContext } from './read-connection-context';
 import { readConnectionRowByID } from './read-connection-rows';
 
@@ -30,13 +32,18 @@ export async function runConnectionCheck(
       connectionContext,
     );
 
+    const kept = collectCheckedScopes(
+      { granted: report.grantedScopes, missing: report.missing },
+      { granted: readGranted(row), missing: readMissing(row) },
+    );
+
     await withWriteTransaction(context.log.writer, async (tx) => {
       await tx
         .$extendTables<ConnectionTables>()
         .updateTable('connections')
         .set({
-          granted_scopes: JSON.stringify(report.grantedScopes),
-          missing_scopes: JSON.stringify(report.missing),
+          granted_scopes: JSON.stringify(kept.granted),
+          missing_scopes: JSON.stringify(kept.missing),
         })
         .where('connection_id', '=', connectionID)
         .where('binding', '=', 'enabled')

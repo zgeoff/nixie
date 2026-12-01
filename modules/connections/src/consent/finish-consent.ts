@@ -167,7 +167,19 @@ async function readScopes(
       { ...connection, account: facts.email ?? '' },
     );
 
-    return { granted: report.grantedScopes, missing: report.missing };
+    // A read can pass for a token that holds a narrower scope, so a scope that the token response
+    // left out stays missing.
+    const isNamed = (scope: string): boolean => facts.granted.length === 0 || named.includes(scope);
+
+    return {
+      granted: report.grantedScopes.filter(isNamed),
+      missing: [
+        ...report.missing,
+        ...report.grantedScopes
+          .filter((scope) => !isNamed(scope))
+          .map((scope) => ({ scope, reason: 'not_granted' as const })),
+      ],
+    };
   } catch {
     return fromToken;
   }

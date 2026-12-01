@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { connectionStore } from '../mocks/connection-store';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -18,7 +18,7 @@ test('it shows the 6 setup steps in order, each with its title', async () => {
     'Create a Google Cloud project',
     'Turn on the APIs',
     'Fill in the branding',
-    'Publish the app',
+    'Set the audience',
     'Create a web client',
     'Connect an account',
   ]);
@@ -84,32 +84,6 @@ test('it shows the client that exists when another registration got there first'
   const found1 = await rendered.findByRole('region', { name: 'Registered OAuth client' });
 
   expect(found1).toBeVisible();
-});
-
-test('it saves the picker settings of the registered client', async () => {
-  const user = userEvent.setup();
-
-  await createDeviceSession();
-
-  await connectionStore.clients.create({
-    clientID: 'client-123.apps.test',
-    origin: 'https://nixie.test',
-    redirectURI: 'https://nixie.test/connections/google/return',
-  });
-
-  const rendered = renderRoute('/settings/connections');
-
-  const form = await rendered.findByRole('form', { name: 'Picker settings' });
-
-  await user.type(within(form).getByLabelText('Picker API key'), 'AIza-key');
-  await user.type(within(form).getByLabelText('Project number'), '123456789012');
-  await user.click(rendered.getByRole('button', { name: 'Save the picker settings' }));
-
-  await waitFor(() => {
-    expect(
-      connectionStore.clients.all().map((client) => [client.pickerKey, client.projectNumber]),
-    ).toStrictEqual([['AIza-key', '123456789012']]);
-  });
 });
 
 test('it removes the registered client and shows the form again', async () => {
@@ -247,36 +221,8 @@ test('it links each setup step to the Google Cloud pages it names', async () => 
       'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com',
     ],
     ['Google Drive API', 'https://console.cloud.google.com/apis/library/drive.googleapis.com'],
-    ['Google Picker API', 'https://console.cloud.google.com/apis/library/picker.googleapis.com'],
     ['Branding', 'https://console.cloud.google.com/auth/branding'],
     ['Audience', 'https://console.cloud.google.com/auth/audience'],
     ['Clients', 'https://console.cloud.google.com/auth/clients'],
-    ['API keys', 'https://console.cloud.google.com/apis/credentials'],
   ]);
-});
-
-test('it clears both picker values when you remove the picker settings', async () => {
-  const user = userEvent.setup();
-
-  await createDeviceSession();
-
-  await connectionStore.clients.create({
-    clientID: 'client-123.apps.test',
-    origin: 'https://nixie.test',
-    redirectURI: 'https://nixie.test/connections/google/return',
-    pickerKey: 'AIza-key',
-    projectNumber: '123456789012',
-  });
-
-  const rendered = renderRoute('/settings/connections');
-
-  const target4 = await rendered.findByRole('button', { name: 'Remove the picker settings' });
-
-  await user.click(target4);
-
-  await waitFor(() => {
-    expect(
-      connectionStore.clients.all().map((client) => [client.pickerKey, client.projectNumber]),
-    ).toStrictEqual([[null, null]]);
-  });
 });

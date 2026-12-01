@@ -20,7 +20,7 @@ export function buildDriveChangeTool(deps: GoogleDeps): ToolDefinition {
   return {
     name: driveToolNames.change,
     description:
-      'Replaces the whole content of a Drive file that you made or the owner picked, and renames ' +
+      'Replaces the whole content of a Drive file, and renames ' +
       'it when name is not null. text is Markdown for a Google Doc. It refuses a file that is ' +
       'shared with anyone or in a shared drive. The call is queued under your rules, and ' +
       "returns the action's ID.",

@@ -8,7 +8,7 @@ export const googleScopes = [
   'gmail.modify',
   'calendar.events',
   'calendar.calendarlist.readonly',
-  'drive.file',
+  'drive',
 ] as const;
 
 export const googleOrigin = 'https://nixie.example.org';
@@ -72,8 +72,6 @@ export async function startGoogleConnections(
     clientSecret: 'fake-client-secret-value',
     origin: googleOrigin,
     headerOrigin: googleOrigin,
-    pickerKey: null,
-    projectNumber: null,
   });
 
   invariant(registered.kind === 'registered', 'the client registers');

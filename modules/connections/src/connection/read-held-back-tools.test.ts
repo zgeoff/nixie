@@ -8,7 +8,7 @@ import { startGoogleConnections } from '../test-utils/start-google-connections';
 async function setupTest() {
   const action: ConnectorAction = {
     tool: buildMockToolDefinition({ name: 'stub.read_file' }),
-    scopes: ['drive.file'],
+    scopes: ['drive'],
     reconcile: { kind: 'none' },
   };
 

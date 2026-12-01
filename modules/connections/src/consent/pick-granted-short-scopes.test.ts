@@ -9,8 +9,8 @@ test.each([
   },
   {
     title: 'leaves out identity scopes',
-    granted: ['openid', 'email', `https://www.googleapis.com/auth/drive.file`],
-    expected: ['drive.file'],
+    granted: ['openid', 'email', `https://www.googleapis.com/auth/drive`],
+    expected: ['drive'],
   },
   {
     title: 'leaves out a scope nixie did not ask for',
@@ -25,7 +25,7 @@ test.each([
   expect(
     pickGrantedShortScopes(row.granted, 'https://www.googleapis.com/auth/', [
       'gmail.modify',
-      'drive.file',
+      'drive',
     ]),
   ).toStrictEqual([...row.expected]);
 });
