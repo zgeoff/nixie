@@ -79,7 +79,10 @@
     "evals": { "entry": ["*/run-*-eval.ts"] },
     // TanStack Router loads each route file by its path, and Vite loads the PostCSS config by its
     // name, so no import reaches them
-    "apps/web": { "entry": ["src/routes/**/*.tsx", "postcss.config.js"] },
+    // the browser loads the service worker by its own URL, so no import reaches it
+    "apps/web": {
+      "entry": ["src/routes/**/*.tsx", "postcss.config.js", "public/service-worker.js"]
+    },
     // `bun verify` runs the verify CLI by its path, and the CLI launches the harness by its path,
     // so no import reaches either
     "verify": { "entry": ["src/verify/verify.ts", "src/verify/harness/run-verify-harness.ts"] },

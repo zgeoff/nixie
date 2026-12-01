@@ -72,6 +72,8 @@ export type {
 } from './types';
 
 export type { DeviceEvent, PageData } from './contract/devices-contract';
+export type { PushNoticePayload, PushSubscriptionInput } from './contract/push-contract';
+export { pushNoticePayloadSchema, pushSubscriptionSchema } from './contract/push-contract';
 export { isJSONWithin } from './contract/is-json-within';
 
 export {

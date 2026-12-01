@@ -17,6 +17,7 @@ import { createNixieProcedures } from '../pause/create-nixie-procedures';
 import { createRecoveryProcedures } from '../pause/create-recovery-procedures';
 import { createPlaceProcedures } from '../place/create-place-procedures';
 import type { ProposalParts } from '../proposal/build-proposal-core-deps';
+import { createPushProcedures } from '../push/create-push-procedures';
 import { createConversationProcedures } from '../record/create-conversation-procedures';
 import { createRecordProcedures } from '../record/create-record-procedures';
 import { createReminderProcedures } from '../reminder/create-reminder-procedures';
@@ -66,6 +67,7 @@ export function createAPIRouter(
     live: createLiveProcedures(context),
     records: createRecordProcedures(context),
     passkeys: createPasskeyProcedures(context),
+    push: createPushProcedures(context),
     places: createPlaceProcedures(context, parts.readPlaces),
     recovery: createRecoveryProcedures(context),
     reminders: createReminderProcedures(context),

@@ -91,6 +91,9 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
         settings: {
           ...defaultAPISettings,
           isBackupEnabled: options.config.backup.isEnabled,
+          ...(options.config.channels?.push === undefined
+            ? {}
+            : { push: { publicKey: options.config.channels.push.vapid_public_key } }),
           readOnlyTokenHashes: options.config.api.readOnlyTokenHashes,
           passkeyWindowMs: options.config.approvals.passkey_window_minutes * 60_000,
           taskDirectory: buildTaskMessaging(options.config).directory,

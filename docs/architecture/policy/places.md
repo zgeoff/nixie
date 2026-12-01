@@ -15,7 +15,7 @@ parsePlace('https://Docs.Example.org:8443/a?b=1'); // { kind: 'site', domain: 'd
 parsePlace('https://www.example.org/'); // { kind: 'site', domain: 'example.org' }
 parsePlace('Sam@Example.org'); // { kind: 'address', address: 'sam@example.org' }
 parsePlace('+61 420 000 000'); // { kind: 'phone', e164: '+61420000000' }
-parsePlace('telegram:51234'); // a handle while the telegram feature is on, else a host and a port
+parsePlace('signal:51234'); // a handle while a signal feature is on, else a host and a port
 parsePlace('0420 000 000'); // null: a phone number needs its country code
 parsePlace('not a place'); // null
 
@@ -27,8 +27,8 @@ parsePlacePattern('*.github.io'); // null: the key would cover a whole public su
 - `parsePlace` tries a URL with `://`, an address, a phone number, a handle, then a host with an
   optional port. A phone number parses only from `+` and its digits. A handle parses only as
   `<channel>:<id>`, with a channel from the list of chat features that are on. Core lists none: the
-  composition root fills the list from the features, so `telegram:51234` reads as a host and a port
-  until the telegram feature is on.
+  composition root fills the list from the features, so `signal:51234` reads as a host and a port
+  until a signal feature is on.
 - A site's normal form is lower case IDNA ASCII, with no port, no trailing dot and no leading
   `www.`, unless what remains is a public suffix. A mail domain keeps its `www.`. A host or mail
   domain with a backslash, a `?` or a `#` is no place. A name that the public-suffix list does not

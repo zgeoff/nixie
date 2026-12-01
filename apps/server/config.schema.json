@@ -2304,6 +2304,52 @@
       "properties": {},
       "additionalProperties": false
     },
+    "channels": {
+      "type": "object",
+      "properties": {
+        "push": {
+          "type": "object",
+          "properties": {
+            "client_url": {
+              "type": "string",
+              "format": "uri",
+              "description": "The origin that the client is served from. Each notice links its proposals page."
+            },
+            "vapid_public_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{87}$",
+              "description": "The VAPID public key that a browser subscribes with."
+            },
+            "vapid_private_key": {
+              "type": "string",
+              "pattern": "^deployment:.+$",
+              "description": "The settings entry of the secrets file that holds the VAPID private key."
+            },
+            "presence_seconds": {
+              "default": 120,
+              "description": "A client that showed nixie this recently holds a loud notice back.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "batch_seconds": {
+              "default": 30,
+              "description": "The triggers within this window make one notice.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "client_url",
+            "vapid_public_key",
+            "vapid_private_key"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "mail": {
       "type": "object",
       "properties": {

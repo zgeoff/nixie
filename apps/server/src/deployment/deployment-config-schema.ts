@@ -26,6 +26,7 @@ import { toolsConfigSchema } from '@heynixie/tools/registry';
 import { wakeRulesConfigSchema } from '@heynixie/triggers/wake';
 import { turnInputLogConfigSchema } from '@heynixie/turn-inputs';
 import { z } from 'zod';
+import { channelsSectionSchema } from '../channels/channels-section-schema';
 import { erasureConfigSchema } from '../config/erasure-config-schema';
 import { forgetNoticesConfigSchema } from '../config/forget-notices-config-schema';
 import { modelCredentialConfigSchema } from '../config/model-credential-config-schema';
@@ -74,6 +75,7 @@ export const deploymentConfigSchema = z
     coding: codingConfigSchema.optional(),
     voice: voiceConfigSchema.optional(),
     devices: devicesConfigSchema.optional(),
+    channels: channelsSectionSchema.optional(),
     mail: mailConfigSchema.optional(),
     phone: phoneSectionSchema.optional(),
     google: googleConfigSchema.optional(),

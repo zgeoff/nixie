@@ -29,6 +29,7 @@ import { notebookContract } from './notebook-contract';
 import { passkeyContract } from './passkey-contract';
 import { pauseStateSchema } from './pause-state-schema';
 import { placesContract } from './places-contract';
+import { pushContract } from './push-contract';
 import { readPayloadContract } from './read-payload-contract';
 import {
   listedActionSchema,
@@ -377,6 +378,7 @@ export const contract = {
   approvals: approvalContract,
   passkeys: passkeyContract,
   places: placesContract,
+  push: pushContract,
   admin: adminContract,
   live: { follow: followLive },
   records: { readPayload: readPayloadContract },

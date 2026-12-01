@@ -664,6 +664,14 @@ export interface NixieTables {
     readonly same_thing: string | null;
     readonly first_seen_at: number | null;
   };
+  readonly push_subscriptions: {
+    readonly endpoint: string;
+    readonly identity_id: string;
+    readonly p256dh: string;
+    readonly auth: string;
+    readonly generation: string;
+    readonly created_at: number;
+  };
   readonly record_attachments: {
     readonly sequence: number;
     readonly position: number;

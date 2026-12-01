@@ -105,8 +105,8 @@ type CredentialRef =
   the store. The store never sees a short ID, and the model never sees a UUID.
 - `impd_token` and the definitions export secrets stay top-level fields that the server reads at
   start. They are infrastructure, and no tool uses them.
-- A new credential in the secrets file, such as the Telegram bot token, the atc listener token or an
-  MCP server's token, goes in `connector_credentials`.
+- A new credential in the secrets file, such as the atc listener token or an MCP server's token,
+  goes in `connector_credentials`.
 - An entry's value is one secret. Every other field goes in the config. Mail's session URL and
   account ID, and the phone's account SID, API key SID and number, move from their secrets file
   entries to the config.
@@ -176,7 +176,7 @@ interface CredentialSpec {
   placement?:
     | { header: string; scheme?: 'Bearer' } // no scheme: the raw value, such as x-goog-api-key
     | { basic: { user: string } } // HTTP Basic with the value as the password, such as Twilio
-    | { path: true }; // the value replaces {credential} in the URL path, such as Telegram
+    | { path: true }; // the value replaces {credential} in the URL path, such as a bot API
   expiresAt?: string;
 }
 
@@ -363,8 +363,7 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   revocation without a confirmed outcome.
 - A credential that names an account, such as a bot token or an OAuth grant, records the account it
   named at its first use. When a new value names another account, the store marks the credential
-  `needs_consent` and drops every pairing made under the old account, such as Telegram's paired
-  chat.
+  `needs_consent` and drops every pairing made under the old account.
 
 ## Constraints
 

@@ -23,6 +23,7 @@ export { renderSeen } from './rows/render-seen';
 export { pickPasskeyChoices } from './answer/pick-passkey-choices';
 export { pickProposalChoices } from './answer/pick-proposal-choices';
 export type { QuietHours } from './sweeps/pick-return-at';
+export { pickReturnAt } from './sweeps/pick-return-at';
 
 export type {
   ClosedProposalState,

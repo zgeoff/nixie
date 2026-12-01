@@ -5,8 +5,8 @@
 - **Work items:**
   [the assistant's own email and accounts](https://linear.app/zgeoff/issue/GEO-2731). It builds on
   [the browser renames](https://linear.app/zgeoff/issue/GEO-2798) and
-  [the desktop sandbox](https://linear.app/zgeoff/issue/GEO-2799) of [the desktop](desktop.md),
-  which land first.
+  [the desktop sandbox](https://linear.app/zgeoff/issue/GEO-2799) of
+  [the computer](../../architecture/connectors/computer.md), which land first.
 
 The assistant gets accounts of its own, and signs in to them in its browser without ever seeing a
 password. Its [mailbox](../../architecture/core/mailbox.md) is each account's username and way back
@@ -308,8 +308,9 @@ Secrets:
   outside its entry's origins. The body of an HTTPS request goes unscanned.
 - The browser profile never saves a password or a card. Chromium's password manager and autofill are
   off.
-- Chromium runs as its own user on the desktop (see [the desktop](desktop.md)), so no command the
-  assistant runs reads the page's memory or its profile.
+- Chromium runs as its own user on the desktop (see
+  [the computer](../../architecture/connectors/computer.md)), so no command the assistant runs reads
+  the page's memory or its profile.
 - The desktop stream that you watch shows a filled page as it is. Only a signed-in client watches.
 - `vault.reveal` asks for a fresh passkey tap, and only a signed-in client's full session calls it.
 
@@ -340,8 +341,9 @@ Entry state:
   entry.
 - A `sign_up` entry turns `ready` when the sign-up reaches `signed_in` or `next_step`. Otherwise it
   stays `pending` until its first `sign_in` does. A pending entry signs in like a ready one.
-- After `pending_notice_after` with no sign-in, a pending entry raises a push notice that links the
-  vault screen, where you keep or forget it. nixie never forgets a filled entry on its own.
+- After `pending_notice_after` with no sign-in, a pending entry raises a push notice that counts it
+  with the other items that wait, and its link opens the proposals page. Keep or forget the entry on
+  the vault screen. nixie never forgets a filled entry on its own.
 - Forget is the one verb for an entry. A forget of an entry, or of its `vault.entry_added` or
   `vault.secret_changed` record, runs through the erasure runner as one `vault_entry` kind, with the
   capture cause `{ entryID }`. It destroys the entry's keys, its sealed values and their wrappers,

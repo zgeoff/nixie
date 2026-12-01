@@ -77,6 +77,7 @@ export interface ServerPartValues {
 
   readonly definitions_seed: SeedResult;
   readonly start_record: void;
+  readonly push_notices: void;
   readonly heartbeat: void;
   readonly takeover_restart: void;
   readonly conversation_task: void;

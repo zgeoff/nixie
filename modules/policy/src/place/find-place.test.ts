@@ -65,7 +65,7 @@ test('#isPlaceCovered matches a raw key on the exact string, and a null destinat
 });
 
 test('#isPlaceCovered matches a phone number and a handle exactly', () => {
-  useChatChannels(['telegram']);
+  useChatChannels(['signal']);
 
   expect([
     isPlaceCovered(
@@ -73,12 +73,12 @@ test('#isPlaceCovered matches a phone number and a handle exactly', () => {
       { parsed: parsePlace('+61 420 000 000'), raw: '+61 420 000 000' },
     ),
     isPlaceCovered(
-      { kind: 'handle', channel: 'telegram', id: '1' },
-      { parsed: parsePlace('telegram:1'), raw: 'telegram:1' },
+      { kind: 'handle', channel: 'signal', id: '1' },
+      { parsed: parsePlace('signal:1'), raw: 'signal:1' },
     ),
     isPlaceCovered(
-      { kind: 'handle', channel: 'telegram', id: '1' },
-      { parsed: parsePlace('telegram:2'), raw: 'telegram:2' },
+      { kind: 'handle', channel: 'signal', id: '1' },
+      { parsed: parsePlace('signal:2'), raw: 'signal:2' },
     ),
   ]).toStrictEqual([true, true, false]);
 });

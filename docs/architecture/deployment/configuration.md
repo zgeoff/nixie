@@ -22,6 +22,9 @@ Read each part's doc for the meaning of its settings. The sections cover:
 - the number and the Twilio IDs of the [phone](../connectors/phone.md#configuration), when the
   deployment turns the phone on
 - the hashes of the API's [read-only tokens](../channels/api.md#read-only-tokens)
+- the `channels.push` section: the origin that each [notice](../channels/notices.md) links, the
+  VAPID keys, how long a client holds a notice back, and the batch window. Its private key is a
+  reference to a `settings` entry
 - the [model profiles and the role map](../core/model-profiles.md#the-role-map), with each profile's
   [harness](../core/model-profiles.md#harnesses) and its credential as a reference, and when
   [compaction](../core/compaction.md) runs
@@ -82,16 +85,16 @@ and only the warning shows it. The error lists the path of each other fault it r
 
 A setting that names a secret holds a reference of the form `deployment:<name>`, which names an
 entry in the secrets file. A model profile's `credential` also accepts `stored:<name>`, which names
-a key that the user stores from the admin page. Lowercase letters, digits and hyphens make up the
-name, which holds up to 100 characters, and its first character is a letter or a digit. nixie keeps
-that key in its database, sealed, and never in the secrets file. One schema validates every such
-key: a model profile's credential, the search and image keys, the model gateway's control token and
-the user's name and pronouns. The user's name and each pronoun accept either a reference or the
-value, so a deployment whose configuration lives in a public repo keeps them in the secrets file.
-The [credential store](../connectors/credentials.md) resolves each reference once the secrets load,
-and the server refuses to start when the secrets file lacks an entry, except a model profile's,
-which the sandbox host may hold. nixie therefore never shows the model a reference in place of a
-name or a pronoun.
+a key that the user stores from the admin page. Write the name with lowercase letters, digits and
+hyphens, up to 100 characters, starting with a letter or a digit. nixie keeps that key in its
+database, sealed, and never in the secrets file. One schema validates every such key: a model
+profile's credential, the search and image keys, the model gateway's control token and the user's
+name and pronouns. The user's name and each pronoun accept either a reference or the value, so a
+deployment whose configuration lives in a public repo keeps them in the secrets file. The
+[credential store](../connectors/credentials.md) resolves each reference once the secrets load, and
+the server refuses to start when the secrets file lacks an entry, except a model profile's, which
+the sandbox host may hold. nixie therefore never shows the model a reference in place of a name or a
+pronoun.
 
 The `phone` section's number, Twilio account SID and Twilio API key SID take either a reference to a
 `settings` entry or the value too, and the server checks each entry against the pattern of the plain

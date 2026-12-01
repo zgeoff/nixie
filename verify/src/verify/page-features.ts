@@ -10,7 +10,7 @@ export const pageFeatures = [
   },
   {
     name: 'drawing',
-    summary: 'Draw a picture, edit it, and list both',
+    summary: 'Draw and edit a picture',
     ...buildFeatureFiles('drawing'),
   },
   {
@@ -42,6 +42,11 @@ export const pageFeatures = [
     name: 'admin-page',
     summary: 'Read health, meet the passkey',
     ...buildFeatureFiles('admin-page'),
+  },
+  {
+    name: 'notices-page',
+    summary: 'Turn notices on',
+    ...buildFeatureFiles('notices-page'),
   },
   {
     name: 'mcp-servers',

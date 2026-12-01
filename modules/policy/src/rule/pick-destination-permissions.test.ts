@@ -84,7 +84,7 @@ test('it picks the rule permission for a wildcard pattern over a destination tha
 });
 
 test('it matches a rule pattern in any case, and a handle exactly', () => {
-  useChatChannels(['telegram']);
+  useChatChannels(['signal']);
 
   const rules = [
     {
@@ -93,7 +93,7 @@ test('it matches a rule pattern in any case, and a handle exactly', () => {
       rule: {
         id: 'allow-mail',
         outcome: 'allow' as const,
-        destinations: ['Sam@Example.org', 'telegram:Ab1'],
+        destinations: ['Sam@Example.org', 'signal:Ab1'],
       },
     },
   ];
@@ -105,8 +105,8 @@ test('it matches a rule pattern in any case, and a handle exactly', () => {
         isParsed: true,
         place: null,
       },
-      { destination: { value: 'telegram:ab1', replyTarget: false }, isParsed: true, place: null },
-      { destination: { value: 'telegram:Ab1', replyTarget: false }, isParsed: true, place: null },
+      { destination: { value: 'signal:ab1', replyTarget: false }, isParsed: true, place: null },
+      { destination: { value: 'signal:Ab1', replyTarget: false }, isParsed: true, place: null },
     ],
     { isReadingCall: false, taskDestinations: [], allowRules: rules },
   );

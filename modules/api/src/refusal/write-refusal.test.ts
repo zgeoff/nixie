@@ -30,7 +30,7 @@ test('it writes a refusal for the same external ID on another channel', async ()
 
   await writeRefusal(ctx.context, { channel: 'client', externalID: 'ab12' });
 
-  const result = await writeRefusal(ctx.context, { channel: 'telegram', externalID: 'ab12' });
+  const result = await writeRefusal(ctx.context, { channel: 'signal', externalID: 'ab12' });
 
   expect(result).toBeTrue();
 });

@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/push-webpush",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --fast --noEmit"
+  },
+  "dependencies": {
+    "@heynixie/channels": "workspace:*",
+    "web-push": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/mock-server": "workspace:*",
+    "@types/web-push": "catalog:",
+    "msw": "catalog:"
+  }
+}

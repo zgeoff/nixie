@@ -78,9 +78,9 @@ the build output only, and it runs as an unprivileged user.
 The web client is installable as an app. Every page links a web app manifest, which holds the app's
 name, nixie, a standalone display with no browser bar, and the dark theme's canvas colour. The
 manifest and its icons keep fixed names, so the web server lets a browser keep them for a short
-while only, and an installed app picks up a changed icon. The client registers no service worker,
-because Chrome offers its install from the browser menu without one, and the client has no offline
-mode for one to serve.
+while only, and an installed app picks up a changed icon. The only service worker is the one that
+shows [notices](./notices.md), which the notices page registers. The client has no offline mode, so
+the worker caches nothing.
 
 ## The conversation view
 
@@ -134,7 +134,7 @@ speech layer and its state. A change of route never ends the call, and a page lo
   proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
   so leaving the screen and coming back keeps the cards. Only the device that carries the call has
   the call's thread, so the card shows on its call screen and on no other device's. The card stays
-  on the approval digest. nixie sends no push for it.
+  on the approval digest, and a waiting proposal sends a [notice](./notices.md) like any other.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives
@@ -504,6 +504,15 @@ page.
   full-screen page opened keeps the size that page reported until it closes. Its sign-out ends a
   live call first, and the server ends the call a session carries when that session signs out.
 
+## The notices page
+
+`/notices` turns web push [notices](./notices.md) on for the browser that shows it. It reads
+`push.readKey` and the browser's own state: no push support, the permission refused, no subscription
+or a subscription. A tap on Turn on notices asks for the permission, registers the service worker at
+`/service-worker.js`, subscribes the browser and calls `push.subscribe`. The web server serves the
+service worker with the manifest and the icons, from the build's own files. A page that the user
+blocked notices for shows the block and where to lift it, because the browser asks only once.
+
 ## The handover banner
 
 While the assistant asks the user to take over the computer, every signed-in page shows a banner
@@ -626,15 +635,15 @@ setup, and `/settings/connections/<connection>` shows one connection. The return
 
 ## The app shell
 
-Every page sits in one shell, which the root route renders. Its bar holds 21 links: Conversation,
-Call, Memory, Proposals, Mandates, Moments, Tasks, Ended runs, Files, Images, Computer, Device view,
-Notebook, Definitions, Reminders, Spending, Passkeys, Admin, Connections, MCP servers and Add a
-device. The link of the current page carries `aria-current="page"`, and a detail page marks its
-parent, so a task marks Tasks. A page with no entry marks nothing. Below 768px the links fold into a
-menu button that opens a side drawer. The drawer is a native modal dialog, so the rest of the page
-goes inert while it is open. It closes on a link tap, on Escape and on a tap outside it, and focus
-returns to the menu button. CSS alone switches between the bar and the button, so the server render
-matches the client. The conversation fills the height below the bar.
+Every page sits in one shell, which the root route renders. Its bar holds 23 links: Conversation,
+Call, Memory, Proposals, Mandates, Places, Moments, Tasks, Ended runs, Files, Images, Computer,
+Device view, Notebook, Definitions, Reminders, Spending, Notices, Passkeys, Admin, Connections, MCP
+servers and Add a device. The link of the current page carries `aria-current="page"`, and a detail
+page marks its parent, so a task marks Tasks. A page with no entry marks nothing. Below 768px the
+links fold into a menu button that opens a side drawer. The drawer is a native modal dialog, so the
+rest of the page goes inert while it is open. It closes on a link tap, on Escape and on a tap
+outside it, and focus returns to the menu button. CSS alone switches between the bar and the button,
+so the server render matches the client. The conversation fills the height below the bar.
 
 ## Approvals
 
