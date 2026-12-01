@@ -117,7 +117,7 @@ test("it runs the conversation's first call of a listed tool at once after a ski
   expect(outcomes).toStrictEqual(['result', 'result', 'result']);
 });
 
-test('it refuses a job run its first call of a listed tool with the body of the skill its definition lists, runs the retry, and refuses again after the session compacts', async () => {
+test('it refuses a job run its first call of a listed tool with the body of the skill its definition lists, runs the retry and the next job run in the same session, and refuses again after the session compacts', async () => {
   const ctx = await setupTest();
 
   const child = ctx.nixie.harness.start();
@@ -129,11 +129,8 @@ test('it refuses a job run its first call of a listed tool with the body of the 
   ctx.nixie.model.addReplies(
     { toolUse: { name: 'mcp__nixie__time_now', input: {} } },
     { toolUse: { name: 'mcp__nixie__time_now', input: {} } },
-    {
-      toolUse: { name: 'mcp__nixie__task_report', input: { summary: 'High tide at noon.' } },
-      inputTokens: 190_000,
-    },
-    { text: 'Done.', inputTokens: 190_000 },
+    { toolUse: { name: 'mcp__nixie__task_report', input: { summary: 'High tide at noon.' } } },
+    { text: 'Done.' },
   );
 
   await ctx.nixie.harness.advance(300_000, { settle: true });
@@ -147,6 +144,29 @@ test('it refuses a job run its first call of a listed tool with the body of the 
   const firstEnd = await ctx.nixie.readRecords();
 
   const firstEndSequence = firstEnd.at(-1)?.sequence ?? 0;
+
+  // the second job run resumes the session the first one kept, and leaves it past the threshold
+  ctx.nixie.model.addReplies(
+    { toolUse: { name: 'mcp__nixie__time_now', input: {} } },
+    {
+      toolUse: { name: 'mcp__nixie__task_report', input: { summary: 'High tide at half past.' } },
+      inputTokens: 190_000,
+    },
+    { text: 'Done.', inputTokens: 190_000 },
+  );
+
+  await ctx.nixie.harness.advance(300_000, { settle: true });
+
+  await ctx.nixie.waitForRecord(
+    (record) =>
+      record.kind === 'task.run_ended' &&
+      record.thread === fired.thread &&
+      record.sequence > firstEndSequence,
+  );
+
+  const secondEnd = await ctx.nixie.readRecords();
+
+  const secondEndSequence = secondEnd.at(-1)?.sequence ?? 0;
 
   ctx.nixie.model.addReplies(
     { text: '<summary>The tide was high at noon.</summary>' },
@@ -164,7 +184,7 @@ test('it refuses a job run its first call of a listed tool with the body of the 
     (record) =>
       record.kind === 'task.run_ended' &&
       record.thread === fired.thread &&
-      record.sequence > firstEndSequence,
+      record.sequence > secondEndSequence,
   );
 
   await child.kill();
@@ -187,7 +207,17 @@ test('it refuses a job run its first call of a listed tool with the body of the 
       ?.messages,
   );
 
-  expect(outcomes).toStrictEqual(['error', 'result', 'result', 'error', 'result', 'result']);
+  expect(outcomes).toStrictEqual([
+    'error',
+    'result',
+    'result',
+    'result',
+    'result',
+    'error',
+    'result',
+    'result',
+  ]);
+
   expect(compactions).toHaveLength(1);
   expect(refused).toInclude('Read the clock before the table');
   expect(refused).not.toInclude('Note the time of each sighting');
