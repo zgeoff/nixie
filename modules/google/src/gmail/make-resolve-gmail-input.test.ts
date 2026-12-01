@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ConnectorContext } from '@heynixie/connections/connector';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
 
-function setupTest(live: readonly string[]) {
+function setupTest(live: readonly string[], stopped: readonly string[] = []) {
   const answerNothing = () => Promise.resolve(new Response(live.join(',')));
 
   const buildContext = (connection: string): ConnectorContext => ({
@@ -10,6 +10,15 @@ function setupTest(live: readonly string[]) {
     connection,
     account: `${connection}@example.test`,
     fetch: answerNothing,
+    ...(stopped.includes(connection)
+      ? {
+          unavailable: {
+            status: 'needs_consent' as const,
+            sinceMs: Date.parse('2026-03-01T08:00:00Z'),
+            reconnectPath: `/settings/connections/${connection}`,
+          },
+        }
+      : {}),
   });
 
   const resolve = makeResolveGmailInput({
@@ -124,7 +133,12 @@ test('it refuses a call when no Google account is connected', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'NO_CONNECTION: no Google account is connected',
+    message:
+      '{"origin":"nixie","kind":"connection_unavailable","reconnectUrl":"/settings/connections"}',
+    failure: {
+      code: 'connection_unavailable',
+      unavailable: { reconnectPath: '/settings/connections' },
+    },
   });
 });
 
@@ -179,5 +193,25 @@ test('it refuses a call when every pinned connection is forgotten', async () => 
     status: 'error',
     message: '{"origin":"nixie","kind":"connection_unavailable"}',
     failure: { code: 'connection_unavailable' },
+  });
+});
+
+test('it ends a call as connection_unavailable with the status and reconnectUrl of a connection that needs consent', async () => {
+  const ctx = setupTest(['workmail'], ['workmail']);
+
+  const outcome = await ctx.resolve({ query: 'x' });
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message:
+      '{"origin":"nixie","kind":"connection_unavailable","status":"needs_consent","since":"2026-03-01T08:00:00.000Z","reconnectUrl":"/settings/connections/workmail"}',
+    failure: {
+      code: 'connection_unavailable',
+      unavailable: {
+        status: 'needs_consent',
+        sinceMs: Date.parse('2026-03-01T08:00:00Z'),
+        reconnectPath: '/settings/connections/workmail',
+      },
+    },
   });
 });

@@ -1,9 +1,12 @@
+import { buildReconnectPath } from '@heynixie/connections/connector';
 import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
+import { buildConnectionUnavailable } from '@heynixie/tools/definition';
 import { parseItemID } from '../gmail/parse-item-id';
 import type { GmailAccess } from '../gmail/types';
 import { forgottenOutcome } from './forgotten-outcome';
 import { pickPinnedContexts } from './pick-pinned-contexts';
+import { resolveLiveConnection } from './resolve-live-connection';
 
 // Names the connection of a Calendar or Drive call before anything else reads it, as the Gmail tools
 // do: the prefix of each item ID in `itemKeys`, or the `connection` argument, or the only live Google
@@ -48,16 +51,16 @@ export function makeResolveGoogleInput(
     const live = pickPinnedContexts(reachable, context.pinned);
 
     if (wanted !== undefined) {
-      return live.length === 0
-        ? forgottenOutcome
-        : { status: 'ok', input: { ...input, connection: wanted } };
+      const [chosen] = live;
+
+      return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
 
     const [only] = live;
 
     if (only === undefined) {
       return context.pinned === undefined
-        ? { status: 'error', message: 'NO_CONNECTION: no Google account is connected' }
+        ? buildConnectionUnavailable({ reconnectPath: buildReconnectPath() })
         : forgottenOutcome;
     }
 
@@ -70,7 +73,7 @@ export function makeResolveGoogleInput(
       };
     }
 
-    return { status: 'ok', input: { ...input, connection: only.connection } };
+    return resolveLiveConnection(only, input);
   };
 }
 

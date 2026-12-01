@@ -1,7 +1,10 @@
+import { buildReconnectPath } from '@heynixie/connections/connector';
 import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
+import { buildConnectionUnavailable } from '@heynixie/tools/definition';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { pickPinnedContexts } from '../call/pick-pinned-contexts';
+import { resolveLiveConnection } from '../call/resolve-live-connection';
 import { parseItemID } from './parse-item-id';
 import type { GmailAccess } from './types';
 
@@ -47,16 +50,16 @@ export function makeResolveGmailInput(
     const live = pickPinnedContexts(reachable, context.pinned);
 
     if (wanted !== undefined) {
-      return live.length === 0
-        ? forgottenOutcome
-        : { status: 'ok', input: { ...input, connection: wanted } };
+      const [chosen] = live;
+
+      return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
 
     const [only] = live;
 
     if (only === undefined) {
       return context.pinned === undefined
-        ? { status: 'error', message: 'NO_CONNECTION: no Google account is connected' }
+        ? buildConnectionUnavailable({ reconnectPath: buildReconnectPath() })
         : forgottenOutcome;
     }
 
@@ -69,7 +72,7 @@ export function makeResolveGmailInput(
       };
     }
 
-    return { status: 'ok', input: { ...input, connection: only.connection } };
+    return resolveLiveConnection(only, input);
   };
 }
 

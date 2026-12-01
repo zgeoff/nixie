@@ -25,3 +25,4 @@ export type { SetupPlaceholders } from '../../connector/fill-setup-steps';
 export { fillSetupSteps } from '../../connector/fill-setup-steps';
 export type { DefaultLabelOptions } from '../../connector/pick-default-label';
 export { pickDefaultLabel } from '../../connector/pick-default-label';
+export { buildReconnectPath } from '../../connection/build-reconnect-path';

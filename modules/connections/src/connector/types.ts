@@ -1,5 +1,5 @@
 import type { JSONObject } from '@heynixie/log/records';
-import type { ToolDefinition, ToolImage } from '@heynixie/tools/definition';
+import type { ConnectionUnavailable, ToolDefinition, ToolImage } from '@heynixie/tools/definition';
 
 export type ProviderResponse =
   | {
@@ -176,6 +176,9 @@ export interface ConnectorContext {
 
   // the credential store's fetcher for this connection, limited to the connector's origins
   readonly fetch: ProviderFetch;
+
+  // set while the connection's status stops its calls
+  readonly unavailable?: ConnectionUnavailable;
 }
 
 export interface ConnectionRef {

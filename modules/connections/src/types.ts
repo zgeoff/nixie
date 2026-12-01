@@ -1,6 +1,7 @@
 import type { CredentialRecorder } from '@heynixie/credentials';
 import type { CheckedTables } from '@heynixie/db/migration';
 import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
+import type { ConnectionUnavailable } from '@heynixie/tools/definition';
 import type { Generated, Selectable } from 'kysely';
 
 interface OAuthClientRow {
@@ -249,4 +250,7 @@ export interface ConnectionContext {
   readonly connection: string;
   readonly account: string;
   readonly fetch: (input: string, init?: RequestInit) => Promise<Response>;
+
+  // set while the connection's status stops its calls
+  readonly unavailable?: ConnectionUnavailable;
 }

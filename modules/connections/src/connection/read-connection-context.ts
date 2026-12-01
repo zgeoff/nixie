@@ -1,9 +1,12 @@
 import { readClientByID } from '../client/read-client-by-id';
 import { buildProviderSpec } from '../provider/build-provider-spec';
 import type { ServiceContext } from '../service-context';
+import { pickRowAttention } from '../status/pick-row-attention';
+import { pickStatusSince } from '../status/pick-status-since';
 import { probeConnectionBroken } from '../status/probe-connection-broken';
 import { writeCallFailed } from '../status/write-call-failed';
 import type { ConnectionContext, ConnectionRow } from '../types';
+import { buildReconnectPath } from './build-reconnect-path';
 import { openConnectionValues } from './open-connection-values';
 import { readConnectionRowByID } from './read-connection-rows';
 
@@ -96,5 +99,14 @@ export async function readRowContext(
     connection: row.short_id,
     account: values?.account?.email ?? '',
     fetch: readResponse,
+    ...(pickRowAttention(row, context.now()) === 'needs_consent'
+      ? {
+          unavailable: {
+            status: 'needs_consent',
+            sinceMs: pickStatusSince(row, 'needs_consent'),
+            reconnectPath: buildReconnectPath(row.short_id),
+          },
+        }
+      : {}),
   };
 }

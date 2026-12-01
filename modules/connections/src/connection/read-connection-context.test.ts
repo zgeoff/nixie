@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedConnectionStatus } from '../test-utils/seed-connection-status';
 import { startGoogleConnections } from '../test-utils/start-google-connections';
 
 async function setupTest() {
@@ -75,4 +76,29 @@ test('it answers null for an ID that is no connection', async () => {
   const context = await ctx.connections.readContext('no-such-connection');
 
   expect(context).toBeNull();
+});
+
+test('it gives a connection that needs consent the status, its start and the page to reconnect it', async () => {
+  const ctx = await setupTest();
+  const [listed] = await ctx.connections.list();
+
+  await seedConnectionStatus(ctx, ctx.connectionID, { status: 'needs_consent', sinceMs: 5000 });
+
+  const context = await ctx.connections.readContext(ctx.connectionID);
+
+  expect(context?.unavailable).toStrictEqual({
+    status: 'needs_consent',
+    sinceMs: 5000,
+    reconnectPath: `/settings/connections/${listed?.connection}`,
+  });
+});
+
+test('it gives a failing connection no unavailable fields, because its calls still run', async () => {
+  const ctx = await setupTest();
+
+  await seedConnectionStatus(ctx, ctx.connectionID, { status: 'failing', reason: 'no_answer' });
+
+  const context = await ctx.connections.readContext(ctx.connectionID);
+
+  expect(context?.unavailable).toBeUndefined();
 });
