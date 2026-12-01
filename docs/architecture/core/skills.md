@@ -119,11 +119,11 @@ skill again, because a body the model read before the reload stays in its contex
 ## No skill from the SDK
 
 Every model loop sets `skills: []`, `verbatimPrompts: true` and the setting
-`disableBundledSkills: true`, beside `settingSources: []` and `tools: []`. The
-[skills spike](../../../research/sdk-skills/README.md) found that, even with `skills: []`, a prompt
-starting with `/` runs one of the CLI's bundled skills or built-in commands, such as `/clear`,
-before nixie's policy sees it. `verbatimPrompts` delivers every prompt as written, and
-`disableBundledSkills` removes the bundled skills from the session.
+`disableBundledSkills: true`, beside `settingSources: []` and a built-in tool list that is empty or
+holds only `ToolSearch`. The [skills spike](../../../research/sdk-skills/README.md) found that, even
+with `skills: []`, a prompt starting with `/` runs one of the CLI's bundled skills or built-in
+commands, such as `/clear`, before nixie's policy sees it. `verbatimPrompts` delivers every prompt
+as written, and `disableBundledSkills` removes the bundled skills from the session.
 
 ## What a skill leaves out
 
