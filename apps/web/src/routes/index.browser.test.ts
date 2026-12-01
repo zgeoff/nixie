@@ -553,3 +553,42 @@ test('it keeps a dismissed toast hidden after a reload of the conversation, and 
     store.approvalRows.findFirst((query) => query.where({ proposalID: newer.proposalID }))?.state,
   ).toBe('pending');
 });
+
+test('it lets the Menu button take a click while a toast is open on a short screen', async () => {
+  const ctx = await setupTest();
+  const session = await store.sessions.create({});
+
+  const row = await store.approvalRows.create({
+    sentence: 'Send the tide table to the harbour office and the mooring notice to every boat.',
+  });
+
+  await store.records.create({
+    kind: 'policy.action_proposed',
+    proposal: { proposalID: row.proposalID, shortID: row.shortID },
+  });
+
+  await ctx.view.cdp('Emulation.setDeviceMetricsOverride', {
+    deviceScaleFactor: 1,
+    height: 200,
+    mobile: false,
+    width: 320,
+  });
+
+  await setupSignedInBrowser(ctx.view, { appURL: ctx.appURL, token: session.token });
+
+  await waitForPage(
+    ctx.view,
+    `document.querySelector('aside[aria-label="Approval"]')?.textContent.includes('Send the tide table') === true`,
+    10_000,
+  );
+
+  const topmostIsMenu = await ctx.view.evaluate(
+    `(() => {
+      const rect = document.querySelector('button[aria-label="Menu"]').getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return hit?.closest('button[aria-label="Menu"]') !== null;
+    })()`,
+  );
+
+  expect(topmostIsMenu).toBe(true);
+});

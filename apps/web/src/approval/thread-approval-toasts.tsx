@@ -11,20 +11,21 @@ export interface ThreadApprovalToastsProps {
   readonly approvals: ThreadApprovals;
 }
 
+// Below the app bar, which sits at 10, and short enough to stop under it on a small screen.
 const toast = css({
   backgroundColor: 'canvas',
   borderRadius: 'md',
   borderWidth: '1px',
   bottom: '24',
   boxShadow: 'lg',
-  maxHeight: '50dvh',
+  maxHeight: 'min(50dvh, calc(100dvh - token(sizes.appBar) - token(spacing.24)))',
   maxWidth: 'sm',
   overflowY: 'auto',
   padding: '3',
   position: 'fixed',
   right: '4',
   width: 'full',
-  zIndex: '30',
+  zIndex: '5',
 });
 
 const toastBar = css({
