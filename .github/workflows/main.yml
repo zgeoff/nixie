@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/bun-checks.yml@588f4ff7401e0faa45e6fab8fcfaa33dedffd925 # main
+    uses: zgeoff/tools/.github/workflows/bun-checks.yml@6de0864a43250b3ac1073de6433c93b1ffb88369 # main
     with:
       scripts: ${{ vars.BUN_CHECK_SCRIPTS }}
       # the pull request that landed the commits already scanned them
