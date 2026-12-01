@@ -64,6 +64,29 @@ test('it shows a refused send as not sent with only the Retry button', () => {
   ]);
 });
 
+test('it says why an audio file was refused and offers no retry of the same file', () => {
+  const message = {
+    clientMessageId: '5f7b9d1c-3e5a-4b7d-9f1c-4e6a8b0d2f35',
+    spans: [],
+    text: 'Listen to this.',
+    thread: 'conversation',
+  };
+
+  const rendered = render(
+    <OutboxItem
+      entry={{ audioRefusal: 'too_long', message, status: 'failed' }}
+      onDiscard={() => {}}
+      onRetry={() => Promise.resolve()}
+    />,
+  );
+
+  expect(rendered.getByRole('status')).toHaveTextContent('Not sent · an audio file is too long');
+
+  expect(rendered.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+    'Discard',
+  ]);
+});
+
 test('it lists the name of an audio file a send carries', () => {
   const message = {
     clientMessageId: '4e6a8c0b-2d4f-4a6c-8e0b-3d5f7a9c1e24',

@@ -502,6 +502,45 @@ test('it leaves a send the API refused for you to retry', async () => {
   expect(ctx.timer.countPending()).toBe(0);
 });
 
+test('it records why the API refused an audio file', async () => {
+  const ctx = setupTest();
+
+  await createDeviceSession();
+
+  server.use(
+    http.post('*/rpc/conversation/send', () =>
+      HttpResponse.json(
+        {
+          json: {
+            code: 'AUDIO_REFUSED',
+            defined: true,
+            message: 'An audio file is too long',
+            status: 422,
+            data: { position: 0, reason: 'too_long' },
+          },
+        },
+        { status: 422 },
+      ),
+    ),
+  );
+
+  act(() => {
+    ctx.rendered.result.current.add({
+      clientMessageId: '2b4d6f8a-0c1e-4a3b-8d5f-7a9c1e3b5d70',
+      spans: [{ end: 5, source: 'typed', start: 0 }],
+      text: 'Hear it',
+      thread: 'conversation',
+    });
+  });
+
+  await waitFor(() => {
+    expect(ctx.rendered.result.current.entries[0]?.status).toBe('failed');
+  });
+
+  expect(ctx.rendered.result.current.entries[0]?.audioRefusal).toBe('too_long');
+  expect(ctx.timer.countPending()).toBe(0);
+});
+
 test('it holds a message that passed 2 minutes old while its send waited, instead of retrying it', async () => {
   const ctx = setupTest();
 

@@ -2,6 +2,7 @@ import type { ContractClient } from '@heynixie/contract';
 import { planBackoffDelay } from '@heynixie/retry';
 import { ORPCError } from '@orpc/client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { match } from 'ts-pattern';
 import { isAudioFile } from '../audio/is-audio-file';
 import type { OutboxMessage } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
@@ -12,6 +13,8 @@ import { loadOutboxImages } from './load-outbox-images';
 import { updateDiscardedOutboxIDs } from './update-discarded-outbox-ids';
 import { useStoredOutbox } from './use-stored-outbox';
 
+export type AudioRefusalReason = 'too_large' | 'too_long' | 'too_many' | 'unsupported_type';
+
 export interface OutboxEntry {
   readonly message: OutboxMessage;
   readonly status: 'failed' | 'held' | 'sending' | 'sent';
@@ -19,6 +22,9 @@ export interface OutboxEntry {
   readonly failures?: number | undefined;
 
   readonly retryAt?: number | undefined;
+
+  // why the API refused an audio file, which a retry of the same file cannot change
+  readonly audioRefusal?: AudioRefusalReason | undefined;
 
   readonly sequence?: number | undefined;
 }
@@ -120,6 +126,7 @@ export function useOutbox(
             updateEntry(current, clientMessageID, {
               failures: undefined,
               sequence: outcome.sequence,
+              audioRefusal: outcome.audioRefusal,
               status: outcome.status === 'sent' ? 'sent' : 'failed',
             }),
           );
@@ -326,8 +333,12 @@ function updateEntry(
 }
 
 type SendOutcome =
-  | { readonly sequence: number; readonly status: 'sent' }
-  | { readonly sequence?: undefined; readonly status: 'refused' | 'unanswered' };
+  | { readonly sequence: number; readonly status: 'sent'; readonly audioRefusal?: undefined }
+  | {
+      readonly sequence?: undefined;
+      readonly status: 'refused' | 'unanswered';
+      readonly audioRefusal?: AudioRefusalReason;
+    };
 
 async function trySendMessage(
   client: ContractClient,
@@ -354,6 +365,12 @@ async function trySendMessage(
 
     return { sequence: sent.sequence, status: 'sent' };
   } catch (error) {
+    const audioRefusal = readAudioRefusal(error);
+
+    if (audioRefusal !== null) {
+      return { audioRefusal, status: 'refused' };
+    }
+
     return {
       status:
         error instanceof ORPCError && error.status >= 400 && error.status < 500
@@ -372,4 +389,19 @@ function pickFiles(files: readonly File[]) {
     ...(images.length === 0 ? {} : { images }),
     ...(audio.length === 0 ? {} : { audio }),
   };
+}
+
+function readAudioRefusal(error: unknown): AudioRefusalReason | null {
+  if (!(error instanceof ORPCError) || error.code !== 'AUDIO_REFUSED') {
+    return null;
+  }
+
+  const data: unknown = error.data;
+
+  const reason: unknown =
+    typeof data === 'object' && data !== null ? Reflect.get(data, 'reason') : null;
+
+  return match(reason)
+    .with('too_large', 'too_long', 'too_many', 'unsupported_type', (known) => known)
+    .otherwise(() => null);
 }
