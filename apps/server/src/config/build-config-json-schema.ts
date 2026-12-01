@@ -88,6 +88,14 @@ const releaseRules: readonly ReleaseRule[] = [
     ],
     keywords: () => ({ pattern: httpURLPattern }),
   },
+
+  // A release build serves no host in memory, so its mail section names Fastmail and the credential
+  // that Fastmail needs.
+  {
+    path: ['properties', 'mail'],
+    keywords: (node) => ({ required: [...toStrings(node['required']), 'host', 'credential'] }),
+  },
+  { path: ['properties', 'mail', 'properties', 'host'], keywords: () => ({ enum: ['fastmail'] }) },
   {
     path: ['properties', 'imp', 'properties', 'url'],
     keywords: () => ({ pattern: httpURLPattern }),

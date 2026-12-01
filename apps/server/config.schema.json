@@ -2299,7 +2299,6 @@
           "default": "memory",
           "type": "string",
           "enum": [
-            "memory",
             "fastmail"
           ]
         },
@@ -2317,7 +2316,9 @@
         }
       },
       "required": [
-        "address"
+        "address",
+        "host",
+        "credential"
       ],
       "additionalProperties": false
     },

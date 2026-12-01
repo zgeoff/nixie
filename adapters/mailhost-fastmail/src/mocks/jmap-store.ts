@@ -6,6 +6,9 @@ interface MockEmail {
   readonly raw: Uint8Array;
   readonly receivedAt: string;
   readonly createdState: number;
+
+  // the state of the latest change to the email
+  changedState: number;
   mailbox: MockMailbox;
 }
 
@@ -22,8 +25,11 @@ const mailboxIDs: Record<MockMailbox, string> = {
 };
 
 const emails: MockEmail[] = [];
+const submissions: string[] = [];
 
 const blobs = new Map<string, Uint8Array>();
+
+const assistantIdentity = { id: 'identity-1', email: 'assistant@nixie.example.org' };
 
 const hooks: {
   // the status that the next requests get in place of an answer, one each in order
@@ -32,12 +38,41 @@ const hooks: {
   // a JMAP method error that the method answers with, by method name
   methodErrors: Map<string, string>;
 
+  // the arguments that a method answers with in place of its own answer, by method name
+  rawAnswers: Map<string, Record<string, unknown>>;
+
   // a server that writes the token it was given into every error it answers
   isEchoingToken: boolean;
 
   // the requests that reached the mock
   requests: { path: string; method: string; authorization: string }[];
-} = { failFirst: [], methodErrors: new Map(), isEchoingToken: false, requests: [] };
+
+  // the most ids that a query answers with, as a server that cuts the limit down does
+  queryLimit: number | null;
+
+  // the most ids that a changes answer holds, as a server that cuts maxChanges down does
+  changesLimit: number | null;
+
+  // the state of the session that every method answer reports
+  sessionState: string;
+
+  // the identities of the account
+  identities: { id: string; email: string }[];
+
+  // what the next method answer names in place of its own method and call ID
+  mismatch: { method?: string; callID?: string } | null;
+} = {
+  failFirst: [],
+  methodErrors: new Map(),
+  rawAnswers: new Map(),
+  isEchoingToken: false,
+  requests: [],
+  queryLimit: null,
+  changesLimit: null,
+  sessionState: 'session-1',
+  identities: [assistantIdentity],
+  mismatch: null,
+};
 
 let state = 0;
 let forgottenBefore = 0;
@@ -49,6 +84,7 @@ let validToken = 'fm-token-a';
 export const jmapStore = {
   mailboxIDs,
   hooks,
+  assistantIdentity,
 
   // the token that the mock accepts
   readToken: (): string => validToken,
@@ -70,6 +106,7 @@ export const jmapStore = {
       raw: bytes,
       receivedAt,
       createdState: state,
+      changedState: state,
       mailbox,
     };
 
@@ -80,7 +117,25 @@ export const jmapStore = {
 
     return email;
   },
+
+  // moves a mail to another mailbox, a change that Email/changes reports as an update
+  move: (email: MockEmail, mailbox: MockMailbox): void => {
+    state += 1;
+    email.changedState = state;
+    email.mailbox = mailbox;
+  },
+
+  // removes a mail from the account
+  destroy: (email: MockEmail): void => {
+    state += 1;
+
+    emails.splice(emails.indexOf(email), 1);
+  },
   readEmails: (): readonly MockEmail[] => emails,
+  readSubmissions: (): readonly string[] => submissions,
+  writeSubmission: (emailID: string): void => {
+    submissions.push(emailID);
+  },
   readSent: (): readonly string[] =>
     emails
       .filter((email) => email.mailbox === 'sent')
@@ -110,15 +165,22 @@ export const jmapStore = {
 
   reset: (): void => {
     emails.length = 0;
+    submissions.length = 0;
 
     blobs.clear();
 
     hooks.failFirst = [];
 
     hooks.methodErrors = new Map();
+    hooks.rawAnswers = new Map();
 
     hooks.isEchoingToken = false;
     hooks.requests = [];
+    hooks.queryLimit = null;
+    hooks.changesLimit = null;
+    hooks.sessionState = 'session-1';
+    hooks.identities = [assistantIdentity];
+    hooks.mismatch = null;
     state = 0;
     nextID = 1;
     forgottenBefore = 0;

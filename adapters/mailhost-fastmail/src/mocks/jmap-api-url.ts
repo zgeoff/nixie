@@ -1,3 +1,10 @@
-// The .test domain is reserved, so no DNS server resolves it and a missed interception fails.
-export const jmapSessionURL = 'https://jmap.test/jmap/session';
-export const jmapAPIURL = 'https://jmap.test/jmap/api/';
+import { fastmailAPI } from '../fastmail-api';
+
+// The mock answers on Fastmail's own origins, so a test of the server's wiring crosses the same
+// origins that the credential store allows in a deployment.
+export const jmapSessionURL = fastmailAPI.sessionURL;
+export const jmapAPIURL = 'https://api.fastmail.com/jmap/api/';
+export const jmapUploadURL = 'https://api.fastmail.com/jmap/upload/{accountId}/';
+
+export const jmapDownloadURL =
+  'https://www.fastmailusercontent.com/jmap/download/{accountId}/{blobId}/{name}?type={type}';

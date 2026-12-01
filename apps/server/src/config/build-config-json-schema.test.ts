@@ -171,6 +171,61 @@ test('it refuses an unknown key in a section', () => {
   });
 });
 
+test.each([
+  {
+    name: 'the fastmail host with a credential',
+    mail: { address: 'assistant@nixie.example.org', host: 'fastmail', credential: 'deployment:fm' },
+    isPublished: true,
+    isRuntime: true,
+  },
+  {
+    name: 'the fastmail host with no credential',
+    mail: { address: 'assistant@nixie.example.org', host: 'fastmail' },
+    isPublished: false,
+    isRuntime: false,
+  },
+  {
+    name: 'no host, which is the host in memory',
+    mail: { address: 'assistant@nixie.example.org' },
+    isPublished: false,
+    isRuntime: true,
+  },
+])('it checks a mail section with $name as a release build does', (row) => {
+  Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
+
+  onTestFinished(() => {
+    Object.assign(globalThis, { NIXIE_TEST_BUILD: true });
+  });
+
+  const ctx = setupTest();
+
+  const config = {
+    models: {
+      profiles: {
+        main: {
+          harness: 'agent-sdk',
+          base_url: 'https://models.example.com',
+          credential: 'deployment:models',
+          auth_header: 'bearer',
+          model: 'model-large',
+          outside_claude: false,
+          effort: 'medium',
+          prices: { input: 1, cache_write: 1, cache_write_1h: 1, cached_input: 0.1, output: 4 },
+        },
+      },
+      roles: { conversation: 'main' },
+    },
+    imp: { url: 'https://impd.example.com', host_addresses: ['192.0.2.10/32'] },
+    definitions: { source: { kind: 'path', path: '/definitions' } },
+    mail: row.mail,
+  };
+
+  const isPublished = ctx.validate(config);
+  const isRuntime = deploymentConfigSchema.safeParse(config).success;
+
+  expect([isPublished, isRuntime]).toStrictEqual([row.isPublished, row.isRuntime]);
+});
+
 test('it refuses a credential that is not a deployment reference', () => {
   Object.assign(globalThis, { NIXIE_TEST_BUILD: false });
 

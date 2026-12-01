@@ -6,6 +6,7 @@ import { startTriggerSources } from '@heynixie/triggers/source';
 import { readTestTriggerRows } from '@heynixie/triggers/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { z } from 'zod';
+import { MailHostError } from '../host/mail-host-error';
 import { readMailPage } from '../store/read-mail-page';
 import {
   buildMemoryMailHost,
@@ -296,6 +297,33 @@ test('it keeps the wait that a failed read set, though the host gives hints duri
   expect(
     failed.map((entry) => z.object({ retryInMs: z.number() }).parse(entry.fields)),
   ).toStrictEqual([{ retryInMs: 1000 }, { retryInMs: 5000 }]);
+});
+
+test('it waits the time that the host names when its first state read fails', async () => {
+  const ctx = await setupTest();
+
+  const host: MailHost = {
+    ...ctx.host,
+    begin: () => Promise.reject(new MailHostError('the host is busy', { afterMs: 90_000 })),
+  };
+
+  const sources = await startTriggerSources([buildMailSource(ctx.context, host)], ctx.core);
+
+  onTestFinished(() => sources.stop());
+
+  const failed = await waitFor(() => {
+    const entries = ctx.logged.filter((entry) => entry.event === 'mail.source_failed');
+
+    expect(entries).toHaveLength(1);
+
+    return entries;
+  });
+
+  expect(failed.map((entry) => z.object({ failures: z.int() }).parse(entry.fields))).toStrictEqual([
+    { failures: 1 },
+  ]);
+
+  expect(ctx.clock.readNextDueMs()).toBe(ctx.clock.now() + 90_000);
 });
 
 test('it reports itself unhealthy after 3 failed reads in a row', async () => {

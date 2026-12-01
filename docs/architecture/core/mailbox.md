@@ -32,10 +32,15 @@ The `mail` section of the config holds the assistant's `address`, the `host` tha
   mail after it. A release build with `host: memory` refuses to start.
 - **`fastmail`.** The [Fastmail host](#the-fastmail-host) serves a test build or a release build. It
   needs `credential`, a `deployment:<name>` reference to an entry in `connector_credentials` of the
-  secrets file, which holds a Fastmail API token. `session_url` replaces the adapter's JMAP session
-  URL, `https://api.fastmail.com/jmap/session`. The server registers the token with the
-  [credential store](../connectors/credentials.md), and the adapter reaches Fastmail only through
-  the store's fetcher, so the adapter, the logs and the records never hold the token.
+  secrets file, which holds a Fastmail API token. Create the token in Fastmail's privacy and
+  security settings with the Email and Email Submission scopes: Email lets the host read the
+  mailboxes and the mail, and Email Submission lets it list the identities and send. A token without
+  both scopes makes every call fail. `session_url` replaces the adapter's JMAP session URL,
+  `https://api.fastmail.com/jmap/session`, and must lie on a Fastmail origin, because the token goes
+  to every origin the session names; the server refuses to start on any other origin. The server
+  registers the token with the [credential store](../connectors/credentials.md), and the adapter
+  reaches Fastmail only through the store's fetcher, so the adapter, the logs and the records never
+  hold the token.
 
 A deployment with no `mail` section starts with no mailbox, as it does without a coding runner.
 
@@ -49,18 +54,32 @@ in its context, and the server wires each to the connectors module.
 JSON, for the one address that the account serves.
 
 - **Cursor.** `begin` reads the state of the account's mail. `readChanges` asks `Email/changes`
-  since that state and delivers the created mail that lies in the inbox, oldest first, each as the
-  raw message that Fastmail holds, which the mail module parses. Mail in another mailbox, such as
-  junk, is never delivered. When Fastmail no longer holds the changes since a cursor, or the cursor
-  is not its own, the host answers `resynced` with every inbox mail.
-- **Failures.** An answer that is not a success, a JMAP method error or a reply the adapter cannot
-  read makes `readChanges` answer `failed`, with the `Retry-After` time when Fastmail names one. A
-  reason holds the status or the JMAP error type and nothing that Fastmail wrote, so no reason
-  carries the token.
-- **Send.** `send` uploads the message, imports it as a draft, and submits it under the identity of
-  the assistant's address, which moves it to the sent mailbox. Fastmail keeps the Message-ID header
-  that the mail module set, so `readSentTexts` finds a sent mail by searching the sent mailbox for
-  that header.
+  since that state and delivers the created or updated mail that lies in the inbox, oldest first,
+  each as the raw message that Fastmail holds, which the mail module parses. A mail that arrived in
+  junk and moved to the inbox later comes as an update, so it is delivered then, once: the mail
+  module stores a host ID once. Mail in another mailbox is never delivered. When Fastmail no longer
+  holds the changes since a cursor, or the cursor is not its own, the host lists the inbox in pages
+  after the last mail it delivered, and answers `resynced`, until the listing ends.
+- **Own address.** The account's inbox may serve other identities too. The host skips mail that
+  names another identity of the account and not the assistant's address, and delivers every other
+  mail, such as a list's.
+- **Batches.** A read hands over at most 25 mails and 32 MiB of raw mail. The cursor keeps the ids
+  that a read leaves and the place of a resync's listing, so the source stores each batch before the
+  next read, and a large backlog never sits in memory at once. A message over 30 MiB, which the
+  credential store's fetcher cannot buffer, arrives as a short stand-in that keeps its sender,
+  subject and Message-ID.
+- **Failures.** An answer that is not a success, a JMAP method error, or a reply whose call ID or
+  method is not the request's makes `readChanges` answer `failed`, with the `Retry-After` time when
+  Fastmail names one. A failure of `begin` carries the same time, and the source waits it. A reason
+  holds the status or the JMAP error type and nothing that Fastmail wrote, so no reason carries the
+  token. When a reply reports a new session state, the next call reads the session again.
+- **Send.** `send` uploads the message, imports it as a draft, submits it under the identity of the
+  assistant's address, and then moves it to the sent mailbox. Each step is safe to repeat: an import
+  of mail that Fastmail holds answers with that mail, a mail with a submission is not submitted
+  twice, and a mail already in the sent mailbox ends the send. A retry after a failure at any step
+  therefore sends the mail once. Fastmail keeps the Message-ID header that the mail module set, so
+  `readSentTexts` searches the sent mailbox for that header and returns the mail whose parsed
+  Message-ID is the one asked for.
 - **No push hint and no delete.** The host has no `watch`, so the source reads on its poll interval.
   It never deletes mail at Fastmail.
 

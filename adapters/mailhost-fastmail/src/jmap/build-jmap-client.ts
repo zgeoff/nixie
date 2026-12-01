@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import { jmapCapabilities } from './jmap-capabilities';
-import { JMAPError } from './jmap-error';
+import { JMAPError, toErrorType } from './jmap-error';
 import { jmapSchemas } from './jmap-schemas';
 
 export interface JMAPClientOptions {
@@ -22,6 +22,7 @@ export interface JMAPClient {
 
 type Session = z.output<typeof jmapSchemas.session>;
 
+const callID = 'c0';
 const unreadableReply = 'Fastmail answered with a reply the adapter cannot read';
 
 export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
@@ -60,7 +61,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           using: [jmapCapabilities.core, jmapCapabilities.mail, jmapCapabilities.submission],
-          methodCalls: [[method, { accountId: open.accountID, ...args }, 'c0']],
+          methodCalls: [[method, { accountId: open.accountID, ...args }, callID]],
         }),
       });
 
@@ -69,8 +70,13 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
       const body = jmapSchemas.methodResponses.safeParse(json);
       const first = body.success ? body.data.methodResponses[0] : undefined;
 
-      if (first === undefined) {
+      if (!body.success || first === undefined || first[2] !== callID) {
         throw new JMAPError(unreadableReply);
+      }
+
+      // The session changed on the server, so the next call reads it again.
+      if (body.data.sessionState !== open.session.state) {
+        cachedSession = null;
       }
 
       if (first[0] === 'error') {
@@ -81,7 +87,7 @@ export function buildJMAPClient(options: JMAPClientOptions): JMAPClient {
 
       const parsed = schema.safeParse(first[1]);
 
-      if (!parsed.success) {
+      if (first[0] !== method || !parsed.success) {
         throw new JMAPError(unreadableReply);
       }
 
@@ -162,7 +168,7 @@ async function send(options: JMAPClientOptions, url: string, init: RequestInit):
   }
 
   throw new JMAPError(`Fastmail answered with status ${String(status)}`, {
-    retryAfterMs: status === 429 ? readRetryAfterMs(response.headers) : null,
+    afterMs: readRetryAfterMs(response.headers),
   });
 }
 
@@ -192,12 +198,8 @@ async function readJSON(response: Response): Promise<unknown> {
   }
 }
 
-// A JMAP error type is a short word such as cannotCalculateChanges. Any other text is the server's
-// own, so it never reaches a reason.
 function pickErrorType(errorArguments: unknown): string {
   const parsed = jmapSchemas.errorArguments.safeParse(errorArguments);
 
-  return parsed.success && /^[A-Za-z]{1,64}$/u.test(parsed.data.type)
-    ? parsed.data.type
-    : 'unknown';
+  return parsed.success ? toErrorType(parsed.data.type) : 'unknown';
 }

@@ -73,7 +73,16 @@ function createFastmailHost(mail: MailConfig, credentials: CredentialAccess): Ma
   invariant(ref !== null, 'the resolver stops at a missing connector entry');
 
   const sessionURL = mail.session_url ?? fastmailAPI.sessionURL;
-  const origins = [...new Set([...fastmailAPI.origins, new URL(sessionURL).origin])];
+
+  const sessionOrigin = new URL(sessionURL).origin;
+
+  if (!fastmailAPI.origins.some((origin) => origin === sessionOrigin)) {
+    throw new Error(
+      `mail.session_url names ${sessionOrigin}, which is not a Fastmail origin, so nixie would send the token to it: leave mail.session_url unset or point it at ${fastmailAPI.origins.join(' or ')}`,
+    );
+  }
+
+  const origins = fastmailAPI.origins;
 
   const binding = credentials.store.register(ref, {
     kind: 'static',

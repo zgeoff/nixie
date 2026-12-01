@@ -1,5 +1,6 @@
 import { toErrorFields } from '@heynixie/logger';
 import type { MessageArrivalEvent, TriggerContext, TriggerSource } from '@heynixie/triggers/source';
+import { MailHostError } from '../host/mail-host-error';
 import { withHostLock } from '../host/with-host-lock';
 import { parseMail } from '../parse/parse-mail';
 import { writeReceivedMail } from '../store/write-received-mail';
@@ -87,7 +88,11 @@ async function runMailLoop(run: MailRun): Promise<void> {
     } catch (error) {
       failures += 1;
       isHintable = false;
-      delayMs = buildBackoffMs(failures);
+
+      delayMs =
+        error instanceof MailHostError && error.afterMs !== null
+          ? error.afterMs
+          : buildBackoffMs(failures);
 
       run.context.logEvent('mail.source_failed', { failures, ...toErrorFields(error) });
     }
