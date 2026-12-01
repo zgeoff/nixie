@@ -1,3 +1,4 @@
+import { collectOfferedToolNames } from '@heynixie/server/test-utils';
 import type { ScriptedModelRequest, ScriptedReply } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -254,8 +255,10 @@ export function buildScriptedReplies(
   ];
 }
 
+// The conversation's turn alone offers the task start tool, loaded or deferred. The consent checker's
+// request and the SDK's own requests offer none of nixie's tools.
 export function isConversationTurn(body: ScriptedBody): boolean {
-  return body.tools?.some((tool) => tool.name === 'mcp__nixie__task_start') === true;
+  return collectOfferedToolNames(body).includes('mcp__nixie__task_start');
 }
 
 // The consent checker asks the same model before a Gmail wake rule is set, so those replies wait
@@ -275,7 +278,7 @@ function pickTurnFilter(reply: z.output<typeof controlRoutes.addReply.input>): {
 }
 
 function isGmailWakeTurn(body: ScriptedBody): boolean {
-  return body.tools?.some((tool) => tool.name === 'mcp__nixie__gmail_wake_set') === true;
+  return collectOfferedToolNames(body).includes('mcp__nixie__gmail_wake_set');
 }
 
 // A draw, an edit of the picture it made, and a list of the pictures. The edit names the picture

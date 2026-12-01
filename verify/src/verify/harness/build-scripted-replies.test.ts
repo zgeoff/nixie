@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildScriptedReplies } from './build-scripted-replies';
+import { buildScriptedReplies, isConversationTurn } from './build-scripted-replies';
 
 test('it queues a plain reply alone', () => {
   expect(buildScriptedReplies({ text: 'The heron left at dawn.' })).toStrictEqual([
@@ -652,6 +652,72 @@ test('it keeps the Gmail wake rule call and the reply for a request that offers 
       [false, true],
     ],
   );
+});
+
+test('it keeps the Gmail wake rule call and the reply for a request that lists the wake tool as deferred', () => {
+  const replies = buildScriptedReplies({
+    text: 'I will watch for it.',
+    gmailWatch: { from: '@library.example.org' },
+  });
+
+  const checker = { tools: [{ name: 'StructuredOutput' }], messages: [] };
+
+  const conversation = {
+    tools: [{ name: 'ToolSearch' }],
+    messages: [
+      {
+        role: 'user',
+        content:
+          'The following deferred tools are now available via ToolSearch:\nmcp__nixie__gmail_wake_set\nmcp__nixie__task_start\n',
+      },
+    ],
+  };
+
+  expect(replies.map((reply) => [reply.when?.(checker), reply.when?.(conversation)])).toStrictEqual(
+    [
+      [false, true],
+      [false, true],
+    ],
+  );
+});
+
+test.each([
+  {
+    name: 'offers the task start tool',
+    tools: ['mcp__nixie__task_start'],
+    deferred: [],
+    isTurn: true,
+  },
+  {
+    name: 'lists the task start tool as deferred',
+    tools: ['ToolSearch'],
+    deferred: ['mcp__nixie__computer_run', 'mcp__nixie__task_start'],
+    isTurn: true,
+  },
+  {
+    name: 'lists other tools as deferred',
+    tools: ['ToolSearch'],
+    deferred: ['mcp__nixie__computer_run'],
+    isTurn: false,
+  },
+  {
+    name: 'offers only the structured output tool',
+    tools: ['StructuredOutput'],
+    deferred: [],
+    isTurn: false,
+  },
+])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
+  const body = {
+    tools: row.tools.map((name) => ({ name })),
+    messages: [
+      {
+        role: 'user',
+        content: `The following deferred tools are now available via ToolSearch:\n${row.deferred.join('\n')}\n`,
+      },
+    ],
+  };
+
+  expect(isConversationTurn(body)).toBe(row.isTurn);
 });
 
 test('it opens the mail that the list of unread mail named', () => {
