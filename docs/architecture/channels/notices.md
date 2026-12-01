@@ -2,9 +2,9 @@
 
 When something waits for the user and no client shows nixie, nixie sends a web push notice to every
 browser that asked for one. A notice holds a count, one fixed sentence and a link to the proposals
-page, and tapping it opens the installed app there. The user's browser and its vendor's push service
-carry the notice, so a notice holds no content: nothing in it names a task, a person, an action, an
-amount or a time.
+page, and tapping it opens the installed app there. A notice holds no content: nothing in it names a
+task, a person, an action, an amount or a time. The user's browser and its vendor's push service
+carry it.
 
 Read this doc before you change the `channels` module, the `push-webpush` adapter, the service
 worker or the notices page. For the sessions that a subscription belongs to, read the [API](api.md)
@@ -49,8 +49,8 @@ in. A count of 1 takes the singular, as in "nixie has 1 thing for you."
 The link is the proposals page, whatever the count, and never names an item. The count is the number
 of items the proposals page lists: open proposals, unknown outcomes and an open ask to take over the
 computer. A deferred proposal counts again only when it returns. The push payload holds the rendered
-text, the link and whether the notice alerts, and the push service carries it, so a test renders
-every notice the notifier can build and checks each against the three sentences.
+text, the link and whether the notice alerts, and the push service carries it. A test renders every
+notice the notifier can build and checks each against the three sentences.
 
 ## When a notice goes out
 
@@ -97,8 +97,8 @@ all, sending only to the subscriptions that are still stored. Every other answer
 the notifier logs by status alone.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
-imports, and sends the request through the `fetch` the composition root passes in. An endpoint is
-the browser's word, so the adapter posts only to a host that the composition root's check finds to
+imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes
+from the browser, so the adapter posts only to a host that the composition root's check finds to
 resolve to public addresses alone, and answers `failed` for any other. The private key never appears
 in a record, a log line, an error or a notice: the adapter turns every error into a status and
 returns nothing else.

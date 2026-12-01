@@ -496,9 +496,9 @@ every minute. A take-over that is called before the deadline holds the expiry un
 starts or fails. A restart reopens the ask that its record shows still standing, with the time that
 was left, and an ask whose time has passed expires at once.
 
-An ask counts as one thing that waits for the user, so while no client shows nixie it sends a loud
-[notice](../channels/notices.md) that holds the count and never the ask's reason. The notice
-respects quiet hours.
+An ask counts as one thing that waits for the user. While no client shows nixie, nixie sends a loud
+[notice](../channels/notices.md) that holds the count and never the ask's reason, and quiet hours
+apply to it.
 
 The desktop has no audio, no files dragged in from the user's machine, and no layout for a
 phone-sized screen.
