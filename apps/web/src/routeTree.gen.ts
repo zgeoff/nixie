@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AddDeviceRouteImport } from './routes/add-device'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CallRouteImport } from './routes/call'
 import { Route as ComputerRouteImport } from './routes/computer'
 import { Route as DefinitionsRouteImport } from './routes/definitions'
@@ -47,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 const AddDeviceRoute = AddDeviceRouteImport.update({
   id: '/add-device',
   path: '/add-device',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CallRoute = CallRouteImport.update({
@@ -190,6 +196,7 @@ const SettingsConnectionsConnectionRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/add-device': typeof AddDeviceRoute
+  '/admin': typeof AdminRoute
   '/call': typeof CallRoute
   '/computer': typeof ComputerRoute
   '/definitions': typeof DefinitionsRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/add-device': typeof AddDeviceRoute
+  '/admin': typeof AdminRoute
   '/call': typeof CallRoute
   '/computer': typeof ComputerRoute
   '/definitions': typeof DefinitionsRoute
@@ -252,6 +260,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/add-device': typeof AddDeviceRoute
+  '/admin': typeof AdminRoute
   '/call': typeof CallRoute
   '/computer': typeof ComputerRoute
   '/definitions': typeof DefinitionsRoute
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/add-device'
+    | '/admin'
     | '/call'
     | '/computer'
     | '/definitions'
@@ -316,6 +326,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/add-device'
+    | '/admin'
     | '/call'
     | '/computer'
     | '/definitions'
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/add-device'
+    | '/admin'
     | '/call'
     | '/computer'
     | '/definitions'
@@ -378,6 +390,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AddDeviceRoute: typeof AddDeviceRoute
+  AdminRoute: typeof AdminRoute
   CallRoute: typeof CallRoute
   ComputerRoute: typeof ComputerRoute
   DefinitionsRoute: typeof DefinitionsRoute
@@ -418,6 +431,13 @@ declare module '@tanstack/react-router' {
       path: '/add-device'
       fullPath: '/add-device'
       preLoaderRoute: typeof AddDeviceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/call': {
@@ -631,6 +651,7 @@ const NotebookRouteWithChildren = NotebookRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AddDeviceRoute: AddDeviceRoute,
+  AdminRoute: AdminRoute,
   CallRoute: CallRoute,
   ComputerRoute: ComputerRoute,
   DefinitionsRoute: DefinitionsRoute,

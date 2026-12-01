@@ -2,6 +2,7 @@
 import { renderSessionCookie } from '@heynixie/contract';
 import { match } from 'ts-pattern';
 import { isForgettableKind } from './is-forgettable-kind';
+import { mockAdminProcedures } from './mock-admin-procedures';
 import { mockApprovalProcedures } from './mock-approval-procedures';
 import { mockCallsProcedures } from './mock-calls-procedures';
 import { mockComputerProcedures } from './mock-computer-procedures';
@@ -47,6 +48,7 @@ import { writeMockTaskMark } from './write-mock-task-mark';
 const os = mockImplementer;
 
 export const mockAPIRouter = os.router({
+  admin: mockAdminProcedures,
   approvals: mockApprovalProcedures,
   backups: {
     readNotice: os.backups.readNotice.handler((options) => {

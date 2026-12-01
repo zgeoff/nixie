@@ -14,6 +14,7 @@ export function formatConnectionStatus(connection: ListedConnection): string {
     )
     .with('needs_consent', () => 'Needs consent')
     .with('expiring', () => 'Expiring: its grant ends within 3 days')
+    .with('disconnected', () => 'Off: you turned it off, and it keeps its grant')
     .with('forgotten', () => 'Forgotten')
     .exhaustive();
 }

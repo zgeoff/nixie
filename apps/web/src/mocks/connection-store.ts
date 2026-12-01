@@ -41,7 +41,7 @@ const connections = new Collection({
     label: z.string().nullable().default('you@example.test'),
     account: z.string().nullable().default('you@example.test'),
     status: z
-      .enum(['active', 'failing', 'needs_consent', 'expiring', 'forgotten'])
+      .enum(['active', 'failing', 'needs_consent', 'expiring', 'disconnected', 'forgotten'])
       .default('active'),
     reason: z.enum(['unauthorised', 'service_error', 'no_answer']).nullable().default(null),
     statusSince: z.date().default(() => new Date()),

@@ -5,6 +5,7 @@ test.each([
   ['active', null, 'Active'],
   ['needs_consent', null, 'Needs consent'],
   ['expiring', null, 'Expiring: its grant ends within 3 days'],
+  ['disconnected', null, 'Off: you turned it off, and it keeps its grant'],
   ['forgotten', null, 'Forgotten'],
   ['failing', 'unauthorised', 'Failing: Google refused the token'],
   ['failing', 'service_error', 'Failing: Google answered with an error'],

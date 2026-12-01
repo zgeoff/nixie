@@ -1,6 +1,7 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { faker } from '@faker-js/faker';
 import { buildMockSetupSteps } from './build-mock-setup-steps';
+import { checkMockAdminPasskey } from './check-mock-admin-passkey';
 import { buildShortID, connectionStore } from './connection-store';
 import { mockImplementer } from './mock-implementer';
 import { requireMockSession } from './require-mock-session';
@@ -191,6 +192,58 @@ export const mockConnectionProcedures = {
     return forget;
   }),
 
+  turnOff: mockImplementer.connections.turnOff.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const connection = findLiveMockConnection(options.input.connection);
+
+    if (connection === undefined) {
+      throw options.errors.CONNECTION_NOT_FOUND();
+    }
+
+    await checkMockAdminPasskey(
+      `turn_connection_off:${options.input.connection}`,
+      options.input.passkey,
+      options.errors,
+    );
+
+    await connectionStore.connections.update(connection, {
+      data(draft) {
+        draft.status = 'disconnected';
+
+        draft.statusSince = new Date();
+      },
+    });
+
+    return {};
+  }),
+
+  turnOn: mockImplementer.connections.turnOn.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const connection = findLiveMockConnection(options.input.connection);
+
+    if (connection === undefined) {
+      throw options.errors.CONNECTION_NOT_FOUND();
+    }
+
+    await checkMockAdminPasskey(
+      `turn_connection_on:${options.input.connection}`,
+      options.input.passkey,
+      options.errors,
+    );
+
+    await connectionStore.connections.update(connection, {
+      data(draft) {
+        draft.status = 'active';
+
+        draft.statusSince = new Date();
+      },
+    });
+
+    return {};
+  }),
+
   readForgetStatus: mockImplementer.connections.readForgetStatus.handler((options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
@@ -214,3 +267,10 @@ export const mockConnectionProcedures = {
     });
   }),
 };
+
+// A connection that a forget has not reached.
+function findLiveMockConnection(connection: string) {
+  const found = connectionStore.connections.findFirst((query) => query.where({ connection }));
+
+  return found === undefined || found.status === 'forgotten' ? undefined : found;
+}
