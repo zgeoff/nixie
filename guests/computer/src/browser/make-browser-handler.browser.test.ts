@@ -3,23 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ComputerRequest } from '@heynixie/wire/computer';
-import { chromium } from 'playwright-core';
 import { makeStubDriver } from '../screen/make-stub-driver';
 import { makeBrowserHandler } from './make-browser-handler';
 import type { BrowserState } from './types';
-
-const hasChromium = await chromium
-  .launch({ headless: true })
-  .catch(() => null)
-  .then(async (browser) => {
-    if (browser === null) {
-      return false;
-    }
-
-    await browser.close();
-
-    return true;
-  });
 
 async function setupTest() {
   const home = await mkdtemp(join(tmpdir(), 'browser-'));
@@ -243,7 +229,7 @@ async function setupTest() {
   };
 }
 
-test.skipIf(!hasChromium)('it opens a page and numbers its controls and links', async () => {
+test('it opens a page and numbers its controls and links', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send(ctx.open(ctx.url));
 
@@ -255,7 +241,7 @@ test.skipIf(!hasChromium)('it opens a page and numbers its controls and links', 
   });
 });
 
-test.skipIf(!hasChromium)('it scans the URL of a navigation before it goes', async () => {
+test('it scans the URL of a navigation before it goes', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -263,14 +249,14 @@ test.skipIf(!hasChromium)('it scans the URL of a navigation before it goes', asy
   expect(ctx.scanned).toContain(ctx.url);
 });
 
-test.skipIf(!hasChromium)('it fails an open whose URL the scan refuses', async () => {
+test('it fails an open whose URL the scan refuses', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send(ctx.open(ctx.url), 'holds a secret');
 
   expect(reply).toMatchObject({ kind: 'failed', ok: false, reason: 'failed' });
 });
 
-test.skipIf(!hasChromium)('it resolves no host for an address whose scan is refused', async () => {
+test('it resolves no host for an address whose scan is refused', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open('http://secret-in-host.test/'), 'holds a secret');
@@ -278,7 +264,7 @@ test.skipIf(!hasChromium)('it resolves no host for an address whose scan is refu
   expect(ctx.resolved).toStrictEqual([]);
 });
 
-test.skipIf(!hasChromium)('it fills a field and submits the form of the page', async () => {
+test('it fills a field and submits the form of the page', async () => {
   const ctx = await setupTest();
   const opened = await ctx.send(ctx.open(ctx.url));
 
@@ -298,49 +284,43 @@ test.skipIf(!hasChromium)('it fills a field and submits the form of the page', a
   });
 });
 
-test.skipIf(!hasChromium)(
-  'it keeps the control numbers after a read of the page as text',
-  async () => {
-    const ctx = await setupTest();
+test('it keeps the control numbers after a read of the page as text', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
-    await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+  await ctx.send(ctx.open(ctx.url));
+  await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
 
-    const reply = await ctx.send({
-      op: 'act',
-      tab: 't1',
-      expectURL: ctx.url,
-      acts: [{ kind: 'fill', element: 'E1', value: 'Ada' }],
-      submit: false,
-    });
+  const reply = await ctx.send({
+    op: 'act',
+    tab: 't1',
+    expectURL: ctx.url,
+    acts: [{ kind: 'fill', element: 'E1', value: 'Ada' }],
+    submit: false,
+  });
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      page: { text: expect.stringContaining('value="Ada"') },
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    page: { text: expect.stringContaining('value="Ada"') },
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it refuses an act when the page is no longer at the expected URL',
-  async () => {
-    const ctx = await setupTest();
+test('it refuses an act when the page is no longer at the expected URL', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const reply = await ctx.send({
-      op: 'act',
-      tab: 't1',
-      expectURL: `${ctx.url}elsewhere`,
-      acts: [{ kind: 'click', element: 'E1' }],
-      submit: false,
-    });
+  const reply = await ctx.send({
+    op: 'act',
+    tab: 't1',
+    expectURL: `${ctx.url}elsewhere`,
+    acts: [{ kind: 'click', element: 'E1' }],
+    submit: false,
+  });
 
-    expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'page_changed' });
-  },
-);
+  expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'page_changed' });
+});
 
-test.skipIf(!hasChromium)('it refuses a click on an element that is not on the page', async () => {
+test('it refuses a click on an element that is not on the page', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -356,7 +336,7 @@ test.skipIf(!hasChromium)('it refuses a click on an element that is not on the p
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'stale_element' });
 });
 
-test.skipIf(!hasChromium)('it refuses a submit whose form posts to another origin', async () => {
+test('it refuses a submit whose form posts to another origin', async () => {
   const ctx = await setupTest();
   const opened = await ctx.send(ctx.open(ctx.url));
 
@@ -373,7 +353,7 @@ test.skipIf(!hasChromium)('it refuses a submit whose form posts to another origi
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'cross_origin_submit' });
 });
 
-test.skipIf(!hasChromium)('it downloads a file a click starts', async () => {
+test('it downloads a file a click starts', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -387,7 +367,7 @@ test.skipIf(!hasChromium)('it downloads a file a click starts', async () => {
   });
 });
 
-test.skipIf(!hasChromium)('it answers tab_gone for a tab that was closed', async () => {
+test('it answers tab_gone for a tab that was closed', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -398,7 +378,7 @@ test.skipIf(!hasChromium)('it answers tab_gone for a tab that was closed', async
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
 });
 
-test.skipIf(!hasChromium)('it answers the address of an open tab with no page text', async () => {
+test('it answers the address of an open tab with no page text', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -408,21 +388,18 @@ test.skipIf(!hasChromium)('it answers the address of an open tab with no page te
   expect(reply).toStrictEqual({ kind: 'tab-url', ok: true, url: ctx.url });
 });
 
-test.skipIf(!hasChromium)(
-  'it answers tab_gone for the address of a tab that was closed',
-  async () => {
-    const ctx = await setupTest();
+test('it answers tab_gone for the address of a tab that was closed', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
-    await ctx.send({ op: 'close', tab: 't1' });
+  await ctx.send(ctx.open(ctx.url));
+  await ctx.send({ op: 'close', tab: 't1' });
 
-    const reply = await ctx.send({ op: 'tabURL', tab: 't1' });
+  const reply = await ctx.send({ op: 'tabURL', tab: 't1' });
 
-    expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
-  },
-);
+  expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
+});
 
-test.skipIf(!hasChromium)('it refuses a sixth tab', async () => {
+test('it refuses a sixth tab', async () => {
   const ctx = await setupTest();
 
   for (let tab = 0; tab < 5; tab += 1) {
@@ -434,47 +411,41 @@ test.skipIf(!hasChromium)('it refuses a sixth tab', async () => {
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_limit' });
 });
 
-test.skipIf(!hasChromium)(
-  'it scrolls down to the end of the page and then up to the top',
-  async () => {
-    const ctx = await setupTest();
+test('it scrolls down to the end of the page and then up to the top', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const first = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
-    const second = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
-    const third = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
-    const fourth = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
-    const up = await ctx.send({ op: 'scroll', tab: 't1', to: 'up' });
+  const first = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
+  const second = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
+  const third = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
+  const fourth = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
+  const up = await ctx.send({ op: 'scroll', tab: 't1', to: 'up' });
 
-    expect(
-      [first, second, third, fourth].map((reply) => reply.kind === 'scroll' && reply.isAtEnd),
-    ).toStrictEqual([false, false, false, true]);
+  expect(
+    [first, second, third, fourth].map((reply) => reply.kind === 'scroll' && reply.isAtEnd),
+  ).toStrictEqual([false, false, false, true]);
 
-    expect(up).toMatchObject({ kind: 'scroll', isAtEnd: false });
-  },
-);
+  expect(up).toMatchObject({ kind: 'scroll', isAtEnd: false });
+});
 
-test.skipIf(!hasChromium)(
-  'it reports the top as the end when scrolling up from the top',
-  async () => {
-    const ctx = await setupTest();
+test('it reports the top as the end when scrolling up from the top', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const reply = await ctx.send({ op: 'scroll', tab: 't1', to: 'up' });
+  const reply = await ctx.send({ op: 'scroll', tab: 't1', to: 'up' });
 
-    expect(reply).toMatchObject({
-      kind: 'scroll',
-      tab: 't1',
-      isAtEnd: true,
-      width: 1280,
-      height: 800,
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'scroll',
+    tab: 't1',
+    isAtEnd: true,
+    width: 1280,
+    height: 800,
+  });
+});
 
-test.skipIf(!hasChromium)('it scrolls a control into view', async () => {
+test('it scrolls a control into view', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -485,7 +456,7 @@ test.skipIf(!hasChromium)('it scrolls a control into view', async () => {
   expect(reply).toMatchObject({ kind: 'scroll', isAtEnd: true });
 });
 
-test.skipIf(!hasChromium)('it refuses a scroll to a control that is not on the page', async () => {
+test('it refuses a scroll to a control that is not on the page', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -495,153 +466,135 @@ test.skipIf(!hasChromium)('it refuses a scroll to a control that is not on the p
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'stale_element' });
 });
 
-test.skipIf(!hasChromium)('it answers tab_gone for a scroll of a closed tab', async () => {
+test('it answers tab_gone for a scroll of a closed tab', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send({ op: 'scroll', tab: 't1', to: 'down' });
 
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
 });
 
-test.skipIf(!hasChromium)(
-  'it takes the picture of one control as the size of its box',
-  async () => {
-    const ctx = await setupTest();
+test('it takes the picture of one control as the size of its box', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
-    await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
+  await ctx.send(ctx.open(ctx.url));
+  await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
 
-    const control = await ctx.send({ op: 'screenshot', tab: 't1', control: 'E1' });
-    const viewport = await ctx.send({ op: 'screenshot', tab: 't1' });
+  const control = await ctx.send({ op: 'screenshot', tab: 't1', control: 'E1' });
+  const viewport = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-    expect(control).toMatchObject({
-      kind: 'screenshot',
-      width: expect.toBeWithin(10, 1280),
-      height: expect.toBeWithin(5, 100),
-    });
+  expect(control).toMatchObject({
+    kind: 'screenshot',
+    width: expect.toBeWithin(10, 1280),
+    height: expect.toBeWithin(5, 100),
+  });
 
-    expect(viewport).toMatchObject({ kind: 'screenshot', width: 1280, height: 800 });
-  },
-);
+  expect(viewport).toMatchObject({ kind: 'screenshot', width: 1280, height: 800 });
+});
 
-test.skipIf(!hasChromium)(
-  'it takes the picture of a control below the viewport without scrolling the page',
-  async () => {
-    const ctx = await setupTest();
+test('it takes the picture of a control below the viewport without scrolling the page', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
-    await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
+  await ctx.send(ctx.open(ctx.url));
+  await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
 
-    const before = await ctx.send({ op: 'screenshot', tab: 't1' });
-    const control = await ctx.send({ op: 'screenshot', tab: 't1', control: 'E5' });
-    const after = await ctx.send({ op: 'screenshot', tab: 't1' });
+  const before = await ctx.send({ op: 'screenshot', tab: 't1' });
+  const control = await ctx.send({ op: 'screenshot', tab: 't1', control: 'E5' });
+  const after = await ctx.send({ op: 'screenshot', tab: 't1' });
 
-    expect([control, after]).toStrictEqual([
-      { kind: 'failed', ok: false, reason: 'stale_element' },
-      before,
-    ]);
-  },
-);
+  expect([control, after]).toStrictEqual([
+    { kind: 'failed', ok: false, reason: 'stale_element' },
+    before,
+  ]);
+});
 
-test.skipIf(!hasChromium)(
-  'it reports the tab a person opened in a hold as the window in focus, with its site listed',
-  async () => {
-    const ctx = await setupTest();
+test('it reports the tab a person opened in a hold as the window in focus, with its site listed', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(`${ctx.url}opener`));
-    await ctx.send({ op: 'takeoverBegin' });
-    await ctx.closeBlankPageBehindTheTools();
-    await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
+  await ctx.send(ctx.open(`${ctx.url}opener`));
+  await ctx.send({ op: 'takeoverBegin' });
+  await ctx.closeBlankPageBehindTheTools();
+  await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
 
-    await ctx.send({
-      op: 'act',
-      tab: 't1',
-      expectURL: `${ctx.url}opener`,
-      acts: [{ kind: 'click', element: 'E1' }],
-      submit: false,
-    });
+  await ctx.send({
+    op: 'act',
+    tab: 't1',
+    expectURL: `${ctx.url}opener`,
+    acts: [{ kind: 'click', element: 'E1' }],
+    submit: false,
+  });
 
-    await ctx.waitUntilTitle('Terms', 't2');
+  await ctx.waitUntilTitle('Terms', 't2');
 
-    const ended = await ctx.send({ op: 'takeoverEnd' });
+  const ended = await ctx.send({ op: 'takeoverEnd' });
 
-    expect(ended).toMatchObject({
-      kind: 'takeover-ended',
-      origins: ['http://pages.test', 'http://other.test'],
-      now: { kind: 'browser', tab: 't2', text: expect.stringContaining('the terms') },
-    });
-  },
-);
+  expect(ended).toMatchObject({
+    kind: 'takeover-ended',
+    origins: ['http://pages.test', 'http://other.test'],
+    now: { kind: 'browser', tab: 't2', text: expect.stringContaining('the terms') },
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it lists every open tab at a hand-back, with the tab a person opened in the hold',
-  async () => {
-    const ctx = await setupTest();
+test('it lists every open tab at a hand-back, with the tab a person opened in the hold', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(`${ctx.url}opener`));
-    await ctx.send({ op: 'takeoverBegin' });
-    await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
+  await ctx.send(ctx.open(`${ctx.url}opener`));
+  await ctx.send({ op: 'takeoverBegin' });
+  await ctx.send({ op: 'read', tab: 't1', mode: 'snapshot' });
 
-    await ctx.send({
-      op: 'act',
-      tab: 't1',
-      expectURL: `${ctx.url}opener`,
-      acts: [{ kind: 'click', element: 'E1' }],
-      submit: false,
-    });
+  await ctx.send({
+    op: 'act',
+    tab: 't1',
+    expectURL: `${ctx.url}opener`,
+    acts: [{ kind: 'click', element: 'E1' }],
+    submit: false,
+  });
 
-    await ctx.waitUntilTitle('Terms', 't2');
+  await ctx.waitUntilTitle('Terms', 't2');
 
-    const ended = await ctx.send({ op: 'takeoverEnd' });
+  const ended = await ctx.send({ op: 'takeoverEnd' });
 
-    expect(ended).toMatchObject({
-      kind: 'takeover-ended',
-      isRestarted: false,
-      tabs: [
-        { tab: 't1', origin: 'http://pages.test' },
-        { tab: 't2', origin: 'http://other.test' },
-        { tab: 't3', origin: null },
-      ],
-    });
-  },
-);
+  expect(ended).toMatchObject({
+    kind: 'takeover-ended',
+    isRestarted: false,
+    tabs: [
+      { tab: 't1', origin: 'http://pages.test' },
+      { tab: 't2', origin: 'http://other.test' },
+      { tab: 't3', origin: null },
+    ],
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it says at a hand-back that the browser restarted during the hold',
-  async () => {
-    const ctx = await setupTest();
+test('it says at a hand-back that the browser restarted during the hold', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(`${ctx.url}opener`));
-    await ctx.send({ op: 'takeoverBegin' });
-    await ctx.closeBrowserBehindTheTools();
+  await ctx.send(ctx.open(`${ctx.url}opener`));
+  await ctx.send({ op: 'takeoverBegin' });
+  await ctx.closeBrowserBehindTheTools();
 
-    const ended = await ctx.send({ op: 'takeoverEnd' });
+  const ended = await ctx.send({ op: 'takeoverEnd' });
 
-    expect(ended).toMatchObject({
-      kind: 'takeover-ended',
-      isRestarted: true,
-      tabs: [{ tab: 't1', origin: null }],
-    });
-  },
-);
+  expect(ended).toMatchObject({
+    kind: 'takeover-ended',
+    isRestarted: true,
+    tabs: [{ tab: 't1', origin: null }],
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it lists a tab that was open before the hold, which no tool opened, with a blank page as no site',
-  async () => {
-    const ctx = await setupTest();
+test('it lists a tab that was open before the hold, which no tool opened, with a blank page as no site', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send({ op: 'takeoverBegin' });
+  await ctx.send({ op: 'takeoverBegin' });
 
-    const ended = await ctx.send({ op: 'takeoverEnd' });
+  const ended = await ctx.send({ op: 'takeoverEnd' });
 
-    expect(ended).toMatchObject({
-      kind: 'takeover-ended',
-      isRestarted: false,
-      tabs: [{ tab: 't1', origin: null }],
-    });
-  },
-);
+  expect(ended).toMatchObject({
+    kind: 'takeover-ended',
+    isRestarted: false,
+    tabs: [{ tab: 't1', origin: null }],
+  });
+});
 
-test.skipIf(!hasChromium)('it refuses the picture of a control that moved', async () => {
+test('it refuses the picture of a control that moved', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -651,25 +604,22 @@ test.skipIf(!hasChromium)('it refuses the picture of a control that moved', asyn
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'stale_element' });
 });
 
-test.skipIf(!hasChromium)(
-  'it takes a picture of the desktop that names the tab in focus',
-  async () => {
-    const ctx = await setupTest();
+test('it takes a picture of the desktop that names the tab in focus', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const shot = await ctx.send({ op: 'desktopShot' });
+  const shot = await ctx.send({ op: 'desktopShot' });
 
-    expect(shot).toMatchObject({
-      kind: 'desktop',
-      width: 1280,
-      height: 800,
-      focus: { kind: 'browser', tab: 't1', url: ctx.url },
-    });
-  },
-);
+  expect(shot).toMatchObject({
+    kind: 'desktop',
+    width: 1280,
+    height: 800,
+    focus: { kind: 'browser', tab: 't1', url: ctx.url },
+  });
+});
 
-test.skipIf(!hasChromium)('it clicks a point on the page and follows the link there', async () => {
+test('it clicks a point on the page and follows the link there', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -699,64 +649,55 @@ test.skipIf(!hasChromium)('it clicks a point on the page and follows the link th
   expect(page).toMatchObject({ kind: 'page', page: { title: 'Terms' } });
 });
 
-test.skipIf(!hasChromium)(
-  'it types into the focused field and submits it with a chord',
-  async () => {
-    const ctx = await setupTest();
+test('it types into the focused field and submits it with a chord', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const binding = { windowID: 'stub-browser', kind: 'browser' as const, tab: 't1', url: ctx.url };
+  const binding = { windowID: 'stub-browser', kind: 'browser' as const, tab: 't1', url: ctx.url };
 
-    await ctx.send({ op: 'screenAct', binding, act: { kind: 'keys', keys: 'tab' } });
-    await ctx.send({ op: 'screenAct', binding, act: { kind: 'keys', keys: 'tab' } });
-    await ctx.send({ op: 'screenAct', binding, act: { kind: 'text', text: 'Ada' } });
-    await ctx.send({ op: 'screenAct', binding, act: { kind: 'keys', keys: 'enter' } });
-    await ctx.waitUntilTitle('Done');
+  await ctx.send({ op: 'screenAct', binding, act: { kind: 'keys', keys: 'tab' } });
+  await ctx.send({ op: 'screenAct', binding, act: { kind: 'keys', keys: 'tab' } });
+  await ctx.send({ op: 'screenAct', binding, act: { kind: 'text', text: 'Ada' } });
+  await ctx.send({ op: 'screenAct', binding, act: { kind: 'keys', keys: 'enter' } });
+  await ctx.waitUntilTitle('Done');
 
-    const page = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+  const page = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
 
-    expect(page).toMatchObject({ kind: 'page', page: { title: 'Done' } });
-  },
-);
+  expect(page).toMatchObject({ kind: 'page', page: { title: 'Done' } });
+});
 
-test.skipIf(!hasChromium)(
-  'it reads the window from outside the page, so a page cannot hide its address bar',
-  async () => {
-    const ctx = await setupTest();
+test('it reads the window from outside the page, so a page cannot hide its address bar', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(`${ctx.url}tamper`));
+  await ctx.send(ctx.open(`${ctx.url}tamper`));
 
-    const bound = await ctx.send({
-      op: 'screenBind',
-      act: { kind: 'click', x: 20, y: 75, button: 'left' },
-    });
+  const bound = await ctx.send({
+    op: 'screenBind',
+    act: { kind: 'click', x: 20, y: 75, button: 'left' },
+  });
 
-    expect(bound).toMatchObject({
-      kind: 'screen-target',
-      target: { kind: 'browser', tab: 't1', url: `${ctx.url}tamper` },
-    });
-  },
-);
+  expect(bound).toMatchObject({
+    kind: 'screen-target',
+    target: { kind: 'browser', tab: 't1', url: `${ctx.url}tamper` },
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it refuses a screen act on a page that moved since it was bound',
-  async () => {
-    const ctx = await setupTest();
+test('it refuses a screen act on a page that moved since it was bound', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const reply = await ctx.send({
-      op: 'screenAct',
-      binding: { windowID: 'stub-browser', kind: 'browser', tab: 't1', url: `${ctx.url}elsewhere` },
-      act: { kind: 'click', x: 20, y: 75, button: 'left' },
-    });
+  const reply = await ctx.send({
+    op: 'screenAct',
+    binding: { windowID: 'stub-browser', kind: 'browser', tab: 't1', url: `${ctx.url}elsewhere` },
+    act: { kind: 'click', x: 20, y: 75, button: 'left' },
+  });
 
-    expect(reply).toMatchObject({ kind: 'failed', reason: 'screen_changed' });
-  },
-);
+  expect(reply).toMatchObject({ kind: 'failed', reason: 'screen_changed' });
+});
 
-test.skipIf(!hasChromium)('it navigates a tab to a new address and keeps its ID', async () => {
+test('it navigates a tab to a new address and keeps its ID', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -776,7 +717,7 @@ test.skipIf(!hasChromium)('it navigates a tab to a new address and keeps its ID'
   });
 });
 
-test.skipIf(!hasChromium)('it scans the address a navigation goes to', async () => {
+test('it scans the address a navigation goes to', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -792,7 +733,7 @@ test.skipIf(!hasChromium)('it scans the address a navigation goes to', async () 
   expect(ctx.scanned).toContain(`${ctx.url}terms`);
 });
 
-test.skipIf(!hasChromium)('it keeps the tab open when a navigation fails', async () => {
+test('it keeps the tab open when a navigation fails', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -816,7 +757,7 @@ test.skipIf(!hasChromium)('it keeps the tab open when a navigation fails', async
   ]);
 });
 
-test.skipIf(!hasChromium)('it answers tab_gone for a navigation of an unknown tab', async () => {
+test('it answers tab_gone for a navigation of an unknown tab', async () => {
   const ctx = await setupTest();
 
   const reply = await ctx.send({
@@ -830,7 +771,7 @@ test.skipIf(!hasChromium)('it answers tab_gone for a navigation of an unknown ta
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
 });
 
-test.skipIf(!hasChromium)('it reloads a tab and reads the page again', async () => {
+test('it reloads a tab and reads the page again', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(`${ctx.url}count`));
@@ -840,103 +781,88 @@ test.skipIf(!hasChromium)('it reloads a tab and reads the page again', async () 
   expect(reply).toMatchObject({ kind: 'page', tab: 't1', page: { title: 'Load 2' } });
 });
 
-test.skipIf(!hasChromium)('it answers tab_gone for a reload of an unknown tab', async () => {
+test('it answers tab_gone for a reload of an unknown tab', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send({ op: 'reload', tab: 't9', limits: ctx.limits });
 
   expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
 });
 
-test.skipIf(!hasChromium)(
-  'it names the blocked reason when an open lands on a challenge page',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open(`${ctx.url}challenge`));
+test('it names the blocked reason when an open lands on a challenge page', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open(`${ctx.url}challenge`));
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      page: { status: 403 },
-      blocked: "blocked by the site's bot protection (Cloudflare challenge)",
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    page: { status: 403 },
+    blocked: "blocked by the site's bot protection (Cloudflare challenge)",
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it names the blocked reason when a navigation lands on one',
-  async () => {
-    const ctx = await setupTest();
+test('it names the blocked reason when a navigation lands on one', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(ctx.url));
+  await ctx.send(ctx.open(ctx.url));
 
-    const reply = await ctx.send({
-      op: 'navigate',
-      tab: 't1',
-      url: `${ctx.url}challenge`,
-      limits: ctx.limits,
-      deniedRanges: [],
-    });
+  const reply = await ctx.send({
+    op: 'navigate',
+    tab: 't1',
+    url: `${ctx.url}challenge`,
+    limits: ctx.limits,
+    deniedRanges: [],
+  });
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      blocked: "blocked by the site's bot protection (Cloudflare challenge)",
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    blocked: "blocked by the site's bot protection (Cloudflare challenge)",
+  });
+});
 
-test.skipIf(!hasChromium)('it names no blocked reason for an ordinary page', async () => {
+test('it names no blocked reason for an ordinary page', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send(ctx.open(ctx.url));
 
   expect(reply).toMatchObject({ kind: 'page', blocked: null });
 });
 
-test.skipIf(!hasChromium)(
-  'it answers tab_gone for a tab whose page closed behind the tools',
-  async () => {
-    const ctx = await setupTest();
+test('it answers tab_gone for a tab whose page closed behind the tools', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(`${ctx.url}challenge`));
-    await ctx.closeTabBehindTheTools('t1');
+  await ctx.send(ctx.open(`${ctx.url}challenge`));
+  await ctx.closeTabBehindTheTools('t1');
 
-    const reply = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+  const reply = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
 
-    expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
-  },
-);
+  expect(reply).toStrictEqual({ kind: 'failed', ok: false, reason: 'tab_gone' });
+});
 
-test.skipIf(!hasChromium)(
-  'it fails a call whose page breaks under it and keeps answering',
-  async () => {
-    const ctx = await setupTest();
+test('it fails a call whose page breaks under it and keeps answering', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send(ctx.open(`${ctx.url}breaks-reads`));
+  await ctx.send(ctx.open(`${ctx.url}breaks-reads`));
 
-    const broken = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
-    const next = await ctx.send({ op: 'read', tab: 't9', mode: 'text' });
+  const broken = await ctx.send({ op: 'read', tab: 't1', mode: 'text' });
+  const next = await ctx.send({ op: 'read', tab: 't9', mode: 'text' });
 
-    expect([broken, next]).toMatchObject([
-      { kind: 'failed', reason: 'failed', message: expect.stringContaining('the page broke') },
-      { kind: 'failed', reason: 'tab_gone' },
-    ]);
-  },
-);
+  expect([broken, next]).toMatchObject([
+    { kind: 'failed', reason: 'failed', message: expect.stringContaining('the page broke') },
+    { kind: 'failed', reason: 'tab_gone' },
+  ]);
+});
 
-test.skipIf(!hasChromium)(
-  'it says nixie reaches IPv4 hosts only for an open of an IPv6-only host',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open('http://v6only.test/'));
+test('it says nixie reaches IPv4 hosts only for an open of an IPv6-only host', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open('http://v6only.test/'));
 
-    expect(reply).toStrictEqual({
-      kind: 'failed',
-      ok: false,
-      reason: 'failed',
-      message: 'v6only.test has no IPv4 address, and nixie reaches IPv4 hosts only',
-    });
-  },
-);
+  expect(reply).toStrictEqual({
+    kind: 'failed',
+    ok: false,
+    reason: 'failed',
+    message: 'v6only.test has no IPv4 address, and nixie reaches IPv4 hosts only',
+  });
+});
 
-test.skipIf(!hasChromium)('it says the same for a navigation, and keeps the tab', async () => {
+test('it says the same for a navigation, and keeps the tab', async () => {
   const ctx = await setupTest();
 
   await ctx.send(ctx.open(ctx.url));
@@ -960,83 +886,68 @@ test.skipIf(!hasChromium)('it says the same for a navigation, and keeps the tab'
   ]);
 });
 
-test.skipIf(!hasChromium)(
-  'it says nixie reaches IPv4 hosts only when a redirect leads to an IPv6-only host',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open(`${ctx.url}to-v6only`));
+test('it says nixie reaches IPv4 hosts only when a redirect leads to an IPv6-only host', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open(`${ctx.url}to-v6only`));
 
-    expect(reply).toStrictEqual({
-      kind: 'failed',
-      ok: false,
-      reason: 'failed',
-      message: 'v6only.test has no IPv4 address, and nixie reaches IPv4 hosts only',
-    });
-  },
-);
+  expect(reply).toStrictEqual({
+    kind: 'failed',
+    ok: false,
+    reason: 'failed',
+    message: 'v6only.test has no IPv4 address, and nixie reaches IPv4 hosts only',
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it reports the status and blocked reason of the page a challenge sends the tab on to',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open(`${ctx.url}challenge-moves-on`));
+test('it reports the status and blocked reason of the page a challenge sends the tab on to', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open(`${ctx.url}challenge-moves-on`));
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      blocked: null,
-      page: { url: `${ctx.url}terms`, status: 200, title: 'Terms' },
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    blocked: null,
+    page: { url: `${ctx.url}terms`, status: 200, title: 'Terms' },
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it drops the challenge status and reason when the tab moves after the scan',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open(`${ctx.url}marked-moves-on`));
+test('it drops the challenge status and reason when the tab moves after the scan', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open(`${ctx.url}marked-moves-on`));
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      blocked: null,
-      page: { url: `${ctx.url}terms`, status: 0, title: 'Denied' },
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    blocked: null,
+    page: { url: `${ctx.url}terms`, status: 0, title: 'Denied' },
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it finds a challenge in the body of a refusal within the limit',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open(`${ctx.url}denied-marked`));
+test('it finds a challenge in the body of a refusal within the limit', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open(`${ctx.url}denied-marked`));
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      blocked: "blocked by the site's bot protection (Cloudflare challenge)",
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    blocked: "blocked by the site's bot protection (Cloudflare challenge)",
+  });
+});
 
-test.skipIf(!hasChromium)(
-  'it finds a challenge in a refusal without serializing the whole document',
-  async () => {
-    const ctx = await setupTest();
-    const reply = await ctx.send(ctx.open(`${ctx.url}denied-unserializable`, 200));
+test('it finds a challenge in a refusal without serializing the whole document', async () => {
+  const ctx = await setupTest();
+  const reply = await ctx.send(ctx.open(`${ctx.url}denied-unserializable`, 200));
 
-    expect(reply).toMatchObject({
-      kind: 'page',
-      blocked: "blocked by the site's bot protection (Cloudflare challenge)",
-    });
-  },
-);
+  expect(reply).toMatchObject({
+    kind: 'page',
+    blocked: "blocked by the site's bot protection (Cloudflare challenge)",
+  });
+});
 
-test.skipIf(!hasChromium)('it reads no body past the limit to look for a challenge', async () => {
+test('it reads no body past the limit to look for a challenge', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send(ctx.open(`${ctx.url}denied-marked`, 100));
 
   expect(reply).toMatchObject({ kind: 'page', blocked: null });
 });
 
-test.skipIf(!hasChromium)('it reads what a page fetches right after it loads', async () => {
+test('it reads what a page fetches right after it loads', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send(ctx.open(`${ctx.url}late`));
 

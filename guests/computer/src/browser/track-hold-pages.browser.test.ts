@@ -4,19 +4,6 @@ import { makeOriginLog } from '../takeover/make-origin-log';
 import { trackHoldPages } from './track-hold-pages';
 import type { BrowserState } from './types';
 
-const hasChromium = await chromium
-  .launch({ headless: true })
-  .catch(() => null)
-  .then(async (browser) => {
-    if (browser === null) {
-      return false;
-    }
-
-    await browser.close();
-
-    return true;
-  });
-
 async function setupTest() {
   const browser = await chromium.launch({ headless: true });
 
@@ -78,7 +65,7 @@ async function setupTest() {
   };
 }
 
-test.skipIf(!hasChromium)('it lists the site of each page a hold navigates, in order', async () => {
+test('it lists the site of each page a hold navigates, in order', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage('http://one.test/a');
 
@@ -92,7 +79,7 @@ test.skipIf(!hasChromium)('it lists the site of each page a hold navigates, in o
   expect(ctx.log.end()).toStrictEqual(['http://one.test', 'http://two.test']);
 });
 
-test.skipIf(!hasChromium)('it lists no site for a page that says it came into view', async () => {
+test('it lists no site for a page that says it came into view', async () => {
   const ctx = await setupTest();
   const first = await ctx.openPage('http://one.test/a');
   const second = await ctx.openPage('http://two.test/b');
@@ -112,24 +99,21 @@ test.skipIf(!hasChromium)('it lists no site for a page that says it came into vi
   expect(ctx.log.end()).toStrictEqual(['http://two.test', 'http://three.test']);
 });
 
-test.skipIf(!hasChromium)(
-  'it adds a tab that a person opens during a hold, and drops it when it closes',
-  async () => {
-    const ctx = await setupTest();
+test('it adds a tab that a person opens during a hold, and drops it when it closes', async () => {
+  const ctx = await setupTest();
 
-    ctx.log.begin(null);
+  ctx.log.begin(null);
 
-    const page = await ctx.openPage('http://opened.test/');
+  const page = await ctx.openPage('http://opened.test/');
 
-    const tabsWhileOpen = [...ctx.state.tabs.values()].map((tab) => tab.page);
+  const tabsWhileOpen = [...ctx.state.tabs.values()].map((tab) => tab.page);
 
-    await page.close();
+  await page.close();
 
-    expect([tabsWhileOpen, [...ctx.state.tabs.values()]]).toStrictEqual([[page], []]);
-  },
-);
+  expect([tabsWhileOpen, [...ctx.state.tabs.values()]]).toStrictEqual([[page], []]);
+});
 
-test.skipIf(!hasChromium)('it adds no tab when no hold is open', async () => {
+test('it adds no tab when no hold is open', async () => {
   const ctx = await setupTest();
 
   await ctx.openPage('http://opened.test/');
@@ -137,7 +121,7 @@ test.skipIf(!hasChromium)('it adds no tab when no hold is open', async () => {
   expect(ctx.state.tabs.size).toBe(0);
 });
 
-test.skipIf(!hasChromium)('it leaves a tab that a tool opens to the tool', async () => {
+test('it leaves a tab that a tool opens to the tool', async () => {
   const ctx = await setupTest();
 
   ctx.log.begin(null);
@@ -149,23 +133,20 @@ test.skipIf(!hasChromium)('it leaves a tab that a tool opens to the tool', async
   expect(ctx.state.tabs.size).toBe(0);
 });
 
-test.skipIf(!hasChromium)(
-  'it lists the site of a tab that a click opened, after the site that was in view',
-  async () => {
-    const ctx = await setupTest();
-    const opener = await ctx.openPage('http://opener.test/opener');
+test('it lists the site of a tab that a click opened, after the site that was in view', async () => {
+  const ctx = await setupTest();
+  const opener = await ctx.openPage('http://opener.test/opener');
 
-    await ctx.reported(1);
+  await ctx.reported(1);
 
-    ctx.log.begin(opener.url());
+  ctx.log.begin(opener.url());
 
-    const popup = ctx.state.context.waitForEvent('page');
+  const popup = ctx.state.context.waitForEvent('page');
 
-    await opener.mouse.click(100, 50);
+  await opener.mouse.click(100, 50);
 
-    await popup;
-    await ctx.popupReported;
+  await popup;
+  await ctx.popupReported;
 
-    expect(ctx.log.end()).toStrictEqual(['http://opener.test', 'http://popup.test']);
-  },
-);
+  expect(ctx.log.end()).toStrictEqual(['http://opener.test', 'http://popup.test']);
+});

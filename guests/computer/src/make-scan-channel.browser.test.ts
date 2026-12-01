@@ -9,23 +9,9 @@ import {
   runComputerGuest,
 } from '@heynixie/wire/computer';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
-import { chromium } from 'playwright-core';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeScanChannel } from './make-scan-channel';
-
-const hasChromium = await chromium
-  .launch({ headless: true })
-  .catch(() => null)
-  .then(async (browser) => {
-    if (browser === null) {
-      return false;
-    }
-
-    await browser.close();
-
-    return true;
-  });
 
 async function setupTest() {
   const home = await mkdtemp(join(tmpdir(), 'computer-'));
@@ -80,6 +66,16 @@ async function setupTest() {
     void send(answer);
   };
 
+  const browser = makeBrowserHandler({
+    home,
+    gate: channel,
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    checkAddress: () => true,
+    timeZone: 'UTC',
+    deniedRanges: [],
+    isHeadless: true,
+  });
+
   const running = runComputerGuest(
     {
       input: inbound.readable,
@@ -100,15 +96,7 @@ async function setupTest() {
       },
     },
     makeComputerHandler({
-      browser: makeBrowserHandler({
-        home,
-        gate: channel,
-        resolveHost: () => Promise.resolve(['127.0.0.1']),
-        checkAddress: () => true,
-        timeZone: 'UTC',
-        deniedRanges: [],
-        isHeadless: true,
-      }),
+      browser,
       shell: () => Promise.resolve({ kind: 'closed', ok: true }),
     }),
     10_000_000,
@@ -118,7 +106,15 @@ async function setupTest() {
   onTestFinished(async () => {
     await writer.close();
 
-    await running;
+    // Bun runs no later hook once one throws, and a guest that fails to start Chromium still
+    // holds the handler's proxy
+    await running.catch(async (error: unknown) => {
+      await browser.stop();
+
+      throw error;
+    });
+
+    await browser.stop();
   });
 
   const waitForFrame = async (isWanted: (frame: ComputerGuestFrame) => boolean): Promise<void> => {
@@ -174,38 +170,35 @@ test('it passes each scan to the server once the channel is open', async () => {
   expect(asked).toStrictEqual(['url https://example.org/', 'text x-note: tide']);
 });
 
-test.skipIf(!hasChromium)(
-  'it scans a request a page makes while no call runs, and fails it in the page',
-  async () => {
-    const ctx = await setupTest();
+test('it scans a request a page makes while no call runs, and fails it in the page', async () => {
+  const ctx = await setupTest();
 
-    await ctx.send({
-      op: 'open',
-      url: ctx.url,
-      limits: {
-        bodyBytes: 1_000_000,
-        timeoutMs: 20_000,
-        redirects: 5,
-        textBytes: 20_000,
-        imageBytes: 0,
-      },
-      deniedRanges: [],
-    });
+  await ctx.send({
+    op: 'open',
+    url: ctx.url,
+    limits: {
+      bodyBytes: 1_000_000,
+      timeoutMs: 20_000,
+      redirects: 5,
+      textBytes: 20_000,
+      imageBytes: 0,
+    },
+    deniedRanges: [],
+  });
 
-    await ctx.waitForFrame((frame) => frame.kind === 'page');
+  await ctx.waitForFrame((frame) => frame.kind === 'page');
 
-    const framesAtReply = ctx.frames.length;
+  const framesAtReply = ctx.frames.length;
 
-    await ctx.waitForFrame(
-      (frame) => frame.kind === 'hop-content' && frame.text.includes('synthetic-secret'),
-    );
+  await ctx.waitForFrame(
+    (frame) => frame.kind === 'hop-content' && frame.text.includes('synthetic-secret'),
+  );
 
-    await ctx.readUntilTitle('blocked');
+  await ctx.readUntilTitle('blocked');
 
-    const afterReply = ctx.frames.slice(framesAtReply);
+  const afterReply = ctx.frames.slice(framesAtReply);
 
-    const kinds = new Set(afterReply.map((frame) => frame.kind));
+  const kinds = new Set(afterReply.map((frame) => frame.kind));
 
-    expect([...kinds].toSorted()).toStrictEqual(['hop-content', 'page']);
-  },
-);
+  expect([...kinds].toSorted()).toStrictEqual(['hop-content', 'page']);
+});
