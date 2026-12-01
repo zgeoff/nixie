@@ -52,8 +52,10 @@ even after a failed journey, run `bun verify up --restart` and `bun verify docto
    "Tools 2".
 
    ```bash
-   bun verify browser snapshot --until-text 'computer write file:'
-   bun verify browser click --text 'computer write file:'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'computer write file:' --get snapshot)
+   TURN_LINE=$(grep -F 'computer write file:' <<<"$SNAPSHOT" | grep -m1 -F '[cursor=pointer]')
+   [[ $TURN_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
    bun verify browser snapshot --until-text 'group "Tools 2"'
    bun verify browser click --role group --name 'Tools 2'
    bun verify browser snapshot --until-text 'hello from the shell' --until-text 'notes/hello.txt'

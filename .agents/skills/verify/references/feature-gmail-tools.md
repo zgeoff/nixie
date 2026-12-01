@@ -66,7 +66,7 @@ must be the only held call. Before you run it again, even after a failed pass, r
    ```bash
    bun verify action script-reply --text 'The reply is sent.'
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'Routine' --until-text 'Conversation' --until-text 'Reply to reports@example.org from verify@example.test: "Re: Q3 numbers"' --until-text 'checkbox "Select"' --until-no-text 'Send reply'
+   bun verify browser snapshot --until-text 'Routine' --until-text 'Conversation' --until-text 'Reply to reports@example.org from verify@example.test: ' --until-text 'Re: Q3 numbers' --until-text 'checkbox "Select"' --until-no-text 'Send reply'
    bun verify judge 'One collapsed item sits under Routine, in the group Conversation.'
    ```
 
@@ -78,7 +78,10 @@ must be the only held call. Before you run it again, even after a failed pass, r
    place.
 
    ```bash
-   bun verify browser click --text 'Reply to reports@example.org from verify@example.test: "Re: Q3 numbers"'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Re: Q3 numbers' --get snapshot)
+   ITEM_LINE=$(grep -F 'Reply to reports@example.org from verify@example.test: ' <<<"$SNAPSHOT" | grep -m1 -F '[cursor=pointer]')
+   [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
    bun verify browser snapshot --until-text 'reports@example.org (no permission)' --until-text 'Thanks, I will look at the sheet.' --until-text 'inReplyTo' --until-text 'replyWake' --until-text 'button "Send reply"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Always allow"' --until-text 'button "Defer"' --until-text 'button "Decline"'
    bun verify browser click --role button --name 'Send reply'
    ```

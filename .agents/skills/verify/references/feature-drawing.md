@@ -52,8 +52,10 @@ starts nixie on a new, empty database.
    ```bash
    FIRST=$(bun verify db query "select image_id from images order by created_at, rowid" --get 'rows[0].image_id')
    SECOND=$(bun verify db query "select image_id from images order by created_at, rowid" --get 'rows[1].image_id')
-   bun verify browser snapshot --until-text 'image draw:'
-   bun verify browser click --text 'image draw:'
+   TURN_SNAPSHOT=$(bun verify browser snapshot --until-text 'image draw:' --get snapshot)
+   TURN_LINE=$(grep -F 'image draw:' <<<"$TURN_SNAPSHOT" | grep -m1 -F '[cursor=pointer]')
+   [[ $TURN_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
    bun verify browser snapshot --until-text 'group "Tools 4"'
    bun verify browser click --role group --name 'Tools 4'
    SNAPSHOT=$(bun verify browser snapshot --until-text 'A heron standing in a pond at dawn.' --until-text 'Make the sky pink.' --until-text 'image-test-1' --until-text "$FIRST.png" --get snapshot)

@@ -168,8 +168,9 @@ under a name, lay the screen out again, and restore the saved layout in one call
     the browser's device session, so give the user's answer with the action `--step approve`. Before
     the approve action, script the model's text for the turn that the approval starts, with
     `action script-reply`. The page loaded the package's script, which set `ripples` to 7, and read
-    the declared fetch from the test site. When the page shows "Failed" and a code, the fetch was
-    refused or not ready: report the code.
+    the declared fetch from the test site. The page sets no text colour, so its text is black on the
+    black screen and the screenshot does not show it; the snapshot lists it. When the page shows
+    "Failed" and a code, the fetch was refused or not ready: report the code.
 
     ```bash
     bun verify action layout-on-device --step package --text 'The tide page is up.' --expect-data '{"replies":3}'
@@ -178,9 +179,9 @@ under a name, lay the screen out again, and restore the saved layout in one call
     bun verify action script-reply --text 'Thanks, I have your answer.'
     bun verify action layout-on-device --step approve --text 'Approved.' --expect-data '{"replies":1}'
     bun verify proposals --tool device.region --waiting none --wait-ms 10000
-    bun verify browser snapshot --until-text 'Tide 14:05 ripples 7'
+    SNAPSHOT=$(bun verify browser snapshot --until-text 'Tide 14:05 ripples 7' --get snapshot)
+    [[ $SNAPSHOT != *'Failed'* ]]
     bun verify browser screenshot
-    bun verify judge 'The pond region shows Tide 14:05 ripples 7 and no Failed message.'
     ```
 
 ## End state
