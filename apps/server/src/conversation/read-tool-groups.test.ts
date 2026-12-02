@@ -14,6 +14,7 @@ function setupTest() {
         'image.draw',
       ],
       serverIDs: ['tracker'],
+      isOwnTool: (name: string) => !name.startsWith('tracker.'),
     },
     context: { ownerName: 'Robin', serverDescriptions: {} },
     listed: ['memory.recall', 'phone.send', 'phone.read', 'gmail.read', 'image.draw', 'tracker.*'],
@@ -54,4 +55,15 @@ test('it uses the description that the config gives a server', async () => {
   });
 
   expect(lines).toContainEqual({ id: 'tracker', text: 'issues and releases' });
+});
+
+test('it lists the group of a server whose tool shares the name of a loaded tool', async () => {
+  const lines = await readToolGroups({
+    listed: ['call.*'],
+    registry: { toolNames: ['call.hang_up'], serverIDs: ['call'], isOwnTool: () => false },
+    context: { ownerName: 'Robin', serverDescriptions: { call: 'a phone line' } },
+    readHeldBackTools: () => Promise.resolve([]),
+  });
+
+  expect(lines).toStrictEqual([{ id: 'call', text: 'a phone line' }]);
 });
