@@ -20,6 +20,7 @@ test.each([
   'task.list',
   'task.report',
   'turn.end_silently',
+  'call.hang_up',
 ])('it keeps %s loaded', (name) => {
   expect(isToolDeferred(name)).toBe(false);
 });

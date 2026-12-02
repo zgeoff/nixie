@@ -52,11 +52,11 @@ session.
 ## Deferred tools
 
 Every tool a request carries costs tokens on every call, so the endpoint lists most tools as
-deferred. The `tools/list` of a run marks each tool outside a fixed list of 18 with
-`_meta['anthropic/alwaysLoad']: false`. The 18 are the memory, notebook, log, skill, time, web
+deferred. The `tools/list` of a run marks each tool outside a fixed list of 19 with
+`_meta['anthropic/alwaysLoad']: false`. The 19 are the memory, notebook, log, skill, time, web
 fetch, search, reminder-setting, task-messaging and turn-ending tools that most turns need, and
-`modules/tools` keeps the list in one place. A tool that a connected MCP server exposes is never on
-the list.
+`call.hang_up`, so a call ends with no search first. `modules/tools` keeps the list in one place. A
+tool that a connected MCP server exposes is never on the list.
 
 On a Claude profile the guest gives the CLI the `ToolSearch` tool, which turns on tool search. The
 CLI then leaves each marked tool out of the request's `tools`, and names it in a note to the model.

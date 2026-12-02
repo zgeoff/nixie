@@ -19,6 +19,7 @@ const loadedToolNames: ReadonlySet<string> = new Set([
   'task.list',
   'task.report',
   'turn.end_silently',
+  'call.hang_up',
 ]);
 
 export function isToolDeferred(name: string): boolean {
