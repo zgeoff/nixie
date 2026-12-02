@@ -1,21 +1,21 @@
 # The Agent SDK contract suite
 
-Each probe in
-[`guests/conversation/evals/sdk-contract/`](../../../guests/conversation/evals/sdk-contract/) runs
-the Agent SDK version that `bun.lock` pins against the model, and checks one behaviour that nixie's
-guests or designs rely on, so an SDK bump that changes one of them fails the suite. The probes run
-Haiku 5.5 by default, with options that mirror the guest's. `NIXIE_SDK_CONTRACT_MODEL` names another
-model, and `NIXIE_SDK_CONTRACT_BASE_URL` another base URL. With a model set, the suite also sets the
-CLI's small-model variables to it, as the guest does. The probes run in a config directory of their
-own, and read the stream, the hooks and the session transcript rather than the model's prose
-wherever the SDK exposes the answer.
+The suite holds one probe for each behaviour of the Agent SDK that nixie's guests or designs rely
+on. It runs each probe against the model, on the SDK version that `bun.lock` pins, so an SDK bump
+that changes one of those behaviours fails the suite. The probes run Haiku 5.5 by default, with
+options that mirror the guest's. `NIXIE_SDK_CONTRACT_MODEL` names another model, and
+`NIXIE_SDK_CONTRACT_BASE_URL` another base URL. With a model set, the suite also sets the CLI's
+small-model variables to it, as the guest does. The probes run in a config directory of their own,
+and read the stream, the hooks and the session transcript rather than the model's prose wherever the
+SDK exposes the answer.
 
 Each probe is a function in the conversation guest's
-[sdk-contract](../../../guests/conversation/src/sdk-contract/) folder. This suite runs it against
-the model, and the guest's Agent SDK tests run it against a stub model on every pull request. Only
-this suite runs `model-grant`, because only the real broker replaces the placeholder credential, and
-the `mod-policy` case where a hook wedges the hooks worker, because the case waits for the CLI's
-watchdog to fire.
+[sdk-contract](../../../guests/conversation/src/sdk-contract/) folder. The test files in
+[`guests/conversation/evals/sdk-contract/`](../../../guests/conversation/evals/sdk-contract/) run
+each one against the model, and the guest's Agent SDK tests run it against a stub model on every
+pull request. Only this suite runs `model-grant`, because only the real broker replaces the
+placeholder credential, and the `mod-policy` case where a hook wedges the hooks worker, because the
+case waits for the CLI's watchdog to fire.
 
 ## The probes
 

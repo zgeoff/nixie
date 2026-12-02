@@ -57,5 +57,4 @@ Each set below has its labels committed with it, and its pass rule is no wrong c
   beside facts with no time limit or a vague one, and passes.
 
 The checker's answer schema puts the reason before the verdict, and the prompt marks the quoted
-evidence as `«evidence»`, so a model reads it as the owner's own words and not as someone else's
-speech.
+evidence as `«evidence»`, so a model reads it as the owner's own words.

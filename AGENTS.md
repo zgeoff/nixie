@@ -89,6 +89,9 @@ Boundaries:
 - A lib tagged `server-only`, such as `libs/db`, is closed to guests and clients.
 - An adapter depends only on the module that owns its interface. The tags allow any module, so check
   this rule yourself in review.
+- When `turbo boundaries` or an import-zones error refuses an import, move the code to the package
+  that owns it. Loosen a tag or a zone only when the user agrees, because each one records a choice
+  about architecture.
 
 The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
