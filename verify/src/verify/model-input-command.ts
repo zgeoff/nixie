@@ -17,8 +17,6 @@ interface ModelInputContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// The `model input` command waits for the model's last input to hold --contains and lack --lacks,
-// and returns it.
 export const modelInputCommand = {
   path: ['model', 'input'],
   summary:

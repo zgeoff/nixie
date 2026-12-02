@@ -6,8 +6,7 @@ const argsSchema = z.strictObject({
   reset: z.boolean().default(false),
 });
 
-// The `sign-in` command signs the browser in, as each journey that needs a session starts. It
-// drives no feature of its own, so it never counts as a drive for `done`.
+// It drives no feature of its own, so it never counts as a drive for `done`.
 export const signInCommand = {
   path: ['sign-in'],
   summary:

@@ -7,8 +7,6 @@ const argsSchema = z.strictObject({
   minOpened: z.int().nonnegative().optional(),
 });
 
-// The `live opens` command counts the live streams the browser opened since `up`; --opened checks
-// the count, and --min-opened checks that it is at least that many.
 export const liveOpensCommand = {
   path: ['live', 'opens'],
   summary:

@@ -19,8 +19,7 @@ interface TaskContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// The `task` command checks one task's state and last record, and returns the list with the
-// matched task in `task`, so a journey reads its ID with `--get task.taskID`.
+// `data.task` holds the matched task, so a journey reads its ID with `--get task.taskID`.
 export const taskCommand = {
   path: ['task'],
   summary:

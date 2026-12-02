@@ -13,9 +13,7 @@ interface ModelInputWait {
 
 const defaultWaitMs = 10_000;
 
-// Reads the model's last input until it holds the text and lacks the text in `lacks`, and fails
-// with `check-failed` when it does not in time. The failure carries no input as data: the text in
-// `lacks` may sit in it.
+// The failure carries no input as data: the text in `lacks` may sit in it.
 export async function waitForModelInput(
   readInput: () => Promise<{ readonly text: string }>,
   wait: ModelInputWait,
