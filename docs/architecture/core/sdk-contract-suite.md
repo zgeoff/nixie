@@ -87,7 +87,8 @@ case waits for the CLI's watchdog to fire.
 
 ## Run it
 
-The [SDK contract suite runbook](../../runbooks/sdk-contract-suite.md) gives where the suite runs,
-the steps to run it by hand on each Agent SDK bump, and what to do when a probe fails. The
-deployment repo's preview service also runs the suite on each pull request that changes the SDK
-version, and posts the result as the `sdk-contract` commit status.
+nixie's `sdk-contract` job runs the suite on each pull request that changes the SDK version, on
+Claude Haiku through OpenRouter, and posts the result as the `sdk-contract` check. The check is
+optional, because it runs only on an SDK bump. The
+[SDK contract suite runbook](../../runbooks/sdk-contract-suite.md) gives the job's secret and model,
+where a by-hand run in an imp goes, and what to do when a probe fails.

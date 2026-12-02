@@ -113,11 +113,13 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
   configurable defaults for tuning values without asking.
 - **Repo-sync PRs.** A sync PR that repo-sync opens merges without asking, once CI is green.
 - **Agent SDK bump PRs.** Never merge a PR that changes the `@anthropic-ai/claude-agent-sdk` version
-  until it has a comment with the output of the SDK contract suite. The output must show every test
-  of the `test:model-api` lane passing at the PR's head commit. No CI job runs the suite, because CI
-  holds no model credential. Have an agent in an [imp](docs/glossary.md) run it by hand and post the
-  comment, following the [SDK contract suite runbook](docs/runbooks/sdk-contract-suite.md). Renovate
-  labels such a PR `agent-sdk` and never merges it.
+  until its `sdk-contract` check has passed at the PR's head commit. The job in
+  `.github/workflows/sdk-contract.yml` runs the `test:model-api` lane through OpenRouter on such a
+  PR. The check is optional, because it runs only on an SDK bump, so never add it to the required
+  checks. For a fork's PR, which gets no secret, have an agent in an [imp](docs/glossary.md) run the
+  suite by hand and post the output as a comment, following the
+  [SDK contract suite runbook](docs/runbooks/sdk-contract-suite.md). Renovate labels such a PR
+  `agent-sdk` and never merges it.
 - **Plans.** Put a plan for work about to be built in its Linear issue or its PR, never in `docs/`.
   Keep planned work, open choices and later stages in the nixie project in Linear.
 

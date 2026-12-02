@@ -2,17 +2,41 @@
 
 The [Agent SDK contract suite](../architecture/core/sdk-contract-suite.md) is a set of probes. Each
 probe runs the Agent SDK version that `bun.lock` pins, sends the model one query, and checks one
-behaviour that nixie relies on. No CI job in this repo runs the suite, because its CI holds no model
-credential.
+behaviour that nixie relies on.
 
-When a pull request changes the `@anthropic-ai/claude-agent-sdk` version, run the suite by hand at
-its head commit. Post the output on the pull request. Merge the pull request only after that comment
-shows every probe passing, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
+On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
+[`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the suite and posts the result
+as the `sdk-contract` check. A by-hand run in an imp stays available, for a run on another SDK
+version or on Claude itself. Merge the pull request only after the suite passes at its head commit,
+as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
 
-## Where it runs
+## The sdk-contract job
 
-Run the suite inside an [imp](../glossary.md), a sandboxed microVM. The imp's broker removes the
-credential from each request to the model API, and adds the real one:
+The job runs when a pull request from a branch of this repository opens, reopens or gets a push. It
+runs the `test:model-api` lane only when the diff of the root `package.json` or `bun.lock` changes a
+line that names the SDK package. Otherwise the job passes without running the suite. A pull request
+from a fork gets no secrets, so the job passes for it without running the suite, and a person runs
+the suite by hand.
+
+The job runs Claude Haiku through OpenRouter, on its Anthropic Messages endpoint
+`https://openrouter.ai/api`, with the model `anthropic/claude-haiku-5.5@preset/sdk-contract`. The
+`sdk-contract` preset in the OpenRouter account limits the model to the `anthropic` provider,
+because Claude Code sends no provider setting of its own.
+
+- Add the OpenRouter key as the repository Actions secret `OPENROUTER_API_KEY`, under Settings,
+  Secrets and variables, Actions. The job passes it to the suite as `ANTHROPIC_AUTH_TOKEN`.
+- Create the `sdk-contract` preset in OpenRouter, with the provider order `anthropic` and no
+  fallback to another provider.
+- Leave the check out of the required checks and the `main` ruleset. The job runs the suite only on
+  an SDK bump, so a required check would block every other pull request.
+
+A failing job names the probes that failed in its log. Act on each as
+[Act on a failing probe](#act-on-a-failing-probe) says.
+
+## Where a by-hand run goes
+
+Run the suite by hand inside an [imp](../glossary.md), a sandboxed microVM. The imp's broker removes
+the credential from each request to the model API, and adds the real one:
 
 - On an imp that a coding agent works in, the broker adds that agent's Claude subscription login.
 - On an imp with a model [grant](../glossary.md), the broker adds the grant's credential.
