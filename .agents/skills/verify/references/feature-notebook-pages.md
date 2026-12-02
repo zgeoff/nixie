@@ -69,7 +69,9 @@ Before you start:
    bun verify browser click --role link --name 'Winter diary'
    bun verify browser snapshot --until-text 'heading "Winter diary"' --until-text 'The assistant marked this note private. Its body is folded.' --until-text 'button "Open"' --until-no-text 'Dear diary, it snowed.'
    bun verify browser click --role button --name Open
-   bun verify browser snapshot --until-text 'Dear diary, it snowed.' --until-text 'Opened' --until-text 'link "Boiler notes"'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Dear diary, it snowed.' --until-text 'Opened' --until-text 'region "Links"' --until-text 'link "Boiler notes"' --get snapshot)
+   LINKS=$(awk '/- region "Links"/ { match($0, /^ */); depth = RLENGTH; inside = 1; next } inside { match($0, /^ */); if (RLENGTH <= depth) inside = 0; else print }' <<<"$SNAPSHOT")
+   [[ $LINKS == *'link "Boiler notes"'* ]]
    bun verify browser screenshot
    bun verify judge 'The body shows, a line that starts with Opened follows it, and the link Boiler notes sits under Links.'
    bun verify db query "select count(*) as opened from records where kind = 'notebook.private_opened'" --expect-data '{"rows":[{"opened":1}]}'
@@ -109,7 +111,9 @@ Before you start:
    ```bash
    FIRST_ID=$(bun verify db query "select f.short_id as id from notebook_links l join notebook_notes p on p.note_id = l.from_note_id join notebook_notes f on f.note_id = l.target_id where l.target_kind = 'note' and p.is_private = 1" --get 'rows[0].id')
    bun verify browser click --role link --name 'Boiler notes'
-   bun verify browser snapshot --until-text 'Version 1 of 1 · Retired' --until-text 'Winter diary' --until-url 'private=1'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Version 1 of 1 · Retired' --until-text 'region "Backlinks"' --until-text 'link "Winter diary"' --until-url 'private=1' --get snapshot)
+   BACKLINKS=$(awk '/- region "Backlinks"/ { match($0, /^ */); depth = RLENGTH; inside = 1; next } inside { match($0, /^ */); if (RLENGTH <= depth) inside = 0; else print }' <<<"$SNAPSHOT")
+   [[ $BACKLINKS == *'link "Winter diary"'* ]]
    bun verify browser click --role button --name Forget
    bun verify browser snapshot --until-text 'Forget for good' --until-text 'The model provider keeps anything nixie already sent it.'
    bun verify browser click --role button --name 'Forget for good'
@@ -138,7 +142,8 @@ Before you start:
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Forget the diary note.' --reply 'The diary note is forgotten.' --wait-ms 60000
    bun verify browser goto '/notebook?private=1'
-   bun verify browser snapshot --until-no-text 'Loading notes' --until-no-text 'link "Winter diary"' --until-no-text 'link "Boiler notes"'
+   bun verify db query "select count(*) as replies from records where kind = 'model.reply' and thread = 'conversation' and sequence > (select max(sequence) from records where kind = 'owner_message' and thread = 'conversation')" --expect-data '{"rows":[{"replies":1}]}'
+   bun verify browser snapshot --until-text 'heading "Notebook"' --until-text 'checkbox "Show private" [checked]' --until-no-text 'Loading notes' --until-no-text "The notes can't load." --until-no-text 'link "Winter diary"' --until-no-text 'link "Boiler notes"'
    bun verify db query "select json_extract(payload, '$.by') as by, count(*) as n from records where kind = 'erasure.finished' and json_extract(payload, '$.kind') = 'note' and json_extract(payload, '$.shortID') = '$PRIVATE_ID' group by by order by by" --expect-data '{"rows":[{"by":"assistant","n":1}]}'
    ```
 
