@@ -1144,7 +1144,9 @@ test('it tries a search again after a server error, up to the attempts that the 
 
   const sending = sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
 
-  await waitFor(() => expect(kagiStore.requests.findMany()).toHaveLength(1));
+  await waitFor(() => {
+    expect(kagiStore.requests.findMany()).toHaveLength(1);
+  });
 
   await waitFor(() => {
     clock.advance(250);
@@ -1191,7 +1193,9 @@ test('it returns the search of a retry that follows a server error as a success'
     'Every 30 minutes.',
   );
 
-  await waitFor(() => expect(kagiStore.requests.findMany()).toHaveLength(1));
+  await waitFor(() => {
+    expect(kagiStore.requests.findMany()).toHaveLength(1);
+  });
 
   await waitFor(() => {
     clock.advance(250);
@@ -1249,7 +1253,9 @@ test('it waits the Retry-After time of a rate limit that Kagi answers, and then 
     'Every 30 minutes.',
   );
 
-  await waitFor(() => expect(kagiStore.requests.findMany()).toHaveLength(1));
+  await waitFor(() => {
+    expect(kagiStore.requests.findMany()).toHaveLength(1);
+  });
 
   await waitFor(() => {
     clock.advance(500);
