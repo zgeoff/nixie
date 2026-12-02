@@ -27,7 +27,8 @@ program installs. Add it with `bun add @heynixie/pulumi-k8s`.
 ## Features
 
 - **nixie's pod.** One replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
-  secrets and a git-sync container that follows your definitions repo on GitHub.
+  secrets and a git-sync container that follows your definitions repo on GitHub, retries a failed
+  fetch in place and serves its metrics on port 8081.
 - **The web client.** A Deployment that rolls out after nixie and reaches its API by short name.
 - **The backup.** A CronJob that runs the release's backup image on nixie's staging folder, on the
   node that holds nixie's volume, and ships each snapshot set to your 2 restic repositories.

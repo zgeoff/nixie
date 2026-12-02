@@ -59,6 +59,7 @@ test("it registers nixie's StatefulSet on the Service, the ConfigMap and the Sec
       template: {
         metadata: { labels: { app: 'nixie' } },
         spec: {
+          automountServiceAccountToken: false,
           terminationGracePeriodSeconds: 60,
           securityContext: {
             fsGroup: 10_001,
@@ -145,7 +146,12 @@ test("it registers nixie's StatefulSet on the Service, the ConfigMap and the Sec
                 { name: 'GITSYNC_SSH_KEY_FILE', value: '/etc/git-secret/ssh' },
                 { name: 'GITSYNC_SSH_KNOWN_HOSTS', value: 'true' },
                 { name: 'GITSYNC_SSH_KNOWN_HOSTS_FILE', value: '/etc/git-secret/known_hosts' },
+                { name: 'GITSYNC_MAX_FAILURES', value: '-1' },
+                { name: 'GITSYNC_HTTP_BIND', value: ':8081' },
+                { name: 'GITSYNC_HTTP_METRICS', value: 'true' },
               ],
+              ports: [{ name: 'git-sync', containerPort: 8081 }],
+              readinessProbe: { httpGet: { path: '/', port: 'git-sync' }, periodSeconds: 10 },
               volumeMounts: [
                 { name: 'definitions', mountPath: '/etc/nixie/definitions' },
                 { name: 'definitions-key', mountPath: '/etc/git-secret', readOnly: true },
@@ -519,6 +525,7 @@ test("it registers the web client's Deployment, which calls nixie's API by its S
       template: {
         metadata: { labels: { app: 'nixie-web' } },
         spec: {
+          automountServiceAccountToken: false,
           securityContext: { runAsNonRoot: true, seccompProfile: { type: 'RuntimeDefault' } },
           volumes: [{ name: 'tmp', emptyDir: {} }],
           containers: [
