@@ -94,11 +94,12 @@ starts nixie on a new, empty database.
    bun verify browser type --role textbox --name Message --value 'Forget the tide diary.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Forget the tide diary.' --reply 'The tide diary is forgotten.' --wait-ms 60000
+   if bun verify model received --text 'so do not act as if it were approved'; then false; fi
    bun verify action script-reply --text 'The export still waits for your approval.'
    bun verify browser type --role textbox --name Message --value 'Where does the export stand?'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Where does the export stand?' --reply 'The export still waits for your approval.' --wait-ms 60000
-   bun verify model received --text 'so do not act as if it were approved'
+   bun verify model received --text 'so do not act as if it were approved' --expect-data '{"requests":1}'
    bun verify db query "select json_extract(payload, '$.kind') as kind, json_extract(payload, '$.reason') as reason from records where kind = 'model.session_opened' and thread = 'conversation' order by sequence desc limit 1" --expect-data '{"rows":[{"kind":"rebuild","reason":"forget"}]}'
    bun verify browser snapshot --until-text 'session rebuilt from the log'
    bun verify proposals --tool memory.export --waiting pending
@@ -127,7 +128,9 @@ starts nixie on a new, empty database.
 
    ```bash
    bun verify browser click --text 'Run memory.export (export).'
-   bun verify browser snapshot --until-text 'How this came about' --until-text 'Message conversation: Your message: Export my memory, please.'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'list "How this came about"' --until-text 'Message conversation: Your message: Export my memory, please.' --get snapshot)
+   CHAIN=$(awk '/- list "How this came about"/ { match($0, /^ */); depth = RLENGTH; inside = 1; next } inside { match($0, /^ */); if (RLENGTH <= depth) { inside = 0; next } line = $0; sub(/^ +/, "", line); sub(/ \[ref=[^]]*\]/, "", line); print line }' <<<"$SNAPSHOT")
+   [[ $CHAIN == '- listitem: "Message conversation: Your message: Export my memory, please."' ]]
    bun verify browser click --role button --name 'Run memory.export'
    ```
 
