@@ -34,7 +34,8 @@ journey signs in as `hallway tablet`.
 
    ```bash
    bun verify browser click --role link --name Conversation
-   bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.'
+   REPLIES=$(bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.' --get replies)
+   [[ $REPLIES -gt 0 ]]
    bun verify conversation turn --message 'Show this photo on the screen in the hall.' --reply 'The hallway tablet shows the photo.'
    bun verify browser snapshot --until-text 'The hallway tablet shows the photo.' --until-no-text 'dialog' --until-no-text 'alert' --until-no-text 'region "Device view"'
    ```
