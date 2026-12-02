@@ -93,9 +93,9 @@ A `codex` profile holds `harness`, `base_url`, `credential`, `model`, `effort`, 
 `chatgpt_login`. `effort` is one of `low`, `medium`, `high`, `xhigh` and `max`. The harness runs the
 Codex CLI's app server in a sandbox on the codex image, with nixie's tool route as the CLI's only
 tool source. It has no session and no context window, so nixie sends it the whole history at each
-step. The guest starts each thread with a `model_context_window` far past any real context, because
-0.166.0 caps `model_auto_compact_token_limit` at 90% of the window and no other setting stops the
-CLI compacting inside a turn
+step. The guest starts each thread with a `model_context_window` far past any real context, so the
+CLI never compacts inside a turn. `model_auto_compact_token_limit` can't turn compaction off,
+because CLI 0.166.0 caps it at 90% of the window
 ([the spike's results](../../../research/codex-app-server/results.md#automatic-compaction)). It runs
 system tasks only, and has no conversation row yet. The CLI also lists 3 MCP resource tools that
 nixie cannot remove, so a model on this harness sees them beside nixie's tools.

@@ -52,8 +52,7 @@ session.
 
 ## Where a call stands
 
-The endpoint places each call of a token by 2 keys, which it reads from the call's tool-use ID and
-keeps only in memory:
+The endpoint places each call of a token by 2 keys, from what it holds in memory for that token:
 
 - **The response key** names the model response the call came in. The model runtime runs every tool
   call of one response before the model reads any of their results, so a call in the same response

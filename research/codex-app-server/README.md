@@ -25,7 +25,8 @@ login, does the CLI refresh its own token? Should the Codex guest use app-server
 - Codex sends `_meta.callId` on each `tools/call`, equal to the app-server item ID of that call.
   With the guest's catalog, `_meta.itemId` is the model's function call item, so 2 calls of one
   response carry 2 item IDs.
-- Every model request sets `parallel_tool_calls: true`, and no 0.166.0 setting changes it.
+- Every model request that offers tools sets `parallel_tool_calls: true`, and no 0.166.0 setting
+  changes it.
 - `model_context_window: 9000000000000` in `thread/start`'s `config` turns automatic compaction off.
   Without it, the CLI compacts mid-turn and app-server reports a `contextCompaction` item.
 - With `supports_websockets = true`, Codex tried a websocket first; with `false`, it sent HTTP only.
@@ -56,13 +57,13 @@ Expect 1 line per turn, ending `supports_websockets = true: completed`, and the 
 
 ## Results
 
-The [results](results.md) give each answer with the command over [`runs/luna-low/`](runs/luna-low/)
-and its output, the [capability table](results.md#capabilities), and the
-[item ID and compaction probe](results.md#item-ids-parallel-calls-and-automatic-compaction) over its
+The [results](results.md) hold each answer with its command over [`runs/luna-low/`](runs/luna-low/)
+and that command's output. They also hold the [capability table](results.md#capabilities), and the
+[item ID and compaction probe](results.md#item-ids-parallel-calls-and-automatic-compaction) with its
 own `runs/` folders.
 
 ## Untested
 
 `thread/revert`, the built-in `openai` provider, automatic compaction against a real model, failed
 model calls, a plan login against the real ChatGPT backend, and Codex inside an imp sandbox. The
-[untested list](results.md#untested) gives the rest.
+[untested list](results.md#untested) holds the rest.

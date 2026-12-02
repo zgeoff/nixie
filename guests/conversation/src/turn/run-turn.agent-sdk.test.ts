@@ -330,12 +330,10 @@ test('it reports each tool use with the model response it came in, one response 
   expect(toolUses).toStrictEqual([
     { type: 'tool_use', responseID: expect.toStartWith('msg_'), toolUseID: called[0] ?? '' },
     { type: 'tool_use', responseID: firstResponseID, toolUseID: called[1] ?? '' },
-    {
-      type: 'tool_use',
-      responseID: expect.not.stringMatching(`^${firstResponseID}$`),
-      toolUseID: called[2] ?? '',
-    },
+    { type: 'tool_use', responseID: expect.toStartWith('msg_'), toolUseID: called[2] ?? '' },
   ]);
+
+  expect(toolUses[2]?.responseID).not.toBe(firstResponseID);
 });
 
 test('it reports the context of the last model call and the profile cap at the turn end', async () => {

@@ -356,9 +356,9 @@ reach the model as plain functions. A scripted stand-in serves `/v1/responses` a
 request body and the `call_id` of each function call it served. It never needs a key, and no request
 leaves the machine. [`pick-scripted-reply.ts`](pick-scripted-reply.ts) picks each reply, and serves
 one call at a time to a request that sets `parallel_tool_calls: false`, as the model API does. The
-tool server holds a call for the topic `slow` for 2 seconds, which shows whether 2 calls overlap.
-Each scenario writes `summary.json`, `model-api.json`, `mcp.json`, `rpc.json` and `scenario.json` to
-`runs/<scenario>/`.
+tool server holds a call for the topic `slow` for 2 seconds, so the gap between 2 calls shows
+whether they overlap. Each scenario writes `summary.json`, `model-api.json`, `mcp.json`, `rpc.json`
+and `scenario.json` to `runs/<scenario>/`.
 
 ```bash
 PATH=<dir_of_codex_0.166.0>:$PATH bun probe-item-ids.ts
@@ -393,7 +393,7 @@ null and has no such call [measured].
 
 ### No setting stops parallel calls
 
-Every request the CLI sent for a turn set `parallel_tool_calls: true`, under each setting the probe
+Every model request that offered tools set `parallel_tool_calls: true`, under each setting the probe
 tried [measured]:
 
 | Scenario                  | Setting                                                                      | `parallel_tool_calls` | Gap between the 2 calls of response 1 |
@@ -402,8 +402,8 @@ tried [measured]:
 | `item-ids-catalog-serial` | catalog entry `supports_parallel_tool_calls: false`                          | `true`                | 2014 ms                               |
 | `item-ids-mcp-parallel`   | `thread/start` config `mcp_servers.nixie.supports_parallel_tool_calls: true` | `true`                | 3 ms: at once                         |
 
-`supports_parallel_tool_calls` under `[mcp_servers.<name>]` only decides whether the CLI runs a
-server's calls at once; it defaults to false, and leaves the model request alone [measured]. The
+`supports_parallel_tool_calls` under `[mcp_servers.<name>]` sets only whether the CLI runs a
+server's calls at once. It defaults to false, and leaves the model request alone [measured]. The
 0.166.0 catalog has no `supports_parallel_tool_calls` field: the binary's strings list the catalog's
 fields, and that name appears only among the MCP server and tool fields [measured]. The
 `thread/start` override took effect: in `item-ids-mcp-no-tools`,
