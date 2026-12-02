@@ -158,6 +158,87 @@ test('it reports the end of the guest stderr when the request cannot be sent to 
   });
 });
 
+test('it reports the end of the guest stderr when the guest exited before the request and its exit arrives after the send fails', async () => {
+  const ctx = setupTest();
+
+  const stderr = new TextEncoder().encode('EADDRINUSE: address already in use\n');
+
+  const exit = Promise.withResolvers<Awaited<ExecStream['exit']>>();
+
+  const session = ctx.startSession({
+    messages: { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) },
+    send: () => {
+      setTimeout(() => {
+        exit.resolve({
+          code: 1,
+          signal: null,
+          stderr: { bytes: stderr, totalBytes: stderr.byteLength, isCut: false },
+        });
+      }, 0);
+
+      return Promise.reject(new Error('stream closed'));
+    },
+    exit: exit.promise,
+    stop: () => new Promise(() => {}),
+  });
+
+  const result = await session.exchange({
+    request: { op: 'desktopShot' },
+    scan: () => Promise.resolve({ kind: 'pass' }),
+    scanText: () => Promise.resolve({ kind: 'pass' }),
+    timeoutMs: 1000,
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'broken',
+    message: 'stream closed',
+    stderrTail: 'EADDRINUSE: address already in use',
+  });
+});
+
+test('it reports the end of the guest stderr to a call that comes after the guest output failed', async () => {
+  const ctx = setupTest();
+
+  const stderr = new TextEncoder().encode('EADDRINUSE: address already in use\n');
+
+  const closed = Promise.withResolvers<void>();
+
+  const session = ctx.startSession(
+    {
+      messages: new ReadableStream<Uint8Array<ArrayBuffer>>({
+        start: (controller) => {
+          controller.error(new Error('stream closed'));
+        },
+      }),
+      send: () => Promise.resolve(),
+      exit: Promise.resolve({
+        code: 1,
+        signal: null,
+        stderr: { bytes: stderr, totalBytes: stderr.byteLength, isCut: false },
+      }),
+      stop: () => new Promise(() => {}),
+    },
+    () => {
+      closed.resolve();
+    },
+  );
+
+  await closed.promise;
+
+  const result = await session.exchange({
+    request: { op: 'desktopShot' },
+    scan: () => Promise.resolve({ kind: 'pass' }),
+    scanText: () => Promise.resolve({ kind: 'pass' }),
+    timeoutMs: 1000,
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'broken',
+    message: 'stream closed',
+    stderrTail: 'EADDRINUSE: address already in use',
+  });
+});
+
 test('it fails with a fixed message when a reply carries a key that the wire does not know', async () => {
   const ctx = setupTest();
 

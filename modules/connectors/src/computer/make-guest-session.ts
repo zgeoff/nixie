@@ -20,15 +20,17 @@ export interface OutOfCallScans {
   readonly scanText: ComputerScan;
 }
 
+interface BrokenResult {
+  readonly kind: 'broken';
+  readonly message: string;
+
+  // the end of the guest's stderr, when the guest ended with no reply
+  readonly stderrTail?: string;
+}
+
 type ExchangeResult =
   | { readonly kind: 'reply'; readonly reply: ComputerReply; readonly refusal: string | null }
-  | {
-      readonly kind: 'broken';
-      readonly message: string;
-
-      // the end of the guest's stderr, when the guest ended with no reply
-      readonly stderrTail?: string;
-    };
+  | BrokenResult;
 
 // what a VNC stream's owner hears from the guest
 interface VNCStreamListener {
@@ -78,8 +80,9 @@ interface ActiveCall {
 interface ActiveRef {
   current: ActiveCall | null;
 
-  // the end of the guest's stderr, once the guest's output has ended, for a call that comes after
-  ended: Promise<string> | null;
+  // how the guest ended, with the end of its stderr, once its output has ended or failed, for a
+  // call that comes after
+  ended: Promise<BrokenResult> | null;
 }
 
 // Reads the guest's frames for as long as the guest lives. A hop frame is a request about to leave.
@@ -98,6 +101,8 @@ export function makeGuestSession(options: GuestSessionOptions): GuestSession {
     exchange: (call) => exchange(options, active, call),
   };
 }
+
+const closedMessage = 'the guest closed its output with no reply';
 
 async function pumpFrames(
   options: GuestSessionOptions,
@@ -126,27 +131,35 @@ async function pumpFrames(
 
     closeStreams(streams);
 
-    active.ended = readStderrTail(options);
-
-    const stderrTail = await active.ended;
-
-    active.current?.reply.resolve(buildClosedResult(stderrTail));
-    options.onClosed?.();
+    await endGuest(options, active, closedMessage);
   } catch (error) {
     closeStreams(streams);
 
-    active.current?.reply.resolve({
-      kind: 'broken',
-      message: error instanceof Error ? error.message : String(error),
-    });
+    const message = error instanceof Error ? error.message : String(error);
 
-    options.onClosed?.();
+    if (error instanceof UnreadableFrameError) {
+      active.current?.reply.resolve({ kind: 'broken', message });
+      options.onClosed?.();
+
+      return;
+    }
+
+    await endGuest(options, active, message);
   }
 }
 
 type GuestFrame =
   | { readonly kind: 'vnc'; readonly frame: VNCFrame }
   | { readonly kind: 'computer'; readonly frame: ReturnType<typeof decodeComputerGuestFrame> };
+
+// a guest that still lives but sent a frame that cannot be read
+class UnreadableFrameError extends Error {
+  constructor(message: string) {
+    super(message);
+
+    this.name = 'UnreadableFrameError';
+  }
+}
 
 // A frame that cannot be read fails with a fixed message, because the parser's own message can name
 // a key or a value of the page's text, and the message reaches the log.
@@ -160,7 +173,7 @@ function readGuestFrame(bytes: Uint8Array): GuestFrame {
   try {
     return { kind: 'computer', frame: decodeComputerGuestFrame(bytes) };
   } catch {
-    throw new Error('the guest sent a frame that could not be read');
+    throw new UnreadableFrameError('the guest sent a frame that could not be read');
   }
 }
 
@@ -226,6 +239,30 @@ function closeStreams(streams: Map<string, VNCStreamListener>): void {
   }
 }
 
+// The guest's output has ended or failed, so the guest has gone. The running call and each later one
+// fail with the end of its stderr.
+async function endGuest(
+  options: GuestSessionOptions,
+  active: ActiveRef,
+  message: string,
+): Promise<void> {
+  active.ended = readEndedResult(options, message);
+
+  const ended = await active.ended;
+
+  active.current?.reply.resolve(ended);
+  options.onClosed?.();
+}
+
+async function readEndedResult(
+  options: GuestSessionOptions,
+  message: string,
+): Promise<BrokenResult> {
+  const stderrTail = await readStderrTail(options);
+
+  return { kind: 'broken', message, stderrTail };
+}
+
 const exitWaitMs = 2000;
 
 // The guest's output has ended, so its exit follows at once. A guest that never reports one leaves
@@ -242,12 +279,6 @@ async function readStderrTail(options: GuestSessionOptions): Promise<string> {
   } catch {
     return '';
   }
-}
-
-const closedMessage = 'the guest closed its output with no reply';
-
-function buildClosedResult(stderrTail: string): ExchangeResult {
-  return { kind: 'broken', message: closedMessage, stderrTail };
 }
 
 function openStream(
@@ -324,18 +355,20 @@ async function exchange(
 
   try {
     if (active.ended !== null) {
-      const stderrTail = await active.ended;
-
-      return buildClosedResult(stderrTail);
+      return await active.ended;
     }
 
-    await waitOrTimeOut(options.stream.send(encodeComputerMessage(call.request)), limit);
+    const sent = await waitOrTimeOut(sendRequest(options.stream, call), limit);
+
+    if (sent.kind === 'refused') {
+      return await (active.ended ?? readEndedResult(options, sent.message));
+    }
 
     return await waitOrTimeOut(running.reply.promise, limit);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    const stderrTail = await (active.ended ?? readKnownStderrTail(options.stream));
+    const stderrTail = await readKnownStderrTail(options.stream);
 
     return stderrTail === null
       ? { kind: 'broken', message }
@@ -345,10 +378,29 @@ async function exchange(
   }
 }
 
-// The tail of a guest whose exit is already known, so a request that failed to send to a guest that
-// has gone still reports why it went. A guest that still lives has no exit, and gives null at once.
-async function readKnownStderrTail(stream: ExecStream): Promise<string | null> {
-  const exit = await Promise.race([stream.exit, Promise.resolve(null)]);
+type SendOutcome =
+  | { readonly kind: 'sent' }
+  | { readonly kind: 'refused'; readonly message: string };
 
-  return exit === null ? null : buildStderrTail(exit.stderr.bytes);
+// A guest whose input refuses a request has gone, though its exit may not have arrived yet.
+async function sendRequest(stream: ExecStream, call: ComputerCall): Promise<SendOutcome> {
+  try {
+    await stream.send(encodeComputerMessage(call.request));
+
+    return { kind: 'sent' };
+  } catch (error) {
+    return { kind: 'refused', message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// The tail of a guest whose exit is already known, for a call that passed its time limit. A guest
+// that still lives has no exit, and gives null at once.
+async function readKnownStderrTail(stream: ExecStream): Promise<string | null> {
+  try {
+    const exit = await Promise.race([stream.exit, Promise.resolve(null)]);
+
+    return exit === null ? null : buildStderrTail(exit.stderr.bytes);
+  } catch {
+    return null;
+  }
 }
