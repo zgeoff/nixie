@@ -53,7 +53,7 @@ starts nixie on a new, empty database.
    FIRST=$(bun verify db query "select image_id from images order by created_at, rowid" --get 'rows[0].image_id')
    SECOND=$(bun verify db query "select image_id from images order by created_at, rowid" --get 'rows[1].image_id')
    TURN_SNAPSHOT=$(bun verify browser snapshot --until-text 'image draw:' --get snapshot)
-   TURN_LINE=$(grep -F 'image draw:' <<<"$TURN_SNAPSHOT" | grep -m1 -F '[cursor=pointer]')
+   TURN_LINE=$(awk -v text='image draw:' 'index($0, text) && index($0, "[cursor=pointer]") { print; exit }' <<<"$TURN_SNAPSHOT")
    [[ $TURN_LINE =~ \[ref=([a-z0-9]+)\] ]]
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    bun verify browser snapshot --until-text 'group "Tools 4"'

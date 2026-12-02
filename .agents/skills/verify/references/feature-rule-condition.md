@@ -50,7 +50,7 @@ must be empty. Before a second pass, run `bun verify up --restart` and `bun veri
    SNAPSHOT=$(bun verify browser snapshot --until-text 'Always asks' --until-text 'Allow memory.remember, until' --until-text 'when its condition holds.' --get snapshot)
    PATTERN='until .*[0-9]{2}:[0-9]{2}.*when its condition holds'
    [[ $SNAPSHOT =~ $PATTERN ]]
-   ITEM_LINE=$(grep -F -A3 'listitem "Allow memory.remember, until' <<<"$SNAPSHOT" | grep -m1 -F '[cursor=pointer]')
+   ITEM_LINE=$(awk -v text='listitem "Allow memory.remember, until' 'index($0, text) { left = 4 } left > 0 && index($0, "[cursor=pointer]") { print; exit } { left-- }' <<<"$SNAPSHOT")
    [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    SNAPSHOT=$(bun verify browser snapshot --until-text "nixie's note:" --until-text 'Only for facts about shared things.' --until-text 'The condition:' --until-text 'args.subject' --until-text 'is "shared"' --until-text 'Show the expression' --get snapshot)
