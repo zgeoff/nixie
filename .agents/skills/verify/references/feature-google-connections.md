@@ -37,7 +37,9 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
    bun verify browser type --role textbox --name 'Client ID' --value 'verify-client.apps.test'
    bun verify browser type --label 'Client secret' --value 'verify-secret-value'
    bun verify browser click --role button --name 'Register the client'
-   bun verify browser snapshot --until-text 'Registered OAuth client' --until-text 'Secret fingerprint' --until-text '/connections/google/return' --until-no-text 'verify-secret-value' --until-no-text 'button "Connect a Google account" [disabled]'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'region "Registered OAuth client"' --until-no-text 'verify-secret-value' --until-no-text 'button "Connect a Google account" [disabled]' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: Redirect URI\n\s+- definition \[ref=\w+\]: https?://[^\n]+/connections/google/return\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Secret fingerprint\n\s+- definition \[ref=\w+\]: [0-9a-f]{8}\n' <<<"$SNAPSHOT"
    ```
 
 3. Press Connect. The browser goes to the fake Google, which sends it back to nixie's return route.
@@ -46,8 +48,10 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
 
    ```bash
    bun verify browser click --role button --name 'Connect a Google account'
-   bun verify browser snapshot --until-url '/settings/connections/' --until-text 'verify@example.test' --until-text 'Scopes granted' --until-text 'Active' --until-text 'gmail.modify' --until-text 'calendar.events' --until-text 'calendar.calendarlist.readonly' --until-text 'drive' --until-no-text 'Missing scopes'
-   bun verify judge 'The heading of the page is verify@example.test.'
+   SNAPSHOT=$(bun verify browser snapshot --until-url '/settings/connections/' --until-text 'heading "verify@example.test" [level=1]' --until-text 'Scopes granted' --until-no-text 'Missing scopes' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: Account\n\s+- definition \[ref=\w+\]: verify@example\.test\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Status\n\s+- definition \[ref=\w+\]: Active\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Scopes granted\n\s+- definition \[ref=\w+\]: gmail\.modify, calendar\.events, calendar\.calendarlist\.readonly, drive\n' <<<"$SNAPSHOT"
    bun verify db query "select binding, status from connections" --expect-data '{"rows":[{"binding":"enabled","status":"active"}]}'
    ```
 
@@ -55,7 +59,9 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
 
    ```bash
    bun verify browser goto /settings/connections
-   bun verify browser snapshot --until-text 'link "verify@example.test"' --until-text 'Active'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'link "verify@example.test"' --get snapshot)
+   [[ $(grep -Ec '^      - listitem \[ref=' <<<"$SNAPSHOT") -eq 1 ]]
+   grep -Pzq 'link "verify@example\.test" \[ref=\w+\] \[cursor=pointer\]:\n[^\n]+\n\s+- generic \[ref=\w+\]: verify@example\.test · Active\n' <<<"$SNAPSHOT"
    ```
 
 5. Forget the connection from its page. The region "Forget status" holds 3 lines that start with
@@ -66,7 +72,10 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
    bun verify browser click --role link --name 'verify@example.test'
    bun verify browser click --role button --name 'Forget this connection'
    bun verify browser click --role button --name 'Forget for good'
-   bun verify browser snapshot --until-text 'Forget status' --until-text 'Erasure: done' --until-text 'Revocation: confirmed' --until-text 'Key backups' --until-text 'Forgotten' --until-text 'No account kept'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'region "Forget status"' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: Account\n\s+- definition \[ref=\w+\]: No account kept\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Status\n\s+- definition \[ref=\w+\]: Forgotten\n' <<<"$SNAPSHOT"
+   grep -Pzq 'region "Forget status" \[ref=\w+\]:\n\s+- paragraph \[ref=\w+\]: "Erasure: done\.[^\n]*\n\s+- paragraph \[ref=\w+\]: "Revocation: confirmed\.[^\n]*\n\s+- paragraph \[ref=\w+\]: "Key backups:[^\n]*\n' <<<"$SNAPSHOT"
    bun verify judge 'The region Forget status holds 3 lines, which start with Erasure: done, Revocation: confirmed and Key backups.'
    bun verify db query "select binding, status, refresh_token_sealed is null as no_token, account_sealed is null as no_account from connections" --expect-data '{"rows":[{"binding":"removed","status":"forgotten","no_token":1,"no_account":1}]}'
    ```
@@ -76,7 +85,9 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
 
    ```bash
    bun verify browser goto /settings/connections
-   bun verify browser snapshot --until-text 'link "Forgotten connection"' --until-text 'No account kept · Forgotten'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'link "Forgotten connection"' --until-no-text 'verify@example.test' --get snapshot)
+   [[ $(grep -Ec '^      - listitem \[ref=' <<<"$SNAPSHOT") -eq 1 ]]
+   grep -Pzq 'link "Forgotten connection" \[ref=\w+\] \[cursor=pointer\]:\n[^\n]+\n\s+- generic \[ref=\w+\]: No account kept · Forgotten\n' <<<"$SNAPSHOT"
    bun verify browser screenshot
    bun verify judge 'The list holds one item, a link named Forgotten connection, marked as forgotten with no account.'
    ```
