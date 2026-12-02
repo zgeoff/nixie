@@ -104,6 +104,17 @@ stay in the registry. The tool's `_meta`, its MCP annotations and its output sch
 Code in the tool list and never reach the model. That holds on the in-process transport and on
 Streamable HTTP servers built on either major version of the MCP SDK.
 
+Tool text can use the variables `{{ owner.name }}` and `{{ owner.nameAtSentenceStart }}`, the same
+two paths that the prompts fill from the config's `owner.name`. The registry fills them once, in the
+description and in each field description of the input schema, when it registers a tool of nixie's
+own. Tools that a source supplies, such as the tools of an MCP server, pass through as written, and
+a `{{` in their text neither fills nor throws. A path the registry holds no value for stops the
+server at startup. A test starts nixie with every feature on and checks the text of each tool: every
+input field has a description, no text says "the owner" or "the user", and the tools that every
+session loads stay within a character budget. An exemption list in
+[`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts) holds the
+tools that fail today, and a tool leaves it when its text passes.
+
 ### Tool names
 
 The Agent SDK shows the model each tool under its SDK name: `mcp__nixie__`, then nixie's own name
