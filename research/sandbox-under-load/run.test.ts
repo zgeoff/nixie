@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { expect, onTestFinished, test } from 'bun:test';
 // @boundaries-ignore a spike imports the repo's condition wait by path
 import { waitForCondition } from '../../libs/testing/src/wait/wait-for-condition';
-import { startProcessGroup } from './test-utils/start-process-group';
+import { startProcessGroup } from './src/test-utils/start-process-group';
 
 // The stub stands in for impz: it records each call, answers the reads the script makes, fails
 // `impz rm` when STUB_RM_FAILS is set, holds `impz new` for STUB_NEW_SECONDS, prints STUB_AUDIT as

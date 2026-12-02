@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @boundaries-ignore the spike runs the label command against the conversation guest's stub model
-import { startStubModel } from '../../guests/conversation/src/test-utils/start-stub-model.ts';
+import { startStubModel } from '@heynixie/conversation/test-utils';
 // @boundaries-ignore the spike reads its output the way the retrieval spike reads its files
 import { readJSONLines } from '../memory-retrieval/real-turns/read-json-lines.ts';
 import { renderCheckerInput } from './consent/render-checker-input.ts';

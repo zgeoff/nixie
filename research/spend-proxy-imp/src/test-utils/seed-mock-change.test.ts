@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 // @boundaries-ignore a spike imports the code it measures
-import { store } from '../../../apps/web/src/mocks/store.ts';
+import { store } from '../../../../apps/web/src/mocks/store.ts';
 import { seedMockChange } from './seed-mock-change.ts';
 
 test('it writes the records of a change in order, on the conversation unless a thread is named', async () => {

@@ -1,5 +1,5 @@
 // @boundaries-ignore a spike imports the code it measures
-import { store } from '../../../apps/web/src/mocks/store.ts';
+import { store } from '../../../../apps/web/src/mocks/store.ts';
 
 // One change the model makes on a real preview while the runner waits: the tasks it starts, then
 // the records it writes, in order.
