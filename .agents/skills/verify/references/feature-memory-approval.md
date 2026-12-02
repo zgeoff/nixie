@@ -45,8 +45,8 @@ item's fact would make nixie keep the item at once, with no proposal.
 2. Send the message. On `preview`, the journey first lists the items of the approvals page's
    "Memory" list, which can hold items from earlier passes. The loop reads the page until it has
    loaded, when it shows a list or "Nothing waits for your answer.". The message asks nixie to guess
-   a fact about you and remember it, and the snapshot waits up to 2 minutes for the message to show.
-   The judge line checks that a reply follows.
+   a fact about you and remember it. A second loop reads the page again until a reply from nixie
+   shows after the message. The judge line keeps that snapshot as evidence.
 
    ```bash
    bun verify browser goto /
@@ -171,8 +171,9 @@ item's fact would make nixie keep the item at once, with no proposal.
    ```
 
 9. On `local` only, forget the item from the memory page. The last snapshot waits until the
-   forgotten item's line shows a "forgotten" date, which appears once `erasure.finished` is written.
-   While the line reads "forgetting", the erasure is still open.
+   forgotten item's line, found by its short ID, ends in a "forgotten" date such as "Dec 2, 2026".
+   The date appears once `erasure.finished` is written. While the line reads "forgetting", the
+   erasure is still open.
 
    ```bash
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
@@ -192,7 +193,8 @@ item's fact would make nixie keep the item at once, with no proposal.
    When the "forgotten" date never shows, the command fails. Run step 10's queries by hand to see
    where the erasure stopped, and list the rows you got in your reply.
 
-10. On `local` only, check the erasure states of the forget and the memory page:
+10. On `local` only, check the erasure states of the forget and the memory page. The page shows "No
+    active item." and the forgotten item's entry, without the item's text:
 
     ```bash
     if [[ ${WRINGER_TARGET:-local} == local ]]; then

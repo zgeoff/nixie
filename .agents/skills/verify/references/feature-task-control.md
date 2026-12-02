@@ -88,8 +88,7 @@ Run `bun verify up --restart` and `bun verify doctor`, then start again at step 
    bun verify browser click --role button --name Resume
    ```
 
-8. Check the resumed task. Its `resume_state` is JSON `null`, which the query reads as the text
-   `null`.
+8. Check the resumed task. Its `resume_state` is a database NULL, so the query returns `cleared` 1.
 
    ```bash
    TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.resumed --wait-ms 10000 --get task.taskID)

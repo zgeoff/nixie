@@ -79,8 +79,9 @@ starts nixie on a new, empty database.
    conversation's session, so the next turn opens a new one from the event log. Write 2 notes, read
    the short ID of the private one, forget that note, and ask about the export in the turn after the
    forget. The last turn's request holds the proposal line of the `task-state` message, which the
-   rebuilt session's first turn carries: the held export call still waits for your answer. The
-   thread shows the marker "session rebuilt from the log", and the rebuild leaves the call held.
+   rebuilt session's first turn carries: the held export call still waits for your answer. No
+   request before that turn holds the line, and exactly one holds it after. The thread shows the
+   marker "session rebuilt from the log", and the rebuild leaves the call held.
 
    ```bash
    bun verify action script-reply --notebook '{"title":"Tide notes","body":"The tide table is on the fridge.","privateTitle":"Tide diary","privateBody":"Low tide at dawn."}' --text 'The tide notes are written.'
@@ -94,7 +95,7 @@ starts nixie on a new, empty database.
    bun verify browser type --role textbox --name Message --value 'Forget the tide diary.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Forget the tide diary.' --reply 'The tide diary is forgotten.' --wait-ms 60000
-   if bun verify model received --text 'so do not act as if it were approved'; then false; fi
+   if bun verify model received --text 'so do not act as if it were approved'; then false; else [[ $? -eq 1 ]]; fi
    bun verify action script-reply --text 'The export still waits for your approval.'
    bun verify browser type --role textbox --name Message --value 'Where does the export stand?'
    bun verify browser click --role button --name Send
@@ -123,8 +124,9 @@ starts nixie on a new, empty database.
 
 7. Expand the item, check the chain that the card lists, then approve the call. The approve button
    is named "Run memory.export". The conversation made this call itself, in the turn that the user's
-   message woke, so the chain is that message alone, with no entry for a task. To check a chain that
-   runs through a task, follow [coding-session](feature-coding-session.md#held-spawn).
+   message woke, so the chain holds exactly one entry, that message, with no entry for a task. To
+   check a chain that runs through a task, follow
+   [coding-session](feature-coding-session.md#held-spawn).
 
    ```bash
    bun verify browser click --text 'Run memory.export (export).'

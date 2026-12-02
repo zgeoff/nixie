@@ -60,7 +60,8 @@ Before you start:
    bun verify browser snapshot --until-text 'Version 1 of 1' --until-text 'The boiler trips after a cold night.' --until-text 'This note links to nothing.' --until-text 'No note links here.' --until-no-text 'Winter diary'
    ```
 
-4. Tick "Show private", then open the private note and its body:
+4. Tick "Show private", then open the private note and its body. Its "Links" region holds the link
+   "Boiler notes":
 
    ```bash
    bun verify browser goto /notebook
@@ -104,9 +105,10 @@ Before you start:
    bun verify browser snapshot --until-text 'link "Boiler notes"'
    ```
 
-6. Follow the link to the retired first note, and forget it with no unretire first. The local test
-   build turns key backups off and stages no backup set. With backups on, the page shows "Key
-   backups: pending" until nixie publishes a backup set taken at or after the forget.
+6. Follow the link to the retired first note, whose "Backlinks" region holds the link "Winter
+   diary", and forget it with no unretire first. The local test build turns key backups off and
+   stages no backup set. With backups on, the page shows "Key backups: pending" until nixie
+   publishes a backup set taken at or after the forget.
 
    ```bash
    FIRST_ID=$(bun verify db query "select f.short_id as id from notebook_links l join notebook_notes p on p.note_id = l.from_note_id join notebook_notes f on f.note_id = l.target_id where l.target_kind = 'note' and p.is_private = 1" --get 'rows[0].id')
@@ -131,8 +133,8 @@ Before you start:
    ```
 
 8. Script a turn in which the assistant forgets the private note, send the message, and check that
-   both notes are gone. The 2 replies are the forget call and the reply. The forget of the first
-   note was checked in step 6.
+   both notes are gone. The 2 replies are the forget call and the reply, and exactly one reply
+   follows the message. The forget of the first note was checked in step 6.
 
    ```bash
    PRIVATE_ID=$(bun verify db query "select short_id as id from notebook_notes where state = 'active' and is_private = 1" --get 'rows[0].id')
