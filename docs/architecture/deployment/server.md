@@ -388,8 +388,8 @@ sops, the sandbox manifest, the model files, and ONNX Runtime's package with its
 alone. The bundle leaves ONNX Runtime out, because a bundle cannot hold a native addon. The image
 holds no Claude Code build, no backup tools and no other `node_modules`. It runs as a fixed non-root
 user with the data directory as its one volume, so the container runs with a read-only root
-filesystem. Never mount the Docker socket into nixie, because it gives root on the host. No
-reference deployment does.
+filesystem. Never mount the Docker socket into nixie, because a process that reaches a rootful
+Docker daemon controls the host. No reference deployment mounts it.
 
 At start, nixie loads the encoder from the image's model folder before it opens the database, and
 the start fails when the model does not load, so a broken image never runs with memory search on
