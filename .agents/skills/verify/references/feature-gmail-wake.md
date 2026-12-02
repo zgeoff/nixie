@@ -65,8 +65,8 @@ first.
    ```
 
 5. Deliver a mail that no rule matches, and let the account poll. Read the poll's cursor before and
-   after, and count only once its `polledAt` has moved: a poll that has not committed leaves every
-   count at 0 whatever the code does. The loop moves the clock again until it has.
+   after, and count only once its `polledAt` has moved forward: a poll that has not committed leaves
+   every count at 0 whatever the code does. The loop moves the clock again until it has.
 
    ```bash
    CURSOR_QUERY="select json_extract(c.value, '\$.polledAt') as polled_at from trigger_sources t, json_each(t.cursor) c where t.source_id = 'gmail'"

@@ -62,7 +62,9 @@ must be the only held call. Before you run it again, even after a failed pass, r
    bun verify calendar written --count 0
    ```
 
-5. Script a text reply for the turn that the call's outcome starts, then open the approvals page:
+5. Script a text reply for the turn that the call's outcome starts, then open the approvals page. It
+   holds one item for the invite, whose start the page shows in the browser's time zone. `date`
+   builds the expected start in the same zone, because the browser takes the host's zone.
 
    ```bash
    bun verify action script-reply --text 'The invitation is sent.' --expect-data '{"replies":1}'
@@ -74,8 +76,8 @@ must be the only held call. Before you run it again, even after a failed pass, r
    bun verify judge 'One collapsed item sits under "Routine", in the group "Conversation".'
    ```
 
-6. Expand the item, check its card, and approve it. Click by the item's text, which needs no
-   snapshot ref.
+6. Expand the item, check each field of its card, and approve it. Click the item by the ref of its
+   line in a snapshot taken just before the click.
 
    ```bash
    START=$(date -d '2026-12-02T12:00:00+11:00' '+%a %-d %b %Y, %H:%M')
