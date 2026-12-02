@@ -39,15 +39,20 @@ harness, and skips the audio steps 5 and 6.
    fi
    ```
 
-4. Wait for the page to show the reply. On `preview`, the snapshot waits up to 60 s for the message,
-   and the judge line checks the reply.
+4. Wait for the page to show the reply. On `preview`, the snapshot waits up to 60 s for the message
+   and for the spinner "nixie is working" to go. On both targets, the bash test checks that a reply
+   from "nixie" follows the message.
 
    ```bash
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
-     bun verify browser snapshot --until-text 'Where did the heron go?' --until-text 'The heron left the pond at dawn.'
+     S=$(bun verify browser snapshot --until-text 'Where did the heron go?' --until-text 'The heron left the pond at dawn.' --get snapshot)
+     REPLY='strong \[ref=[a-z0-9]+\]: nixie.*paragraph \[ref=[a-z0-9]+\]: The heron left the pond at dawn\.'
    else
-     bun verify browser snapshot --wait-ms 60000 --until-text 'Where did the heron go?'
+     S=$(bun verify browser snapshot --wait-ms 60000 --until-text 'Where did the heron go?' --until-no-text 'progressbar "nixie is working"' --get snapshot)
+     REPLY='strong \[ref=[a-z0-9]+\]: nixie'
    fi
+   AFTER=${S##*'text: Where did the heron go?'}
+   [[ $AFTER =~ $REPLY ]]
    bun verify judge 'The "Conversation" list ends with the message after "You", then a reply after "nixie".'
    ```
 
@@ -87,11 +92,11 @@ harness, and skips the audio steps 5 and 6.
 
 ## End state
 
-- On `local`, `conversation turn` passed.
-- The snapshot's "Conversation" list ends with the message after "You", then the reply after
-  "nixie": on `local`, "The heron left the pond at dawn.". A group with the turn's details can sit
-  between them.
-- On `local`, the snapshot lists an "Audio" list with "harbour.mp3 · 1:00" under the first audio
-  message. The turn's details name each call, "listen: What is in this recording?" and "listen: And
-  the second half?". The reply "The second half is quieter." ends the list.
+- On `local`, each `conversation turn` passed.
+- The snapshot of step 4 ends the "Conversation" list with the message after "You", then the reply
+  after "nixie": on `local`, "The heron left the pond at dawn.". A group with the turn's details can
+  sit between them.
+- On `local`, the last snapshot, in step 5, lists an "Audio" list with "harbour.mp3 · 1:00" under
+  the first audio message. The turn's details name each call, "listen: What is in this recording?"
+  and "listen: And the second half?". The reply "The second half is quieter." ends the list.
 - On `local`, step 6 found 2 `listen` calls that both returned a result.
