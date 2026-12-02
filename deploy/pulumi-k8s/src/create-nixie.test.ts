@@ -2,6 +2,7 @@ import { expect, mock, onTestFinished, test } from 'bun:test';
 import { core } from '@pulumi/kubernetes';
 import type { ResourceTransformation } from '@pulumi/pulumi';
 import { rootStackResource, runtime } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
 import { createNixie } from './create-nixie';
 import { buildChildURN } from './test-utils/build-child-urn';
 import { buildStubResourceMocks } from './test-utils/build-stub-resource-mocks';
@@ -1144,17 +1145,39 @@ test('it leaves every resource with the dependencies it had when none is given',
 
   await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
 
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  const expected: Record<string, string[]> = {
+    'kubernetes:apps/v1:StatefulSet::nixie': [
+      buildChildURN('kubernetes:core/v1:Service', 'nixie'),
+      buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-config'),
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-secrets'),
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-definitions-key'),
+    ],
+    'kubernetes:apps/v1:Deployment::nixie-web': [
+      statefulSetURN,
+      buildChildURN('kubernetes:core/v1:Service', 'nixie'),
+    ],
+    'kubernetes:batch/v1:CronJob::nixie-backup': [
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+      buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+      statefulSetURN,
+    ],
+  };
+
   expect(recorded.all()).toHaveLength(11);
-  expect(recorded.of('heynixie:k8s:Nixie', 'nixie')).toStrictEqual([]);
 
-  expect(recorded.of('kubernetes:apps/v1:Deployment', 'nixie-web')).toStrictEqual([
-    buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie'),
-    buildChildURN('kubernetes:core/v1:Service', 'nixie'),
-  ]);
+  expect(
+    Object.fromEntries(
+      nixieRegistrationKeys.map((key) => {
+        const [type, name] = key.split('::');
 
-  expect(recorded.of('kubernetes:batch/v1:CronJob', 'nixie-backup')).toStrictEqual([
-    buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
-    buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
-    buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie'),
-  ]);
+        invariant(type !== undefined && name !== undefined, 'a key is <type>::<name>');
+
+        return [key, recorded.of(type, name)];
+      }),
+    ),
+  ).toStrictEqual(
+    Object.fromEntries(nixieRegistrationKeys.map((key) => [key, expected[key] ?? []])),
+  );
 });

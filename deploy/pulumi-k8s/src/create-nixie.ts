@@ -122,8 +122,6 @@ function withDependsOn<Options extends CustomResourceOptions | ComponentResource
   return { ...opts, dependsOn: mergeDependsOn(opts.dependsOn ?? [], caller) };
 }
 
-// the caller's entries go in after the resource's own, each as its own entry, so Pulumi's
-// flattening keeps the resource's own when the caller's is an Output that is still unknown
 function mergeDependsOn(
   own: NonNullable<CustomResourceOptions['dependsOn']>,
   caller: CustomResourceOptions['dependsOn'],
