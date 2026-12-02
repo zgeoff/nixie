@@ -65,7 +65,7 @@ Before you start:
 
    ```bash
    bun verify db query "select json_extract(payload, '$.tool') as tool, json_extract(decision, '$.outcome') as outcome, json_extract(decision, '$.permissions[0].by') as by, json_extract(decision, '$.permissions[0].trust') as trust from records where kind = 'tool_called' and json_extract(payload, '$.tool') in ('web.fetch', 'computer.browser_open') order by sequence" --expect-data '{"rows":[{"tool":"web.fetch","outcome":"allow","by":"place","trust":"read"},{"tool":"computer.browser_open","outcome":"allow","by":"place","trust":"read"}]}'
-   bun verify db query "select count(distinct json_extract(decision, '$.permissions[0].placeID')) as places from records where kind = 'tool_called' and json_extract(payload, '$.tool') in ('web.fetch', 'computer.browser_open')" --expect-data '{"rows":[{"places":1}]}'
+   bun verify db query "select count(*) as calls, count(json_extract(decision, '$.permissions[0].placeID')) as placed, count(distinct json_extract(decision, '$.permissions[0].placeID')) as places from records where kind = 'tool_called' and json_extract(payload, '$.tool') in ('web.fetch', 'computer.browser_open')" --expect-data '{"rows":[{"calls":2,"placed":2,"places":1}]}'
    ```
 
 ## End state

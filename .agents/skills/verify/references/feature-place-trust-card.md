@@ -86,7 +86,7 @@ Before you start:
    bun verify proposals --tool computer.screen_click --waiting none --wait-ms 10000
    bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'proposals.settled' and json_extract(payload, '$.family') = 'action' order by sequence desc limit 1" --expect-data '{"rows":[{"outcome":"approved"}]}'
    bun verify db query "select json_extract(payload, '$.status') as status from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'computer.screen_click'" --wait-ms 10000 --expect-data '{"rows":[{"status":"done"}]}'
-   bun verify db query "select kind, trust, origin from places" --expect-data '{"rows":[{"kind":"site","trust":"read","origin":"added"}]}'
+   bun verify db query "select kind, domain, trust, origin from places" --expect-data '{"rows":[{"kind":"site","domain":"pages.test","trust":"read","origin":"added"}]}'
    bun verify db query "select count(*) as rules from records where kind like '%rule%'" --expect-data '{"rows":[{"rules":0}]}'
    ```
 
