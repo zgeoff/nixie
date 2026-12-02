@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import {
   buildContractEnv,
   collectToolCalls,
+  isContractRunEnabled,
   loadSessionTranscript,
   runEndTurnProbe,
 } from '@heynixie/conversation/sdk-contract';
 import invariant from 'tiny-invariant';
 
 // The probes call the model on the subscription, so only a contract run enables them.
-const isContractRun = process.env['NIXIE_SDK_CONTRACT'] === '1';
+const isContractRun = isContractRunEnabled(process.env);
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-contract-end-turn-'));

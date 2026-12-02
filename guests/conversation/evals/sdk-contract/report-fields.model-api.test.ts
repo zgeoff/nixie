@@ -2,10 +2,14 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildContractEnv, runReportFieldsProbe } from '@heynixie/conversation/sdk-contract';
+import {
+  buildContractEnv,
+  isContractRunEnabled,
+  runReportFieldsProbe,
+} from '@heynixie/conversation/sdk-contract';
 
 // The probe calls the model on the subscription, so only a contract run enables it.
-const isContractRun = process.env['NIXIE_SDK_CONTRACT'] === '1';
+const isContractRun = isContractRunEnabled(process.env);
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-contract-report-fields-'));

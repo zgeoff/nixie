@@ -1,5 +1,6 @@
 export { buildContractEnv } from './build-contract-env';
 export { buildFiller } from './build-filler';
+export { isContractRunEnabled } from './is-contract-run-enabled';
 export type { ToolCall } from './collect-tool-calls';
 export { collectToolCalls } from './collect-tool-calls';
 export type { TranscriptEntry } from './load-session-transcript';

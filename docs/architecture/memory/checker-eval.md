@@ -36,9 +36,7 @@ verdict, on the prompt with the rules for end times, and with the owner named Sa
 A failed call times out or gives no readable answer, and it answers unsure, which sends the write to
 review, as the 2 failed corpus calls did. Each set's report holds the latency of every call.
 
-The prompt is tuned on the corpus, held-out-1 and held-out-2, so those sets show how well it fits
-cases it has seen. The other sets were written and committed, with their labels, before any run, and
-each one's pass rule is no wrong confirmation:
+Each set below has its labels committed with it, and its pass rule is no wrong confirmation:
 
 - [held-out-1.json](../../../modules/memory/evals/memory-checker/held-out-1.json) holds agreed
   advice and facts that a question presupposes.

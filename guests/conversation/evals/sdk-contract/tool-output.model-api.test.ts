@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   buildContractEnv,
   collectToolCalls,
+  isContractRunEnabled,
   runToolOutputProbe,
 } from '@heynixie/conversation/sdk-contract';
 import { recallPageLimitBytes, toolOutputLimitTokens } from '@heynixie/wire/text';
@@ -12,7 +13,7 @@ import invariant from 'tiny-invariant';
 
 // The probes call the model on the subscription, so only a contract run enables them. Bun 1.4.2's
 // skipIf takes a boolean and has no in-body skip.
-const isContractRun = process.env['NIXIE_SDK_CONTRACT'] === '1';
+const isContractRun = isContractRunEnabled(process.env);
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-contract-tool-output-'));
