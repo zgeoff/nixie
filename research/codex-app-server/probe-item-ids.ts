@@ -8,7 +8,9 @@ import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
+// @boundaries-ignore a spike imports the code it measures
 import { buildCodexConfig } from '../../guests/codex/src/config/build-codex-config.ts';
+// @boundaries-ignore a spike imports the code it measures
 import { buildModelCatalog } from '../../guests/codex/src/config/build-model-catalog.ts';
 import { type ScriptedReply, pickScriptedReply } from './pick-scripted-reply.ts';
 import { runCodexAppServer } from './run-codex-app-server.ts';
