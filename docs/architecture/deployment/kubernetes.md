@@ -94,17 +94,16 @@ of the backup Secret. A deployment may name its own image, or a backup script th
 and that runs from a ConfigMap of a fixed name, because a restore Job outside the component mounts
 both by name.
 
-The deployment passes the namespace, the images, the configuration text, the encrypted secrets file,
-the age key, the volume's storage class and the backup's schedule, with the type of each in the
-component's `src/types.ts`. The namespace, its network policies, the image pull Secret and the
-ingress stay in the deployment's own program, because each depends on the cluster, the registry or
-the host name.
+Pass the component the namespace, the images, the configuration text, the encrypted secrets file,
+the age key, the volume's storage class and the backup's schedule. Its `src/types.ts` has the type
+of each. Keep the namespace, its network policies, the image pull Secret and the ingress in the
+deployment's own program, because each depends on the cluster, the registry or the host name.
 
-A deployment that creates something nixie needs first, such as a storage class, passes it in
+Pass something nixie needs first, such as a storage class that the deployment creates, in
 `dependsOn`, which takes the same value as Pulumi's own `dependsOn` option. Every resource the
-component registers waits for it, beside the waits the component sets itself: the web client waits
-for nixie, and the backup job waits for its Secret, for nixie and, when you set a script, for its
-ConfigMap. With no `dependsOn`, each resource waits only for the component's own.
+component registers waits for it, as well as for the waits the component sets itself: the web client
+waits for nixie, and the backup job waits for its Secret, for nixie and, when you set a script, for
+its ConfigMap. With no `dependsOn`, each resource waits only for the component's own.
 
 Each resource the component registers keeps a fixed Pulumi resource name, the name in its URN, and
 an alias to the stack as its parent. A stack that registered the same resources at its top level
