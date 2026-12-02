@@ -58,7 +58,7 @@ must be the only held call. Before you run it again, even after a failed pass, r
    is `queued`, with no action.
 
    ```bash
-   bun verify db query "select outcome from (select sequence, json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = 'conversation' order by sequence desc limit 3) order by sequence" --expect-data '{"rows":[{"outcome":"result"},{"outcome":"result"},{"outcome":"queued"}]}'
+   bun verify db query "select outcome, action_id from (select sequence, json_extract(payload, '\$.outcome') as outcome, json_extract(payload, '\$.actionID') as action_id from records where kind = 'tool_result' and thread = 'conversation' order by sequence desc limit 3) order by sequence" --expect-data '{"rows":[{"outcome":"result","action_id":null},{"outcome":"result","action_id":null},{"outcome":"queued","action_id":null}]}'
    bun verify proposals --tool gmail.reply --waiting pending --wait-ms 10000
    ```
 
@@ -84,7 +84,15 @@ must be the only held call. Before you run it again, even after a failed pass, r
    ITEM_LINE=$(awk -v text='Reply to reports@example.org from verify@example.test: ' 'index($0, text) && index($0, "[cursor=pointer]") { print; exit }' <<<"$SNAPSHOT")
    [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
    bun verify browser click --ref "${BASH_REMATCH[1]}"
-   bun verify browser snapshot --until-text 'reports@example.org (no permission)' --until-text 'Thanks, I will look at the sheet.' --until-text 'inReplyTo' --until-text 'replyWake' --until-text 'button "Send reply"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Always allow"' --until-text 'button "Defer"' --until-text 'button "Decline"'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'button "Send reply"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Always allow"' --until-text 'button "Defer"' --until-text 'button "Decline"' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: from\n\s+- definition \[ref=\w+\]: verify@example\.test\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: to\n\s+- definition \[ref=\w+\]: reports@example\.org \(no permission\)\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: subject\n\s+- definition \[ref=\w+\]: "Re: Q3 numbers"\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: text\n\s+- definition \[ref=\w+\]: Thanks, I will look at the sheet\.\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: message\n\s+- definition \[ref=\w+\]: \w+\.\w+\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: connection\n\s+- definition \[ref=\w+\]: \w+\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: inReplyTo\n\s+- definition \[ref=\w+\]: [^\n]+\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: replyWake\n\s+- definition \[ref=\w+\]: [^\n]+\n' <<<"$SNAPSHOT"
    bun verify browser click --role button --name 'Send reply'
    ```
 
