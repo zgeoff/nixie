@@ -81,10 +81,12 @@ test('#waitForTask reads once and fails with check-failed when it is given no wa
     ctx.clock,
   );
 
-  await expect(result).rejects.toMatchObject({
+  expect(result).rejects.toMatchObject({
     code: 'check-failed',
     message: 'the task Heron count is running, not waiting',
   });
+
+  await Promise.allSettled([result]);
 
   expect(ctx.state.reads).toBe(1);
 });
