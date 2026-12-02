@@ -28,7 +28,7 @@ test('#parseVoiceFiles reads the fixed lines from lines.yaml', () => {
     new Map([
       [
         'voice/lines.yaml',
-        'holding: Hang on.\nreconnect: Back.\ncouldnt_finish: Sorry.\nbudget: Out of money.\n',
+        'holding: Hang on.\nreconnect: Back.\ncouldnt_finish: Sorry.\nneeds_approval: Check your screen.\nbudget: Out of money.\n',
       ],
     ]),
   );
@@ -37,6 +37,7 @@ test('#parseVoiceFiles reads the fixed lines from lines.yaml', () => {
     holding: 'Hang on.',
     reconnect: 'Back.',
     couldntFinish: 'Sorry.',
+    needsApproval: 'Check your screen.',
     budget: 'Out of money.',
   });
 });

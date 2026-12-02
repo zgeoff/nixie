@@ -575,7 +575,7 @@ test('it sends no answer to the new session for a turn of the old session that e
             handOffID: 'h1',
             replies: ['You have two things today.'],
             replyRecordID: '12',
-            isFailed: false,
+            outcome: 'answered',
           }),
         );
 
@@ -623,7 +623,7 @@ test('it sends no answer for a turn that ends after a restart, which no hand-off
     handOffID: 'h1',
     replies: ['You have two things today.'],
     replyRecordID: '12',
-    isFailed: false,
+    outcome: 'answered',
   });
 
   expect({

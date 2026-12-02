@@ -9,6 +9,7 @@ export const voiceDefinitionsSchema = z.object({
     holding: z.string().min(1),
     reconnect: z.string().min(1),
     couldntFinish: z.string().min(1),
+    needsApproval: z.string().min(1),
     budget: z.string().min(1),
   }),
 });
@@ -23,6 +24,7 @@ export const defaultVoiceDefinitions: VoiceDefinitions = {
     holding: 'One moment.',
     reconnect: 'I dropped out for a second.',
     couldntFinish: "I couldn't finish that one.",
+    needsApproval: "That needs your approval. I've put it on your screen.",
     budget: 'The calls budget is used up for now, so I need to end this call.',
   },
 };

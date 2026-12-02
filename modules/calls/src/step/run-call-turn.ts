@@ -8,6 +8,7 @@ import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
 import { callHandedOffCodec } from '../record/call-handed-off-codec';
+import type { TurnOutcome } from '../types';
 import { renderNoSummaryReport } from '../utils/render-no-summary-report';
 import type { TurnReplies } from './read-turn-replies';
 import { readTurnReplies } from './read-turn-replies';
@@ -71,7 +72,7 @@ export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
 
     await sendAnswers(turn, [...pickHandOffIDs(turn.input.inbox), ...pickHandOffIDs(landed)], {
       replies: { texts: [], lastReplyRecordID: null },
-      isFailed: true,
+      outcome: 'failed',
     });
 
     await turn.hooks.endTurn(turn.callID);
@@ -96,7 +97,8 @@ export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
 
   const handOffIDs = await readTakenHandOffs(turn, ended.result, isLimited);
 
-  // A turn that ends on a proposal claims no outcome: the user has not answered it yet.
+  // A turn that ends on a proposal claims no outcome: the user has not answered it yet. A turn that
+  // passed a limit did not finish, so it is failed even when it left a proposal.
   const isProposed = await probeOpenProposalSince(turn.context.log.writer.db, {
     taskID: turn.input.taskID,
     afterSequence: startSequence,
@@ -104,7 +106,7 @@ export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
 
   await sendAnswers(turn, handOffIDs, {
     replies,
-    isFailed: isLimited || isProposed,
+    outcome: pickTurnOutcome({ isLimited, isProposed }),
   });
 
   await turn.hooks.endTurn(turn.callID);
@@ -174,7 +176,7 @@ async function readLandedHandOffs(turn: CallTurn): Promise<readonly LogRecord[]>
 
 interface AnswerOptions {
   readonly replies: TurnReplies;
-  readonly isFailed: boolean;
+  readonly outcome: TurnOutcome;
 }
 
 // The turn's one answer goes to each hand-off it took, oldest first, so each hand-off gets exactly
@@ -191,7 +193,7 @@ async function sendAnswers(
       handOffID,
       replies: options.replies.texts,
       replyRecordID: options.replies.lastReplyRecordID,
-      isFailed: options.isFailed,
+      outcome: options.outcome,
     });
   }
 }
@@ -269,4 +271,17 @@ async function readTakenHandOffs(
   return pickHandOffIDs(
     [...starting, ...live].toSorted((earlier, later) => earlier.sequence - later.sequence),
   );
+}
+
+interface TurnOutcomeFacts {
+  readonly isLimited: boolean;
+  readonly isProposed: boolean;
+}
+
+function pickTurnOutcome(facts: TurnOutcomeFacts): TurnOutcome {
+  if (facts.isLimited) {
+    return 'failed';
+  }
+
+  return facts.isProposed ? 'proposed' : 'answered';
 }

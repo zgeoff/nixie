@@ -34,6 +34,7 @@ const linesFileSchema = z.strictObject({
   holding: z.string().min(1).optional(),
   reconnect: z.string().min(1).optional(),
   couldnt_finish: z.string().min(1).optional(),
+  needs_approval: z.string().min(1).optional(),
   budget: z.string().min(1).optional(),
 });
 
@@ -82,6 +83,7 @@ export function parseVoiceFiles(texts: ReadonlyMap<string, string>): ParsedVoice
         holding: linesData?.holding ?? defaults.lines.holding,
         reconnect: linesData?.reconnect ?? defaults.lines.reconnect,
         couldntFinish: linesData?.couldnt_finish ?? defaults.lines.couldntFinish,
+        needsApproval: linesData?.needs_approval ?? defaults.lines.needsApproval,
         budget: linesData?.budget ?? defaults.lines.budget,
       },
     },

@@ -9,6 +9,7 @@ import { startCall } from '../start/start-call';
 import { probeStubbedCaller, startTestCalls } from '../test-utils';
 import { endCall } from '../utils/end-call';
 import { readCall } from '../utils/read-call';
+import type { TurnAnswer } from './send-turn-answer';
 import { sendTurnAnswer } from './send-turn-answer';
 
 async function setupTest() {
@@ -148,7 +149,7 @@ test('it says no holding line when the answer started before hold_after_ms', asy
     handOffID: 'h1',
     replies: ['You have two things today.'],
     replyRecordID: '12',
-    isFailed: false,
+    outcome: 'answered',
   });
 
   ctx.clock.advance(1500);
@@ -179,7 +180,7 @@ test('it sends the reply text to the speech layer as one final answer', async ()
     handOffID: 'h1',
     replies: ['You have two things today.', 'The first is at nine.'],
     replyRecordID: '12',
-    isFailed: false,
+    outcome: 'answered',
   });
 
   expect(ctx.speech.calls.filter((call) => call.method === 'answer')).toStrictEqual([
@@ -194,37 +195,40 @@ test('it sends the reply text to the speech layer as one final answer', async ()
 });
 
 test.each([
-  ['a turn that failed', ['half an answer'], true],
-  ['a turn that wrote no text', [' '], false],
-] as const)('it sends the fixed line for %s', async (_name, replies, isFailed) => {
-  const ctx = await setupTest();
+  ['a turn that failed', ['half an answer'], 'failed'],
+  ['a turn that wrote no text', [' '], 'answered'],
+] as const)(
+  'it sends the line that it could not finish for %s',
+  async (_name, replies, outcome) => {
+    const ctx = await setupTest();
 
-  ctx.speech.emit(ctx.sessionID, {
-    kind: 'hand_off',
-    handOffID: 'h1',
-    request: 'what is on today',
-  });
+    ctx.speech.emit(ctx.sessionID, {
+      kind: 'hand_off',
+      handOffID: 'h1',
+      request: 'what is on today',
+    });
 
-  await waitFor(async () => {
-    const thread = await ctx.readThread();
+    await waitFor(async () => {
+      const thread = await ctx.readThread();
 
-    expect(thread).toHaveLength(1);
-  });
+      expect(thread).toHaveLength(1);
+    });
 
-  await sendTurnAnswer(ctx.context, {
-    callID: ctx.callID,
-    taskID: ctx.taskID,
-    handOffID: 'h1',
-    replies,
-    replyRecordID: null,
-    isFailed,
-  });
+    await sendTurnAnswer(ctx.context, {
+      callID: ctx.callID,
+      taskID: ctx.taskID,
+      handOffID: 'h1',
+      replies,
+      replyRecordID: null,
+      outcome,
+    });
 
-  expect(ctx.speech.calls.at(-1)).toMatchObject({
-    method: 'answer',
-    text: "I couldn't finish that one.",
-  });
-});
+    expect(ctx.speech.calls.at(-1)).toMatchObject({
+      method: 'answer',
+      text: "I couldn't finish that one.",
+    });
+  },
+);
 
 test('it marks the reply with how much the user heard when they talk over an answered hand-off', async () => {
   const ctx = await setupTest();
@@ -247,7 +251,7 @@ test('it marks the reply with how much the user heard when they talk over an ans
     handOffID: 'h1',
     replies: ['You have two things today.'],
     replyRecordID: '12',
-    isFailed: false,
+    outcome: 'answered',
   });
 
   ctx.speech.emit(ctx.sessionID, { kind: 'cut', handOffID: 'h1', heardChars: 9 });
@@ -353,7 +357,7 @@ test('it interrupts no turn and marks no reply when the user talks over the fixe
     handOffID: 'h1',
     replies: ['I have sent it.'],
     replyRecordID: '12',
-    isFailed: true,
+    outcome: 'failed',
   });
 
   ctx.speech.emit(ctx.sessionID, { kind: 'cut', handOffID: 'h1', heardChars: 4 });
@@ -410,13 +414,13 @@ test('it sends one answer for a hand-off when its answer is sent twice', async (
     expect(thread).toHaveLength(1);
   });
 
-  const answer = {
+  const answer: TurnAnswer = {
     callID: ctx.callID,
     taskID: ctx.taskID,
     handOffID: 'h1',
     replies: [],
     replyRecordID: null,
-    isFailed: true,
+    outcome: 'failed',
   };
 
   await sendTurnAnswer(ctx.context, answer);
@@ -424,7 +428,7 @@ test('it sends one answer for a hand-off when its answer is sent twice', async (
   await sendTurnAnswer(ctx.context, {
     ...answer,
     replies: ['You have two things today.'],
-    isFailed: false,
+    outcome: 'answered',
   });
 
   expect(ctx.speech.calls.filter((call) => call.method === 'answer')).toHaveLength(1);
@@ -485,7 +489,7 @@ test('it records the fixed line of a failed turn as speech layer speech on the c
     handOffID: 'h1',
     replies: [],
     replyRecordID: null,
-    isFailed: true,
+    outcome: 'failed',
   });
 
   const thread = await ctx.readThread();
@@ -557,7 +561,7 @@ test('it sends no answer to the new speech session for a hand-off that the old s
     handOffID: 'h1',
     replies: ['You have two things today.'],
     replyRecordID: '12',
-    isFailed: false,
+    outcome: 'answered',
   });
 
   expect(ctx.speech.calls.filter((call) => call.method === 'answer')).toStrictEqual([]);

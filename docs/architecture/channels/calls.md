@@ -198,18 +198,18 @@ follows it. Of these kinds, only `call.rang`, `call.spoke` and `call.handed_off`
 user can ask nixie to forget. The user's dictated speech is an `owner_message`, whose text sits in
 its [erasable fields](../core/erasable-fields.md) as every message's text does.
 
-| Kind               | Thread       | What it records                                                                                                                                      |
-| ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `call.started`     | conversation | A call began, who began it and the ID of its task.                                                                                                   |
-| `call.answered`    | conversation | The starting session answered the call.                                                                                                              |
-| `call.ended`       | conversation | The call ended, with who ended it and how many minutes it charged.                                                                                   |
-| `call.spoke`       | call         | One line that the speech layer said, with its line ID: its own small talk, the holding line or the `couldnt_finish` line. It holds no other speaker. |
-| `call.handed_off`  | call         | A request that the speech layer passed to nixie's turn, with its short ID.                                                                           |
-| `call.heard_cut`   | call         | The user talked over a reply, and how many characters of it they heard.                                                                              |
-| `call.closing`     | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                         |
-| `call.rang`        | none yet     | nixie rang the user. The kind has a codec, and no code writes it yet.                                                                                |
-| `call.reconnected` | call         | The call moved to a new speech session, with the cause.                                                                                              |
-| `call.turn_timed`  | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                               |
+| Kind               | Thread       | What it records                                                                                                                                                                 |
+| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `call.started`     | conversation | A call began, who began it and the ID of its task.                                                                                                                              |
+| `call.answered`    | conversation | The starting session answered the call.                                                                                                                                         |
+| `call.ended`       | conversation | The call ended, with who ended it and how many minutes it charged.                                                                                                              |
+| `call.spoke`       | call         | One line that the speech layer said, with its line ID: its own small talk, the holding line, the `couldnt_finish` line or the `needs_approval` line. It holds no other speaker. |
+| `call.handed_off`  | call         | A request that the speech layer passed to nixie's turn, with its short ID.                                                                                                      |
+| `call.heard_cut`   | call         | The user talked over a reply, and how many characters of it they heard.                                                                                                         |
+| `call.closing`     | call         | The call ended, and its thread now runs a last turn that writes the summary.                                                                                                    |
+| `call.rang`        | none yet     | nixie rang the user. The kind has a codec, and no code writes it yet.                                                                                                           |
+| `call.reconnected` | call         | The call moved to a new speech session, with the cause.                                                                                                                         |
+| `call.turn_timed`  | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                          |
 
 The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call.ended` and
 `budget.charged` into one row per call, in the same transaction as each record. A call that nixie
@@ -266,14 +266,15 @@ small talk beside the hand-off that follows it. The call's task runs one turn ov
 read. When the turn ends, the module joins the text of all the turn's replies and sends it to the
 speech layer in one `answer` call for each hand-off the turn took: the ones it started with and the
 ones that landed during it, oldest first. A hand-off that already has its answer gets no second one.
-A turn that fails, passes a limit, ends with a proposal still waiting for the user, or writes no
-text sends the `couldnt_finish` line instead. The line claims no outcome, so the speech layer never
-makes one up, and the module writes it as a `call.spoke` record. A proposal counts when the turn's
-task asked for it or it sits on the call's thread, after the turn began. A turn that throws answers
-every hand-off that landed on the call's thread since it started, as one that fails does. A turn
-that the user cut sends nothing. Each hand-off it started with closes, with no answer and no holding
-line, and a hand-off that landed during it stays unread for the next turn to answer. A cut turn also
-drops a hang-up it asked for.
+A turn that fails, passes a limit or writes no text sends the `couldnt_finish` line instead. A turn
+that ends with a proposal still waiting for the user sends the `needs_approval` line, unless it also
+passed a limit, which makes it a turn that failed. Neither line claims an outcome, so the speech
+layer never makes one up, and the module writes it as a `call.spoke` record. A proposal counts when
+the turn's task asked for it or it sits on the call's thread, after the turn began. A turn that
+throws answers every hand-off that landed on the call's thread since it started, as one that fails
+does. A turn that the user cut sends nothing. Each hand-off it started with closes, with no answer
+and no holding line, and a hand-off that landed during it stays unread for the next turn to answer.
+A cut turn also drops a hang-up it asked for.
 
 When no answer has been sent `hold_after_ms` after a hand-off, the module sends the `holding` line
 through `say`. That line is not part of the answer. The module writes it as a `call.spoke` record
@@ -289,8 +290,8 @@ What a `cut` event does depends on when it arrives:
   characters heard. The next turn reads the reply split where the user stopped hearing it, both in a
   session that continues and in one that rebuilds.
 
-A cut on a hand-off that got the `couldnt_finish` line, or that a cut turn closed, does nothing: the
-speech layer spoke none of a reply, and the turn has ended.
+A cut on a hand-off that got the `couldnt_finish` or `needs_approval` line, or that a cut turn
+closed, does nothing: the speech layer spoke none of a reply, and the turn has ended.
 
 When the call ends, `call.closing` lands on the call's thread. The task's last turn reads it, writes
 the summary as its reply, and the step reports that reply to the conversation as a `report` message
@@ -346,8 +347,8 @@ Both places that hold settings are optional.
   [voice setup guide](../../guides/voice-calls.md) gives the steps.
 - The `voice/` folder of the [definitions](../core/definitions.md) holds `voice.yaml`, with `voice`,
   `hold_after_ms` and `price_per_minute`, and `lines.yaml`, with the fixed lines `holding`,
-  `reconnect`, `couldnt_finish` and `budget`. Every key is optional. A missing key takes its default
-  from `defaultVoiceDefinitions` in
+  `reconnect`, `couldnt_finish`, `needs_approval` and `budget`. Every key is optional. A missing key
+  takes its default from `defaultVoiceDefinitions` in
   [`voice-definitions-schema.ts`](../../../modules/calls/src/voice/voice-definitions-schema.ts),
   except `price_per_minute`, which has none. The sweep's interval and its limits for a `connecting`
   call and a reconnect wait are constants in

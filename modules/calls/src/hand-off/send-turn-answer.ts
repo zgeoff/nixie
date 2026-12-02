@@ -1,4 +1,4 @@
-import type { CallsContext } from '../types';
+import type { CallsContext, TurnOutcome } from '../types';
 import { pickAnswerText } from './pick-answer-text';
 import { writeFixedLine } from './write-fixed-line';
 
@@ -13,8 +13,7 @@ export interface TurnAnswer {
   // the record that holds the reply a cut marks, or null when the turn wrote none
   readonly replyRecordID: string | null;
 
-  // true when the turn failed, ended on a proposal or passed a limit
-  readonly isFailed: boolean;
+  readonly outcome: TurnOutcome;
 }
 
 // Sends the speech layer nixie's whole answer to a hand-off, as one `answer` call, when the turn
@@ -44,7 +43,7 @@ export async function sendTurnAnswer(context: CallsContext, answer: TurnAnswer):
 
   const answerText = pickAnswerText({
     replies: answer.replies,
-    isFailed: answer.isFailed,
+    outcome: answer.outcome,
     lines: context.readVoiceDefinitions().lines,
   });
 
