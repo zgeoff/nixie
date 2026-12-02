@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.139.0](https://github.com/zgeoff/nixie/compare/v0.138.0...v0.139.0) (2026-12-02)
+
+
+### Features
+
+* **memory:** search the whole log by words and by meaning ([#1727](https://github.com/zgeoff/nixie/issues/1727)) ([f5d8917](https://github.com/zgeoff/nixie/commit/f5d891781d5abee2cf0afddaab1384445a853285))
+
+
+### Bug Fixes
+
+* **channels:** send every push through the proxy whatever no_proxy says ([#1717](https://github.com/zgeoff/nixie/issues/1717)) ([13c3f7b](https://github.com/zgeoff/nixie/commit/13c3f7bb9d1c56343b44ee6adb90102f850abd23))
+* **pulumi-k8s:** drop the pods' token and run git-sync as cloud does ([#1722](https://github.com/zgeoff/nixie/issues/1722)) ([8d613e7](https://github.com/zgeoff/nixie/commit/8d613e79b28c29629bd736e19a25e51190a4733d))
+* **pulumi-k8s:** pin backups to nixie's node, use short service name ([#1713](https://github.com/zgeoff/nixie/issues/1713)) ([1f637bb](https://github.com/zgeoff/nixie/commit/1f637bbe1620a1c7f7a0b8c379ca4b9bc34e2cc8))
+
 ## [0.138.0](https://github.com/zgeoff/nixie/compare/v0.137.0...v0.138.0) (2026-12-01)
 
 
