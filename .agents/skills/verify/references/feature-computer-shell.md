@@ -58,8 +58,12 @@ even after a failed journey, run `bun verify up --restart` and `bun verify docto
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    bun verify browser snapshot --until-text 'group "Tools 2"'
    bun verify browser click --role group --name 'Tools 2'
-   bun verify browser snapshot --until-text 'hello from the shell' --until-text 'notes/hello.txt'
-   bun verify judge 'Under "Tools 2" are 2 tool calls. computer.write_file has the input path notes/hello.txt and text hello from the shell, and a result with isDiskNew true. computer.read_file has the input path notes/hello.txt, and a result with text hello from the shell and isDiskNew false.'
+   WRITE_IN='{ \"path\": \"notes/hello.txt\", \"text\": \"hello from the shell\" }'
+   WRITE_OUT='{ \"result\": { \"path\": \"notes/hello.txt\", \"bytes\": 20, \"isDiskNew\": true } }'
+   READ_IN='{ \"path\": \"notes/hello.txt\" }'
+   READ_OUT='{ \"result\": { \"path\": \"notes/hello.txt\", \"text\": \"hello from the shell\", \"isDiskNew\": false } }'
+   SNAPSHOT=$(bun verify browser snapshot --until-text "$WRITE_IN" --until-text "$WRITE_OUT" --until-text "$READ_IN" --until-text "$READ_OUT" --get snapshot)
+   [[ $SNAPSHOT == *'region "computer.write_file"'*"$WRITE_IN"*"$WRITE_OUT"*'region "computer.read_file"'*"$READ_IN"*"$READ_OUT"* ]]
    ```
 
 5. Check that the shell shows only its own processes. `use-computer --kind shell-processes` sends
@@ -98,9 +102,9 @@ even after a failed journey, run `bun verify up --restart` and `bun verify docto
 
    ```bash
    INPUT=$(bun verify model input --contains '\"exitCode\":0' --get text)
-   [[ $INPUT == *'bridge-main.ts'* && $INPUT == *'ps -e -o args='* ]]
-   printf '%s\n' "$INPUT"
-   bun verify judge 'The stdout of the computer.run result is exactly 2 lines, the bridge-main.ts line and the ps -e -o args= line, with no display server, remote-screen socket path or browser flag line.'
+   STDOUT=$(jq -r 'first(.[0].text | split("\n")[] | select(startswith("{\"exitCode\":0")) | fromjson | .stdout)' <<<"$INPUT")
+   mapfile -t LINES <<<"${STDOUT%$'\n'}"
+   [[ ${#LINES[@]} -eq 2 && ${LINES[0]} == *'bridge-main.ts '*'bash -lc ps -e -o args=' && ${LINES[1]} == 'ps -e -o args=' ]]
    ```
 
 ## End state
