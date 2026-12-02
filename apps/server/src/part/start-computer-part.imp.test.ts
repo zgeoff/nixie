@@ -164,6 +164,18 @@ async function setupTest() {
     return new TextDecoder().decode(result.stdout.bytes);
   };
 
+  // Runs a command as root in the computer sandbox that is already there, with no call to the
+  // computer first, and returns its exit code and output.
+  const runInSandbox = async (argv: readonly string[]) => {
+    const [sandbox] = await adapter.list('computer-desktop');
+
+    invariant(sandbox !== undefined, 'the computer sandbox exists');
+
+    const result = await sandbox.exec({ argv });
+
+    return { code: result.code, stdout: new TextDecoder().decode(result.stdout.bytes) };
+  };
+
   // A WebSocket server on a loopback port of the sandbox, run as root.
   const startSocketServer = async (port: number) => {
     await callComputer({ op: 'desktopShot' });
@@ -195,6 +207,7 @@ async function setupTest() {
     adapter,
     computer,
     execAsRoot,
+    runInSandbox,
     startSocketServer,
     runCommand,
     callComputer,
@@ -369,26 +382,35 @@ test.skipIf(!hasImpHost)(
     const ctx = await setupTest();
     const first = await ctx.callComputer({ op: 'desktopShot' });
 
-    invariant(first.status === 'reply' && first.reply.kind === 'desktop', 'the first guest shot');
+    expect(first).toMatchObject({ status: 'reply', refusal: null, reply: { kind: 'desktop' } });
 
-    const guestsBefore = await ctx.execAsRoot(['pgrep', '-f', '/app/computer[.]js']);
+    const guestsBefore = await ctx.runInSandbox(['pgrep', '-f', '/app/computer[.]js']);
 
-    // SIGTERM ends the guest through process.exit, as a time limit does, and its proxy socket stays.
-    const signalled = await ctx.execAsRoot([
-      'sh',
-      '-c',
-      "pkill -TERM -f '/app/computer[.]js'; echo $?",
-    ]);
+    // SIGTERM ends the guest through process.exit, as a time limit does, and its files stay.
+    const signalled = await ctx.runInSandbox(['pkill', '-TERM', '-f', '/app/computer[.]js']);
 
     await waitFor(async () => {
-      const result = await ctx.callComputer({ op: 'desktopShot' });
+      const guests = await ctx.runInSandbox(['pgrep', '-f', '/app/computer[.]js']);
 
-      expect(result).toMatchObject({ status: 'reply', reply: { kind: 'desktop' } });
+      expect(guests.code).toBe(1);
     });
 
-    const guestsAfter = await ctx.execAsRoot(['pgrep', '-f', '/app/computer[.]js']);
+    const second = await ctx.callComputer({ op: 'desktopShot' });
+    const guestsAfter = await ctx.runInSandbox(['pgrep', '-f', '/app/computer[.]js']);
 
-    expect([signalled, guestsAfter === guestsBefore]).toStrictEqual(['0\n', false]);
+    expect({
+      before: guestsBefore.code,
+      signalled: signalled.code,
+      second,
+      after: guestsAfter.code,
+      isNewGuest: guestsAfter.stdout !== guestsBefore.stdout,
+    }).toMatchObject({
+      before: 0,
+      signalled: 0,
+      second: { status: 'reply', refusal: null, reply: { kind: 'desktop' } },
+      after: 0,
+      isNewGuest: true,
+    });
   },
 );
 
