@@ -143,8 +143,10 @@ item's fact would make nixie keep the item at once, with no proposal.
      SHORT_ID=$(bun verify db query "select short_id from memory_items where state = 'active'" --get 'rows[0].short_id')
      [[ -n $SHORT_ID ]]
      bun verify browser goto /notebook
-     bun verify browser snapshot --until-text 'Check the bees'
-     bun verify judge "The notebook holds a note whose body is the short ID $SHORT_ID."
+     bun verify browser snapshot --until-text 'Related memory'
+     bun verify browser click --role link --name 'Related memory'
+     bun verify browser snapshot --until-text "$SHORT_ID"
+     bun verify judge "The note's body is the short ID $SHORT_ID."
    fi
    ```
 

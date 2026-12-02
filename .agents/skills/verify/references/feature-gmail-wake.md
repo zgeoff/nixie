@@ -69,7 +69,7 @@ first.
    count at 0 whatever the code does. The loop moves the clock again until it has.
 
    ```bash
-   CURSOR_QUERY="select json_extract(cursor, '$.polledAt') as polled_at from trigger_sources where source_id = 'gmail'"
+   CURSOR_QUERY="select json_extract(c.value, '\$.polledAt') as polled_at from trigger_sources t, json_each(t.cursor) c where t.source_id = 'gmail'"
    BEFORE=$(bun verify db query "$CURSOR_QUERY" --get 'rows[0].polled_at')
    bun verify action deliver-gmail --from news@school.example.org --subject 'Term dates'
    bun verify action advance-clock --minutes 3
