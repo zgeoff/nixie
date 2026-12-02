@@ -133,8 +133,8 @@ Before you start:
    ```
 
 8. Script a turn in which the assistant forgets the private note, send the message, and check that
-   both notes are gone. The 2 replies are the forget call and the reply, and exactly one reply
-   follows the message. The forget of the first note was checked in step 6.
+   both notes are gone. The 2 replies are the forget call and the reply, and the log holds exactly
+   one `model.reply` record after the message. The forget of the first note was checked in step 6.
 
    ```bash
    PRIVATE_ID=$(bun verify db query "select short_id as id from notebook_notes where state = 'active' and is_private = 1" --get 'rows[0].id')
