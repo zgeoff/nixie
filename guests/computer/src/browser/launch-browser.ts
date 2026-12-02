@@ -2,8 +2,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Request } from 'playwright-core';
 import { chromium } from 'playwright-core';
-import { removeStaleFiles } from '../desktop/remove-stale-files';
-import { buildBrowserSingletonPaths } from './build-browser-singleton-paths';
+import { removeBrowserSingletons } from './remove-browser-singletons';
 import { viewport } from './shoot-tab';
 import type { BrowserState, ScanGate } from './types';
 
@@ -30,7 +29,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
   const marker = join(launch.home, '.nixie-disk-used');
 
   await mkdir(profile, { recursive: true });
-  await removeStaleFiles(buildBrowserSingletonPaths(profile));
+  await removeBrowserSingletons(profile);
 
   const isUsed = await stat(marker)
     .then(() => true)

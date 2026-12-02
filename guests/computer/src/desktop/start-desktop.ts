@@ -52,7 +52,7 @@ function spawnProcess(process: DesktopProcess): Bun.Subprocess {
     ...(process.cwd === undefined ? {} : { cwd: process.cwd }),
     stdin: 'ignore',
     stdout: 'ignore',
-    stderr: 'inherit',
+    stderr: process.stderr,
   });
 }
 

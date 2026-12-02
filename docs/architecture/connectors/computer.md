@@ -78,7 +78,9 @@ in `modules/connectors` owns the sandbox:
   server's socket, the display's lock and socket, and the browser's 3 singleton links in the
   profile. It never touches the rest of the profile, which holds the user's browser data. When a
   guest ends with no reply, the call fails and `computer.guest_failed` logs the last 2,000
-  characters of the guest's stderr.
+  characters of the guest's stderr, the end of what it wrote, even when the guest ended before the
+  call. Only the display shares the guest's stderr. The window manager, the VNC server and the
+  terminal write nowhere, because their text can hold page content.
 - A queued click, fill, screen act or command holds the sandbox awake until its action runs or its
   approval lapses, so a card the user answers late still finds its tab.
 - When the sandbox's image or spec differs from the release, nixie creates a new one at its next

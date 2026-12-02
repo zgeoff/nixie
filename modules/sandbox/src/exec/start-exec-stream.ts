@@ -2,7 +2,7 @@ import { waitForSettled } from '@heynixie/async';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire/guest';
 import type { ExecExit, ExecStream, StreamExit } from '../types';
 import { execOutputLimitBytes } from './exec-output-limit-bytes';
-import { readStreamOutput } from './read-stream-output';
+import { readStreamTail } from './read-stream-tail';
 
 export interface ProcessIO {
   readonly stdout: ReadableStream<Uint8Array>;
@@ -34,7 +34,7 @@ export function startExecStream(io: ProcessIO, maxMessageBytes: number): ExecStr
 async function waitForStreamExit(io: ProcessIO): Promise<StreamExit> {
   const [ended, stderr] = await Promise.all([
     io.exit,
-    readStreamOutput(io.stderr, execOutputLimitBytes),
+    readStreamTail(io.stderr, execOutputLimitBytes),
   ]);
 
   return { ...ended, stderr };

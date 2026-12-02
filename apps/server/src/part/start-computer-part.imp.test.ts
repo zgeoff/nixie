@@ -364,26 +364,32 @@ test.skipIf(!hasImpHost)(
 );
 
 test.skipIf(!hasImpHost)(
-  'it answers a call after its guest ended and left its files in the sandbox',
+  'it answers a call with a screenshot from a new guest after its guest ended and left its files in the sandbox',
   async () => {
     const ctx = await setupTest();
-
-    await ctx.callComputer({ op: 'desktopShot' });
+    const first = await ctx.callComputer({ op: 'desktopShot' });
+    const guestsBefore = await ctx.execAsRoot(['pgrep', '-f', '/app/computer[.]js']);
 
     // SIGTERM ends the guest through process.exit, as a time limit does, and its proxy socket stays.
-    await ctx.execAsRoot(['pkill', '-TERM', '-f', '/app/computer.js']);
-
-    const answers: string[] = [];
+    const signalled = await ctx.execAsRoot([
+      'sh',
+      '-c',
+      "pkill -TERM -f '/app/computer[.]js'; echo $?",
+    ]);
 
     await waitFor(async () => {
       const result = await ctx.callComputer({ op: 'desktopShot' });
 
-      answers.push(result.status);
-
-      expect(result.status).toBe('reply');
+      expect(result).toMatchObject({ status: 'reply', reply: { kind: 'screenshot' } });
     });
 
-    expect(answers.at(-1)).toBe('reply');
+    const guestsAfter = await ctx.execAsRoot(['pgrep', '-f', '/app/computer[.]js']);
+
+    expect([first.status, signalled, guestsAfter === guestsBefore]).toStrictEqual([
+      'reply',
+      '0\n',
+      false,
+    ]);
   },
 );
 

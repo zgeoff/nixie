@@ -18,7 +18,7 @@ function setupTest() {
     stop: () => new Promise(() => {}),
   };
 
-  const startSession = (guestStream: ExecStream) =>
+  const startSession = (guestStream: ExecStream, onClosed?: () => void) =>
     makeGuestSession({
       stream: guestStream,
       scans: {
@@ -29,6 +29,7 @@ function setupTest() {
       logger: (event) => {
         logged.push(event);
       },
+      ...(onClosed === undefined ? {} : { onClosed }),
     });
 
   return { session: startSession(stream), startSession, logged };
@@ -69,6 +70,49 @@ test('it reports the end of the guest stderr when the guest closes its output wi
     }),
     stop: () => new Promise(() => {}),
   });
+
+  const result = await session.exchange({
+    request: { op: 'desktopShot' },
+    scan: () => Promise.resolve({ kind: 'pass' }),
+    scanText: () => Promise.resolve({ kind: 'pass' }),
+    timeoutMs: 1000,
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'broken',
+    message: 'the guest closed its output with no reply',
+    stderrTail: 'EADDRINUSE: address already in use',
+  });
+});
+
+test('it reports the end of the guest stderr to a call that comes after the guest ended', async () => {
+  const ctx = setupTest();
+
+  const stderr = new TextEncoder().encode('EADDRINUSE: address already in use\n');
+
+  const closed = Promise.withResolvers<void>();
+
+  const session = ctx.startSession(
+    {
+      messages: new ReadableStream<Uint8Array<ArrayBuffer>>({
+        start: (controller) => {
+          controller.close();
+        },
+      }),
+      send: () => Promise.reject(new Error('stream closed')),
+      exit: Promise.resolve({
+        code: 1,
+        signal: null,
+        stderr: { bytes: stderr, totalBytes: stderr.byteLength, isCut: false },
+      }),
+      stop: () => new Promise(() => {}),
+    },
+    () => {
+      closed.resolve();
+    },
+  );
+
+  await closed.promise;
 
   const result = await session.exchange({
     request: { op: 'desktopShot' },

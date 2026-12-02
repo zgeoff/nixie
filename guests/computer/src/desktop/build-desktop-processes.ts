@@ -17,6 +17,11 @@ export interface DesktopProcess {
 
   // a process that the guest starts again when it exits
   readonly isSupervised: boolean;
+
+  // Where the process's stderr goes. Only the display writes to the guest's own stderr, which nixie
+  // logs when the guest ends with no reply. The windows of the terminal and the browser can write
+  // page text to theirs, so those processes never share the guest's.
+  readonly stderr: 'inherit' | 'ignore';
 }
 
 export interface DesktopProcessOptions {
@@ -52,12 +57,14 @@ export function buildDesktopProcesses(options: DesktopProcessOptions): readonly 
       ]),
       env: screenEnv,
       isSupervised: false,
+      stderr: 'inherit',
     },
     {
       name: 'window-manager',
       argv: toAccountArgv(screenAccount, ['openbox']),
       env: screenEnv,
       isSupervised: true,
+      stderr: 'ignore',
     },
     {
       name: 'vnc',
@@ -91,6 +98,7 @@ export function buildDesktopProcesses(options: DesktopProcessOptions): readonly 
       ]),
       env: screenEnv,
       isSupervised: true,
+      stderr: 'ignore',
     },
     {
       name: 'terminal',
@@ -107,6 +115,7 @@ export function buildDesktopProcesses(options: DesktopProcessOptions): readonly 
       env: { ...options.terminalEnv, DISPLAY: display },
       cwd: options.filesFolder,
       isSupervised: true,
+      stderr: 'ignore',
     },
   ];
 }

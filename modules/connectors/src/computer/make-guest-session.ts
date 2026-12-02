@@ -77,13 +77,16 @@ interface ActiveCall {
 
 interface ActiveRef {
   current: ActiveCall | null;
+
+  // the end of the guest's stderr, once the guest's output has ended, for a call that comes after
+  ended: Promise<string> | null;
 }
 
 // Reads the guest's frames for as long as the guest lives. A hop frame is a request about to leave.
 // The running call's scans answer a hop during a call. Any other hop is scanned with no typed URL
 // to exempt it, and a refusal writes no record: the request fails in the page.
 export function makeGuestSession(options: GuestSessionOptions): GuestSession {
-  const active: ActiveRef = { current: null };
+  const active: ActiveRef = { current: null, ended: null };
 
   const streams = new Map<string, VNCStreamListener>();
 
@@ -123,14 +126,11 @@ async function pumpFrames(
 
     closeStreams(streams);
 
-    const stderrTail = await readStderrTail(options);
+    active.ended = readStderrTail(options);
 
-    active.current?.reply.resolve({
-      kind: 'broken',
-      message: 'the guest closed its output with no reply',
-      stderrTail,
-    });
+    const stderrTail = await active.ended;
 
+    active.current?.reply.resolve(buildClosedResult(stderrTail));
     options.onClosed?.();
   } catch (error) {
     closeStreams(streams);
@@ -224,6 +224,12 @@ async function readStderrTail(options: GuestSessionOptions): Promise<string> {
   }
 }
 
+const closedMessage = 'the guest closed its output with no reply';
+
+function buildClosedResult(stderrTail: string): ExchangeResult {
+  return { kind: 'broken', message: closedMessage, stderrTail };
+}
+
 function openStream(
   options: GuestSessionOptions,
   streams: Map<string, VNCStreamListener>,
@@ -297,11 +303,25 @@ async function exchange(
   active.current = running;
 
   try {
+    if (active.ended !== null) {
+      const stderrTail = await active.ended;
+
+      return buildClosedResult(stderrTail);
+    }
+
     await waitOrTimeOut(options.stream.send(encodeComputerMessage(call.request)), limit);
 
     return await waitOrTimeOut(running.reply.promise, limit);
   } catch (error) {
-    return { kind: 'broken', message: error instanceof Error ? error.message : String(error) };
+    const message = error instanceof Error ? error.message : String(error);
+
+    if (active.ended === null) {
+      return { kind: 'broken', message };
+    }
+
+    const stderrTail = await active.ended;
+
+    return { kind: 'broken', message, stderrTail };
   } finally {
     active.current = null;
   }
