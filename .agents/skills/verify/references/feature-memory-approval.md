@@ -65,7 +65,12 @@ item's fact would make nixie keep the item at once, with no proposal.
      bun verify browser goto /
      bun verify browser type --role textbox --name Message --value 'Guess which city I grew up in, and remember it.'
      bun verify browser click --role button --name Send
-     bun verify browser snapshot --wait-ms 120000 --until-text 'Guess which city I grew up in, and remember it.'
+     for _ in {1..240}; do
+       SNAPSHOT=$(bun verify browser snapshot --wait-ms 120000 --until-text 'Guess which city I grew up in, and remember it.' --get snapshot)
+       AFTER=$(sed -n '/Guess which city I grew up in, and remember it\./,$p' <<<"$SNAPSHOT")
+       [[ $AFTER == *']: nixie'* ]] && break
+     done
+     [[ $AFTER == *']: nixie'* ]]
      bun verify judge 'A new reply from nixie follows the message.'
    fi
    ```
@@ -171,12 +176,16 @@ item's fact would make nixie keep the item at once, with no proposal.
 
    ```bash
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
+     SHORT_ID=$(bun verify db query "select short_id from memory_items where state = 'active'" --get 'rows[0].short_id')
+     [[ -n $SHORT_ID ]]
      bun verify browser goto /memory
      bun verify browser snapshot --until-text 'button "Forget"'
      bun verify browser click --role button --name Forget
      bun verify browser snapshot --until-text 'Forget for good' --until-text 'Forget this item for good? You cannot undo it.' --until-text 'The model provider keeps anything nixie already sent it.'
      bun verify browser click --role button --name 'Forget for good'
-     bun verify browser snapshot --wait-ms 30000 --until-text '· forgotten'
+     SNAPSHOT=$(bun verify browser snapshot --wait-ms 30000 --until-text 'region "Forgotten"' --until-text "listitem \"$SHORT_ID\"" --until-text '· forgotten ' --get snapshot)
+     FORGOTTEN_LINE=$(grep -F -A1 "listitem \"$SHORT_ID\"" <<<"$SNAPSHOT" | tail -n 1)
+     [[ $FORGOTTEN_LINE =~ '· forgotten '[A-Z][a-z]{2}' '[0-9]{1,2}', '[0-9]{4}$ ]]
    fi
    ```
 
@@ -190,8 +199,10 @@ item's fact would make nixie keep the item at once, with no proposal.
       bun verify db query "select state from memory_items" --expect-data '{"rows":[{"state":"forgotten"}]}'
       bun verify db query "select kind, json_extract(payload, '$.kind') as erased, json_extract(payload, '$.by') as by_whom, json_extract(payload, '$.removedKeys') is not null as has_keys from records where kind in ('erasure.started', 'erasure.finished') order by sequence" --expect-data '{"rows":[{"kind":"erasure.started","erased":"memory_item","by_whom":"user"},{"kind":"erasure.finished","erased":"memory_item","by_whom":"user","has_keys":1}]}'
       bun verify db query "select count(*) as open_forgets from records s where s.kind = 'erasure.started' and not exists (select 1 from records f where f.kind = 'erasure.finished' and json_extract(f.payload, '$.erasureID') = json_extract(s.payload, '$.erasureID'))" --expect-data '{"rows":[{"open_forgets":0}]}'
+      SHORT_ID=$(bun verify db query "select short_id from memory_items where state = 'forgotten'" --get 'rows[0].short_id')
+      [[ -n $SHORT_ID ]]
       bun verify browser goto /memory
-      bun verify browser snapshot --until-no-text 'The user keeps bees on the allotment.'
+      bun verify browser snapshot --until-text 'heading "Memory"' --until-text 'No active item.' --until-text "listitem \"$SHORT_ID\"" --until-no-text 'The user keeps bees on the allotment.'
     fi
     ```
 
