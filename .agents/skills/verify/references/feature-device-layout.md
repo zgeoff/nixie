@@ -35,13 +35,17 @@ under a name, lay the screen out again, and restore the saved layout in one call
    issues a code with `nixie enrol-code device`, types it and the device name, presses Enrol and
    waits for the button "Switch on screen", so the code never reaches the journey's shell, its log
    or a snapshot. The page hides the buttons "Close", "Switch off screen" and "Sign out" until a
-   touch.
+   touch. The screen shows nothing yet, so its page holds no text at all: the snapshot holds none of
+   the texts of the page's other states, and only the screenshot tells the black screen from a blank
+   page.
 
    ```bash
    bun verify browser goto /device
    bun verify enrol-code --kind device --device 'hall display'
    bun verify browser click --role button --name 'Switch on screen'
-   bun verify browser snapshot --until-no-text 'Switch on screen' --until-no-text 'button "Close"' --until-no-text 'button "Switch off screen"' --until-no-text 'button "Sign out"'
+   bun verify browser snapshot --until-no-text 'Switch on screen' --until-no-text 'button "Close"' --until-no-text 'button "Switch off screen"' --until-no-text 'button "Sign out"' --until-no-text 'Starting device mode' --until-no-text 'Device mode' --until-no-text 'Enrol this browser' --until-no-text 'alert'
+   bun verify browser screenshot
+   bun verify judge 'The screenshot shows a black screen with no text, form or error on it.'
    ```
 
 3. Have the model lay out the screen in 3 regions and fill each one. The region `pond` holds the
@@ -105,13 +109,14 @@ under a name, lay the screen out again, and restore the saved layout in one call
    ```
 
 8. Have the model restore `evening`. The screen shows "Dentist at 3" and a time, and neither "Water
-   the pots" nor "Ripples", because the minute of `pond` passed before the save. A save stores no
-   content for a blank region, so `pond` comes back blank with no pointer.
+   the pots", "Ripples" nor the old note "Bins go out tonight", because the minute of `pond` passed
+   before the save. A save stores no content for a blank region, so `pond` comes back blank with no
+   pointer.
 
    ```bash
    bun verify action layout-on-device --step restore --text 'The layout is back.' --expect-data '{"replies":3}'
    bun verify conversation turn --message 'Restore the evening layout of the screen in the hall.' --reply 'The layout is back.'
-   SNAPSHOT=$(bun verify browser snapshot --until-text 'Dentist at 3' --until-no-text 'Water the pots' --until-no-text 'Ripples' --get snapshot)
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Dentist at 3' --until-no-text 'Water the pots' --until-no-text 'Ripples' --until-no-text 'Bins go out tonight' --get snapshot)
    [[ $SNAPSHOT =~ [0-9]{2}:[0-9]{2} ]]
    bun verify browser screenshot
    bun verify db query "select region from device_regions order by region" --expect-data '{"rows":[{"region":"clock"},{"region":"note"}]}'
