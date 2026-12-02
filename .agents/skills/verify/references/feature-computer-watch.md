@@ -40,22 +40,30 @@ reply, so the turn fails.
 
    ```bash
    bun verify browser goto /computer
-   bun verify browser snapshot --until-url '/computer' --until-text 'heading "Computer"' --until-text "Your input won't reach the computer until you take over." --until-text 'button "Take over"' --until-text "The computer's desktop"
+   bun verify browser snapshot --until-url '/computer' --until-text 'heading "Computer"' --until-text "Your input won't reach the computer until you take over." --until-text 'button "Take over"' --until-text "img \"The computer's desktop\""
    ```
 
 3. Check that nixie stored no watch address. The stored result holds none, because a retry of the
    call mints a fresh one.
 
    ```bash
-   bun verify db query "select count(*) as leaked from client_actions where procedure = 'computer.watch' and result like '%ticket%'" --expect-data '{"rows":[{"leaked":0}]}'
+   bun verify db query "select count(*) >= 1 as watched, coalesce(sum(result like '%ticket%'), 0) as leaked from client_actions where procedure = 'computer.watch'" --expect-data '{"rows":[{"watched":1,"leaked":0}]}'
    ```
 
 4. Leave the page, and come back to it. The second visit watches again with a new address.
 
    ```bash
+   COUNT_SQL="select count(*) as watches from client_actions where procedure = 'computer.watch'"
+   BEFORE=$(bun verify db query "$COUNT_SQL" --get 'rows[0].watches')
    bun verify browser goto /images
    bun verify browser goto /computer
-   bun verify browser snapshot --until-text 'reach the computer until you take over'
+   bun verify browser snapshot --until-text "Your input won't reach the computer until you take over." --until-text "img \"The computer's desktop\""
+   for _ in 1 2 3 4 5 6 7 8 9 10; do
+     AFTER=$(bun verify db query "$COUNT_SQL" --get 'rows[0].watches')
+     [[ $AFTER -gt $BEFORE ]] && break
+     sleep 1
+   done
+   [[ $AFTER -gt $BEFORE ]]
    ```
 
 5. Open 2 tabs in the assistant's browser, so the hand-back in step 8 has 2 tabs to list. Both opens
