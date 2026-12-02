@@ -36,7 +36,8 @@ loads it. Add it with `bun add @heynixie/pulumi-k8s`, and install its peer depen
 
 Pass the per-deployment values to `createNixie(name, args, opts)` in `args`, and your Kubernetes
 provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each value. Every resource
-the component registers waits for `args.dependsOn`, which takes a value as Pulumi's own option does.
+the component registers waits for `args.dependsOn`, which takes the value Pulumi's `dependsOn`
+takes.
 
 `args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
 [Deployment configuration](../../docs/architecture/deployment/configuration.md) describes the file,
