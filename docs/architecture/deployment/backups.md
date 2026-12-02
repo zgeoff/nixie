@@ -241,9 +241,9 @@ it, so a deployment that pins an earlier release records no check. CI runs the c
 built from the checkout.
 
 A request that the job leaves unanswered for a day records a failed check, so a stopped job shows up
-as a failure and a new request follows a day later. nixie sends no push notice on a failed check
-([a notice for a failed check](https://linear.app/zgeoff/issue/GEO-2789) is not built). Read the log
-line and `restore-check-record.json` to see a result.
+as a failure and a new request follows a day later. nixie sends no push notice on a failed check,
+because [that notice](https://linear.app/zgeoff/issue/GEO-2789) is not built. Read the log line and
+`restore-check-record.json` to see a result.
 
 ## Receipts in nixie
 

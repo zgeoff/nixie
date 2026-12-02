@@ -382,14 +382,14 @@ and a test proves that a test build holds them, so the check cannot pass by matc
 The nixie image builds in two stages. The build stage runs the release build, downloads each pinned
 binary, sops among them, and the memory encoder's model files at a fixed revision, and checks each
 file against the checksum the repo records, so a file that differs fails the build. Each
-`binaries.txt` records a binary's version, download URL and SHA-256 on one line, because a file the
-upstream host changed or lost must stop the build, never reach the image. The runtime stage holds
-Bun, the bundle, sops, the sandbox manifest, the model files, and ONNX Runtime's package with its
-linux-x64 binary alone. The bundle leaves ONNX Runtime out, because a bundle cannot hold a native
-addon. The image holds no Claude Code build, no backup tools and no other `node_modules`. It runs as
-a fixed non-root user with the data directory as its one volume, so the container runs with a
-read-only root filesystem. No reference deployment mounts the Docker socket into nixie, because the
-socket gives root on the host.
+`binaries.txt` records a binary's version, download URL and SHA-256 on one line, because a file that
+the upstream host changed or lost must stop the build. The runtime stage holds Bun, the bundle,
+sops, the sandbox manifest, the model files, and ONNX Runtime's package with its linux-x64 binary
+alone. The bundle leaves ONNX Runtime out, because a bundle cannot hold a native addon. The image
+holds no Claude Code build, no backup tools and no other `node_modules`. It runs as a fixed non-root
+user with the data directory as its one volume, so the container runs with a read-only root
+filesystem. Never mount the Docker socket into nixie, because it gives root on the host. No
+reference deployment does.
 
 At start, nixie loads the encoder from the image's model folder before it opens the database, and
 the start fails when the model does not load, so a broken image never runs with memory search on
