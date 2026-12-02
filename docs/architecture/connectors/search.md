@@ -62,9 +62,9 @@ Search is a [paid tool](../policy/budgets.md#paid-tools). Set the price of one s
 with `search.price_micros` in the server config. When the config leaves it out, the `search-kagi`
 adapter's price applies: 12,000 ($0.012), the price on Kagi's
 [price list](https://kagi.com/api/pricing). The tool's hidden `costUSD` comes from the same number.
-Each search charges that price to the built-in budgets `search-day` ($5) and `search-month` ($50)
-before the provider sees it. At a limit, the model reads
-`budget reached: search-day. Resets at midnight.` and the provider gets nothing.
+Each search charges that price to the built-in budgets `web.search-day` ($5) and `web.search-month`
+($50) before the provider sees it. At a limit, the model reads
+`budget reached: web.search-day. Resets at midnight.` and the provider gets nothing.
 
 A search that fails at the provider credits both charges, because the provider did not bill. A
 search that the tool refuses because a forget ended the session keeps both charges, because the

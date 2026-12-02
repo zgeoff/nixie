@@ -2,7 +2,7 @@
 
 The dashboard shows every task's state and what it waits on, and the finished ones from the last 7
 days. The live view adds the history of tasks that finished earlier, and what each task did and why.
-Both read the same projections as the conversation's `tasks.list` tool, so you and the conversation
+Both read the same projections as the conversation's `task.list` tool, so you and the conversation
 see the same state. Read the projections in the [event log design](../core/event-log.md), and the
 conversation's task tools and task states in [tasks](../../../architecture/core/tasks.md).
 

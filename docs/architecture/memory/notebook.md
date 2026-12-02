@@ -80,10 +80,10 @@ writing. The conversation holds all 12, and a task holds one only when its tool 
   `backlinkCount` giving the totals, and `notebook.walk` reaches the rest. `notebook.read` reads
   `read_at` into its result, then appends `notebook.note_read` with the note's UUID alone, so
   `readAt` shows the read before this one. A refused read appends no record. The `find` of
-  `notebook.read` matches as `web_fetch` does: case-insensitive plain text over the body as stored,
+  `notebook.read` matches as `web.fetch` does: case-insensitive plain text over the body as stored,
   returning the part where the text first appears and up to 10 matches. Every part carries
   `isRetired` and `retiredAt`.
-- `notebook.history` lists versions newest first, 50 a call. `notebook.find` returns at most 20
+- `notebook.read_history` lists versions newest first, 50 a call. `notebook.find` returns at most 20
   notes a call: its words search matches any query word, its meaning search ranks a note by its best
   chunk above the floor of `memory.recall`, and reciprocal rank fusion merges the two. A walk stops
   at 200 nodes, or sooner when its result would pass the tool output limit, and sets `isCut`.

@@ -171,7 +171,7 @@ beside the skills.
 ### Skills that nixie wrote
 
 A skill that nixie wrote goes into force when the user approves it, or at once under an allow rule
-that names `skill_write`, as [writes under a rule](./skills.md#writes-under-a-rule) describes,
+that names `skill.write`, as [writes under a rule](./skills.md#writes-under-a-rule) describes,
 before the user's definitions hold it. The store of written skills keeps one row for each approval
 or rule that applied a skill: the version, an approval ID, the ID of the proposal or of the write
 under a rule, and the version of the skill in the user's definitions when it applied, which is the
@@ -317,11 +317,11 @@ checks in this order:
    the `target_removed` fault below refuses.
 4. Every other fault, which refuses the seed.
 
-A definition may name a tool in `tools` by nixie's own name, such as `web_fetch`, or by the
+A definition may name a tool in `tools` by nixie's own name, such as `web.fetch`, or by the
 [SDK name](../connectors/tool-calls.md#tool-names) the model sees, such as `mcp__nixie__web_fetch`.
 The parser drops a name that is neither a registered tool nor the SDK name of one, with a warning,
 before it takes the hash. The parsed `task.yaml`, which the hash covers, lists the base tools that
-every task holds first: `tasks.list`, `task.message` and `task.report`. Then it lists each kept tool
+every task holds first: `task.list`, `task.message` and `task.report`. Then it lists each kept tool
 under nixie's own name. To check each name, the parser takes the registered tool names from the
 server. It also runs the server's check of a start: the sandbox runner's plan, with the bounds of
 the conversation's `task.start`. A definition in `tasks/` may list any registered tool except a
@@ -642,11 +642,11 @@ stays. A pull request that the user closes by hand opens again at the next expor
 ### Changes from the conversation
 
 The conversation holds 3 tools for definitions. `task.define` and `task.undefine` have the effect
-`schedule`, and `tasks.definitions` has the effect `read`. A task's tool list never holds any of
+`schedule`, and `task.list_definitions` has the effect `read`. A task's tool list never holds any of
 them: a `task.start` that names one is refused with `conversation_tools`, because the start bounds
 list them as conversation tools. The 5 [reminder tools](./reminders.md#tools) that change reminders
-and `tasks.runs`, which [tasks](./tasks.md) describes, are conversation tools too. A task may hold
-`reminders.list`.
+and `task.list_runs`, which [tasks](./tasks.md) describes, are conversation tools too. A task may
+hold `reminder.list`.
 
 - **`task.define`** takes a name, a brief and a trigger, and returns the ID, the trigger in words,
   the next fire and the short ID of the change. A schedule has a zone, and an `at` may hold no
@@ -657,8 +657,8 @@ and `tasks.runs`, which [tasks](./tasks.md) describes, are conversation tools to
   those connections, as [job pins](../connectors/google-connections.md#job-pins) says. When the user
   approves a call that the define refuses, its card shows it as failed with the refusal code.
 - **`task.undefine`** takes a definition ID and answers the same way.
-- **`tasks.definitions`** lists each definition that the repo or a runtime change holds, with its
-  trigger in words. A definition in force has `outOfForce` null, and its next fire when it has a
+- **`task.list_definitions`** lists each definition that the repo or a runtime change holds, with
+  its trigger in words. A definition in force has `outOfForce` null, and its next fire when it has a
   trigger and no hold. Each definition out of force has no next fire, and one reason in
   `outOfForce`: `disabled`, `spent` for a one-shot whose fire happened or was skipped, `removed`, or
   `unreadable`. Out of force means only that the definition never fires, and a disabled definition

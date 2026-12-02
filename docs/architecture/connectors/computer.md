@@ -158,9 +158,9 @@ Every result field except the tab, the flags and a refusal's code is untrusted. 
 as a result with `refused: { code, message }`, never as an error.
 
 **Pages.** The guest writes link marks and tags each control in a snapshot as `[E4 textbox "Name"]`.
-The tool stores the page like a fetched page and returns its first part, and `web_fetch` with the
+The tool stores the page like a fetched page and returns its first part, and `web.fetch` with the
 page ID reads the other parts. The stored page carries a fetch URL that no URL parser accepts, so
-`web_fetch` never serves it from its cache: a tab shows the live page with its cookies. The browser
+`web.fetch` never serves it from its cache: a tab shows the live page with its cookies. The browser
 holds at most 5 tabs (`TAB_LIMIT`). The model's tab IDs (`t1`, `t2` and on) count up for the life of
 the server, so a restart never reuses one.
 
@@ -177,9 +177,9 @@ tab open. A hold on the desktop refuses both with `TAKEN_OVER`, as it does `brow
 **Blocked pages.** When `browser_open` or `browser_navigate` loads a page that a bot protection
 answered in place of the site, the result carries a `blocked` reason. The guest finds it from the
 status, headers and body of the navigation that made the page the tab shows, with the check that
-`web_fetch` uses ([`findBotChallenge`](../../../libs/wire/src/fetch/find-bot-challenge.ts)), so both
+`web.fetch` uses ([`findBotChallenge`](../../../libs/wire/src/fetch/find-bot-challenge.ts)), so both
 tools name the same pages. The guest skips the body when the headers already name a challenge, and
-reads no more of it than `web_fetch` does. A challenge that sends the tab on to another page reports
+reads no more of it than `web.fetch` does. A challenge that sends the tab on to another page reports
 that page's status and no reason. When the tab's address changes after the check and before the page
 is read, the result carries status 0 and no reason in place of the challenge's. Only the load that
 brought the page sets it, so a later read of a tab that a person has since got past reports none.
@@ -190,7 +190,7 @@ address, and to no address that the deployment lists as internal, is refused wit
 `browser_navigate` return it before the browser starts the load, because a browser shows the
 assistant only that its tunnel failed. A redirect to such a host fails in the tunnel, so the guest
 replaces the tunnel error with the same message when the proxy refused a host for it during the
-load. [`web_fetch`](web-fetch.md) and the shell's proxy refuse the same host with the same message.
+load. [`web.fetch`](web-fetch.md) and the shell's proxy refuse the same host with the same message.
 A host with both kinds of address connects to its first IPv4 address.
 
 **Scrolling and pictures.** `browser_scroll` takes `to` as `up`, `down` or a control ID such as

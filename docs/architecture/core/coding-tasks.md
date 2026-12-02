@@ -99,13 +99,13 @@ exceptions:
 
 ## Tools
 
-| Tool              | What it does                                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `coding.sessions` | Lists the sessions that the adapter can reach and that have not ended, with the task that binds each one               |
-| `coding.read`     | Returns a bound session's state, its open question and its last reply, and its prompt and recent turns only when asked |
-| `coding.steer`    | Types text into a bound session's input, which the agent takes as a user turn                                          |
-| `coding.message`  | Sends a bound session a note                                                                                           |
-| `coding.watch`    | Replaces a coding task's wake set                                                                                      |
+| Tool                   | What it does                                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `coding.list_sessions` | Lists the sessions that the adapter can reach and that have not ended, with the task that binds each one               |
+| `coding.read`          | Returns a bound session's state, its open question and its last reply, and its prompt and recent turns only when asked |
+| `coding.steer`         | Types text into a bound session's input, which the agent takes as a user turn                                          |
+| `coding.message`       | Sends a bound session a note                                                                                           |
+| `coding.watch`         | Replaces a coding task's wake set                                                                                      |
 
 `coding.steer` and `coding.message` queue an action on the coding task's thread and wait a short
 time for its outcome. The call itself only queues, so it declares the effect `note`. The decision
@@ -196,8 +196,8 @@ sandbox.
 A start therefore asks the user for approval at most once, because `coding.spawn` never asks. When a
 spawn's outcome is unknown, the user gets a separate question, whether the session started. That
 question is no request for approval and does not count toward the one approval. `coding.read` and
-`coding.sessions` declare `read`, and `coding.watch` declares `note`, so the starter rules allow
-them.
+`coding.list_sessions` declare `read`, and `coding.watch` declares `note`, so the starter rules
+allow them.
 
 ## Tool limits
 
@@ -229,11 +229,11 @@ them.
 
 ## Supervising in the live view
 
-A coding task shows in the live view like any task, and `tasks.list` adds its session to the
-listing. Keep these true when you change it:
+A coding task shows in the live view like any task, and `task.list` adds its session to the listing.
+Keep these true when you change it:
 
 - Read the session only from the sessions row and the `tasks` topic. The runner's list fields give
-  `tasks.list` and `tasks.read` a `session` for each task that binds one: the session's origin, its
+  `task.list` and `tasks.read` a `session` for each task that binds one: the session's origin, its
   state, the time of its last event (null before the first event) and whether the task let go of the
   session at a stop, a close or a failure. A task that binds no session lists none. No other stream
   carries the session.
@@ -245,7 +245,7 @@ listing. Keep these true when you change it:
 - A session in atc that nixie never started or joined has no row, so the source drops its events and
   it never shows. A task that started its session shows in the group "Coding sessions", and a
   finished task stays there with its session's last state until the user closes it. A task that
-  joined a session shows in its ordinary group. `tasks.list` still gives it a `session`, but the web
+  joined a session shows in its ordinary group. `task.list` still gives it a `session`, but the web
   client draws no session line for it, because the user already watches that session in atc.
 - A coding runner offers pause, resume, stop and close, with no restart or interrupt, so a stopped
   coding task can only be closed. When nixie started the session, the stop and close confirmations

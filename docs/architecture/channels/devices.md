@@ -81,7 +81,7 @@ no copy of the content outside the log, apart from the files of a preview while 
 `readScreenState` reads the two pointed records, and `pickScreenState` picks the show while it has
 no `until` or its `until` is ahead, and the idle scene otherwise. A new show replaces the one before
 it, and an `until` that passes ends the show, never returning to an older one. `pickScreenState`
-never returns the layout. The device page's `pickSurface` and `devices.list` put the layout in place
+never returns the layout. The device page's `pickSurface` and `device.list` put the layout in place
 of the idle scene when a region shows content or has a background, as
 [Layouts and regions](#layouts-and-regions) says. An idle device with no scene shows black.
 
@@ -104,7 +104,7 @@ These record kinds hold a layout and its content, and these tables point at thos
 
 - `device.layout_set` holds the grid and a short ID. A clear writes one with no grid.
 - `device.region_shown` holds one region's content, sealed under the record's own key, with the
-  content kind, `until`, the `onEnd` choice and the short ID that `devices.list` shows.
+  content kind, `until`, the `onEnd` choice and the short ID that `device.list` shows.
 - `device_layouts` points each device at its newest `device.layout_set` record.
 - `device_regions` points each region at its newest `device.region_shown` record.
 - `device_saved_layouts` holds the layouts saved under a name, one row for each device and name,
@@ -165,9 +165,9 @@ in `createDeviceStreams`, and the API hands each device-form request to the modu
 online while it has a stream open, and for `deviceOfflineGraceMs` after its last one closes, so a
 reconnect within that time never reads as offline.
 
-For an offline device, `devices.list` gives the time its last stream closed, unless the process
+For an offline device, `device.list` gives the time its last stream closed, unless the process
 restarted since. `devices.resize(pixels)`, which takes the fields that `live.follow` opens with,
-gives every open stream of the caller's device a new size, and `devices.list` reads the new size at
+gives every open stream of the caller's device a new size, and `device.list` reads the new size at
 once. A resize also keeps its size against a stream that opens later, so a second tab of the same
 client never replaces the size that the device view reported, until every stream of the device has
 closed. One pixels schema bounds the size in both calls. The stream sends `opened` first, then what
@@ -186,8 +186,8 @@ regions, including while a show covers the layout.
 `devices.readImage` serves an image only while it is in the current show, the idle scene or a region
 of the layout, and returns `NOT_SHOWN` otherwise.
 
-A `message` event carries a message that `device.sendToPage` sent, with the region, the short ID of
-the content it was for, the data and whether it was retained. The stream sends it only to the
+A `message` event carries a message that `device.send_to_page` sent, with the region, the short ID
+of the content it was for, the data and whether it was retained. The stream sends it only to the
 streams of that device, and the device drops it when the region no longer shows that content. A
 message to a stream that is not open is lost, except a retained message: each time the stream opens,
 it sends the retained message of each page region right after its first layout.
@@ -198,7 +198,7 @@ A page is a region whose content has `kind: 'html'`: the `html` in a body, `imag
 image-store short IDs the page may show, `packages`, a list of `name@version` strings, and
 `fetches`, a list of URLs with an optional `refreshMinutes`. The server keeps no copy of the markup
 outside the record that seals it, apart from the files of a preview while it draws one, and
-`devices.list` never shows it.
+`device.list` never shows it.
 
 ### The frame
 
@@ -268,8 +268,8 @@ An inline script defines the frozen global `nixie` in each page:
 
 - `nixie.send(name, data, { wake })` sends an event. The name and the JSON data each have a size
   limit, which `pageEventDataLimitBytes` and the contract's schema hold.
-- `nixie.onMessage(handler)` takes each message that `device.sendToPage` sent. A message that comes
-  before the handler waits for it, and the page's retained message comes first.
+- `nixie.onMessage(handler)` takes each message that `device.send_to_page` sent. A message that
+  comes before the handler waits for it, and the page's retained message comes first.
 - `nixie.image(id)` returns the URL of a declared image.
 - `nixie.data(url)` returns the last response of one of the page's
   [declared fetches](#declared-fetches) as `{ status, type, body, fetchedAt }`. Otherwise it rejects
@@ -402,8 +402,8 @@ and a waking event that lands while the turn runs.
 
 ### Messages to a page
 
-`device.sendToPage` sends data into the page of a region. With `retain: true` the server also keeps
-the message as the page's state, the newest one for each page region, in memory in the stream
+`device.send_to_page` sends data into the page of a region. With `retain: true` the server also
+keeps the message as the page's state, the newest one for each page region, in memory in the stream
 registry. A stream hands that message to the page each time the page loads, after a reload or a
 reconnect, until new content replaces the page. The server forgets it on a restart. A
 `device.region` call that writes any content drops the region's retained message and its tickets, so
@@ -420,15 +420,15 @@ week's plans, on the call's device, then say where it is. The [call](calls.md) a
 call to the device tools: the call's turn already gets the conversation's tools, the device tools
 among them.
 
-- `devices.list` marks `onCall: true` on the one device whose session is the call's carrying session
+- `device.list` marks `onCall: true` on the one device whose session is the call's carrying session
   while the call is `live`, and `false` on every other device, before the call is live and after it
   ends too. The server wires the carrying session from the calls module as a `ReadCallSession`
   dependency of the device tools, so neither module imports the other. When calls is off, no call is
   live, so `onCall` is `false` on every device.
 - No tool takes "the call's device" as a target. The assistant passes the device's short ID from
-  `devices.list`, as for any other device.
+  `device.list`, as for any other device.
 - The call turn's prompt tells the assistant to keep a spoken reply to about 3 sentences, and to put
-  a longer answer on the device that `devices.list` marks `onCall`. Showing anything is the
+  a longer answer on the device that `device.list` marks `onCall`. Showing anything is the
   assistant's choice each time.
 
 ## Waking the model
@@ -445,23 +445,23 @@ writes nothing. A device counts as offline once it has had no open stream for
 
 | Tool                    | What it does                                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `devices.list`          | Lists each device: `shortID`, name, `deviceKind`, `onCall`, screen, camera, online, `offlineSinceMs`, `wake`, pixels, `pixelRatio`, what it shows and the layout it holds |
-| `devices.watch`         | Sets which changes of a device wake the model: `online`, `offline`, both or none                                                                                          |
+| `device.list`           | Lists each device: `shortID`, name, `deviceKind`, `onCall`, screen, camera, online, `offlineSinceMs`, `wake`, pixels, `pixelRatio`, what it shows and the layout it holds |
+| `device.watch`          | Sets which changes of a device wake the model: `online`, `offline`, both or none                                                                                          |
 | `device.show`           | Shows markdown or an image, with `fit` `whole` or `fill`, for `minutes` or until the next show                                                                            |
-| `device.setIdle`        | Sets the idle scene: up to 8 blocks and 20,000 characters of markdown in all                                                                                              |
+| `device.set_idle`       | Sets the idle scene: up to 8 blocks and 20,000 characters of markdown in all                                                                                              |
 | `device.layout`         | Sets the grid and its named regions, or clears the layout with `clear: true`                                                                                              |
 | `device.region`         | Fills one region, for `minutes` with `then` `blank` or `previous`, or until its next call                                                                                 |
 | `device.layout_save`    | Saves the device's layout under a name, replacing a saved layout of that name                                                                                             |
 | `device.layout_restore` | Puts a saved layout back: its grid and every region's content                                                                                                             |
-| `device.layouts`        | Lists the saved names, each with the time it was saved                                                                                                                    |
+| `device.list_layouts`   | Lists the saved names, each with the time it was saved                                                                                                                    |
 | `device.layout_remove`  | Deletes a saved layout                                                                                                                                                    |
-| `device.addPackage`     | Asks the user to approve one npm package at an exact version, then stores its files for pages to load                                                                     |
-| `device.sendToPage`     | Sends a message into the page of a region, and keeps it for each load of the page with `retain`                                                                           |
+| `device.add_package`    | Asks the user to approve one npm package at an exact version, then stores its files for pages to load                                                                     |
+| `device.send_to_page`   | Sends a message into the page of a region, and keeps it for each load of the page with `retain`                                                                           |
 | `device.preview`        | Returns a picture of the screen and the errors the device reported, as [The preview](#the-preview) describes                                                              |
 
-All of them but `device.addPackage` declare the `note` effect and run direct, inside the turn. A
+All of them but `device.add_package` declare the `note` effect and run direct, inside the turn. A
 `device.region` call that declares fetches also declares a `read` of each fetch's host. Each call
-still goes through the user's rules, so an ask rule can hold it for approval. `device.addPackage`
+still goes through the user's rules, so an ask rule can hold it for approval. `device.add_package`
 declares `install_package`, which no rule allows without a card, and runs queued. `device.show`
 checks in this order and returns the first refusal: `UNKNOWN_DEVICE`, `SCREEN_OFF`, then the image
 refusals `UNKNOWN_IMAGE` and `IMAGE_FORGOTTEN`. A show to an offline device refuses nothing: the
@@ -472,20 +472,20 @@ online. An image is an [image store](../connectors/images.md) short ID.
 `device.layout` returns `UNKNOWN_DEVICE`, `SCREEN_OFF`, `BAD_LAYOUT` with the reason, then
 `OFFLINE`. `device.layout_save` returns `UNKNOWN_DEVICE`, then `NO_LAYOUT` for a device that holds
 none. `device.layout_restore` returns `UNKNOWN_DEVICE`, `SCREEN_OFF`, `OFFLINE`, then
-`UNKNOWN_LAYOUT`. `device.layout_remove` and `device.layouts` return `UNKNOWN_DEVICE`, and the
+`UNKNOWN_LAYOUT`. `device.layout_remove` and `device.list_layouts` return `UNKNOWN_DEVICE`, and the
 remove call returns `UNKNOWN_LAYOUT` too. An `UNKNOWN_LAYOUT` message lists the saved names.
 
 `device.region` returns `UNKNOWN_DEVICE`, `SCREEN_OFF`, `UNKNOWN_REGION`, `UNKNOWN_PACKAGE`,
 `BAD_FETCH`, `FETCHES_UNAVAILABLE`, the image refusals, then `OFFLINE`. Its input check fails a page
 that holds a link, frame, object or embed element before any refusal. `device.region` also returns
-`UNKNOWN_REGION` when a layout was set after the call's own record. `device.sendToPage` returns
+`UNKNOWN_REGION` when a layout was set after the call's own record. `device.send_to_page` returns
 `UNKNOWN_DEVICE`, `SCREEN_OFF`, `UNKNOWN_REGION`, `NOT_A_PAGE` for a region that holds no page, then
 `OFFLINE`. `device.preview` returns `UNKNOWN_DEVICE`, then `SCREEN_OFF`.
 
-`devices.list` shows the layout a device holds even while the device is offline. Its `showing` is
+`device.list` shows the layout a device holds even while the device is offline. Its `showing` is
 null while the device is offline, and otherwise follows the screen's order: it is `layout` while no
 show covers the layout and at least one region shows content or has a background. For each region,
-`devices.list` gives the kind, `until` and the short ID of its `device.region_shown` record, and for
+`device.list` gives the kind, `until` and the short ID of its `device.region_shown` record, and for
 a page region also its packages and the URLs of its fetches. It gives none of the rest of a region's
 content, such as its text, its image or its HTML. A blank region has a null kind.
 

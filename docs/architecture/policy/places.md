@@ -90,8 +90,8 @@ action queue admits the attempt, and a retry of the call reads the act records b
 a second time.
 
 A forget of one record of an address, phone number or handle entry, through
-[`log.forget`](../channels/api.md#forgetting-a-record) or the conversation's forget, removes the key
-of every record of that entry: its `places.added`, `places.changed`, `places.removed` and
+[`forget.message`](../channels/api.md#forgetting-a-record) or the conversation's forget, removes the
+key of every record of that entry: its `places.added`, `places.changed`, `places.removed` and
 `places.acted` records, and the marking record when the entry is a contact that an older release
 marked. Any of those records is a forget target. `places.added`, `places.changed`, `places.removed`
 and the marking record carry no thread, so the forget accepts them with any conversation's thread,
@@ -105,8 +105,8 @@ key and IDs sit in the payload, where no key can erase them.
 
 - The directory holds at most one entry per key, checked inside the write transaction against the
   keys read back, and contact entries count.
-- Marking a destination as known, through `contacts.mark_known` or `nixie places mark-known`, adds
-  an entry at `known` for the destination's exact key, with the origin `you` for the command and
+- Marking a destination as known, through `contact.mark_known` or `nixie places mark-known`, adds an
+  entry at `known` for the destination's exact key, with the origin `you` for the command and
   `proposal` for the tool. A destination that an entry holds already, at any level, changes nothing
   and answers with that entry.
 - Each contact that an older release marked reads as an entry at `known`, with no new records. The
@@ -150,7 +150,7 @@ or an always-ask call included. A `raw` key is never offered.
   hash alone, as it does for an Always allow rule's hash. The card derives the offer again from the
   call's destinations, so nothing is stored.
 - The answer refuses a place that is `blocked`. A blocked place is lifted only by an approval of
-  `places.propose`, which takes the passkey check.
+  `place.propose`, which takes the passkey check.
 - A raise to `act` takes the passkey check, or the browser's open
   [passkey window](./passkeys.md#the-window). A trust to `read` does not.
 
@@ -169,7 +169,7 @@ page offers no conversion of it.
 - The API refuses a change while the assistant acts in a browser or on the desktop, and for 10
   seconds after, so a page the assistant drives cannot change a place.
 - A lower level or a removal that leaves a destination higher through another entry is refused, as
-  `places.narrow` refuses it.
+  `place.narrow` refuses it.
 
 The `nixie places` commands run over the same directory: `list` prints every entry,
 `mark-known <destination> [--name <name>]` marks one as known, and `unmark <place ID>` removes an
@@ -177,7 +177,7 @@ entry at `known`, unless another entry then gives its destination a higher level
 
 ## The tools
 
-`places.propose` asks the user to trust places. It declares `policy_widen`, so stage 4 always asks.
+`place.propose` asks the user to trust places. It declares `policy_widen`, so stage 4 always asks.
 
 - The tool reads each `place` through `parsePlacePattern`, so a leading `*.` means the domain and
   every subdomain, and a leading `@` names a mail domain. It refuses a list that holds a key on a
@@ -188,7 +188,7 @@ entry at `known`, unless another entry then gives its destination a higher level
 - The call returns after the approval, and says for each place whether it is now trusted at that
   level.
 
-`places.narrow` lowers an entry's level or removes it. It declares `policy_narrow`, so it applies at
+`place.narrow` lowers an entry's level or removes it. It declares `policy_narrow`, so it applies at
 once. It checks the plan and writes the change in one write transaction, so two calls on one entry
 cannot both pass the check. A `places.narrowed` record on the call's thread holds the entry's short
 ID and the new level, and the conversation shows it as "Lowered …" or "Removed …". It refuses:
@@ -201,15 +201,15 @@ ID and the new level, and the conversation shows it as "Lowered …" or "Removed
   `forms.example.org` at `act`. Levels rise in the order `blocked`, `known`, `read`, `act`, and no
   entry counts as `known`.
 
-`places.list` declares `read` with no destination. It filters by `trust`, `kind`, `query` (the key
-or the name, in any case), `place` (a host, address, number or handle, which goes through
-`parsePlace` and `findPlace` and returns only the entry the decision point picks), `detail` (adds
-`addedBy` and `lastUsedAt`), `limit` (50 when unset) and `after` (the short ID of the last entry on
-the page before, for the next page). `total` counts every match, whatever the limit and the page.
+`place.list` declares `read` with no destination. It filters by `trust`, `kind`, `query` (the key or
+the name, in any case), `place` (a host, address, number or handle, which goes through `parsePlace`
+and `findPlace` and returns only the entry the decision point picks), `detail` (adds `addedBy` and
+`lastUsedAt`), `limit` (50 when unset) and `after` (the short ID of the last entry on the page
+before, for the next page). `total` counts every match, whatever the limit and the page.
 
-A `place` argument of `places.propose` or `places.list` is text that names a key. Every other
-reference to an entry that already exists, such as the entry that `places.narrow` changes, the
-`after` of `places.list` and the entry in each result, is its short ID from `createShortID`, never
+A `place` argument of `place.propose` or `place.list` is text that names a key. Every other
+reference to an entry that already exists, such as the entry that `place.narrow` changes, the
+`after` of `place.list` and the entry in each result, is its short ID from `createShortID`, never
 its UUID.
 
 ## The notice of an act

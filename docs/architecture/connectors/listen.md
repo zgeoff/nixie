@@ -1,9 +1,9 @@
 # Listen
 
-The listen tool answers a question about an audio file that the user dropped into the conversation,
-such as a song or a voice memo. The model cannot hear audio, so the tool sends the file and the
-question to a model that can, and returns that model's answer. The tool runs in the nixie server
-process, outside every sandbox, and the listener's API key stays on the server.
+The `audio.listen` tool answers a question about an audio file that the user dropped into the
+conversation, such as a song or a voice memo. The model cannot hear audio, so the tool sends the
+file and the question to a model that can, and returns that model's answer. The tool runs in the
+nixie server process, outside every sandbox, and the listener's API key stays on the server.
 [Tool calls](./tool-calls.md) covers the endpoint that runs the tool.
 
 ## What the user drops
@@ -68,10 +68,10 @@ call sends the file again.
 Listen is a [paid tool](../policy/budgets.md#paid-tools). A call charges a price for the call plus a
 price for each second of the whole file, rounded up, even when `from` and `to` pick one part,
 because the tool cannot know in advance how the listener bills a part. The built-in budgets
-`listen-day` ($1) and `listen-month` ($10) take the charge before the listener sees the call. A
-failure before the listener answered credits the charge, and a listener that answers with no text
-keeps it, because the listener did bill. A call that outlasts its time limit keeps the charge. A
-refusal of the credential store means the request never left nixie, so it credits the charge.
+`audio.listen-day` ($1) and `audio.listen-month` ($10) take the charge before the listener sees the
+call. A failure before the listener answered credits the charge, and a listener that answers with no
+text keeps it, because the listener did bill. A call that outlasts its time limit keeps the charge.
+A refusal of the credential store means the request never left nixie, so it credits the charge.
 
 The tool records the listener's own cost estimate under `hidden` in the
 [result record](./tool-calls.md#records), which the model never reads.

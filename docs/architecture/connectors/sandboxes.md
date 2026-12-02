@@ -200,7 +200,7 @@ and the secrets.
 - **Closed egress.** A sandbox with no egress, a worker's included, has no internet route except its
   broker. The broker adds the model grant from the host side, so code in the sandbox that holds a
   key of its own gets no answer from the model API's host when it connects directly. A worker reads
-  a page through `web_fetch`, which runs in the fetch sandbox. The adapter refuses a no-egress or
+  a page through `web.fetch`, which runs in the fetch sandbox. The adapter refuses a no-egress or
   allowlist spec on an impd that does not enforce its firewall, before it writes anything, and a
   spec whose egress is wider than its kind allows.
 - **Credentials at start.** In an imp with a grant, a command starts only once impd has set the

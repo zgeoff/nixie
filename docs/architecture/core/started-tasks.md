@@ -216,7 +216,7 @@ message wait. The report goes to the starter before the close. A task run that e
 stop or a failure, and a commit that leaves the task ready, keep the task open with its sandbox. The
 user or nixie closes it later.
 
-`task.close` lets nixie close a started task that it no longer needs, by the ID that `tasks.list`
+`task.close` lets nixie close a started task that it no longer needs, by the ID that `task.list`
 gives. It closes a started task in any state but ready, running and closed, and it refuses:
 
 - an unknown ID, the conversation, and a task that no start made, such as a system task;

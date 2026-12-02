@@ -4,8 +4,8 @@ The user types a message into the conversation page and presses Send. nixie reco
 runs a turn of the model, records the reply, and shows the reply under the message.
 
 The user can also drop an audio file into the message. nixie keeps its bytes under the message, and
-the model listens to the file with the `listen` tool, for the first question and for a follow-up
-about the same file.
+the model listens to the file with the `audio.listen` tool, for the first question and for a
+follow-up about the same file.
 
 Run [sign-in-enrol](feature-sign-in-enrol.md) first, unless the browser is still signed in from an
 earlier journey since `up` or `attach`. `up --restart` starts a browser with no sign-in.
@@ -74,10 +74,10 @@ again at step 1.
    Expect: each command exits 0, and the snapshot after the press lists "harbour.mp3" as attached.
    On `preview`, skip this step.
 
-6. Check that both `listen` calls returned a result:
+6. Check that both `audio.listen` calls returned a result:
 
    ```bash
-   bun verify db query "select json_extract(res.payload, '$.outcome') as outcome from records call join records res on json_extract(res.payload, '$.callID') = json_extract(call.payload, '$.callID') where call.kind = 'tool_called' and res.kind = 'tool_result' and json_extract(call.payload, '$.tool') = 'listen' order by call.sequence"
+   bun verify db query "select json_extract(res.payload, '$.outcome') as outcome from records call join records res on json_extract(res.payload, '$.callID') = json_extract(call.payload, '$.callID') where call.kind = 'tool_called' and res.kind = 'tool_result' and json_extract(call.payload, '$.tool') = 'audio.listen' order by call.sequence"
    ```
 
    Expect: `data.rowCount` is 2, and both rows have `outcome` `result`. On `preview`, skip this
@@ -92,4 +92,4 @@ again at step 1.
 - On `local`, the snapshot lists an "Audio" list with "harbour.mp3 · 1:00" under the first audio
   message. The turn's details name each call, "listen: What is in this recording?" and "listen: And
   the second half?". The reply "The second half is quieter." ends the list.
-- On `local`, step 6 found 2 `listen` calls that both returned a result.
+- On `local`, step 6 found 2 `audio.listen` calls that both returned a result.

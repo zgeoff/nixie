@@ -13,7 +13,7 @@ open.
 ## Contracts
 
 - `computer.browser_read` and `computer.read_file` take a `part`, and page a long text as
-  `web_fetch` does. Until then, `computer.browser_read` stores the page, and `web_fetch` with the
+  `web.fetch` does. Until then, `computer.browser_read` stores the page, and `web.fetch` with the
   page ID reads its parts.
 - `computer.write_file` takes `from: { image }`, `from: { file }` or `from: { note }`, which copies
   an image, a `code.run` file or a note's current body into the shell. It returns `voids`, the
@@ -21,7 +21,7 @@ open.
   returns `FILES_CHANGED` when it starts.
 - A waiting `computer.run`'s pending result tells the assistant that a write before the decision
   cancels it.
-- `computer.browser_open` takes `link`, the `L` ID of a link on a stored page, as `web_fetch` does.
+- `computer.browser_open` takes `link`, the `L` ID of a link on a stored page, as `web.fetch` does.
 - `computer.browser_download` returns `FILLED_TAB` for a tab that holds a field the sign-in broker
   filled.
 - The web client has a reset for the computer. It calls the computer's reset, which destroys the
