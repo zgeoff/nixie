@@ -78,9 +78,9 @@ in `modules/connectors` owns the sandbox:
   server's socket, the display's lock and socket, and the browser's 3 singleton links in the
   profile. It never touches the rest of the profile, which holds the user's browser data. When a
   guest ends with no reply, the call fails and `computer.guest_failed` logs the last 2,000
-  characters of the guest's stderr, the end of what it wrote, even when the guest ended before the
-  call. Only the display shares the guest's stderr. The window manager, the VNC server and the
-  terminal write nowhere, because their text can hold page content.
+  characters of the guest's stderr, even when the guest ended before the call. Of the desktop's
+  processes, only the display writes to the guest's stderr. The window manager, the VNC server and
+  the terminal write nowhere, because their text can hold page content.
 - A queued click, fill, screen act or command holds the sandbox awake until its action runs or its
   approval lapses, so a card the user answers late still finds its tab.
 - When the sandbox's image or spec differs from the release, nixie creates a new one at its next
@@ -132,9 +132,9 @@ Before the computer's first call runs, nixie copies the old browser's profile in
 old shell's files into `files`. The copy runs commands in both sandboxes, so it keeps symlinks and
 the modes of files and folders, and it moves a file of any size. Nixie then lists the new folder and
 compares it with the old one. Every path, kind, mode, symlink target and file size must match. It
-then writes the disk marker and destroys the old sandboxes. When a copy fails, every call returns
-`COMPUTER_MOVING`, and nothing is destroyed. A queued action treats `COMPUTER_MOVING` as a refusal
-it may retry. A reset destroys the old sandboxes too.
+then writes the disk marker and destroys the old sandboxes. When a copy from the old browser or
+shell sandbox fails, every call returns `COMPUTER_MOVING`, and nothing is destroyed. A queued action
+treats `COMPUTER_MOVING` as a refusal it may retry. A reset destroys the old sandboxes too.
 
 ## Tools
 
