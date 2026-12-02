@@ -66,8 +66,10 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
       },
 
       // a subscription's endpoint is the browser's word, so each post leaves through the proxy,
-      // which resolves the host once and connects to an address it checked as public
-      fetch: (url, init) => globalThis.fetch(url, { ...init, proxy: proxyURL }),
+      // which resolves the host once and connects to an address it checked as public; Bun's fetch
+      // skips even an explicit proxy for a host that NO_PROXY lists, unless respectNoProxy is false
+      fetch: (url, init) =>
+        globalThis.fetch(url, { ...init, proxy: { url: proxyURL, respectNoProxy: false } }),
     }),
     subscriptions: createPushSubscriptions(context.log.writer),
     followRecords: (signal) => followNoticeRecords(parts, newest?.record.sequence ?? 0, signal),

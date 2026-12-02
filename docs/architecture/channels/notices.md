@@ -98,10 +98,12 @@ the notifier logs by status alone.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes
-from the browser, so the adapter posts only to a host that the composition root's check finds to
-resolve to public addresses alone, and answers `failed` for any other. The private key never appears
-in a record, a log line, an error or a notice: the adapter turns every error into a status and
-returns nothing else.
+from the browser, so that `fetch` sends every post through a proxy that resolves the host once and
+connects only to an address it checks as public, and the adapter answers `failed` when the proxy
+refuses. The `fetch` passes Bun's `respectNoProxy: false`. Without it, Bun skips even an explicit
+proxy for a host that `NO_PROXY` or `no_proxy` lists, so a broad list would let a post reach a
+private address. The private key never appears in a record, a log line, an error or a notice: the
+adapter turns every error into a status and returns nothing else.
 
 ## Settings
 
