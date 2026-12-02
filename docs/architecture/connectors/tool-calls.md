@@ -94,9 +94,9 @@ declaration. The rules are:
   the destinations of this call, which replace the declared ones, and effects, which join the
   declared ones, or a result that ends the call. An approved call runs it again and returns
   `changed` when the destinations differ.
-- A tool whose effects reach outside nixie, such as a write, a send or a spend, runs queued as an
-  action, and every other tool runs direct. A read retried after a crash repeats nothing, so it can
-  run inside the turn.
+- A tool whose effects reach outside nixie, such as a write or a send, runs queued as an action.
+  Every other tool runs direct, a paid tool included, because a paid tool charges its budget inside
+  the call. A read retried after a crash repeats nothing, so it can run inside the turn.
 
 The model sees each listed tool's name, description and input schema, and nothing else, because
 Claude Code shows the model only those three fields. The output schema and the declaration therefore
