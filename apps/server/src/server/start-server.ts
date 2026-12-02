@@ -29,17 +29,16 @@ import type { SandboxSettings } from '../sandbox/resolve-sandbox-settings';
 import type { SpendInputs } from '../spend/create-spend-inputs';
 import { isSpendLedgerUpgrade } from '../spend/is-spend-ledger-upgrade';
 import { startSpendChecks } from '../spend/start-spend-checks';
-import type { Cleanup, ServerParts } from '../types';
+import type { Cleanup, ServerClock, ServerParts } from '../types';
 import { buildCleanup } from './build-cleanup';
 import type { TestCredentialSite } from './build-test-credential-checks';
 import type { ImageSettings } from './create-image-settings';
 import type { ListenSettings } from './create-listen-settings';
 import type { SearchSettings } from './create-search-settings';
-import type { CrashHarness } from './join-crash-harness';
 import { loadServerInputs } from './load-server-inputs';
 import { startServerWork } from './start-server-work';
 
-export interface ServerOptions {
+export type ServerOptions = ServerClock & {
   readonly configPath: string;
 
   readonly manifestPath: string;
@@ -51,16 +50,12 @@ export interface ServerOptions {
 
   readonly createSandboxAdapter?: (options: SandboxAdapterOptions) => SandboxAdapter;
 
-  readonly harness?: CrashHarness;
-
-  readonly clock?: Clock;
-
   // a test build's loopback site, which every credential request goes to
   readonly credentialSite?: TestCredentialSite;
 
   // a speech layer that takes the place of the provider's, which a test build passes
   readonly speech?: SpeechLayer;
-}
+};
 
 export interface Server {
   readonly port: number;
@@ -76,7 +71,7 @@ export interface Server {
   readonly stop: () => Promise<void>;
 }
 
-export interface ServerPartsOptions extends ServerOptions {
+export type ServerPartsOptions = ServerOptions & {
   readonly config: DeploymentConfig;
   readonly secrets: Secrets;
   readonly credentials: ModelCredentials;
@@ -100,7 +95,7 @@ export interface ServerPartsOptions extends ServerOptions {
   readonly cleanup: Cleanup;
 
   readonly encoder: ServerParts['encoder'];
-}
+};
 
 export async function startServer(options: ServerOptions): Promise<Server> {
   const inputs = await loadServerInputs(options);

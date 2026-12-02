@@ -9,7 +9,7 @@ import { startServer } from '../server/start-server';
 import { createSpendCommands } from '../spend/create-spend-commands';
 import { createTaskCommands } from '../task/create-task-commands';
 import { createTurnInputCommands } from '../turn/create-turn-input-commands';
-import type { CLIFlags, CLIIO, Command, HostTransport } from '../types';
+import type { CLIFlags, CLIIO, Command, HostTransport, ServerClock } from '../types';
 import { buildBackupCommands } from './build-backup-commands';
 import { checkEncoder } from './check-encoder';
 import { createDefinitionCommands } from './create-definition-commands';
@@ -92,8 +92,7 @@ async function runServe(flags: CLIFlags, io: CLIIO): Promise<number> {
     ...(io.createSandboxAdapter === undefined
       ? {}
       : { createSandboxAdapter: io.createSandboxAdapter }),
-    ...(io.harness === undefined ? {} : { harness: io.harness }),
-    ...(io.clock === undefined ? {} : { clock: io.clock }),
+    ...pickServerClock(io),
     ...(io.credentialSite === undefined ? {} : { credentialSite: io.credentialSite }),
     ...(io.speech === undefined ? {} : { speech: io.speech }),
   });
@@ -107,6 +106,14 @@ async function runServe(flags: CLIFlags, io: CLIIO): Promise<number> {
   await server.stop();
 
   return exitCode;
+}
+
+function pickServerClock(io: ServerClock): ServerClock {
+  if (io.harness !== undefined) {
+    return { harness: io.harness };
+  }
+
+  return io.clock === undefined ? {} : { clock: io.clock };
 }
 
 async function waitForStopSignal(io: CLIIO, log: Logger): Promise<number> {
