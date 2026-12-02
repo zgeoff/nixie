@@ -233,7 +233,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/credentials": "workspace:*",
         "@heynixie/egress": "workspace:*",
         "@heynixie/testing": "workspace:*",
         "@zgeoff/testing": "catalog:",
@@ -1486,7 +1485,6 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "@heynixie/conversation": "workspace:*",
         "@types/bun": "1.4.4",
       },
     },
@@ -1552,7 +1550,6 @@
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "@heynixie/log": "workspace:*",
         "@types/bun": "1.4.4",
       },
     },

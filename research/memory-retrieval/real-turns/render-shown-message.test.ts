@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 // @boundaries-ignore a spike imports the code it measures
-import { buildMockLogRecord } from '@heynixie/log/test-utils';
+import { buildMockLogRecord } from '../../../modules/log/src/test-utils/build-mock-log-record.ts';
 // @boundaries-ignore a spike imports the code it measures
 import { renderImageMarkers } from '../../../modules/sessions/src/utils/render-image-markers.ts';
 // @boundaries-ignore a spike imports the code it measures

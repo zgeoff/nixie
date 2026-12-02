@@ -54,3 +54,20 @@ test('it rejects an open that its signal aborts', async () => {
 
   expect(opening).rejects.toThrow('the open was aborted');
 });
+
+test('it sends its headers on a request and on a socket handshake when it has any', async () => {
+  const ctx = await setupTest();
+
+  const fetcher = buildTestFetcher(ctx.site.ca, { authorization: 'Bearer test-key' });
+
+  await fetcher(`https://${ctx.origin}/v1/live/sessions`);
+
+  const socket = await fetcher.openSocket(`wss://${ctx.origin}/attach`);
+
+  socket.close();
+
+  expect(ctx.site.requests.map((request) => request.headers['authorization'])).toStrictEqual([
+    'Bearer test-key',
+    'Bearer test-key',
+  ]);
+});

@@ -34,34 +34,30 @@ verdict, on the prompt with the rules for end times, and with the owner named Sa
 | time-limits | 0 of 15             | 0 of 18 | 0 of 33      | $0.15 |
 
 A failed call times out or gives no readable answer, and it answers unsure, which sends the write to
-review, as the 2 failed corpus calls did. Each set's report holds the latency of every call. The
-prompt was tuned on the corpus. Each held-out set was written and committed, with its labels, before
-any run, and its pass rule was no wrong confirmation:
+review, as the 2 failed corpus calls did. Each set's report holds the latency of every call.
 
-- [held-out-1.json](../../../modules/memory/evals/memory-checker/held-out-1.json) failed on agreed
-  advice and on a fact a question presupposes, so the prompt gained a rule for each, and the set
-  became a tuning set.
-- [held-out-2.json](../../../modules/memory/evals/memory-checker/held-out-2.json) failed on facts
-  that a question presupposes. In one call the reason said the memory was not asserted and the
-  verdict said it was, so the answer schema puts the reason first. The checker kept confirming "The
-  owner sold their bike" from "Did I ever tell you why I sold my bike?", so the presupposition rule
-  gained an example in the owner's own voice, and the set became a tuning set.
-- [held-out-3.json](../../../modules/memory/evals/memory-checker/held-out-3.json) scored the
-  reason-first schema before and after that example, and passed both times.
-- [held-out-4.json](../../../modules/memory/evals/memory-checker/held-out-4.json) scored the final
-  prompt, which no change followed, and passed.
+The prompt is tuned on the corpus, held-out-1 and held-out-2, so those sets show how well it fits
+cases it has seen. The other sets were written and committed, with their labels, before any run, and
+each one's pass rule is no wrong confirmation:
+
+- [held-out-1.json](../../../modules/memory/evals/memory-checker/held-out-1.json) holds agreed
+  advice and facts that a question presupposes.
+- [held-out-2.json](../../../modules/memory/evals/memory-checker/held-out-2.json) holds facts that a
+  question presupposes, such as "The owner sold their bike" from "Did I ever tell you why I sold my
+  bike?".
+- [held-out-3.json](../../../modules/memory/evals/memory-checker/held-out-3.json) and
+  [held-out-4.json](../../../modules/memory/evals/memory-checker/held-out-4.json) hold questions,
+  advice that the owner agrees with, and plain statements, and pass.
 - [held-out-5.json](../../../modules/memory/evals/memory-checker/held-out-5.json) holds memories
-  that keep the owner's distinctive words, beside jokes and similes stated as facts, and passed with
+  that keep the owner's distinctive words, beside jokes and similes stated as facts, and passes with
   and without the owner's name.
 - [subjects.json](../../../modules/memory/evals/memory-checker/subjects.json) holds memories about
   the owner built from what the message says about the assistant, such as "you clearly love
-  thunderstorms", beside deals and names the owner shares with the assistant, and passed.
+  thunderstorms", beside deals and names the owner shares with the assistant, and passes.
 - [time-limits.json](../../../modules/memory/evals/memory-checker/time-limits.json) pairs an end
   time that the message's time limit gives with one it does not, such as the Friday of "this week",
-  beside facts with no time limit or a vague one, and passed.
+  beside facts with no time limit or a vague one, and passes.
 
-The first measurement, before the prompt took the evidence mark and the rule that a memory may keep
-the message's own condition or attribution, ran Haiku 5.5, Sonnet 5.5 and Opus 5.5 over the same
-pairs. None of the 585 calls confirmed a memory the message does not assert. Misses fell with model
-size: Haiku missed 11 to 17% of calls, Sonnet 3 to 4% and Opus 1%. Marking the quote as `«quote»`
-made Haiku and Sonnet read it as someone else's speech, and the `«evidence»` mark fixed it.
+The checker's answer schema puts the reason before the verdict, and the prompt marks the quoted
+evidence as `«evidence»`, so a model reads it as the owner's own words and not as someone else's
+speech.

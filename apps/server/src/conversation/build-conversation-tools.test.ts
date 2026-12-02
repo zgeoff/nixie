@@ -37,74 +37,8 @@ async function setupTest() {
 
   stack.defer(() => log.writer.stop());
 
-  const snapshotPath = join(
-    import.meta.dir,
-    '../../../../guests/conversation/evals/sdk-contract/start-tools.snapshot.json',
-  );
-
   return {
     log,
-    snapshotPath,
-    readSnapshot: () => Bun.file(snapshotPath).json(),
-    writeSnapshot: (tools: unknown) =>
-      Bun.write(snapshotPath, `${JSON.stringify(tools, null, 2)}\n`),
-    readListedStartTools: async () => {
-      // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
-      network.use(
-        http.post('https://atc.example.test/rpc/*', () =>
-          HttpResponse.json({ error: 'refused' }, { status: 500 }),
-        ),
-      );
-
-      const nixie = await startInProcessNixie({
-        extraConfig: [
-          'coding:',
-          '  atc:',
-          '    url: https://atc.example.test',
-          '    principal: service:nixie',
-          '    token: deployment:atc_token',
-          '    targets:',
-          '      - { daemon: cloud, target: cloud }',
-          '    defaultTarget: cloud/cloud',
-        ],
-        extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
-      });
-
-      const api = await createTestClient(nixie);
-
-      const gate = Promise.withResolvers<void>();
-
-      nixie.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
-
-      await api.client.conversation.send({
-        clientMessageId: crypto.randomUUID(),
-        spans: [],
-        text: 'Hi.',
-        thread: 'conversation',
-      });
-
-      await waitForCondition(() => nixie.guest.turns.length === 1);
-
-      const [received] = nixie.guest.received;
-
-      invariant(received, 'the conversation turn reached the guest');
-
-      const listed = await nixie.readTools(received);
-
-      gate.resolve();
-
-      const toolSchema = z.looseObject({
-        name: z.string(),
-        description: z.string().optional(),
-        inputSchema: z.looseObject({ type: z.literal('object') }),
-      });
-
-      const toolsSchema = z.array(toolSchema);
-
-      return toolsSchema
-        .parse(listed)
-        .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
-    },
     proposals: {
       log,
       clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
@@ -570,20 +504,138 @@ test('it asks about a model call to memory.export under the starter rules, so no
   });
 });
 
+test.if(process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1')(
+  'it rewrites the start tools snapshot when UPDATE_START_TOOLS_SNAPSHOT is 1',
+  async () => {
+    const snapshotPath = join(
+      import.meta.dir,
+      '../../../../guests/conversation/evals/sdk-contract/start-tools.snapshot.json',
+    );
+
+    // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
+    network.use(
+      http.post('https://atc.example.test/rpc/*', () =>
+        HttpResponse.json({ error: 'refused' }, { status: 500 }),
+      ),
+    );
+
+    const nixie = await startInProcessNixie({
+      extraConfig: [
+        'coding:',
+        '  atc:',
+        '    url: https://atc.example.test',
+        '    principal: service:nixie',
+        '    token: deployment:atc_token',
+        '    targets:',
+        '      - { daemon: cloud, target: cloud }',
+        '    defaultTarget: cloud/cloud',
+      ],
+      extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
+    });
+
+    const api = await createTestClient(nixie);
+
+    const gate = Promise.withResolvers<void>();
+
+    nixie.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
+
+    await api.client.conversation.send({
+      clientMessageId: crypto.randomUUID(),
+      spans: [],
+      text: 'Hi.',
+      thread: 'conversation',
+    });
+
+    await waitForCondition(() => nixie.guest.turns.length === 1);
+
+    const [received] = nixie.guest.received;
+
+    invariant(received, 'the conversation turn reached the guest');
+
+    const inputSchema = z.looseObject({ type: z.string() });
+
+    const toolsSchema = z.array(
+      z.looseObject({ name: z.string(), description: z.string().optional(), inputSchema }),
+    );
+
+    const listed = await nixie.readTools(received);
+
+    gate.resolve();
+
+    const startTools = toolsSchema
+      .parse(listed)
+      .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
+
+    expect(startTools.map((tool) => tool.name)).toStrictEqual(['task.start', 'coding.start']);
+
+    await Bun.write(snapshotPath, `${JSON.stringify(startTools, null, 2)}\n`);
+  },
+);
+
 test('it lists task.start and coding.start as the committed snapshot of the start tools says', async () => {
-  const ctx = await setupTest();
-  const tools = await ctx.readListedStartTools();
+  const snapshotPath = join(
+    import.meta.dir,
+    '../../../../guests/conversation/evals/sdk-contract/start-tools.snapshot.json',
+  );
 
-  if (process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1') {
-    await ctx.writeSnapshot(tools);
-  }
+  // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
+  network.use(
+    http.post('https://atc.example.test/rpc/*', () =>
+      HttpResponse.json({ error: 'refused' }, { status: 500 }),
+    ),
+  );
 
-  const snapshot = await ctx.readSnapshot();
+  const nixie = await startInProcessNixie({
+    extraConfig: [
+      'coding:',
+      '  atc:',
+      '    url: https://atc.example.test',
+      '    principal: service:nixie',
+      '    token: deployment:atc_token',
+      '    targets:',
+      '      - { daemon: cloud, target: cloud }',
+      '    defaultTarget: cloud/cloud',
+    ],
+    extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
+  });
 
-  expect(tools.map((tool) => tool.name)).toStrictEqual(['task.start', 'coding.start']);
+  const api = await createTestClient(nixie);
+
+  const gate = Promise.withResolvers<void>();
+
+  nixie.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
+
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Hi.',
+    thread: 'conversation',
+  });
+
+  await waitForCondition(() => nixie.guest.turns.length === 1);
+
+  const [received] = nixie.guest.received;
+
+  invariant(received, 'the conversation turn reached the guest');
+
+  const inputSchema = z.looseObject({ type: z.string() });
+
+  const toolsSchema = z.array(
+    z.looseObject({ name: z.string(), description: z.string().optional(), inputSchema }),
+  );
+
+  const listed = await nixie.readTools(received);
+
+  gate.resolve();
+
+  const snapshot = await Bun.file(snapshotPath).json();
+
+  const startTools = toolsSchema
+    .parse(listed)
+    .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
 
   expect(
-    tools,
-    `the start tools changed. Run UPDATE_START_TOOLS_SNAPSHOT=1 bun run test apps/server/src/conversation/build-conversation-tools.test.ts to rewrite ${ctx.snapshotPath}, then run the start-tools suite of the SDK contract.`,
+    startTools,
+    `the start tools changed. Run UPDATE_START_TOOLS_SNAPSHOT=1 bun run test apps/server/src/conversation/build-conversation-tools.test.ts to rewrite ${snapshotPath}, then run the start-tools suite of the SDK contract.`,
   ).toStrictEqual(snapshot);
 });

@@ -129,17 +129,17 @@ outside the importer's package, and a cycle between packages.
 The backup job's own source imports libs alone, so it never reaches the modules that hold the
 deployment key; its `e2e/` suites seed real log data, so its dev dependencies reach the modules. An
 app may depend on the other deployables, so its `e2e/` suites can read their test helpers. Nothing
-depends on the `verify` and `eval` packages, so their wide rules never let production code reach
-them. A module tagged `core` never depends on a feature module. The `leaking` tag lets a module
-depend on a feature module while its leak stays open, and no module holds it today, as
+depends on the `verify` package, so its wide rule never lets production code reach it. A module
+tagged `core` never depends on a feature module. The `leaking` tag lets a module depend on a feature
+module while its leak stays open, and no module holds it today, as
 [feature switches](deployment/server.md#feature-switches) explains.
 
 - **Libs depend only on libs.** A guest or a client therefore never reaches a module through a lib,
   because no lib can depend on one.
 - **`server-only`** marks a lib that only server-side packages and the test suites may use:
   `libs/db` and `libs/secret-scan`. Its rule allows dependents tagged `app`, `sidecar`, `core`,
-  `leaking`, `feature`, `adapter`, `server-only`, `verify` or `eval`, so a guest or a client that
-  declares it fails the check.
+  `leaking`, `feature`, `adapter`, `server-only` or `verify`, so a guest or a client that declares
+  it fails the check.
 - **An adapter depends only on the module that owns its interface.** Check this rule in review,
   because the tags allow any module.
 - **Modules form no cycles.** `turbo boundaries` refuses a cycle, so a module that needs work from a
@@ -286,14 +286,14 @@ imp or a real model. Each probe of the [SDK contract suite](core/sdk-contract-su
 function in the guest's `sdk-contract` folder. The suite in
 `guests/conversation/evals/sdk-contract/` runs each probe against a real model, to check the SDK
 behaviours nixie relies on, and the guest's tests run each probe but those that only the real model
-can check against the stub model. The suite's doc lists those probes. The suite's probes run only
-with `NIXIE_SDK_CONTRACT=1` and a model credential, and skip otherwise, so a plain `bun test` never
-calls a model. Whole-program suites in an app's `e2e/` folder run nixie with the sandbox double,
-which starts the conversation guest as a local process, so the SDK still loads only from its own
-package. A module's tests of a system task that runs its own session, such as the checker, run the
-conversation guest in the sandbox double too, which the sessions module's test helpers start beside
-a log outside the server. An eval run that calls a real model is a script a contributor runs by
-hand, and its suite checks only the committed report.
+can check against the stub model. The suite's doc lists those probes. The suite's probes skip
+without `NIXIE_SDK_CONTRACT=1`, so a plain `bun test` never calls a model, and they fail with the
+flag set and no model credential. Whole-program suites in an app's `e2e/` folder run nixie with the
+sandbox double, which starts the conversation guest as a local process, so the SDK still loads only
+from its own package. A module's tests of a system task that runs its own session, such as the
+checker, run the conversation guest in the sandbox double too, which the sessions module's test
+helpers start beside a log outside the server. An eval run that calls a real model is a script a
+contributor runs by hand, and its suite checks only the committed report.
 
 ### Test seeders
 

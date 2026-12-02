@@ -5,15 +5,8 @@ import type { CheckerCall, CheckerReport, CheckerSample } from '@heynixie/memory
 import { buildCheckerEvalInput, loadCheckerCorpus } from '@heynixie/memory/evals';
 import { renderPrompt } from '@heynixie/prompts';
 import { makeChecker } from '@heynixie/sessions/checker';
-import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
-import { checkReplySchema } from '@heynixie/wire/fetch';
-import {
-  buildGrantEnv,
-  decodeTurnFrame,
-  encodeFrame,
-  makeFrameDecoder,
-  turnFrameLimitBytes,
-} from '@heynixie/wire/guest';
+import { buildGrantEnv } from '@heynixie/wire/guest';
+import { askCheckGuest } from './ask-check-guest';
 
 const model = 'claude-sonnet-5-5';
 const effort = 'low';
@@ -99,8 +92,11 @@ async function runCall(call: PlannedCall, guestHome: string): Promise<CheckerCal
   const check = makeChecker({
     model,
     ask: async (request, signal) => {
-      const reply = await askCheckGuest(
-        {
+      const reply = await askCheckGuest({
+        entryPath: checkEntryPath,
+        env: readGuestEnv(guestHome),
+        signal,
+        request: {
           profile: {
             harness: 'agent-sdk',
             model,
@@ -114,9 +110,7 @@ async function runCall(call: PlannedCall, guestHome: string): Promise<CheckerCal
           systemPrompt: request.prompt,
           input: request.input,
         },
-        guestHome,
-        signal,
-      );
+      });
 
       if (reply.kind === 'failed') {
         throw new Error(reply.reason);
@@ -141,63 +135,6 @@ async function runCall(call: PlannedCall, guestHome: string): Promise<CheckerCal
     costUSD: cost.usd,
     latencyMs: Math.round(performance.now() - started),
   };
-}
-
-// Runs one check in a child process that speaks the check guest's frame protocol, and reads the
-// whole reply, cost included.
-async function askCheckGuest(
-  request: CheckRequest,
-  guestHome: string,
-  signal: AbortSignal,
-): Promise<CheckReply> {
-  const child = Bun.spawn({
-    cmd: [process.execPath, checkEntryPath],
-    stdin: 'pipe',
-    stdout: 'pipe',
-    stderr: 'inherit',
-
-    // a process group of its own, so an abort kills the CLI that the guest starts as a grandchild
-    detached: true,
-    env: readGuestEnv(guestHome),
-  });
-
-  const stopChild = (): void => {
-    if (child.exitCode === null) {
-      process.kill(-child.pid, 'SIGKILL');
-    }
-  };
-
-  signal.addEventListener('abort', stopChild, { once: true });
-
-  if (signal.aborted) {
-    stopChild();
-  }
-
-  const requestBytes = new TextEncoder().encode(JSON.stringify(request));
-
-  child.stdin.write(encodeFrame(requestBytes));
-
-  await child.stdin.end();
-
-  const reply = await readReplyFrame(child.stdout);
-
-  await child.exited;
-
-  return reply;
-}
-
-async function readReplyFrame(output: ReadableStream<Uint8Array>): Promise<CheckReply> {
-  const decode = makeFrameDecoder(turnFrameLimitBytes);
-
-  for await (const chunk of output) {
-    const [message] = decode(chunk);
-
-    if (message !== undefined) {
-      return decodeTurnFrame(checkReplySchema, message);
-    }
-  }
-
-  throw new Error('the check guest sent no reply');
 }
 
 // The guest takes its HOME and a placeholder credential like the production guest does, and the

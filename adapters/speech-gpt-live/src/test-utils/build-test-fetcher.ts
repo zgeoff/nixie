@@ -1,22 +1,41 @@
 import type { GPTLiveFetcher, SidebandInit, SidebandSocket } from '../types';
 
-// Stands in for the credential store's fetcher against a local site that signs with `ca`. It adds
-// no credential, so a test sees what the adapter itself sends.
-export function buildTestFetcher(ca: string): GPTLiveFetcher {
-  const send = (input: string, init?: RequestInit) => fetch(input, { ...init, tls: { ca } });
-  const openSocket = (url: string, init?: SidebandInit) => openTestSocket(url, ca, init?.signal);
+// Stands in for the credential store's fetcher. Against a local site that signs with `ca`, it adds
+// no credential, so a test sees what the adapter itself sends. With a null `ca` it reaches the
+// real host, and sends `headers` on each request and each socket handshake.
+export function buildTestFetcher(
+  ca: string | null,
+  headers: Readonly<Record<string, string>> = {},
+): GPTLiveFetcher {
+  const tls = ca === null ? {} : { ca };
+
+  const send = (input: string, init?: RequestInit) => {
+    const merged = new Headers(init?.headers);
+
+    for (const [name, value] of Object.entries(headers)) {
+      merged.set(name, value);
+    }
+
+    return fetch(input, { ...init, headers: merged, tls });
+  };
+
+  const openSocket = (url: string, init?: SidebandInit) =>
+    openTestSocket({ url, tls, headers, signal: init?.signal });
 
   return Object.assign(send, { openSocket });
 }
 
-function openTestSocket(
-  url: string,
-  ca: string,
-  signal: AbortSignal | undefined,
-): Promise<SidebandSocket> {
+interface TestSocketParams {
+  readonly url: string;
+  readonly tls: { readonly ca?: string };
+  readonly headers: Readonly<Record<string, string>>;
+  readonly signal: AbortSignal | undefined;
+}
+
+function openTestSocket(params: TestSocketParams): Promise<SidebandSocket> {
   const opening = Promise.withResolvers<SidebandSocket>();
 
-  const socket = new WebSocket(url, { tls: { ca } });
+  const socket = new WebSocket(params.url, { tls: params.tls, headers: { ...params.headers } });
 
   const texts: string[] = [];
   const waiters: ((text: string | null) => void)[] = [];
@@ -47,7 +66,7 @@ function openTestSocket(
     opening.reject(new Error('the socket did not open'));
   });
 
-  signal?.addEventListener('abort', () => {
+  params.signal?.addEventListener('abort', () => {
     socket.close();
     opening.reject(new Error('the open was aborted'));
   });

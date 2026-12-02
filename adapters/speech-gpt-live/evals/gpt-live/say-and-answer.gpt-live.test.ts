@@ -1,22 +1,16 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import type { SpeechEvent } from '@heynixie/calls';
 import { systemClock } from '@heynixie/clock';
-import {
-  createCredentialStore,
-  createOwnValueSet,
-  deriveFingerprintKey,
-} from '@heynixie/credentials';
-import { resolveHostAddresses } from '@heynixie/egress/address';
 import type { SidebandInit } from '@heynixie/speech-gpt-live';
 import { buildGPTLiveSpeech, defaultGPTLiveModel } from '@heynixie/speech-gpt-live';
 import { waitForCondition } from '@heynixie/testing';
 import { chromium } from 'playwright-core';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildTestFetcher } from '../../src/test-utils/build-test-fetcher';
 
 // The session costs a few seconds of GPT-Live time, so only a run with NIXIE_GPT_LIVE=1 enables it.
-// It needs OPENAI_API_KEY, which stays in this process and goes to OpenAI through the credential
-// store.
+// It needs OPENAI_API_KEY, which stays in this process and goes to OpenAI as a bearer header.
 const isGPTLiveRun = process.env['NIXIE_GPT_LIVE'] === '1';
 
 // Opens a real session from a headless device, plays the question into its microphone, and returns
@@ -65,22 +59,7 @@ async function setupTest(question: string) {
 
   invariant(key !== undefined && key !== '', 'OPENAI_API_KEY holds the key for the session');
 
-  const store = createCredentialStore({
-    secrets: {
-      readFileValue: () => key,
-      fingerprintKey: await deriveFingerprintKey(Buffer.alloc(32, 3)),
-      ownValues: createOwnValueSet(),
-    },
-    resolveHost: resolveHostAddresses,
-    denied: [],
-  });
-
-  const binding = store.register(
-    { backend: 'file', group: 'connector_credentials', name: 'speech' },
-    { kind: 'static', label: 'GPT-Live', origins: [apiURL] },
-  );
-
-  const fetchWithKey = store.fetcher(binding, [apiURL]);
+  const fetchWithKey = buildTestFetcher(null, { authorization: `Bearer ${key}` });
 
   // what the provider sent down the sideband, with the time each event arrived, for the checks
   // that the layer's own events omit
