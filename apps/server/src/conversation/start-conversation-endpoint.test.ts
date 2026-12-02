@@ -1,8 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { waitForCondition } from '@heynixie/testing';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -11,11 +13,19 @@ import { readHostLedger } from '../test-utils/read-host-ledger';
 import { runHostCommand } from '../test-utils/run-host-command';
 import { seedPaidBudgetSpend } from '../test-utils/seed-paid-budget-spend';
 import { sendClientMessage } from '../test-utils/send-client-message';
+import type { InProcessNixieOptions } from '../test-utils/start-in-process-nixie';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 function setupTest() {
+  const clock = createFakeClock({ startMs: Date.now() });
+
   return {
+    clock,
     startNixie: () => startInProcessNixie(),
+
+    // a nixie whose writer, and each wait that reads it, runs on the clock that only the test moves
+    startNixieOnClock: (options: Pick<InProcessNixieOptions, 'extraConfig' | 'extraSecrets'>) =>
+      startInProcessNixie({ ...options, clock }),
   };
 }
 
@@ -1117,7 +1127,16 @@ test('it makes the one attempt that the deployment allows at a search that Kagi 
 });
 
 test('it tries a search again after a server error, up to the attempts that the deployment allows', async () => {
-  const nixie = await startInProcessNixie({
+  const ctx = setupTest();
+
+  // the least jitter, so the first backoff of 1 s spread by a quarter is 750 ms
+  const random = spyOn(Math, 'random').mockReturnValue(0);
+
+  onTestFinished(() => {
+    random.mockRestore();
+  });
+
+  const nixie = await ctx.startNixieOnClock({
     extraConfig: [
       'search:',
       '  credential: deployment:search',
@@ -1130,25 +1149,87 @@ test('it tries a search again after a server error, up to the attempts that the 
 
   const api = await createTestClient(nixie);
 
+  const sentAtMs = ctx.clock.now();
+  const requestsAtMs: number[] = [];
+
   kagiStore.hooks.failWith = 503;
+
+  kagiStore.hooks.onRequest = () => {
+    requestsAtMs.push(ctx.clock.now() - sentAtMs);
+
+    return Promise.resolve();
+  };
 
   nixie.guest.addReplies(
     { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
     { text: 'Failed.' },
   );
 
-  await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
+  const sending = sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
 
-  expect(kagiStore.requests.findMany()).toHaveLength(2);
+  await waitFor(() => {
+    expect(ctx.clock.readNextDueMs()).toBe(sentAtMs + 750);
+  });
+
+  ctx.clock.advance(750);
+
+  await waitFor(() => {
+    expect(nixie.toolResults).toHaveLength(1);
+  });
+
+  await sending;
+
+  const [searched] = nixie.toolResults;
+
+  invariant(searched);
+
+  const result: unknown = JSON.parse(searched.result);
+
+  expect({ requestsAtMs, result }).toStrictEqual({
+    requestsAtMs: [0, 750],
+    result: {
+      _meta: expect.any(Object),
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            origin: 'provider',
+            kind: 'failed',
+            status: 503,
+            detail: 'Backend busy',
+          }),
+        },
+      ],
+      isError: true,
+    },
+  });
 });
 
 test('it returns the search of a retry that follows a server error as a success', async () => {
-  const nixie = await startInProcessNixie({
+  const ctx = setupTest();
+
+  // the least jitter, so the first backoff of 1 s spread by a quarter is 750 ms
+  const random = spyOn(Math, 'random').mockReturnValue(0);
+
+  onTestFinished(() => {
+    random.mockRestore();
+  });
+
+  const nixie = await ctx.startNixieOnClock({
     extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
   });
 
   const api = await createTestClient(nixie);
+
+  const sentAtMs = ctx.clock.now();
+  const requestsAtMs: number[] = [];
+
+  kagiStore.hooks.onRequest = () => {
+    requestsAtMs.push(ctx.clock.now() - sentAtMs);
+
+    return Promise.resolve();
+  };
 
   await kagiStore.keys.create({ key: 'kagi-key-a' });
 
@@ -1167,31 +1248,68 @@ test('it returns the search of a retry that follows a server error as a success'
     { text: 'Every 30 minutes.' },
   );
 
-  const records = await sendClientMessage(
+  const sending = sendClientMessage(
     api.client,
     { text: 'How do I get to Manly?' },
     'Every 30 minutes.',
   );
 
-  expect(kagiStore.requests.findMany()).toHaveLength(2);
+  await waitFor(() => {
+    expect(ctx.clock.readNextDueMs()).toBe(sentAtMs + 750);
+  });
 
-  expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
-    outcome: 'result',
-    content: {
-      result: {
-        hits: [{ title: 'Manly ferry times', url: 'https://ferries.test/manly' }],
+  ctx.clock.advance(750);
+
+  const records = await sending;
+
+  expect({
+    requestsAtMs,
+    toolCall: records.find((record) => record.kind === 'tool_result')?.toolCall,
+  }).toStrictEqual({
+    requestsAtMs: [0, 750],
+    toolCall: {
+      callID: expect.any(String),
+      runID: 'conversation',
+      outcome: 'result',
+      content: {
+        hidden: { costUSD: 0.012 },
+        result: {
+          hits: [
+            {
+              link: 'L1',
+              title: 'Manly ferry times',
+              url: 'https://ferries.test/manly',
+              snippet: 'Every 30 minutes.',
+            },
+          ],
+        },
       },
     },
   });
 });
 
 test('it waits the Retry-After time of a rate limit that Kagi answers, and then returns the search as a success', async () => {
-  const nixie = await startInProcessNixie({
+  const ctx = setupTest();
+
+  const nixie = await ctx.startNixieOnClock({
     extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
   });
 
   const api = await createTestClient(nixie);
+
+  // off the whole seconds that nixie's own timers keep, so no timer falls due with the retry
+  ctx.clock.advance(333);
+
+  const sentAtMs = ctx.clock.now();
+  const delaysBefore = ctx.clock.delays.length;
+  const requestsAtMs: number[] = [];
+
+  kagiStore.hooks.onRequest = () => {
+    requestsAtMs.push(ctx.clock.now() - sentAtMs);
+
+    return Promise.resolve();
+  };
 
   await kagiStore.keys.create({ key: 'kagi-key-a' });
 
@@ -1210,30 +1328,72 @@ test('it waits the Retry-After time of a rate limit that Kagi answers, and then 
     { text: 'Every 30 minutes.' },
   );
 
-  const records = await sendClientMessage(
+  const sending = sendClientMessage(
     api.client,
     { text: 'How do I get to Manly?' },
     'Every 30 minutes.',
   );
 
-  const [first, second] = kagiStore.requests.findMany();
+  await waitFor(() => {
+    expect(ctx.clock.delays.slice(delaysBefore)).toContain(2000);
+  });
 
-  expect((second?.receivedAtMs ?? 0) - (first?.receivedAtMs ?? 0)).toBeGreaterThanOrEqual(2000);
+  ctx.clock.advance(1999);
 
-  expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
-    outcome: 'result',
+  const dueAtMs = ctx.clock.readNextDueMs();
+
+  ctx.clock.advance(1);
+
+  const records = await sending;
+
+  expect({
+    dueAtMs,
+    requestsAtMs,
+    toolCall: records.find((record) => record.kind === 'tool_result')?.toolCall,
+  }).toStrictEqual({
+    dueAtMs: sentAtMs + 2000,
+    requestsAtMs: [0, 2000],
+    toolCall: {
+      callID: expect.any(String),
+      runID: 'conversation',
+      outcome: 'result',
+      content: {
+        hidden: { costUSD: 0.012 },
+        result: {
+          hits: [
+            {
+              link: 'L1',
+              title: 'Manly ferry times',
+              url: 'https://ferries.test/manly',
+              snippet: 'Every 30 minutes.',
+            },
+          ],
+        },
+      },
+    },
   });
 });
 
 test('it returns a rate limit at once with its retry time when the Retry-After of Kagi passes the time budget', async () => {
-  const nixie = await startInProcessNixie({
+  const ctx = setupTest();
+
+  const nixie = await ctx.startNixieOnClock({
     extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
   });
 
   const api = await createTestClient(nixie);
 
+  const sentAtMs = ctx.clock.now();
+  const requestsAtMs: number[] = [];
+
   kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 600 }];
+
+  kagiStore.hooks.onRequest = () => {
+    requestsAtMs.push(ctx.clock.now() - sentAtMs);
+
+    return Promise.resolve();
+  };
 
   nixie.guest.addReplies(
     { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
@@ -1242,20 +1402,37 @@ test('it returns a rate limit at once with its retry time when the Retry-After o
 
   await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Limited.');
 
-  const searched = nixie.toolResults.at(-1);
+  const [searched] = nixie.toolResults;
 
   invariant(searched);
 
-  expect(kagiStore.requests.findMany()).toHaveLength(1);
+  const result: unknown = JSON.parse(searched.result);
 
-  expect(JSON.parse(searched.result)).toMatchObject({
-    isError: true,
-    content: [{ type: 'text', text: expect.stringContaining('"kind":"rate_limited"') }],
+  expect({ requestsAtMs, result }).toStrictEqual({
+    requestsAtMs: [0],
+    result: {
+      _meta: expect.any(Object),
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            origin: 'provider',
+            kind: 'rate_limited',
+            status: 429,
+            retryAfter: new Date(sentAtMs + 600_000).toISOString(),
+            detail: 'Backend busy',
+          }),
+        },
+      ],
+      isError: true,
+    },
   });
 });
 
 test('it stops trying a search again when the wait would pass the time budget that the deployment sets', async () => {
-  const nixie = await startInProcessNixie({
+  const ctx = setupTest();
+
+  const nixie = await ctx.startNixieOnClock({
     extraConfig: [
       'search:',
       '  credential: deployment:search',
@@ -1278,7 +1455,30 @@ test('it stops trying a search again when the wait would pass the time budget th
 
   await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
 
-  expect(kagiStore.requests.findMany()).toHaveLength(1);
+  const [searched] = nixie.toolResults;
+
+  invariant(searched);
+
+  const result: unknown = JSON.parse(searched.result);
+
+  expect({ requests: kagiStore.requests.findMany().length, result }).toStrictEqual({
+    requests: 1,
+    result: {
+      _meta: expect.any(Object),
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            origin: 'provider',
+            kind: 'failed',
+            status: 503,
+            detail: 'Backend busy',
+          }),
+        },
+      ],
+      isError: true,
+    },
+  });
 });
 
 test("it cuts Kagi's message to the length that the deployment sets", async () => {

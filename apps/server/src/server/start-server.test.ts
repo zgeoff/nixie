@@ -1,7 +1,8 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Clock } from '@heynixie/clock';
 import { readQueryRows } from '@heynixie/db/database';
 import { nixieSchema } from '@heynixie/db/migration';
 import {
@@ -23,6 +24,8 @@ import { z } from 'zod';
 import { startInProcessNixie } from '../test-utils';
 import { seedLegacySkillProjection } from '../test-utils/seed-legacy-skill-projection';
 import { buildServerLog } from './build-server-log';
+import type { CrashHarness } from './join-crash-harness';
+import type { ServerOptions } from './start-server';
 
 // A database at the schema just before the proposals migration, with the legacy records written
 // through the log, then upgraded by the normal start.
@@ -332,4 +335,12 @@ test('it starts the upgraded database at the client devices migration, the one b
   const ctx = await base.startProposalsUpgrade();
 
   expect(ctx.readPreviousMigration()).toBe('give each full session a client device row');
+});
+
+test('#ServerOptions refuses a crash harness and a clock of its own together, and takes either alone', () => {
+  type Base = Omit<ServerOptions, 'harness' | 'clock'>;
+
+  expectTypeOf<Base & { harness: CrashHarness; clock: Clock }>().not.toExtend<ServerOptions>();
+  expectTypeOf<Base & { harness: CrashHarness }>().toExtend<ServerOptions>();
+  expectTypeOf<Base & { clock: Clock }>().toExtend<ServerOptions>();
 });
