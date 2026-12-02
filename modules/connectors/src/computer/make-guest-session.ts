@@ -11,6 +11,7 @@ import {
 } from '@heynixie/wire/computer';
 import type { TimeLimit } from '../utils/wait-or-time-out';
 import { waitOrTimeOut } from '../utils/wait-or-time-out';
+import { buildStderrTail } from './build-stderr-tail';
 import type { ComputerCall, ComputerScan, ScanVerdict } from './types';
 
 // the scans of a request that no call made, which carry no typed URL to exempt
@@ -21,7 +22,13 @@ export interface OutOfCallScans {
 
 type ExchangeResult =
   | { readonly kind: 'reply'; readonly reply: ComputerReply; readonly refusal: string | null }
-  | { readonly kind: 'broken'; readonly message: string };
+  | {
+      readonly kind: 'broken';
+      readonly message: string;
+
+      // the end of the guest's stderr, when the guest ended with no reply
+      readonly stderrTail?: string;
+    };
 
 // what a VNC stream's owner hears from the guest
 interface VNCStreamListener {
@@ -116,9 +123,12 @@ async function pumpFrames(
 
     closeStreams(streams);
 
+    const stderrTail = await readStderrTail(options);
+
     active.current?.reply.resolve({
       kind: 'broken',
       message: 'the guest closed its output with no reply',
+      stderrTail,
     });
 
     options.onClosed?.();
@@ -193,6 +203,24 @@ function closeStreams(streams: Map<string, VNCStreamListener>): void {
 
   for (const listener of closing) {
     listener.onClose();
+  }
+}
+
+const exitWaitMs = 2000;
+
+// The guest's output has ended, so its exit follows at once. A guest that never reports one leaves
+// the tail empty after a short wait.
+async function readStderrTail(options: GuestSessionOptions): Promise<string> {
+  try {
+    const exit = await waitOrTimeOut(options.stream.exit, {
+      clock: options.clock,
+      deadline: options.clock.now() + exitWaitMs,
+      message: 'the guest did not report its exit',
+    });
+
+    return buildStderrTail(exit.stderr.bytes);
+  } catch {
+    return '';
   }
 }
 

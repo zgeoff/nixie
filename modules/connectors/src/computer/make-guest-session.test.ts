@@ -18,19 +18,20 @@ function setupTest() {
     stop: () => new Promise(() => {}),
   };
 
-  const session = makeGuestSession({
-    stream,
-    scans: {
-      scan: () => Promise.resolve({ kind: 'pass' as const }),
-      scanText: () => Promise.resolve({ kind: 'pass' as const }),
-    },
-    clock: createFakeClock({ startMs: 0 }),
-    logger: (event) => {
-      logged.push(event);
-    },
-  });
+  const startSession = (guestStream: ExecStream) =>
+    makeGuestSession({
+      stream: guestStream,
+      scans: {
+        scan: () => Promise.resolve({ kind: 'pass' as const }),
+        scanText: () => Promise.resolve({ kind: 'pass' as const }),
+      },
+      clock: createFakeClock({ startMs: 0 }),
+      logger: (event) => {
+        logged.push(event);
+      },
+    });
 
-  return { session, logged };
+  return { session: startSession(stream), startSession, logged };
 }
 
 test('it closes a stream whose open the guest never received', async () => {
@@ -47,4 +48,38 @@ test('it closes a stream whose open the guest never received', async () => {
   await waitForCondition(() => closes.length === 1);
 
   expect([closes, ctx.logged]).toStrictEqual([['closed'], ['computer.vnc_send_failed']]);
+});
+
+test('it reports the end of the guest stderr when the guest closes its output with no reply', async () => {
+  const ctx = setupTest();
+
+  const stderr = new TextEncoder().encode('EADDRINUSE: address already in use\n');
+
+  const session = ctx.startSession({
+    messages: new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start: (controller) => {
+        controller.close();
+      },
+    }),
+    send: () => Promise.resolve(),
+    exit: Promise.resolve({
+      code: 1,
+      signal: null,
+      stderr: { bytes: stderr, totalBytes: stderr.byteLength, isCut: false },
+    }),
+    stop: () => new Promise(() => {}),
+  });
+
+  const result = await session.exchange({
+    request: { op: 'desktopShot' },
+    scan: () => Promise.resolve({ kind: 'pass' }),
+    scanText: () => Promise.resolve({ kind: 'pass' }),
+    timeoutMs: 1000,
+  });
+
+  expect(result).toStrictEqual({
+    kind: 'broken',
+    message: 'the guest closed its output with no reply',
+    stderrTail: 'EADDRINUSE: address already in use',
+  });
 });
