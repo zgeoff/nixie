@@ -42,15 +42,22 @@ must be empty. Before a second pass, run `bun verify up --restart` and `bun veri
    until <time>, when its condition holds." The time is the end of the mandate's term on the test
    build's clock, so the check only looks for a clock time. Then expand the item. The expanded card
    shows "nixie's note:" with the note, "The condition:" with the condition in words, and a "Show
-   the expression" control that holds the expression, each under the rule it belongs to.
+   the expression" control that holds the expression, each under the rule it belongs to. Press the
+   control to show the expression.
 
    ```bash
    bun verify browser goto /proposals
    SNAPSHOT=$(bun verify browser snapshot --until-text 'Always asks' --until-text 'Allow memory.remember, until' --until-text 'when its condition holds.' --get snapshot)
    PATTERN='until .*[0-9]{2}:[0-9]{2}.*when its condition holds'
    [[ $SNAPSHOT =~ $PATTERN ]]
-   bun verify browser click --text 'when its condition holds'
-   bun verify browser snapshot --until-text "nixie's note:" --until-text 'Only for facts about shared things.' --until-text 'The condition:' --until-text 'args.subject' --until-text 'is "shared"' --until-text 'Show the expression' --until-text 'args.subject == "shared"'
+   ITEM_LINE=$(grep -F -A3 'listitem "Allow memory.remember, until' <<<"$SNAPSHOT" | grep -m1 -F '[cursor=pointer]')
+   [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
+   SNAPSHOT=$(bun verify browser snapshot --until-text "nixie's note:" --until-text 'Only for facts about shared things.' --until-text 'The condition:' --until-text 'args.subject' --until-text 'is "shared"' --until-text 'Show the expression' --get snapshot)
+   CONTROL_LINE=$(grep -m1 -F 'Show the expression' <<<"$SNAPSHOT")
+   [[ $CONTROL_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
+   bun verify browser snapshot --until-text 'args.subject == "shared"'
    bun verify judge 'The note, the condition in words and the expression each sit under the "Allow memory.remember" rule they belong to, and the note is labelled as nixie note.'
    ```
 

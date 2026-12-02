@@ -43,7 +43,7 @@ step 2 finds no conflict, run that `up --restart` again and start over.
 
    ```bash
    bun verify browser click --role button --name "Keep the repo's rule"
-   bun verify browser snapshot --until-text 'ask-mail now reads:' --until-text 'mail.reply' --until-no-text "Keep the repo's rule"
+   bun verify browser snapshot --until-text 'Resolved conflicts' --until-text 'now reads:' --until-text 'mail.reply' --until-no-text "Keep the repo's rule"
    bun verify judge 'The text ask-mail now reads: is followed by the ask rule with mail.reply.'
    ```
 
