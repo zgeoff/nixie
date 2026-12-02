@@ -12,6 +12,7 @@ import { buildWebPushSender } from '@heynixie/push-webpush';
 import { resolveTestHostAddresses } from '../server/resolve-test-host-addresses';
 import type { ServerParts } from '../types';
 import type { PushSection } from './channels-section-schema';
+import { makePushFetch } from './make-push-fetch';
 import { readNoticeState } from './read-notice-state';
 
 export interface PushNoticesOptions {
@@ -50,7 +51,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
 
   await parts.cleanup.defer(() => proxy.stop());
 
-  const proxyURL = `http://127.0.0.1:${String(proxy.port)}`;
+  const pushFetch = makePushFetch(`http://127.0.0.1:${String(proxy.port)}`);
 
   const notifier = startNotifier({
     clock: context.clock,
@@ -65,11 +66,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
         privateKey: options.vapidPrivateKey,
       },
 
-      // a subscription's endpoint is the browser's word, so each post leaves through the proxy,
-      // which resolves the host once and connects to an address it checked as public; Bun's fetch
-      // skips even an explicit proxy for a host that NO_PROXY lists, unless respectNoProxy is false
-      fetch: (url, init) =>
-        globalThis.fetch(url, { ...init, proxy: { url: proxyURL, respectNoProxy: false } }),
+      fetch: pushFetch,
     }),
     subscriptions: createPushSubscriptions(context.log.writer),
     followRecords: (signal) => followNoticeRecords(parts, newest?.record.sequence ?? 0, signal),
