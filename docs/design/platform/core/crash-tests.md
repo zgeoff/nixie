@@ -18,9 +18,9 @@ committed rolls back. Other failures reduce to it or belong to a later slice:
 
 - **A host reboot or a pod eviction** kills nixie the same way and also loses every sandbox. Slice 1
   tests the kill. Slice 2 tests sandbox cleanup, where workers first exist.
-- **A graceful stop** on `SIGTERM` stops claiming steps and gives steps in flight 30 s to commit,
-  under [upgrades](../deployment/upgrades.md). A step still running at the deadline recovers as
-  after a crash.
+- **A graceful stop** on `SIGTERM` stops claiming steps and gives steps in flight 30 s to commit, as
+  [stopping](../../../architecture/deployment/server.md#stopping) describes. A step still running at
+  the deadline recovers as after a crash.
 - **A rollout or a second process** meets the
   [writer lock](../../../architecture/core/database.md#the-single-writer). The second writer and
   stale writer epoch tests below prove the lock and the epoch check in CI.

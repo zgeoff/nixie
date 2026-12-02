@@ -87,8 +87,7 @@ how the nixie process starts, reports its health and stops, and the nixie image 
 server is the second process. The repo builds its image and the conversation's guest image, which
 holds the guest's 2 bundles and the Agent SDK's CLI and runs in a sandbox.
 [Kubernetes](./deployment/kubernetes.md) covers the reference manifests that run both processes in a
-cluster, and the [deployment design](../design/platform/deployment/deployment.md) covers the host
-they run on.
+cluster, and the [Compose recipe](../guides/compose.md) runs them on one host.
 
 ## Data
 
