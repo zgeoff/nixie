@@ -36,7 +36,7 @@ conversation page first.
    bun verify use --feature live-updates
    bun verify sign-in
    bun verify browser goto /
-   bun verify browser snapshot --until-text 'Send' --until-no-text 'nixie is paused'
+   bun verify browser snapshot --until-text 'button "Send"' --until-no-text 'region "nixie is paused"'
    bun verify db query "select count(*) as paused from nixie_pause" --expect-data '{"rows":[{"paused":0}]}'
    ```
 
@@ -46,15 +46,15 @@ conversation page first.
 
    ```bash
    bun verify action pause-from-host --state paused
-   bun verify browser snapshot --until-text 'nixie is paused'
+   bun verify browser snapshot --until-text 'region "nixie is paused"'
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
      OPENED=$(bun verify live opens --min-opened 1 --get opened)
    fi
    bun verify action pause-from-host --state running
-   bun verify browser snapshot --until-no-text 'nixie is paused'
+   bun verify browser snapshot --until-text 'button "Send"' --until-no-text 'region "nixie is paused"'
    bun verify db query "select count(*) as paused from nixie_pause" --expect-data '{"rows":[{"paused":0}]}'
    bun verify action pause-from-host --state paused
-   bun verify browser snapshot --until-text 'nixie is paused'
+   bun verify browser snapshot --until-text 'region "nixie is paused"'
    bun verify db query "select cause from nixie_pause" --expect-data '{"rows":[{"cause":"owner"}]}'
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
      bun verify live opens --opened "$OPENED"
@@ -65,7 +65,8 @@ conversation page first.
 
    ```bash
    bun verify action pause-from-host --state running
-   bun verify browser snapshot --until-no-text 'nixie is paused'
+   bun verify browser snapshot --until-text 'button "Send"' --until-no-text 'region "nixie is paused"'
+   bun verify db query "select count(*) as paused from nixie_pause" --expect-data '{"rows":[{"paused":0}]}'
    ```
 
 ## End state
