@@ -78,9 +78,9 @@ Before you start:
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    ```
 
-7. Check the expanded item, then click its approve button. The button's name repeats the item's text
-   without "(send).", so find the line that starts with
-   `button "Run computer.screen_click to pages.test:`.
+7. Check that the expanded item shows the screen with the click point, then click its approve
+   button. The button's name repeats the item's text without "(send).", so find the button named
+   `Run computer.screen_click to pages.test:<port>`.
 
    ```bash
    SNAPSHOT=$(bun verify browser snapshot --until-text 'group "Screen this click lands on"' --until-text 'img "The screen when the click was prepared"' --until-text 'img "Click point 640, 400"' --get snapshot)

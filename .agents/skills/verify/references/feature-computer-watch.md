@@ -43,14 +43,15 @@ reply, so the turn fails.
    bun verify browser snapshot --until-url '/computer' --until-text 'heading "Computer"' --until-text "Your input won't reach the computer until you take over." --until-text 'button "Take over"' --until-text "img \"The computer's desktop\""
    ```
 
-3. Check that nixie stored no watch address. The stored result holds none, because a retry of the
-   call mints a fresh one.
+3. Check that nixie stored at least one `computer.watch` call and no watch address. The stored
+   result holds none, because a retry of the call mints a fresh one.
 
    ```bash
    bun verify db query "select count(*) >= 1 as watched, coalesce(sum(result like '%ticket%'), 0) as leaked from client_actions where procedure = 'computer.watch'" --expect-data '{"rows":[{"watched":1,"leaked":0}]}'
    ```
 
-4. Leave the page, and come back to it. The second visit watches again with a new address.
+4. Leave the page, and come back to it. The second visit watches again with a new address, so the
+   count of `computer.watch` calls grows within 10 s.
 
    ```bash
    COUNT_SQL="select count(*) as watches from client_actions where procedure = 'computer.watch'"
