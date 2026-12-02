@@ -3,6 +3,7 @@ import { readRecords, writeRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 /* oxlint-disable id-length -- the image pointer's field is n, as the number input of log.read_image names it */
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -21,6 +22,7 @@ async function setupTest() {
 
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, { clock, ownerName: 'the owner', defaultZone: 'UTC' }),
+    testToolTextValues,
   );
 
   return {

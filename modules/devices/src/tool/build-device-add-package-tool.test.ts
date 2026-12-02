@@ -7,7 +7,7 @@ import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import type { ToolCallOptions } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { readPackageCard } from '../package/package-card';
 import { readDevicePackage } from '../package/read-device-packages';
@@ -40,7 +40,7 @@ async function setupTest() {
 
   // every call asks, so the runner stores it and waits for the owner
   const toolOptions: ToolCallOptions = {
-    registry: buildToolRegistry(tools),
+    registry: buildToolRegistry(tools, testToolTextValues),
     decide: () =>
       Promise.resolve({
         decision: {

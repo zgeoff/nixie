@@ -13,6 +13,7 @@ import {
   buildMockToolCall,
   buildMockToolContext,
   buildMockToolDefinition,
+  testToolTextValues,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
@@ -126,6 +127,7 @@ async function setupTest() {
             },
           }),
         ),
+        testToolTextValues,
       );
 
       const endpoint = await startToolEndpoint({

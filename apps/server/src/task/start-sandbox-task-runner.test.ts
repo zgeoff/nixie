@@ -19,7 +19,11 @@ import { waitForCondition } from '@heynixie/testing';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ConnectionChoice } from '@heynixie/tools/run';
-import { buildMockToolDefinition, withTestToolClient } from '@heynixie/tools/test-utils';
+import {
+  buildMockToolDefinition,
+  testToolTextValues,
+  withTestToolClient,
+} from '@heynixie/tools/test-utils';
 import { triggersProjections } from '@heynixie/triggers/source';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -119,22 +123,25 @@ function setupTest() {
       gmail.site.addConnection(work.short_id, { isPolled: false });
       gmail.site.addConnection(home.short_id, { isPolled: false });
 
-      const registry = buildToolRegistry([
-        ...['task.list', 'task.message', 'task.report'].map((name) =>
-          buildMockToolDefinition({
-            name,
-            execution: 'direct',
-            declaration: {
-              effects: ['read'],
-              destinations: [],
-              amount: null,
-              content: [],
-              results: { text: 'owner_data' },
-            },
-          }),
-        ),
-        gmail.findAction('gmail.search').tool,
-      ]);
+      const registry = buildToolRegistry(
+        [
+          ...['task.list', 'task.message', 'task.report'].map((name) =>
+            buildMockToolDefinition({
+              name,
+              execution: 'direct',
+              declaration: {
+                effects: ['read'],
+                destinations: [],
+                amount: null,
+                content: [],
+                results: { text: 'owner_data' },
+              },
+            }),
+          ),
+          gmail.findAction('gmail.search').tool,
+        ],
+        testToolTextValues,
+      );
 
       // the live connections as the server reads them, from the connections module
       const readLiveConnections = async (): Promise<ConnectionChoice[]> => {

@@ -8,6 +8,7 @@ import { readRecords } from '@heynixie/log/records';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { RelatedMemoryLookup } from '@heynixie/tools/related';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillWriteTool } from './build-skill-write-tool';
@@ -54,16 +55,19 @@ test('it proposes a new skill for review and records its files and the run that 
     buildPolicy: () => ({ rules: [], tools: [] }),
   });
 
-  const registry = buildToolRegistry([
-    buildSkillWriteTool({
-      log: ctx.log,
-      clock: createFakeClock({ startMs: 0 }),
-      readInForce: () => seeded.inForce,
-      runInForceSeed: () => Promise.resolve(),
-      refreshDefinitions: () => Promise.resolve(seeded.inForce),
-      readSkillList: () => [],
-    }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildSkillWriteTool({
+        log: ctx.log,
+        clock: createFakeClock({ startMs: 0 }),
+        readInForce: () => seeded.inForce,
+        runInForceSeed: () => Promise.resolve(),
+        refreshDefinitions: () => Promise.resolve(seeded.inForce),
+        readSkillList: () => [],
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const tool = registry.findTool('skill.write');
 
@@ -626,20 +630,23 @@ test('it applies a skill at once under an allow rule that names skill.write, and
 
   const seeds: string[] = [];
 
-  const registry = buildToolRegistry([
-    buildSkillWriteTool({
-      log: ctx.log,
-      clock: createFakeClock({ startMs: 1_794_550_000_000 }),
-      readInForce: () => seeded.inForce,
-      runInForceSeed: () => {
-        seeds.push('seed');
+  const registry = buildToolRegistry(
+    [
+      buildSkillWriteTool({
+        log: ctx.log,
+        clock: createFakeClock({ startMs: 1_794_550_000_000 }),
+        readInForce: () => seeded.inForce,
+        runInForceSeed: () => {
+          seeds.push('seed');
 
-        return Promise.resolve();
-      },
-      refreshDefinitions: () => Promise.resolve(seeded.inForce),
-      readSkillList: () => [],
-    }),
-  ]);
+          return Promise.resolve();
+        },
+        refreshDefinitions: () => Promise.resolve(seeded.inForce),
+        readSkillList: () => [],
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const tool = registry.findTool('skill.write');
 

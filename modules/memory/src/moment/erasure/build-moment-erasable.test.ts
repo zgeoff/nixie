@@ -11,6 +11,7 @@ import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -40,6 +41,7 @@ async function setupTest() {
       ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
+    testToolTextValues,
   );
 
   return {

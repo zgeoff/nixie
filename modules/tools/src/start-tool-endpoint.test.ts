@@ -12,6 +12,7 @@ import { buildMockToolDefinition } from './test-utils/build-mock-tool-definition
 import { buildServerToolSource } from './test-utils/build-server-tool-source';
 import { setupTestLog } from './test-utils/setup-test-log';
 import { startRunClient } from './test-utils/start-run-client';
+import { testToolTextValues } from './test-utils/test-tool-text-values';
 import type { ToolContext, ToolDefinition, ToolSource } from './types';
 
 interface SetupConfig {
@@ -32,7 +33,11 @@ async function setupTest(config: SetupConfig) {
     'call.hang_up',
   ]);
 
-  const registry = buildToolRegistry(config.tools, [...(config.sources ?? []), server.source]);
+  const registry = buildToolRegistry(config.tools, testToolTextValues, [
+    ...(config.sources ?? []),
+    server.source,
+  ]);
+
   const heldBack = { names: config.heldBack ?? [] };
 
   const logLines: { event: string; fields: LogFields | undefined; level: LogLevel | undefined }[] =
@@ -112,9 +117,10 @@ test('it lists and runs a tool that the run names by its SDK name under the regi
 });
 
 test('it lets a source ready the tools a run names before it reads the run its tool list', async () => {
-  const tool = buildToolRegistry([buildMockToolDefinition({ name: 'notes.read' })]).findTool(
-    'notes.read',
-  );
+  const tool = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'notes.read' })],
+    testToolTextValues,
+  ).findTool('notes.read');
 
   const asked: string[] = [];
   const state = { isReady: false };
@@ -958,7 +964,10 @@ test('it refuses a second endpoint for a run that has one', async () => {
 test("it leaves a later writer's socket for the same run in place when its run stops", async () => {
   const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
 
-  const registry = buildToolRegistry([buildMockToolDefinition({ name: 'notes_read' })]);
+  const registry = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'notes_read' })],
+    testToolTextValues,
+  );
 
   const other = await startToolEndpoint({
     logger: () => {},
@@ -1090,7 +1099,10 @@ test('it records each call of a tool run that names a parent under that parent',
 test('it gives a sandbox the socket of a run that another endpoint of the same writer owns', async () => {
   const ctx = await setupTest({ tools: [buildMockToolDefinition({ name: 'notes_read' })] });
 
-  const registry = buildToolRegistry([buildMockToolDefinition({ name: 'notes_read' })]);
+  const registry = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'notes_read' })],
+    testToolTextValues,
+  );
 
   const other = await startToolEndpoint({
     logger: () => {},

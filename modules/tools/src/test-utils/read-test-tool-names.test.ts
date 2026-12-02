@@ -6,6 +6,7 @@ import { startToolEndpoint } from '../start-tool-endpoint';
 import { buildMockToolDefinition } from './build-mock-tool-definition';
 import { readTestToolNames } from './read-test-tool-names';
 import { setupTestLog } from './setup-test-log';
+import { testToolTextValues } from './test-tool-text-values';
 
 async function setupTest() {
   const testLog = await setupTestLog();
@@ -16,10 +17,13 @@ async function setupTest() {
 test('it reads the names of the tools a run endpoint offers to the run token', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry([
-    buildMockToolDefinition({ name: 'notes_read' }),
-    buildMockToolDefinition({ name: 'notes_search' }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({ name: 'notes_read' }),
+      buildMockToolDefinition({ name: 'notes_search' }),
+    ],
+    testToolTextValues,
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},

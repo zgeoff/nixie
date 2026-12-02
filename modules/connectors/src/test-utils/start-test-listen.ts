@@ -6,7 +6,11 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue, parseFencedResult } from '@heynixie/tools/test-utils';
+import {
+  buildStubActionQueue,
+  parseFencedResult,
+  testToolTextValues,
+} from '@heynixie/tools/test-utils';
 import type { FakeClock } from '@zgeoff/testing/clock';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { z } from 'zod';
@@ -59,7 +63,7 @@ export async function startTestListen(options: TestListenOptions) {
     ...(options.listenTimeoutMs === undefined ? {} : { listenTimeoutMs: options.listenTimeoutMs }),
   });
 
-  const registry = buildToolRegistry([tool]);
+  const registry = buildToolRegistry([tool], testToolTextValues);
 
   const budgets: BudgetsContext = {
     log,

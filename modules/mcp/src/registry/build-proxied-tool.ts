@@ -24,9 +24,11 @@ export function buildProxiedTool(
   }
 
   try {
-    const found = buildToolRegistry([buildProxiedDefinition(tool, form, calls, declared)]).findTool(
-      tool,
-    );
+    // the form's text comes from an outside server, so a `{{` in it must stay as written
+    const found = buildToolRegistry(
+      [buildProxiedDefinition(tool, form, calls, declared)],
+      null,
+    ).findTool(tool);
 
     return found === null
       ? { kind: 'refused', reason: 'the registry holds no tool of this name' }

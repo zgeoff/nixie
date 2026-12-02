@@ -24,7 +24,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ApprovedCallRequest } from '@heynixie/tools/run';
-import { buildMockVariantToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockVariantToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { makeAttemptCheck } from './make-attempt-check';
 
@@ -119,28 +119,31 @@ async function setupTest() {
     clock: actions.clock,
     definitions: actions.context.definitions,
     findRunnerDeclaration: (name) => codingActionDeclarations.get(name) ?? null,
-    registry: buildToolRegistry([
-      tool,
-      pinned,
-      reader,
-      mailer,
-      buildMockVariantToolDefinition({
-        execution: 'queued',
-        declaration: { effects: ['send'] },
-        variants: {
-          pick: () => 'risky',
-          declarations: {
-            risky: {
-              effects: ['send'],
-              destinations: [],
-              amount: null,
-              content: ['query'],
-              results: { text: 'owner_data' },
+    registry: buildToolRegistry(
+      [
+        tool,
+        pinned,
+        reader,
+        mailer,
+        buildMockVariantToolDefinition({
+          execution: 'queued',
+          declaration: { effects: ['send'] },
+          variants: {
+            pick: () => 'risky',
+            declarations: {
+              risky: {
+                effects: ['send'],
+                destinations: [],
+                amount: null,
+                content: ['query'],
+                results: { text: 'owner_data' },
+              },
             },
           },
-        },
-      }),
-    ]),
+        }),
+      ],
+      testToolTextValues,
+    ),
     decisions: (findDeclaration, overrides) =>
       makeDecisionPoint({
         findDeclaration,

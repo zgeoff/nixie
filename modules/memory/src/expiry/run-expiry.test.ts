@@ -8,7 +8,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { writeWorkerTurnEnded } from '@heynixie/sessions/worker';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -36,7 +36,7 @@ async function setupTest() {
   });
 
   const toolOptions = {
-    registry: buildToolRegistry([lookup]),
+    registry: buildToolRegistry([lookup], testToolTextValues),
     decide: buildAllowingDecisionPoint(),
     log: memory.log,
     definitions: () => ({ snapshotHash: 'sha256:test' }),

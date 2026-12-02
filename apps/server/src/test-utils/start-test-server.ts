@@ -16,6 +16,7 @@ import type { ToolDefinition, ToolEndpoint } from '@heynixie/tools/definition';
 import type { ToolEndpointOptions } from '@heynixie/tools/endpoint';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { getSandboxRootDir } from '../part/get-sandbox-root-dir';
 import { buildTestFakeSandboxes } from './build-test-fake-sandboxes';
 import { createTestSandboxes } from './create-test-sandboxes';
@@ -165,7 +166,7 @@ function startTestToolEndpoint(
   return startToolEndpoint({
     logger: () => {},
     socketDir,
-    registry: buildToolRegistry(tools?.definitions ?? []),
+    registry: buildToolRegistry(tools?.definitions ?? [], testToolTextValues),
     decide:
       tools?.decide ??
       (() =>

@@ -2,6 +2,7 @@ import { expect, onTestFinished, setSystemTime, test } from 'bun:test';
 import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import type { KyselyPlugin } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -45,7 +46,7 @@ async function setupTest(scanLimits?: LogReadScanLimits) {
     );
 
   const tool = buildLogReadTool(memory.log, () => Promise.resolve(new Map()), null, scanLimits);
-  const registered = buildToolRegistry([tool]).findTool('log.read');
+  const registered = buildToolRegistry([tool], testToolTextValues).findTool('log.read');
 
   invariant(registered, 'the registry holds log.read');
 

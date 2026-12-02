@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { startTestDevices } from '../test-utils';
 import { buildDeviceTools } from './build-device-tools';
 
@@ -14,6 +15,7 @@ async function setupTest() {
       streams: ctx.streams,
       readCallSession: ctx.readCallSession,
     }),
+    testToolTextValues,
   );
 
   return {

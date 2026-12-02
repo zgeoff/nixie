@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ToolCall, ToolContext } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildTimeTool } from './build-time-tool';
@@ -120,7 +121,7 @@ test('it passes the registry rules, with a result the output schema accepts', as
     defaultZone: 'Australia/Sydney',
   });
 
-  const registered = buildToolRegistry([tool]).findTool('time.now');
+  const registered = buildToolRegistry([tool], testToolTextValues).findTool('time.now');
 
   invariant(registered);
 

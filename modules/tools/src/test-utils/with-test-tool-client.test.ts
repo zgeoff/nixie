@@ -5,6 +5,7 @@ import { buildToolRegistry } from '../build-tool-registry';
 import { startToolEndpoint } from '../start-tool-endpoint';
 import { buildMockToolDefinition } from './build-mock-tool-definition';
 import { setupTestLog } from './setup-test-log';
+import { testToolTextValues } from './test-tool-text-values';
 import { withTestToolClient } from './with-test-tool-client';
 
 async function setupTest() {
@@ -16,10 +17,13 @@ async function setupTest() {
 test('it runs the callback with a client connected to the run endpoint and returns its result', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry([
-    buildMockToolDefinition({ name: 'notes_read' }),
-    buildMockToolDefinition({ name: 'notes_search' }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({ name: 'notes_read' }),
+      buildMockToolDefinition({ name: 'notes_search' }),
+    ],
+    testToolTextValues,
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},

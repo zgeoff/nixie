@@ -7,7 +7,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { waitForCondition } from '@heynixie/testing';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
@@ -42,7 +42,7 @@ function setupTest() {
               model: { model: 'test-model', profile: 'standard' },
             },
             {
-              registry: buildToolRegistry([lookup]),
+              registry: buildToolRegistry([lookup], testToolTextValues),
               decide: buildAllowingDecisionPoint(),
               log: memory.log,
               definitions: () => ({ snapshotHash: 'sha256:test' }),

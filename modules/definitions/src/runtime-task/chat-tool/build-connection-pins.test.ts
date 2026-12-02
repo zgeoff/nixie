@@ -11,6 +11,7 @@ import {
   buildMockToolCall,
   buildMockToolContext,
   buildMockToolDefinition,
+  testToolTextValues,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
@@ -78,17 +79,20 @@ function setupTest() {
         results: { text: 'owner_data' as const },
       };
 
-      const registry = buildToolRegistry([
-        ...['task.list', 'task.message', 'task.report'].map((name) =>
-          buildMockToolDefinition({ name, execution: 'direct', declaration }),
-        ),
-        buildMockToolDefinition({
-          name: 'time.now',
-          execution: 'direct',
-          input: { properties: { connection: { type: 'string' } } },
-          declaration,
-        }),
-      ]);
+      const registry = buildToolRegistry(
+        [
+          ...['task.list', 'task.message', 'task.report'].map((name) =>
+            buildMockToolDefinition({ name, execution: 'direct', declaration }),
+          ),
+          buildMockToolDefinition({
+            name: 'time.now',
+            execution: 'direct',
+            input: { properties: { connection: { type: 'string' } } },
+            declaration,
+          }),
+        ],
+        testToolTextValues,
+      );
 
       const endpoint = await startToolEndpoint({
         logger: () => {},

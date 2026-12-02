@@ -5,7 +5,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { parseFencedResult } from '@heynixie/tools/test-utils';
+import { parseFencedResult, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -50,7 +50,7 @@ async function setupTest() {
     });
 
     const options = {
-      registry: buildToolRegistry([codeTool, buildFileSendTool({ log })]),
+      registry: buildToolRegistry([codeTool, buildFileSendTool({ log })], testToolTextValues),
       decide: buildAllowingDecisionPoint(),
       log,
       definitions: () => ({ snapshotHash: 'sha256:test' }),

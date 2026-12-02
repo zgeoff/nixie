@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildSkillTools } from './build-skill-tools';
 
@@ -40,7 +41,7 @@ test('it builds skill.read, skill.reload, skill.reload_all, and skill.write, whi
     readSkillList: () => [],
   });
 
-  const registry = buildToolRegistry(tools);
+  const registry = buildToolRegistry(tools, testToolTextValues);
 
   expect(tools.map((tool) => [tool.name, tool.declaration.effects])).toStrictEqual([
     ['skill.read', ['read']],

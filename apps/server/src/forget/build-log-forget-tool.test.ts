@@ -13,6 +13,7 @@ import {
 import { waitForCondition } from '@heynixie/testing';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTestClient, sendClientMessage, startInProcessNixie } from '../test-utils';
@@ -24,7 +25,7 @@ function setupTest() {
       const api = await startTestAPI();
 
       const forget = buildLogForgetTool(api.context);
-      const registry = buildToolRegistry([forget.tool]);
+      const registry = buildToolRegistry([forget.tool], testToolTextValues);
       const definitions = { snapshotHash: 'sha256:test' };
 
       const writeRecord = async (kind: 'owner_message' | 'memory.image_offered') => {

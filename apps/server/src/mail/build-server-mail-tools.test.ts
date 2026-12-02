@@ -8,6 +8,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMailPorts } from '../mail/build-mail-ports';
@@ -71,7 +72,7 @@ test('it sends an attachment that mail.save_attachment kept as a file of the thr
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     {
-      registry: buildToolRegistry([tool]),
+      registry: buildToolRegistry([tool], testToolTextValues),
       decide: buildAllowingDecisionPoint(),
       log: ctx.context.log,
       definitions: ctx.context.definitions,

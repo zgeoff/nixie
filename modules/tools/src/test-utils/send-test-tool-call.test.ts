@@ -6,6 +6,7 @@ import { startToolEndpoint } from '../start-tool-endpoint';
 import { buildMockToolDefinition } from './build-mock-tool-definition';
 import { sendTestToolCall } from './send-test-tool-call';
 import { setupTestLog } from './setup-test-log';
+import { testToolTextValues } from './test-tool-text-values';
 
 async function setupTest() {
   const testLog = await setupTestLog();
@@ -16,12 +17,15 @@ async function setupTest() {
 test('it calls a tool on the run endpoint with the run token and returns its result', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'notes_read',
-      run: () => Promise.resolve({ status: 'ok', result: { text: 'Buy oat milk.' } }),
-    }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        run: () => Promise.resolve({ status: 'ok', result: { text: 'Buy oat milk.' } }),
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},
@@ -65,7 +69,10 @@ test('it calls a tool on the run endpoint with the run token and returns its res
 test('it rejects a call that carries a token the endpoint does not know', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry([buildMockToolDefinition({ name: 'notes_read' })]);
+  const registry = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'notes_read' })],
+    testToolTextValues,
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},

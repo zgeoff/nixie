@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -738,7 +739,7 @@ test('it is a tool the registry accepts, whose output schema holds a dated hit',
     },
   );
 
-  const registered = buildToolRegistry([tool]).findTool('web.search');
+  const registered = buildToolRegistry([tool], testToolTextValues).findTool('web.search');
 
   expect(
     registered?.parseOutput({

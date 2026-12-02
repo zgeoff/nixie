@@ -10,6 +10,7 @@ import { buildPromptReadTool } from '@heynixie/prompts';
 import { buildSkillTools } from '@heynixie/skills';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { createApprovedItems } from '../test-utils/create-approved-items';
 import { createTestClient } from '../test-utils/create-test-client';
@@ -260,62 +261,65 @@ test('it fails a memory call that runs before the memory store starts', async ()
 test('it allows the time tool, the log reader and each memory tool but export and the 4 memory writes, which it leaves to the memory gate, and the starter rules allow a write tool', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry([
-    ...buildConversationTools(
-      {
-        webFetch: {
-          name: 'web.fetch',
-          description: 'Reads one public page.',
-          input: {
-            type: 'object',
-            properties: { url: { type: 'string' } },
-            additionalProperties: false,
+  const registry = buildToolRegistry(
+    [
+      ...buildConversationTools(
+        {
+          webFetch: {
+            name: 'web.fetch',
+            description: 'Reads one public page.',
+            input: {
+              type: 'object',
+              properties: { url: { type: 'string' } },
+              additionalProperties: false,
+            },
+            output: { type: 'object', properties: { text: { type: 'string' } } },
+            declaration: {
+              effects: ['fetch'],
+              destinations: ['url'],
+              amount: null,
+              content: [],
+              results: { text: 'untrusted' },
+            },
+            execution: 'direct',
+            run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
           },
-          output: { type: 'object', properties: { text: { type: 'string' } } },
-          declaration: {
-            effects: ['fetch'],
-            destinations: ['url'],
-            amount: null,
-            content: [],
-            results: { text: 'untrusted' },
-          },
-          execution: 'direct',
-          run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
+          time: buildTimeTool({
+            clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
+            findTimeZone: () => Promise.resolve(null),
+            defaultZone: 'Australia/Sydney',
+          }),
+          logReaders: ctx.logReaders,
+          skills: [],
+          prompts: [],
+          tasks: [],
         },
-        time: buildTimeTool({
+        {
+          readStore: () => null,
           clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-          findTimeZone: () => Promise.resolve(null),
+          ownerName: 'the owner',
           defaultZone: 'Australia/Sydney',
-        }),
-        logReaders: ctx.logReaders,
-        skills: [],
-        prompts: [],
-        tasks: [],
-      },
+          proposals: ctx.proposals,
+        },
+      ),
       {
-        readStore: () => null,
-        clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-        ownerName: 'the owner',
-        defaultZone: 'Australia/Sydney',
-        proposals: ctx.proposals,
+        name: 'files.write',
+        description: 'Writes a file.',
+        input: { type: 'object', properties: {}, additionalProperties: false },
+        output: { type: 'object', properties: { text: { type: 'string' } } },
+        declaration: {
+          effects: ['write'],
+          destinations: [],
+          amount: null,
+          content: [],
+          results: { text: 'owner_data' },
+        },
+        execution: 'queued',
+        run: () => Promise.resolve({ status: 'ok', result: { text: 'done' } }),
       },
-    ),
-    {
-      name: 'files.write',
-      description: 'Writes a file.',
-      input: { type: 'object', properties: {}, additionalProperties: false },
-      output: { type: 'object', properties: { text: { type: 'string' } } },
-      declaration: {
-        effects: ['write'],
-        destinations: [],
-        amount: null,
-        content: [],
-        results: { text: 'owner_data' },
-      },
-      execution: 'queued',
-      run: () => Promise.resolve({ status: 'ok', result: { text: 'done' } }),
-    },
-  ]);
+    ],
+    testToolTextValues,
+  );
 
   const decide = readStarterDecisionPoint(
     (name) => registry.findTool(name)?.definition.declaration ?? null,
@@ -457,6 +461,7 @@ test('it asks about a model call to memory.export under the starter rules, so no
         proposals: ctx.proposals,
       },
     ),
+    testToolTextValues,
   );
 
   const result = await runToolCall(

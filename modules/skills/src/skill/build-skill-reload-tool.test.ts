@@ -6,6 +6,7 @@ import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillReloadTool } from './build-skill-reload-tool';
@@ -64,16 +65,19 @@ test('it reloads the skill its input names, with a result the output schema acce
     buildPolicy: () => ({ rules: [], tools: [] }),
   });
 
-  const registry = buildToolRegistry([
-    buildSkillReloadTool({
-      log: ctx.log,
-      clock: createFakeClock({ startMs: 0 }),
-      readInForce: () => seeded.inForce,
-      runInForceSeed: () => Promise.resolve(),
-      refreshDefinitions: () => Promise.resolve(seeded.inForce),
-      readSkillList: () => ['bird-log', 'tide-tables'],
-    }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildSkillReloadTool({
+        log: ctx.log,
+        clock: createFakeClock({ startMs: 0 }),
+        readInForce: () => seeded.inForce,
+        runInForceSeed: () => Promise.resolve(),
+        refreshDefinitions: () => Promise.resolve(seeded.inForce),
+        readSkillList: () => ['bird-log', 'tide-tables'],
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const tool = registry.findTool('skill.reload');
 

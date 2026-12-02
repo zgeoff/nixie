@@ -3,6 +3,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { z } from 'zod';
 import { buildMemoryTools } from '../memory/build-memory-tools';
@@ -44,6 +45,7 @@ async function setupTest() {
 
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, { clock, ownerName: 'the owner', defaultZone: 'UTC' }),
+    testToolTextValues,
   );
 
   const toolCallOptions = {
@@ -94,6 +96,7 @@ async function setupTest() {
         },
         { clock, ownerName: 'the owner', defaultZone: 'UTC' },
       ),
+      testToolTextValues,
     );
 
     void callToolWith(

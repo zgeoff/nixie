@@ -1,5 +1,5 @@
+import { templatePathPattern } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
-import { templatePathPattern } from './template-path-pattern';
 
 export function fillTemplate(template: string, values: ReadonlyMap<string, string>): string {
   return template.replaceAll(templatePathPattern, (_match, inner: string) => {
