@@ -28,19 +28,18 @@ needs it, because `bun verify sign-in` keeps a session that is already there.
    ```
 
 3. Fill the form and press Enrol. `bun verify enrol-code` issues a code with `nixie enrol-code` on
-   the target's host and types it into the textbox "Enrolment code", so the code never reaches the
-   journey's shell or its log. On `preview`, an earlier session can hold the device name, so the
-   journey types `hallway tablet 2`. The page then shows the textbox "Message", where the
-   conversation starts, and nixie lists a session with that device name.
+   the target's host, types it and the device name, presses Enrol and waits for the conversation, so
+   the code never reaches the journey's shell, its log or a snapshot. On `preview`, an earlier
+   session can hold the device name, so the journey uses `hallway tablet 2`. The page then shows the
+   textbox "Message", where the conversation starts, and nixie lists a session with that device
+   name.
 
    ```bash
    DEVICE='hallway tablet'
    if [[ ${WRINGER_TARGET:-local} != local ]]; then
      DEVICE='hallway tablet 2'
    fi
-   bun verify enrol-code
-   bun verify browser type --role textbox --name 'Device name' --value "$DEVICE"
-   bun verify browser click --role button --name Enrol
+   bun verify enrol-code --device "$DEVICE"
    bun verify browser snapshot --until-text 'textbox "Message"' --until-no-text 'Enrol this browser'
    bun verify sessions --device "$DEVICE"
    ```

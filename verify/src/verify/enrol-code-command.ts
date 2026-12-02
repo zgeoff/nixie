@@ -1,30 +1,19 @@
-import type { BrowserClient } from '@wringer/browser';
-import type { DriveContext } from '@wringer/core';
 import { z } from 'zod';
-import { runEnrolCode } from './run-enrol-code';
+import { runEnrolForm } from './run-enrol-form';
 
 const argsSchema = z.strictObject({
   kind: z.enum(['browser', 'device']).default('browser'),
+  device: z.string().min(1).default('hallway tablet'),
 });
 
-interface EnrolCodeContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec' | 'secrets'> {
-  readonly drivers: { readonly browser: Pick<BrowserClient, 'type'> };
-}
-
-// The `enrol-code` command types a fresh code into the enrol form and never returns it, so a journey
-// enrols with no code in its shell, its trace or its output.
 export const enrolCodeCommand = {
   path: ['enrol-code'],
   summary:
-    'Issue a code with `nixie enrol-code`, or `nixie enrol-code device` with --kind device, and type it into the textbox "Enrolment code" of the open page. The code never reaches the output or the evidence',
+    'Enrol on the open enrol form: issue a code with `nixie enrol-code`, or `nixie enrol-code device` with --kind device, type it and the device name --device (hallway tablet by default), press Enrol, and wait for the page after the form. The code never reaches the output, the evidence or a later snapshot',
   effect: 'write',
+  timeoutMs: 60_000,
   args: argsSchema,
-  data: z.strictObject({ kind: z.enum(['browser', 'device']) }),
-  run: async (args: z.output<typeof argsSchema>, ctx: EnrolCodeContext) => {
-    const enrol = await runEnrolCode(ctx, args.kind);
-
-    await ctx.drivers.browser.type({ role: 'textbox', name: 'Enrolment code', value: enrol.code });
-
-    return { kind: args.kind };
-  },
+  data: z.strictObject({ kind: z.enum(['browser', 'device']), device: z.string() }),
+  run: (args: z.output<typeof argsSchema>, ctx: Parameters<typeof runEnrolForm>[0]) =>
+    runEnrolForm(ctx, args),
 } as const;

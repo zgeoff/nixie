@@ -26,15 +26,13 @@ A device is a browser that shows what the model puts on its screen. You enrol it
    ```
 
 2. Open the device page, and enrol. `bun verify enrol-code --kind device` issues a code with
-   `nixie enrol-code device` and types it into the form, so the code never reaches the journey's
-   shell or its log.
+   `nixie enrol-code device`, types it and the device name, presses Enrol and waits for the button
+   "Switch on screen", so the code never reaches the journey's shell, its log or a snapshot.
 
    ```bash
    bun verify browser goto /device
    bun verify browser snapshot --until-text 'heading "Enrol this browser"'
-   bun verify enrol-code --kind device
-   bun verify browser type --role textbox --name 'Device name' --value 'hall display'
-   bun verify browser click --role button --name Enrol
+   bun verify enrol-code --kind device --device 'hall display'
    bun verify browser snapshot --until-text 'button "Switch on screen"' --until-no-text 'Enrol this browser'
    ```
 

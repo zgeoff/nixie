@@ -32,15 +32,14 @@ under a name, lay the screen out again, and restore the saved layout in one call
    ```
 
 2. Open the device page, enrol, and switch the screen on. `bun verify enrol-code --kind device`
-   issues a code with `nixie enrol-code device` and types it into the form, so the code never
-   reaches the journey's shell or its log. The page hides the buttons "Close", "Switch off screen"
-   and "Sign out" until a touch.
+   issues a code with `nixie enrol-code device`, types it and the device name, presses Enrol and
+   waits for the button "Switch on screen", so the code never reaches the journey's shell, its log
+   or a snapshot. The page hides the buttons "Close", "Switch off screen" and "Sign out" until a
+   touch.
 
    ```bash
    bun verify browser goto /device
-   bun verify enrol-code --kind device
-   bun verify browser type --role textbox --name 'Device name' --value 'hall display'
-   bun verify browser click --role button --name Enrol
+   bun verify enrol-code --kind device --device 'hall display'
    bun verify browser click --role button --name 'Switch on screen'
    bun verify browser snapshot --until-no-text 'Switch on screen' --until-no-text 'button "Close"' --until-no-text 'button "Switch off screen"' --until-no-text 'button "Sign out"'
    ```

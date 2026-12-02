@@ -1,13 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { ElementTarget, GotoRequest, TypeRequest } from '@wringer/browser';
-import type { DriveContext } from '@wringer/core';
 import { runSignIn } from './run-sign-in';
 
-type CollectedSecret = Parameters<DriveContext['secrets']['add']>[0];
-
 // The browser stands in for the run's browser driver, and `exec` for the `nixie` host CLI. Only a
-// click on Enrol with the issued code and the device name typed signs the browser in, and the page
-// shows the conversation, and nixie lists the session, only on the snapshot after that click.
+// click on Enrol with the issued code and the device name typed signs the browser in. The page
+// shows the conversation, and nixie lists the session, only from the first hover after that click.
 function setupTest() {
   const calls: string[] = [];
   const page = { state: 'form', code: '', device: '' };
@@ -33,10 +30,6 @@ function setupTest() {
 
       const shown = page.state === 'signed-in' ? conversationSnapshot : formSnapshot;
 
-      if (page.state === 'enrolling') {
-        page.state = 'signed-in';
-      }
-
       return Promise.resolve({ ...pageState, snapshot: shown });
     },
     type: (request: TypeRequest) => {
@@ -50,6 +43,17 @@ function setupTest() {
 
       if (name === 'Device name') {
         page.device = request.value;
+      }
+
+      return Promise.resolve(pageState);
+    },
+    hover: (element: ElementTarget) => {
+      calls.push(`hover ${'name' in element ? element.name : ''}`);
+
+      if (page.state === 'enrolling') {
+        page.state = 'signed-in';
+
+        return Promise.reject(new Error('the composer is not on the page yet'));
       }
 
       return Promise.resolve(pageState);
@@ -91,17 +95,10 @@ function setupTest() {
     return Promise.resolve({ exitCode: 0, stdout, stderr: '' });
   };
 
-  const secrets = {
-    add: (secret: CollectedSecret) => {
-      calls.push(`secret ${secret.name}=${secret.value}`);
-    },
-  };
-
   const ctx = {
     target: 'local',
     endpoints: { cli: '/opt/nixie/cli.ts', config: '/opt/nixie/config.json' },
     exec,
-    secrets,
     drivers: { browser },
   };
 
@@ -123,11 +120,11 @@ test('#runSignIn enrols a browser with no session through the enrol form', async
       'goto /',
       'snapshot',
       'nixie enrol-code',
-      'secret enrol-code=K7Q2M-X9P4R',
-      'type Enrolment code=K7Q2M-X9P4R',
       'type Device name=hallway tablet',
+      'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'snapshot',
+      'hover Message',
+      'hover Message',
       'snapshot',
       'nixie sessions',
     ],
@@ -161,11 +158,11 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'goto /',
       'snapshot',
       'nixie enrol-code',
-      'secret enrol-code=K7Q2M-X9P4R',
-      'type Enrolment code=K7Q2M-X9P4R',
       'type Device name=hallway tablet',
+      'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
-      'snapshot',
+      'hover Message',
+      'hover Message',
       'snapshot',
       'nixie sessions',
     ],

@@ -3,12 +3,15 @@ import type { DriveContext } from '@wringer/core';
 import { WringerError } from '@wringer/core';
 import { pickSignInPage } from './pick-sign-in-page';
 import { readSessionCheck } from './read-session-check';
-import { runEnrolCode } from './run-enrol-code';
+import { runEnrolForm } from './run-enrol-form';
 import type { SignInPage } from './types';
 
-interface SignInContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec' | 'secrets'> {
+interface SignInContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec'> {
   readonly drivers: {
-    readonly browser: Pick<BrowserClient, 'reset' | 'goto' | 'snapshot' | 'type' | 'click'>;
+    readonly browser: Pick<
+      BrowserClient,
+      'reset' | 'goto' | 'snapshot' | 'type' | 'click' | 'hover'
+    >;
   };
 }
 
@@ -37,12 +40,7 @@ export async function runSignIn(ctx: SignInContext, request: SignInRequest): Pro
     return { enrolled: false, device: null };
   }
 
-  const enrol = await runEnrolCode(ctx, 'browser');
-
-  await browser.type({ role: 'textbox', name: 'Enrolment code', value: enrol.code });
-  await browser.type({ role: 'textbox', name: 'Device name', value: request.device });
-  await browser.click({ role: 'button', name: 'Enrol' });
-
+  await runEnrolForm(ctx, { kind: 'browser', device: request.device });
   await readSignInPage(browser, ['signed-in']);
   await readSessionCheck(ctx, request.device);
 
