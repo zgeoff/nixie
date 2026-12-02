@@ -29,16 +29,22 @@ This journey leaves the browser with a session, so run `bun verify up --restart`
    bun verify conversation turn --message 'Where is the device page?' --reply 'Open [the device page](/device) in a new tab.'
    ```
 
-2. Open the link, which makes the second tab, and read the page. The page `/device` is tab 1. The
-   snapshot holds no heading "Use this browser as a device", no "Enrolment code" textbox and no
-   "Switch on screen" button, because the screen is already on. It holds no "Switch off screen" or
-   "Full screen" button either, because the page hides them until a touch.
+2. Open the link, which makes the second tab, and read the page. `browser tabs` lists 2 tabs, and
+   tab 1 is the page `/device`. The screen is on and shows nothing yet, so its page holds no text at
+   all: the snapshot holds none of the texts of the page's other states, such as the heading "Use
+   this browser as a device", the enrol form, "Starting device mode", the heading "Device mode" with
+   its "Switch on screen" button, or an alert. It holds no "Switch off screen" or "Full screen"
+   button either, because the page hides them until a touch. Only the screenshot tells the black
+   screen from a blank page.
 
    ```bash
    bun verify browser click --role link --name 'the device page'
-   bun verify browser tabs
+   TAB_URL=$(bun verify browser tabs --expect-data '{"tabs":[{"index":0,"active":true},{"index":1,"active":false}]}' --get 'tabs[1].url')
+   [[ $TAB_URL == */device ]]
    bun verify browser tab 1
-   bun verify browser snapshot --until-url '/device' --until-no-text 'Use this browser as a device' --until-no-text 'Enrolment code' --until-no-text 'Switch on screen' --until-no-text 'Switch off screen' --until-no-text 'Full screen'
+   bun verify browser snapshot --until-url '/device' --until-no-text 'Use this browser as a device' --until-no-text 'Enrol this browser' --until-no-text 'Device mode' --until-no-text 'Enrolment code' --until-no-text 'Switch on screen' --until-no-text 'Switch off screen' --until-no-text 'Full screen' --until-no-text 'alert'
+   bun verify browser screenshot
+   bun verify judge 'The screenshot shows a black screen with no text, form or error on it.'
    ```
 
 3. Read the `devices` table and the sessions. One `devices` row, "hallway tablet", is of kind
@@ -55,7 +61,8 @@ This journey leaves the browser with a session, so run `bun verify up --restart`
    its browser holds a stream:
 
    ```bash
-   bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.'
+   REPLIES=$(bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.' --get replies)
+   [[ $REPLIES -gt 0 ]]
    bun verify conversation turn --message 'Show this photo on the screen in the hall.' --reply 'The hallway tablet shows the photo.'
    bun verify browser snapshot --until-text 'img "Picture"'
    bun verify db query "select typeof(shown_sequence) = 'integer' as shown from devices where name = 'hallway tablet'" --expect-data '{"rows":[{"shown":1}]}'
