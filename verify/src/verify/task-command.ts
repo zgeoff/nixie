@@ -23,7 +23,7 @@ interface TaskContext {
 export const taskCommand = {
   path: ['task'],
   summary:
-    'Check that the task named --name is in the state --state, and that its last record is --record, waiting up to --wait-ms (no wait by default); `data.task` holds the matched task',
+    'Check that the task named --name is in the state --state, and that its last record other than a card sighting is --record, waiting up to --wait-ms (no wait by default); `data.task` holds the matched task',
   effect: 'read',
   args: argsSchema,
   data: taskOutput.extend({ task: taskOutput.shape.tasks.element }),

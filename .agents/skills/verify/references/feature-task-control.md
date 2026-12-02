@@ -50,9 +50,10 @@ Run `bun verify up --restart` and `bun verify doctor`, then start again at step 
    ```
 
 3. Check that the task finished its first turn. The `task` command passes when the task's state
-   matches `--state` and the kind of its last record matches `--record`. It waits up to 10 s,
-   because the task can still be in its turn. On a failure, `data.task` holds the task's `records`:
-   report it.
+   matches `--state` and the kind of its last record matches `--record`. It skips each
+   `proposals.seen` record, which a page that shows the task's card writes at any time. It waits up
+   to 10 s, because the task can still be in its turn. On a failure, `data.task` holds the task's
+   `records`: report it.
 
    ```bash
    bun verify task --name 'Tide tables' --state waiting --record task.step_committed --wait-ms 10000
