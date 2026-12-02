@@ -121,14 +121,13 @@ test('#runEnrolForm keeps the code out of its error when the form refuses the co
 
   const [settled] = await Promise.allSettled([ctx.enrol()]);
 
-  expect(settled).toStrictEqual({
-    status: 'rejected',
-    reason: expect.objectContaining({
-      code: 'check-failed',
-      message: expect.not.stringContaining('K7Q2M-X9P4R'),
-      hint: expect.not.stringContaining('K7Q2M-X9P4R'),
-    }),
-  });
+  const shown = Bun.inspect(settled);
+
+  expect({
+    status: settled.status,
+    checkFailed: shown.includes('check-failed'),
+    showsCode: shown.includes('K7Q2M-X9P4R'),
+  }).toStrictEqual({ status: 'rejected', checkFailed: true, showsCode: false });
 });
 
 test('#runEnrolForm clears the code field when the form refuses the code', async () => {
@@ -148,11 +147,9 @@ test('#runEnrolForm clears the code field and keeps it out of its error when the
 
   const [settled] = await Promise.allSettled([ctx.enrol()]);
 
-  expect({ settled, later: ctx.readLaterSnapshot() }).toStrictEqual({
-    settled: {
-      status: 'rejected',
-      reason: expect.objectContaining({ message: expect.not.stringContaining('K7Q2M-X9P4R') }),
-    },
-    later: expect.not.stringContaining('K7Q2M-X9P4R'),
-  });
+  expect({
+    status: settled.status,
+    errorShowsCode: Bun.inspect(settled).includes('K7Q2M-X9P4R'),
+    pageShowsCode: ctx.readLaterSnapshot().includes('K7Q2M-X9P4R'),
+  }).toStrictEqual({ status: 'rejected', errorShowsCode: false, pageShowsCode: false });
 });
