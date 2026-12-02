@@ -10,14 +10,12 @@
   </p>
 </div>
 
-A Pulumi component that runs nixie on Kubernetes.
-
-The component registers nixie's StatefulSet and the web client in the namespace you pass, and a
-backup job when you set a backup, in the shape each nixie release ships. Each release of nixie
-publishes the component at its own version, so bump the version to take a change to that shape. To
-start, install the package, call `createNixie` with your namespace and images, and point your
-ingress at its 2 Services: one for nixie's API, on `nixieAPIPort`, and one for the web client, on
-`nixieWebPort`.
+A Pulumi component that runs nixie on Kubernetes. It registers nixie's StatefulSet and the web
+client in the namespace you pass, and a backup job when you set a backup, in the shape each nixie
+release ships. Each release of nixie publishes the component at its own version, so bump the version
+to take a change to that shape. To start, install the package, call `createNixie` with your
+namespace and images, and point your ingress at its 2 Services: one for nixie's API, on
+`nixieAPIPort`, and one for the web client, on `nixieWebPort`.
 
 ## Install
 
@@ -37,11 +35,8 @@ loads it. Add it with `bun add @heynixie/pulumi-k8s`, and install its peer depen
 ## Configuration
 
 Pass the per-deployment values to `createNixie(name, args, opts)` in `args`, and your Kubernetes
-provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each value.
-
-`args.dependsOn` takes the same value as Pulumi's `dependsOn` option, and every resource the
-component registers waits for it, such as a storage class or a namespace setup that your program
-creates.
+provider in `opts`. See [`src/types.ts`](src/types.ts) for the type of each value. Every resource
+the component registers waits for `args.dependsOn`, which takes a value as Pulumi's own option does.
 
 `args.config` is the text of nixie's `config.yaml`, which the component passes through unread.
 [Deployment configuration](../../docs/architecture/deployment/configuration.md) describes the file,
