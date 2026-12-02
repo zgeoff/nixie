@@ -40,30 +40,27 @@ Before you start:
    bun verify action call-step --step hand-off
    ```
 
-3. Move the clock past the hold time. The step waits for the holding line, and no answer has
-   started.
+3. Move the clock past the hold time. The step waits for the holding line. The speech layer holds
+   the open session and one `say` of the holding line, and no answer.
 
    ```bash
-   SPEECH=$(bun verify action call-step --step hold --get speech)
-   [[ $SPEECH == *'One moment.'* && $SPEECH == *'"say"'* ]]
-   [[ $SPEECH != *'"answer"'* ]]
+   bun verify action call-step --step hold --expect-data '{"speech":[{"method":"open","text":null},{"method":"say","text":"One moment."}]}'
    ```
 
-4. Release the reply. The speech layer gets exactly one answer, after the holding line.
+4. Release the reply. The speech layer gets exactly one answer, the reply, after the holding line.
 
    ```bash
-   SPEECH=$(bun verify action call-step --step release --get speech)
-   [[ $SPEECH == *'One moment.'*'You have two things today.'* ]]
-   [[ $(grep -o '"answer"' <<<"$SPEECH" | wc -l) -eq 1 ]]
+   bun verify action call-step --step release --expect-data '{"speech":[{"method":"open","text":null},{"method":"say","text":"One moment."},{"method":"answer","text":"You have two things today."}]}'
    ```
 
-5. Hang the call up, then read the records of the call. The call's thread holds the small talk, the
-   hand-off, the holding line and the closing, and the conversation holds the call's report.
+5. Hang the call up, then read the records of the call. The speech layer closes the session. The
+   call's thread holds the small talk, the hand-off, the holding line and the closing, and the
+   conversation holds one report from the call's task.
 
    ```bash
-   bun verify action call-step --step hang-up
+   bun verify action call-step --step hang-up --expect-data '{"speech":[{"method":"open","text":null},{"method":"say","text":"One moment."},{"method":"answer","text":"You have two things today."},{"method":"close","text":null}]}'
    bun verify db query "select kind from records where kind like 'call.%' order by sequence" --expect-data '{"rows":[{"kind":"call.started"},{"kind":"call.answered"},{"kind":"call.spoke"},{"kind":"call.handed_off"},{"kind":"call.spoke"},{"kind":"call.closing"},{"kind":"call.ended"}]}'
-   bun verify db query "select count(*) >= 1 as has_report from records where kind = 'task_message' and json_extract(payload, '$.kind') = 'report'" --expect-data '{"rows":[{"has_report":1}]}'
+   bun verify db query "select count(*) as reports from records r join records c on c.kind = 'call.started' and json_extract(r.payload, '$.from') = json_extract(c.payload, '$.taskID') where r.kind = 'task_message' and r.thread = 'conversation' and json_extract(r.payload, '$.kind') = 'report'" --wait-ms 10000 --expect-data '{"rows":[{"reports":1}]}'
    ```
 
 ## End state
