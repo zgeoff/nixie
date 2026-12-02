@@ -73,7 +73,7 @@ Before you start:
    ```bash
    bun verify browser goto /proposals
    SNAPSHOT=$(bun verify browser snapshot --until-text 'Run computer.screen_click to pages.test:' --get snapshot)
-   ITEM_LINE=$(awk -v text='Run computer.screen_click to pages.test:' 'index($0, text) && index($0, "[cursor=pointer]") { print; exit }' <<<"$SNAPSHOT")
+   ITEM_LINE=$(grep -m1 -E 'generic "Run computer\.screen_click to pages\.test:[0-9]+ \(send\)\." .*\[cursor=pointer\]' <<<"$SNAPSHOT")
    [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    ```
@@ -83,10 +83,10 @@ Before you start:
    `button "Run computer.screen_click to pages.test:`.
 
    ```bash
-   SNAPSHOT=$(bun verify browser snapshot --until-text 'Screen this click lands on' --until-text 'Click point 640, 400' --get snapshot)
-   BUTTON_LINE=$(grep -m1 -E 'button "Run computer\.screen_click to pages\.test:' <<<"$SNAPSHOT")
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'group "Screen this click lands on"' --until-text 'img "The screen when the click was prepared"' --until-text 'img "Click point 640, 400"' --get snapshot)
+   [[ $SNAPSHOT == *'group "Screen this click lands on"'*'img "The screen when the click was prepared"'*'img "Click point 640, 400"'* ]]
+   BUTTON_LINE=$(grep -m1 -E 'button "Run computer\.screen_click to pages\.test:[0-9]+" \[ref=' <<<"$SNAPSHOT")
    [[ $BUTTON_LINE =~ \[ref=([a-z0-9]+)\] ]]
-   bun verify judge 'A group named "Screen this click lands on" holds an image, and a marker named "Click point 640, 400".'
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    ```
 

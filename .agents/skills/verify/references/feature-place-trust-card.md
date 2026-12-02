@@ -66,7 +66,7 @@ Before you start:
    ```bash
    bun verify browser goto /proposals
    SNAPSHOT=$(bun verify browser snapshot --until-text 'Run computer.screen_click to pages.test:' --get snapshot)
-   ITEM_LINE=$(awk -v text='Run computer.screen_click to pages.test:' 'index($0, text) && index($0, "[cursor=pointer]") { print; exit }' <<<"$SNAPSHOT")
+   ITEM_LINE=$(grep -m1 -E 'generic "Run computer\.screen_click to pages\.test:[0-9]+ \(send\)\." .*\[cursor=pointer\]' <<<"$SNAPSHOT")
    [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
    bun verify browser click --ref "${BASH_REMATCH[1]}"
    ```
