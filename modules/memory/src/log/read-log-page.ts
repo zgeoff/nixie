@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { formatToolEntry } from '../tool/format-tool-entry';
 import { readToolShortIDs } from '../tool/read-tool-short-ids';
 import type { ShortIDLookup } from '../utils/key/swapped-keys';
+import { toEntryJSON } from './to-entry-json';
 import type { LogInclude } from './types';
 
 export interface LogPageQuery {
@@ -494,6 +495,34 @@ export function readIndexedText(record: LogRecord): string | null {
   }
 
   return record.kind === 'model.reply' ? parseReplyText(record.erasable.fields) : null;
+}
+
+const noShortIDs: ShortIDLookup = { moment: new Map(), item: new Map() };
+
+// The most bytes that the record's entry can take in a page of log.read, whether or not its text
+// expires later, or null for a record that a search over words or meaning does not read. The index
+// keeps it, so a read can tell whether a match fits its page before it decrypts the match.
+export function measureIndexedEntryBytes(record: LogRecord): number | null {
+  if (readIndexedText(record) === null) {
+    return null;
+  }
+
+  const entry = buildScannedEntry(record, noShortIDs, new Map()).entry;
+
+  if (entry.text === null) {
+    return null;
+  }
+
+  const shown = toShownEntry(entry);
+
+  return Math.max(
+    measureEntryBytes(shown),
+    measureEntryBytes({ ...shown, text: null, isCut: false, isExpired: true }),
+  );
+}
+
+function measureEntryBytes(entry: LogEntry): number {
+  return Buffer.byteLength(JSON.stringify(toEntryJSON(entry)));
 }
 
 function parseReplyText(fields: JSONObject | null): string | null {

@@ -4,7 +4,6 @@ import { recallPageLimitBytes } from '@heynixie/wire/text';
 import type { z } from 'zod';
 import { belongsToOtherReadMessage, defaultInclude, defaultLimit } from './constants';
 import type { logReadArguments } from './log-read-arguments';
-import { measurePageBytes } from './measure-page-bytes';
 import { parseScanCursor } from './parse-scan-cursor';
 import type { IndexedEntry, LogIndexSearch } from './read-log-index-page';
 import { readLogIndexPage } from './read-log-index-page';
@@ -98,7 +97,7 @@ export async function runIndexedSearch(
       log,
       index,
       taskNames: request.taskNames,
-      fits: (entries) => measurePageBytes(entries) <= recallPageLimitBytes,
+      limitBytes: recallPageLimitBytes,
     },
     {
       thread: request.thread,

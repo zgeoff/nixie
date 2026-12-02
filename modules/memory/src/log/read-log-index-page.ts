@@ -1,4 +1,6 @@
 import type { Log } from '@heynixie/log/records';
+import invariant from 'tiny-invariant';
+import { measurePageBytes } from './measure-page-bytes';
 import type { LogEntry } from './read-log-page';
 import { readLogEntries } from './read-log-page';
 import type { LogIndex, LogMeaningMatch } from './start-log-index';
@@ -9,8 +11,8 @@ export interface LogIndexSource {
   readonly index: LogIndex;
   readonly taskNames: ReadonlyMap<string, string>;
 
-  // Whether a page of these entries stays within the tool output limit.
-  readonly fits: (entries: readonly LogEntry[]) => boolean;
+  // the most bytes a page may take, the tool output limit
+  readonly limitBytes: number;
 }
 
 export interface LogIndexPageQuery {
@@ -45,8 +47,7 @@ export type LogIndexPage =
   | { readonly status: 'error'; readonly message: string };
 
 // Reads one page of a search from the index, newest word match first or best meaning match first.
-// It decrypts one record at a time and stops at the first that does not fit the page, so at most
-// that one is decrypted and not shown.
+// It decrypts only the records the page shows.
 export function readLogIndexPage(
   source: LogIndexSource,
   query: LogIndexPageQuery,
@@ -128,14 +129,29 @@ interface AppendRead {
   readonly matches: readonly { readonly sequence: number; readonly cursor: string }[];
 }
 
-// Decrypts the matches in order, one record at a time, and stops at the limit or at the first
-// record that would push the page past the tool output limit. A page keeps at least one entry.
-// Returns how many matches it passed, which excludes the record that did not fit.
+// Stops at the first match whose size, as the index keeps it, would push the page past the limit,
+// before it decrypts that match. A page keeps at least one entry. Returns how many matches it
+// passed, which excludes the match that did not fit.
 async function appendEntries(source: LogIndexSource, read: AppendRead): Promise<number> {
   let passed = 0;
 
   for (const match of read.matches) {
     if (read.page.entries.length >= read.limit) {
+      break;
+    }
+
+    const entryBytes = await source.index.readEntryBytes(match.sequence);
+
+    // a message forgotten since the match was read has left the index, and the page skips it
+    if (entryBytes === null) {
+      passed += 1;
+      continue;
+    }
+
+    const kept = read.page.entries.map((item) => item.entry);
+
+    if (kept.length > 0 && measurePageBytes(kept) + 1 + entryBytes > source.limitBytes) {
+      read.page.isFull = true;
       break;
     }
 
@@ -148,14 +164,10 @@ async function appendEntries(source: LogIndexSource, read: AppendRead): Promise<
     const [entry] = shown.entries;
 
     if (entry !== undefined) {
-      const isOverflow =
-        read.page.entries.length > 0 &&
-        !source.fits([...read.page.entries.map((kept) => kept.entry), entry]);
-
-      if (isOverflow) {
-        read.page.isFull = true;
-        break;
-      }
+      invariant(
+        kept.length === 0 || measurePageBytes([...kept, entry]) <= source.limitBytes,
+        'an entry outgrew the size the index keeps for it',
+      );
 
       read.page.entries.push({ entry, cursor: match.cursor });
     }

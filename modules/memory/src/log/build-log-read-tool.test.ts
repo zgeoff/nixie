@@ -1135,10 +1135,10 @@ test('it keeps a page of long tool results under the byte limit and pages on wit
   expect(new Set(eventIDs).size).toBe(50);
 });
 
-test('it finds a match past the records that the scan caps allow once the index is built', async () => {
-  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
+test('it finds a match far past both scan ceilings once the index is built', async () => {
+  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 10 });
 
-  await ctx.writeFillerReplies(60);
+  await ctx.writeFillerReplies(200);
 
   const deep = await writeOwnerMessageRecord(ctx.log, {
     thread: 'conversation',
@@ -1151,9 +1151,11 @@ test('it finds a match past the records that the scan caps allow once the index 
     buildMockToolContext(),
   );
 
-  const tool = await ctx.startIndexedTool();
+  const building = await ctx.startBuildingTool();
 
-  const indexed = await tool.run(
+  await waitForLogIndex(building.index, 'words');
+
+  const indexed = await building.tool.run(
     { callID: 'call-2', tool: 'log.read', input: { query: 'ferry pier' }, toolUseID: null },
     buildMockToolContext(),
   );
@@ -1540,7 +1542,7 @@ test('it refuses the cursor of a tail when the read has no owner or assistant ty
   expect(outcome).toMatchObject({ status: 'error' });
 });
 
-test('it decrypts only the records that a full page shows, and the one that did not fit', async () => {
+test('it decrypts only the records that a full page shows', async () => {
   const ctx = await setupTest();
 
   const unwrappedKeyIDs = new Set<string>();
@@ -1588,5 +1590,5 @@ test('it decrypts only the records that a full page shows, and the one that did 
   const shown = z.object({ entries: z.array(z.unknown()) }).parse(outcome.result).entries.length;
 
   expect(shown).toBeLessThan(20);
-  expect(unwrappedKeyIDs.size).toBe(shown + 1);
+  expect(unwrappedKeyIDs.size).toBe(shown);
 });

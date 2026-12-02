@@ -541,7 +541,7 @@ test('it keeps the messages of the span in the log index when a destroy ends, be
   });
 });
 
-test('it removes the index row and vector of a message whose key went before a destroy ended', async () => {
+test('it removes the index row and vector of a message whose key another forget took before a destroy ended', async () => {
   const ctx = await setupTest();
 
   const index = ctx.memory.logIndex;

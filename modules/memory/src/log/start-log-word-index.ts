@@ -16,6 +16,9 @@ interface LogWordRow {
   // the key that holds the record's text, so a sweep finds each row whose key went
   readonly keyID: string;
   readonly text: string;
+
+  // the most bytes the record's entry takes in a page of log.read
+  readonly entryBytes: number;
 }
 
 export interface LogRowFilter {
@@ -45,6 +48,9 @@ export interface LogWordIndex {
   readonly remove: (sequences: readonly number[]) => Promise<void>;
   readonly removeThread: (thread: string) => Promise<readonly number[]>;
   readonly probeRow: (sequence: number) => Promise<boolean>;
+
+  // The most bytes the row's entry takes in a page, or null when the index holds no such row.
+  readonly readEntryBytes: (sequence: number) => Promise<number | null>;
 
   // Whether the query holds no word at all, such as a query of punctuation.
   readonly isUnsearchable: (query: string) => boolean;
@@ -81,7 +87,8 @@ export async function startLogWordIndex(writer: Log['writer']): Promise<LogWordI
         thread text not null,
         kind text not null,
         recorded_at integer not null,
-        key_id text not null
+        key_id text not null,
+        entry_bytes integer not null
       )`.execute(tx);
 
       await sql`create index ${names.threadIndex} on log_rows (thread, sequence)`.execute(tx);
@@ -110,10 +117,10 @@ export async function startLogWordIndex(writer: Log['writer']): Promise<LogWordI
               await sql`insert into ${names.words} (rowid, text)
                 values (${row.sequence}, ${splitWords(row.text).join(' ')})`.execute(tx);
 
-              await sql`insert into ${names.rows} (sequence, thread, kind, recorded_at, key_id)
-                values (${row.sequence}, ${row.thread}, ${row.kind}, ${row.recordedAt}, ${row.keyID})`.execute(
-                tx,
-              );
+              await sql`insert into ${names.rows}
+                (sequence, thread, kind, recorded_at, key_id, entry_bytes)
+                values (${row.sequence}, ${row.thread}, ${row.kind}, ${row.recordedAt},
+                  ${row.keyID}, ${row.entryBytes})`.execute(tx);
             }
           }),
     remove: (sequences) =>
@@ -141,6 +148,15 @@ export async function startLogWordIndex(writer: Log['writer']): Promise<LogWordI
       );
 
       return rows.length > 0;
+    },
+    readEntryBytes: async (sequence) => {
+      const rows = await readQueryRows(
+        sql`select entry_bytes from ${names.rows} where sequence = ${sequence}`,
+        db,
+        z.object({ entry_bytes: z.number() }),
+      );
+
+      return rows[0]?.entry_bytes ?? null;
     },
     isUnsearchable: (query) => splitWords(query).length === 0,
     readMatches: (query, options) => readMatches(db, names, query, options),

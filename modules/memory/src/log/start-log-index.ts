@@ -6,7 +6,7 @@ import { defaultMinSimilarity } from '../utils/default-min-similarity';
 import type { VectorIndex } from '../view/start-vector-index';
 import { startVectorIndex } from '../view/start-vector-index';
 import { readLastSequence } from './read-last-sequence';
-import { readIndexedText } from './read-log-page';
+import { measureIndexedEntryBytes, readIndexedText } from './read-log-page';
 import { readLogStartHidden } from './read-log-start-hidden';
 import type { LogRowFilter, LogRowKind, LogWordIndex } from './start-log-word-index';
 import { startLogWordIndex } from './start-log-word-index';
@@ -67,6 +67,10 @@ export interface LogIndex extends LogIndexErasure {
 
   readonly readWordMatches: (read: LogWordRead) => Promise<readonly number[]>;
   readonly readMeaningMatches: (read: LogMeaningRead) => Promise<LogMeaningResult>;
+
+  // The most bytes that a held message's entry takes in a page of log.read, read without a
+  // decrypt, or null when the index no longer holds the message.
+  readonly readEntryBytes: (sequence: number) => Promise<number | null>;
 
   // The sequences of the rows, for a test that compares two indexes. Only a test build has it.
   readonly readRowSequences?: () => Promise<readonly number[]>;
@@ -155,6 +159,7 @@ export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex>
     readWordMatches: (read) =>
       words.readMatches(read.query, { ...read.filter, before: read.before, limit: read.limit }),
     readMeaningMatches: (read) => readMeaningMatches(state, read),
+    readEntryBytes: (sequence) => words.readEntryBytes(sequence),
     ...(NIXIE_TEST_BUILD
       ? {
           readRowSequences: async () => {
@@ -285,11 +290,15 @@ async function addBatch(
 ): Promise<void> {
   const rows = batch.flatMap((read) => {
     const text = readIndexedText(read.record);
+    const entryBytes = measureIndexedEntryBytes(read.record);
     const thread = read.record.thread;
 
-    return text === null || thread === null || !isIndexedKind(read.record.kind)
+    return text === null ||
+      entryBytes === null ||
+      thread === null ||
+      !isIndexedKind(read.record.kind)
       ? []
-      : [{ sequence: read.record.sequence, thread, kind: read.record.kind, text }];
+      : [{ sequence: read.record.sequence, thread, kind: read.record.kind, text, entryBytes }];
   });
 
   const voided = batch.flatMap((read) =>
