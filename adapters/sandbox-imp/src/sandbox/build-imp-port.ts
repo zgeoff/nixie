@@ -143,7 +143,7 @@ async function readFeatures(
 }
 
 // impd 3 drops only IMP_BUILD_ISOLATION, 4 image builds, 5 the loose secrets.add body, and 6 changes
-// how a host runs impd. nixie uses none of these, and imp client 8 only renames buildImage, which
+// how a host runs impd. nixie uses none of these. imp client 8's one break renames buildImage, which
 // nixie never calls, so imp client 8 speaks impd 2 to 7.
 const EXTRA_IMPD_MAJORS: ReadonlySet<number> = new Set([2, 3, 4, 5, 6, 7]);
 
