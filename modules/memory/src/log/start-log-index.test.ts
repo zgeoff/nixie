@@ -1,10 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { waitFor } from '@zgeoff/testing';
-import { startTestMemory } from '../test-utils';
+import invariant from 'tiny-invariant';
+import {
+  readLogIndexRows,
+  readLogIndexVectors,
+  startTestMemory,
+  waitForLogIndex,
+} from '../test-utils';
 import { buildStubSemanticSearch } from '../test-utils/build-stub-semantic-search';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 import { writeReplyRecord } from '../test-utils/write-reply-record';
+import { writeReplyVoidedRecord } from '../test-utils/write-reply-voided-record';
 import type { LogIndex, LogIndexOptions } from './start-log-index';
 import { startLogIndex } from './start-log-index';
 
@@ -44,7 +51,15 @@ async function setupTest() {
   const readWords = (index: LogIndex, query: string) =>
     index.readWordMatches({ query, filter, before: null, limit: 50 });
 
-  return { ...memory, reports, startIndex, writeOwner, filter, readWords };
+  const readMeaning = async (index: LogIndex, about: string) => {
+    const found = await index.readMeaningMatches({ about, filter });
+
+    invariant(found.status === 'found', 'the meaning index answered');
+
+    return found.matches.map((match) => match.sequence);
+  };
+
+  return { ...memory, reports, startIndex, writeOwner, filter, readWords, readMeaning };
 }
 
 test('it builds from the log and reports the duration and count of each half', async () => {
@@ -56,8 +71,8 @@ test('it builds from the log and reports the duration and count of each half', a
 
   const index = await ctx.startIndex();
 
-  await index.waitForWords();
-  await index.waitForMeaning();
+  await waitForLogIndex(index, 'words');
+  await waitForLogIndex(index, 'meaning');
 
   expect(ctx.reports).toStrictEqual([
     { phase: 'words', records: 2 },
@@ -74,7 +89,7 @@ test('it finds each message that holds every word of the query, newest first', a
 
   const index = await ctx.startIndex();
 
-  await index.waitForWords();
+  await waitForLogIndex(index, 'words');
 
   const found = await ctx.readWords(index, 'blue paint');
 
@@ -85,7 +100,7 @@ test('it adds a message that is written after the build', async () => {
   const ctx = await setupTest();
   const index = await ctx.startIndex();
 
-  await index.waitForWords();
+  await waitForLogIndex(index, 'words');
 
   const sequence = await ctx.writeOwner('Remember the lantern festival');
 
@@ -104,14 +119,52 @@ test('it ranks a message that shares no word with the description by its meaning
 
   const index = await ctx.startIndex();
 
-  await index.waitForMeaning();
+  await waitForLogIndex(index, 'meaning');
 
-  const found = await index.readMeaningMatches({
-    about: 'a trip to the bakery',
-    filter: ctx.filter,
+  const found = await ctx.readMeaning(index, 'a trip to the bakery');
+
+  expect(found).toStrictEqual([bread]);
+});
+
+test('it ranks the closer description first, and the newest message first among equal scores', async () => {
+  const ctx = await setupTest();
+  const older = await ctx.writeOwner('The loaf of the old days');
+  const mixed = await ctx.writeOwner('The loaf waits in the garage');
+  const newer = await ctx.writeOwner('The loaf of the new days');
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'meaning');
+
+  const found = await ctx.readMeaning(index, 'a trip to the bakery');
+
+  expect(found).toStrictEqual([newer, older, mixed]);
+});
+
+test('it ranks a message that is written after the build as the rebuilt index does', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOwner('The loaf of the old days');
+
+  const live = await ctx.startIndex();
+
+  await waitForLogIndex(live, 'meaning');
+
+  const written = await ctx.writeOwner('The loaf of the new days');
+
+  await waitFor(async () => {
+    const found = await ctx.readMeaning(live, 'bakery');
+
+    expect(found).toContain(written);
   });
 
-  expect(found).toStrictEqual({ status: 'found', sequences: [bread] });
+  const rebuilt = await ctx.startIndex();
+
+  await waitForLogIndex(rebuilt, 'meaning');
+
+  const fromRebuilt = await ctx.readMeaning(rebuilt, 'bakery');
+  const fromLive = await ctx.readMeaning(live, 'bakery');
+
+  expect(fromRebuilt).toStrictEqual(fromLive);
 });
 
 test('it says the meaning index is building until the start build ends', async () => {
@@ -134,7 +187,8 @@ test('it gives the same rows and results when it is rebuilt from the log as when
   const ctx = await setupTest();
   const live = await ctx.startIndex();
 
-  await live.waitForMeaning();
+  await waitForLogIndex(live, 'meaning');
+
   await ctx.writeOwner('The loaf came out golden');
 
   await writeReplyRecord(ctx.log, 'Take the car to the garage');
@@ -145,7 +199,7 @@ test('it gives the same rows and results when it is rebuilt from the log as when
   await removeTestRecordKey(ctx.log, forgotten);
 
   await waitFor(async () => {
-    const rows = await live.readRowSequences();
+    const rows = await readLogIndexRows(live);
 
     expect(rows).toContain(last);
   });
@@ -154,10 +208,10 @@ test('it gives the same rows and results when it is rebuilt from the log as when
 
   const rebuilt = await ctx.startIndex();
 
-  await rebuilt.waitForMeaning();
+  await waitForLogIndex(rebuilt, 'meaning');
 
   const compare = async (index: LogIndex) => ({
-    rows: await index.readRowSequences(),
+    rows: await readLogIndexRows(index),
     words: await ctx.readWords(index, 'loaf'),
     meaning: await index.readMeaningMatches({ about: 'a trip to the bakery', filter: ctx.filter }),
   });
@@ -176,9 +230,9 @@ test('it never indexes a message whose key is gone', async () => {
 
   const index = await ctx.startIndex();
 
-  await index.waitForWords();
+  await waitForLogIndex(index, 'words');
 
-  const rows = await index.readRowSequences();
+  const rows = await readLogIndexRows(index);
 
   expect(rows).toStrictEqual([]);
 });
@@ -189,19 +243,22 @@ test('it removes the rows of a message that is forgotten', async () => {
   const forgotten = await ctx.writeOwner('The loaf goes');
   const index = await ctx.startIndex();
 
-  await index.waitForMeaning();
+  await waitForLogIndex(index, 'meaning');
+
   await index.removeRecords([forgotten]);
 
   const words = await ctx.readWords(index, 'loaf');
-  const meaning = await index.readMeaningMatches({ about: 'bakery', filter: ctx.filter });
+  const meaning = await ctx.readMeaning(index, 'bakery');
+  const vectors = await readLogIndexVectors(index);
 
-  expect({ words, meaning }).toStrictEqual({
+  expect({ words, meaning, vectors }).toStrictEqual({
     words: [kept],
-    meaning: { status: 'found', sequences: [kept] },
+    meaning: [kept],
+    vectors: [kept],
   });
 });
 
-test('it removes every row of a thread', async () => {
+test('it removes every row and vector of a thread', async () => {
   const ctx = await setupTest();
   const other = await ctx.writeOwner('The loaf of the other task', 'task-other');
 
@@ -209,12 +266,84 @@ test('it removes every row of a thread', async () => {
 
   const index = await ctx.startIndex();
 
-  await index.waitForMeaning();
+  await waitForLogIndex(index, 'meaning');
+
   await index.removeThread('conversation');
 
-  const rows = await index.readRowSequences();
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
 
-  expect(rows).toStrictEqual([other]);
+  expect({ rows, vectors }).toStrictEqual({ rows: [other], vectors: [other] });
+});
+
+test('it never adds a message back whose forget began while the index was starting', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.writeOwner('The loaf stays');
+  const forgotten = await ctx.writeOwner('The loaf goes');
+  const index = await ctx.startIndex();
+
+  await index.removeRecords([forgotten]);
+
+  await waitForLogIndex(index, 'meaning');
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({ rows: [kept], vectors: [kept] });
+});
+
+test('it never adds a message back of a thread whose forget began while the index was starting, and indexes the thread after it', async () => {
+  const ctx = await setupTest();
+  const other = await ctx.writeOwner('The loaf of the other task', 'task-other');
+
+  await ctx.writeOwner('The loaf of the conversation');
+
+  const index = await ctx.startIndex();
+
+  await index.removeThread('conversation');
+
+  await waitForLogIndex(index, 'meaning');
+
+  const later = await ctx.writeOwner('The loaf after the reset');
+
+  await waitFor(async () => {
+    const found = await readLogIndexRows(index);
+
+    expect(found).toStrictEqual([other, later]);
+  });
+});
+
+test('it leaves out a reply that was voided before the index started', async () => {
+  const ctx = await setupTest();
+  const voided = await writeReplyRecord(ctx.log, 'The loaf is lost');
+  const kept = await writeReplyRecord(ctx.log, 'The loaf is found');
+
+  await writeReplyVoidedRecord(ctx.log, voided);
+
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'meaning');
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({ rows: [kept], vectors: [kept] });
+});
+
+test('it removes a reply that is voided after the index read it', async () => {
+  const ctx = await setupTest();
+  const reply = await writeReplyRecord(ctx.log, 'The loaf is lost');
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'meaning');
+  await writeReplyVoidedRecord(ctx.log, reply);
+
+  await waitFor(async () => {
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
+
+    expect({ rows, vectors }).toStrictEqual({ rows: [], vectors: [] });
+  });
 });
 
 test('it removes the row of a message whose key went after the index read it', async () => {
@@ -222,24 +351,79 @@ test('it removes the row of a message whose key went after the index read it', a
   const sequence = await ctx.writeOwner('The loaf of the old days');
   const index = await ctx.startIndex();
 
-  await index.waitForMeaning();
-
+  await waitForLogIndex(index, 'meaning');
   await removeTestRecordKey(ctx.log, sequence);
 
   await index.removeShredded();
 
   const words = await ctx.readWords(index, 'loaf');
-  const meaning = await index.readMeaningMatches({ about: 'bakery', filter: ctx.filter });
+  const vectors = await readLogIndexVectors(index);
 
-  expect({ words, meaning }).toStrictEqual({
-    words: [],
-    meaning: { status: 'found', sequences: [] },
-  });
+  expect({ words, vectors }).toStrictEqual({ words: [], vectors: [] });
 });
 
-test('it leaves a query of words that the index drops to the scan', async () => {
+test('it matches every word of the query, function words too', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.writeOwner('Read the book before dawn');
+
+  await ctx.writeOwner('Read the book after dawn');
+
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'words');
+
+  const found = await ctx.readWords(index, 'book before dawn');
+
+  expect(found).toStrictEqual([before]);
+});
+
+test('it finds a query made only of function words', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.writeOwner('To be or not to be');
+
+  await ctx.writeOwner('Tea at four');
+
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'words');
+
+  const found = await ctx.readWords(index, 'to be or not');
+
+  expect(found).toStrictEqual([sequence]);
+});
+
+test('it leaves a query with no word in it to the scan', async () => {
   const ctx = await setupTest();
   const index = await ctx.startIndex();
 
-  expect(index.isUnsearchable('the of and')).toBe(true);
+  expect(index.isUnsearchable('?! ...')).toBe(true);
+});
+
+test('it reports the meaning index as failed when a document does not encode', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOwner('The loaf came out golden');
+
+  const semanticSearch = buildStubSemanticSearch(
+    [['loaf', 'bakery']],
+    undefined,
+    new Error('document encoding failed'),
+  );
+
+  const index = await ctx.startIndex({ semanticSearch });
+
+  await waitForLogIndex(index, 'words');
+
+  const status = await waitFor(async () => {
+    const found = await index.readMeaningMatches({ about: 'bakery', filter: ctx.filter });
+
+    expect(found.status).not.toBe('building');
+
+    return found.status;
+  });
+
+  expect({ status, isMeaningReady: index.isMeaningReady() }).toStrictEqual({
+    status: 'failed',
+    isMeaningReady: false,
+  });
 });

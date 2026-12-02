@@ -2,7 +2,6 @@ import { readQueryRows, startDatabase } from '@heynixie/db/database';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { splitContentWords } from '../memory/split-content-words';
 
 export type LogRowKind = 'owner_message' | 'model.reply';
 
@@ -36,16 +35,16 @@ interface LogKeyedRow {
   readonly keyID: string;
 }
 
-// The rows' words and their details, which live in an in-memory SQLite database. The database never
-// reaches disk, so a forgotten message's words never outlive the process. The words sit in an FTS5
-// table whose rowid is the record's sequence, so a removal finds its row without a scan.
+// An in-memory SQLite database, so a forgotten message's words never reach disk. The FTS5 rowid is
+// the record's sequence. No change opens a transaction, because the index runs its changes one at
+// a time, and a read joins the words to the rows, so a half-made change never shows.
 export interface LogWordIndex {
   readonly add: (row: LogWordRow) => Promise<void>;
   readonly remove: (sequences: readonly number[]) => Promise<void>;
   readonly removeThread: (thread: string) => Promise<readonly number[]>;
   readonly probeRow: (sequence: number) => Promise<boolean>;
 
-  // Whether the words of the query hold no word that the index keeps, such as a query of "the".
+  // Whether the query holds no word at all, such as a query of punctuation.
   readonly isUnsearchable: (query: string) => boolean;
 
   // The sequences of the rows that hold every word of the query, newest first.
@@ -87,33 +86,31 @@ export async function startLogWordIndex(): Promise<LogWordIndex> {
   }
 
   return {
-    add: (row) =>
-      db.transaction().execute(async (tx) => {
-        await removeRows(tx, [row.sequence]);
+    add: async (row) => {
+      await removeRows(db, [row.sequence]);
 
-        await sql`insert into log_rows (sequence, thread, kind, recorded_at, key_id)
-          values (${row.sequence}, ${row.thread}, ${row.kind}, ${row.recordedAt}, ${row.keyID})`.execute(
-          tx,
-        );
+      await sql`insert into log_words (rowid, text)
+        values (${row.sequence}, ${splitWords(row.text).join(' ')})`.execute(db);
 
-        await sql`insert into log_words (rowid, text)
-          values (${row.sequence}, ${normalizeWords(row.text).join(' ')})`.execute(tx);
-      }),
-    remove: (sequences) => db.transaction().execute((tx) => removeRows(tx, sequences)),
-    removeThread: (thread) =>
-      db.transaction().execute(async (tx) => {
-        const rows = await readQueryRows(
-          sql`select sequence from log_rows where thread = ${thread}`,
-          tx,
-          z.object({ sequence: z.number() }),
-        );
+      await sql`insert into log_rows (sequence, thread, kind, recorded_at, key_id)
+        values (${row.sequence}, ${row.thread}, ${row.kind}, ${row.recordedAt}, ${row.keyID})`.execute(
+        db,
+      );
+    },
+    remove: (sequences) => removeRows(db, sequences),
+    removeThread: async (thread) => {
+      const rows = await readQueryRows(
+        sql`select sequence from log_rows where thread = ${thread}`,
+        db,
+        z.object({ sequence: z.number() }),
+      );
 
-        const sequences = rows.map((row) => row.sequence);
+      const sequences = rows.map((row) => row.sequence);
 
-        await removeRows(tx, sequences);
+      await removeRows(db, sequences);
 
-        return sequences;
-      }),
+      return sequences;
+    },
     probeRow: async (sequence) => {
       const rows = await readQueryRows(
         sql`select sequence from log_rows where sequence = ${sequence}`,
@@ -123,7 +120,7 @@ export async function startLogWordIndex(): Promise<LogWordIndex> {
 
       return rows.length > 0;
     },
-    isUnsearchable: (query) => normalizeWords(query).length === 0,
+    isUnsearchable: (query) => splitWords(query).length === 0,
     readMatches: (query, options) => readMatches(db, query, options),
     readPassing: (sequences, filter) => readPassing(db, sequences, filter),
     readKeyedRows: async () => {
@@ -154,15 +151,15 @@ async function removeRows(db: Kysely<unknown>, sequences: readonly number[]): Pr
   for (let start = 0; start < sequences.length; start += removeBatchSize) {
     const batch = sequences.slice(start, start + removeBatchSize);
 
-    await sql`delete from log_words where rowid in (${sql.join(batch)})`.execute(db);
     await sql`delete from log_rows where sequence in (${sql.join(batch)})`.execute(db);
+    await sql`delete from log_words where rowid in (${sql.join(batch)})`.execute(db);
   }
 }
 
-// The words go through the same split as memory's index, after the same Unicode folding that the
-// scan of log.read applies, so a word matches the same message in either path.
-function normalizeWords(text: string): readonly string[] {
-  return splitContentWords(text.normalize('NFKC'));
+// Every word counts, function words too: a search for "book before dawn" must not find "book after
+// dawn". The words go through the same Unicode folding that the scan of log.read applies.
+function splitWords(text: string): readonly string[] {
+  return text.normalize('NFKC').match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 }
 
 async function readMatches(
@@ -170,7 +167,7 @@ async function readMatches(
   query: string,
   options: LogWordQuery,
 ): Promise<readonly number[]> {
-  const words = normalizeWords(query);
+  const words = splitWords(query);
 
   if (words.length === 0) {
     return [];

@@ -314,35 +314,45 @@ model passes the cursor as `after` to go on, or narrows the range with `from` an
 
 Two indexes cover the text of the owner's messages and the assistant's replies that a read of
 `owner` and `assistant` shows. The word index is an FTS5 table in an in-memory SQLite database, with
-the porter tokenizer and the content-word split of the memory index. The meaning index holds the
-on-device encoder's vectors in memory, one per chunk of a message, and ranks by dot product, as the
-vector index of the [memory store](./store.md#the-indexes) does. Neither index touches a disk, a
-table or a backup. FTS5 keeps the words of a deleted row until its segments merge, so an index on
-disk would keep a forgotten message's words after its key went, which
-[erasable fields](../core/erasable-fields.md) forbids.
+the porter tokenizer. Every word of a message is indexed, function words too, so a search for
+`book before dawn` never finds `book after dawn`. The meaning index holds the on-device encoder's
+vectors in memory, one per chunk of a message, and ranks by dot product, as the vector index of the
+[memory store](./store.md#the-indexes) does. Neither index touches a disk, a table or a backup. FTS5
+keeps the words of a deleted row until its segments merge, so an index on disk would keep a
+forgotten message's words after its key went, which [erasable fields](../core/erasable-fields.md)
+forbids.
 
 One feed reads every readable message in order, and then each new commit, so the start build and the
 live updates are the same code and a rebuild from the log gives the rows of the live index. At start
 the feed builds the word index in the background, which never delays the server's start, and logs
 `log_index.built` with the duration and the message count. The meaning index follows: it encodes the
-messages in batches and logs its own `log_index.built`. Until a half is built, `log.read` answers
-with the scan, and a read with `about` refuses with a line that says the index is still building. A
-deployment without an encoder has the word index only, and `about` says that meaning search is not
-available. Only a readable message is indexed: a forgotten or expired one never gets a row.
+messages in batches and logs its own `log_index.built`. When the encoder fails on a message, the
+meaning index counts as failed until the next start, and `about` says that the search failed, so the
+index never reports ready beside a message it could not encode. Until a half is built, `log.read`
+answers with the scan, and a read with `about` refuses with a line that says the index is still
+building. A deployment without an encoder has the word index only, and `about` says that meaning
+search is not available. Only a readable message is indexed: a forgotten or expired one never gets a
+row.
 
 A `query` read finds every message that holds every word, newest first, with no scan limit. The
 words match as stems, so `walk` finds `walking`. A read with `about` takes a description in place of
-words and ranks the messages by their best chunk, best first, and a read takes `query` or `about`,
-never both. Both honour `from`, `to`, `include`, `limit` and `after`. The cursor of a word search is
-`w` and a sequence, and the cursor of a meaning search is `m` and a rank, so each says which search
-it pages. The read decrypts only the records it returns, and it drops a record that no longer shows,
-such as a reply that was voided after it was indexed.
+words and ranks the messages by their best chunk, best first, and the newest first among equal
+scores, so a rebuilt index ranks as the live one does. A read takes `query` or `about`, never both,
+and `about` reads `owner` and `assistant` only. Both honour `from`, `to`, `include`, `limit` and
+`after`. The cursor of a word search is `w` and a sequence, and the cursor of a meaning search is
+`m`, the score and the sequence of the last entry, so a page after a forget still starts after that
+entry. A cursor of one kind sent to another kind of read is refused. The read decrypts only the
+records it returns, and it drops a record that no longer shows. A reply that was voided leaves the
+index when the feed reads its void.
 
 Each forget path cleans the index in the same erasure. A record forget and a conversation reset
 remove their rows when they hide the target, and each forget that deletes keys, a moment's destroy
 included, then removes every row whose key is gone from the key store. That second step also covers
 a message that the feed read before a forget began. The index adds a row only after it checks the
-key in the same queued step as the insert, so a sweep never runs between the check and the insert.
+key in the same queued step as the insert, so a sweep never runs between the check and the insert. A
+forget also marks its records, or the last sequence of its thread, as hidden when it removes the
+rows, and the feed never adds a hidden record, because the key of a record in a forget that has
+begun still reads until the forget removes it.
 
 A read without `record` clips each entry's text at 2,000 characters and marks the entry `isCut`. A
 read with `record`, the event ID of one entry of any type, returns that entry whole, in pages under

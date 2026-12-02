@@ -19,7 +19,7 @@ import { logProjections, registerRecordTopics } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
-import type { LogIndex } from '@heynixie/memory';
+import type { LogIndex, SemanticSearch } from '@heynixie/memory';
 import { memoryProjections, startLogIndex } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy/place';
@@ -127,6 +127,9 @@ interface TestAPI {
 interface TestAPIOptions {
   // starts a log index, which a record forget cleans and the result hands back
   readonly hasLogIndex?: boolean;
+
+  // the encoder of that log index, which gives it a meaning half
+  readonly semanticSearch?: SemanticSearch;
 
   // makes the gateway the meter of each task run that opens
   readonly isGatewayMetered?: boolean;
@@ -253,7 +256,15 @@ export async function startTestAPI(
     },
   });
 
-  const logIndex = options.hasLogIndex === true ? await startLogIndex({ log: context.log }) : null;
+  const logIndex =
+    options.hasLogIndex === true
+      ? await startLogIndex({
+          log: context.log,
+          ...(options.semanticSearch === undefined
+            ? {}
+            : { semanticSearch: options.semanticSearch }),
+        })
+      : null;
 
   if (logIndex !== null) {
     stack.defer(logIndex.stop);

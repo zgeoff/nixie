@@ -27,3 +27,11 @@ test('it encodes a document even when it is set to fail queries', async () => {
 
   expect(encoded).toHaveLength(1);
 });
+
+test('it rejects a document with the failure it is given', () => {
+  const failure = new Error('the encoder is down');
+
+  const semantic = buildStubSemanticSearch([['sister']], undefined, failure);
+
+  expect(semantic.encoder.encode(['my sister'], 'document')).rejects.toBe(failure);
+});

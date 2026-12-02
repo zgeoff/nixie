@@ -63,7 +63,16 @@ export async function startTestStore(
   });
 
   const expiry = runner.register({ ...expiryErasableDescriptor, ...buildExpiryErasable({ log }) });
-  const logIndex = options.hasLogIndex === true ? await startLogIndex({ log }) : null;
+
+  const logIndex =
+    options.hasLogIndex === true
+      ? await startLogIndex({
+          log,
+          ...(options.semanticSearch === undefined
+            ? {}
+            : { semanticSearch: options.semanticSearch }),
+        })
+      : null;
 
   if (logIndex !== null) {
     wiring.defer(logIndex.stop);

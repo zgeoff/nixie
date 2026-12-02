@@ -3,7 +3,14 @@ import { readImageEntry } from '@heynixie/connectors/image';
 import { encodeTestImage, seedImage } from '@heynixie/connectors/test-utils';
 import type { ErasureFaultPoint } from '@heynixie/log/erasure';
 import { readRecords, writeRecords } from '@heynixie/log/records';
+import type { LogIndex } from '@heynixie/memory';
 import { startLogIndex } from '@heynixie/memory';
+import {
+  buildStubEncoder,
+  readLogIndexRows,
+  readLogIndexVectors,
+  waitForLogIndex,
+} from '@heynixie/memory/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -13,7 +20,9 @@ import type { CleanupRecordSessions } from '../../types';
 import { runRecordForget } from '../run-record-forget';
 
 async function setupTest() {
-  const api = await startTestAPI(undefined, { hasLogIndex: true });
+  const semanticSearch = { encoder: buildStubEncoder([['shed', 'key']]), onError: () => {} };
+
+  const api = await startTestAPI(undefined, { hasLogIndex: true, semanticSearch });
 
   await createConversationTask(api.context);
 
@@ -24,18 +33,19 @@ async function setupTest() {
   return {
     ...api,
     index,
-    readIndexed: () =>
-      index.readWordMatches({
-        query: 'shed key',
-        filter: {
-          thread: 'conversation',
-          kinds: ['owner_message', 'model.reply'],
-          from: null,
-          to: null,
-        },
-        before: null,
-        limit: 10,
-      }),
+    readIndexed: async (target: LogIndex = index) => ({
+      rows: await readLogIndexRows(target),
+      vectors: await readLogIndexVectors(target),
+    }),
+    startRestartedIndex: async () => {
+      const restarted = await startLogIndex({ log: api.context.log, semanticSearch });
+
+      onTestFinished(() => restarted.stop());
+
+      await waitForLogIndex(restarted, 'meaning');
+
+      return restarted;
+    },
     writeOwnerMessage: async (text: string) => {
       const [record] = await writeRecords(api.context.log, [
         {
@@ -276,19 +286,17 @@ test('it takes the forgotten record out of the log index', async () => {
   const ctx = await setupTest();
   const sequence = await ctx.writeOwnerMessage('The shed key sits under the blue pot.');
 
-  await ctx.index.waitForWords();
-
   await waitFor(async () => {
-    const rows = await ctx.readIndexed();
+    const found = await ctx.readIndexed();
 
-    expect(rows).toStrictEqual([sequence]);
+    expect(found).toStrictEqual({ rows: [sequence], vectors: [sequence] });
   });
 
   await runRecordForget(ctx.context, { thread: 'conversation', sequence });
 
-  const rows = await ctx.readIndexed();
+  const indexed = await ctx.readIndexed();
 
-  expect(rows).toStrictEqual([]);
+  expect(indexed).toStrictEqual({ rows: [], vectors: [] });
 });
 
 test.each<ErasureFaultPoint>(['erasure.keys_removed', 'erasure.cleaned'])(
@@ -297,27 +305,20 @@ test.each<ErasureFaultPoint>(['erasure.keys_removed', 'erasure.cleaned'])(
     const ctx = await setupTest();
     const sequence = await ctx.writeOwnerMessage('The shed key sits under the blue pot.');
 
-    await ctx.index.waitForWords();
-
     await waitFor(async () => {
-      const rows = await ctx.readIndexed();
+      const found = await ctx.readIndexed();
 
-      expect(rows).toStrictEqual([sequence]);
+      expect(found).toStrictEqual({ rows: [sequence], vectors: [sequence] });
     });
 
     ctx.effects.crashAt(point);
 
     await Promise.allSettled([runRecordForget(ctx.context, { thread: 'conversation', sequence })]);
 
-    const restarted = await startLogIndex({ log: ctx.context.log });
+    const restarted = await ctx.startRestartedIndex();
+    const indexed = await ctx.readIndexed(restarted);
 
-    onTestFinished(() => restarted.stop());
-
-    await restarted.waitForWords();
-
-    const rows = await restarted.readRowSequences();
-
-    expect(rows).toStrictEqual([]);
+    expect(indexed).toStrictEqual({ rows: [], vectors: [] });
   },
 );
 
@@ -325,12 +326,10 @@ test('it leaves no row in the live index or a rebuilt one after the catch-up of 
   const ctx = await setupTest();
   const sequence = await ctx.writeOwnerMessage('The shed key sits under the blue pot.');
 
-  await ctx.index.waitForWords();
-
   await waitFor(async () => {
-    const rows = await ctx.readIndexed();
+    const found = await ctx.readIndexed();
 
-    expect(rows).toStrictEqual([sequence]);
+    expect(found).toStrictEqual({ rows: [sequence], vectors: [sequence] });
   });
 
   ctx.effects.crashAt('erasure.begun');
@@ -338,14 +337,12 @@ test('it leaves no row in the live index or a rebuilt one after the catch-up of 
   await Promise.allSettled([runRecordForget(ctx.context, { thread: 'conversation', sequence })]);
   await ctx.runner.finishOpen();
 
-  const restarted = await startLogIndex({ log: ctx.context.log });
+  const restarted = await ctx.startRestartedIndex();
+  const live = await ctx.readIndexed();
+  const rebuilt = await ctx.readIndexed(restarted);
 
-  onTestFinished(() => restarted.stop());
-
-  await restarted.waitForWords();
-
-  const live = await ctx.index.readRowSequences();
-  const rebuilt = await restarted.readRowSequences();
-
-  expect({ live, rebuilt }).toStrictEqual({ live: [], rebuilt: [] });
+  expect({ live, rebuilt }).toStrictEqual({
+    live: { rows: [], vectors: [] },
+    rebuilt: { rows: [], vectors: [] },
+  });
 });

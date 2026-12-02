@@ -1,7 +1,7 @@
 import type { Log } from '@heynixie/log/records';
 import type { LogEntry } from './read-log-page';
 import { readLogEntries } from './read-log-page';
-import type { LogIndex } from './start-log-index';
+import type { LogIndex, LogMeaningMatch } from './start-log-index';
 import type { LogInclude } from './types';
 
 export interface LogIndexSource {
@@ -80,35 +80,36 @@ async function readWordPage(source: LogIndexSource, read: WordPageRead): Promise
     return { status: 'error', message: 'after does not belong to this search' };
   }
 
-  const fetched: IndexedEntry[] = [];
+  const entries: IndexedEntry[] = [];
   let before = cursor === null ? null : Number(cursor.groups?.['sequence']);
   let hasMore = true;
 
-  while (fetched.length <= read.query.limit && hasMore) {
+  while (entries.length < read.query.limit && hasMore) {
+    const needed = read.query.limit - entries.length;
+
+    // one match more than the page needs, to learn whether the search goes on; it is never decrypted
     const sequences = await source.index.readWordMatches({
       query: read.words,
       filter: read.filter,
       before,
-      limit: read.query.limit + 1,
+      limit: needed + 1,
     });
+
+    const taken = sequences.slice(0, needed);
+
+    hasMore = sequences.length > needed;
+    before = taken.at(-1) ?? before;
 
     const shown = await readLogEntries(
       source.log,
-      { thread: read.query.thread, sequences },
+      { thread: read.query.thread, sequences: taken },
       source.taskNames,
     );
 
-    fetched.push(...shown.entries.map((entry) => ({ entry, cursor: `w${entry.sequence}` })));
-
-    hasMore = sequences.length === read.query.limit + 1;
-    before = sequences.at(-1) ?? before;
+    entries.push(...shown.entries.map((entry) => ({ entry, cursor: `w${entry.sequence}` })));
   }
 
-  return {
-    status: 'ok',
-    entries: fetched.slice(0, read.query.limit),
-    hasMore: fetched.length > read.query.limit || hasMore,
-  };
+  return { status: 'ok', entries, hasMore };
 }
 
 interface MeaningPageRead {
@@ -117,7 +118,9 @@ interface MeaningPageRead {
   readonly about: string;
 }
 
-const meaningCursor = /^m(?<offset>[0-9]{1,15})$/u;
+// The cursor holds the score and the sequence of the last entry, so a page that follows a forget
+// still starts after that entry.
+const meaningCursor = /^m(?<score>[0-9]{1,15})_(?<sequence>[0-9]{1,15})$/u;
 
 async function readMeaningPage(
   source: LogIndexSource,
@@ -154,34 +157,50 @@ async function readMeaningPage(
     };
   }
 
-  const offset = cursor === null ? 0 : Number(cursor.groups?.['offset']);
+  const matches = found.matches;
   const entries: IndexedEntry[] = [];
-  let position = offset;
 
-  while (entries.length < read.query.limit && position < found.sequences.length) {
-    const sequences = found.sequences.slice(position, position + read.query.limit);
+  let position =
+    cursor === null
+      ? 0
+      : pickPositionAfter(matches, {
+          score: Number(cursor.groups?.['score']),
+          sequence: Number(cursor.groups?.['sequence']),
+        });
+
+  while (entries.length < read.query.limit && position < matches.length) {
+    const slice = matches.slice(position, position + read.query.limit - entries.length);
+
+    position += slice.length;
 
     const shown = await readLogEntries(
       source.log,
-      { thread: read.query.thread, sequences },
+      { thread: read.query.thread, sequences: slice.map((match) => match.sequence) },
       source.taskNames,
     );
 
     const shownBySequence = new Map(shown.entries.map((entry) => [entry.sequence, entry]));
 
-    for (const sequence of sequences) {
-      position += 1;
+    for (const match of slice) {
+      const entry = shownBySequence.get(match.sequence);
 
-      const entry = shownBySequence.get(sequence);
-
-      if (entry !== undefined && entries.length < read.query.limit) {
-        entries.push({ entry, cursor: `m${position}` });
-      } else if (entry !== undefined) {
-        position -= 1;
-        break;
+      if (entry !== undefined) {
+        entries.push({ entry, cursor: `m${match.score}_${match.sequence}` });
       }
     }
   }
 
-  return { status: 'ok', entries, hasMore: position < found.sequences.length };
+  return { status: 'ok', entries, hasMore: position < matches.length };
+}
+
+// The index of the first match that ranks after the cursor's, whether or not the cursor's own match
+// is still there.
+function pickPositionAfter(matches: readonly LogMeaningMatch[], cursor: LogMeaningMatch): number {
+  const position = matches.findIndex(
+    (match) =>
+      match.score < cursor.score ||
+      (match.score === cursor.score && match.sequence < cursor.sequence),
+  );
+
+  return position === -1 ? matches.length : position;
 }

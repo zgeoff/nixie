@@ -1,5 +1,6 @@
 import type { KeyStoreTables, Log, LogTables, RecordKind } from '@heynixie/log/records';
 import { readRecords, startRecordWake, subscribeToCommits } from '@heynixie/log/records';
+import { modelReplyVoidedCodec } from '@heynixie/models';
 import type { SemanticSearch } from '../types';
 import { defaultMinSimilarity } from '../utils/default-min-similarity';
 import type { VectorIndex } from '../view/start-vector-index';
@@ -33,8 +34,14 @@ interface LogMeaningRead {
   readonly filter: LogRowFilter;
 }
 
-type LogMeaningResult =
-  | { readonly status: 'found'; readonly sequences: readonly number[] }
+// A message that a description matches, with its score in millionths of the similarity.
+export interface LogMeaningMatch {
+  readonly sequence: number;
+  readonly score: number;
+}
+
+export type LogMeaningResult =
+  | { readonly status: 'found'; readonly matches: readonly LogMeaningMatch[] }
   | { readonly status: 'unavailable' }
   | { readonly status: 'building' }
   | { readonly status: 'failed' };
@@ -49,7 +56,8 @@ export interface LogIndex extends LogIndexErasure {
   // Whether the word index holds every readable message that the log held at start.
   readonly isReady: () => boolean;
 
-  // Whether `about` can answer: an encoder is set and has encoded every message of the start build.
+  // Whether `about` can answer: an encoder is set and has encoded every message of the start build
+  // and every message since.
   readonly isMeaningReady: () => boolean;
 
   // Whether the words of the query leave the word index nothing to match on.
@@ -58,14 +66,11 @@ export interface LogIndex extends LogIndexErasure {
   readonly readWordMatches: (read: LogWordRead) => Promise<readonly number[]>;
   readonly readMeaningMatches: (read: LogMeaningRead) => Promise<LogMeaningResult>;
 
-  // Resolves once the word index is ready; false when the index stopped first.
-  readonly waitForWords: () => Promise<boolean>;
+  // The sequences of the rows, for a test that compares two indexes. Only a test build has it.
+  readonly readRowSequences?: () => Promise<readonly number[]>;
 
-  // Resolves once the meaning index is ready; false when there is none or it stopped first.
-  readonly waitForMeaning: () => Promise<boolean>;
-
-  // The sequences of the rows, for a test that compares two indexes.
-  readonly readRowSequences: () => Promise<readonly number[]>;
+  // The sequences that hold a vector, for a test that checks a forget. Only a test build has it.
+  readonly readVectorSequences?: () => Promise<readonly number[]>;
 
   readonly stop: () => Promise<void>;
 }
@@ -85,9 +90,16 @@ interface IndexState {
   isWordsReady: boolean;
   isMeaningReady: boolean;
   isStopped: boolean;
+
+  // set once the encoder failed on a document, which leaves a message out of the meaning index
+  readonly encoding: { hasFailed: boolean };
   tail: Promise<void>;
-  readonly wordsReady: PromiseWithResolvers<boolean>;
-  readonly meaningReady: PromiseWithResolvers<boolean>;
+
+  // the records whose forget began, which the feed never adds again before their keys go
+  readonly hiddenRecords: Set<number>;
+
+  // for each thread whose forget began, the last sequence it held then
+  readonly hiddenThreads: Map<string, number>;
   done: Promise<void>;
   meaningDone: Promise<void>;
 }
@@ -99,18 +111,27 @@ export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex>
   const words = await startLogWordIndex();
 
   const semantic = options.semanticSearch;
+  const encoding = { hasFailed: false };
 
   const state: IndexState = {
     options,
     words,
-    vectors: semantic === undefined ? null : startVectorIndex(semantic.encoder, semantic.onError),
+    vectors:
+      semantic === undefined
+        ? null
+        : startVectorIndex(semantic.encoder, (failure) => {
+            encoding.hasFailed = true;
+
+            semantic.onError(failure);
+          }),
     abort: new AbortController(),
     isWordsReady: false,
     isMeaningReady: false,
     isStopped: false,
+    encoding,
     tail: Promise.resolve(),
-    wordsReady: Promise.withResolvers<boolean>(),
-    meaningReady: Promise.withResolvers<boolean>(),
+    hiddenRecords: new Set(),
+    hiddenThreads: new Map(),
     done: Promise.resolve(),
     meaningDone: Promise.resolve(),
   };
@@ -119,28 +140,44 @@ export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex>
 
   return {
     isReady: () => state.isWordsReady,
-    isMeaningReady: () => state.isMeaningReady,
+    isMeaningReady: () => state.isMeaningReady && !state.encoding.hasFailed,
     isUnsearchable: (query) => words.isUnsearchable(query),
     readWordMatches: (read) =>
       words.readMatches(read.query, { ...read.filter, before: read.before, limit: read.limit }),
     readMeaningMatches: (read) => readMeaningMatches(state, read),
-    waitForWords: () => state.wordsReady.promise,
-    waitForMeaning: () => state.meaningReady.promise,
-    readRowSequences: async () => {
-      const rows = await words.readKeyedRows();
+    ...(NIXIE_TEST_BUILD
+      ? {
+          readRowSequences: async () => {
+            const rows = await words.readKeyedRows();
 
-      return rows.map((row) => row.sequence);
-    },
+            return rows.map((row) => row.sequence);
+          },
+          readVectorSequences: async () => {
+            const matches = await state.vectors?.readMatches('probe', {
+              limit: Number.POSITIVE_INFINITY,
+              minSimilarity: Number.NEGATIVE_INFINITY,
+            });
+
+            return (matches ?? [])
+              .map((match) => Number(match.itemID))
+              .toSorted((first, second) => first - second);
+          },
+        }
+      : {}),
     removeRecords: (sequences) =>
       enqueue(state, async () => {
-        await words.remove(sequences);
-
         for (const sequence of sequences) {
-          state.vectors?.remove(String(sequence));
+          state.hiddenRecords.add(sequence);
         }
+
+        await removeRows(state, sequences);
       }),
     removeThread: (thread) =>
       enqueue(state, async () => {
+        const last = await readLastSequence(state.options.log);
+
+        state.hiddenThreads.set(thread, last);
+
         const removed = await words.removeThread(thread);
 
         for (const sequence of removed) {
@@ -152,8 +189,6 @@ export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex>
       state.isStopped = true;
 
       state.abort.abort();
-      state.wordsReady.resolve(false);
-      state.meaningReady.resolve(false);
 
       await state.done;
       await state.meaningDone;
@@ -176,6 +211,8 @@ async function runFeedSafely(state: IndexState): Promise<void> {
 const indexedKinds = ['owner_message', 'model.reply'] as const satisfies readonly (RecordKind &
   LogRowKind)[];
 
+// The feed reads a void beside the messages, so a reply that was voided leaves the index.
+const feedKinds = [...indexedKinds, modelReplyVoidedCodec.kind] as const;
 const batchSize = 100;
 
 async function runFeed(state: IndexState): Promise<void> {
@@ -200,7 +237,7 @@ async function runFeed(state: IndexState): Promise<void> {
 
       const batch = await readRecords(log, {
         afterSequence: cursor.after,
-        kinds: indexedKinds,
+        kinds: feedKinds,
         limit: batchSize,
       });
 
@@ -238,7 +275,13 @@ async function addBatch(
       : [{ sequence: read.record.sequence, thread, kind: read.record.kind, text }];
   });
 
-  if (rows.length === 0) {
+  const voided = batch.flatMap((read) =>
+    read.record.kind === modelReplyVoidedCodec.kind
+      ? [modelReplyVoidedCodec.decode(read.record.payload).replySequence]
+      : [],
+  );
+
+  if (rows.length === 0 && voided.length === 0) {
     return;
   }
 
@@ -256,7 +299,7 @@ async function addBatch(
       const keyID = keyIDs.get(row.sequence);
       const time = recordedAt.get(row.sequence);
 
-      if (keyID === undefined || time === undefined || !live.has(keyID)) {
+      if (keyID === undefined || time === undefined || !live.has(keyID) || isHidden(state, row)) {
         continue;
       }
 
@@ -266,6 +309,8 @@ async function addBatch(
         state.vectors?.update({ itemID: String(row.sequence), text: row.text });
       }
     }
+
+    await removeRows(state, voided);
   });
 }
 
@@ -340,12 +385,32 @@ async function readLiveKeyIDs(
   return live;
 }
 
+// Whether a forget of the record or of its thread began, so its key may still be live while the
+// record must stay out of the index.
+interface HiddenCandidate {
+  readonly sequence: number;
+  readonly thread: string;
+}
+
+function isHidden(state: IndexState, row: HiddenCandidate): boolean {
+  return (
+    state.hiddenRecords.has(row.sequence) ||
+    row.sequence <= (state.hiddenThreads.get(row.thread) ?? 0)
+  );
+}
+
+async function removeRows(state: IndexState, sequences: readonly number[]): Promise<void> {
+  await state.words.remove(sequences);
+
+  for (const sequence of sequences) {
+    state.vectors?.remove(String(sequence));
+  }
+}
+
 async function markWordsReady(state: IndexState, startedAt: number): Promise<void> {
   const records = await state.words.countRows();
 
   state.isWordsReady = true;
-
-  state.wordsReady.resolve(true);
 
   state.options.onBuilt?.({
     durationMs: Math.round(performance.now() - startedAt),
@@ -396,13 +461,11 @@ async function runMeaningPass(state: IndexState, through: number): Promise<void>
     after = batch.at(-1)?.record.sequence ?? through;
   }
 
-  if (state.isStopped) {
+  if (state.isStopped || state.encoding.hasFailed) {
     return;
   }
 
   state.isMeaningReady = true;
-
-  state.meaningReady.resolve(true);
 
   state.options.onBuilt?.({
     durationMs: Math.round(performance.now() - startedAt),
@@ -445,6 +508,10 @@ async function readMeaningMatches(
     return { status: 'unavailable' };
   }
 
+  if (state.encoding.hasFailed) {
+    return { status: 'failed' };
+  }
+
   if (!state.isMeaningReady) {
     return { status: 'building' };
   }
@@ -459,17 +526,45 @@ async function readMeaningMatches(
       return { status: 'building' };
     }
 
-    const sequences = await state.words.readPassing(
-      matches.map((match) => Number(match.itemID)),
-      read.filter,
+    const scores = new Map(
+      matches.map((match) => [Number(match.itemID), toScore(match.similarity)]),
     );
 
-    return { status: 'found', sequences };
+    const passing = await state.words.readPassing([...scores.keys()], read.filter);
+
+    return { status: 'found', matches: collectRankedMatches(passing, scores) };
   } catch (error) {
     state.options.onError?.(error);
 
     return { status: 'failed' };
   }
+}
+
+const scoreScale = 1_000_000;
+
+function toScore(similarity: number): number {
+  return Math.max(0, Math.round(similarity * scoreScale));
+}
+
+// The best score first, and the newest message first among equal scores, so a rebuilt index ranks
+// the messages as the live one does whatever order their vectors were made in.
+function collectRankedMatches(
+  sequences: readonly number[],
+  scores: ReadonlyMap<number, number>,
+): readonly LogMeaningMatch[] {
+  return sequences
+    .map((sequence) => ({ sequence, score: scores.get(sequence) ?? 0 }))
+    .toSorted((first, second) => second.score - first.score || second.sequence - first.sequence);
+}
+
+async function readLastSequence(log: Pick<Log, 'writer'>): Promise<number> {
+  const row = await log.writer.db
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select((builder) => builder.fn.max('sequence').as('last'))
+    .executeTakeFirst();
+
+  return row?.last ?? 0;
 }
 
 async function removeShreddedRows(state: IndexState): Promise<void> {
@@ -478,9 +573,5 @@ async function removeShreddedRows(state: IndexState): Promise<void> {
 
   const gone = rows.filter((row) => !live.has(row.keyID)).map((row) => row.sequence);
 
-  await state.words.remove(gone);
-
-  for (const sequence of gone) {
-    state.vectors?.remove(String(sequence));
-  }
+  await removeRows(state, gone);
 }

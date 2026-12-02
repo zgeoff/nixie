@@ -15,6 +15,9 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMemoryTools } from '../../memory/build-memory-tools';
+import { buildStubSemanticSearch } from '../../test-utils/build-stub-semantic-search';
+import { readLogIndexRows } from '../../test-utils/read-log-index-rows';
+import { readLogIndexVectors } from '../../test-utils/read-log-index-vectors';
 import { readMomentRows } from '../../test-utils/read-moment-rows';
 import { startNextTestMemory } from '../../test-utils/start-next-test-memory';
 import { startTestMemory } from '../../test-utils/start-test-memory';
@@ -25,7 +28,11 @@ async function setupTest() {
     Promise.resolve(),
   );
 
-  const memory = await startTestMemory({ cleanupSessions, hasLogIndex: true });
+  const memory = await startTestMemory({
+    cleanupSessions,
+    hasLogIndex: true,
+    semanticSearch: buildStubSemanticSearch([['pond', 'heron']]),
+  });
 
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
@@ -513,19 +520,22 @@ test('it sweeps the log index of each message whose key is gone when a destroy e
 
   invariant(moment.status === 'written');
 
-  await index.waitForWords();
-
   await waitFor(async () => {
-    const rows = await index.readRowSequences();
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
 
-    expect(rows).toStrictEqual([kept.sequence, gone.sequence]);
+    expect({ rows, vectors }).toStrictEqual({
+      rows: [kept.sequence, gone.sequence],
+      vectors: [kept.sequence, gone.sequence],
+    });
   });
 
   await removeTestRecordKey(ctx.memory.log, gone.sequence);
 
   await ctx.memory.destroyMoment({ momentID: moment.momentID, version: moment.version });
 
-  const rows = await index.readRowSequences();
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
 
-  expect(rows).toStrictEqual([kept.sequence]);
+  expect({ rows, vectors }).toStrictEqual({ rows: [kept.sequence], vectors: [kept.sequence] });
 });

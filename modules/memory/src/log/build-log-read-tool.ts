@@ -48,11 +48,12 @@ const logReadInput = {
       description:
         'a description of what you are looking for, such as "when we talked about moving to a ' +
         'new flat". Use it when you do not know the exact words: entries come back best match ' +
-        'first, and a match needs none of the words. Pass either about or query, not both',
+        'first, and a match needs none of the words. It reads owner and assistant entries only, so ' +
+        'leave tools and tasks out of include. Pass either about or query, not both',
     },
     after: {
       type: 'string',
-      pattern: '^[wm]?[0-9]{1,15}$',
+      pattern: '^(?:[0-9]{1,15}|w[0-9]{1,15}|m[0-9]{1,15}_[0-9]{1,15})$',
       description: 'the next cursor from the page before',
     },
     include: {
@@ -156,6 +157,9 @@ const logReadArguments = z.object({
   record: z.string().optional(),
 });
 
+const belongsToOtherReadMessage =
+  'after does not belong to this read: it comes from a search, so start the read again without it';
+
 export function buildLogReadTool(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   readTaskNames: () => Promise<ReadonlyMap<string, string>>,
@@ -166,16 +170,17 @@ export function buildLogReadTool(
     name: 'log.read',
     description:
       "Returns one page of the log you can read: the owner's messages and your replies, each with " +
-      'its eventID and time. A read without query or about runs oldest first. Pass include to choose the types of entry: owner, ' +
+      'its eventID and time. A read without query or about runs oldest first. Pass include to ' +
+      'choose the types of entry: owner, ' +
       'assistant, tools for tool results, and tasks for task messages. Without include, a read ' +
       'holds owner and assistant entries only. A tool result also holds the callEventID of the ' +
       'call it answers. Pass from and to for a time range, query for entries that hold every ' +
       'word, about for entries that match what you describe when you do not know the words, and ' +
-      'after with the next cursor for the next page. A search of owner and assistant entries ' +
-      'covers the whole log and returns the newest match first, or the best match first for about. ' +
-      'A page never ' +
+      'after with the next cursor for the next page. A search whose include holds owner and ' +
+      'assistant only covers the whole log and returns the newest match first, or the best match ' +
+      'first for about. A page never ' +
       'exceeds the tool output limit: when it would, it holds fewer entries than limit and a next ' +
-      'cursor. A read of tool results or task messages, and any read shortly after nixie starts, ' +
+      'cursor. A read whose include holds tools or tasks, and any read shortly after nixie starts, ' +
       'decrypts a bounded number of records, so a page with no entries and ' +
       'a next cursor means the read stopped early and found no match yet, never that none exists: ' +
       'its note gives the span it searched, so pass next as after to go on, or narrow with from ' +
@@ -235,11 +240,17 @@ export function buildLogReadTool(
         return indexed;
       }
 
+      const scanAfter = input.after === undefined ? 0 : parseScanCursor(input.after);
+
+      if (scanAfter === null) {
+        return { status: 'error', message: belongsToOtherReadMessage };
+      }
+
       const page = await readLogSearch(
         log,
         {
           thread: context.run.logThread,
-          after: input.after === undefined ? 0 : Number(input.after),
+          after: scanAfter,
           ...range,
           words: input.query === undefined ? [] : input.query.split(/\s+/u),
           include: input.include ?? defaultInclude,
@@ -312,8 +323,12 @@ async function readWholeEntry(
     };
   }
 
-  const offset = input.after === undefined ? 0 : Number(input.after);
+  const offset = input.after === undefined ? 0 : parseScanCursor(input.after);
   const text = entry.text;
+
+  if (offset === null) {
+    return { status: 'error', message: belongsToOtherReadMessage };
+  }
 
   if (offset > text.length) {
     return { status: 'error', message: 'after is past the end of the entry' };
@@ -359,6 +374,11 @@ function formatRecordedAt(time: number): string {
   const iso = new Date(time).toISOString();
 
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+// The number a scan or a whole-entry read carries as its cursor, or null for the cursor of a search.
+function parseScanCursor(after: string): number | null {
+  return /^[0-9]{1,15}$/u.test(after) ? Number(after) : null;
 }
 
 function isInsideSurrogatePair(text: string, offset: number): boolean {
@@ -421,7 +441,7 @@ async function runIndexedSearch(
   }
 
   const isWords = search.kind === 'words';
-  const isScanCursor = input.after !== undefined && /^[0-9]+$/u.test(input.after);
+  const isScanCursor = input.after !== undefined && parseScanCursor(input.after) !== null;
 
   if (isWords && (!index.isReady() || !isIndexedRead || isScanCursor)) {
     return null;

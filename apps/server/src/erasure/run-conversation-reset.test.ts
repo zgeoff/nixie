@@ -5,6 +5,12 @@ import type { ErasureFaultPoint } from '@heynixie/log/erasure';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
 import { startLogIndex } from '@heynixie/memory';
+import {
+  buildStubEncoder,
+  readLogIndexRows,
+  readLogIndexVectors,
+  waitForLogIndex,
+} from '@heynixie/memory/test-utils';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
 import { waitFor } from '@zgeoff/testing';
@@ -506,21 +512,29 @@ test('it takes every message of the conversation out of the log index and leaves
 
   invariant(conversation && other);
 
-  const index = await startLogIndex({ log: ctx.context.log });
+  const index = await startLogIndex({
+    log: ctx.context.log,
+    semanticSearch: { encoder: buildStubEncoder([['lantern']]), onError: () => {} },
+  });
 
   onTestFinished(() => index.stop());
 
-  await index.waitForWords();
+  await waitForLogIndex(index, 'meaning');
 
   await waitFor(async () => {
-    const rows = await index.readRowSequences();
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
 
-    expect(rows).toStrictEqual([conversation.sequence, other.sequence]);
+    expect({ rows, vectors }).toStrictEqual({
+      rows: [conversation.sequence, other.sequence],
+      vectors: [conversation.sequence, other.sequence],
+    });
   });
 
   await ctx.start({ logIndex: index }).run();
 
-  const rows = await index.readRowSequences();
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
 
-  expect(rows).toStrictEqual([other.sequence]);
+  expect({ rows, vectors }).toStrictEqual({ rows: [other.sequence], vectors: [other.sequence] });
 });
