@@ -8,8 +8,8 @@ edit or a forget reaches the conversation on its next turn, or its next session 
 forget also cleans up every session copy that could still hold the item, and the next turn runs on a
 session rebuilt from the event log. The turn these parts fit into is in
 [conversation turns](../core/conversation-turns.md), and what a new session opens with is in
-[session opening](../core/session-opening.md). `log.read` finds past messages by their words or
-their meaning across the whole log ([reading the log](#reading-the-log)).
+[session opening](../core/session-opening.md). With `log.read`, the model finds past messages by
+their words or their meaning across the whole log ([reading the log](#reading-the-log)).
 
 ## The pinned core
 
@@ -295,11 +295,11 @@ output limit: when its entries would, the read returns the first ones that fit, 
 the last of them, so a `limit` of 50 over long tool results returns fewer entries.
 
 A search of the user's messages and the replies runs on the [log index](#the-log-index) and covers
-the whole log. The scan below answers every other read: a read without a search, a query of words
-that the index drops, and any search while the index is still building after a start. A word search
-whose `include` names `tools` or `tasks` beside `owner` or `assistant` answers the owner and
-assistant matches from the index first, newest first, and then scans only the tool results and task
-messages. The last indexed page returns the cursor `t0`, and `t` with a number continues that scan.
+the whole log. Every other read runs the scan below: a read without a search, a query of words that
+the index drops, and any search while the index is still building after a start. A word search whose
+`include` names `tools` or `tasks` beside `owner` or `assistant` answers the owner and assistant
+matches from the index first, newest first, and then scans only the tool results and task messages.
+The last indexed page returns the cursor `t0`, and `t` with a number continues that scan.
 
 Each scan returns a bounded number of entries. It decrypts 500 records a page, and when a page holds
 no entry it reads the next 500, up to 5,000 records in one call, so most searches find their match
@@ -320,9 +320,9 @@ writer's connection attaches, so its changes run through the writer's write tran
 the porter tokenizer. Every word of a message is indexed, function words too, so a search for
 `book before dawn` never finds `book after dawn`. The meaning index holds the on-device encoder's
 vectors in memory, one per chunk of a message, and ranks by dot product, as the vector index of the
-[memory store](./store.md#the-indexes) does. Neither index touches a disk, a table in a database
-file, or a backup. FTS5 keeps the words of a deleted row until its segments merge, so an index on
-disk would keep a forgotten message's words after its key went, which
+[memory store](./store.md#the-indexes) does. Neither index is stored on a disk, in a table of a
+database file, or in a backup. FTS5 keeps the words of a deleted row until its segments merge, so an
+index on disk would keep a forgotten message's words after its key went, which
 [erasable fields](../core/erasable-fields.md) forbids.
 
 One feed reads every readable message in order, and then each new commit, so the start build and the
