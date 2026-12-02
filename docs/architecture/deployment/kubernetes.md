@@ -95,9 +95,10 @@ and that runs from a ConfigMap of a fixed name, because a restore Job outside th
 both by name.
 
 The deployment passes the namespace, the images, the configuration text, the encrypted secrets file,
-the age key, the volume's storage class and the backup's schedule. The namespace, its network
-policies, the image pull Secret and the ingress stay in the deployment's own program, because each
-depends on the cluster, the registry or the host name.
+the age key, the volume's storage class and the backup's schedule, with the type of each in the
+component's `src/types.ts`. The namespace, its network policies, the image pull Secret and the
+ingress stay in the deployment's own program, because each depends on the cluster, the registry or
+the host name.
 
 A deployment that creates something nixie needs first, such as a storage class, passes it in
 `dependsOn`, which takes the same value as Pulumi's own `dependsOn` option. Every resource the
@@ -105,11 +106,12 @@ component registers waits for it, beside the waits the component sets itself: th
 for nixie, and the backup job waits for its Secret, for nixie and, when you set a script, for its
 ConfigMap. With no `dependsOn`, each resource waits only for the component's own.
 
-Each resource the component registers keeps a fixed Pulumi name, and an alias to the stack as its
-parent. A stack that registered the same resources at its top level therefore moves onto the
-component with no replacement, and the StatefulSet keeps its volume. The ConfigMap and the Secrets
-other than the backup Secret take a name that Pulumi generates, so a change to one replaces it and
-rolls the StatefulSet, and nixie reads the change at its next start.
+Each resource the component registers keeps a fixed Pulumi resource name, the name in its URN, and
+an alias to the stack as its parent. A stack that registered the same resources at its top level
+therefore moves onto the component with no replacement, and the StatefulSet keeps its volume. The
+ConfigMap and the Secrets other than the backup Secret take a Kubernetes name that Pulumi generates,
+so a change to one replaces it and rolls the StatefulSet, and nixie reads the change at its next
+start.
 
 ## Images
 
