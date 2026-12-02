@@ -24,9 +24,17 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`.
    bun verify use --feature admin-page
    bun verify sign-in
    bun verify browser goto /admin
-   bun verify browser snapshot --until-text 'heading "Admin"' --until-text 'Health' --until-text 'Model keys' --until-text 'No model profile names a stored key' --until-text 'Connections' --until-text 'No account is connected' --until-text 'link "Proposals"' --until-text 'link "Mandates"' --until-text 'Pages that correct state in place'
-   bun verify judge 'The "Health" list reads "Off" for the gateway, the plan logins and the backup.'
-   bun verify judge 'The region "Model keys" holds the text "No model profile names a stored key", the region "Connections" holds "No account is connected", and the links "Proposals" and "Mandates" sit under "Pages that correct state in place".'
+   S=$(bun verify browser snapshot --until-text 'heading "Admin"' --until-text 'region "Health"' --until-text 'region "Model keys"' --until-text 'region "Connections"' --until-text 'region "Pages that correct state in place"' --get snapshot)
+   [[ $S != *'- alert'* ]]
+   H=${S#*'region "Health"'}; H=${H%%'region "'*}
+   [[ $H == *': Model gateway'* && $H == *': ChatGPT plan logins'* && $H == *': Backup'* ]]
+   [[ $(grep -c 'Off: ' <<<"$H") -eq 3 ]]
+   K=${S#*'region "Model keys"'}; K=${K%%'region "'*}
+   [[ $K == *'No model profile names a stored key'* ]]
+   C=${S#*'region "Connections"'}; C=${C%%'region "'*}
+   [[ $C == *'No account is connected'* ]]
+   P=${S#*'region "Pages that correct state in place"'}
+   [[ $P == *'link "Proposals"'* && $P == *'link "Mandates"'* ]]
    ```
 
 2. Connect the fake Google account as [google-connections](feature-google-connections.md) does, then
@@ -41,15 +49,21 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`.
    bun verify browser click --role button --name 'Connect a Google account'
    bun verify browser snapshot --until-text 'Scopes granted'
    bun verify browser goto /admin
-   bun verify browser snapshot --until-text 'Connection switches' --until-text 'link "verify@example.test"' --until-text 'Active' --until-text 'button "Turn off verify@example.test"'
-   bun verify judge 'The list "Connection switches" holds one item, with the link verify@example.test, the text "Active" and the button "Turn off verify@example.test".'
+   S=$(bun verify browser snapshot --until-text 'list "Connection switches"' --until-text 'link "verify@example.test"' --until-text 'button "Turn off verify@example.test"' --get snapshot)
+   C=${S#*'region "Connections"'}; C=${C%%'region "'*}
+   [[ $(grep -c 'listitem' <<<"$C") -eq 1 ]]
+   [[ $C == *'link "verify@example.test"'* && $C =~ paragraph\ \[ref=[a-z0-9]+\]:\ Active && $C == *'button "Turn off verify@example.test"'* ]]
+   [[ $S != *'- alert'* ]]
    ```
 
 3. Press Turn off. No passkey is registered, so nixie refuses and keeps the connection on:
 
    ```bash
    bun verify browser click --role button --name 'Turn off verify@example.test'
-   bun verify browser snapshot --until-text 'No passkey is set up yet' --until-text 'Active'
+   S=$(bun verify browser snapshot --until-text 'No passkey is set up yet' --until-text 'button "Turn off verify@example.test"' --get snapshot)
+   C=${S#*'region "Connections"'}; C=${C%%'region "'*}
+   [[ $C =~ alert\ \[ref=[a-z0-9]+\]:\ No\ passkey\ is\ set\ up\ yet ]]
+   [[ $C =~ paragraph\ \[ref=[a-z0-9]+\]:\ Active ]]
    bun verify db query "select binding, status, turned_off_at is null as is_on from connections" --expect-data '{"rows":[{"binding":"enabled","status":"active","is_on":1}]}'
    bun verify db query "select count(*) as turned_off from records where kind = 'connection.turned_off'" --expect-data '{"rows":[{"turned_off":0}]}'
    ```
