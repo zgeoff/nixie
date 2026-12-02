@@ -137,11 +137,26 @@ test('it starts nixie again on the same data directory once it exits', async () 
 
   await first.waitForExit();
 
+  const epochBefore = await nixie.readWriterEpoch();
+
   const again = nixie.harness.start();
 
   const started = await again.waitForLogEvent('writer.started');
 
+  await again.ready;
+
   expect(started['schemaFrom']).toBeGreaterThan(0);
+
+  const epochAfter = await nixie.readWriterEpoch();
+
+  expect(epochAfter).toBeGreaterThan(epochBefore ?? 0);
+});
+
+test('it starts nixie on a migrated copy of the template', async () => {
+  const nixie = await startSpawnedNixie();
+  const started = await nixie.harness.start().waitForLogEvent('writer.started');
+
+  expect(started).toMatchObject({ isCopied: false, schemaFrom: started['schemaTo'] });
 });
 
 test('it reads the ID of each sandbox the process double holds', async () => {

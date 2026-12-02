@@ -48,6 +48,7 @@ import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
+import { writeTestMigratedData } from './write-test-migrated-data';
 
 export type { SweptState } from './types';
 
@@ -249,6 +250,9 @@ export async function createSpawnedNixie(
       doubles,
     ),
   );
+
+  // Only this fresh data directory gets the copy: a restart on it keeps the data it holds.
+  await writeTestMigratedData(files.dataDir);
 
   const reader = startLogReader(files.dataDir, stack);
 

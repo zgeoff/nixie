@@ -1,18 +1,16 @@
 import { onTestFinished } from 'bun:test';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SpeechLayer } from '@heynixie/calls';
 import { countTextTokens } from '@heynixie/compaction';
 import type { LogRecord } from '@heynixie/log/records';
-import { startWriter } from '@heynixie/log/storage';
-import { writeMigratedData } from '@heynixie/log/test-utils';
 import type { LogFields, LogLevel, Logger } from '@heynixie/logger';
 import type { SandboxRecorder, ToolTargetResolver } from '@heynixie/sandbox';
 import type { ReceivedFrame, StubGuestSandboxes } from '@heynixie/sandbox/test-utils';
 import { buildStubGuestSandboxes } from '@heynixie/sandbox/test-utils';
 import type { ScriptedModel } from '@heynixie/testing';
-import { readTestTemplate, startScriptedModel, waitForCondition } from '@heynixie/testing';
+import { startScriptedModel, waitForCondition } from '@heynixie/testing';
 import {
   readTestToolNames,
   sendTestToolCall,
@@ -30,6 +28,7 @@ import { readDataFiles } from './read-data-files';
 import { readTestRecords } from './read-test-records';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
+import { writeTestMigratedData } from './write-test-migrated-data';
 
 export interface InProcessNixieOptions {
   readonly extraConfig?: readonly string[];
@@ -205,11 +204,7 @@ async function startFirstRun(
     ...(options.modelCredential === undefined ? {} : { modelCredential: options.modelCredential }),
   });
 
-  await writeMigratedData(files.dataDir, {
-    createTemplate: readTestTemplate,
-    startWriter,
-    copyDirectory: (from, to) => cp(from, to, { recursive: true }),
-  });
+  await writeTestMigratedData(files.dataDir);
 
   await options.beforeStart?.(files, buildBootSeeder(files));
 
