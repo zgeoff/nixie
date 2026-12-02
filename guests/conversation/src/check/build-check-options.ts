@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { CheckRequest } from '@heynixie/wire/fetch';
+import { credentialVariables } from '@heynixie/wire/guest';
 import { findCLIPath } from '../utils/find-cli-path';
 
 const verdictSchema = {
@@ -61,11 +62,6 @@ const passedVariables = [
   'SSL_CERT_FILE',
   'NODE_EXTRA_CA_CERTS',
 ] as const;
-
-const credentialVariables = {
-  bearer: 'ANTHROPIC_AUTH_TOKEN',
-  'x-api-key': 'ANTHROPIC_API_KEY',
-} as const;
 
 function buildCheckEnv(
   request: CheckRequest,

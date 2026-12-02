@@ -3,8 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildContractEnv, runContractQuery } from '@heynixie/conversation/sdk-contract';
-import { bindHarness } from '@heynixie/models';
-import { buildMockModelProfile } from '@heynixie/models/test-utils';
+import { buildGrantEnv } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 
 // Each probe calls the model on the subscription, so only a contract run enables it. Bun 1.4.2's
@@ -15,12 +14,6 @@ async function setupTest(header: 'bearer' | 'x-api-key') {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-contract-grant-'));
 
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
-
-  const grant = bindHarness(buildMockModelProfile({ authHeader: header })).buildGrant({
-    name: 'model-chat-1',
-    host: 'api.anthropic.com',
-    header,
-  });
 
   const caller = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('ANTHROPIC_')),
@@ -34,7 +27,7 @@ async function setupTest(header: 'bearer' | 'x-api-key') {
       tools: [],
       maxTurns: 1,
       settings: { autoMemoryEnabled: false, autoDreamEnabled: false },
-      env: buildContractEnv({ ...caller, ...grant.env }, directory),
+      env: buildContractEnv({ ...caller, ...buildGrantEnv(header) }, directory),
     },
   };
 }

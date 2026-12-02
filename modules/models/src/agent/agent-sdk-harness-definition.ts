@@ -1,12 +1,10 @@
 import type { GrantSpec } from '@heynixie/sandbox';
 import { listModelAPIGlobs } from '@heynixie/wire/gateway';
-import { harnessCapabilities } from '@heynixie/wire/guest';
+import { buildGrantEnv, harnessCapabilities } from '@heynixie/wire/guest';
 import type { HarnessDefinition } from '../model/harness';
 import type { ModelProfile, ReasoningEffort } from '../types';
 import { agentSDKProfileSchema } from './agent-sdk-profile-schema';
 import { getCLIContextWindow } from './get-cli-context-window';
-
-const nixieBrokerPlaceholder = 'nixie-broker-placeholder';
 
 // The fields of an Agent SDK profile beyond the 6 every harness has.
 export interface AgentSDKProfile extends ModelProfile {
@@ -36,10 +34,7 @@ export const agentSDKHarnessDefinition: HarnessDefinition<'agent-sdk', AgentSDKP
       ...(secret.reference === undefined
         ? {}
         : { reference: secret.reference, fingerprint: secret.fingerprint }),
-      env:
-        secret.header === 'bearer'
-          ? { ANTHROPIC_AUTH_TOKEN: nixieBrokerPlaceholder }
-          : { ANTHROPIC_API_KEY: nixieBrokerPlaceholder },
+      env: buildGrantEnv(secret.header),
     }),
     guest: { package: 'conversation', entries: { turn: 'main', check: 'check' } },
     imageKey: 'conversation',

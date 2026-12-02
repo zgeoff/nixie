@@ -5,12 +5,17 @@ import { join } from 'node:path';
 import { buildProposalCoreDeps } from '@heynixie/api';
 import { buildTimeTool } from '@heynixie/connectors/time';
 import { buildLogReadImageTool, buildLogReadTool } from '@heynixie/memory';
+import { network } from '@heynixie/mock-server';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildPromptReadTool } from '@heynixie/prompts';
 import { buildSkillTools } from '@heynixie/skills';
+import { waitForCondition } from '@heynixie/testing';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { HttpResponse, http } from 'msw';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createApprovedItems } from '../test-utils/create-approved-items';
 import { createTestClient } from '../test-utils/create-test-client';
 import { runHostCommand } from '../test-utils/run-host-command';
@@ -32,8 +37,74 @@ async function setupTest() {
 
   stack.defer(() => log.writer.stop());
 
+  const snapshotPath = join(
+    import.meta.dir,
+    '../../../../guests/conversation/evals/sdk-contract/start-tools.snapshot.json',
+  );
+
   return {
     log,
+    snapshotPath,
+    readSnapshot: () => Bun.file(snapshotPath).json(),
+    writeSnapshot: (tools: unknown) =>
+      Bun.write(snapshotPath, `${JSON.stringify(tools, null, 2)}\n`),
+    readListedStartTools: async () => {
+      // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
+      network.use(
+        http.post('https://atc.example.test/rpc/*', () =>
+          HttpResponse.json({ error: 'refused' }, { status: 500 }),
+        ),
+      );
+
+      const nixie = await startInProcessNixie({
+        extraConfig: [
+          'coding:',
+          '  atc:',
+          '    url: https://atc.example.test',
+          '    principal: service:nixie',
+          '    token: deployment:atc_token',
+          '    targets:',
+          '      - { daemon: cloud, target: cloud }',
+          '    defaultTarget: cloud/cloud',
+        ],
+        extraSecrets: ['connector_credentials:', '  atc_token: atcs_token-value'],
+      });
+
+      const api = await createTestClient(nixie);
+
+      const gate = Promise.withResolvers<void>();
+
+      nixie.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
+
+      await api.client.conversation.send({
+        clientMessageId: crypto.randomUUID(),
+        spans: [],
+        text: 'Hi.',
+        thread: 'conversation',
+      });
+
+      await waitForCondition(() => nixie.guest.turns.length === 1);
+
+      const [received] = nixie.guest.received;
+
+      invariant(received, 'the conversation turn reached the guest');
+
+      const listed = await nixie.readTools(received);
+
+      gate.resolve();
+
+      const toolSchema = z.looseObject({
+        name: z.string(),
+        description: z.string().optional(),
+        inputSchema: z.looseObject({ type: z.literal('object') }),
+      });
+
+      const toolsSchema = z.array(toolSchema);
+
+      return toolsSchema
+        .parse(listed)
+        .filter((tool) => ['task.start', 'coding.start'].includes(tool.name));
+    },
     proposals: {
       log,
       clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
@@ -497,4 +568,22 @@ test('it asks about a model call to memory.export under the starter rules, so no
     ],
     isError: false,
   });
+});
+
+test('it lists task.start and coding.start as the committed snapshot of the start tools says', async () => {
+  const ctx = await setupTest();
+  const tools = await ctx.readListedStartTools();
+
+  if (process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1') {
+    await ctx.writeSnapshot(tools);
+  }
+
+  const snapshot = await ctx.readSnapshot();
+
+  expect(tools.map((tool) => tool.name)).toStrictEqual(['task.start', 'coding.start']);
+
+  expect(
+    tools,
+    `the start tools changed. Run UPDATE_START_TOOLS_SNAPSHOT=1 bun run test apps/server/src/conversation/build-conversation-tools.test.ts to rewrite ${ctx.snapshotPath}, then run the start-tools suite of the SDK contract.`,
+  ).toStrictEqual(snapshot);
 });
