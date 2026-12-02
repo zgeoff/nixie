@@ -131,6 +131,64 @@ export async function readLogEntry(
   return markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired);
 }
 
+export interface LogEntriesQuery {
+  readonly thread: string;
+  readonly sequences: readonly number[];
+}
+
+// The entries of the given records, in the order given, with the sequences of the records that
+// no longer show a text: forgotten, expired or voided.
+export async function readLogEntries(
+  log: Pick<Log, 'deploymentKey' | 'writer'>,
+  query: LogEntriesQuery,
+  taskNames: ReadonlyMap<string, string>,
+): Promise<{ readonly entries: readonly LogEntry[]; readonly unshown: readonly number[] }> {
+  if (query.sequences.length === 0) {
+    return { entries: [], unshown: [] };
+  }
+
+  const reads = await readRecords(log, {
+    afterSequence: 0,
+    thread: query.thread,
+    sequences: query.sequences,
+    limit: query.sequences.length,
+  });
+
+  const voided = await readVoidedReplies(
+    log.writer.db,
+    reads.filter((read) => read.record.kind === 'model.reply').map((read) => read.record.sequence),
+  );
+
+  const lookup = await readToolShortIDs(
+    log,
+    reads.map((read) => read.record),
+  );
+
+  const expired = await readExpiredShredded(
+    log,
+    reads.map((read) => read.record),
+  );
+
+  const bySequence = new Map<number, LogEntry>();
+
+  for (const read of reads) {
+    if (voided.has(read.record.sequence) || !isShownRecord(read.record)) {
+      continue;
+    }
+
+    const entry = markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired);
+
+    if (entry.text !== null) {
+      bySequence.set(entry.sequence, toShownEntry(entry));
+    }
+  }
+
+  return {
+    entries: query.sequences.flatMap((sequence) => bySequence.get(sequence) ?? []),
+    unshown: query.sequences.filter((sequence) => !bySequence.has(sequence)),
+  };
+}
+
 const includedKinds: Readonly<Record<LogInclude, readonly RecordKind[]>> = {
   owner: ['owner_message'],
   assistant: ['model.reply'],
@@ -421,6 +479,22 @@ function formatOutcomeEntry(record: LogRecord, fields: JSONObject, lookup: Short
 }
 
 const replyFields = z.object({ text: z.string() });
+
+// The text of a readable owner message or assistant reply, as a search over words or meaning reads
+// it, or null for any other record and for one that no longer reads.
+export function readIndexedText(record: LogRecord): string | null {
+  if (record.erasable.status !== 'readable') {
+    return null;
+  }
+
+  if (record.kind === 'owner_message') {
+    const parsed = ownerFields.safeParse(record.erasable.fields);
+
+    return parsed.success ? parsed.data.text : null;
+  }
+
+  return record.kind === 'model.reply' ? parseReplyText(record.erasable.fields) : null;
+}
 
 function parseReplyText(fields: JSONObject | null): string | null {
   const parsed = replyFields.safeParse(fields);

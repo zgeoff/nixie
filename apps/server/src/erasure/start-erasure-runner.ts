@@ -12,7 +12,7 @@ import type { ErasureHandle, ErasureRunnerControl } from '@heynixie/log/erasure'
 import { makeErasureRunner } from '@heynixie/log/erasure';
 import { localDataStorage } from '@heynixie/log/storage';
 import { buildExpiryErasable, expiryErasableDescriptor } from '@heynixie/memory';
-import type { ExpiryRequest } from '@heynixie/memory';
+import type { ExpiryRequest, LogIndexErasure } from '@heynixie/memory';
 import { buildTextErasable, phoneTextErasableDescriptor } from '@heynixie/phone';
 import { readCleanedTaskIDs } from '@heynixie/sessions/runner';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
@@ -44,6 +44,7 @@ export interface ErasureRunnerValues {
   readonly memory: Pick<ServerPartValues['memory'], 'finishEvidencePurges'>;
   readonly phone: Pick<ServerPartValues['phone'], 'bindForget'>;
   readonly api_gate: Pick<ServerPartValues['api_gate'], 'close'>;
+  readonly log_index: LogIndexErasure;
 }
 
 // The runner with the handles of the kinds that the API and the reset begin.
@@ -62,6 +63,7 @@ export function startErasureRunner(
 ): StartedErasureRunner {
   const conversation = reader.get('conversation_imp');
   const tasks = reader.get('sandbox_runner');
+  const logIndex = reader.get('log_index');
 
   const runner = makeErasureRunner({
     log: parts.context.log,
@@ -123,7 +125,7 @@ export function startErasureRunner(
   const forgets = {
     record: runner.register({
       ...recordErasableDescriptor,
-      ...buildRecordErasable(parts.apiContext),
+      ...buildRecordErasable(parts.apiContext, logIndex),
     }),
     image: runner.register({ ...imageErasableDescriptor, ...buildImageErasable(parts.apiContext) }),
   };
@@ -136,6 +138,7 @@ export function startErasureRunner(
       context: parts.apiContext,
       adapter: parts.tools.adapter,
       stopWork,
+      logIndex,
       clearFetchPauses: parts.tools.webFetch.clearPauses,
     }),
   });

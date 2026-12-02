@@ -25,12 +25,8 @@ import {
 import { toErrorFields } from '@heynixie/logger';
 import { buildMcpServersTool, findServerIDClash } from '@heynixie/mcp';
 import type { Mcp } from '@heynixie/mcp';
-import type { ConversationMemoryStore } from '@heynixie/memory';
-import {
-  buildLogReadImageTool,
-  buildLogReadTool,
-  buildRelatedMemoryLookup,
-} from '@heynixie/memory';
+import type { ConversationMemoryStore, LogIndex } from '@heynixie/memory';
+import { buildRelatedMemoryLookup } from '@heynixie/memory';
 import type { NotebookToolStore } from '@heynixie/notebook';
 import { buildNotebookTools } from '@heynixie/notebook';
 import type { PlaceContext } from '@heynixie/policy/place';
@@ -86,6 +82,7 @@ import type { DecisionPointFactory } from '../utils/make-server-decisions';
 import { buildConversationMemoryTools } from './build-conversation-memory-tools';
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
+import { buildLogReaders } from './build-log-readers';
 import { collectConversationToolNames } from './collect-conversation-tool-names';
 import type { DeviceFetchingOptions } from './make-device-fetching';
 import { makeDeviceFetching } from './make-device-fetching';
@@ -154,6 +151,7 @@ export interface ConversationEndpointTools {
 
   readonly queue: ActionQueue;
   readonly makeDecide: DecisionPointFactory;
+  readonly logIndex: LogIndex;
   readonly readStore: () => ConversationMemoryStore | null;
   readonly readNotebook: () => NotebookToolStore | null;
 
@@ -211,10 +209,11 @@ export async function startConversationEndpoint(
     defaultZone: options.config.time.default_zone,
   });
 
-  const logReaders = [
-    buildLogReadTool(options.context.log, () => readTaskNames(options.context)),
-    buildLogReadImageTool(options.context.log),
-  ];
+  const logReaders = buildLogReaders(
+    options.context.log,
+    () => readTaskNames(options.context),
+    tools.logIndex,
+  );
 
   const relatedMemory = buildRelatedMemoryLookup(tools.readStore, options.log);
 

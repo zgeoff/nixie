@@ -146,7 +146,7 @@ async function setupTest() {
     readFinished: () =>
       readRecords(memory.log, { afterSequence: 0, kinds: ['erasure.finished'], limit: 5 }),
     readLog: (input: Record<string, string>) =>
-      buildLogReadTool(memory.log, () => Promise.resolve(new Map())).run(
+      buildLogReadTool(memory.log, () => Promise.resolve(new Map()), null).run(
         { callID: 'call-1', tool: 'log.read', input, toolUseID: null },
         buildMockToolContext(),
       ),

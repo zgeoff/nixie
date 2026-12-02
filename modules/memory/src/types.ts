@@ -21,6 +21,7 @@ import type { TopicCount } from './index-block/collect-topic-counts';
 import type { IndexLine } from './index-block/collect-topic-lines';
 import type { MemoryIndexConfig } from './index-block/default-index-settings';
 import type { EntryPage, TopicRequest } from './index-block/types';
+import type { LogIndexErasure } from './log/start-log-index';
 import type { StoreIndexes } from './moment/store/start-store-indexes';
 import type { RelatedItem } from './related/read-related-items';
 import type { TurnMemorySettings } from './turn/types';
@@ -426,6 +427,9 @@ export interface MemoryContext {
   readonly index?: MemoryIndexConfig;
 
   readonly semanticSearch?: SemanticSearch;
+
+  // The log index, which a moment's destroy sweeps once its keys went.
+  readonly logIndex?: LogIndexErasure;
 
   // Without it, no item shows a count of the notes that dispute or supersede it.
   readonly linkCounts?: ItemLinkCounts;

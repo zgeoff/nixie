@@ -1,0 +1,486 @@
+import type { KeyStoreTables, Log, LogTables, RecordKind } from '@heynixie/log/records';
+import { readRecords, startRecordWake, subscribeToCommits } from '@heynixie/log/records';
+import type { SemanticSearch } from '../types';
+import { defaultMinSimilarity } from '../utils/default-min-similarity';
+import type { VectorIndex } from '../view/start-vector-index';
+import { startVectorIndex } from '../view/start-vector-index';
+import { readIndexedText } from './read-log-page';
+import type { LogRowFilter, LogRowKind, LogWordIndex } from './start-log-word-index';
+import { startLogWordIndex } from './start-log-word-index';
+
+// What each forget path tells the index, so no row outlives the key of its message.
+export interface LogIndexErasure {
+  // Removes the rows of the records at once, before their keys go.
+  readonly removeRecords: (sequences: readonly number[]) => Promise<void>;
+
+  // Removes every row of the thread at once.
+  readonly removeThread: (thread: string) => Promise<void>;
+
+  // Removes each row whose key is gone from the key store. A forget calls it once its keys went,
+  // which also removes a row that a read of the record added before the forget began.
+  readonly removeShredded: () => Promise<void>;
+}
+
+interface LogWordRead {
+  readonly query: string;
+  readonly filter: LogRowFilter;
+  readonly before: number | null;
+  readonly limit: number;
+}
+
+interface LogMeaningRead {
+  readonly about: string;
+  readonly filter: LogRowFilter;
+}
+
+type LogMeaningResult =
+  | { readonly status: 'found'; readonly sequences: readonly number[] }
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'building' }
+  | { readonly status: 'failed' };
+
+export interface LogBuildReport {
+  readonly durationMs: number;
+  readonly records: number;
+  readonly phase: 'words' | 'meaning';
+}
+
+export interface LogIndex extends LogIndexErasure {
+  // Whether the word index holds every readable message that the log held at start.
+  readonly isReady: () => boolean;
+
+  // Whether `about` can answer: an encoder is set and has encoded every message of the start build.
+  readonly isMeaningReady: () => boolean;
+
+  // Whether the words of the query leave the word index nothing to match on.
+  readonly isUnsearchable: (query: string) => boolean;
+
+  readonly readWordMatches: (read: LogWordRead) => Promise<readonly number[]>;
+  readonly readMeaningMatches: (read: LogMeaningRead) => Promise<LogMeaningResult>;
+
+  // Resolves once the word index is ready; false when the index stopped first.
+  readonly waitForWords: () => Promise<boolean>;
+
+  // Resolves once the meaning index is ready; false when there is none or it stopped first.
+  readonly waitForMeaning: () => Promise<boolean>;
+
+  // The sequences of the rows, for a test that compares two indexes.
+  readonly readRowSequences: () => Promise<readonly number[]>;
+
+  readonly stop: () => Promise<void>;
+}
+
+export interface LogIndexOptions {
+  readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
+  readonly semanticSearch?: SemanticSearch | undefined;
+  readonly onBuilt?: (report: LogBuildReport) => void;
+  readonly onError?: (error: unknown) => void;
+}
+
+interface IndexState {
+  readonly options: LogIndexOptions;
+  readonly words: LogWordIndex;
+  readonly vectors: VectorIndex | null;
+  readonly abort: AbortController;
+  isWordsReady: boolean;
+  isMeaningReady: boolean;
+  isStopped: boolean;
+  tail: Promise<void>;
+  readonly wordsReady: PromiseWithResolvers<boolean>;
+  readonly meaningReady: PromiseWithResolvers<boolean>;
+  done: Promise<void>;
+  meaningDone: Promise<void>;
+}
+
+// Starts both indexes and returns at once. One background feed reads every readable message in
+// order and then each new commit, so the start build and the live updates are the same code. Both
+// indexes stay in memory, because FTS5 on disk would keep a forgotten message's words.
+export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex> {
+  const words = await startLogWordIndex();
+
+  const semantic = options.semanticSearch;
+
+  const state: IndexState = {
+    options,
+    words,
+    vectors: semantic === undefined ? null : startVectorIndex(semantic.encoder, semantic.onError),
+    abort: new AbortController(),
+    isWordsReady: false,
+    isMeaningReady: false,
+    isStopped: false,
+    tail: Promise.resolve(),
+    wordsReady: Promise.withResolvers<boolean>(),
+    meaningReady: Promise.withResolvers<boolean>(),
+    done: Promise.resolve(),
+    meaningDone: Promise.resolve(),
+  };
+
+  state.done = runFeedSafely(state);
+
+  return {
+    isReady: () => state.isWordsReady,
+    isMeaningReady: () => state.isMeaningReady,
+    isUnsearchable: (query) => words.isUnsearchable(query),
+    readWordMatches: (read) =>
+      words.readMatches(read.query, { ...read.filter, before: read.before, limit: read.limit }),
+    readMeaningMatches: (read) => readMeaningMatches(state, read),
+    waitForWords: () => state.wordsReady.promise,
+    waitForMeaning: () => state.meaningReady.promise,
+    readRowSequences: async () => {
+      const rows = await words.readKeyedRows();
+
+      return rows.map((row) => row.sequence);
+    },
+    removeRecords: (sequences) =>
+      enqueue(state, async () => {
+        await words.remove(sequences);
+
+        for (const sequence of sequences) {
+          state.vectors?.remove(String(sequence));
+        }
+      }),
+    removeThread: (thread) =>
+      enqueue(state, async () => {
+        const removed = await words.removeThread(thread);
+
+        for (const sequence of removed) {
+          state.vectors?.remove(String(sequence));
+        }
+      }),
+    removeShredded: () => enqueue(state, () => removeShreddedRows(state)),
+    stop: async () => {
+      state.isStopped = true;
+
+      state.abort.abort();
+      state.wordsReady.resolve(false);
+      state.meaningReady.resolve(false);
+
+      await state.done;
+      await state.meaningDone;
+      await state.tail;
+
+      await state.vectors?.stop();
+      await words.stop();
+    },
+  };
+}
+
+async function runFeedSafely(state: IndexState): Promise<void> {
+  try {
+    await runFeed(state);
+  } catch (error) {
+    state.options.onError?.(error);
+  }
+}
+
+const indexedKinds = ['owner_message', 'model.reply'] as const satisfies readonly (RecordKind &
+  LogRowKind)[];
+
+const batchSize = 100;
+
+async function runFeed(state: IndexState): Promise<void> {
+  const log = state.options.log;
+  const startedAt = performance.now();
+
+  const wake = startRecordWake({
+    subscribeToChanges: (onChange) => subscribeToCommits(log.writer, onChange),
+    signal: state.abort.signal,
+  });
+
+  const cursor = { after: 0 };
+  let isCaughtUp = false;
+
+  // The start build encodes after the word pass, so the queue of encodings never holds the whole
+  // log; a message that arrives once the words are ready encodes as it is added.
+  await state.vectors?.rebuild([]);
+
+  try {
+    while (!state.isStopped) {
+      wake.reset();
+
+      const batch = await readRecords(log, {
+        afterSequence: cursor.after,
+        kinds: indexedKinds,
+        limit: batchSize,
+      });
+
+      await addBatch(state, batch);
+
+      cursor.after = batch.at(-1)?.record.sequence ?? cursor.after;
+
+      if (batch.length < batchSize) {
+        if (!isCaughtUp) {
+          isCaughtUp = true;
+
+          await markWordsReady(state, startedAt);
+
+          state.meaningDone = runMeaningPassSafely(state, cursor.after);
+        }
+
+        await wake.wait();
+      }
+    }
+  } finally {
+    wake.stop();
+  }
+}
+
+async function addBatch(
+  state: IndexState,
+  batch: Awaited<ReturnType<typeof readRecords>>,
+): Promise<void> {
+  const rows = batch.flatMap((read) => {
+    const text = readIndexedText(read.record);
+    const thread = read.record.thread;
+
+    return text === null || thread === null || !isIndexedKind(read.record.kind)
+      ? []
+      : [{ sequence: read.record.sequence, thread, kind: read.record.kind, text }];
+  });
+
+  if (rows.length === 0) {
+    return;
+  }
+
+  const keyIDs = await readKeyIDs(
+    state.options.log,
+    rows.map((row) => row.sequence),
+  );
+
+  const recordedAt = new Map(batch.map((read) => [read.record.sequence, read.record.recordedAt]));
+
+  await enqueue(state, async () => {
+    const live = await readLiveKeyIDs(state.options.log, [...keyIDs.values()]);
+
+    for (const row of rows) {
+      const keyID = keyIDs.get(row.sequence);
+      const time = recordedAt.get(row.sequence);
+
+      if (keyID === undefined || time === undefined || !live.has(keyID)) {
+        continue;
+      }
+
+      await state.words.add({ ...row, keyID, recordedAt: time.getTime() });
+
+      if (state.isWordsReady) {
+        state.vectors?.update({ itemID: String(row.sequence), text: row.text });
+      }
+    }
+  });
+}
+
+function isIndexedKind(kind: RecordKind): kind is LogRowKind {
+  return kind === 'owner_message' || kind === 'model.reply';
+}
+
+async function readKeyIDs(
+  log: Pick<Log, 'writer'>,
+  sequences: readonly number[],
+): Promise<ReadonlyMap<number, string>> {
+  const rows = await log.writer.db
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select(['sequence', 'key_id'])
+    .where('sequence', 'in', sequences)
+    .execute();
+
+  return new Map(rows.flatMap((row) => (row.key_id === null ? [] : [[row.sequence, row.key_id]])));
+}
+
+// Every change to the rows runs in one queue, so a sweep never runs between a key check and the
+// insert that follows it. A task that throws reaches its caller and leaves the queue running.
+function enqueue(state: IndexState, task: () => Promise<void>): Promise<void> {
+  const previous = state.tail;
+  const settled = Promise.withResolvers<void>();
+
+  state.tail = settled.promise;
+
+  return runQueued(state, { previous, task, release: settled.resolve });
+}
+
+interface QueuedTask {
+  readonly previous: Promise<void>;
+  readonly task: () => Promise<void>;
+  readonly release: () => void;
+}
+
+async function runQueued(state: IndexState, queued: QueuedTask): Promise<void> {
+  await queued.previous;
+
+  try {
+    if (!state.isStopped) {
+      await queued.task();
+    }
+  } finally {
+    queued.release();
+  }
+}
+
+const keyBatchSize = 500;
+
+async function readLiveKeyIDs(
+  log: Pick<Log, 'writer'>,
+  keyIDs: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const live = new Set<string>();
+
+  for (let start = 0; start < keyIDs.length; start += keyBatchSize) {
+    const rows = await log.writer.keys
+      .$extendTables<KeyStoreTables>()
+      .selectFrom('record_keys')
+      .select('key_id')
+      .where('key_id', 'in', keyIDs.slice(start, start + keyBatchSize))
+      .execute();
+
+    for (const row of rows) {
+      live.add(row.key_id);
+    }
+  }
+
+  return live;
+}
+
+async function markWordsReady(state: IndexState, startedAt: number): Promise<void> {
+  const records = await state.words.countRows();
+
+  state.isWordsReady = true;
+
+  state.wordsReady.resolve(true);
+
+  state.options.onBuilt?.({
+    durationMs: Math.round(performance.now() - startedAt),
+    records,
+    phase: 'words',
+  });
+}
+
+async function runMeaningPassSafely(state: IndexState, through: number): Promise<void> {
+  try {
+    await runMeaningPass(state, through);
+  } catch (error) {
+    state.options.onError?.(error);
+  }
+}
+
+// Encodes every message that the word pass read, in batches, so the queue of encodings stays small.
+// A message written since the pass is already encoded by the feed, and a message removed since is
+// skipped.
+async function runMeaningPass(state: IndexState, through: number): Promise<void> {
+  const vectors = state.vectors;
+
+  if (vectors === null) {
+    return;
+  }
+
+  const startedAt = performance.now();
+  const log = state.options.log;
+  let after = 0;
+  let records = 0;
+
+  while (!state.isStopped && after < through) {
+    const batch = await readRecords(log, {
+      afterSequence: after,
+      beforeSequence: through + 1,
+      kinds: indexedKinds,
+      limit: batchSize,
+    });
+
+    if (batch.length === 0) {
+      break;
+    }
+
+    records += await encodeBatch(state, vectors, batch);
+
+    await vectors.waitForIdle();
+
+    after = batch.at(-1)?.record.sequence ?? through;
+  }
+
+  if (state.isStopped) {
+    return;
+  }
+
+  state.isMeaningReady = true;
+
+  state.meaningReady.resolve(true);
+
+  state.options.onBuilt?.({
+    durationMs: Math.round(performance.now() - startedAt),
+    records,
+    phase: 'meaning',
+  });
+}
+
+// Queues the encoding of each message of the batch that the word index still holds, and returns how
+// many it queued.
+async function encodeBatch(
+  state: IndexState,
+  vectors: VectorIndex,
+  batch: Awaited<ReturnType<typeof readRecords>>,
+): Promise<number> {
+  const queued = { count: 0 };
+
+  await enqueue(state, async () => {
+    for (const read of batch) {
+      const text = readIndexedText(read.record);
+
+      const isHeld = await state.words.probeRow(read.record.sequence);
+
+      if (text !== null && isHeld) {
+        vectors.update({ itemID: String(read.record.sequence), text });
+
+        queued.count += 1;
+      }
+    }
+  });
+
+  return queued.count;
+}
+
+async function readMeaningMatches(
+  state: IndexState,
+  read: LogMeaningRead,
+): Promise<LogMeaningResult> {
+  if (state.vectors === null) {
+    return { status: 'unavailable' };
+  }
+
+  if (!state.isMeaningReady) {
+    return { status: 'building' };
+  }
+
+  try {
+    const matches = await state.vectors.readMatches(read.about, {
+      limit: Number.POSITIVE_INFINITY,
+      minSimilarity: defaultMinSimilarity,
+    });
+
+    if (matches === null) {
+      return { status: 'building' };
+    }
+
+    const sequences = await state.words.readPassing(
+      matches.map((match) => Number(match.itemID)),
+      read.filter,
+    );
+
+    return { status: 'found', sequences };
+  } catch (error) {
+    state.options.onError?.(error);
+
+    return { status: 'failed' };
+  }
+}
+
+async function removeShreddedRows(state: IndexState): Promise<void> {
+  const rows = await state.words.readKeyedRows();
+  const live = await readLiveKeyIDs(state.options.log, [...new Set(rows.map((row) => row.keyID))]);
+
+  const gone = rows.filter((row) => !live.has(row.keyID)).map((row) => row.sequence);
+
+  await state.words.remove(gone);
+
+  for (const sequence of gone) {
+    state.vectors?.remove(String(sequence));
+  }
+}

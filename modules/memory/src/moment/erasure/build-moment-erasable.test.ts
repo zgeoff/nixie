@@ -7,9 +7,11 @@ import {
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMemoryTools } from '../../memory/build-memory-tools';
@@ -23,7 +25,7 @@ async function setupTest() {
     Promise.resolve(),
   );
 
-  const memory = await startTestMemory({ cleanupSessions });
+  const memory = await startTestMemory({ cleanupSessions, hasLogIndex: true });
 
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
@@ -480,4 +482,50 @@ test('it rebuilds the rows of a destroyed moment equal to the live rows', async 
   const rebuilt = await readMomentRows(ctx.db);
 
   expect(rebuilt).toStrictEqual(live);
+});
+
+test('it sweeps the log index of each message whose key is gone when a destroy ends, and keeps the span readable', async () => {
+  const ctx = await setupTest();
+
+  const index = ctx.memory.logIndex;
+
+  invariant(index, 'the test memory started a log index');
+
+  const [kept, gone] = await writeRecords(
+    ctx.memory.log,
+    ['The pond froze over in one night', 'The heron left at dawn'].map((text) => ({
+      kind: 'owner_message' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text, spans: [] },
+    })),
+  );
+
+  invariant(kept && gone);
+
+  const moment = await ctx.memory.store.moments.keep({
+    caller: { kind: 'owner' },
+    thread: 'conversation',
+    firstSequence: kept.sequence,
+    lastSequence: gone.sequence,
+    title: 'The pond in winter',
+  });
+
+  invariant(moment.status === 'written');
+
+  await index.waitForWords();
+
+  await waitFor(async () => {
+    const rows = await index.readRowSequences();
+
+    expect(rows).toStrictEqual([kept.sequence, gone.sequence]);
+  });
+
+  await removeTestRecordKey(ctx.memory.log, gone.sequence);
+
+  await ctx.memory.destroyMoment({ momentID: moment.momentID, version: moment.version });
+
+  const rows = await index.readRowSequences();
+
+  expect(rows).toStrictEqual([kept.sequence]);
 });

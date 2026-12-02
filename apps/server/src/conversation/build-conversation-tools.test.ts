@@ -50,7 +50,7 @@ async function setupTest() {
         ),
     },
     logReaders: [
-      buildLogReadTool(log, () => Promise.resolve(new Map())),
+      buildLogReadTool(log, () => Promise.resolve(new Map()), null),
       buildLogReadImageTool(log),
     ],
   };

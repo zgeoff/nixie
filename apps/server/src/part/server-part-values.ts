@@ -6,7 +6,7 @@ import type { RenderSandbox } from '@heynixie/connectors/web';
 import type { DefinitionsExportSweep, SeedResult } from '@heynixie/definitions';
 import type { DeviceStreams } from '@heynixie/devices';
 import type { Mcp } from '@heynixie/mcp';
-import type { StartedMemoryStore } from '@heynixie/memory';
+import type { LogIndex, StartedMemoryStore } from '@heynixie/memory';
 import type { NotebookStore } from '@heynixie/notebook';
 import type { CheckerTask } from '@heynixie/sessions/checker';
 import type { SandboxRunner } from '@heynixie/sessions/runner';
@@ -72,6 +72,7 @@ export interface ServerPartValues {
   readonly conversation_imp: ConversationImp;
   readonly checker: CheckerTask;
   readonly erasure: StartedErasureRunner;
+  readonly log_index: LogIndex;
   readonly held_credentials: DatabaseHeldBackend;
   readonly connections: Connections;
   readonly mcp: Mcp;

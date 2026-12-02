@@ -6,9 +6,12 @@ import { makeInputRecorder } from '../utils/make-input-recorder';
 import { parseUTCTime } from '../utils/time/parse-utc-time';
 import { utcTimePattern } from '../utils/time/utc-time-pattern';
 import { cutTextPage } from './cut-text-page';
+import type { IndexedEntry, LogIndexSearch } from './read-log-index-page';
+import { readLogIndexPage } from './read-log-index-page';
 import type { LogEntry, LogPageRead } from './read-log-page';
 import { readLogEntry } from './read-log-page';
 import { readLogSearch } from './read-log-search';
+import type { LogIndex } from './start-log-index';
 import type { LogInclude } from './types';
 
 const logIncludeNames = [
@@ -35,11 +38,21 @@ const logReadInput = {
     query: {
       type: 'string',
       maxLength: 200,
-      description: 'words every entry must hold',
+      description:
+        'words every entry must hold, such as "birthday cake". Use it when you know words the ' +
+        'entry holds',
+    },
+    about: {
+      type: 'string',
+      maxLength: 500,
+      description:
+        'a description of what you are looking for, such as "when we talked about moving to a ' +
+        'new flat". Use it when you do not know the exact words: entries come back best match ' +
+        'first, and a match needs none of the words. Pass either about or query, not both',
     },
     after: {
       type: 'string',
-      pattern: '^[0-9]{1,15}$',
+      pattern: '^[wm]?[0-9]{1,15}$',
       description: 'the next cursor from the page before',
     },
     include: {
@@ -136,6 +149,7 @@ const logReadArguments = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   query: z.string().optional(),
+  about: z.string().optional(),
   after: z.string().optional(),
   include: z.array(z.enum(logIncludeNames)).optional(),
   limit: z.int().optional(),
@@ -145,19 +159,24 @@ const logReadArguments = z.object({
 export function buildLogReadTool(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   readTaskNames: () => Promise<ReadonlyMap<string, string>>,
+  index: LogIndex | null,
   scanLimits: LogReadScanLimits = defaultScanLimits,
 ): ToolDefinition {
   return {
     name: 'log.read',
     description:
-      "Returns one page of the log you can read, oldest first: the owner's messages and your " +
-      'replies, each with its eventID and time. Pass include to choose the types of entry: owner, ' +
+      "Returns one page of the log you can read: the owner's messages and your replies, each with " +
+      'its eventID and time. A read without query or about runs oldest first. Pass include to choose the types of entry: owner, ' +
       'assistant, tools for tool results, and tasks for task messages. Without include, a read ' +
       'holds owner and assistant entries only. A tool result also holds the callEventID of the ' +
       'call it answers. Pass from and to for a time range, query for entries that hold every ' +
-      'word, and after with the next cursor for the next page. A page never ' +
+      'word, about for entries that match what you describe when you do not know the words, and ' +
+      'after with the next cursor for the next page. A search of owner and assistant entries ' +
+      'covers the whole log and returns the newest match first, or the best match first for about. ' +
+      'A page never ' +
       'exceeds the tool output limit: when it would, it holds fewer entries than limit and a next ' +
-      'cursor. A read decrypts a bounded number of records, so a page with no entries and ' +
+      'cursor. A read of tool results or task messages, and any read shortly after nixie starts, ' +
+      'decrypts a bounded number of records, so a page with no entries and ' +
       'a next cursor means the read stopped early and found no match yet, never that none exists: ' +
       'its note gives the span it searched, so pass next as after to go on, or narrow with from ' +
       'and to. ' +
@@ -174,12 +193,12 @@ export function buildLogReadTool(
       effects: ['read'],
       destinations: [],
       amount: null,
-      content: ['query'],
+      content: ['query', 'about'],
       results: { entries: 'untrusted', next: 'owner_data', note: 'owner_data' },
     },
     execution: 'direct',
 
-    recordInput: makeInputRecorder(['query']),
+    recordInput: makeInputRecorder(['query', 'about']),
     run: async (call, context) => {
       const input = logReadArguments.parse(call.input);
 
@@ -204,6 +223,17 @@ export function buildLogReadTool(
       }
 
       const taskNames = await readTaskNames();
+
+      const indexed = await runIndexedSearch(log, index, {
+        input,
+        thread: context.run.logThread,
+        range,
+        taskNames,
+      });
+
+      if (indexed !== null) {
+        return indexed;
+      }
 
       const page = await readLogSearch(
         log,
@@ -257,6 +287,7 @@ async function readWholeEntry(
     input.from !== undefined ||
     input.to !== undefined ||
     input.query !== undefined ||
+    input.about !== undefined ||
     input.include !== undefined ||
     input.limit !== undefined
   ) {
@@ -342,6 +373,127 @@ function measureEntryEnvelope(entry: LogEntry): number {
   };
 
   return Buffer.byteLength(JSON.stringify(shell));
+}
+
+interface IndexedSearchRequest {
+  readonly input: z.infer<typeof logReadArguments>;
+  readonly thread: string;
+  readonly range: { readonly from: number | null; readonly to: number | null };
+  readonly taskNames: ReadonlyMap<string, string>;
+}
+
+// Answers a search from the index, or null when the scan must answer: no search is asked, the
+// index is not built, the include list names a type the index does not hold, or the query has no
+// word that the index keeps.
+async function runIndexedSearch(
+  log: Pick<Log, 'deploymentKey' | 'writer'>,
+  index: LogIndex | null,
+  request: IndexedSearchRequest,
+): Promise<ToolOutcome | null> {
+  const input = request.input;
+
+  if (input.about !== undefined && input.query !== undefined) {
+    return { status: 'error', message: 'pass either about or query, not both' };
+  }
+
+  const include = input.include ?? defaultInclude;
+  const isIndexedRead = include.every((name) => name === 'owner' || name === 'assistant');
+
+  if (input.about !== undefined && !isIndexedRead) {
+    return {
+      status: 'error',
+      message:
+        'about reads the owner and assistant entries only: leave tools and tasks out of include',
+    };
+  }
+
+  if (input.about !== undefined && index === null) {
+    return {
+      status: 'error',
+      message: 'meaning search is not available here: pass query with words the entry holds',
+    };
+  }
+
+  const search = pickIndexSearch(input, index);
+
+  if (search === null || index === null) {
+    return null;
+  }
+
+  const isWords = search.kind === 'words';
+  const isScanCursor = input.after !== undefined && /^[0-9]+$/u.test(input.after);
+
+  if (isWords && (!index.isReady() || !isIndexedRead || isScanCursor)) {
+    return null;
+  }
+
+  if (!isWords && input.after !== undefined && isScanCursor) {
+    return { status: 'error', message: 'after does not belong to this search' };
+  }
+
+  const page = await readLogIndexPage(
+    { log, index, taskNames: request.taskNames },
+    {
+      thread: request.thread,
+      from: request.range.from,
+      to: request.range.to,
+      include,
+      limit: input.limit ?? defaultLimit,
+      after: input.after ?? null,
+    },
+    search,
+  );
+
+  if (page.status === 'error') {
+    return { status: 'error', message: page.message };
+  }
+
+  const fitted = fitIndexedEntries(page.entries, page.hasMore);
+
+  return {
+    status: 'ok',
+    result: {
+      entries: fitted.entries.map((entry) => toEntryJSON(entry)),
+      next: fitted.next,
+    },
+    record: {
+      eventIDs: fitted.entries.map((entry) => String(entry.sequence)),
+      next: fitted.next,
+    },
+  };
+}
+
+function pickIndexSearch(
+  input: z.infer<typeof logReadArguments>,
+  index: LogIndex | null,
+): LogIndexSearch | null {
+  if (input.about !== undefined) {
+    return { kind: 'meaning', about: input.about };
+  }
+
+  if (input.query === undefined || index === null || index.isUnsearchable(input.query)) {
+    return null;
+  }
+
+  return { kind: 'words', query: input.query };
+}
+
+// Drops entries from the end until the page fits the tool output limit, and points the cursor at
+// the last entry kept.
+function fitIndexedEntries(
+  indexed: readonly IndexedEntry[],
+  hasMore: boolean,
+): { readonly entries: readonly LogEntry[]; readonly next: string | null } {
+  const fitted = fitPageToLimit(
+    indexed.map((item) => item.entry),
+    null,
+  );
+
+  const kept = indexed.slice(0, fitted.entries.length);
+  const last = kept.at(-1);
+  const isCut = kept.length < indexed.length || hasMore;
+
+  return { entries: fitted.entries, next: isCut && last !== undefined ? last.cursor : null };
 }
 
 interface FittedPage {

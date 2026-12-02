@@ -3,6 +3,7 @@ export type { MemorySeederDeps } from './memory-seeder-deps';
 export { buildMockCheckerAnswer } from './build-mock-checker-answer';
 export { buildMockProvenance } from './build-mock-provenance';
 export { buildMockWriteCaller } from './build-mock-write-caller';
+export { noLogIndex } from './no-log-index';
 export { buildStubEncoder } from './build-stub-encoder';
 export { buildAllowVerdict } from './build-allow-verdict';
 export type { MemoryItemRequest } from './create-memory-item';
