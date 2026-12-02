@@ -101,8 +101,8 @@ depends on the cluster, the registry or the host name.
 Each resource the component registers keeps a fixed Pulumi name, and an alias to the stack as its
 parent. A stack that registered the same resources at its top level therefore moves onto the
 component with no replacement, and the StatefulSet keeps its volume. The ConfigMap and the Secrets
-take a name that Pulumi generates, so a change to one replaces it and rolls the StatefulSet, and
-nixie reads the change at its next start.
+other than the backup Secret take a name that Pulumi generates, so a change to one replaces it and
+rolls the StatefulSet, and nixie reads the change at its next start.
 
 ## Images
 
