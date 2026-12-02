@@ -16,12 +16,12 @@ import {
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
+import { buildActions } from '../test-utils/build-actions';
 import type { TestStep } from '../test-utils/claim-test-step';
 import { claimTestStep } from '../test-utils/claim-test-step';
 import { createTestStep } from '../test-utils/create-test-step';
 import { runCrashedTestAttempt } from '../test-utils/run-crashed-test-attempt';
 import { runTestAttempt } from '../test-utils/run-test-attempt';
-import { buildActions } from '../test/build-actions';
 import { makeQueueCheckStep } from './make-queue-check-step';
 
 async function setupTest() {

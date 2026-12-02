@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { sqliteWorkerEntry } from '@heynixie/db/database';
 import type { BunPlugin } from 'bun';
-import { testBuildIDs } from '../test/test-build-ids';
+import { testBuildIDs } from '../test-utils/test-build-ids';
 
 export interface ReleaseBundle {
   readonly files: readonly string[];

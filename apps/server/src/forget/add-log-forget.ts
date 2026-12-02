@@ -1,4 +1,4 @@
-import type { Actions } from '../test/build-actions';
+import type { Actions } from '../test-utils/build-actions';
 import type { LogForget } from './build-log-forget-tool';
 
 export interface ActionsWithForget extends Actions {

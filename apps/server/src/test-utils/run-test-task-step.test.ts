@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockLogRecord } from '@heynixie/log/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
-import { buildMockStepInput } from '../test-utils/build-mock-step-input';
+import { buildMockStepInput } from './build-mock-step-input';
 import { runTestTaskStep } from './run-test-task-step';
 
 test('it reads the inbox, waits, and sets a timer an hour out on the first step', () => {

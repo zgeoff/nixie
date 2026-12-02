@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { nixieSchema } from '@heynixie/db/migration';
 import { readTestBundle } from '../test-utils/read-test-bundle';
-import { testBuildIDs } from '../test/test-build-ids';
+import { testBuildIDs } from '../test-utils/test-build-ids';
 
 test('it builds a release bundle with no fault point, no test rule and no test sandbox', async () => {
   const bundle = await readTestBundle(false);
