@@ -208,7 +208,7 @@ test('it moves a budget in force to the new tool, with the hash of what it count
   ]);
 });
 
-test('it keeps the budget that already holds the new ID, and moves the spend of the old one to it', async () => {
+test('it keeps both budgets when the renamed one would take the ID of a budget in force', async () => {
   const ctx = await setupTest();
 
   await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
@@ -230,15 +230,25 @@ test('it keeps the budget that already holds the new ID, and moves the spend of 
 
   await ctx.runMigration();
 
-  const budgets = await sql`select budget_id, counts, hash from budgets_in_force`.execute(ctx.db);
-  const ledger = await sql`select ledger_key, amount from spend_ledger`.execute(ctx.db);
+  const budgets = await sql`select budget_id, counts, limit_micros, hash from budgets_in_force
+    order by budget_id`.execute(ctx.db);
+
+  const ledger = await sql`select ledger_key, amount from spend_ledger
+    order by ledger_key`.execute(ctx.db);
 
   expect(budgets.rows).toStrictEqual([
-    { budget_id: 'web.search-day', counts: 'spend', hash: 'own-hash' },
+    {
+      budget_id: 'search-day',
+      counts: 'tool:web.search',
+      limit_micros: 8_000_000,
+      hash: '46109cf969ef9e1a2a9f3af4312df9066cb074fccc52b7f85bbc94925a60c0a4',
+    },
+    { budget_id: 'web.search-day', counts: 'spend', limit_micros: 3_000_000, hash: 'own-hash' },
   ]);
 
   expect(ledger.rows).toStrictEqual([
-    { ledger_key: 'budget:web.search-day|micros:USD|day|2026-10-16', amount: 5000 },
+    { ledger_key: 'budget:search-day|micros:USD|day|2026-10-16', amount: 4000 },
+    { ledger_key: 'budget:web.search-day|micros:USD|day|2026-10-16', amount: 1000 },
   ]);
 });
 

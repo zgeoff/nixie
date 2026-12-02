@@ -38,14 +38,10 @@ export async function readRepoBudgets(
   const held = new Set(stored.map((budget) => budget.id));
 
   return stored.flatMap((budget): DefinitionBudget[] => {
-    const found = findRenamedBudget(budget);
+    const found = findRenamedBudget(budget, held);
 
     if (found === null) {
       return [budget];
-    }
-
-    if (found.budget.id !== budget.id && held.has(found.budget.id)) {
-      return [];
     }
 
     return [{ ...found.budget, hash: buildBudgetHash(found.budget) }];

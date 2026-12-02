@@ -1038,7 +1038,7 @@ test('it reads a budget file that counts an old tool as the budget of the rename
   ]);
 });
 
-test('it keeps the budget that holds the new ID when a renamed budget takes the same ID', () => {
+test('it keeps both budgets when a renamed budget would take the ID of one that holds it', () => {
   const ctx = setupTest();
 
   const parsed = ctx.parse({
@@ -1047,6 +1047,7 @@ test('it keeps the budget that holds the new ID when a renamed budget takes the 
   });
 
   expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
+    ['search-day', 'tool:web.search'],
     ['web.search-day', 'spend'],
   ]);
 });

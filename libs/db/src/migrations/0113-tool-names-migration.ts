@@ -404,13 +404,20 @@ async function rewriteRecordTools(tx: Transaction<unknown>): Promise<void> {
 const budgetPeriodsOfTools = ['day', 'month'];
 
 // The budgets of a paid tool are named after it, so they move with it. Each row that names one
-// follows, and the spend stays where it was. A budget that already holds the new name takes the
-// spend of the old one.
+// follows, and the spend stays where it was. A budget in force that holds the new ID while another
+// holds the old one keeps both, and each keeps its spend, so no stored limit is lost.
 async function rewriteBudgets(tx: Transaction<unknown>): Promise<void> {
+  const held = await readBudgetsInForceIDs(tx);
+
   for (const [oldTool, newTool] of renamedTools) {
     for (const period of budgetPeriodsOfTools) {
       const oldID = `${oldTool}-${period}`;
       const newID = `${newTool}-${period}`;
+
+      if (held.has(oldID) && held.has(newID)) {
+        continue;
+      }
+
       const oldKey = `budget:${oldID}|`;
       const newKey = `budget:${newID}|`;
 
@@ -441,7 +448,17 @@ async function rewriteBudgets(tx: Transaction<unknown>): Promise<void> {
     }
   }
 
-  await rewriteBudgetsInForce(tx);
+  await rewriteBudgetsInForce(tx, held);
+}
+
+async function readBudgetsInForceIDs(tx: Transaction<unknown>): Promise<ReadonlySet<string>> {
+  const heldRows = await readQueryRows(
+    sql`select budget_id from budgets_in_force`,
+    tx,
+    z.object({ budget_id: z.string() }),
+  );
+
+  return new Set(heldRows.map((row) => row.budget_id));
 }
 
 const budgetInForceSchema = z.object({
@@ -452,23 +469,18 @@ const budgetInForceSchema = z.object({
 });
 
 // A budget in force that counts the calls of a renamed tool counts them under the new name, with the
-// hash that covers what it counts. One that is named after the tool takes the new name too. When a
-// budget already holds that name, it stays and the old one goes, as the definitions parse does.
-async function rewriteBudgetsInForce(tx: Transaction<unknown>): Promise<void> {
+// hash that covers what it counts. One that is named after the tool takes the new name too, unless a
+// budget already holds that name, and then it keeps its own, as the definitions parse does.
+async function rewriteBudgetsInForce(
+  tx: Transaction<unknown>,
+  held: ReadonlySet<string>,
+): Promise<void> {
   const rows = await readQueryRows(
     sql`select budget_id, counts, limit_micros, period from budgets_in_force
       where counts like 'tool:%'`,
     tx,
     budgetInForceSchema,
   );
-
-  const heldRows = await readQueryRows(
-    sql`select budget_id from budgets_in_force`,
-    tx,
-    z.object({ budget_id: z.string() }),
-  );
-
-  const held = new Set(heldRows.map((row) => row.budget_id));
 
   for (const row of rows) {
     const oldTool = row.counts.slice('tool:'.length);
@@ -482,16 +494,11 @@ async function rewriteBudgetsInForce(tx: Transaction<unknown>): Promise<void> {
       (period) => row.budget_id === `${oldTool}-${period}`,
     );
 
-    const newID = isNamedAfterTool
+    const builtInID = isNamedAfterTool
       ? `${newTool}${row.budget_id.slice(oldTool.length)}`
       : row.budget_id;
 
-    if (newID !== row.budget_id && held.has(newID)) {
-      await sql`delete from budgets_in_force where budget_id = ${row.budget_id}`.execute(tx);
-
-      continue;
-    }
-
+    const newID = held.has(builtInID) ? row.budget_id : builtInID;
     const counts = `tool:${newTool}`;
 
     const hash = buildSHA256(
@@ -500,8 +507,5 @@ async function rewriteBudgetsInForce(tx: Transaction<unknown>): Promise<void> {
 
     await sql`update budgets_in_force set budget_id = ${newID}, counts = ${counts}, hash = ${hash}
       where budget_id = ${row.budget_id}`.execute(tx);
-
-    held.delete(row.budget_id);
-    held.add(newID);
   }
 }
