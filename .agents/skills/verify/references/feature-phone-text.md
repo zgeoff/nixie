@@ -106,9 +106,9 @@ this journey once per `up`, because the counts in steps 4 and 6 start from an em
    bun verify browser type --role textbox --name Message --value 'Text the depot the parcel code.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Text the depot the parcel code.' --reply 'I texted the depot.'
-   bun verify db query "select count(*) as held from records where kind = 'policy.action_proposed' and json_extract(payload, '$.tool') = 'phone.send'" --expect-data '{"rows":[{"held":2}]}'
+   bun verify db query "select json_extract(p.payload, '$.tool') as tool, json_extract(c.payload, '$.tool') as called from records p join records c on c.kind = 'tool_called' and c.sequence = json_extract(p.payload, '$.callSequence') where p.kind = 'policy.action_proposed' order by p.sequence" --expect-data '{"rows":[{"tool":"phone.send","called":"phone.send"},{"tool":"phone.send","called":"phone.send"}]}'
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'Run phone.send to +61455555555 (send).'
+   bun verify browser snapshot --until-text 'listitem "Run phone.send to +61422222222 (send)."' --until-text 'listitem "Run phone.send to +61455555555 (send)."'
    ```
 
 ## End state
