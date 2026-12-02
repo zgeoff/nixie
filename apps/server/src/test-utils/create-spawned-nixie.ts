@@ -48,6 +48,7 @@ import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
 import type { BootFileExtras, BootFiles } from './write-boot-files';
 import { writeBootFiles } from './write-boot-files';
+import { writeTestMigratedData } from './write-test-migrated-data';
 
 export type { SweptState } from './types';
 
@@ -187,6 +188,9 @@ export interface SpawnedNixieOptions {
 
   readonly release?: string;
 
+  // leaves the data directory empty, so the first start migrates it from nothing
+  readonly isDataEmpty?: boolean;
+
   // The entry file of the test bundle to run, where a suite gets it from a rig program; the test
   // bundle that the unit run builds otherwise
   readonly entry?: string;
@@ -249,6 +253,10 @@ export async function createSpawnedNixie(
       doubles,
     ),
   );
+
+  if (options.isDataEmpty !== true) {
+    await writeTestMigratedData(files.dataDir);
+  }
 
   const reader = startLogReader(files.dataDir, stack);
 

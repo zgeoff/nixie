@@ -17,7 +17,7 @@ test('it builds a release bundle that answers live, and degraded while impd does
 
   await writeReleaseBundle(ctx.outdir);
 
-  const nixie = await startE2ENixie({ release: join(ctx.outdir, 'main.js') });
+  const nixie = await startE2ENixie({ release: join(ctx.outdir, 'main.js'), isDataEmpty: true });
 
   const release = nixie.harness.start();
 
@@ -45,7 +45,7 @@ test('it builds a release bundle that exits 0 on SIGTERM', async () => {
 
   await writeReleaseBundle(ctx.outdir);
 
-  const nixie = await startE2ENixie({ release: join(ctx.outdir, 'main.js') });
+  const nixie = await startE2ENixie({ release: join(ctx.outdir, 'main.js'), isDataEmpty: true });
 
   const release = nixie.harness.start();
 

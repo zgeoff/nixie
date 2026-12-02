@@ -147,6 +147,7 @@ export async function runVerifyHarness(): Promise<void> {
   const push = buildPushConfig();
 
   const nixie = await createSpawnedNixie(stack, {
+    isDataEmpty: true,
     ...(isJobSkillsOn ? jobSkillDefinitions : {}),
     ...(isComputerOff ? { isComputerOff: true } : {}),
     ...(isDevicesOff ? { isDevicesOff: true } : {}),

@@ -36,7 +36,7 @@ export async function runRollbackCheck(
   options: RollbackCheckOptions,
 ): Promise<RollbackCheckResult> {
   const bundle = await readTestBundle(false);
-  const nixie = await startSpawnedNixie({ release: bundle.entry });
+  const nixie = await startSpawnedNixie({ release: bundle.entry, isDataEmpty: true });
 
   const current = nixie.harness.start();
 
