@@ -483,7 +483,6 @@
       },
       "devDependencies": {
         "@heynixie/testing": "workspace:*",
-        "tiny-invariant": "catalog:",
       },
     },
     "guests/fetch": {
