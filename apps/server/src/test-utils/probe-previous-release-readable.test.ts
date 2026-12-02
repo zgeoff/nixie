@@ -63,3 +63,19 @@ test('it reads the previous release as unreadable when its migration count is be
 
   expect(isReadable).toBeFalse();
 });
+
+test("it leaves the index file out of the previous release's migration count", async () => {
+  const ctx = await setupTest();
+
+  await ctx.addFile('0001-hives-migration.ts');
+  await ctx.addFile('index.ts');
+  await ctx.git('tag', 'v0.1.0');
+  await ctx.addFile('0002-frames-migration.ts');
+
+  const isReadable = await probePreviousReleaseReadable({
+    gitDir: ctx.directory,
+    oldestReader: 2,
+  });
+
+  expect(isReadable).toBeFalse();
+});
