@@ -1,22 +1,27 @@
-import type { JSONObject, Log } from '@heynixie/log/records';
+import type { Log } from '@heynixie/log/records';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { parseUTCTime } from '../utils/time/parse-utc-time';
 import { utcTimePattern } from '../utils/time/utc-time-pattern';
+import {
+  belongsToOtherReadMessage,
+  defaultInclude,
+  defaultLimit,
+  logIncludeNames,
+} from './constants';
 import { cutTextPage } from './cut-text-page';
+import { formatRecordedAt } from './format-recorded-at';
+import { logReadArguments } from './log-read-arguments';
+import { measurePageBytes } from './measure-page-bytes';
+import { parseScanCursor } from './parse-scan-cursor';
 import type { LogEntry, LogPageRead } from './read-log-page';
 import { readLogEntry } from './read-log-page';
 import { readLogSearch } from './read-log-search';
-import type { LogInclude } from './types';
-
-const logIncludeNames = [
-  'owner',
-  'assistant',
-  'tools',
-  'tasks',
-] as const satisfies readonly LogInclude[];
+import { runIndexedSearch } from './run-indexed-search';
+import type { LogIndex } from './start-log-index';
+import { toEntryJSON } from './to-entry-json';
 
 const logReadInput = {
   type: 'object',
@@ -35,11 +40,22 @@ const logReadInput = {
     query: {
       type: 'string',
       maxLength: 200,
-      description: 'words every entry must hold',
+      description:
+        'words every entry must hold, such as "birthday cake". Use it when you know words the ' +
+        'entry holds',
+    },
+    about: {
+      type: 'string',
+      maxLength: 500,
+      description:
+        'a description of what you are looking for, such as "when we talked about moving to a ' +
+        'new flat". Use it when you do not know the exact words: entries come back best match ' +
+        'first, and a match needs none of the words. It reads owner and assistant entries only, so ' +
+        'leave tools and tasks out of include. Pass either about or query, not both',
     },
     after: {
       type: 'string',
-      pattern: '^[0-9]{1,15}$',
+      pattern: '^(?:[0-9]{1,15}|t[0-9]{1,15}|w[0-9]{1,15}|m[0-9]{1,15}_[0-9]{1,15})$',
       description: 'the next cursor from the page before',
     },
     include: {
@@ -119,9 +135,6 @@ const logReadOutput = {
   additionalProperties: false,
 };
 
-const defaultLimit = 20;
-const defaultInclude: readonly LogInclude[] = ['owner', 'assistant'];
-
 // A search that finds nothing keeps reading, 10 pages of 500 records at most. An empty result
 // is small, so the cap bounds the work, and a page that holds entries ends the reads at one
 // page of the usual size.
@@ -132,32 +145,29 @@ export interface LogReadScanLimits {
 
 const defaultScanLimits: LogReadScanLimits = { scanLimit: 500, emptySearchScanLimit: 5000 };
 
-const logReadArguments = z.object({
-  from: z.string().optional(),
-  to: z.string().optional(),
-  query: z.string().optional(),
-  after: z.string().optional(),
-  include: z.array(z.enum(logIncludeNames)).optional(),
-  limit: z.int().optional(),
-  record: z.string().optional(),
-});
-
 export function buildLogReadTool(
   log: Pick<Log, 'deploymentKey' | 'writer'>,
   readTaskNames: () => Promise<ReadonlyMap<string, string>>,
+  index: LogIndex | null,
   scanLimits: LogReadScanLimits = defaultScanLimits,
 ): ToolDefinition {
   return {
     name: 'log.read',
     description:
-      "Returns one page of the log you can read, oldest first: the owner's messages and your " +
-      'replies, each with its eventID and time. Pass include to choose the types of entry: owner, ' +
+      "Returns one page of the log you can read: the owner's messages and your replies, each with " +
+      'its eventID and time. A read without query or about runs oldest first. Pass include to ' +
+      'choose the types of entry: owner, ' +
       'assistant, tools for tool results, and tasks for task messages. Without include, a read ' +
       'holds owner and assistant entries only. A tool result also holds the callEventID of the ' +
       'call it answers. Pass from and to for a time range, query for entries that hold every ' +
-      'word, and after with the next cursor for the next page. A page never ' +
+      'word, about for entries that match what you describe when you do not know the words, and ' +
+      'after with the next cursor for the next page. A search whose include holds owner and ' +
+      'assistant only covers the whole log and returns the newest match first, or the best match ' +
+      'first for about. A search whose include also holds tools or tasks answers the owner and ' +
+      'assistant entries first, then the tool and task entries within the bounded read below. A page never ' +
       'exceeds the tool output limit: when it would, it holds fewer entries than limit and a next ' +
-      'cursor. A read decrypts a bounded number of records, so a page with no entries and ' +
+      'cursor. A read of tool results or task messages, and any read shortly after nixie starts, ' +
+      'decrypts a bounded number of records, so a page with no entries and ' +
       'a next cursor means the read stopped early and found no match yet, never that none exists: ' +
       'its note gives the span it searched, so pass next as after to go on, or narrow with from ' +
       'and to. ' +
@@ -174,12 +184,12 @@ export function buildLogReadTool(
       effects: ['read'],
       destinations: [],
       amount: null,
-      content: ['query'],
+      content: ['query', 'about'],
       results: { entries: 'untrusted', next: 'owner_data', note: 'owner_data' },
     },
     execution: 'direct',
 
-    recordInput: makeInputRecorder(['query']),
+    recordInput: makeInputRecorder(['query', 'about']),
     run: async (call, context) => {
       const input = logReadArguments.parse(call.input);
 
@@ -205,14 +215,34 @@ export function buildLogReadTool(
 
       const taskNames = await readTaskNames();
 
+      const indexed = await runIndexedSearch(log, index, {
+        input,
+        thread: context.run.logThread,
+        range,
+        taskNames,
+      });
+
+      if (indexed !== null && indexed.status !== 'tail') {
+        return indexed;
+      }
+
+      // after the owner and assistant matches of the index, the scan reads only the types it holds
+      const tail = indexed?.status === 'tail' ? indexed : null;
+      const tailPrefix = tail === null ? '' : 't';
+      const scanAfter = tail === null ? parseScanStart(input.after) : tail.after;
+
+      if (scanAfter === null) {
+        return { status: 'error', message: belongsToOtherReadMessage };
+      }
+
       const page = await readLogSearch(
         log,
         {
           thread: context.run.logThread,
-          after: input.after === undefined ? 0 : Number(input.after),
+          after: scanAfter,
           ...range,
           words: input.query === undefined ? [] : input.query.split(/\s+/u),
-          include: input.include ?? defaultInclude,
+          include: tail?.include ?? input.include ?? defaultInclude,
           limit: input.limit ?? defaultLimit,
           scanLimit: scanLimits.scanLimit,
         },
@@ -221,7 +251,7 @@ export function buildLogReadTool(
       );
 
       const fitted = fitPageToLimit(page.entries, page.next);
-      const next = fitted.next === null ? null : String(fitted.next);
+      const next = fitted.next === null ? null : `${tailPrefix}${fitted.next}`;
 
       return {
         status: 'ok',
@@ -257,6 +287,7 @@ async function readWholeEntry(
     input.from !== undefined ||
     input.to !== undefined ||
     input.query !== undefined ||
+    input.about !== undefined ||
     input.include !== undefined ||
     input.limit !== undefined
   ) {
@@ -281,8 +312,12 @@ async function readWholeEntry(
     };
   }
 
-  const offset = input.after === undefined ? 0 : Number(input.after);
+  const offset = input.after === undefined ? 0 : parseScanCursor(input.after);
   const text = entry.text;
+
+  if (offset === null) {
+    return { status: 'error', message: belongsToOtherReadMessage };
+  }
 
   if (offset > text.length) {
     return { status: 'error', message: 'after is past the end of the entry' };
@@ -312,24 +347,6 @@ async function readWholeEntry(
   };
 }
 
-function toEntryJSON(entry: LogEntry): JSONObject {
-  return {
-    eventID: String(entry.sequence),
-    ...(entry.callSequence === undefined ? {} : { callEventID: String(entry.callSequence) }),
-    role: entry.role,
-    recordedAt: formatRecordedAt(entry.recordedAt),
-    text: entry.text,
-    isCut: entry.isCut,
-    ...(entry.isExpired === true ? { isExpired: true } : {}),
-  };
-}
-
-function formatRecordedAt(time: number): string {
-  const iso = new Date(time).toISOString();
-
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
-}
-
 function isInsideSurrogatePair(text: string, offset: number): boolean {
   return offset > 0 && (text.codePointAt(offset - 1) ?? 0) > 0xff_ff;
 }
@@ -342,6 +359,10 @@ function measureEntryEnvelope(entry: LogEntry): number {
   };
 
   return Buffer.byteLength(JSON.stringify(shell));
+}
+
+function parseScanStart(after: string | undefined): number | null {
+  return after === undefined ? 0 : parseScanCursor(after);
 }
 
 interface FittedPage {
@@ -363,13 +384,6 @@ function fitPageToLimit(entries: readonly LogEntry[], next: number | null): Fitt
   return kept.length === entries.length || last === undefined
     ? { entries, next }
     : { entries: kept, next: last.sequence };
-}
-
-// The bytes of a page, with the longest cursor it can carry.
-function measurePageBytes(entries: readonly LogEntry[]): number {
-  const shell = { entries: entries.map((entry) => toEntryJSON(entry)), next: '9'.repeat(16) };
-
-  return Buffer.byteLength(JSON.stringify(shell));
 }
 
 function formatStoppedEarlyNote(scanned: number, searched: LogPageRead['searched']): string {

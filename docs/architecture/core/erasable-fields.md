@@ -33,7 +33,9 @@ versions table. A forget destroys the item's key, so every copy of the sealed te
 unreadable at once, the payload's copy and the versions table's copy alike. A projection rebuilt
 after a forget therefore gives the same rows as before, and no plaintext of the text survives
 outside the erasable fields. The database holds no full-text index over erasable fields for the same
-reason: an index would keep the plaintext after its key is gone.
+reason: an index would keep the plaintext after its key is gone. The
+[log index](../memory/context.md#the-log-index) that `log.read` searches lives in process memory
+only, and each forget removes its rows.
 
 ## Declaring erasable kinds
 

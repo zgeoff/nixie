@@ -213,7 +213,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'tool_endpoint',
-    needs: ['inputs', 'context', 'web_fetch', 'worker', 'actions', 'decisions'],
+    needs: ['inputs', 'context', 'web_fetch', 'worker', 'actions', 'decisions', 'log_index'],
     uses: [
       'render',
       'calls',
@@ -289,6 +289,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             : {}),
           queue: parts.get('actions').queue,
           makeDecide: parts.get('decisions'),
+          logIndex: parts.get('log_index'),
           readStore: () => parts.find('memory'),
           readNotebook: () => parts.find('notebook'),
           toolSources: [makeLazyToolSource(() => parts.find('mcp')?.tools ?? null)],

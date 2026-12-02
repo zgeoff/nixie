@@ -14,6 +14,7 @@ import type { KyselyPlugin } from 'kysely';
 import type { ExpiryRequest } from '../expiry/build-expiry-erasable';
 import type { GateContext } from '../gate/gate-context';
 import type { MemoryIndexConfig } from '../index-block/default-index-settings';
+import type { LogIndex } from '../log/start-log-index';
 import type { StartedMemoryStore } from '../memory/start-memory-store';
 import type { TurnMemorySettings } from '../turn/types';
 import type { MemoryContext, SemanticSearch } from '../types';
@@ -32,12 +33,18 @@ export interface TestMemory {
   // each call that the erasure runner made to its stand-in effects, in order
   readonly effectCalls: readonly string[];
 
+  // the log index that a moment's destroy cleans, or null without hasLogIndex
+  readonly logIndex: LogIndex | null;
+
   // a destroy that runs to its end, as a route's does
   readonly destroyMoment: (target: MomentTarget) => Promise<MomentDestroy>;
   readonly defer: (cleanup: () => Promise<void>) => void;
 }
 
 export interface TestMemoryOptions {
+  // starts a log index that the store cleans on a destroy
+  readonly hasLogIndex?: boolean;
+
   readonly cleanupSessions?: (cause: ErasureSessionCause) => Promise<void>;
 
   readonly definitions?: MemoryContext['definitions'];

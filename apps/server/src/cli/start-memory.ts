@@ -1,6 +1,6 @@
 import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { toErrorFields } from '@heynixie/logger';
-import type { StartedMemoryStore } from '@heynixie/memory';
+import type { LogIndexErasure, StartedMemoryStore } from '@heynixie/memory';
 import { startLapseSweep, startMemoryStore } from '@heynixie/memory';
 import { buildItemLinkCounts } from '@heynixie/notebook';
 import type { RunCheck } from '@heynixie/sessions/checker-types';
@@ -12,11 +12,13 @@ export async function startMemory(
   parts: ServerParts,
   check: RunCheck,
   erasure: ErasureRegistry,
+  logIndex: LogIndexErasure,
 ): Promise<StartedMemoryStore> {
   const store = await startMemoryStore({
     log: parts.context.log,
     definitions: parts.context.definitions,
     erasure,
+    logIndex,
     linkCounts: buildItemLinkCounts(parts.context.log),
     pinnedCoreTokens: parts.config.memory.pinnedCoreTokens,
     index: parts.config.memory.index,

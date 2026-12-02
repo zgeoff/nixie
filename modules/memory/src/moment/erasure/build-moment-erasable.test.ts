@@ -7,12 +7,17 @@ import {
   writeRecords,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
+import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildMemoryTools } from '../../memory/build-memory-tools';
+import { buildStubSemanticSearch } from '../../test-utils/build-stub-semantic-search';
+import { readLogIndexRows } from '../../test-utils/read-log-index-rows';
+import { readLogIndexVectors } from '../../test-utils/read-log-index-vectors';
 import { readMomentRows } from '../../test-utils/read-moment-rows';
 import { startNextTestMemory } from '../../test-utils/start-next-test-memory';
 import { startTestMemory } from '../../test-utils/start-test-memory';
@@ -23,7 +28,11 @@ async function setupTest() {
     Promise.resolve(),
   );
 
-  const memory = await startTestMemory({ cleanupSessions });
+  const memory = await startTestMemory({
+    cleanupSessions,
+    hasLogIndex: true,
+    semanticSearch: buildStubSemanticSearch([['pond', 'heron']]),
+  });
 
   const registry = buildToolRegistry(
     buildMemoryTools(memory.store, {
@@ -480,4 +489,103 @@ test('it rebuilds the rows of a destroyed moment equal to the live rows', async 
   const rebuilt = await readMomentRows(ctx.db);
 
   expect(rebuilt).toStrictEqual(live);
+});
+
+test('it keeps the messages of the span in the log index when a destroy ends, because the destroy takes no message key', async () => {
+  const ctx = await setupTest();
+
+  const index = ctx.memory.logIndex;
+
+  invariant(index, 'the test memory started a log index');
+
+  const [kept, gone] = await writeRecords(
+    ctx.memory.log,
+    ['The pond froze over in one night', 'The heron left at dawn'].map((text) => ({
+      kind: 'owner_message' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text, spans: [] },
+    })),
+  );
+
+  invariant(kept && gone);
+
+  const moment = await ctx.memory.store.moments.keep({
+    caller: { kind: 'owner' },
+    thread: 'conversation',
+    firstSequence: kept.sequence,
+    lastSequence: gone.sequence,
+    title: 'The pond in winter',
+  });
+
+  invariant(moment.status === 'written');
+
+  await waitFor(async () => {
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
+
+    expect({ rows, vectors }).toStrictEqual({
+      rows: [kept.sequence, gone.sequence],
+      vectors: [kept.sequence, gone.sequence],
+    });
+  });
+
+  await ctx.memory.destroyMoment({ momentID: moment.momentID, version: moment.version });
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({
+    rows: [kept.sequence, gone.sequence],
+    vectors: [kept.sequence, gone.sequence],
+  });
+});
+
+test('it removes the index row and vector of a message whose key another forget took before a destroy ended', async () => {
+  const ctx = await setupTest();
+
+  const index = ctx.memory.logIndex;
+
+  invariant(index, 'the test memory started a log index');
+
+  const [kept, gone] = await writeRecords(
+    ctx.memory.log,
+    ['The pond froze over in one night', 'The heron left at dawn'].map((text) => ({
+      kind: 'owner_message' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text, spans: [] },
+    })),
+  );
+
+  invariant(kept && gone);
+
+  const moment = await ctx.memory.store.moments.keep({
+    caller: { kind: 'owner' },
+    thread: 'conversation',
+    firstSequence: kept.sequence,
+    lastSequence: gone.sequence,
+    title: 'The pond in winter',
+  });
+
+  invariant(moment.status === 'written');
+
+  await waitFor(async () => {
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
+
+    expect({ rows, vectors }).toStrictEqual({
+      rows: [kept.sequence, gone.sequence],
+      vectors: [kept.sequence, gone.sequence],
+    });
+  });
+
+  await removeTestRecordKey(ctx.memory.log, gone.sequence);
+
+  await ctx.memory.destroyMoment({ momentID: moment.momentID, version: moment.version });
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({ rows: [kept.sequence], vectors: [kept.sequence] });
 });

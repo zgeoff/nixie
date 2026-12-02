@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { formatToolEntry } from '../tool/format-tool-entry';
 import { readToolShortIDs } from '../tool/read-tool-short-ids';
 import type { ShortIDLookup } from '../utils/key/swapped-keys';
+import { toEntryJSON } from './to-entry-json';
 import type { LogInclude } from './types';
 
 export interface LogPageQuery {
@@ -129,6 +130,64 @@ export async function readLogEntry(
   const expired = await readExpiredShredded(log, [read.record]);
 
   return markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired);
+}
+
+export interface LogEntriesQuery {
+  readonly thread: string;
+  readonly sequences: readonly number[];
+}
+
+// The entries of the given records, in the order given, with the sequences of the records that
+// no longer show a text: forgotten, expired or voided.
+export async function readLogEntries(
+  log: Pick<Log, 'deploymentKey' | 'writer'>,
+  query: LogEntriesQuery,
+  taskNames: ReadonlyMap<string, string>,
+): Promise<{ readonly entries: readonly LogEntry[]; readonly unshown: readonly number[] }> {
+  if (query.sequences.length === 0) {
+    return { entries: [], unshown: [] };
+  }
+
+  const reads = await readRecords(log, {
+    afterSequence: 0,
+    thread: query.thread,
+    sequences: query.sequences,
+    limit: query.sequences.length,
+  });
+
+  const voided = await readVoidedReplies(
+    log.writer.db,
+    reads.filter((read) => read.record.kind === 'model.reply').map((read) => read.record.sequence),
+  );
+
+  const lookup = await readToolShortIDs(
+    log,
+    reads.map((read) => read.record),
+  );
+
+  const expired = await readExpiredShredded(
+    log,
+    reads.map((read) => read.record),
+  );
+
+  const bySequence = new Map<number, LogEntry>();
+
+  for (const read of reads) {
+    if (voided.has(read.record.sequence) || !isShownRecord(read.record)) {
+      continue;
+    }
+
+    const entry = markExpired(buildScannedEntry(read.record, lookup, taskNames).entry, expired);
+
+    if (entry.text !== null) {
+      bySequence.set(entry.sequence, toShownEntry(entry));
+    }
+  }
+
+  return {
+    entries: query.sequences.flatMap((sequence) => bySequence.get(sequence) ?? []),
+    unshown: query.sequences.filter((sequence) => !bySequence.has(sequence)),
+  };
 }
 
 const includedKinds: Readonly<Record<LogInclude, readonly RecordKind[]>> = {
@@ -421,6 +480,50 @@ function formatOutcomeEntry(record: LogRecord, fields: JSONObject, lookup: Short
 }
 
 const replyFields = z.object({ text: z.string() });
+
+// The text of a readable owner message or assistant reply, as a search over words or meaning reads
+// it, or null for any other record and for one that no longer reads.
+export function readIndexedText(record: LogRecord): string | null {
+  if (record.erasable.status !== 'readable') {
+    return null;
+  }
+
+  if (record.kind === 'owner_message') {
+    const parsed = ownerFields.safeParse(record.erasable.fields);
+
+    return parsed.success ? parsed.data.text : null;
+  }
+
+  return record.kind === 'model.reply' ? parseReplyText(record.erasable.fields) : null;
+}
+
+const noShortIDs: ShortIDLookup = { moment: new Map(), item: new Map() };
+
+// The most bytes that the record's entry can take in a page of log.read, whether or not its text
+// expires later, or null for a record that a search over words or meaning does not read. The index
+// keeps it, so a read can tell whether a match fits its page before it decrypts the match.
+export function measureIndexedEntryBytes(record: LogRecord): number | null {
+  if (readIndexedText(record) === null) {
+    return null;
+  }
+
+  const entry = buildScannedEntry(record, noShortIDs, new Map()).entry;
+
+  if (entry.text === null) {
+    return null;
+  }
+
+  const shown = toShownEntry(entry);
+
+  return Math.max(
+    measureEntryBytes(shown),
+    measureEntryBytes({ ...shown, text: null, isCut: false, isExpired: true }),
+  );
+}
+
+function measureEntryBytes(entry: LogEntry): number {
+  return Buffer.byteLength(JSON.stringify(toEntryJSON(entry)));
+}
 
 function parseReplyText(fields: JSONObject | null): string | null {
   const parsed = replyFields.safeParse(fields);

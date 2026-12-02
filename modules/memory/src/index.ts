@@ -2,6 +2,8 @@ export type { CheckerRule } from './checker/build-checker-rules';
 export { buildCheckerRules } from './checker/build-checker-rules';
 export type { ConversationMemoryStore, MemoryToolStore } from './tool/memory-tool-store';
 export { buildLogReadTool } from './log/build-log-read-tool';
+export type { LogBuildReport, LogIndex, LogIndexErasure } from './log/start-log-index';
+export { startLogIndex } from './log/start-log-index';
 export { buildLogReadImageTool } from './log/build-log-read-image-tool';
 export { buildRelatedMemoryLookup } from './related/build-related-memory-lookup';
 export { buildMemoryTools } from './memory/build-memory-tools';

@@ -6,6 +6,8 @@ import { makeErasureRunner } from '@heynixie/log/erasure';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects } from '@heynixie/log/test-utils';
 import type { Logger } from '@heynixie/logger';
+import type { LogIndexErasure } from '@heynixie/memory';
+import { noLogIndex } from '@heynixie/memory/test-utils';
 import type {
   ConversationErasableOptions,
   ConversationErasureRequest,
@@ -19,6 +21,7 @@ interface TestConversationResetOptions {
   readonly log: Logger;
   readonly stopWork?: () => Promise<void>;
   readonly clearFetchPauses?: () => void;
+  readonly logIndex?: LogIndexErasure;
   readonly removeTurnInputs?: ErasureEffects['removeTurnInputs'];
 }
 
@@ -59,6 +62,7 @@ export function startTestConversationReset(
       context,
       adapter: options.adapter,
       stopWork: options.stopWork ?? (() => Promise.resolve()),
+      logIndex: options.logIndex ?? noLogIndex,
       clearFetchPauses: options.clearFetchPauses ?? (() => {}),
     }),
   });

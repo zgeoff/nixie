@@ -3,6 +3,7 @@ import { ErasureRefusedError } from '@heynixie/log/erasure';
 import type { Log, LogTables, WriteTransaction } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import { readForgetFloor } from '../../forget/read-forget-floor';
+import type { LogIndexErasure } from '../../log/start-log-index';
 import type { MomentContext, MomentTables, MomentTarget } from '../../utils/moment-context';
 import { readMomentRow } from '../read-moment-row';
 import type { MomentIndexes } from '../store/start-store-indexes';
@@ -19,15 +20,24 @@ export interface MomentErasureRequest extends MomentTarget {
 export function buildMomentErasable(
   context: Pick<MomentContext, 'log'>,
   indexes: MomentIndexes,
+  logIndex: LogIndexErasure | undefined,
 ): Erasable<MomentErasureRequest> {
   const hide = () => updateMomentIndex(context.log, indexes);
+
+  // The destroy shreds moment texts, which the log index holds none of, so this removes nothing
+  // today; it keeps every message row that a destroy's keys take out of the index.
+  const cleanIndexes = async () => {
+    await hide();
+
+    await logIndex?.removeShredded();
+  };
 
   return {
     start: (tx, request) => startMomentErasure(context.log, tx, request),
     hide,
     readChildren: () => Promise.resolve([]),
     toRequest: (target) => ({ momentID: target.targetID, version: target.version ?? 1 }),
-    cleanIndexes: hide,
+    cleanIndexes,
     readLegacyOpen: () => readLegacyOpenMomentDestroys(context.log),
   };
 }
