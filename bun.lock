@@ -233,9 +233,12 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/credentials": "workspace:*",
         "@heynixie/egress": "workspace:*",
         "@heynixie/testing": "workspace:*",
         "@zgeoff/testing": "catalog:",
+        "playwright-core": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "adapters/spend-model-gateway": {
@@ -449,23 +452,15 @@
       "version": "0.0.0",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "catalog:",
-        "@heynixie/calls": "workspace:*",
-        "@heynixie/clock": "workspace:*",
         "@heynixie/conversation": "workspace:*",
-        "@heynixie/credentials": "workspace:*",
-        "@heynixie/egress": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/mock-server": "workspace:*",
         "@heynixie/models": "workspace:*",
         "@heynixie/prompts": "workspace:*",
         "@heynixie/server": "workspace:*",
         "@heynixie/sessions": "workspace:*",
-        "@heynixie/speech-gpt-live": "workspace:*",
         "@heynixie/testing": "workspace:*",
-        "@heynixie/wire": "workspace:*",
         "msw": "catalog:",
-        "playwright-core": "catalog:",
-        "zod": "catalog:",
       },
       "devDependencies": {
         "tiny-invariant": "catalog:",
@@ -508,6 +503,7 @@
       },
       "devDependencies": {
         "@heynixie/testing": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "guests/fetch": {

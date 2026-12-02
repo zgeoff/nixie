@@ -20,7 +20,7 @@ interface PlannedCall {
   readonly input: string;
 }
 
-const directory = import.meta.dir;
+const directory = join(import.meta.dir, '../../modules/memory/evals/memory-checker');
 const name = process.argv[2] ?? 'corpus';
 const ownerName = process.argv[3] === undefined || process.argv[3] === '' ? null : process.argv[3];
 const prompt = renderPrompt('content-checker', { owner: { name: ownerName } }, {});

@@ -12,14 +12,14 @@ query and your local Claude Code login.
    ```
 
    The run takes a set's name and rewrites that set's report, such as
-   [corpus-report.json](../../evals/memory-checker/corpus-report.json). An invented owner name after
-   the set's name renders the prompt with that name and swaps it into each memory for "the owner",
-   as a deployment with that name would see them.
+   [corpus-report.json](../../modules/memory/evals/memory-checker/corpus-report.json). An invented
+   owner name after the set's name renders the prompt with that name and swaps it into each memory
+   for "the owner", as a deployment with that name would see them.
 
 2. Check the reports:
 
    ```bash
-   bun run test evals/memory-checker/memory-checker.test.ts
+   bun run test modules/memory/evals/memory-checker/memory-checker.test.ts
    ```
 
    Expect every test to pass. The suite fails when a report came from another prompt, skipped a pair

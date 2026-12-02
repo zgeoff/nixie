@@ -8,5 +8,6 @@ against a stub model in CI and against the live model by hand.
 - Run the probe against the guest's
   [stub model](../../../../guests/conversation/src/test-utils/start-stub-model.ts) from a
   `*.agent-sdk.test.ts` suite in `guests/conversation/src/`.
-- Run it against the live model from a `*.model-api.test.ts` file in `evals/sdk-contract/`, which
-  imports it from `@heynixie/conversation/sdk-contract`.
+- Run it against the live model from a `*.model-api.test.ts` file in
+  `guests/conversation/evals/sdk-contract/`, which imports it from
+  `@heynixie/conversation/sdk-contract`.

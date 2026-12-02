@@ -114,7 +114,7 @@ error printed after that line comes from the stopped probe, so ignore it.
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
-     bun test evals/sdk-contract \
+     bun test guests/conversation/evals/sdk-contract evals/sdk-contract \
      --reporter=junit --reporter-outfile=<report_file>
    ```
 

@@ -148,25 +148,25 @@ depend on a feature module while its leak stays open, and no module holds it tod
 
 A few imports belong to one package each, and the Agent SDK to two:
 
-| Import                         | The packages that may import it                                                                                          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| The Agent SDK                  | `guests/conversation`, and in the `evals/` package the SDK contract suite and the memory checker and writer eval runners |
-| imp's client                   | `adapters/sandbox-imp`                                                                                                   |
-| atc's client                   | `adapters/coding-atc`                                                                                                    |
-| `bun:sqlite`                   | `libs/db`                                                                                                                |
-| ONNX Runtime and its tokenizer | `adapters/encoder-onnx`                                                                                                  |
-| The CEL library                | `modules/policy`                                                                                                         |
-| `web-push`                     | `adapters/push-webpush`                                                                                                  |
+| Import                         | The packages that may import it                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| The Agent SDK                  | `guests/conversation`, and in the `evals/` package the memory checker eval runner |
+| imp's client                   | `adapters/sandbox-imp`                                                            |
+| atc's client                   | `adapters/coding-atc`                                                             |
+| `bun:sqlite`                   | `libs/db`                                                                         |
+| ONNX Runtime and its tokenizer | `adapters/encoder-onnx`                                                           |
+| The CEL library                | `modules/policy`                                                                  |
+| `web-push`                     | `adapters/push-webpush`                                                           |
 
 The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages the table
-names. The Agent SDK belongs to two packages because the SDK contract suite and the memory checker
-and writer evals in `evals/` drive the SDK itself, to check the behaviours nixie relies on. The rule
-covers `bun:sqlite`, which Bun provides with no declared dependency. Check in review that the Kysely
-dialect stays in `libs/db`, because the rule has no zone for it. Lint also refuses `require`,
-`import.meta.require`, `node:module` and any `import()` whose specifier the rule cannot read, so no
-import escapes the zones. The zones exist because product code runs the Agent SDK only inside a
-sandbox ([0003](../decisions/0003-sdk-placement.md)) and one package owns each outside system. Tests
-and evals run it outside one, as [tests and checks](#tests-and-checks) describes.
+names. The Agent SDK belongs to two packages because the memory checker eval runner in `evals/`
+drives the SDK itself, to check the behaviours nixie relies on. The rule covers `bun:sqlite`, which
+Bun provides with no declared dependency. Check in review that the Kysely dialect stays in
+`libs/db`, because the rule has no zone for it. Lint also refuses `require`, `import.meta.require`,
+`node:module` and any `import()` whose specifier the rule cannot read, so no import escapes the
+zones. The zones exist because product code runs the Agent SDK only inside a sandbox
+([0003](../decisions/0003-sdk-placement.md)) and one package owns each outside system. Tests and
+evals run it outside one, as [tests and checks](#tests-and-checks) describes.
 
 ## Modules
 
@@ -277,9 +277,9 @@ Tests run on `bun test`, and each unit test sits beside the source file it tests
 beside `x.ts`. A lint rule refuses a test file outside `e2e/` with no source file of its name beside
 it. A test that runs one flow across several packages sits beside the source file that wires those
 packages, most often in the server's `apps/server/src/`. The only test folder at the root is
-`evals/`, which checks committed evaluation reports against the code. Each app that a test starts as
-a program holds its whole-program suites in its own `e2e/` folder, such as the
-[crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in packages: the
+`evals/`, which holds the evals that need the conversation guest and a module or the server. Each
+app that a test starts as a program holds its whole-program suites in its own `e2e/` folder, such as
+the [crash tests](core/crash-tests.md) in `apps/server/e2e/`. Their helpers live in packages: the
 spawned-nixie harness in the server's test utilities, the helpers that build the web client and the
 backup job in those apps' test utilities, and the eval helpers in the memory module and the
 conversation guest.
@@ -287,16 +287,17 @@ conversation guest.
 The product tests that run the Agent SDK's `query()` live in `guests/conversation`, the one product
 package that imports the SDK. They run against the guest's own stub model, so none of them needs an
 imp or a real model. Each probe of the [SDK contract suite](core/sdk-contract-suite.md) is a
-function in the guest's `sdk-contract` folder. The suite in `evals/` runs each probe against a real
-model, to check the SDK behaviours nixie relies on, and the guest's tests run each probe but those
-that only the real model can check against the stub model. The suite's doc lists those probes. The
-suite's probes run only with `NIXIE_SDK_CONTRACT=1` and a model credential, and skip otherwise, so a
-plain `bun test` never calls a model. Whole-program suites in an app's `e2e/` folder run nixie with
-the sandbox double, which starts the conversation guest as a local process, so the SDK still loads
-only from its own package. A module's tests of a system task that runs its own session, such as the
-checker, run the conversation guest in the sandbox double too, which the sessions module's test
-helpers start beside a log outside the server. An eval run that calls a real model is a script a
-contributor runs by hand, and its suite checks only the committed report.
+function in the guest's `sdk-contract` folder. The suite in `evals/sdk-contract/` and in
+`guests/conversation/evals/` runs each probe against a real model, to check the SDK behaviours nixie
+relies on, and the guest's tests run each probe but those that only the real model can check against
+the stub model. The suite's doc lists those probes. The suite's probes run only with
+`NIXIE_SDK_CONTRACT=1` and a model credential, and skip otherwise, so a plain `bun test` never calls
+a model. Whole-program suites in an app's `e2e/` folder run nixie with the sandbox double, which
+starts the conversation guest as a local process, so the SDK still loads only from its own package.
+A module's tests of a system task that runs its own session, such as the checker, run the
+conversation guest in the sandbox double too, which the sessions module's test helpers start beside
+a log outside the server. An eval run that calls a real model is a script a contributor runs by
+hand, and its suite checks only the committed report.
 
 ### Test seeders
 

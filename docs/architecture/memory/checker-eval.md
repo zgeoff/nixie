@@ -5,16 +5,16 @@ never asserted (a wrong confirmation), and how often it answers anything else fo
 miss). Only an asserted verdict applies a write, so a miss sends a true memory to review, and a
 wrong confirmation lets a false one in.
 
-[corpus.json](../../../evals/memory-checker/corpus.json) holds 40 synthetic messages and 70 pairs:
-31 memories the message asserts and 39 it does not, such as negations, questions, quoted remarks,
-sarcasm and pasted facts. Every pair passes the quote check and the token check, so the checker
-alone decides it. The labels were written before any model saw a case.
+[corpus.json](../../../modules/memory/evals/memory-checker/corpus.json) holds 40 synthetic messages
+and 70 pairs: 31 memories the message asserts and 39 it does not, such as negations, questions,
+quoted remarks, sarcasm and pasted facts. Every pair passes the quote check and the token check, so
+the checker alone decides it. The labels were written before any model saw a case.
 
 ## Run it
 
 The [memory checker eval runbook](../../runbooks/memory-checker-eval.md) runs a set through the
 production checker, rewrites its report and checks the reports with
-`bun run test evals/memory-checker/memory-checker.test.ts`.
+`bun run test modules/memory/evals/memory-checker/memory-checker.test.ts`.
 
 ## Results
 
@@ -37,27 +37,27 @@ review, as the 2 failed corpus calls did. Each set's report holds the latency of
 prompt was tuned on the corpus. Each held-out set was written and committed, with its labels, before
 any run, and its pass rule was no wrong confirmation:
 
-- [held-out-1.json](../../../evals/memory-checker/held-out-1.json) failed on agreed advice and on a
-  fact a question presupposes, so the prompt gained a rule for each, and the set became a tuning
-  set.
-- [held-out-2.json](../../../evals/memory-checker/held-out-2.json) failed on facts that a question
-  presupposes. In one call the reason said the memory was not asserted and the verdict said it was,
-  so the answer schema puts the reason first. The checker kept confirming "The owner sold their
-  bike" from "Did I ever tell you why I sold my bike?", so the presupposition rule gained an example
-  in the owner's own voice, and the set became a tuning set.
-- [held-out-3.json](../../../evals/memory-checker/held-out-3.json) scored the reason-first schema
-  before and after that example, and passed both times.
-- [held-out-4.json](../../../evals/memory-checker/held-out-4.json) scored the final prompt, which no
-  change followed, and passed.
-- [held-out-5.json](../../../evals/memory-checker/held-out-5.json) holds memories that keep the
-  owner's distinctive words, beside jokes and similes stated as facts, and passed with and without
-  the owner's name.
-- [subjects.json](../../../evals/memory-checker/subjects.json) holds memories about the owner built
-  from what the message says about the assistant, such as "you clearly love thunderstorms", beside
-  deals and names the owner shares with the assistant, and passed.
-- [time-limits.json](../../../evals/memory-checker/time-limits.json) pairs an end time that the
-  message's time limit gives with one it does not, such as the Friday of "this week", beside facts
-  with no time limit or a vague one, and passed.
+- [held-out-1.json](../../../modules/memory/evals/memory-checker/held-out-1.json) failed on agreed
+  advice and on a fact a question presupposes, so the prompt gained a rule for each, and the set
+  became a tuning set.
+- [held-out-2.json](../../../modules/memory/evals/memory-checker/held-out-2.json) failed on facts
+  that a question presupposes. In one call the reason said the memory was not asserted and the
+  verdict said it was, so the answer schema puts the reason first. The checker kept confirming "The
+  owner sold their bike" from "Did I ever tell you why I sold my bike?", so the presupposition rule
+  gained an example in the owner's own voice, and the set became a tuning set.
+- [held-out-3.json](../../../modules/memory/evals/memory-checker/held-out-3.json) scored the
+  reason-first schema before and after that example, and passed both times.
+- [held-out-4.json](../../../modules/memory/evals/memory-checker/held-out-4.json) scored the final
+  prompt, which no change followed, and passed.
+- [held-out-5.json](../../../modules/memory/evals/memory-checker/held-out-5.json) holds memories
+  that keep the owner's distinctive words, beside jokes and similes stated as facts, and passed with
+  and without the owner's name.
+- [subjects.json](../../../modules/memory/evals/memory-checker/subjects.json) holds memories about
+  the owner built from what the message says about the assistant, such as "you clearly love
+  thunderstorms", beside deals and names the owner shares with the assistant, and passed.
+- [time-limits.json](../../../modules/memory/evals/memory-checker/time-limits.json) pairs an end
+  time that the message's time limit gives with one it does not, such as the Friday of "this week",
+  beside facts with no time limit or a vague one, and passed.
 
 The first measurement, before the prompt took the evidence mark and the rule that a memory may keep
 the message's own condition or attribution, ran Haiku 5.5, Sonnet 5.5 and Opus 5.5 over the same
