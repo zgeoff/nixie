@@ -27,7 +27,7 @@ Before you start, run that `up` and `bun verify doctor`.
    bun verify use --feature mail-off
    bun verify sign-in
    bun verify browser goto /tasks
-   bun verify browser snapshot --until-text 'Tasks'
+   bun verify browser snapshot --until-text 'heading "Tasks"'
    ```
 
 2. Check that nixie gave the model no mail tool, and that the list holds other tools, so a count of
