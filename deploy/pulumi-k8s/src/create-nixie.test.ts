@@ -1,8 +1,15 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { core } from '@pulumi/kubernetes';
 import type { ResourceTransformation } from '@pulumi/pulumi';
 import { rootStackResource, runtime } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
 import { createNixie } from './create-nixie';
+import { buildChildURN } from './test-utils/build-child-urn';
 import { buildStubResourceMocks } from './test-utils/build-stub-resource-mocks';
+import { buildTestNixieArgs } from './test-utils/build-test-nixie-args';
+import { nixieRegistrationKeys } from './test-utils/constants';
+import { readURN } from './test-utils/read-urn';
+import { recordDependencies } from './test-utils/record-dependencies';
 
 async function setupTest() {
   const stub = buildStubResourceMocks();
@@ -1038,4 +1045,139 @@ test("it waits 30 minutes for the StatefulSet's rollout", async () => {
       .filter(([args]) => args.type === 'kubernetes:apps/v1:StatefulSet')
       .map(([args]) => args.opts.customTimeouts),
   ).toStrictEqual([{ create: '30m', update: '30m' }]);
+});
+
+test('it makes every resource, the component too, wait for the dependsOn it is given', async () => {
+  const ctx = await setupTest();
+
+  const prerequisite = new core.v1.ConfigMap('prerequisite');
+
+  const prerequisiteURN = await readURN(prerequisite);
+
+  const recorded = recordDependencies();
+
+  createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: prerequisite });
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  expect(recorded.all()).toHaveLength(11);
+  expect(recorded.all()).toSatisfyAll((urns: string[]) => urns.includes(prerequisiteURN));
+});
+
+test("it keeps a resource's own dependencies beside the ones it is given", async () => {
+  const ctx = await setupTest();
+
+  const recorded = recordDependencies();
+
+  const first = new core.v1.ConfigMap('first');
+  const second = new core.v1.ConfigMap('second');
+
+  createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: [first, second] });
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  const callerURNs = [await readURN(first), await readURN(second)];
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  expect(recorded.of('kubernetes:apps/v1:Deployment', 'nixie-web')).toIncludeAllMembers([
+    statefulSetURN,
+    ...callerURNs,
+  ]);
+
+  expect(recorded.of('kubernetes:batch/v1:CronJob', 'nixie-backup')).toIncludeAllMembers([
+    buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+    buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+    statefulSetURN,
+    ...callerURNs,
+  ]);
+});
+
+test("it keeps a resource's own dependencies when the dependsOn it is given is unknown", async () => {
+  const ctx = await setupTest();
+
+  // in a preview, a resource that the engine has not created yet has no ID
+  await runtime.setMocks(
+    {
+      ...ctx.stub.mocks,
+      newResource: async (args) => {
+        const result = await ctx.stub.mocks.newResource(args);
+
+        return args.name === 'prerequisite' ? { ...result, id: undefined } : result;
+      },
+    },
+    'assistant',
+    'test',
+    true,
+  );
+
+  const recorded = recordDependencies();
+
+  const prerequisite = new core.v1.ConfigMap('prerequisite');
+
+  createNixie('nixie', {
+    ...buildTestNixieArgs(),
+    dependsOn: prerequisite.id.apply(() => prerequisite),
+  });
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  expect(recorded.of('kubernetes:apps/v1:Deployment', 'nixie-web')).toIncludeAllMembers([
+    statefulSetURN,
+    await readURN(prerequisite),
+  ]);
+
+  expect(recorded.of('kubernetes:batch/v1:CronJob', 'nixie-backup')).toIncludeAllMembers([
+    buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+    buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+    statefulSetURN,
+    await readURN(prerequisite),
+  ]);
+});
+
+test('it leaves every resource with the dependencies it had when none is given', async () => {
+  const ctx = await setupTest();
+
+  const recorded = recordDependencies();
+
+  createNixie('nixie', buildTestNixieArgs());
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  const expected: Record<string, string[]> = {
+    'kubernetes:apps/v1:StatefulSet::nixie': [
+      buildChildURN('kubernetes:core/v1:Service', 'nixie'),
+      buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-config'),
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-secrets'),
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-definitions-key'),
+    ],
+    'kubernetes:apps/v1:Deployment::nixie-web': [
+      statefulSetURN,
+      buildChildURN('kubernetes:core/v1:Service', 'nixie'),
+    ],
+    'kubernetes:batch/v1:CronJob::nixie-backup': [
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+      buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+      statefulSetURN,
+    ],
+  };
+
+  expect(recorded.all()).toHaveLength(11);
+
+  expect(
+    Object.fromEntries(
+      nixieRegistrationKeys.map((key) => {
+        const [type, name] = key.split('::');
+
+        invariant(type !== undefined && name !== undefined, 'a key is <type>::<name>');
+
+        return [key, recorded.of(type, name)];
+      }),
+    ),
+  ).toStrictEqual(
+    Object.fromEntries(nixieRegistrationKeys.map((key) => [key, expected[key] ?? []])),
+  );
 });
