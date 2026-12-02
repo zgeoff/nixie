@@ -124,3 +124,14 @@ test('it lets the desktop send its clipboard text to a viewer', () => {
 
   expect(ctx.readArgv('vnc')).not.toIncludeAnyMembers(['-nosel', '-noclipboard']);
 });
+
+test('it shares the guest stderr with the display alone', () => {
+  const ctx = setupTest();
+
+  expect(ctx.processes.map((process) => [process.name, process.stderr])).toStrictEqual([
+    ['display', 'inherit'],
+    ['window-manager', 'ignore'],
+    ['vnc', 'ignore'],
+    ['terminal', 'ignore'],
+  ]);
+});

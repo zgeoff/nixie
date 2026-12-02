@@ -1,10 +1,31 @@
 import { readFile } from 'node:fs/promises';
 import invariant from 'tiny-invariant';
 import type { DesktopProcess } from './build-desktop-processes';
+import type { StaleFileLocations } from './build-stale-file-paths';
 import { display } from './constants';
+import { removeDesktopStaleFiles } from './remove-desktop-stale-files';
 
 export interface Desktop {
   readonly stop: () => void;
+}
+
+export interface DesktopStart {
+  readonly locations: StaleFileLocations;
+  readonly processes: readonly DesktopProcess[];
+  readonly onDisplayExit: () => void;
+
+  // runs the desktop's processes once the files of the last guest are gone
+  readonly runProcesses?: typeof runDesktopProcesses;
+}
+
+// Clears what a guest that a sleep or a time limit ended left of its desktop, and then starts the
+// desktop, because the display and the VNC server refuse to start over those files.
+export async function startDesktop(start: DesktopStart): Promise<Desktop> {
+  await removeDesktopStaleFiles(start.locations);
+
+  const runProcesses = start.runProcesses ?? runDesktopProcesses;
+
+  return runProcesses(start.processes, start.onDisplayExit);
 }
 
 interface Supervision {
@@ -15,7 +36,7 @@ interface Supervision {
 // Starts the display, waits until it listens, then starts the rest. A supervised process starts again
 // after it exits, such as a terminal the user closed. The display's own exit is the guest's, because
 // every window goes with it.
-export async function startDesktop(
+async function runDesktopProcesses(
   processes: readonly DesktopProcess[],
   onDisplayExit: () => void,
 ): Promise<Desktop> {
@@ -52,7 +73,7 @@ function spawnProcess(process: DesktopProcess): Bun.Subprocess {
     ...(process.cwd === undefined ? {} : { cwd: process.cwd }),
     stdin: 'ignore',
     stdout: 'ignore',
-    stderr: 'inherit',
+    stderr: process.stderr,
   });
 }
 

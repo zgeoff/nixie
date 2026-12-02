@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { FrameTooLargeError, encodeFrame } from '@heynixie/wire/guest';
 import { buildStubProcessIO } from '../test-utils/build-stub-process-io';
+import { execOutputLimitBytes } from './exec-output-limit-bytes';
 import { startExecStream } from './start-exec-stream';
 
 test('it reads each framed message, whatever the transport splits', async () => {
@@ -61,4 +62,25 @@ test('it stops the process on a frame past the caller limit', async () => {
 
   expect(stub.signals).toStrictEqual(['SIGTERM']);
   expect(stream.exit).resolves.toMatchObject({ code: null, signal: 'SIGTERM' });
+});
+
+test('it resolves the exit with the last megabyte of stderr when the process wrote more', async () => {
+  const filler = new Uint8Array(execOutputLimitBytes).fill(120);
+
+  const stub = buildStubProcessIO({
+    stdout: [],
+    stderr: [filler, new TextEncoder().encode('final error')],
+  });
+
+  const stream = startExecStream(stub.io, 16);
+
+  stub.end({ code: 1, signal: null });
+
+  const exit = await stream.exit;
+
+  expect([
+    exit.stderr.bytes.byteLength,
+    new TextDecoder().decode(exit.stderr.bytes.slice(-11)),
+    exit.stderr.isCut,
+  ]).toStrictEqual([execOutputLimitBytes, 'final error', true]);
 });

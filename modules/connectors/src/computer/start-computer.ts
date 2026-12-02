@@ -487,7 +487,11 @@ async function runInTurn(context: ComputerContext, call: ComputerCall): Promise<
     }
 
     if (exchanged.kind === 'broken') {
-      context.options.logger('computer.guest_failed', { reason: exchanged.message }, 'warn');
+      context.options.logger(
+        'computer.guest_failed',
+        { reason: exchanged.message, stderrTail: exchanged.stderrTail ?? null },
+        'warn',
+      );
 
       await stopGuest(context.state);
 

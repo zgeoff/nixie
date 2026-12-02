@@ -1,6 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { makeAddressCheck } from './make-address-check';
-import { startCheckingProxy } from './start-checking-proxy';
+import { startCheckingProxy, startSocketProxy } from './start-checking-proxy';
 import { askProxy } from './test-utils/ask-proxy';
 
 async function setupTest(
@@ -305,4 +308,37 @@ test('it refuses a CONNECT tunnel when the client may not tunnel', async () => {
 
   expect(reply).toContain('403 Forbidden');
   expect(ctx.scanned).toStrictEqual([]);
+});
+
+// A guest that ends with process.exit, or by a kill, closes no server, so its socket file stays on
+// the sandbox's disk. A sleep keeps /run, and the next guest of the same sandbox starts on it.
+test('#startSocketProxy starts on a path where a process that ended left its socket', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'socket-proxy-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  const socketPath = join(folder, 'proxy.sock');
+
+  const ended = Bun.spawnSync([
+    process.execPath,
+    '-e',
+    `require('node:net').createServer().listen(${JSON.stringify(socketPath)}, () => process.exit(0))`,
+  ]);
+
+  expect(ended.exitCode).toBe(0);
+
+  const proxy = await startSocketProxy(
+    {
+      canTunnel: false,
+      checkAddress: () => true,
+      resolveHost: () => Promise.resolve(['127.0.0.1']),
+      scanURL: () => Promise.resolve(),
+      scanText: () => Promise.resolve(),
+    },
+    socketPath,
+  );
+
+  onTestFinished(() => proxy.stop());
+
+  expect(proxy).toStrictEqual({ stop: expect.any(Function) });
 });
