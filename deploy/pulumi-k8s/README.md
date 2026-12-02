@@ -28,8 +28,7 @@ program installs. Add it with `bun add @heynixie/pulumi-k8s`.
 
 - **nixie's pod.** One replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
   secrets and a git-sync container that follows your definitions repo on GitHub.
-- **The web client.** A Deployment that rolls out after nixie and calls its API by the Service's
-  short name, so it works under a custom cluster domain.
+- **The web client.** A Deployment that rolls out after nixie and calls its API by short name.
 - **The backup.** A CronJob that runs the release's backup image on nixie's staging folder, on
   nixie's own node, and ships each snapshot set to your 2 restic repositories.
 - **Moving onto it.** Each resource has an alias to your stack, so a stack that declared them itself

@@ -57,10 +57,13 @@ hold k3s's default pod and service ranges and a documentation address for the no
 ## The web server and the ingress
 
 The web server runs as a Deployment, because it holds no state, no secrets and no database, so more
-than one replica can serve. It reaches nixie's API by nixie's Service. One ingress serves both on
-one host name: a path rule sends `/rpc` to nixie and the default rule sends every other path to the
-web server, so the browser's session cookie reaches both on one origin. The ingress terminates HTTPS
-with the certificate in a TLS Secret that the deployment provides.
+than one replica can serve. It reaches nixie's API by the Service's short name,
+`http://<service>:<port>`, never the full `<service>.<namespace>.svc.cluster.local` name, so it
+works under a custom cluster domain. The short name resolves only inside the Service's own
+namespace, so the web server runs in nixie's namespace. One ingress serves both on one host name: a
+path rule sends `/rpc` to nixie and the default rule sends every other path to the web server, so
+the browser's session cookie reaches both on one origin. The ingress terminates HTTPS with the
+certificate in a TLS Secret that the deployment provides.
 
 ## The Pulumi component
 
