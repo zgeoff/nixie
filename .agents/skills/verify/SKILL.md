@@ -97,28 +97,26 @@ fails a PR that changes a feature with no verdict.
    that its `entries` import, or that matches its `extra`, differs from the default branch,
    committed or not.
 2. Pick the target your task names, or the first launch target in the [Targets](#targets) table. Run
-   the commands in its row. Expect from `up` or `attach`: `ok: true`, and the app's endpoints in
-   `data.endpoints`.
+   the commands in its row. Expect: `ok: true`.
 3. Run `bun verify doctor`. Expect: `data.passed: true`. When a check fails, fix its cause, and run
-   `doctor` again. Skip the compare step that the `check-failed` row of
-   [Exit codes](references/exit-codes.md) gives.
+   `doctor` again.
 4. Run `bun verify journey run <feature>` for a feature in [References](#references). It runs the
-   `bash` blocks of the feature's `## Journey` as one bash script, and stops at the first command
-   that fails. Expect: `ok: true`. On an `error.code` other than `check-failed`, do what its row in
+   feature's `## Journey` as one bash script, and stops at the first failed command. Expect:
+   `ok: true`. On an `error.code` other than `check-failed`, do what its row in
    [Exit codes](references/exit-codes.md) says.
 5. Judge the result's `data` in one turn, then act on it:
    - Open the `evidence` of each `data.judge` item, and decide whether its `text` holds. Compare
      `data.final` and the app with `data.endState`.
-   - After a `check-failed`, read `data.stop`: the command that stopped the journey (`line`,
-     `shell`), what it returned (`error`, `data`), and its step's prose (`expect`).
+   - After a `check-failed`, read `data.stop`: the failed command's `line` and `shell`, its `error`
+     and `data`, and its step's prose in `expect`.
    - When the journey passed, each judge item holds and the end state matches, go on to step 6.
    - When your change broke the feature, fix the app's code. Then run `bun verify up --restart`,
      `bun verify doctor` and `journey run` again.
    - When your change means to change the journey or the end state, fix the feature's file, run
      `bun verify lint`, and run `journey run` again.
    - Otherwise, such as a `read-only` failure or a bug your change did not cause, skip `done`. List
-     the feature in your reply with the end state you expected and the `data` you got. For a
-     `read-only` failure, list the write instead of the `data`.
+     the feature in your reply with the end state you expected and the `data`, or the refused write,
+     you got.
 6. Record the verdict. Finish each edit to a file the feature owns first: an edit after `done` makes
    the verdict `stale`. Then run `bun verify done`. Expect: `ok: true`. `done` fails with
    `check-failed` until a journey command succeeds after `doctor`, and when the feature's last
@@ -127,31 +125,25 @@ fails a PR that changes a feature with no verdict.
    in the order of the table in [References](#references).
 8. Run `bun verify report --human`. Expect: `verified` on each changed feature you did not skip in
    step 5. Repeat steps 4 to 6 for each `stale` feature.
-9. Push the branch, and open a PR for it when none is open: `publish` fails without one. Publish
-   with [the publish steps](references/publish.md), even when you skipped a feature. Expect:
-   `ok: true`, and `data.action` of `created`, `replaced` or `unchanged`.
+9. Push the branch, and open its PR: `publish` fails without one. Publish with
+   [the publish steps](references/publish.md), even when you skipped a feature. Expect: `ok: true`.
 10. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
 
 ## Read the envelope
 
-Each command prints one JSON envelope as its last line, or text with `--human`. A streaming command,
-such as `doctor`, prints JSON event lines first. Add `--brief` for one short line and no event
-lines; it leaves out `error.hint`.
-
-Read `ok`, then `data` on success, or `error.code`, `error.message` and `error.hint` on failure.
-`evidence` lists the files the command kept, under `.wringer/`, and `truncatedPath` names the file
-that holds `data` when it was too large to print. When a command fails, do what its row in
-[Exit codes](references/exit-codes.md) says.
+Each command prints one JSON envelope as its last line, after any event lines. Read `ok`, then
+`data`, or `error.code` and `error.hint`. `evidence` lists the files the command kept, and
+`truncatedPath` holds `data` too large to print. `--brief` prints one line, without `error.hint`.
+When a command fails, do what its row in [Exit codes](references/exit-codes.md) says.
 
 ## Targets
 
-`bun verify up` starts a launch target's app and `down` stops it. `attach` connects to an attach
-target, whose app runs apart from `bun verify`, and `detach` leaves it running. Your edits never
-reach an attach target, so check a change on a launch target.
+`up` starts a launch target's app and `down` stops it. `attach` connects to an app that runs apart
+from `bun verify`, and `detach` leaves it running. Your edits never reach an attach target, so check
+a change on a launch target.
 
-`bun verify use --target <target>` points every later command at a target, and saves the choice in
-this worktree's `.wringer/`. `--target` on one command points that command alone. With neither, a
-command runs on the registry's first target.
+`use --target <target>` points every later command in this worktree at a target, and `--target` on
+one command points that command alone. With neither, a command runs on the registry's first target.
 
 <!-- repo: targets -->
 
@@ -165,9 +157,8 @@ command runs on the registry's first target.
 
 ## Commands
 
-Run `bun verify --help` for the list, with each command marked `[read]` or `[write]`. A read-only
-target refuses each `[write]` command except `publish`. Run `bun verify <command> --help` for a
-command's flags, or `<group> --help` for a group such as `action`.
+`bun verify --help` lists the commands, each marked `[read]` or `[write]`. A read-only target
+refuses each `[write]` command but `publish`. `<command> --help` or `<group> --help` lists the rest.
 
 - Write a negative number with `=`, as in `--offset=-5`.
 - Pass an object as JSON text, as in `--filter '{"shelf":"top"}'`.
@@ -192,10 +183,9 @@ Put code that every turn runs in its core paths.
 
 <!-- /repo -->
 
-Edit nothing for a file that a feature's entry imports. Add any other file to a feature's `extra`,
-to `.shared()` or to `.ignore()`, which fits a file the running app never reads, such as a test. The
-gate fails on a changed file that no feature owns and no glob matches. `bun verify features` lists
-each feature's entries and how many files they reach, and `--feature <name>` lists those files.
+Map each new file that no feature's entry imports: add it to a feature's `extra`, to `.shared()`, or
+to `.ignore()` for a file the running app never reads, such as a test. The gate fails on a changed
+file that nothing maps. `bun verify features --feature <name>` lists a feature's files.
 
 When a change to a feature breaks its journey, fix the journey in the same PR. Before you edit this
 skill or a feature file, read [Edit the skill](references/edit-the-skill.md). After you change this
