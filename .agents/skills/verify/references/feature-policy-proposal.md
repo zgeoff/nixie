@@ -10,7 +10,7 @@ the model makes, nixie holds the call until you answer it:
 - The approvals page, `/proposals`, lists each held call under its risk group, such as "Routine" for
   the `memory.export` call that this journey makes.
 - The `proposals` table holds one row for the call, with `family` `action` and `state` `pending`.
-  The table also holds other kinds of proposal, such as rule changes, so step 7 reads only the rows
+  The table also holds other kinds of proposal, such as rule changes, so step 8 reads only the rows
   whose `family` is `action`.
 
 When you approve the call, its row's `state` becomes `approved`, and nixie adds a
@@ -31,7 +31,7 @@ Run this journey on `local` only:
 - The `proposals` command reads the test build's list of held calls, which `preview` lacks.
 - On `preview`, skip this journey, and list the feature as not verified there in your reply.
 
-Run this journey once per `up`: in steps 3, 5 and 7, nixie must hold no call but this pass's export
+Run this journey once per `up`: in steps 3, 6 and 8, nixie must hold no call but this pass's export
 call. Before a second pass, run `bun verify up --restart` and `bun verify doctor`. `up --restart`
 starts nixie on a new, empty database.
 
@@ -75,43 +75,43 @@ starts nixie on a new, empty database.
    bun verify model received --text 'Held by the rule `ask-exports`, which asks for calls with the effects export'
    ```
 
-3a. Show that a session nixie rebuilt starts with the held call's state. Forgetting a note ends the
-conversation's session, so the next turn opens a new one from the event log. Write 2 notes, read the
-short ID of the private one, forget that note, and ask about the export in the turn after the
-forget. The last turn's request holds the proposal line of the `task-state` message, which the
-rebuilt session's first turn carries: the held export call still waits for your answer. The thread
-shows the marker "session rebuilt from the log", and the rebuild leaves the call held.
+4. Show that a session nixie rebuilt starts with the held call's state. Forgetting a note ends the
+   conversation's session, so the next turn opens a new one from the event log. Write 2 notes, read
+   the short ID of the private one, forget that note, and ask about the export in the turn after the
+   forget. The last turn's request holds the proposal line of the `task-state` message, which the
+   rebuilt session's first turn carries: the held export call still waits for your answer. The
+   thread shows the marker "session rebuilt from the log", and the rebuild leaves the call held.
 
-```bash
-bun verify action script-reply --notebook '{"title":"Tide notes","body":"The tide table is on the fridge.","privateTitle":"Tide diary","privateBody":"Low tide at dawn."}' --text 'The tide notes are written.'
-bun verify browser goto /
-bun verify browser type --role textbox --name Message --value 'Write down the tide notes.'
-bun verify browser click --role button --name Send
-bun verify conversation turn --message 'Write down the tide notes.' --reply 'The tide notes are written.'
-NOTE_ID=$(bun verify db query "select distinct n.short_id as id from notebook_notes n join notebook_links l on l.from_note_id = n.note_id where n.is_private = 1 and n.state = 'active' and l.target_kind = 'note'" --expect-data '{"rows":[{}]}' --get 'rows[0].id')
-[[ -n $NOTE_ID ]]
-bun verify action script-reply --forget-note "$NOTE_ID" --text 'The tide diary is forgotten.'
-bun verify browser type --role textbox --name Message --value 'Forget the tide diary.'
-bun verify browser click --role button --name Send
-bun verify conversation turn --message 'Forget the tide diary.' --reply 'The tide diary is forgotten.' --wait-ms 60000
-bun verify action script-reply --text 'The export still waits for your approval.'
-bun verify browser type --role textbox --name Message --value 'Where does the export stand?'
-bun verify browser click --role button --name Send
-bun verify conversation turn --message 'Where does the export stand?' --reply 'The export still waits for your approval.' --wait-ms 60000
-bun verify model received --text 'so do not act as if it were approved'
-bun verify db query "select json_extract(payload, '$.kind') as kind, json_extract(payload, '$.reason') as reason from records where kind = 'model.session_opened' and thread = 'conversation' order by sequence desc limit 1" --expect-data '{"rows":[{"kind":"rebuild","reason":"forget"}]}'
-bun verify browser snapshot --until-text 'session rebuilt from the log'
-bun verify proposals --tool memory.export --waiting pending
-```
+   ```bash
+   bun verify action script-reply --notebook '{"title":"Tide notes","body":"The tide table is on the fridge.","privateTitle":"Tide diary","privateBody":"Low tide at dawn."}' --text 'The tide notes are written.'
+   bun verify browser goto /
+   bun verify browser type --role textbox --name Message --value 'Write down the tide notes.'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'Write down the tide notes.' --reply 'The tide notes are written.'
+   NOTE_ID=$(bun verify db query "select distinct n.short_id as id from notebook_notes n join notebook_links l on l.from_note_id = n.note_id where n.is_private = 1 and n.state = 'active' and l.target_kind = 'note'" --expect-data '{"rows":[{}]}' --get 'rows[0].id')
+   [[ -n $NOTE_ID ]]
+   bun verify action script-reply --forget-note "$NOTE_ID" --text 'The tide diary is forgotten.'
+   bun verify browser type --role textbox --name Message --value 'Forget the tide diary.'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'Forget the tide diary.' --reply 'The tide diary is forgotten.' --wait-ms 60000
+   bun verify action script-reply --text 'The export still waits for your approval.'
+   bun verify browser type --role textbox --name Message --value 'Where does the export stand?'
+   bun verify browser click --role button --name Send
+   bun verify conversation turn --message 'Where does the export stand?' --reply 'The export still waits for your approval.' --wait-ms 60000
+   bun verify model received --text 'so do not act as if it were approved'
+   bun verify db query "select json_extract(payload, '$.kind') as kind, json_extract(payload, '$.reason') as reason from records where kind = 'model.session_opened' and thread = 'conversation' order by sequence desc limit 1" --expect-data '{"rows":[{"kind":"rebuild","reason":"forget"}]}'
+   bun verify browser snapshot --until-text 'session rebuilt from the log'
+   bun verify proposals --tool memory.export --waiting pending
+   ```
 
-4. Script a text reply for the turn that the call's outcome starts, or that turn fails. The later
+5. Script a text reply for the turn that the call's outcome starts, or that turn fails. The later
    steps never check its reply.
 
    ```bash
    bun verify action script-reply --text 'Thanks, I have your answer.' --expect-data '{"replies":1}'
    ```
 
-5. Open the approvals page. The "Routine" list holds one collapsed item, "Run memory.export
+6. Open the approvals page. The "Routine" list holds one collapsed item, "Run memory.export
    (export).", with no buttons.
 
    ```bash
@@ -120,7 +120,7 @@ bun verify proposals --tool memory.export --waiting pending
    bun verify judge 'The "Routine" list holds one collapsed item, "Run memory.export (export).", with no buttons.'
    ```
 
-6. Expand the item, check the chain that the card lists, then approve the call. The approve button
+7. Expand the item, check the chain that the card lists, then approve the call. The approve button
    is named "Run memory.export". The conversation made this call itself, in the turn that the user's
    message woke, so the chain is that message alone, with no entry for a task. To check a chain that
    runs through a task, follow [coding-session](feature-coding-session.md#held-spawn).
@@ -131,7 +131,7 @@ bun verify proposals --tool memory.export --waiting pending
    bun verify browser click --role button --name 'Run memory.export'
    ```
 
-7. Check the answer. `proposals --waiting none` checks once and passes when nixie holds no call of
+8. Check the answer. `proposals --waiting none` checks once and passes when nixie holds no call of
    the tool.
 
    ```bash
@@ -140,7 +140,7 @@ bun verify proposals --tool memory.export --waiting pending
    bun verify db query "select json_extract(payload, '$.outcome') as outcome, json_extract(payload, '$.family') as family from records where kind = 'proposals.settled' and json_extract(payload, '$.family') = 'action'" --expect-data '{"rows":[{"outcome":"approved","family":"action"}]}'
    ```
 
-8. Check the turn that the approval started. It reads the call's outcome, and it must commit with no
+9. Check the turn that the approval started. It reads the call's outcome, and it must commit with no
    step error. Both queries follow the approved call through the `usedBy` action ID of its
    `proposals.settled` record, so a step of another task, or an outcome of an earlier export, never
    matches. The first query finds the first `task.step_started` of that task after that record, and
@@ -158,11 +158,11 @@ bun verify proposals --tool memory.export --waiting pending
 
 - Step 3: nixie held one call of `memory.export`. Its result had the outcome `queued` and no action.
 - Step 3: the call's result held the cause line, and the row's first-seen time was set.
-- Step 3a: the turn after a forget opened a new session with the kind `rebuild`, whose first request
+- Step 4: the turn after a forget opened a new session with the kind `rebuild`, whose first request
   told the model that the export call still waits for your answer. The thread shows the rebuild
   marker, and nixie still holds the call.
-- Step 7: no call is held. The call's row in `proposals` and its `proposals.settled` record both say
+- Step 8: no call is held. The call's row in `proposals` and its `proposals.settled` record both say
   `approved`.
-- Step 8: the turn after the approval ended in `task.step_committed`, with no `task.step_errored`.
+- Step 9: the turn after the approval ended in `task.step_committed`, with no `task.step_errored`.
   The call's `action.outcome` has the status `failed` and the reason `refused`, because the export
   tool sends the user to the memory view.
