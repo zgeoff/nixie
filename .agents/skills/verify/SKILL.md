@@ -5,7 +5,7 @@ description:
   preview, and records the verdict that a feature works. Load it before you check a change in the
   running app, put the verdicts in a PR, or check prod after a release."
 metadata:
-  wringer-template: 'sha256:c6dc7fffa351'
+  wringer-template: 'sha256:de6a62b5994b'
   wringer-command: bun verify
 ---
 
@@ -117,16 +117,20 @@ fails a PR that changes a feature with no verdict.
    - Otherwise, such as a `read-only` failure or a bug your change did not cause, skip `done`. List
      the feature in your reply with the end state you expected and the `data`, or the refused write,
      you got.
-6. Record the verdict. Finish each edit to a file the feature owns first: an edit after `done` makes
-   the verdict `stale`. Then run `bun verify done`. Expect: `ok: true`. `done` fails with
-   `check-failed` until a journey command succeeds after `doctor`, and when the feature's last
-   `journey run` in this run failed.
+6. Record the verdict. Finish each edit to a file the feature owns first, so the verdict covers your
+   final code. An edit after `done` makes the verdict `stale`. The gate still passes a stale
+   verdict, and the report marks it verified at an earlier state. Then run `bun verify done`.
+   Expect: `ok: true`. `done` fails with `check-failed` until a journey command succeeds after
+   `doctor`, and when the feature's last `journey run` in this run failed.
 7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature in your task, in
    the order of the table in [References](#references).
-8. Run `bun verify report --human`. Expect: `verified` on each changed feature you did not skip in
-   step 5. Repeat steps 4 to 6 for each `stale` feature.
+8. Run `bun verify report --human`. Expect: each changed feature you did not skip in step 5 shows as
+   verified, or as verified at an earlier state. Repeat steps 4 to 6 for each feature with no
+   verdict.
 9. Push the branch, and open its PR: `publish` fails without one. Publish with
    [the publish steps](references/publish.md), even when you skipped a feature. Expect: `ok: true`.
+   After a later edit or rebase, publish again, so the report marks each stale verdict. You need not
+   run the journey again.
 10. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
 
 ## Read the envelope
