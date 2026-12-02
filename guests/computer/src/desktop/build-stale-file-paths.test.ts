@@ -1,0 +1,10 @@
+import { expect, test } from 'bun:test';
+import { buildStaleFilePaths } from './build-stale-file-paths';
+
+test('it names the VNC socket and the display lock and socket', () => {
+  expect(buildStaleFilePaths()).toStrictEqual([
+    '/run/nixie-vnc/vnc.sock',
+    '/tmp/.X99-lock',
+    '/tmp/.X11-unix/X99',
+  ]);
+});

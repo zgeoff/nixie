@@ -5,6 +5,7 @@ import { runComputerGuest } from '@heynixie/wire/computer';
 import { makeBrowserHandler } from './browser/make-browser-handler';
 import { buildDesktopProcesses } from './desktop/build-desktop-processes';
 import { buildDiskEntries } from './desktop/build-disk-entries';
+import { buildStaleFilePaths } from './desktop/build-stale-file-paths';
 import {
   chromeAccount,
   chromiumLauncherPath,
@@ -21,6 +22,7 @@ import {
 } from './desktop/constants';
 import { createTerminalCgroup } from './desktop/create-terminal-cgroup';
 import { prepareDisk } from './desktop/prepare-disk';
+import { removeStaleFiles } from './desktop/remove-stale-files';
 import { startDesktop } from './desktop/start-desktop';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeDiskMarker } from './make-disk-marker';
@@ -90,6 +92,9 @@ await mkdir(terminalLogFolder, { recursive: true });
 await chown(terminalLogFolder, terminalAccount.uid, terminalAccount.gid);
 await chmod(terminalLogFolder, 0o700);
 await rm(terminalLogPath, { force: true });
+
+// A guest that a sleep or a time limit ended leaves the files of its desktop on the sandbox's disk.
+await removeStaleFiles(buildStaleFilePaths());
 await mkdir('/tmp/.X11-unix', { recursive: true });
 await chmod('/tmp/.X11-unix', 0o1777);
 

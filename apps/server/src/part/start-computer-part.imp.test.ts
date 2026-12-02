@@ -363,6 +363,30 @@ test.skipIf(!hasImpHost)(
   },
 );
 
+test.skipIf(!hasImpHost)(
+  'it answers a call after its guest ended and left its files in the sandbox',
+  async () => {
+    const ctx = await setupTest();
+
+    await ctx.callComputer({ op: 'desktopShot' });
+
+    // SIGTERM ends the guest through process.exit, as a time limit does, and its proxy socket stays.
+    await ctx.execAsRoot(['pkill', '-TERM', '-f', '/app/computer.js']);
+
+    const answers: string[] = [];
+
+    await waitFor(async () => {
+      const result = await ctx.callComputer({ op: 'desktopShot' });
+
+      answers.push(result.status);
+
+      expect(result.status).toBe('reply');
+    });
+
+    expect(answers.at(-1)).toBe('reply');
+  },
+);
+
 test.skipIf(!hasImpHost)('it takes a 1280 by 800 picture of the desktop', async () => {
   const ctx = await setupTest();
   const reply = await ctx.send({ op: 'desktopShot' });
