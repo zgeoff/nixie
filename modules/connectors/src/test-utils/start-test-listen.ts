@@ -57,7 +57,6 @@ export async function startTestListen(options: TestListenOptions) {
   const tool = buildListenTool({
     log,
     listener: options.listener,
-    ownerName: 'Robin',
     priceMicrosPerSecond: 50,
     priceMicrosPerCall: options.priceMicrosPerCall ?? 7500,
     ...(options.listenTimeoutMs === undefined ? {} : { listenTimeoutMs: options.listenTimeoutMs }),

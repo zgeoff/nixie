@@ -356,7 +356,6 @@ export async function startConversationEndpoint(
       : [
           buildListenTool({
             log: options.context.log,
-            ownerName: options.config.owner.name,
             ...tools.listen,
           }),
         ];

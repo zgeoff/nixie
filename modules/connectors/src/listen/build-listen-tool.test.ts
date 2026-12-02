@@ -320,8 +320,8 @@ test('it declares the answer untrusted, so speech in the file is never read as a
   });
 });
 
-test('it reads the owner name from the builder in its description', async () => {
+test('it names the owner with a text variable in its description', async () => {
   const ctx = await setupTest();
 
-  expect(ctx.tool.description).toContain('Robin');
+  expect(ctx.tool.description).toContain('{{ owner.name }}');
 });
