@@ -6,17 +6,28 @@ behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the suite and posts the result
-as the `sdk-contract` check. A by-hand run in an imp stays available, for a run on another SDK
-version or on Claude itself. Merge the pull request only after the suite passes at its head commit,
-as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
+as the `sdk-contract` check. Two tests of the `test:model-api` lane need an imp, so a person runs
+them by hand on the same pull request, as [Where a by-hand run goes](#where-a-by-hand-run-goes)
+says. Merge the pull request only after the check and those two tests pass at its head commit, as
+the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
 
 ## The sdk-contract job
 
 The job runs when a pull request from a branch of this repository opens, reopens or gets a push. It
-runs the `test:model-api` lane only when the diff of the root `package.json` or `bun.lock` changes a
-line that names the SDK package. Otherwise the job passes without running the suite. A pull request
-from a fork gets no secrets, so the job passes for it without running the suite, and a person runs
-the suite by hand.
+runs the probes of the `test:model-api` lane only when the diff of the root `package.json` or
+`bun.lock` changes a line that names the SDK package. Otherwise the job passes without running the
+probes. A pull request from a fork gets no secrets, so the job passes for it without running the
+probes, and a person runs the whole lane by hand.
+
+The job runs every `evals/sdk-contract/*.model-api.test.ts` file except 2 tests of the lane, which
+need an imp broker:
+
+- The `model-grant` probe, in `evals/sdk-contract/model-grant.model-api.test.ts`, drops every
+  `ANTHROPIC_*` variable and sends only the grant's placeholder credential. Only an imp broker
+  replaces that placeholder, so OpenRouter refuses it.
+- The pinned-memory test, in
+  `guests/conversation/src/memory-index/run-pinned-change-turns.model-api.test.ts`, names a model by
+  an Anthropic ID that OpenRouter does not take.
 
 The job runs Claude Haiku through OpenRouter, on its Anthropic Messages endpoint
 `https://openrouter.ai/api`, with the model `anthropic/claude-haiku-5.5@preset/sdk-contract`. The
@@ -35,7 +46,7 @@ A failing job names the probes that failed in its log. Act on each as
 
 ## Where a by-hand run goes
 
-Run the suite by hand inside an [imp](../glossary.md), a sandboxed microVM. The imp's broker removes
+Run the lane by hand inside an [imp](../glossary.md), a sandboxed microVM. The imp's broker removes
 the credential from each request to the model API, and adds the real one:
 
 - On an imp that a coding agent works in, the broker adds that agent's Claude subscription login.
@@ -45,9 +56,10 @@ Each probe starts the Claude Code CLI that the SDK runs, with an empty config di
 it the credential from `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`. Inside an imp, any non-empty
 value works, because the broker replaces it.
 
-Outside an imp, the suite fails. The `model-grant` probe drops the credential you set, and sends
-only a placeholder, which only a broker replaces. A local Claude Code login never reaches the probes
-either, because each probe starts the CLI with an empty config directory.
+Outside an imp, the `model-grant` probe and the pinned-memory test fail, so the `sdk-contract` job
+leaves them out. The `model-grant` probe drops the credential you set, and sends only a placeholder,
+which only a broker replaces. A local Claude Code login never reaches the probes either, because
+each probe starts the CLI with an empty config directory.
 
 ## Run the suite
 

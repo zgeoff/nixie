@@ -1,6 +1,8 @@
-# Runs the Agent SDK contract suite, the test:model-api lane, on a pull request that changes the
-# @anthropic-ai/claude-agent-sdk version, and reports it as the sdk-contract check. The suite runs
-# Claude Haiku through OpenRouter, pinned to the Anthropic provider. On any other pull request, and
+# Runs the Agent SDK contract probes of the test:model-api lane on a pull request that changes the
+# @anthropic-ai/claude-agent-sdk version, and reports them as the sdk-contract check. The probes run
+# Claude Haiku through OpenRouter, pinned to the Anthropic provider. Two tests of the lane need an
+# imp broker, so a person runs them by hand: the model-grant probe, and the pinned-memory test in
+# guests/conversation. On any other pull request, and
 # on a fork's, the job passes without running the suite. The check is optional: it runs only on an
 # SDK bump, so requiring it would block every other pull request.
 name: SDK contract
@@ -47,7 +49,10 @@ jobs:
 
       # A fork's pull request gets no secrets, so the suite cannot call the model for it. The
       # preset named in the model pins OpenRouter to the Anthropic provider, because Claude Code
-      # sends no provider setting of its own.
+      # sends no provider setting of its own. The model-grant probe sends only a placeholder
+      # credential for an imp broker to replace, so OpenRouter would refuse it. The pinned-memory
+      # test names a model that OpenRouter does not know. Both are left out here by listing only the
+      # other probes.
       - name: Run the contract suite
         if:
           ${{ steps.sdk.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name
@@ -58,4 +63,8 @@ jobs:
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
           NIXIE_SDK_CONTRACT_BASE_URL: https://openrouter.ai/api
           NIXIE_SDK_CONTRACT_MODEL: anthropic/claude-haiku-5.5@preset/sdk-contract
-        run: bun run test:model-api
+        run: |
+          mapfile -t probes < <(git ls-files \
+            'evals/sdk-contract/*.model-api.test.ts' \
+            ':!evals/sdk-contract/model-grant.model-api.test.ts')
+          bun run test:model-api "${probes[@]}"

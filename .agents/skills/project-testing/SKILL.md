@@ -37,10 +37,10 @@ a lib.
 ## Departures
 
 - Run the `*.gpt-live.test.ts` files by hand. CI never runs them. The `sdk-contract.yml` workflow
-  runs the `*.model-api.test.ts` files on a PR that changes the Agent SDK version, and nothing runs
-  them nightly, which replaces the `testing` skill's "Where each test runs" rule to run the
-  `model-api` lane nightly. For where the output of a by-hand run goes, read the Agent SDK bump rule
-  in [AGENTS.md](../../../AGENTS.md).
+  runs the `*.model-api.test.ts` files except 2 that need an imp, on a PR that changes the Agent SDK
+  version, and nothing runs them nightly, which replaces the `testing` skill's "Where each test
+  runs" rule to run the `model-api` lane nightly. For where the output of a by-hand run goes, read
+  the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
 - Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
   in one process, and `@heynixie/mock-server` builds one test network for all of them, with
   `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
