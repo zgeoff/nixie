@@ -78,7 +78,8 @@ so a first deploy starts the API before the client that calls it. Its pod differ
 manifests' pod in one way: a git-sync container beside nixie keeps the definitions checked out from
 a repo on GitHub, which the deployment names with its ref and its read-only deploy key. The git-sync
 container retries a failed fetch in place instead of crash-looping, serves its metrics on the
-`git-sync` port, 8081, and is ready once that port answers on `/`.
+`git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that port stops
+answering 503.
 
 A deployment that sets a backup gets a CronJob that runs the backup job in the release's
 `nixie-backup` image, pinned by its tag and digest, with the backup repositories and their passwords
