@@ -368,6 +368,9 @@ test.skipIf(!hasImpHost)(
   async () => {
     const ctx = await setupTest();
     const first = await ctx.callComputer({ op: 'desktopShot' });
+
+    invariant(first.status === 'reply' && first.reply.kind === 'desktop', 'the first guest shot');
+
     const guestsBefore = await ctx.execAsRoot(['pgrep', '-f', '/app/computer[.]js']);
 
     // SIGTERM ends the guest through process.exit, as a time limit does, and its proxy socket stays.
@@ -380,16 +383,12 @@ test.skipIf(!hasImpHost)(
     await waitFor(async () => {
       const result = await ctx.callComputer({ op: 'desktopShot' });
 
-      expect(result).toMatchObject({ status: 'reply', reply: { kind: 'screenshot' } });
+      expect(result).toMatchObject({ status: 'reply', reply: { kind: 'desktop' } });
     });
 
     const guestsAfter = await ctx.execAsRoot(['pgrep', '-f', '/app/computer[.]js']);
 
-    expect([first.status, signalled, guestsAfter === guestsBefore]).toStrictEqual([
-      'reply',
-      '0\n',
-      false,
-    ]);
+    expect([signalled, guestsAfter === guestsBefore]).toStrictEqual(['0\n', false]);
   },
 );
 

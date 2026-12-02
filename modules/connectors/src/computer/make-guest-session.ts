@@ -106,14 +106,14 @@ async function pumpFrames(
 ): Promise<void> {
   try {
     for await (const bytes of options.stream.messages) {
-      const vncFrame = decodeVNCFrame(bytes);
+      const decoded = readGuestFrame(bytes);
 
-      if (vncFrame !== null) {
-        routeStreamFrame(streams, vncFrame);
+      if (decoded.kind === 'vnc') {
+        routeStreamFrame(streams, decoded.frame);
         continue;
       }
 
-      const frame = decodeComputerGuestFrame(bytes);
+      const frame = decoded.frame;
 
       if (frame.kind === 'hop' || frame.kind === 'hop-content') {
         await answerHop(options, active.current, frame);
@@ -141,6 +141,26 @@ async function pumpFrames(
     });
 
     options.onClosed?.();
+  }
+}
+
+type GuestFrame =
+  | { readonly kind: 'vnc'; readonly frame: VNCFrame }
+  | { readonly kind: 'computer'; readonly frame: ReturnType<typeof decodeComputerGuestFrame> };
+
+// A frame that cannot be read fails with a fixed message, because the parser's own message can name
+// a key or a value of the page's text, and the message reaches the log.
+function readGuestFrame(bytes: Uint8Array): GuestFrame {
+  const vncFrame = decodeVNCFrame(bytes);
+
+  if (vncFrame !== null) {
+    return { kind: 'vnc', frame: vncFrame };
+  }
+
+  try {
+    return { kind: 'computer', frame: decodeComputerGuestFrame(bytes) };
+  } catch {
+    throw new Error('the guest sent a frame that could not be read');
   }
 }
 
@@ -315,14 +335,20 @@ async function exchange(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
-    if (active.ended === null) {
-      return { kind: 'broken', message };
-    }
+    const stderrTail = await (active.ended ?? readKnownStderrTail(options.stream));
 
-    const stderrTail = await active.ended;
-
-    return { kind: 'broken', message, stderrTail };
+    return stderrTail === null
+      ? { kind: 'broken', message }
+      : { kind: 'broken', message, stderrTail };
   } finally {
     active.current = null;
   }
+}
+
+// The tail of a guest whose exit is already known, so a request that failed to send to a guest that
+// has gone still reports why it went. A guest that still lives has no exit, and gives null at once.
+async function readKnownStderrTail(stream: ExecStream): Promise<string | null> {
+  const exit = await Promise.race([stream.exit, Promise.resolve(null)]);
+
+  return exit === null ? null : buildStderrTail(exit.stderr.bytes);
 }

@@ -21,8 +21,7 @@ import {
 } from './desktop/constants';
 import { createTerminalCgroup } from './desktop/create-terminal-cgroup';
 import { prepareDisk } from './desktop/prepare-disk';
-import { removeDesktopStaleFiles } from './desktop/remove-desktop-stale-files';
-import { startDesktop } from './desktop/start-desktop';
+import { startFreshDesktop } from './desktop/start-fresh-desktop';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeDiskMarker } from './make-disk-marker';
 import { makeScanChannel } from './make-scan-channel';
@@ -91,9 +90,6 @@ await mkdir(terminalLogFolder, { recursive: true });
 await chown(terminalLogFolder, terminalAccount.uid, terminalAccount.gid);
 await chmod(terminalLogFolder, 0o700);
 await rm(terminalLogPath, { force: true });
-
-// A guest that a sleep or a time limit ended leaves the files of its desktop on the sandbox's disk.
-await removeDesktopStaleFiles({ display, vncSocketPath, tmpFolder: '/tmp' });
 await mkdir('/tmp/.X11-unix', { recursive: true });
 await chmod('/tmp/.X11-unix', 0o1777);
 
@@ -125,8 +121,9 @@ const baseEnv = Object.fromEntries(inheritedEntries.map(([name, value]) => [name
 const terminalBaseEnv = { ...baseEnv, HOME: home, USER: terminalAccount.name };
 const bridgeURL = `http://127.0.0.1:${String(bridgePort)}`;
 
-await startDesktop(
-  buildDesktopProcesses({
+await startFreshDesktop({
+  locations: { display, vncSocketPath, tmpFolder: '/tmp' },
+  processes: buildDesktopProcesses({
     terminal: account,
     terminalShellArgv: buildUnshareArgv(
       { bridgeScript, proxySocketPath },
@@ -136,8 +133,8 @@ await startDesktop(
     terminalEnv: { ...buildProxyEnv(terminalBaseEnv, bridgeURL), TERM: 'xterm-256color' },
     filesFolder,
   }),
-  stopForDisplay,
-);
+  onDisplayExit: stopForDisplay,
+});
 
 process.on('SIGTERM', handleStop);
 process.on('SIGINT', handleStop);
