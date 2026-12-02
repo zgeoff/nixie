@@ -26,7 +26,7 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
   const queue = makeKeyedQueue();
 
   return {
-    name: 'skill_vendor',
+    name: 'skill.vendor',
     description:
       "Opens a pull request on the owner's definitions repo that adds a published skill from a " +
       `public ${context.source.label} repository, pinned at one commit, with its lock entry and a review report. ` +

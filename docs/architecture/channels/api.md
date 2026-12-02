@@ -74,7 +74,7 @@ write. The deployment config lists the SHA-256 hash of each token under
 the check. nixie never issues a read-only token, and no row of the identity record holds one.
 
 The API checks the token before any procedure runs. A call with a read-only token reaches only
-`conversation.read`, `tasks.list` and `tasks.read`, and the API answers any other path with a 403.
+`conversation.read`, `task.list` and `tasks.read`, and the API answers any other path with a 403.
 The token then resolves to one fixed read-only caller, without a write: no last seen time and no
 refusal. The token never lapses. Removing its hash from the config and restarting nixie revokes it.
 
@@ -310,13 +310,13 @@ replay of the client action included:
 - `forgotten` at the sequence of `erasure.finished`, otherwise. The backup job's report for that
   sequence gives the state.
 
-### The log.forget tool
+### The forget.message tool
 
-The conversation's model removes a record of its own thread with the `log.forget` tool, which takes
-`record`: the event ID of the record, as the stamp of a message, a `log.read` entry's `eventID` or
-`callEventID` shows it. The tool joins the conversation's tool list and no task's. It declares the
-[`delete` effect](../policy/decision-point.md#effects-and-declarations), so it runs as a queued
-action, and the user's rules decide each call:
+The conversation's model removes a record of its own thread with the `forget.message` tool, which
+takes `record`: the event ID of the record, as the stamp of a message, a `log.read` entry's
+`eventID` or `callEventID` shows it. The tool joins the conversation's tool list and no task's. It
+declares the [`delete` effect](../policy/decision-point.md#effects-and-declarations), so it runs as
+a queued action, and the user's rules decide each call:
 
 - Under the starter rules, `ask-permanent-deletes` asks. The card shows the record's kind and text,
   and how many moments and memory items go with it. Nixie reads the text when it reads the card and
@@ -348,9 +348,9 @@ its kind, its short ID (null for a kind that has none) and the milliseconds it h
 erasure's own ID. Both answer `ERASURE_NOT_STARTED` (503) until the erasure runner starts, and a
 read-only token can call neither of them.
 
-The conversation's tool list holds the same 2 calls as `forget.stuck`, which declares `read`, and
-`forget.retry`, which declares `note` like `notebook.forget`, so a retry needs no approval. A tool
-result gives the kind, the short ID as `id`, and whole minutes as `openMinutes`.
+The conversation's tool list holds the same 2 calls as `forget.list_stuck`, which declares `read`,
+and `forget.retry`, which declares `note` like `notebook.forget`, so a retry needs no approval. A
+tool result gives the kind, the short ID as `id`, and whole minutes as `openMinutes`.
 
 ## Undoing a task definition change
 
@@ -402,7 +402,7 @@ offers and the task's state allows. A started task whose name the user forgot sh
 task read returns one task with the same fields, whatever its place in the list, so a task's page
 shows a task past the cap.
 
-Each listed task also gives `listedState`, built from the state that the model tool `tasks.list`
+Each listed task also gives `listedState`, built from the state that the model tool `task.list`
 reads: the stored state, or `idle`, `finished` or `asleep` for a task whose stored state is
 `waiting` with no open wait. While nixie's pause holds a task whose stored state is `ready`,
 `running`, `waiting` or `paused`, it lists as `paused`, and its stored state does not change. An
@@ -415,7 +415,7 @@ open. The `fire` is null when that task run has no fire, which holds for a poll 
 a fire that a reset of the log removed. A carrying task run gives the fire of the task run that it
 carries on from. A started task has no `fire` field.
 
-`tasks.list` takes an optional input with a `definitionID` and a `states` array of 1 to 11 distinct
+`task.list` takes an optional input with a `definitionID` and a `states` array of 1 to 11 distinct
 listed states. The server applies both before the cap of 100 tasks, so a filter finds a task that
 the unfiltered list leaves out. A call with no input or an empty one lists as before. Every new
 field is optional: a server of the release before strips the input and gives none of the fields, and
@@ -547,7 +547,7 @@ read-only token reaches none of them and gets a 403.
 The `places` calls serve the [directory of places](../policy/places.md#the-places-page) to a device
 session. A read-only token reaches none of them and gets a 403.
 
-- `places.list` returns every entry with its short ID, kind, key, level, name, who added it and when
+- `place.list` returns every entry with its short ID, kind, key, level, name, who added it and when
   a call last used it, then the address of each live Google connection at `self`.
 - `places.add`, `places.change` and `places.remove` each take a `clientActionID`, as
   [checked actions](#checked-actions) describe. A change that needs the passkey check answers

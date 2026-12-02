@@ -101,9 +101,9 @@ async function setupTest() {
       };
     },
 
-    // each region of the device's layout as devices.list shows it, by name
+    // each region of the device's layout as device.list shows it, by name
     readRegions: async () => {
-      const listed = await ctx.call('devices.list', {});
+      const listed = await ctx.call('device.list', {});
 
       return listed.status === 'ok' ? listed.result : null;
     },
@@ -232,7 +232,7 @@ test('it leaves a region as it was when a page that names packages is refused', 
   });
 });
 
-test('it fills a region with a page, and devices.list shows its kind and never its markup', async () => {
+test('it fills a region with a page, and device.list shows its kind and never its markup', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.screenOnDevice();
 
@@ -757,7 +757,7 @@ test('it keeps the layout and the regions through a restart', async () => {
   const before = await ctx.readLayout(device.deviceID);
   const restarted = await ctx.restart();
   const after = await restarted.readLayout(device.deviceID);
-  const listed = await restarted.call('devices.list', {});
+  const listed = await restarted.call('device.list', {});
 
   expect(after).toStrictEqual(before);
 

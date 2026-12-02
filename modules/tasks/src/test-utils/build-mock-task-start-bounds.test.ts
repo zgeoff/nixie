@@ -6,10 +6,10 @@ test('it builds bounds with no selectable model, the default limits, a set of me
     models: [],
     limits: { default: { turns: 25, dollars: 2 }, max: { turns: 100, dollars: 10 } },
     memoryTools: {
-      read: ['memory.recall', 'proposals.pending', 'moment.read'],
+      read: ['memory.recall', 'proposal.list_pending', 'moment.read'],
       write: ['memory.remember', 'memory.edit', 'moment.keep', 'moment.edit'],
     },
-    conversationTools: ['skill_read'],
+    conversationTools: ['skill.read'],
     reportDefaults: { start: 'wake', definition: 'next_turn' },
   });
 });

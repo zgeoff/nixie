@@ -16,7 +16,7 @@ function setupTest(
 
   const context = buildMockToolContext({
     run: {
-      tools: ['notes_read', 'mcp__nixie__web_fetch', 'web_fetch'],
+      tools: ['notes_read', 'mcp__nixie__web_fetch', 'web.fetch'],
       ...(connectionPins === undefined ? {} : { connectionPins }),
       stepRunID: 'step-a',
       session: {
@@ -45,7 +45,7 @@ function setupTest(
     isRunning: true,
     bounds: {
       memoryTools: { read: ['memory.recall'], write: ['memory.remember'] },
-      conversationTools: ['log.forget'],
+      conversationTools: ['forget.message'],
     },
     limits: { minutes: 10, turns: 25, tokens: 2_000_000, dollars: 2 },
     targets: { role: roleTarget, byModel: new Map([['big', bigTarget]]) },
@@ -71,7 +71,7 @@ test('it plans a run with the tools the caller holds and the configured limits',
 
 test("it gives a worker the caller's pins for the tools it holds, and no others", () => {
   const planned = planWorkerRun(
-    setupTest({}, null, { notes_read: ['k3x9m2p7qa'], web_fetch: ['p8d2v6n4rc'] }),
+    setupTest({}, null, { notes_read: ['k3x9m2p7qa'], 'web.fetch': ['p8d2v6n4rc'] }),
   );
 
   expect(planned).toMatchObject({
@@ -140,7 +140,7 @@ test.each<
   ['a caller at its dollar limit', { left: 0 }, 'reached its dollar limit'],
   ['a tool the caller does not hold', { tools: ['web_search'] }, 'you do not hold web_search'],
   ['a tool a worker never holds', { tools: ['task.start'], held: ['task.start'] }, 'can never use'],
-  ['a conversation tool', { tools: ['log.forget'], held: ['log.forget'] }, 'can never use'],
+  ['a conversation tool', { tools: ['forget.message'], held: ['forget.message'] }, 'can never use'],
   ['a memory tool', { tools: ['memory.recall'], held: ['memory.recall'] }, 'cannot get'],
   [
     'a self-note write tool',
@@ -183,9 +183,9 @@ test.each([
   'coding.start',
   'task.message',
   'task.close',
-  'tasks.list',
-  'tasks.definitions',
-  'tasks.runs',
+  'task.list',
+  'task.list_definitions',
+  'task.list_runs',
   'task.report',
   'turn.end_silently',
   'worker.run',
@@ -217,14 +217,14 @@ test.each([
   });
 });
 
-test('it plans a worker with reminders.list when the caller holds it', () => {
+test('it plans a worker with reminder.list when the caller holds it', () => {
   const facts = setupTest();
-  const call = { ...facts.call, tools: ['reminders.list'] };
-  const run = { ...facts.run, tools: [...facts.run.tools, 'reminders.list'] };
+  const call = { ...facts.call, tools: ['reminder.list'] };
+  const run = { ...facts.run, tools: [...facts.run.tools, 'reminder.list'] };
 
   expect(planWorkerRun({ ...facts, call, run })).toMatchObject({
     status: 'planned',
-    plan: { tools: ['reminders.list'] },
+    plan: { tools: ['reminder.list'] },
   });
 });
 
@@ -301,31 +301,31 @@ test('it gives a worker the subset of the caller skills that the call names, and
 
   const planned = planWorkerRun({
     ...base,
-    run: { ...base.run, tools: [...base.run.tools, 'skill_read'] },
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
     callerSkills: ['bird-log', 'tide-tables'],
     call: { ...base.call, skills: ['tide-tables'] },
   });
 
   expect(planned).toMatchObject({
     status: 'planned',
-    plan: { skills: ['tide-tables'], tools: ['notes_read', 'skill_read'] },
+    plan: { skills: ['tide-tables'], tools: ['notes_read', 'skill.read'] },
   });
 });
 
-test('it gives a worker its skills once when the call lists skill_read too, though the conversation tools hold it', () => {
+test('it gives a worker its skills once when the call lists skill.read too, though the conversation tools hold it', () => {
   const base = setupTest();
 
   const planned = planWorkerRun({
     ...base,
-    run: { ...base.run, tools: [...base.run.tools, 'skill_read'] },
-    bounds: { ...base.bounds, conversationTools: ['log.forget', 'skill_read'] },
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
+    bounds: { ...base.bounds, conversationTools: ['forget.message', 'skill.read'] },
     callerSkills: ['tide-tables'],
-    call: { ...base.call, tools: ['notes_read', 'skill_read'], skills: ['tide-tables'] },
+    call: { ...base.call, tools: ['notes_read', 'skill.read'], skills: ['tide-tables'] },
   });
 
   expect(planned).toMatchObject({
     status: 'planned',
-    plan: { skills: ['tide-tables'], tools: ['notes_read', 'skill_read'] },
+    plan: { skills: ['tide-tables'], tools: ['notes_read', 'skill.read'] },
   });
 });
 
@@ -334,7 +334,7 @@ test('it gives a worker no skill when the call names none', () => {
 
   const planned = planWorkerRun({
     ...base,
-    run: { ...base.run, tools: [...base.run.tools, 'skill_read'] },
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
     callerSkills: ['bird-log', 'tide-tables'],
   });
 
@@ -349,7 +349,7 @@ test('it refuses a skill that the caller may not use, and names it', () => {
 
   const planned = planWorkerRun({
     ...base,
-    run: { ...base.run, tools: [...base.run.tools, 'skill_read'] },
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
     callerSkills: ['tide-tables'],
     call: { ...base.call, skills: ['tide-tables', 'bird-log'] },
   });
@@ -372,6 +372,6 @@ test('it refuses a skill when the caller holds no tool that reads one', () => {
 
   expect(planned).toStrictEqual({
     status: 'refused',
-    sentence: expect.toInclude('skill_read'),
+    sentence: expect.toInclude('skill.read'),
   });
 });

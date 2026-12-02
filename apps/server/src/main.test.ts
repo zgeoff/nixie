@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readRecordEvents } from '@heynixie/api/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { renamedToolNames, toSDKToolName } from '@heynixie/tools/names';
 import { parseFencedResult } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -106,15 +107,15 @@ test('it offers the memory tools, web fetch, the time tool and the log reader to
   expect(names).toIncludeAllMembers([
     'memory.remember',
     'memory.recall',
-    'proposals.pending',
+    'proposal.list_pending',
     'memory.retire',
     'moment.keep',
     'moment.read',
-    'web_fetch',
+    'web.fetch',
     'time.now',
     'log.read',
     'log.read_image',
-    'tasks.list',
+    'task.list',
     'task.message',
     'task.start',
     'turn.end_silently',
@@ -497,7 +498,7 @@ test('it lists the proposal the model made when the model calls the pending tool
       },
     },
     { text: 'Noted.' },
-    { toolUse: { name: 'proposals.pending', input: { text: true } } },
+    { toolUse: { name: 'proposal.list_pending', input: { text: true } } },
     { text: 'One proposal waits.' },
   );
 
@@ -516,7 +517,7 @@ test('it lists the proposal the model made when the model calls the pending tool
   const textBlock = z.object({ type: z.literal('text'), text: z.string() });
   const answer = z.object({ content: z.array(textBlock) }).parse(JSON.parse(pending.result));
 
-  expect(pending.name).toBe('proposals.pending');
+  expect(pending.name).toBe('proposal.list_pending');
 
   expect(parseFencedResult(answer)).toMatchObject({
     proposals: [
@@ -1223,5 +1224,47 @@ test('it shreds the conversation through a reset of the conversations, and keeps
     run.records.filter(
       (record) => record.kind === 'erasure.started' && record.payload['kind'] === 'memory_item',
     ),
+  ).toStrictEqual([]);
+});
+
+test('it names each tool of the conversation as service.action, with no clash in the SDK names', async () => {
+  const ctx = await setupTest();
+  const api = await createTestClient(ctx);
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
+
+  await api.client.conversation.send({
+    clientMessageId: crypto.randomUUID(),
+    spans: [],
+    text: 'Hi.',
+    thread: 'conversation',
+  });
+
+  await waitForCondition(() => ctx.guest.turns.length === 1);
+
+  const [received] = ctx.guest.received;
+
+  invariant(received);
+
+  const names = await ctx.readToolNames(received);
+
+  gate.resolve();
+
+  const sdkNames = names.map((name) => toSDKToolName(name));
+  const oldNames = [...renamedToolNames.keys()];
+
+  expect(names).toSatisfyAll((name: string) => /^[a-z]+\.[a-z_]+$/u.test(name));
+  expect(new Set(sdkNames).size).toBe(sdkNames.length);
+  expect(names.filter((name) => oldNames.includes(name))).toStrictEqual([]);
+
+  // an old name collides with a tool of the current names only through its own replacement
+  expect(
+    oldNames.filter((old) => {
+      const clash = names.find((name) => toSDKToolName(name) === toSDKToolName(old));
+
+      return clash !== undefined && clash !== renamedToolNames.get(old);
+    }),
   ).toStrictEqual([]);
 });

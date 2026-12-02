@@ -5,9 +5,9 @@ test('it gives one line for each feature whose tools are in the list, in the ord
   expect(
     collectToolGroupLines(
       [
-        'prompt_read',
-        'forget.stuck',
-        'places.list',
+        'prompt.read',
+        'forget.list_stuck',
+        'place.list',
         'tracker.open',
         'image.draw',
         'coding.start',
@@ -45,7 +45,7 @@ test('it gives no line for a feature that has no tool in the list', () => {
 
 test('it names the person in the lines that speak of them', () => {
   expect(
-    collectToolGroupLines(['gmail.read', 'device.show', 'places.list'], [], {
+    collectToolGroupLines(['gmail.read', 'device.show', 'place.list'], [], {
       ownerName: 'Robin',
       serverDescriptions: {},
     }),
@@ -79,7 +79,7 @@ test('it uses the description of an MCP server from the config', () => {
 
 test('it puts a tool that erases for good in the forgetting group and not in its feature', () => {
   expect(
-    collectToolGroupLines(['phone.forget', 'log.forget', 'notebook.forget'], [], {
+    collectToolGroupLines(['phone.forget', 'forget.message', 'notebook.forget'], [], {
       ownerName: 'Robin',
       serverDescriptions: {},
     }).map((line) => line.id),

@@ -1196,7 +1196,7 @@ test('#approvals.readProposals reads a row by its short ID and leaves out an ID 
   ]);
 });
 
-test('#approvals.listItems shows the kind and the text of the record that a log.forget ask removes, with the counts', async () => {
+test('#approvals.listItems shows the kind and the text of the record that a forget.message ask removes, with the counts', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.api.context);
@@ -1216,7 +1216,7 @@ test('#approvals.listItems shows the kind and the text of the record that a log.
     definitions: ctx.api.context.definitions(),
     thread: 'conversation',
     callSequence: 1,
-    tool: 'log.forget',
+    tool: 'forget.message',
     effects: ['delete'],
     cause: 'ask_rule',
     input: { record: String(message.sequence) },
@@ -1238,7 +1238,7 @@ test('#approvals.listItems shows the kind and the text of the record that a log.
   });
 });
 
-test('#approvals.listItems shows a log.forget ask with no body when its record is not on the thread', async () => {
+test('#approvals.listItems shows a forget.message ask with no body when its record is not on the thread', async () => {
   const ctx = await setupTest();
 
   await createConversationTask(ctx.api.context);
@@ -1247,7 +1247,7 @@ test('#approvals.listItems shows a log.forget ask with no body when its record i
     definitions: ctx.api.context.definitions(),
     thread: 'conversation',
     callSequence: 1,
-    tool: 'log.forget',
+    tool: 'forget.message',
     effects: ['delete'],
     cause: 'ask_rule',
     input: { record: '99999' },

@@ -155,7 +155,7 @@ async function setupTest() {
     buildLongPhrases: (gist: string) =>
       Array.from({ length: 5 }, (_, index) => `${gist} phrase ${String(index)} ${'w'.repeat(40)}`),
     readUsage: async (input: JSONObject) => {
-      const result = await callTool('memory.usage', input);
+      const result = await callTool('memory.list_unused', input);
 
       return usageSchema.parse(result.structuredContent);
     },
@@ -493,14 +493,14 @@ test.each([
   ['no days', {}],
 ])('it refuses %s', async (_name, input) => {
   const ctx = await setupTest();
-  const result = await ctx.callTool('memory.usage', input);
+  const result = await ctx.callTool('memory.list_unused', input);
 
   expect(result.isError).toBe(true);
 });
 
 test.each([[1], [3650]])('it accepts a days of %d', async (days) => {
   const ctx = await setupTest();
-  const result = await ctx.callTool('memory.usage', { days });
+  const result = await ctx.callTool('memory.list_unused', { days });
 
   expect(result.isError).not.toBe(true);
 });

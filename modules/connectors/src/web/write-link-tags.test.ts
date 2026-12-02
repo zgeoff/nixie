@@ -35,7 +35,7 @@ test('#writeLinkTags tags each URL with a number of the session and its host', a
   ]);
 });
 
-test('#writeLinkTags stores each target where web_fetch reads a link of the session', async () => {
+test('#writeLinkTags stores each target where web.fetch reads a link of the session', async () => {
   const ctx = await setupTest();
 
   await writeLinkTags(ctx.log, ctx.run, {

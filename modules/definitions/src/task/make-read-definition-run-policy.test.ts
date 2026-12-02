@@ -76,6 +76,21 @@ test('it overrides each limit the file sets and copies the call caps', async () 
   });
 });
 
+test('it reads a call cap that a stored version keys by an old tool name under the new name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeVersion({
+    name: 'Water',
+    brief: 'Water the plants.',
+    wakeable: false,
+    maxCalls: { 'tasks.list': 2, 'time.now': 4 },
+  });
+
+  const policy = await ctx.readPolicy(ctx.writer.db, 'task-1', 'hash-1');
+
+  expect(policy?.limits.calls).toStrictEqual({ 'task.list': 2, 'time.now': 4 });
+});
+
 test('it parses the report shape of the file', async () => {
   const ctx = await setupTest();
 

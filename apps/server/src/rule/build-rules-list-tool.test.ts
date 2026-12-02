@@ -31,7 +31,7 @@ async function setupTest() {
 
   const list = async () => {
     const outcome = await tool.run(
-      { callID: 'call-1', tool: 'rules.list', input: {}, toolUseID: null },
+      { callID: 'call-1', tool: 'rule.list', input: {}, toolUseID: null },
       buildMockToolContext(),
     );
 
@@ -312,7 +312,7 @@ test('it is allowed under the starter rules in the conversation with no approval
   const decide = readStarterDecisionPoint(() => ctx.tool.declaration);
 
   const decided = await decide(
-    buildPolicyCall({ tool: 'rules.list', toolList: ['rules.list'], context: 'conversation' }),
+    buildPolicyCall({ tool: 'rule.list', toolList: ['rule.list'], context: 'conversation' }),
   );
 
   expect([ctx.tool.declaration.effects, decided.decision.outcome]).toStrictEqual([

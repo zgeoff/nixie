@@ -13,6 +13,10 @@ const defaultOptions: PreviousReleaseReadableOptions = {
   oldestReader: nixieSchema.oldestReader,
 };
 
+// A numbered migration file, such as 0042-hives-migration.ts. The folder's index.ts and the tests
+// are no migrations.
+const migrationFilePattern = /\/\d{4}-[^/]+(?<!\.test)\.ts$/u;
+
 // The previous release writes the schema version of its own migration count, and it opens data
 // that this build migrated only when that version reaches this build's oldest reader. A suite that
 // starts it on such data reads this to know whether that release starts or refuses.
@@ -25,9 +29,7 @@ export async function probePreviousReleaseReadable(
     .cwd(options.gitDir)
     .text();
 
-  const writes = listed
-    .split('\n')
-    .filter((path) => path.endsWith('.ts') && !path.endsWith('.test.ts')).length;
+  const writes = listed.split('\n').filter((path) => migrationFilePattern.test(path)).length;
 
   return writes >= options.oldestReader;
 }

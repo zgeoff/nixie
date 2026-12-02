@@ -183,7 +183,7 @@ under a name, lay the screen out again, and restore the saved layout in one call
     ```bash
     bun verify action layout-on-device --step install --text 'The package is asked for.'
     bun verify conversation turn --message 'Get the ripple counter package approved for the pages.' --reply 'The package is asked for.'
-    bun verify proposals --tool device.addPackage --waiting pending
+    bun verify proposals --tool device.add_package --waiting pending
     bun verify action layout-on-device --step approve-install --text 'Approved.'
     bun verify db query "select name, version from device_packages"
     ```

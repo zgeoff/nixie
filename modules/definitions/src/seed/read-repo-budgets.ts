@@ -1,7 +1,9 @@
 import { budgetPeriods, storedBudgetCountsSchema } from '@heynixie/policy/budget';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
+import { findRenamedBudget } from '../definition/rename-budget-tools';
 import type { DefinitionBudget, DefinitionsInForce } from '../types';
+import { buildBudgetHash } from '../utils/build-budget-hash';
 
 const repoBudgetSchema = z.object({
   id: z.string(),
@@ -18,7 +20,8 @@ type SeedRecordTables = Readonly<{
 }>;
 
 // The budgets that the repo held at the last accepted seed, which a raised limit may still wait on.
-// A seed record from before budgets holds none.
+// A seed record from before budgets holds none. A budget that the record holds under the name of a
+// tool that a release renamed comes back under the current name, as the budget in force does.
 export async function readRepoBudgets(
   db: Kysely<unknown>,
   inForce: DefinitionsInForce,
@@ -30,5 +33,17 @@ export async function readRepoBudgets(
     .where('sequence', '=', inForce.recordSequence)
     .executeTakeFirstOrThrow();
 
-  return repoBudgetsSchema.parse(JSON.parse(record.payload)).repoBudgets ?? [];
+  const stored = repoBudgetsSchema.parse(JSON.parse(record.payload)).repoBudgets ?? [];
+
+  const held = new Set(stored.map((budget) => budget.id));
+
+  return stored.flatMap((budget): DefinitionBudget[] => {
+    const found = findRenamedBudget(budget, held);
+
+    if (found === null) {
+      return [budget];
+    }
+
+    return [{ ...found.budget, hash: buildBudgetHash(found.budget) }];
+  });
 }

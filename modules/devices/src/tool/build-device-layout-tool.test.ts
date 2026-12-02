@@ -117,7 +117,7 @@ test('it keeps the layout of a device that went offline, and lists it', async ()
   await ctx.seed.layout(device.deviceID);
   await ctx.closeStream(device.deviceID, stream);
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     result: {
@@ -171,7 +171,7 @@ test('it keeps the content of each region whose name the new layout keeps, and c
     ],
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     result: {
@@ -220,7 +220,7 @@ test('it blanks a region that a layout dropped when a later layout names it agai
     ],
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     result: { devices: [{ layout: { regions: [{ name: 'pond', kind: null }, {}] } }] },
@@ -304,7 +304,7 @@ test('it removes the layout when it clears one', async () => {
   await ctx.seed.layout(device.deviceID);
 
   const outcome = await ctx.call('device.layout', { device: device.deviceID, clear: true });
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect([outcome, listed]).toMatchObject([
     { status: 'ok', result: { device: device.deviceID, regions: [] } },

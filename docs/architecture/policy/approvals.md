@@ -77,14 +77,14 @@ family. A call by short ID finds the newest row that holds it, and a call by pro
 row, so the approval card, which sends the proposal ID, still answers an older row that shares a
 short ID. Rows made before the lifecycle keep the short IDs they hold.
 
-The model lists and withdraws its proposals with 2 tools. `proposals.pending` lists the open rows
-that the caller proposed, and those of the tasks the caller started itself, closed tasks included: a
-memory row shows its change, gist, topic, reason and, on request, its text, and any other row shows
-the card's sentence. `proposals.withdraw` withdraws the caller's own stake in an open row, one that
-it proposed or that it merged a memory proposal into, and reports a row that closed already. The row
-stays open for the other proposers, and `proposals.proposer_left` records that this proposer no
-longer holds a stake. The last proposer to withdraw closes the row, and the settlement reaches no
-thread of a proposer that left.
+The model lists and withdraws its proposals with 2 tools. `proposal.list_pending` lists the open
+rows that the caller proposed, and those of the tasks the caller started itself, closed tasks
+included: a memory row shows its change, gist, topic, reason and, on request, its text, and any
+other row shows the card's sentence. `proposal.withdraw` withdraws the caller's own stake in an open
+row, one that it proposed or that it merged a memory proposal into, and reports a row that closed
+already. The row stays open for the other proposers, and `proposals.proposer_left` records that this
+proposer no longer holds a stake. The last proposer to withdraw closes the row, and the settlement
+reaches no thread of a proposer that left.
 
 A family's handler supplies `lapseIntervalMs(config, cause)`, which reads `approvals.lapse_days`
 from the server config, and `discard`, which undoes what the proposal held for a decline, a lapse or
@@ -111,8 +111,8 @@ report, and only the first report counts: the call writes a `proposals.seen` rec
 proposals projection folds into the row's `first_seen_at`, and writes nothing for a row that has a
 time already or has closed. Nothing changes on the card for the user.
 
-`proposals.pending` gives the model each open row's `seen` field, `seen <time>` with the time of the
-first report, or `not seen yet`. `rules.list` gives the same field for each pending mandate.
+`proposal.list_pending` gives the model each open row's `seen` field, `seen <time>` with the time of
+the first report, or `not seen yet`. `rule.list` gives the same field for each pending mandate.
 
 ## Listing and reading
 

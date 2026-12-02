@@ -18,7 +18,7 @@ function setupTest() {
 
           await writeFile(
             join(definitions, 'rules', 'start.yaml'),
-            'allow-log-forget:\n  outcome: allow\n  tools: [log.forget]\n',
+            'allow-log-forget:\n  outcome: allow\n  tools: [forget.message]\n',
           );
         },
       });
@@ -78,7 +78,7 @@ test('it removes the record with no approval when the rules allow the tool, and 
   const ctx = await base.startAllowedForget();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'log.forget', input: { record: String(ctx.target) } } },
+    { toolUse: { name: 'forget.message', input: { record: String(ctx.target) } } },
     { text: 'Removed it.' },
   );
 
@@ -106,7 +106,7 @@ test('it ends the turn that made the call, runs its step again on a rebuilt sess
   const ctx = await base.startAllowedForget();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'log.forget', input: { record: String(ctx.target) } } },
+    { toolUse: { name: 'forget.message', input: { record: String(ctx.target) } } },
     { text: 'Removed it.' },
   );
 
@@ -131,7 +131,7 @@ test('it asks first under the starter rules, with the record on the card, and re
   const ctx = await base.startStarterRulesForget();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'log.forget', input: { record: `#${String(ctx.target)}` } } },
+    { toolUse: { name: 'forget.message', input: { record: `#${String(ctx.target)}` } } },
     { text: 'I asked you first.' },
   );
 

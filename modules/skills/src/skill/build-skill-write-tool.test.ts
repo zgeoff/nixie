@@ -65,14 +65,14 @@ test('it proposes a new skill for review and records its files and the run that 
     }),
   ]);
 
-  const tool = registry.findTool('skill_write');
+  const tool = registry.findTool('skill.write');
 
   invariant(tool);
 
   const outcome = await tool.definition.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -169,7 +169,7 @@ test('it adds the matching memory to the result of an applied write as related, 
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text }] },
       toolUseID: null,
     },
@@ -229,7 +229,7 @@ test('it looks nothing up for a write that waits as a proposal', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text }] },
       toolUseID: null,
     },
@@ -280,7 +280,7 @@ test('it records the version in force that a change to a skill would replace', a
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -339,7 +339,7 @@ test('it refuses 2 files at one path, and records no proposal', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -406,7 +406,7 @@ test('it refuses a skill that fails a seed check, and records no proposal', asyn
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -469,7 +469,7 @@ test('it refuses a skill with every problem the seed checks find, and records no
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -539,7 +539,7 @@ test('it refuses files that match the version in force', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -584,7 +584,7 @@ test('it refuses a write before the first seed', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'tide-tables',
         files: [
@@ -611,7 +611,7 @@ test('it refuses a write before the first seed', async () => {
   expect(outcome).toStrictEqual({ status: 'error', message: 'no definitions are in force yet' });
 });
 
-test('it applies a skill at once under an allow rule that names skill_write, and records the rule', async () => {
+test('it applies a skill at once under an allow rule that names skill.write, and records the rule', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -641,14 +641,14 @@ test('it applies a skill at once under an allow rule that names skill_write, and
     }),
   ]);
 
-  const tool = registry.findTool('skill_write');
+  const tool = registry.findTool('skill.write');
 
   invariant(tool);
 
   const outcome = await tool.definition.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'kite-forecast',
         files: [
@@ -689,7 +689,7 @@ test('it applies a skill at once under an allow rule that names skill_write, and
     status: 'applied',
     message:
       'applied kite-forecast under the rule allow-skill-writes; it is in force for new tasks. ' +
-      'Call skill_reload with kite-forecast to use it in this conversation.',
+      'Call skill.reload with kite-forecast to use it in this conversation.',
   });
 
   expect(tool.parseOutput(outcome.result)).toStrictEqual({ isValid: true });
@@ -727,7 +727,7 @@ test('it applies a skill at once under an allow rule that names skill_write, and
   expect(seeds).toStrictEqual(['seed']);
 });
 
-test('it applies a skill that names a place the owner never typed, under an allow rule that names skill_write', async () => {
+test('it applies a skill that names a place the owner never typed, under an allow rule that names skill.write', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -752,7 +752,7 @@ test('it applies a skill that names a place the owner never typed, under an allo
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'kite-report',
         files: [
@@ -785,7 +785,7 @@ test('it applies a skill that names a place the owner never typed, under an allo
   expect(written).toHaveLength(1);
 });
 
-test('it proposes a skill whose version in force moved since the call read it, under an allow rule that names skill_write', async () => {
+test('it proposes a skill whose version in force moved since the call read it, under an allow rule that names skill.write', async () => {
   const ctx = await setupTest();
 
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
@@ -822,7 +822,7 @@ test('it proposes a skill whose version in force moved since the call read it, u
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'kite-forecast',
         files: [
@@ -840,7 +840,7 @@ test('it proposes a skill whose version in force moved since the call read it, u
   const outcome = await tool.run(
     {
       callID: 'call-2',
-      tool: 'skill_write',
+      tool: 'skill.write',
       input: {
         name: 'kite-forecast',
         files: [
@@ -872,6 +872,6 @@ test('it describes a write that a covering rule applies at once, and no approval
     readSkillList: () => [],
   });
 
-  expect(tool.description).toInclude('names skill_write, the write applies at once');
+  expect(tool.description).toInclude('names skill.write, the write applies at once');
   expect(tool.description).not.toInclude('approves each proposal');
 });

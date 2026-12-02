@@ -21,7 +21,7 @@ async function setupTest() {
     sequence,
     file: { eventID: String(sequence), number: 1 },
     readSpentMicros: async () => {
-      const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'listen-day');
+      const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'audio.listen-day');
 
       return ledger?.spentMicros;
     },
@@ -209,7 +209,7 @@ test('it keeps the charge of a call that outlasts its time limit', async () => {
     question: 'what?',
   });
 
-  const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'listen-day');
+  const ledger = await readBudgetLedger(ctx.log.writer.db, ctx.budgets, 'audio.listen-day');
 
   expect([JSON.stringify(reply).includes('no_answer'), ledger?.spentMicros]).toStrictEqual([
     true,

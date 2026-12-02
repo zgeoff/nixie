@@ -16,7 +16,7 @@ export function buildReminderCancelTool(context: RemindersContext): ToolDefiniti
     name: 'reminder.cancel',
     description:
       'Cancels a reminder that is still waiting, so it never fires. Pass its ID from ' +
-      'reminders.list. A reminder that already fired or was cancelled is refused with `refused`.',
+      'reminder.list. A reminder that already fired or was cancelled is refused with `refused`.',
     input: buildReminderInputSchema(reminderCancelInputSchema),
     output: {
       type: 'object',

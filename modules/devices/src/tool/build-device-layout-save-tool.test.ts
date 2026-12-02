@@ -33,7 +33,7 @@ test('it saves the layout under a name and lists the name', async () => {
   await ctx.seed.layout(device.deviceID);
 
   const saved = await ctx.call('device.layout_save', { device: device.deviceID, name: 'evening' });
-  const listed = await ctx.call('device.layouts', { device: device.deviceID });
+  const listed = await ctx.call('device.list_layouts', { device: device.deviceID });
 
   expect([saved, listed]).toStrictEqual([
     { status: 'ok', result: { device: device.deviceID, name: 'evening', replaced: false } },
@@ -83,7 +83,7 @@ test('it replaces a saved layout when a save reuses its name', async () => {
     name: 'evening',
   });
 
-  const listed = await ctx.call('device.layouts', { device: device.deviceID });
+  const listed = await ctx.call('device.list_layouts', { device: device.deviceID });
 
   await ctx.call('device.layout', {
     device: device.deviceID,
@@ -122,7 +122,7 @@ test('it keeps the saved layouts of two devices apart', async () => {
   await ctx.seed.layout(first.deviceID);
   await ctx.call('device.layout_save', { device: first.deviceID, name: 'evening' });
 
-  const listed = await ctx.call('device.layouts', { device: second.deviceID });
+  const listed = await ctx.call('device.list_layouts', { device: second.deviceID });
 
   expect(listed).toStrictEqual({
     status: 'ok',

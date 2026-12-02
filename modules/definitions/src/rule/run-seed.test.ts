@@ -333,7 +333,7 @@ test('it keeps the snapshot under its hash with the revision as its label', asyn
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
 
-  const policy = { rules: [], tools: [{ name: 'web_fetch', effects: ['fetch'] }] };
+  const policy = { rules: [], tools: [{ name: 'web.fetch', effects: ['fetch'] }] };
 
   await runSeed({
     tasks: buildTestTaskSeed(),
@@ -665,8 +665,8 @@ test('it seeds again when a release changes a tool declaration over the same fil
   await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 2\n');
   await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
 
-  const before = { rules: [], tools: [{ name: 'web_fetch', effects: ['fetch'] }] };
-  const after = { rules: [], tools: [{ name: 'web_fetch', effects: ['fetch', 'send'] }] };
+  const before = { rules: [], tools: [{ name: 'web.fetch', effects: ['fetch'] }] };
+  const after = { rules: [], tools: [{ name: 'web.fetch', effects: ['fetch', 'send'] }] };
 
   const first = await runSeed({
     tasks: buildTestTaskSeed(),
@@ -2338,7 +2338,7 @@ test('it stores each accepted version under its hash and reads it back', async (
     persona: 'default',
     memory: 'read',
     log: 'own',
-    tools: ['tasks.list', 'task.message', 'task.report', 'memory.recall'],
+    tools: ['task.list', 'task.message', 'task.report', 'memory.recall'],
     skills: [],
     context: 'fresh',
     wakeable: false,
@@ -3179,14 +3179,22 @@ test('it applies a budget that raises a built-in limit, as one that lowers it', 
     source: ctx.source,
     buildPolicy: () => ({ rules: [], tools: [] }),
     builtInBudgets: [
-      { id: 'search-day', counts: 'tool:search', limitMicros: 5_000_000, period: 'day' },
-      { id: 'search-month', counts: 'tool:search', limitMicros: 50_000_000, period: 'month' },
+      { id: 'web.search-day', counts: 'tool:web.search', limitMicros: 5_000_000, period: 'day' },
+      {
+        id: 'web.search-month',
+        counts: 'tool:web.search',
+        limitMicros: 50_000_000,
+        period: 'month',
+      },
     ],
   });
 
   const rows = await sql`select budget_id from budgets_in_force`.execute(ctx.writer.db);
 
-  expect(rows.rows).toStrictEqual([{ budget_id: 'search-day' }, { budget_id: 'search-month' }]);
+  expect(rows.rows).toStrictEqual([
+    { budget_id: 'web.search-day' },
+    { budget_id: 'web.search-month' },
+  ]);
 });
 
 test('it puts the extras settings in force and in the snapshot hash', async () => {

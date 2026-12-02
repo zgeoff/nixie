@@ -49,7 +49,7 @@ test('it lists a definition in force with no reason', async () => {
       },
       rendered: 'every Friday at 08:00 (UTC)',
       next: 'Fri 12 Mar',
-      tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+      tools: ['task.list', 'task.message', 'task.report', 'time.now'],
       origin: 'definitions',
     },
   ]);
@@ -90,7 +90,7 @@ test('it lists a repo definition that a change removed as removed, with the shor
       },
       rendered: 'every Friday at 08:00 (UTC)',
       next: null,
-      tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+      tools: ['task.list', 'task.message', 'task.report', 'time.now'],
       origin: 'nixie',
     },
   ]);
@@ -124,7 +124,7 @@ test('it lists a disabled definition as disabled', async () => {
       },
       rendered: 'every Friday at 08:00 (UTC)',
       next: null,
-      tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+      tools: ['task.list', 'task.message', 'task.report', 'time.now'],
       origin: 'definitions',
     },
   ]);
@@ -164,7 +164,7 @@ test('it lists a one-shot that has fired as spent', async () => {
       trigger: { at: '2027-03-09T14:00:00Z' },
       rendered: 'once on Tue 9 Mar at 14:00',
       next: null,
-      tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+      tools: ['task.list', 'task.message', 'task.report', 'time.now'],
       origin: 'definitions',
     },
   ]);

@@ -18,7 +18,7 @@ test('it picks only the tasks that read memory for a forgotten memory item or a 
               persona: 'default',
               memory: 'read',
               log: 'own',
-              tools: ['tasks.list', 'task.message'],
+              tools: ['task.list', 'task.message'],
               report: 'wake',
               limits: { turns: 25, dollars: 2 },
             },
@@ -38,7 +38,7 @@ test('it picks only the tasks that read memory for a forgotten memory item or a 
               persona: 'none',
               memory: 'none',
               log: 'own',
-              tools: ['tasks.list', 'task.message'],
+              tools: ['task.list', 'task.message'],
               report: 'wake',
               limits: { turns: 25, dollars: 2 },
             },
@@ -127,7 +127,7 @@ test.each([
         persona: 'default' as const,
         memory,
         log: 'own' as const,
-        tools: ['tasks.list', 'task.message'],
+        tools: ['task.list', 'task.message'],
         report: 'wake' as const,
         limits: { turns: 25, dollars: 2 },
       },
@@ -157,7 +157,7 @@ test.each([
           persona: 'default' as const,
           memory: 'none' as const,
           log,
-          tools: ['tasks.list', 'task.message'],
+          tools: ['task.list', 'task.message'],
           report: 'wake' as const,
           limits: { turns: 25, dollars: 2 },
         },
@@ -170,8 +170,8 @@ test.each([
 });
 
 test.each([
-  ['a task that lists a notebook tool', ['tasks.list', 'notebook.find'], ['reef-census']],
-  ['a task that lists no notebook tool', ['tasks.list', 'task.message'], []],
+  ['a task that lists a notebook tool', ['task.list', 'notebook.find'], ['reef-census']],
+  ['a task that lists no notebook tool', ['task.list', 'task.message'], []],
 ] as const)(
   'it picks %s for a forgotten note, whatever it reads of memory',
   (_title, tools, expected) => {

@@ -94,7 +94,7 @@ export const defaultTrustNegativeAfterMs = 60_000;
 // One tool of a connector. The tool endpoint leaves the tool out when a scope is missing, and the
 // action queue runs `queued` for a tool that runs as an action.
 export interface ConnectorAction {
-  // a read's run returns a ToolOutcome, so it can carry an image or link IDs as web_fetch does
+  // a read's run returns a ToolOutcome, so it can carry an image or link IDs as web.fetch does
   readonly tool: ToolDefinition;
 
   readonly scopes: readonly string[];

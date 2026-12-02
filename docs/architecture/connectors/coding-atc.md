@@ -162,9 +162,9 @@ gateway's token file rotates it with no outage.
   `kill`. `spawn` covers typing into a session as well as a spawn.
 - Each daemon's own config grants `service:nixie` the targets it may use. atc owns that grant. The
   adapter names a configured target in every spawn and keeps only those in every list.
-- A principal's grant reaches every session on its targets, so `coding.sessions` shows the user's
-  own sessions there, and a join can bind one. atc lets nixie's principal stop every session in its
-  reach, so nixie's own `coding.stop` rules decide which sessions it stops.
+- A principal's grant reaches every session on its targets, so `coding.list_sessions` shows the
+  user's own sessions there, and a join can bind one. atc lets nixie's principal stop every session
+  in its reach, so nixie's own `coding.stop` rules decide which sessions it stops.
 
 ## The coding source
 

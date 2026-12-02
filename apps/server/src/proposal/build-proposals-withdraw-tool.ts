@@ -10,14 +10,16 @@ const inputSchema = z.object({ proposalID: z.string().min(1) });
 
 export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinition {
   return {
-    name: 'proposals.withdraw',
+    name: 'proposal.withdraw',
     description:
       "Withdraws an open proposal that you proposed, by its ID, so it leaves the owner's list. " +
       'It says the proposal is withdrawn, or that it is closed already. You cannot withdraw ' +
       "another's proposal.",
     input: {
       type: 'object',
-      properties: { proposalID: { type: 'string', description: 'the ID proposals.pending shows' } },
+      properties: {
+        proposalID: { type: 'string', description: 'the ID proposal.list_pending shows' },
+      },
       required: ['proposalID'],
       additionalProperties: false,
     },

@@ -6,7 +6,7 @@ A job definition may list skills in its `task.yaml`. The job's task pins the lis
 thread with a `skills.pinned` record, and leaves out a skill that the definitions hold and the
 definition does not list. The job run gets the skill tools and the skill catalog for the pinned
 skills only. The pin records are written before the model's turn, so they show nothing of the tools
-or the catalog. In this journey, the job run calls `skill_read` for a skill on the list and one off
+or the catalog. In this journey, the job run calls `skill.read` for a skill on the list and one off
 it, and you check the outcome of each call and the catalog in the system prompt.
 
 Run this journey on `local` only. It needs a start with `NIXIE_VERIFY_JOB_SKILLS=1`, which puts the

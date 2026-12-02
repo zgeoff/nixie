@@ -18,14 +18,14 @@ const listOutput = {
 
 export function buildDevicesListTool(options: DeviceToolOptions): ToolDefinition {
   return {
-    name: 'devices.list',
+    name: 'device.list',
     description:
       'Lists the devices the owner enrolled, each with its `shortID`, name, `deviceKind` (`client` for the ' +
       'browser or app the owner is signed in on, `screen` for a device enrolled with a device code), ' +
       '`onCall` (true for the device that carries the live call), whether its screen and camera ' +
       'are on, whether it is online, the time in milliseconds when it went offline (`offlineSinceMs`, ' +
       'present only for an offline device that had a connection since nixie started), the changes ' +
-      'of it that wake you (`wake`, which devices.watch sets), its screen size in pixels and what ' +
+      'of it that wake you (`wake`, which device.watch sets), its screen size in pixels and what ' +
       'it shows now. The size and what it shows are null while the device is offline. What it ' +
       'shows is a show, the ' +
       'layout while a region shows content, or the idle scene. `layout` is the layout the device ' +

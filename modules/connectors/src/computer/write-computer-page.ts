@@ -9,8 +9,8 @@ import { refuseComputer } from './run-computer-call';
 
 type PageReply = Extract<ComputerReply, { kind: 'page' }>;
 
-// Stores a tab's page as a part set the model can page through with web_fetch, and returns the
-// first part. The stored copy carries a fetch URL that no URL parser accepts, so a later web_fetch
+// Stores a tab's page as a part set the model can page through with web.fetch, and returns the
+// first part. The stored copy carries a fetch URL that no URL parser accepts, so a later web.fetch
 // of the same address never serves a page that a signed-in tab showed.
 export async function writeComputerPage(
   options: ComputerToolOptions,

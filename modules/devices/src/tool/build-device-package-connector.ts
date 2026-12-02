@@ -12,12 +12,12 @@ import type { DeviceToolOptions } from './device-tool-options';
 import type { PackageCallSource } from './run-package-install';
 import { listedFilesLimit, runPackageInstall } from './run-package-install';
 
-const addPackageToolName = 'device.addPackage';
+const addPackageToolName = 'device.add_package';
 
 // A check reads only nixie's own database, so a miss is a miss.
 const trustNegativeAfterMs = 1000;
 
-// The action queue's connector for an approved device.addPackage call. The install of a call whose
+// The action queue's connector for an approved device.add_package call. The install of a call whose
 // outcome is unknown counts when the package of the call's own card is stored, so a retry never
 // answers PACKAGE_KNOWN for an install that went through.
 export function buildDevicePackageConnector(
@@ -35,7 +35,7 @@ export function buildDevicePackageConnector(
       const source = await readSource(attempt.actionID);
 
       if (source === null) {
-        return { kind: 'refused', reason: 'the action holds no call of device.addPackage' };
+        return { kind: 'refused', reason: 'the action holds no call of device.add_package' };
       }
 
       const registryHost = options.fetching && new URL(options.fetching.registry).host;

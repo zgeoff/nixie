@@ -132,7 +132,7 @@ test('it offers to trust the one place that every destination of a held call nam
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'web_fetch',
+    tool: 'web.fetch',
     input: { url: 'https://tickets.example.com/open' },
     destinations: ['https://tickets.example.com/open', 'tickets.example.com'],
   });
@@ -156,7 +156,7 @@ test('it offers no place for a call whose destinations are in two places', async
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'web_fetch',
+    tool: 'web.fetch',
     input: {},
     destinations: ['tickets.example.com', 'news.example.net'],
   });
@@ -170,7 +170,7 @@ test('it offers the place for an ask that a rule made', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'web_fetch',
+    tool: 'web.fetch',
     cause: 'ask_rule',
     input: {},
     destinations: ['tickets.example.com'],
@@ -185,7 +185,7 @@ test('it adds the place at the level of the answer, queues the call and writes n
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'web_fetch',
+    tool: 'web.fetch',
     input: { url: 'https://tickets.example.com/open' },
     destinations: ['tickets.example.com'],
   });
@@ -201,7 +201,7 @@ test('it adds the place at the level of the answer, queues the call and writes n
     listed: places.map((place) => [place.key, place.trust, place.addedBy]),
   }).toStrictEqual({
     outcome: { proposalID: held.row.id, state: 'approved' },
-    queued: ['web_fetch'],
+    queued: ['web.fetch'],
     writtenRules: [],
     listed: [[ctx.site, 'read', 'card']],
   });
@@ -230,7 +230,7 @@ test('it refuses a trust answer for a place that is blocked now, and queues noth
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'web_fetch',
+    tool: 'web.fetch',
     input: {},
     destinations: ['tickets.example.com'],
   });
@@ -249,7 +249,7 @@ test('it refuses a trust answer for a call that carried no offer', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'web_fetch',
+    tool: 'web.fetch',
     input: {},
     destinations: ['tickets.example.com', 'news.example.net'],
   });
@@ -266,7 +266,7 @@ test('it lists each proposed place in words with its level and reason, with no p
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'places.propose',
+    tool: 'place.propose',
     cause: 'always_ask',
     input: ctx.proposal,
     destinations: [],
@@ -292,7 +292,7 @@ test('it adds every place of an approved proposal at its level', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'places.propose',
+    tool: 'place.propose',
     cause: 'always_ask',
     input: ctx.proposal,
     destinations: [],
@@ -313,7 +313,7 @@ test('it adds only the ticked places of an approved proposal', async () => {
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'places.propose',
+    tool: 'place.propose',
     cause: 'always_ask',
     input: ctx.proposal,
     destinations: [],
@@ -333,7 +333,7 @@ test('it leaves the directory as it is for a proposal that ticks nothing', async
   const ctx = await setupTest();
 
   const held = await ctx.hold({
-    tool: 'places.propose',
+    tool: 'place.propose',
     cause: 'always_ask',
     input: ctx.proposal,
     destinations: [],
@@ -354,7 +354,7 @@ test('it lifts a block that an approved proposal names, and never lowers a place
   await ctx.addPlace({ kind: 'site', domain: 'library.example.org', subdomains: true }, 'act');
 
   const held = await ctx.hold({
-    tool: 'places.propose',
+    tool: 'place.propose',
     cause: 'always_ask',
     input: ctx.proposal,
     destinations: [],

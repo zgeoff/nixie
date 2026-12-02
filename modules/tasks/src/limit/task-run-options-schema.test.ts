@@ -8,7 +8,7 @@ function setupTest() {
       profile: null,
       persona: 'none',
       memory: 'none',
-      tools: ['tasks.list'],
+      tools: ['task.list'],
       report: 'wake',
       limits: { turns: 25, dollars: 2 },
       ...extra,

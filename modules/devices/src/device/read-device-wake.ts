@@ -5,7 +5,7 @@ import { deviceWatchSetCodec } from '../record/device-watch-set-codec';
 
 type WakeChange = ReturnType<typeof deviceWatchSetCodec.decode>['wake'][number];
 
-// The changes of a device that wake the model, from the newest devices.watch call for it. A device
+// The changes of a device that wake the model, from the newest device.watch call for it. A device
 // that no call named wakes the model on none.
 export async function readDeviceWake(
   log: Pick<Log, 'writer'>,

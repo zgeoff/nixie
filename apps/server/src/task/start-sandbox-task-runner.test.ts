@@ -120,7 +120,7 @@ function setupTest() {
       gmail.site.addConnection(home.short_id, { isPolled: false });
 
       const registry = buildToolRegistry([
-        ...['tasks.list', 'task.message', 'task.report'].map((name) =>
+        ...['task.list', 'task.message', 'task.report'].map((name) =>
           buildMockToolDefinition({
             name,
             execution: 'direct',
@@ -254,7 +254,7 @@ function setupTest() {
             {
               definitionID: 'water-the-tomatoes',
               definitionHash: 'hash-1',
-              version: { tools: ['tasks.list', 'gmail.search'], connections: pins },
+              version: { tools: ['task.list', 'gmail.search'], connections: pins },
             },
           ),
         runFire: async (taskID: string) => {
@@ -477,7 +477,7 @@ test("it gives a stranger's tool run the task tools, the clock and the silent en
   const input = taskTurn.frame.input.map((message) => message.text).join('\n');
 
   expect(tools).toIncludeSameMembers([
-    'tasks.list',
+    'task.list',
     'task.message',
     'task.report',
     'time.now',

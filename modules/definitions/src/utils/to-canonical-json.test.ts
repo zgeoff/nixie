@@ -8,8 +8,8 @@ test('it sorts the keys of every object, nested ones included', () => {
 });
 
 test('it gives the same text for the same object built in any key order', () => {
-  expect(toCanonicalJSON({ name: 'web_fetch', effects: ['fetch'] })).toBe(
-    toCanonicalJSON({ effects: ['fetch'], name: 'web_fetch' }),
+  expect(toCanonicalJSON({ name: 'web.fetch', effects: ['fetch'] })).toBe(
+    toCanonicalJSON({ effects: ['fetch'], name: 'web.fetch' }),
   );
 });
 

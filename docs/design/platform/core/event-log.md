@@ -96,7 +96,7 @@ transaction, so a projection never disagrees with the log at a commit. The core 
 - **Actions:** each queued action and its outcome, covered in
   [actions](../../../architecture/core/actions.md).
 - **Tasks:** one row per task with its status, last update and what it waits on, which the
-  conversation's `tasks.list` tool and the dashboard read.
+  conversation's `task.list` tool and the dashboard read.
 
 Every projection can be dropped and rebuilt by folding the log from the first record. A rebuild test
 in CI folds a recorded log and compares the result with the live tables.
@@ -104,7 +104,7 @@ in CI folds a recorded log and compares the result with the live tables.
 ## The dashboard and the live view
 
 The dashboard, the live view and the conversation read the same projections, so you and the
-conversation see the same state. The conversation reads that state with `tasks.list` when it needs
+conversation see the same state. The conversation reads that state with `task.list` when it needs
 it. The live view opens a task and reads its records as a conversation, with each tool call,
 decision and worker transcript expandable.
 

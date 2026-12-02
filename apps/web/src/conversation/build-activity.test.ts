@@ -30,7 +30,7 @@ test('it gives a worker run one line in the step of its call, and leaves its too
       shortID: 'w7k2m9qa4x',
       callID: 'call-1',
       model: 'test-model',
-      tools: ['web_fetch'],
+      tools: ['web.fetch'],
       limits: { minutes: 5, turns: 8, tokens: 100_000, dollars: 0.5 },
       isTaskLimit: false,
     },
@@ -43,7 +43,7 @@ test('it gives a worker run one line in the step of its call, and leaves its too
       callID: 'call-2',
       input: { url: 'https://seeds.test/list' },
       runID: 'w1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
     },
   });
 
@@ -200,7 +200,7 @@ test('it keeps each message on its own and folds a step into one group', () => {
   const called = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 3,
-    toolCall: { callID: 'call-1', input: { url: 'https://theverge.com/' }, tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', input: { url: 'https://theverge.com/' }, tool: 'web.fetch' },
   });
 
   const result = buildMockLogRecord({
@@ -225,7 +225,7 @@ test('it keeps each message on its own and folds a step into one group', () => {
             input: { url: 'https://theverge.com/' },
             outcome: 'result',
             result: { kind: 'tool_result', sequence: 4, thread: 'conversation' },
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         durationMs: expect.toBeNumber(),
@@ -503,7 +503,7 @@ test('it closes a step that started before the page at its end record, with its 
   const called = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 41,
-    toolCall: { callID: 'call-1', tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', tool: 'web.fetch' },
   });
 
   const result = buildMockLogRecord({
@@ -529,7 +529,7 @@ test('it closes a step that started before the page at its end record, with its 
           callID: 'call-1',
           outcome: 'error',
           result: { kind: 'tool_result', sequence: 42, thread: 'conversation' },
-          tool: 'web_fetch',
+          tool: 'web.fetch',
         },
       ],
       error: 'the fetch timed out',
@@ -559,7 +559,7 @@ test.each([
   const called = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 1,
-    toolCall: { callID: 'call-1', tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', tool: 'web.fetch' },
   });
 
   const end = buildMockLogRecord({ kind, sequence: 2 });
@@ -605,13 +605,13 @@ test('it joins each result to its call by the call ID', () => {
   const first = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 2,
-    toolCall: { callID: 'call-a', input: { url: 'https://a.test/' }, tool: 'web_fetch' },
+    toolCall: { callID: 'call-a', input: { url: 'https://a.test/' }, tool: 'web.fetch' },
   });
 
   const second = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 3,
-    toolCall: { callID: 'call-b', input: { url: 'https://b.test/' }, tool: 'web_fetch' },
+    toolCall: { callID: 'call-b', input: { url: 'https://b.test/' }, tool: 'web.fetch' },
   });
 
   const secondResult = buildMockLogRecord({
@@ -623,12 +623,12 @@ test('it joins each result to its call by the call ID', () => {
   expect(buildActivity([started, first, second, secondResult])).toMatchObject([
     {
       calls: [
-        { callID: 'call-a', input: { url: 'https://a.test/' }, tool: 'web_fetch' },
+        { callID: 'call-a', input: { url: 'https://a.test/' }, tool: 'web.fetch' },
         {
           callID: 'call-b',
           input: { url: 'https://b.test/' },
           outcome: 'error',
-          tool: 'web_fetch',
+          tool: 'web.fetch',
         },
       ],
     },
@@ -827,7 +827,7 @@ test('it marks a tool call removed when its result record is removed', () => {
   const called = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 2,
-    toolCall: { callID: 'call-1', tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', tool: 'web.fetch' },
   });
 
   const result = buildMockLogRecord({
@@ -848,7 +848,7 @@ test('it marks a tool call removed when its result record is removed', () => {
       isRemoved: true,
       outcome: 'result',
       result: { kind: 'tool_result', sequence: 3, thread: 'conversation' },
-      tool: 'web_fetch',
+      tool: 'web.fetch',
     },
   ]);
 });
@@ -860,14 +860,14 @@ test('it names the record and thread of a call result, and none for a call witho
     kind: 'tool_called',
     sequence: 2,
     thread: 'conversation',
-    toolCall: { callID: 'call-1', tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', tool: 'web.fetch' },
   });
 
   const answered = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 3,
     thread: 'conversation',
-    toolCall: { callID: 'call-2', tool: 'web_fetch' },
+    toolCall: { callID: 'call-2', tool: 'web.fetch' },
   });
 
   const result = buildMockLogRecord({
@@ -1026,7 +1026,7 @@ test('it splits a step of text, tool, text, tool and text at each reply', () => 
   const calledA = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 3,
-    toolCall: { callID: 'call-a', input: {}, tool: 'web_fetch' },
+    toolCall: { callID: 'call-a', input: {}, tool: 'web.fetch' },
   });
 
   const resultA = buildMockLogRecord({
@@ -1133,7 +1133,7 @@ test('it keeps the status of a running step on its last segment', () => {
   const called = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 2,
-    toolCall: { callID: 'call-a', input: {}, tool: 'web_fetch' },
+    toolCall: { callID: 'call-a', input: {}, tool: 'web.fetch' },
   });
 
   const reply = buildMockLogRecord({ kind: 'model.reply', message: { text: 'One.' }, sequence: 3 });
@@ -1161,7 +1161,7 @@ test('it splits a step around an owner message that landed inside it', () => {
   const calledA = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 2,
-    toolCall: { callID: 'call-a', input: {}, tool: 'web_fetch' },
+    toolCall: { callID: 'call-a', input: {}, tool: 'web.fetch' },
   });
 
   const question = buildMockLogRecord({
@@ -1286,7 +1286,7 @@ test('it keeps a call with its result when an owner message lands between them',
   const called = buildMockLogRecord({
     kind: 'tool_called',
     sequence: 2,
-    toolCall: { callID: 'call-a', input: { url: 'https://a.test/' }, tool: 'web_fetch' },
+    toolCall: { callID: 'call-a', input: { url: 'https://a.test/' }, tool: 'web.fetch' },
   });
 
   const question = buildMockLogRecord({
@@ -1310,7 +1310,7 @@ test('it keeps a call with its result when an owner message lands between them',
         ? { calls: item.calls.map((call) => [call.callID, call.tool, call.outcome]) }
         : { message: item.record.sequence },
     ),
-  ).toStrictEqual([{ calls: [['call-a', 'web_fetch', 'result']] }, { message: 3 }]);
+  ).toStrictEqual([{ calls: [['call-a', 'web.fetch', 'result']] }, { message: 3 }]);
 });
 
 test('it collects a file sent across an owner message in the segment of its call', () => {

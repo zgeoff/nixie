@@ -88,7 +88,7 @@ export function buildUsageTool(
   options: Pick<RecallLineOptions, 'clock' | 'defaultZone'>,
 ): ToolDefinition {
   return {
-    name: 'memory.usage',
+    name: 'memory.list_unused',
     description:
       'Lists the active items that no search or push surfaced in the last days days, leaving out ' +
       'pinned items, with the ' +

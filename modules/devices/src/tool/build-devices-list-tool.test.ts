@@ -8,7 +8,7 @@ function setupTest() {
 test('it lists an enrolled device with its screen off and nothing it shows', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device({ name: 'desk panel' });
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toStrictEqual({
     status: 'ok',
@@ -44,7 +44,7 @@ test('it gives an online device its size and what it shows', async () => {
     minutes: 10,
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toStrictEqual({
     status: 'ok',
@@ -81,7 +81,7 @@ test('it names the image an online device shows', async () => {
     content: { kind: 'image', image: 'k3x9m2p7qa', fit: 'fill' },
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     result: { devices: [{ showing: { kind: 'image', image: 'k3x9m2p7qa', until: null } }] },
@@ -96,7 +96,7 @@ test('it lists the screen as idle when no region shows content and no show cover
 
   await ctx.seed.layout(device.deviceID);
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({ result: { devices: [{ showing: { kind: 'idle' } }] } });
 });
@@ -114,7 +114,7 @@ test('it lists the screen as the layout when a region has a background and no sh
     regions: [{ name: 'garden', column: 1, row: 1, background: 'teal' }],
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({ result: { devices: [{ showing: { kind: 'layout' } }] } });
 });
@@ -133,7 +133,7 @@ test('it lists the screen as the layout when a region shows content and no show 
     content: { kind: 'markdown', markdown: 'Bins go out tonight' },
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({ result: { devices: [{ showing: { kind: 'layout' } }] } });
 });
@@ -147,7 +147,7 @@ test('it gives an offline device the time its last connection closed', async () 
 
   await ctx.closeStream(device.deviceID, stream);
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     result: { devices: [{ online: false, offlineSinceMs: closedAtMs }] },
@@ -163,7 +163,7 @@ test('it keeps a device online in the list for 60 s after its last connection cl
   stream.close();
   ctx.clock.advance(59_000);
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({ result: { devices: [{ online: true }] } });
 });
@@ -172,7 +172,7 @@ test('it lists a client device and a screen device by their kind', async () => {
   const ctx = await setupTest();
   const client = await ctx.seed.device({ name: 'kitchen laptop', deviceKind: 'client' });
   const screen = await ctx.seed.device({ name: 'hall panel', deviceKind: 'screen' });
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toStrictEqual({
     status: 'ok',
@@ -192,7 +192,7 @@ test('it marks only the device of the call-carrying session onCall', async () =>
 
   ctx.setCallSession(carrier.identityID);
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toStrictEqual({
     status: 'ok',
@@ -208,7 +208,7 @@ test('it marks only the device of the call-carrying session onCall', async () =>
 test('it marks no device onCall while no call is live', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device({ name: 'kitchen laptop', deviceKind: 'client' });
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toStrictEqual({
     status: 'ok',

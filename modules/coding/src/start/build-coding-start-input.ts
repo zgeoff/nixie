@@ -34,7 +34,7 @@ export function buildCodingStartInput(settings: CodingSettings): JSONObject {
       session: {
         type: 'string',
         description:
-          'joins a running session by its ID from coding.sessions, and sends it nothing; leave ' +
+          'joins a running session by its ID from coding.list_sessions, and sends it nothing; leave ' +
           'out repo',
       },
       wake: {

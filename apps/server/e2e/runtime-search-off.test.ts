@@ -17,7 +17,7 @@ test('it registers no search tool and reports search off when the config has no 
 
   expect({
     hasConversationTool: names.includes('task.start'),
-    hasSearchTool: names.includes('search'),
+    hasSearchTool: names.includes('web.search'),
     isSearchOn: read.features.includes('search'),
   }).toStrictEqual({ hasConversationTool: true, hasSearchTool: false, isSearchOn: false });
 });
@@ -55,7 +55,7 @@ test('it registers the search tool and reports search on when the config has a s
   const read = await api.client.nixie.read();
 
   expect({
-    hasSearchTool: names.includes('search'),
+    hasSearchTool: names.includes('web.search'),
     isSearchOn: read.features.includes('search'),
   }).toStrictEqual({ hasSearchTool: true, isSearchOn: true });
 });

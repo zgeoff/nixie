@@ -7,7 +7,7 @@ export interface RuleCondition {
 
   // 'you' for a rule from the definitions repo, from your edit through rules.editProposedRule or
   // from a mandate you proposed; 'nixie' for a rule of a mandate nixie proposed through
-  // rules.propose_mandate
+  // rule.propose_mandate
   readonly noteBy: 'you' | 'nixie';
 
   // the view as one sentence, built here so every client shows the same words

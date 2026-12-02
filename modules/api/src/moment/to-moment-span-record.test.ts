@@ -28,7 +28,7 @@ test('it carries the tool of a call and none of its input', () => {
     recordedAt: new Date('2026-10-10T12:00:01Z'),
     kind: 'tool_called',
     thread: 'conversation',
-    payload: { callID: 'call-1', runID: 'run-1', tool: 'web_fetch', toolUseID: 'use-1' },
+    payload: { callID: 'call-1', runID: 'run-1', tool: 'web.fetch', toolUseID: 'use-1' },
     erasable: { status: 'readable', fields: { input: { url: 'https://example.com/' } } },
   });
 
@@ -39,7 +39,7 @@ test('it carries the tool of a call and none of its input', () => {
     recordedAt: new Date('2026-10-10T12:00:01Z'),
     sequence: 5,
     text: null,
-    tool: 'web_fetch',
+    tool: 'web.fetch',
   });
 });
 

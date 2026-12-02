@@ -7,9 +7,9 @@ test('it names the tool once with the host and path of each page it fetched', ()
     formatStepSummary(
       buildMockStepActivity({
         calls: [
-          { callID: 'a', input: { url: 'https://www.theverge.com/' }, tool: 'web_fetch' },
-          { callID: 'b', input: { url: 'https://arstechnica.com/gadgets/' }, tool: 'web_fetch' },
-          { callID: 'c', input: { url: 'https://news.ycombinator.com/' }, tool: 'web_fetch' },
+          { callID: 'a', input: { url: 'https://www.theverge.com/' }, tool: 'web.fetch' },
+          { callID: 'b', input: { url: 'https://arstechnica.com/gadgets/' }, tool: 'web.fetch' },
+          { callID: 'c', input: { url: 'https://news.ycombinator.com/' }, tool: 'web.fetch' },
         ],
       }),
     ),
@@ -27,7 +27,7 @@ test('it labels a fetch by link ID with the host and path of the same fetch by U
           content,
           input: { url: 'https://www.tidecharts.test/harbours/north-bay' },
           outcome: 'result',
-          tool: 'web_fetch',
+          tool: 'web.fetch',
         },
       ],
     }),
@@ -36,7 +36,7 @@ test('it labels a fetch by link ID with the host and path of the same fetch by U
   const byID = formatStepSummary(
     buildMockStepActivity({
       calls: [
-        { callID: 'a', content, input: { link: 'L12' }, outcome: 'result', tool: 'web_fetch' },
+        { callID: 'a', content, input: { link: 'L12' }, outcome: 'result', tool: 'web.fetch' },
       ],
     }),
   );
@@ -55,7 +55,7 @@ test('it labels a fetch that a redirect moved with the page it ended at', () => 
             content: { result: { url: 'https://docs.kettle.test/guide/brewing' } },
             input: { url: 'https://kettle.test/docs' },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
       }),
@@ -73,7 +73,7 @@ test('it leaves the query and fragment out of the path of a fetched page', () =>
             content: { result: { url: 'https://maps.lantern.test/trails?near=ridge#top' } },
             input: { link: 'L3' },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
       }),
@@ -91,7 +91,7 @@ test('it names the link ID of a fetch by ID that returned no page', () => {
             content: { message: 'L40 is not a link from this session.' },
             input: { link: 'L40' },
             outcome: 'error',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
       }),
@@ -122,7 +122,7 @@ test('it lists each tool of a step that called several', () => {
     formatStepSummary(
       buildMockStepActivity({
         calls: [
-          { callID: 'a', input: { url: 'https://example.com/' }, tool: 'web_fetch' },
+          { callID: 'a', input: { url: 'https://example.com/' }, tool: 'web.fetch' },
           { callID: 'b', input: { text: 'remember the milk' }, tool: 'test.send' },
         ],
       }),
@@ -148,17 +148,17 @@ test('it names a tool alone when its input holds no text', () => {
 
 test('it clips a long target', () => {
   const step = buildMockStepActivity({
-    calls: [{ callID: 'a', input: { query: 'a'.repeat(80) }, tool: 'search' }],
+    calls: [{ callID: 'a', input: { query: 'a'.repeat(80) }, tool: 'web.search' }],
   });
 
-  expect(formatStepSummary(step)).toBe(`task · search: ${'a'.repeat(60)}…`);
+  expect(formatStepSummary(step)).toBe(`task · web search: ${'a'.repeat(60)}…`);
 });
 
 test('it says how a step that has not ended stands', () => {
   expect(
     formatStepSummary(
       buildMockStepActivity({
-        calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web_fetch' }],
+        calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web.fetch' }],
         status: 'running',
       }),
     ),

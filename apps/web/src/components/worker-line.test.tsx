@@ -26,7 +26,7 @@ test('it shows the collapsed line with its outcome and usage, and the question, 
             input: { url: 'https://seeds.test/list' },
             outcome: 'result',
             runID: 'w1',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         end: {

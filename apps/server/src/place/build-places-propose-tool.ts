@@ -6,7 +6,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 // the call runs once it is approved, to report where each place stands.
 export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDefinition {
   return {
-    name: 'places.propose',
+    name: 'place.propose',
     description:
       'Asks you to trust one or more places, each at a level, with the reason for each. Reach for it ' +
       'when work keeps needing a site, address or number that nixie does not yet trust. Name a ' +

@@ -175,7 +175,7 @@ test('it refuses an unknown ID', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'no task you can close has the ID nosuchtask; tasks.list gives the IDs',
+    message: 'no task you can close has the ID nosuchtask; task.list gives the IDs',
   });
 });
 

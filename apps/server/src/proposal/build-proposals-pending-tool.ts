@@ -50,7 +50,7 @@ const pendingOutput = {
 
 export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefinition {
   return {
-    name: 'proposals.pending',
+    name: 'proposal.list_pending',
     description:
       "Lists the proposals that still wait for the owner's review: yours, and those of every task " +
       'you started. Each row has its ID, its family, the task that made it and when it lapses. A ' +

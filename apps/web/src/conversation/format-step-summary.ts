@@ -80,7 +80,7 @@ export function formatTarget(call: ToolActivity): string | undefined {
 const fetchResultSchema = z.object({ result: z.object({ url: z.string() }) });
 
 function findFinalURL(call: ToolActivity): string | undefined {
-  return call.tool === 'web_fetch'
+  return call.tool === 'web.fetch'
     ? fetchResultSchema.safeParse(call.content).data?.result.url
     : undefined;
 }

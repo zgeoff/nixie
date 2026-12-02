@@ -461,7 +461,7 @@ holds it, and loses its key then, so no gist outlives its item.
 
 ### The folded order
 
-`memory.fold` sets, for a topic of one subject, whether the folded rows of
+`memory.set_fold` sets, for a topic of one subject, whether the folded rows of
 [the memory index](./context.md#the-memory-index) show the newest or the oldest 3 items. The default
 is the newest. The topic is the part before the first slash, and the setting covers the topic's row
 and each sub-topic under it. The call refuses a topic that no active item holds under that subject.
@@ -573,11 +573,11 @@ The runner enforces these rules:
   called it.
 - Stuck forgets are read from the open erasures in the log and need no record of their own. The web
   client shows a "forget stuck" notice with a retry button, through `erasure.readStuck` and
-  `erasure.retryStuck`. The conversation's model lists stuck forgets with the `forget.stuck` tool
-  and runs them again with `forget.retry`. A retry only finishes a forget that a checked action or
-  the host already started, so the model still never starts one. Each shows the kind, the short ID
-  and the minutes open, never the erasure's own ID. A retry goes through the runner's queue, so it
-  never runs beside the watch's retry.
+  `erasure.retryStuck`. The conversation's model lists stuck forgets with the `forget.list_stuck`
+  tool and runs them again with `forget.retry`. A retry only finishes a forget that a checked action
+  or the host already started, so the model still never starts one. Each shows the kind, the short
+  ID and the minutes open, never the erasure's own ID. A retry goes through the runner's queue, so
+  it never runs beside the watch's retry.
 
 The projections fold `erasure.started` and `erasure.finished` for the kind `memory_item`, as they
 folded the earlier `memory.forget_started` and `memory.forgotten`. `erasure.started` marks the item
@@ -611,10 +611,10 @@ included. A route replies pending when a step after the starts fails, and the re
 forget. The page keeps its retry control on a pending reply.
 
 The model has no tool that forgets an item. It forgets a record of its own thread only through the
-[`log.forget` tool](../channels/api.md#the-logforget-tool), under the user's rules. The model's
-`forget.retry` only finishes a forget that a checked action or the host started. The runner still
-records `by` as `assistant` for a forget whose provenance is not the owner's, so a later tool needs
-no change to the record.
+[`forget.message` tool](../channels/api.md#the-forgetmessage-tool), under the user's rules. The
+model's `forget.retry` only finishes a forget that a checked action or the host started. The runner
+still records `by` as `assistant` for a forget whose provenance is not the owner's, so a later tool
+needs no change to the record.
 
 The migration that moved items onto the runner raises the oldest reader. The release before
 registers only moments, so it cannot finish an open `memory_item` erasure and refuses to open a
@@ -670,17 +670,17 @@ a bulk forget of retired items.
 
 ## The model's tools
 
-| Tool              | Effect         | Does                                                            |
-| ----------------- | -------------- | --------------------------------------------------------------- |
-| `memory.recall`   | `read`         | Recalls items by query, by ID, by topic or a page at a time     |
-| `memory.usage`    | `read`         | Lists the unpinned active items that no search or push surfaced |
-| `memory.remember` | `memory_write` | Creates an item, with a quote or a photo as its source          |
-| `memory.edit`     | `memory_write` | Edits an item at a revision it read, with a quote               |
-| `memory.retire`   | `memory_write` | Retires an item at a revision it read, with an intent quote     |
-| `memory.pin`      | `memory_write` | Pins an item at a revision it read, or asks to                  |
-| `memory.unpin`    | `note`         | Takes an item out of the pinned core                            |
-| `memory.retopic`  | `memory_write` | Moves a topic, or a list of items, to a topic and subject       |
-| `memory.fold`     | `note`         | Sets the order a topic's folded rows show their items in        |
+| Tool                 | Effect         | Does                                                            |
+| -------------------- | -------------- | --------------------------------------------------------------- |
+| `memory.recall`      | `read`         | Recalls items by query, by ID, by topic or a page at a time     |
+| `memory.list_unused` | `read`         | Lists the unpinned active items that no search or push surfaced |
+| `memory.remember`    | `memory_write` | Creates an item, with a quote or a photo as its source          |
+| `memory.edit`        | `memory_write` | Edits an item at a revision it read, with a quote               |
+| `memory.retire`      | `memory_write` | Retires an item at a revision it read, with an intent quote     |
+| `memory.pin`         | `memory_write` | Pins an item at a revision it read, or asks to                  |
+| `memory.unpin`       | `note`         | Takes an item out of the pinned core                            |
+| `memory.retopic`     | `memory_write` | Moves a topic, or a list of items, to a topic and subject       |
+| `memory.set_fold`    | `note`         | Sets the order a topic's folded rows show their items in        |
 
 Each tool runs direct, and the user's rules decide each call by its effect or its name. The starter
 rules `allow-reads` and `allow-notes` allow `read` and `note`. No starter rule allows
@@ -706,7 +706,7 @@ line names the version that replaced or retired it. A stale revision, a missing 
 state returns to the model as the tool's refusal, so the model reads the item again. The model can
 retire, pin and unpin an item and can never restore, undo or forget one ([pins](./writes.md#pins)).
 
-`proposals.pending` lists the pending proposals of the model and of the tasks it started, so the
+`proposal.list_pending` lists the pending proposals of the model and of the tasks it started, so the
 model knows what it proposed after a compaction drops the turn it proposed in, and never proposes a
 change that already waits ([approvals](../policy/approvals.md#one-lifecycle)). A memory proposal
 shows its change, gist, topic and review reason, and its text on request. The tool lists and never

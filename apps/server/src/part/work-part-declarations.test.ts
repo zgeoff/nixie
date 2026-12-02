@@ -68,7 +68,7 @@ test('it logs a skill export that fails at the error level', async () => {
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'skill_write',
+        name: 'skill.write',
         input: {
           name: 'tide-tables',
           files: [

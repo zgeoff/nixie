@@ -4,6 +4,7 @@ import type { Lease } from '@heynixie/tasks/runner';
 import { startLeaseRenewal, waitAtFaultPoint } from '@heynixie/tasks/runner';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { LeaseLostError } from '@heynixie/tasks/task';
+import { findRenamedToolName } from '@heynixie/tools/names';
 import type { ActionsTables, OutcomeReason } from '../types';
 import type { ActionAttemptOptions } from './action-attempt-options';
 import { buildAttemptKey } from './build-attempt-key';
@@ -84,7 +85,7 @@ async function writeUnknown(
     attempt: attempt.attempt,
     reason: unknown.reason,
     details: unknown.details,
-    connector: options.connectors.get(claimed.action.tool),
+    connector: findActionConnector(options.connectors, claimed.action.tool),
     now: context.clock.now(),
   });
 
@@ -100,13 +101,24 @@ async function writeUnknown(
   }
 }
 
+// An action queued before a release renamed its tool names the old name until the migration or a
+// rebuild of the projection writes the new one.
+function findActionConnector(
+  connectors: ActionAttemptOptions['connectors'],
+  tool: string,
+): ActionConnector | undefined {
+  const renamed = findRenamedToolName(tool);
+
+  return connectors.get(tool) ?? (renamed === null ? undefined : connectors.get(renamed));
+}
+
 async function runAttempt(
   context: TasksContext,
   claimed: Omit<Attempt, 'attempt'>,
   options: ActionAttemptOptions,
 ): Promise<void> {
   const attempt = { ...claimed, attempt: claimed.action.attempt_count + 1 };
-  const connector = options.connectors.get(claimed.action.tool);
+  const connector = findActionConnector(options.connectors, claimed.action.tool);
 
   const queued = await readQueuedCall(context, claimed.action);
 

@@ -120,7 +120,7 @@ renders nothing while every connection works. The two index lines come last, and
 budget is above 0. They come from the same read of the memory as the index block, so they match it.
 Every value is a name, a time or a count, so the opening record holds them with no free text.
 Mandates stay out of the block, because nixie can propose one at any time in a session: it reads
-them with the [`rules.list` tool](../policy/rules.md#reading-mandates-and-rules).
+them with the [`rule.list` tool](../policy/rules.md#reading-mandates-and-rules).
 
 ## The brief
 

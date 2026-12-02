@@ -122,7 +122,7 @@ implies another, and a sooner expiry. An allow narrows when the new match lies i
 and an ask or a deny narrows when the old match lies inside the new one. An edit that changes only
 the note leaves the match the same, so it is unchanged. A lift widens when an edit adds one, raises
 `perAction` or names another budget, and narrows when an edit removes one or lowers `perAction`. An
-allow that comes to list `skill_write` by its exact name widens, even when the name narrows its
+allow that comes to list `skill.write` by its exact name widens, even when the name narrows its
 match, because that name lets a skill write apply at once, as
 [Writes under a rule](../core/skills.md#writes-under-a-rule) describes. An allow that drops the name
 narrows.
@@ -248,7 +248,7 @@ between an answer and its check loses no proposal. An approved proposed rule goe
 
 A mandate gives nixie authority for a period. It holds 1 to 10 allow rules that share a mandate ID
 and an expiry, and the user proposes it in the web client's mandates page or through the
-conversation tool `rules.propose_mandate`, which only the conversation holds and which declares the
+conversation tool `rule.propose_mandate`, which only the conversation holds and which declares the
 `note` effect, because its call writes a proposal and nothing else. `policy.mandates.max_hours`
 limits the expiry, counted from the proposal, and the default expiry is the next midnight in the
 user's time zone. The tool's description states that limit, read from the setting, so nixie knows
@@ -284,7 +284,7 @@ and, for a rule that reaches memory, the memory writes it will not cover
 
 ### Reading mandates and rules
 
-nixie reads its mandates and its standing rules with the conversation tool `rules.list`, which
+nixie reads its mandates and its standing rules with the conversation tool `rule.list`, which
 declares the `read` effect, so the starter rule `allow-reads` lets it through. It returns 2 lists:
 
 - `mandates`: the 50 newest mandates, the newest proposal first. Each holds the proposal's short ID,

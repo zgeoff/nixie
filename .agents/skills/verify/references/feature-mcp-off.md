@@ -2,10 +2,10 @@
 
 Contents: [Journey](#journey), [End state](#end-state).
 
-A nixie whose config has no `mcp` section has no MCP proxy. It offers the model no `mcp.servers`
-tool, answers each MCP procedure with `FEATURE_OFF`, and leaves `mcp` out of the features that
-`nixie.read` reports. The web client hides the MCP servers entry of its menu, and a direct visit to
-`/settings/mcp` shows the page that says the feature is off in this nixie.
+A nixie whose config has no `mcp` section has no MCP proxy. It offers the model no
+`mcp.list_servers` tool, answers each MCP procedure with `FEATURE_OFF`, and leaves `mcp` out of the
+features that `nixie.read` reports. The web client hides the MCP servers entry of its menu, and a
+direct visit to `/settings/mcp` shows the page that says the feature is off in this nixie.
 
 Run this journey on `local` only, on an `up` of its own, because the MCP servers journey needs MCP
 on:

@@ -21,7 +21,7 @@ export function buildDeviceLayoutRestoreTool(options: DeviceToolOptions): ToolDe
       'Puts a saved layout back on a device in one call: its grid and what every region showed ' +
       'when it was saved. It replaces the layout the device holds. A region whose content the ' +
       'owner forgot since comes back blank, and `emptied` names it. A region whose minutes ran ' +
-      'out since the save is blank, as it would be on the device. device.layouts lists the ' +
+      'out since the save is blank, as it would be on the device. device.list_layouts lists the ' +
       'saved names. The screen must be on and the device online.',
     input: {
       type: 'object',

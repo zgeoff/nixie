@@ -24,7 +24,8 @@ async function setupTest() {
   return {
     ...ctx,
     tool,
-    list: () => tool.run(buildMockToolCall({ tool: 'tasks.definitions' }), buildMockToolContext()),
+    list: () =>
+      tool.run(buildMockToolCall({ tool: 'task.list_definitions' }), buildMockToolContext()),
   };
 }
 
@@ -63,7 +64,7 @@ test('it lists a definition from the repo with the default task tools', async ()
           },
           rendered: 'every Friday at 08:00 (UTC)',
           next: 'Fri 12 Mar',
-          tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+          tools: ['task.list', 'task.message', 'task.report', 'time.now'],
           origin: 'definitions',
         },
       ],
@@ -147,7 +148,7 @@ test('it lists a disabled definition as out of force with no next fire', async (
           },
           rendered: 'every Friday at 08:00 (UTC)',
           next: null,
-          tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+          tools: ['task.list', 'task.message', 'task.report', 'time.now'],
           origin: 'definitions',
         },
       ],
@@ -213,7 +214,7 @@ test('it returns an error before the definitions are started', async () => {
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.definitions' }),
+    buildMockToolCall({ tool: 'task.list_definitions' }),
     buildMockToolContext(),
   );
 

@@ -73,14 +73,14 @@ async function setupTest() {
 
     return (url: string) =>
       webFetch.tool.run(
-        { callID: 'call-1', tool: 'web_fetch', input: { url }, toolUseID: null },
+        { callID: 'call-1', tool: 'web.fetch', input: { url }, toolUseID: null },
         {
           callSequence: 1,
           run: {
             runID: 'run-1',
             thread: 'conversation',
             logThread: 'conversation',
-            tools: ['web_fetch'],
+            tools: ['web.fetch'],
             model: { model: 'model-a', profile: 'chat-direct' },
           },
         },
@@ -135,7 +135,7 @@ test.skipIf(!hasImpHost)(
     const outcome = await webFetch.tool.run(
       {
         callID: 'call-1',
-        tool: 'web_fetch',
+        tool: 'web.fetch',
         input: { url: 'https://example.com/' },
         toolUseID: null,
       },
@@ -145,7 +145,7 @@ test.skipIf(!hasImpHost)(
           runID: 'run-1',
           thread: 'conversation',
           logThread: 'conversation',
-          tools: ['web_fetch'],
+          tools: ['web.fetch'],
           model: { model: 'model-a', profile: 'chat-direct' },
         },
       },

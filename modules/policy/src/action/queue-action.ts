@@ -78,7 +78,7 @@ function checkRebuiltHash(
   erasable: ProposedFields,
 ): ProposalRefusal | null {
   const hash = buildActionHash({
-    tool: toCalledTool(payload.tool),
+    tool: payload.hashedTool ?? toCalledTool(payload.tool),
     input: toJSONObject(erasable.input),
     destinations: erasable.destinations.map((destination) => destination.value),
     deadlineAt: payload.deadlineAt ?? null,

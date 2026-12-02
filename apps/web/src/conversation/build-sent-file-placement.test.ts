@@ -174,7 +174,7 @@ test('it places a sent file after the final reply of a step that a reply split',
     buildMockLogRecord({
       kind: 'tool_called',
       sequence: 5,
-      toolCall: { callID: 'call-2', input: {}, tool: 'web_fetch' },
+      toolCall: { callID: 'call-2', input: {}, tool: 'web.fetch' },
     }),
     buildMockLogRecord({ kind: 'model.reply', sequence: 6 }),
     buildMockLogRecord({ kind: 'task.step_committed', sequence: 7 }),

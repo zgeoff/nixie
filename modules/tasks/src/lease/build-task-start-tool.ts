@@ -25,9 +25,9 @@ export function buildTaskStartTool(
       'Give it a short name, such as "Garden plan", and a brief ' +
       'that holds everything the task needs to do the work, because the task sees only its ' +
       'brief and the messages it receives. When a task may already cover the work, check ' +
-      'tasks.list, and pass the work to that task with task.message instead. The task speaks as you ' +
+      'task.list, and pass the work to that task with task.message instead. The task speaks as you ' +
       'unless you set persona to none, and reads your memory only when you set memory to read. ' +
-      'It always holds tasks.list and task.message, and time.now unless you list its tools, ' +
+      'It always holds task.list and task.message, and time.now unless you list its tools, ' +
       'which must be tools you hold yourself. A memory read tool also needs memory set to read. ' +
       "Set log to conversation to let the task read the conversation's log.",
     runner,

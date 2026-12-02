@@ -20,19 +20,19 @@ test('it shows a step with three web fetches as one collapsed line naming the to
             callID: 'a',
             input: { url: 'https://www.theverge.com/' },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
           {
             callID: 'b',
             input: { url: 'https://arstechnica.com/' },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
           {
             callID: 'c',
             input: { url: 'https://news.ycombinator.com/' },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -62,7 +62,7 @@ test('it shows each call with its input and result once its section opens', asyn
             content: { result: { status: 200, text: 'Example Domain' } },
             input: { url: 'https://example.com/' },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -73,7 +73,7 @@ test('it shows each call with its input and result once its section opens', asyn
   await user.click(rendered.getByText('conversation · web fetch: example.com'));
   await user.click(rendered.getByText('Tools 1'));
 
-  const call = rendered.getByRole('region', { name: 'web_fetch' });
+  const call = rendered.getByRole('region', { name: 'web.fetch' });
 
   expect(call).toBeVisible();
   expect(call).toHaveTextContent('"url": "https://example.com/"');
@@ -107,7 +107,7 @@ test('it shows a cut result with a control that loads the whole value in its pla
             isContentCut: true,
             outcome: 'result',
             result: { kind: 'tool_result', sequence: result.sequence, thread: 'k3vq8m2xpa' },
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -118,14 +118,14 @@ test('it shows a cut result with a control that loads the whole value in its pla
   await user.click(rendered.getByText(/^conversation · /u));
   await user.click(rendered.getByText('Tools 1'));
 
-  expect(rendered.getByRole('region', { name: 'web_fetch' })).not.toHaveTextContent(
+  expect(rendered.getByRole('region', { name: 'web.fetch' })).not.toHaveTextContent(
     'THE LAST WORDS',
   );
 
   await user.click(rendered.getByRole('button', { name: 'Load the whole value' }));
 
   await waitFor(() => {
-    expect(rendered.getByRole('region', { name: 'web_fetch' })).toHaveTextContent(
+    expect(rendered.getByRole('region', { name: 'web.fetch' })).toHaveTextContent(
       'the whole text of the page',
     );
   });
@@ -147,7 +147,7 @@ test('it keeps the cut value and offers a retry when the whole value cannot load
             isContentCut: true,
             outcome: 'result',
             result: { kind: 'tool_result', sequence: 9999, thread: 'k3vq8m2xpa' },
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -162,7 +162,7 @@ test('it keeps the cut value and offers a retry when the whole value cannot load
   const failure = await rendered.findByRole('alert');
 
   expect(failure).toHaveTextContent('The whole value did not load.');
-  expect(rendered.getByRole('region', { name: 'web_fetch' })).toHaveTextContent('cut start');
+  expect(rendered.getByRole('region', { name: 'web.fetch' })).toHaveTextContent('cut start');
   expect(rendered.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 
@@ -181,7 +181,7 @@ test('it shows an error with hidden as one JSON object with the message before h
             },
             input: { query: 'tide tables' },
             outcome: 'error',
-            tool: 'search',
+            tool: 'web.search',
           },
         ],
         taskID: 'conversation',
@@ -192,7 +192,7 @@ test('it shows an error with hidden as one JSON object with the message before h
   await user.click(rendered.getByText(/^conversation · /u));
   await user.click(rendered.getByText('Tools 1'));
 
-  const call = rendered.getByRole('region', { name: 'search' });
+  const call = rendered.getByRole('region', { name: 'web.search' });
 
   expect(call).toHaveTextContent(
     '{ "message": "the session ended while the search ran, so it returns no hits", "hidden": { "costUSD": 0.012 } }',
@@ -289,7 +289,7 @@ test('it keeps the toggles of a long input and a long result each with its own t
             content: { result: { text: `result start ${'x'.repeat(2000)}` } },
             input: { url: `https://example.com/input-start-${'a'.repeat(1000)}` },
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
       })}
@@ -435,7 +435,7 @@ test('it opens one section of a step and leaves the others closed', async () => 
   const rendered = render(
     <StepGroup
       step={buildMockStepActivity({
-        calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web_fetch' }],
+        calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web.fetch' }],
         error: 'the model profile is unreachable',
         memories: [],
         status: 'failed',
@@ -459,7 +459,7 @@ test('it closes one section of a step and leaves another open', async () => {
   const rendered = render(
     <StepGroup
       step={buildMockStepActivity({
-        calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web_fetch' }],
+        calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web.fetch' }],
         memories: [],
         taskID: 'conversation',
       })}
@@ -487,7 +487,7 @@ test('it shows a removed tool record as removed, with its result line and no inp
             callID: 'a',
             isRemoved: true,
             outcome: 'result',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -498,9 +498,9 @@ test('it shows a removed tool record as removed, with its result line and no inp
   await user.click(rendered.getByText('conversation · web fetch'));
   await user.click(rendered.getByText('Tools 1'));
 
-  const call = rendered.getByRole('region', { name: 'web_fetch' });
+  const call = rendered.getByRole('region', { name: 'web.fetch' });
 
-  expect(call.textContent).toBe('web_fetch — removedResult (result)');
+  expect(call.textContent).toBe('web.fetch — removedResult (result)');
 });
 
 test('it shows a tool record that fails to decrypt with its name, no input and no result', async () => {
@@ -509,7 +509,7 @@ test('it shows a tool record that fails to decrypt with its name, no input and n
   const rendered = render(
     <StepGroup
       step={buildMockStepActivity({
-        calls: [{ callID: 'a', tool: 'web_fetch' }],
+        calls: [{ callID: 'a', tool: 'web.fetch' }],
         taskID: 'conversation',
       })}
     />,
@@ -518,9 +518,9 @@ test('it shows a tool record that fails to decrypt with its name, no input and n
   await user.click(rendered.getByText(/^conversation · /u));
   await user.click(rendered.getByText('Tools 1'));
 
-  const call = rendered.getByRole('region', { name: 'web_fetch' });
+  const call = rendered.getByRole('region', { name: 'web.fetch' });
 
-  expect(call.textContent).toBe('web_fetchInputnoneResult (waiting)none');
+  expect(call.textContent).toBe('web.fetchInputnoneResult (waiting)none');
 });
 
 test('it shows the forget control under the result of a conversation tool call, and none under the result of a task', async () => {
@@ -538,7 +538,7 @@ test('it shows the forget control under the result of a conversation tool call, 
             input: { url: 'https://example.com/' },
             outcome: 'result',
             result: { kind: 'tool_result', sequence: 5, thread: 'conversation' },
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
           {
             callID: 'b',
@@ -557,7 +557,7 @@ test('it shows the forget control under the result of a conversation tool call, 
   await user.click(rendered.getByText(/^conversation · /u));
   await user.click(rendered.getByText('Tools 2'));
 
-  const conversationCall = within(rendered.getByRole('region', { name: 'web_fetch' }));
+  const conversationCall = within(rendered.getByRole('region', { name: 'web.fetch' }));
   const taskCall = within(rendered.getByRole('region', { name: 'web_search' }));
 
   expect(conversationCall.getByRole('button', { name: 'Forget this result' })).toBeVisible();
@@ -585,7 +585,7 @@ test('it shows the key backup state after the forget of a tool result, in place 
             input: { url: 'https://example.com/' },
             outcome: 'result',
             result: { kind: 'tool_result', sequence: stored.sequence, thread: 'conversation' },
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -603,14 +603,14 @@ test('it shows the key backup state after the forget of a tool result, in place 
 
   const line = await rendered.findByText(/^Key backups: off\./u);
 
-  const call = rendered.getByRole('region', { name: 'web_fetch' });
+  const call = rendered.getByRole('region', { name: 'web.fetch' });
 
   expect(line).toHaveTextContent(
     'Key backups: off. nixie stages no backup, so a backup copied before the forget still holds the record.',
   );
 
   expect(call.textContent).toBe(
-    'web_fetch — removedResult (result)Key backups: off. nixie stages no backup, so a backup copied before the forget still holds the record.',
+    'web.fetch — removedResult (result)Key backups: off. nixie stages no backup, so a backup copied before the forget still holds the record.',
   );
 });
 
@@ -658,7 +658,7 @@ test('it keeps the forget confirmation and retries with the same action ID when 
             input: { url: 'https://example.com/' },
             outcome: 'result',
             result,
-            tool: 'web_fetch',
+            tool: 'web.fetch',
           },
         ],
         taskID: 'conversation',
@@ -681,13 +681,13 @@ test('it keeps the forget confirmation and retries with the same action ID when 
   rendered.rerender(
     <StepGroup
       step={buildMockStepActivity({
-        calls: [{ callID: 'a', isRemoved: true, outcome: 'result', result, tool: 'web_fetch' }],
+        calls: [{ callID: 'a', isRemoved: true, outcome: 'result', result, tool: 'web.fetch' }],
         taskID: 'conversation',
       })}
     />,
   );
 
-  expect(rendered.getByRole('heading', { name: 'web_fetch — removed' })).toBeVisible();
+  expect(rendered.getByRole('heading', { name: 'web.fetch — removed' })).toBeVisible();
   expect(rendered.getByRole('group', { name: 'Forget this tool result' })).toBeVisible();
 
   gate.resolve();

@@ -19,7 +19,7 @@ export interface DeviceWakesOptions {
 }
 
 // Writes a record to the conversation when a device goes online or offline and the list that
-// devices.watch set for it names that change. A device that no call named wakes nothing. It
+// device.watch set for it names that change. A device that no call named wakes nothing. It
 // returns the function that stops it.
 export function startDeviceWakes(options: DeviceWakesOptions): () => void {
   return options.streams.subscribeToStatus((change) => {

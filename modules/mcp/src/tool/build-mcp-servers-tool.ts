@@ -3,12 +3,12 @@ import type { McpServerView } from '../rows/build-server-views';
 import type { Mcp } from '../start-mcp';
 import { renderOutsideText } from './render-outside-text';
 
-// `mcp.servers`: lists every server that is not removed, with its sign-in, its health and each tool
+// `mcp.list_servers`: lists every server that is not removed, with its sign-in, its health and each tool
 // by name with its state and hidden reason. A tool's name and reason come from the server, so each
 // reaches the model fenced as untrusted text. Without a started proxy it answers an error.
 export function buildMcpServersTool(readMcp: () => Mcp | null): ToolDefinition {
   return {
-    name: 'mcp.servers',
+    name: 'mcp.list_servers',
     description:
       'Lists the outside MCP servers, each with its state, sign-in, health and tools, and the reason a tool is hidden.',
     input: { type: 'object', properties: {}, additionalProperties: false },

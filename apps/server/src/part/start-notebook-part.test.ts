@@ -55,7 +55,7 @@ test('it gives the conversation the notebook tools that edit, read and find', as
 
   const edited = await ctx.callTool('notebook.edit', { note, append: ' More.' });
   const read = await ctx.callTool('notebook.read', { note });
-  const history = await ctx.callTool('notebook.history', { note });
+  const history = await ctx.callTool('notebook.read_history', { note });
   const found = await ctx.callTool('notebook.find', {});
 
   expect([

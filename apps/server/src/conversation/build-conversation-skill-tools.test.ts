@@ -129,12 +129,12 @@ function setupTest() {
         );
 
         return runToolCall(
-          { tool: 'skill_write', input, toolUseID: null },
+          { tool: 'skill.write', input, toolUseID: null },
           {
             runID: 'run-1',
             thread: 'conversation',
             logThread: 'conversation',
-            tools: ['skill_write'],
+            tools: ['skill.write'],
             model: { model: 'model-a', profile: 'chat-direct' },
           },
           {
@@ -143,7 +143,7 @@ function setupTest() {
             log: rules.log,
             definitions: () => ({ snapshotHash: inForce?.snapshotHash ?? '' }),
             queue: {
-              enqueue: () => Promise.reject(new Error('skill_write runs direct')),
+              enqueue: () => Promise.reject(new Error('skill.write runs direct')),
               readOpenRepeat: () => Promise.resolve(null),
               readOpenAsk: () => Promise.resolve(null),
               waitForOutcome: () => Promise.resolve(null),
@@ -252,7 +252,7 @@ function setupTest() {
   };
 }
 
-test('it serves skill_vendor when the deployment exports to a definitions repo', async () => {
+test('it serves skill.vendor when the deployment exports to a definitions repo', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillRegistry();
@@ -268,17 +268,17 @@ test('it serves skill_vendor when the deployment exports to a definitions repo',
     readReviewer: () => null,
   });
 
-  expect(tools.map((tool) => tool.name)).toContain('skill_vendor');
+  expect(tools.map((tool) => tool.name)).toContain('skill.vendor');
 });
 
-test('it leaves skill_vendor out when the deployment exports nowhere', async () => {
+test('it leaves skill.vendor out when the deployment exports nowhere', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillRegistry();
 
   const tools = buildConversationSkillTools(ctx.skillContext, null);
 
-  expect(tools.map((tool) => tool.name)).not.toContain('skill_vendor');
+  expect(tools.map((tool) => tool.name)).not.toContain('skill.vendor');
 });
 
 test("it reads a skill on the conversation's list for the conversation", async () => {
@@ -297,12 +297,12 @@ test("it reads a skill on the conversation's list for the conversation", async (
 
   await runDefinitionsSeed(ctx.parts);
 
-  const read = ctx.registry.findTool('skill_read');
+  const read = ctx.registry.findTool('skill.read');
 
   invariant(read);
 
   const outcome = await read.definition.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -334,12 +334,12 @@ test('it refuses a skill to a run on another thread of the endpoint', async () =
 
   await runDefinitionsSeed(ctx.parts);
 
-  const read = ctx.registry.findTool('skill_read');
+  const read = ctx.registry.findTool('skill.read');
 
   invariant(read);
 
   const outcome = await read.definition.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -374,8 +374,8 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
 
   await runDefinitionsSeed(ctx.parts);
 
-  const read = ctx.registry.findTool('skill_read');
-  const reload = ctx.registry.findTool('skill_reload');
+  const read = ctx.registry.findTool('skill.read');
+  const reload = ctx.registry.findTool('skill.reload');
 
   invariant(read);
   invariant(reload);
@@ -389,7 +389,7 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
   };
 
   await read.definition.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -399,26 +399,26 @@ test('it reads the new text of a skill after a reload that seeds the changed fil
   );
 
   await reload.definition.run(
-    { callID: 'call-2', tool: 'skill_reload', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-2', tool: 'skill.reload', input: { name: 'tide-tables' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
   const outcome = await read.definition.run(
-    { callID: 'call-3', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-3', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
   expect(outcome).toMatchObject({ status: 'ok', result: { text: '# Tides by port\n' } });
 });
 
-test('it applies a skill write at once under a mandate whose rule names skill_write, and puts the skill in force for the next task', async () => {
+test('it applies a skill write at once under a mandate whose rule names skill.write, and puts the skill in force for the next task', async () => {
   const base = setupTest();
 
   const ctx = await base.startSkillWrites();
 
   await ctx.startMandate({
     title: 'Write my kite skills',
-    rules: [{ outcome: 'allow', tools: ['skill_write'] }],
+    rules: [{ outcome: 'allow', tools: ['skill.write'] }],
   });
 
   await ctx.writeSkill({
@@ -491,7 +491,7 @@ test('it applies a skill that names an untrusted place, and raises a card for it
 
   await ctx.startMandate({
     title: 'Write my harbour skills',
-    rules: [{ outcome: 'allow', tools: ['skill_write'] }],
+    rules: [{ outcome: 'allow', tools: ['skill.write'] }],
   });
 
   await ctx.writeSkill({

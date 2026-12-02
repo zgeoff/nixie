@@ -1,7 +1,8 @@
-// The first segment of each tool nixie registers, such as `web` for `web_fetch`. The config load
+// The first segment of each tool nixie registers, such as `web` for `web.fetch`. The config load
 // refuses these IDs. The conversation endpoint checks the registry itself at its start, which
 // catches a tool that a release adds and this list lacks.
 export const reservedServerIDs: readonly string[] = [
+  'audio',
   'code',
   'coding',
   'computer',
@@ -19,9 +20,12 @@ export const reservedServerIDs: readonly string[] = [
   'moment',
   'notebook',
   'notes',
+  'place',
   'prompt',
+  'proposal',
   'reminder',
   'reminders',
+  'rule',
   'rules',
   'search',
   'silent',

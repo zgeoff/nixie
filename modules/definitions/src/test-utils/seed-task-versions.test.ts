@@ -49,14 +49,14 @@ test('it stores the tools of a version as given, and they read back after the ba
       definitionID: 'water-the-ferns',
       name: 'Water the ferns',
       brief: 'Mist the ferns in the hall.',
-      tools: ['mcp__nixie__time_now', 'mcp__nixie__tasks_list'],
+      tools: ['mcp__nixie__time_now', 'mcp__nixie__task_list'],
     },
   ]);
 
   const version = await ctx.readVersion(seeded?.definitionHash ?? '');
 
   expect(version?.tools).toStrictEqual([
-    'tasks.list',
+    'task.list',
     'task.message',
     'task.report',
     'mcp__nixie__time_now',

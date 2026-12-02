@@ -1,6 +1,6 @@
 // The server IDs that equal the first segment of a tool nixie registers: a tool whose name starts
-// with `<id>.` or `<id>_`, such as `web` for `web_fetch`. A proxied tool `web.search` and nixie's
-// own `web_search` would reach the model under the same name.
+// with `<id>.` or `<id>_`, such as `web` for `web.fetch`. A proxied tool of a server `web` could
+// reach the model under the same name as nixie's own tool.
 export function findServerIDClash(
   serverIDs: readonly string[],
   toolNames: readonly string[],

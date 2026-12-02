@@ -29,6 +29,7 @@ import type {
   SectionFileProblem,
   Snapshot,
   SnapshotPolicy,
+  ToolRenameWarning,
 } from '../types';
 import { buildBudgetSeedPlan } from '../utils/build-budget-seed-plan';
 import type { BudgetBase } from '../utils/build-budget-seed-plan';
@@ -46,6 +47,9 @@ export interface SeedOptions {
 
   // Takes each rule field this release does not know
   readonly onRuleWarning?: (warning: RuleFileWarning) => void;
+
+  // Takes each rule, override and condition that names a tool by an earlier release's name
+  readonly onToolRenamed?: (warning: ToolRenameWarning) => void;
 
   // Takes each retired prompt key that the manifest held and the seed dropped
   readonly onRetiredPromptKey?: (key: string) => void;
@@ -97,6 +101,10 @@ export async function runSeed(options: SeedOptions): Promise<SeedResult> {
 
   for (const warning of read.parsed.ruleWarnings) {
     options.onRuleWarning?.(warning);
+  }
+
+  for (const warning of read.parsed.toolRenames) {
+    options.onToolRenamed?.(warning);
   }
 
   for (const key of read.parsed.retiredPromptKeys) {

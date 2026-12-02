@@ -125,15 +125,15 @@ test('it gives a job run whose definition lists no skill no skill tool and no ca
 });
 
 test.each([
-  { tool: 'skill_read', input: { name: 'bird-log' }, outcome: 'error', refusal: '' },
-  { tool: 'skill_reload', input: { name: 'bird-log' }, outcome: 'error', refusal: '' },
+  { tool: 'skill.read', input: { name: 'bird-log' }, outcome: 'error', refusal: '' },
+  { tool: 'skill.reload', input: { name: 'bird-log' }, outcome: 'error', refusal: '' },
   {
     tool: 'code.run',
     input: { language: 'python', program: 'print(1)', skills: ['bird-log'] },
     outcome: 'error',
     refusal: 'No skill bird-log is on your skill list.',
   },
-  { tool: 'skill_reload_all', input: {}, outcome: 'result', refusal: '' },
+  { tool: 'skill.reload_all', input: {}, outcome: 'result', refusal: '' },
 ] as const)(
   'it runs $tool of a job run only on the skills its definition lists now, though an earlier run pinned a skill it dropped',
   async (row) => {

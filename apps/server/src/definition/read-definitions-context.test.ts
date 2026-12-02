@@ -45,7 +45,7 @@ async function setupTest() {
     },
     readIsInForce: async (definitionID: string) => {
       const outcome = await list.run(
-        buildMockToolCall({ tool: 'tasks.definitions' }),
+        buildMockToolCall({ tool: 'task.list_definitions' }),
         buildMockToolContext(),
       );
 

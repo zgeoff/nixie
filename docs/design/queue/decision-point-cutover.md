@@ -218,7 +218,7 @@ interface PolicyContactUnmarked {
 
 // The tool nixie proposes a contact with. It declares policy_widen, so stage 4 always asks, and an
 // approval marks the contact as the host command does.
-// contacts.mark_known({ destination: 'sam@example.org', name: 'Sam' })
+// contact.mark_known({ destination: 'sam@example.org', name: 'Sam' })
 ```
 
 ```text
@@ -402,8 +402,8 @@ nixie proposals reject k3x9m2p7qa --reason "Not this week"
 
 ### Known contacts
 
-- Only the host command, and an approval of a `contacts.mark_known` proposal, mark a contact known.
-  A tool call never marks a contact known without that approval.
+- Only the host command, and an approval of a `contact.mark_known` proposal, mark a contact known. A
+  tool call never marks a contact known without that approval.
 - `mark-known` of a destination that a known contact already holds changes nothing, and prints that
   contact.
 - The snapshot's policy part holds the IDs of the known contacts, never their details.

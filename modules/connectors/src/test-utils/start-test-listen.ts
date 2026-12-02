@@ -35,7 +35,7 @@ export interface TestListenOptions {
 const thread = 'conversation';
 const resultSchema = z.record(z.string(), z.json());
 
-// Starts the log and the listen tool behind the real tool endpoint, with the budgets that a
+// Starts the log and the audio.listen tool behind the real tool endpoint, with the budgets that a
 // deployment gives it, so a test sends a call and reads what the model, the budgets and the log
 // hold after it.
 export async function startTestListen(options: TestListenOptions) {
@@ -67,7 +67,7 @@ export async function startTestListen(options: TestListenOptions) {
     zone: 'UTC',
     definitions: () => ({ snapshotHash: 'sha256:test' }),
     builtIn: () =>
-      buildBuiltInBudgets(['listen'], {
+      buildBuiltInBudgets(['audio.listen'], {
         listen: { dayMicros: 1_000_000, monthMicros: 10_000_000 },
       }),
   };
@@ -104,11 +104,15 @@ export async function startTestListen(options: TestListenOptions) {
     seedAudioOn: (otherThread: string, audio: Omit<OwnerAudioSeed, 'thread'>) =>
       seedOwnerAudio(log, { ...audio, thread: otherThread }),
     read: async (input: JSONObject) => {
-      const reply = await runToolCall({ tool: 'listen', input, toolUseID: null }, run, toolOptions);
+      const reply = await runToolCall(
+        { tool: 'audio.listen', input, toolUseID: null },
+        run,
+        toolOptions,
+      );
 
       return resultSchema.parse(parseFencedResult(reply));
     },
     call: (input: JSONObject) =>
-      runToolCall({ tool: 'listen', input, toolUseID: null }, run, toolOptions),
+      runToolCall({ tool: 'audio.listen', input, toolUseID: null }, run, toolOptions),
   };
 }

@@ -19,7 +19,7 @@ function setupTest() {
     },
   };
 
-  const call = { callID: 'call-1', tool: 'forget.stuck', input: {}, toolUseID: null };
+  const call = { callID: 'call-1', tool: 'forget.list_stuck', input: {}, toolUseID: null };
 
   return { retries, port, call, context: buildMockToolContext() };
 }

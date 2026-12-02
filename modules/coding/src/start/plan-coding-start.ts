@@ -49,7 +49,7 @@ export async function planCodingStart(
   if (sessionID === null) {
     return {
       status: 'refused',
-      sentence: `No session has the ID ${choice.shortID}. Call coding.sessions for the IDs.`,
+      sentence: `No session has the ID ${choice.shortID}. Call coding.list_sessions for the IDs.`,
     };
   }
 

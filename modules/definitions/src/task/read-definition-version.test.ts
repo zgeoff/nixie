@@ -20,7 +20,7 @@ async function setupTest() {
     // guest offers the model what the endpoint lists.
     readRunTools: async (tools: readonly string[]) => {
       const registry = buildToolRegistry(
-        ['tasks.list', 'task.message', 'task.report', 'time.now'].map((name) =>
+        ['task.list', 'task.message', 'task.report', 'time.now', 'web.fetch'].map((name) =>
           buildMockToolDefinition({
             name,
             execution: 'direct',
@@ -74,7 +74,16 @@ async function setupTest() {
   };
 }
 
-test('it offers the task run of a version stored with SDK tool names the tools it lists', async () => {
+test.each([
+  { form: 'the SDK name', tools: ['mcp__nixie__task_list', 'mcp__nixie__time_now'], extra: [] },
+  { form: 'an old SDK name', tools: ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'], extra: [] },
+  { form: 'an old dotted name', tools: ['tasks.list', 'time.now'], extra: [] },
+  {
+    form: 'an old name that gains a dot',
+    tools: ['tasks.list', 'time.now', 'web_fetch'],
+    extra: ['web.fetch'],
+  },
+])('it offers the task run of a version stored with $form the tools it lists', async (row) => {
   const ctx = await setupTest();
 
   const [seeded] = await seedTaskVersions(ctx.writer, [
@@ -82,7 +91,7 @@ test('it offers the task run of a version stored with SDK tool names the tools i
       definitionID: 'check-the-tide-times',
       name: 'Check the tide times',
       brief: 'Read the tide table and report the next high tide.',
-      tools: ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'],
+      tools: row.tools,
     },
   ]);
 
@@ -94,5 +103,7 @@ test('it offers the task run of a version stored with SDK tool names the tools i
 
   const offered = await ctx.readRunTools(version.tools);
 
-  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report', 'time.now']);
+  expect(offered.toSorted()).toStrictEqual(
+    ['task.list', 'task.message', 'task.report', 'time.now', ...row.extra].toSorted(),
+  );
 });

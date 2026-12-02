@@ -244,4 +244,4 @@ export type {
 } from './section/definition-sections';
 
 export { definitionSections } from './section/definition-sections';
-export type { SectionFileProblem, SectionValues } from './types';
+export type { SectionFileProblem, SectionValues, ToolRenameWarning } from './types';

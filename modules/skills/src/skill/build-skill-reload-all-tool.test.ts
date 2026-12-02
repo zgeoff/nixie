@@ -76,12 +76,12 @@ test('it reloads every skill on the list, with a result the output schema accept
     }),
   ]);
 
-  const tool = registry.findTool('skill_reload_all');
+  const tool = registry.findTool('skill.reload_all');
 
   invariant(tool);
 
   const outcome = await tool.definition.run(
-    { callID: 'call-1', tool: 'skill_reload_all', input: {}, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.reload_all', input: {}, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -155,7 +155,7 @@ test('it moves a pinned skill to the version a later seed put in force', async (
     readSkillList: () => ['tide-tables'],
   });
 
-  const call = { callID: 'call-1', tool: 'skill_reload_all', input: {}, toolUseID: null };
+  const call = { callID: 'call-1', tool: 'skill.reload_all', input: {}, toolUseID: null };
 
   const run = {
     callSequence: 1,

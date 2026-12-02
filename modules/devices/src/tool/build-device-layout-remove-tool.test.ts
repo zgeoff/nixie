@@ -30,7 +30,7 @@ test('it deletes a saved layout and keeps the others', async () => {
     name: 'evening',
   });
 
-  const listed = await ctx.call('device.layouts', { device: ctx.device.deviceID });
+  const listed = await ctx.call('device.list_layouts', { device: ctx.device.deviceID });
 
   expect([removed, listed]).toStrictEqual([
     { status: 'ok', result: { device: ctx.device.deviceID, name: 'evening' } },

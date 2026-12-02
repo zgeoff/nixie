@@ -31,7 +31,7 @@ async function setupTest() {
     },
     narrow: (input: JSONObject) =>
       tool.run(
-        { callID: 'call-1', tool: 'places.narrow', input, toolUseID: null },
+        { callID: 'call-1', tool: 'place.narrow', input, toolUseID: null },
         buildMockToolContext(),
       ),
   };

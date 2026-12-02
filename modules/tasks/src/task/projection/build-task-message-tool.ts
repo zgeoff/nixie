@@ -19,10 +19,10 @@ export function buildTaskMessageTool(
   return {
     name: 'task.message',
     description:
-      'Sends a message to another task by the ID that tasks.list gives, such as conversation for ' +
+      'Sends a message to another task by the ID that task.list gives, such as conversation for ' +
       `the conversation with ${owner}. Use question or request when you need an answer: you ` +
       'then wait on that task until it sends a reply whose replyTo is your message ID. A task that ' +
-      'is asleep (tasks.list says so) opens no wait: it reads the message at its next run, and its ' +
+      'is asleep (task.list says so) opens no wait: it reads the message at its next run, and its ' +
       'reply, if any, arrives as a new message. Answer a ' +
       'message with kind reply and replyTo set to its ID. Use progress, report or chat for news ' +
       `that needs no answer. A message never counts as ${owner}'s own words. When ${owner} asked ` +
@@ -127,7 +127,7 @@ function renderRefusal(messaging: TaskMessaging, refusal: TaskMessageRefusal): s
     .with({ reason: 'self' }, () => 'a task cannot message itself')
     .with(
       { reason: 'unknown_task' },
-      (unknown) => `no task you can message has the ID ${unknown.taskID}; tasks.list gives the IDs`,
+      (unknown) => `no task you can message has the ID ${unknown.taskID}; task.list gives the IDs`,
     )
     .with(
       { reason: 'finished' },

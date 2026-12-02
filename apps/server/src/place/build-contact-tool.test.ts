@@ -23,7 +23,7 @@ async function setupTest() {
     readPlaces: () => readPlaces(log),
     run: (input: Readonly<Record<string, string>>) =>
       tool.run(
-        { callID: 'call-1', tool: 'contacts.mark_known', input, toolUseID: null },
+        { callID: 'call-1', tool: 'contact.mark_known', input, toolUseID: null },
         buildMockToolContext(),
       ),
   };

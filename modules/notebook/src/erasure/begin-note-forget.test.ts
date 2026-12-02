@@ -86,7 +86,7 @@ test('it reads a forgotten note as unknown to every tool', async () => {
   const outcomes = await Promise.all([
     ctx.call('notebook.read', { note }),
     ctx.call('notebook.edit', { note, append: 'x' }),
-    ctx.call('notebook.history', { note }),
+    ctx.call('notebook.read_history', { note }),
     ctx.call('notebook.walk', { from: note }),
     ctx.call('notebook.link', { from: other, to: { note }, type: 'cites' }),
   ]);

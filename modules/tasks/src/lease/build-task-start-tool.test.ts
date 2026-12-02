@@ -555,7 +555,7 @@ test('it starts a stranger on a selectable model with the tools it asks for, and
         model: 'second-look',
         persona: 'none',
         memory: 'none',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         limits: { turns: 6, dollars: 0.5 },
       },
     }),
@@ -563,7 +563,7 @@ test('it starts a stranger on a selectable model with the tools it asks for, and
       run: {
         thread: 'conversation',
         stepRunID: buildStepRunID(claim),
-        tools: ['tasks.list', 'task.message', 'task.start', 'web_fetch', 'memory.recall'],
+        tools: ['task.list', 'task.message', 'task.start', 'web.fetch', 'memory.recall'],
       },
     }),
   );
@@ -587,7 +587,7 @@ test('it starts a stranger on a selectable model with the tools it asks for, and
       persona: 'none',
       memory: 'none',
       log: 'own',
-      tools: ['tasks.list', 'task.message', 'task.report', 'web_fetch'],
+      tools: ['task.list', 'task.message', 'task.report', 'web.fetch'],
       report: 'wake',
       limits: { turns: 6, dollars: 0.5 },
     },
@@ -608,26 +608,26 @@ test.each([
   ],
   [
     'a tool list wider than its starter holds',
-    { tools: ['web_fetch', 'log.read'] },
+    { tools: ['web.fetch', 'log.read'] },
     'a task gets only tools you hold, and you do not hold log.read, so nixie started nothing. ' +
-      'This task can get tasks.list or mcp__nixie__tasks_list, task.message or ' +
-      'mcp__nixie__task_message, task.start or mcp__nixie__task_start, web_fetch or ' +
+      'This task can get task.list or mcp__nixie__task_list, task.message or ' +
+      'mcp__nixie__task_message, task.start or mcp__nixie__task_start, web.fetch or ' +
       'mcp__nixie__web_fetch.',
   ],
   [
     'a memory read tool for a task that does not read memory',
     { tools: ['mcp__nixie__memory_recall'] },
     'a task gets memory.recall only with memory set to read, so nixie started nothing. ' +
-      'This task can get tasks.list or mcp__nixie__tasks_list, task.message or ' +
-      'mcp__nixie__task_message, task.start or mcp__nixie__task_start, web_fetch or ' +
+      'This task can get task.list or mcp__nixie__task_list, task.message or ' +
+      'mcp__nixie__task_message, task.start or mcp__nixie__task_start, web.fetch or ' +
       'mcp__nixie__web_fetch.',
   ],
   [
     'a memory write tool for a task that does not read memory',
     { tools: ['memory.remember'] },
     'a task gets memory.remember only with memory set to read, so nixie started nothing. ' +
-      'This task can get tasks.list or mcp__nixie__tasks_list, task.message or ' +
-      'mcp__nixie__task_message, task.start or mcp__nixie__task_start, web_fetch or ' +
+      'This task can get task.list or mcp__nixie__task_list, task.message or ' +
+      'mcp__nixie__task_message, task.start or mcp__nixie__task_start, web.fetch or ' +
       'mcp__nixie__web_fetch.',
   ],
   [
@@ -642,10 +642,10 @@ test.each([
   ],
   [
     'a tool that only the conversation can use',
-    { tools: ['skill_read'] },
-    'only the conversation can use skill_read, so nixie started nothing. This task can get ' +
-      'tasks.list or mcp__nixie__tasks_list, task.message or mcp__nixie__task_message, ' +
-      'task.start or mcp__nixie__task_start, web_fetch or mcp__nixie__web_fetch.',
+    { tools: ['skill.read'] },
+    'only the conversation can use skill.read, so nixie started nothing. This task can get ' +
+      'task.list or mcp__nixie__task_list, task.message or mcp__nixie__task_message, ' +
+      'task.start or mcp__nixie__task_start, web.fetch or mcp__nixie__web_fetch.',
   ],
 ])('it starts nothing for %s', async (_case, options, message) => {
   const ctx = await setupTest();
@@ -677,11 +677,11 @@ test.each([
         thread: 'conversation',
         stepRunID: buildStepRunID(claim),
         tools: [
-          'tasks.list',
+          'task.list',
           'task.message',
           'task.start',
-          'web_fetch',
-          'skill_read',
+          'web.fetch',
+          'skill.read',
           'memory.recall',
           'memory.remember',
         ],
@@ -725,7 +725,7 @@ test.each(['mcp__nixie__memory_recall', 'memory.recall'])(
         run: {
           thread: 'conversation',
           stepRunID: buildStepRunID(claim),
-          tools: ['tasks.list', 'task.message', 'task.start', 'memory.recall'],
+          tools: ['task.list', 'task.message', 'task.start', 'memory.recall'],
         },
       }),
     );
@@ -751,7 +751,7 @@ test.each(['mcp__nixie__memory_recall', 'memory.recall'])(
 
     expect(
       setups.map((setup) => (setup?.kind === 'started' ? setup.options?.tools : null)),
-    ).toStrictEqual([['tasks.list', 'task.message', 'task.report', 'memory.recall']]);
+    ).toStrictEqual([['task.list', 'task.message', 'task.report', 'memory.recall']]);
   },
 );
 
@@ -766,7 +766,7 @@ test('it starts nothing that reads memory for a started task that does not', asy
     options: {
       persona: 'default',
       memory: 'none',
-      tools: ['tasks.list', 'task.message', 'task.start'],
+      tools: ['task.list', 'task.message', 'task.start'],
     },
   });
 
@@ -794,7 +794,7 @@ test('it starts nothing that reads memory for a started task that does not', asy
       run: {
         thread: taskID,
         stepRunID: buildStepRunID(claim),
-        tools: ['tasks.list', 'task.message', 'task.start'],
+        tools: ['task.list', 'task.message', 'task.start'],
       },
     }),
   );
@@ -821,7 +821,7 @@ test('it starts nothing with the persona for a started task that runs with none'
     starter: starter.claim,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { persona: 'none', tools: ['tasks.list', 'task.message', 'task.start'] },
+    options: { persona: 'none', tools: ['task.list', 'task.message', 'task.start'] },
   });
 
   const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000, taskID });
@@ -847,7 +847,7 @@ test('it starts nothing with the persona for a started task that runs with none'
       run: {
         thread: taskID,
         stepRunID: buildStepRunID(claim),
-        tools: ['tasks.list', 'task.message', 'task.start'],
+        tools: ['task.list', 'task.message', 'task.start'],
       },
     }),
   );
@@ -941,7 +941,7 @@ test("it starts nothing with the conversation's log for a started task that does
     starter: starter.claim,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { log: 'own', tools: ['tasks.list', 'task.message', 'task.start'] },
+    options: { log: 'own', tools: ['task.list', 'task.message', 'task.start'] },
   });
 
   const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000, taskID });
@@ -963,7 +963,7 @@ test("it starts nothing with the conversation's log for a started task that does
       run: {
         thread: taskID,
         stepRunID: buildStepRunID(claim),
-        tools: ['tasks.list', 'task.message', 'task.start'],
+        tools: ['task.list', 'task.message', 'task.start'],
       },
     }),
   );
@@ -991,7 +991,7 @@ test("it starts a task with the conversation's log for a started task that holds
     starter: starter.claim,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { log: 'conversation', tools: ['tasks.list', 'task.message', 'task.start'] },
+    options: { log: 'conversation', tools: ['task.list', 'task.message', 'task.start'] },
   });
 
   const claim = await claimTask(ctx.context, { holder: 'runner-a', leaseMs: 60_000, taskID });
@@ -1013,7 +1013,7 @@ test("it starts a task with the conversation's log for a started task that holds
       run: {
         thread: taskID,
         stepRunID: buildStepRunID(claim),
-        tools: ['tasks.list', 'task.message', 'task.start'],
+        tools: ['task.list', 'task.message', 'task.start'],
       },
     }),
   );

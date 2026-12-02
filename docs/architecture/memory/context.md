@@ -81,8 +81,8 @@ folded, so the store never folds it. A topic with no sub-topic, or a sub-topic, 
 `index_open_topic_items` items starts folded, and so does a topic whose every sub-topic starts
 folded.
 
-A folded row shows the 3 newest items unless `memory.fold` set the topic's order to oldest, which
-shows the 3 oldest, labelled `oldest:` in place of `newest:`
+A folded row shows the 3 newest items unless `memory.set_fold` set the topic's order to oldest,
+which shows the 3 oldest, labelled `oldest:` in place of `newest:`
 ([the folded order](./store.md#the-folded-order)).
 
 When every foldable topic is folded and the count is still over, the store drops topics into a
@@ -151,10 +151,10 @@ the `memory.recalled` records written before the call, so a recall never counts 
 - The date after the counts shows only for an item saved before the log's first usage record, so the
   reader knows the counts miss part of its life.
 
-`memory.usage({ days })` lists the active items that no search or push surfaced in the last `days`
-days, with the never-surfaced items first and then the longest unsurfaced. It leaves out pinned
-items, because the session's opening holds them and no push places them. Each entry holds the item's
-short ID, topic, gist, the day the item was first saved as `created`, its usage line, and
+`memory.list_unused({ days })` lists the active items that no search or push surfaced in the last
+`days` days, with the never-surfaced items first and then the longest unsurfaced. It leaves out
+pinned items, because the session's opening holds them and no push places them. Each entry holds the
+item's short ID, topic, gist, the day the item was first saved as `created`, its usage line, and
 `neverFiredTriggers`: the trigger phrases of an item that no push ever placed, which are the ones to
 reword. A page that outgrows the recall page limit ends with a `next` cursor that the model passes
 back as `cursor`. The tool writes no `memory.recalled` record, so listing usage never changes it.
@@ -254,7 +254,7 @@ so the model reads each block as context for them.
 
 ## Related memory on a call
 
-`reminder.set`, `task.start`, `task.define` and `skill_write` each look memory up after the call
+`reminder.set`, `task.start`, `task.define` and `skill.write` each look memory up after the call
 applies. The lookup searches memory with the call's text arguments: the name and the note of a
 reminder, the name and the brief of a task, the name and the files of a skill. It uses the same
 encoder and the same floors as [per-turn retrieval](#per-turn-retrieval), `trigger_min_score` and
@@ -267,7 +267,7 @@ The call has applied before the lookup runs, and the lookup never holds, refuses
 that fails, or that runs past its deadline, leaves the result without `related` and logs the failure
 with the call's ID. The lookup writes no `memory.recalled` record, so it counts for no item's usage.
 A call that a refusal or an error ends looks nothing up. Neither does a `task.start` whose started
-task holds no memory, nor a `skill_write` that waits as a proposal for review.
+task holds no memory, nor a `skill.write` that waits as a proposal for review.
 
 The model reads `related`, but the log record of the tool result never holds it. A forget of an item
 erases the item's keys, and a copy of its text in a result would outlive it. A call that runs after

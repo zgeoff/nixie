@@ -41,7 +41,7 @@ test('#readDeviceImage reads an image of the idle scene', async () => {
 
   await ctx.seed.image('k3x9m2p7qa');
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [
       { kind: 'markdown', text: '# Saturday' },
@@ -61,7 +61,7 @@ test('#readDeviceImage refuses a stored image that the device does not show', as
   await ctx.seed.image('k3x9m2p7qa');
   await ctx.seed.image('p8w2n5c1rt');
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [{ kind: 'image', image: 'k3x9m2p7qa' }],
   });

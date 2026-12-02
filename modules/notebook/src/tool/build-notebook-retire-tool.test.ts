@@ -74,7 +74,7 @@ test('it writes no version and changes no link when it retires a note', async ()
 
   await ctx.call('notebook.retire', { note });
 
-  const history = await ctx.call('notebook.history', { note });
+  const history = await ctx.call('notebook.read_history', { note });
   const after = await ctx.call('notebook.read', { note });
 
   invariant(before.status === 'ok' && after.status === 'ok' && history.status === 'ok');

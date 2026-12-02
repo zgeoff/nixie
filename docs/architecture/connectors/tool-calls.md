@@ -113,6 +113,16 @@ sees each tool under its SDK name, as for any other tool. A name that no registe
 own name or its SDK name, stays out of the tool list, and the endpoint logs the warning
 `tools.run_tool_unknown` with the run ID and the name.
 
+Name each tool `<service>.<action>`, with the service in the singular and the action in snake_case,
+such as `memory.recall` and `calendar.create_event`. A test fails a tool whose name breaks that
+form. To rename a tool, add its old and new names to `renamedToolNames` in `modules/tools`. A tool
+list, a connection's pin or a queued action that holds the old name, or its old SDK name, then
+reaches the renamed tool. A rule, a task definition or an effects override in the definitions repo
+keeps working with the old name: the parse step puts the new name in its place, and logs the warning
+`definitions.tool_renamed` with the file, the old name and the name to write. The parse step never
+rewrites a condition that compares `tool` to an old name. It logs `definitions.tool_renamed` with
+the rule's ID, so the user can fix the condition.
+
 ## The call steps
 
 Each call runs through five steps in order:
@@ -181,7 +191,7 @@ covers.
 ## A failed direct call
 
 A direct tool that sets `reachesProvider` calls a provider. The Google tools that read, the search
-tool, `web_fetch` and `image.draw` set it. A call of such a tool fails in one of 4 places: the
+tool, `web.fetch` and `image.draw` set it. A call of such a tool fails in one of 4 places: the
 connection is gone, the fetcher refuses the request, the provider sends no answer, or the provider
 answers with an error. The tool reports the failure as a connector error code in the `failure` field
 of its error outcome, and the endpoint decides whether to try again and what the model reads.

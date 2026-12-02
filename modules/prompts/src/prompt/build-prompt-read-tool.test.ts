@@ -13,7 +13,7 @@ test("it returns each part's built-in text and paths, and the default template, 
   const tool = buildPromptReadTool({ readInForce: () => null });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'prompt_read', input: { id: 'compaction' } }),
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'compaction' } }),
     buildMockToolContext(),
   );
 
@@ -68,7 +68,7 @@ test('it returns the part and the template that the definitions in force overrid
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'prompt_read', input: { id: 'compaction' } }),
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'compaction' } }),
     buildMockToolContext(),
   );
 
@@ -118,7 +118,7 @@ test('it returns no override for a prompt that the definitions in force leave al
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'prompt_read', input: { id: 'compaction' } }),
+    buildMockToolCall({ tool: 'prompt.read', input: { id: 'compaction' } }),
     buildMockToolContext(),
   );
 

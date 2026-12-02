@@ -2,7 +2,7 @@ import type { Log } from '@heynixie/log/records';
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import { readPackageCard } from '../package/package-card';
 
-const addPackageToolName = 'device.addPackage';
+const addPackageToolName = 'device.add_package';
 
 // The card of a package install shows what the registry described when the call asked: its
 // publisher, size and hash. It is read from the call's own record, so the owner approves what the

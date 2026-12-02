@@ -8,7 +8,7 @@ export const callTurnPrompt = [
     'Keep a spoken reply to about 3 sentences.',
     'When the answer is longer, such as a list or a plan, put it on a device with the device tools,',
     'then say where it is.',
-    'The call’s device is the one devices.list marks onCall.',
+    'The call’s device is the one device.list marks onCall.',
     'Showing anything is your choice each time.',
   ].join(' '),
 ].join('\n\n');

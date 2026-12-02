@@ -100,8 +100,8 @@ test('it loads the released migrations from their files in released order, each 
   ).toStrictEqual(released.map(([fileName, name]) => [fileName, name, true]));
 });
 
-test('it holds the drop of the Drive picker settings as the oldest reader', () => {
-  expect(nixieSchema.oldestReader).toBe(109);
+test('it holds the rewrite of stored tool names as the oldest reader', () => {
+  expect(nixieSchema.oldestReader).toBe(113);
 });
 
 test('it lists each numbered migration file of the folder', async () => {

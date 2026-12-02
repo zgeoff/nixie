@@ -11,7 +11,7 @@ const layoutsArguments = z.object({ device: z.string() });
 
 export function buildDeviceLayoutsTool(options: DeviceToolOptions): ToolDefinition {
   return {
-    name: 'device.layouts',
+    name: 'device.list_layouts',
     description:
       'Lists the layouts saved for a device, by name, each with the time it was saved. ' +
       'device.layout_restore puts one back.',

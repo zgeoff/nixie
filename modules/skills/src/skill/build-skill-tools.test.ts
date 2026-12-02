@@ -28,7 +28,7 @@ async function setupTest() {
   return { log: { writer, deploymentKey, projections: [] } };
 }
 
-test('it builds skill_read, skill_reload, skill_reload_all, and skill_write, which the registry accepts', async () => {
+test('it builds skill.read, skill.reload, skill.reload_all, and skill.write, which the registry accepts', async () => {
   const ctx = await setupTest();
 
   const tools = buildSkillTools({
@@ -43,11 +43,11 @@ test('it builds skill_read, skill_reload, skill_reload_all, and skill_write, whi
   const registry = buildToolRegistry(tools);
 
   expect(tools.map((tool) => [tool.name, tool.declaration.effects])).toStrictEqual([
-    ['skill_read', ['read']],
-    ['skill_reload', ['note']],
-    ['skill_reload_all', ['note']],
-    ['skill_write', ['note']],
+    ['skill.read', ['read']],
+    ['skill.reload', ['note']],
+    ['skill.reload_all', ['note']],
+    ['skill.write', ['note']],
   ]);
 
-  expect(registry.findTool('skill_write')).not.toBeNull();
+  expect(registry.findTool('skill.write')).not.toBeNull();
 });

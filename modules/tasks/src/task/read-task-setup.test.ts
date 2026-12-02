@@ -40,7 +40,7 @@ test('it reads the starter, the options and the limits of a started task', async
       persona: 'default',
       memory: 'read',
       log: 'own',
-      tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+      tools: ['task.list', 'task.message', 'task.report', 'time.now'],
       report: 'wake',
       limits: { turns: 12, dollars: 3 },
     },

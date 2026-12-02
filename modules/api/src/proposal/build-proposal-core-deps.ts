@@ -44,7 +44,7 @@ export interface ProposalParts {
 
   readonly runInForceSeed: () => Promise<unknown>;
 
-  // The directory's write context, which a trust answer and an approved places.propose write to;
+  // The directory's write context, which a trust answer and an approved place.propose write to;
   // null before the server parts start, and absent where no directory runs
   readonly readPlaces?: (() => PlaceContext | null) | undefined;
 }

@@ -78,7 +78,7 @@ test('it opens a pull request whose merge the seed accepts as a vendored skill, 
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'skills/tide-tables',
@@ -159,7 +159,7 @@ test("it lists a planted URL and a planted pip install in the pull request's rep
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -208,7 +208,7 @@ test.each([
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: { repository: 'https://github.com/example/skills', path: 'tide-tables', commit },
       toolUseID: null,
     },
@@ -250,7 +250,7 @@ test('it refuses to replace a skill of the owner that has no lock entry', async 
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -290,7 +290,7 @@ test('it refuses a skill that fails the checks the seed runs', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -325,7 +325,7 @@ test('it refuses a folder with no SKILL.md', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -363,7 +363,7 @@ test('it refuses a review when no review model runs, before it fetches', async (
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -404,7 +404,7 @@ test('it refuses a repository the source does not read before it checks for a re
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://other.example/example/skills',
         path: 'tide-tables',
@@ -453,7 +453,7 @@ test('it adds the advisory review to the report when the call asks for one', asy
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -515,7 +515,7 @@ test('it moves a vendored skill to a new commit and removes the files the new co
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -568,7 +568,7 @@ test('it writes a second call for one skill after the first call, so the pull re
   const first = tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'tide-tables',
@@ -584,7 +584,7 @@ test('it writes a second call for one skill after the first call, so the pull re
   const second = tool.run(
     {
       callID: 'call-2',
-      tool: 'skill_vendor',
+      tool: 'skill.vendor',
       input: {
         repository: 'https://github.com/example/skills',
         path: 'mirror/tide-tables',

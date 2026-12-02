@@ -26,7 +26,7 @@ A condition sees 8 names, each declared with its CEL type, and nothing else:
   `double` literal alike, but two literals of different number types fail the type check.
 - A content argument never reaches `args`, so a condition that reads one errors with `no_such_key`,
   and text from outside never steers a rule. A tool lists as content each argument that holds
-  model-written text, such as the `reason` of `prompt_write`.
+  model-written text, such as the `reason` of `prompt.write`.
 - A map in the input holds at most 1,000 keys, and `args` itself too.
 - A condition never reads memory, secrets, contacts, budgets, the conversation or another call's
   result, because the call holds none of them.
@@ -76,7 +76,7 @@ receiver is no list ends the evaluation with an error.
 The limits are 1,000 characters, 100 nodes, 12 levels, 50 elements in a list literal and 3 arguments
 to a call. The rules-file parser reports a fault as a problem of the rule's file, as
 `<rule>.cel: <fault>: <detail>`, and the seed fails. `rules.editProposedRule` and
-`rules.propose_mandate` run the same check and refuse with the one fault it stops at. A stored
+`rule.propose_mandate` run the same check and refuse with the one fault it stops at. A stored
 condition that fails the check evaluates as an error with the code `condition_invalid`. nixie caches
 each parse and check by note presence and text, up to 1,000 entries. The key holds note presence
 because step 1 reads it.
@@ -140,7 +140,7 @@ settles is no error, as CEL defines.
 `describeCondition` builds a `RuleCondition` for each rule with a condition: the note, `noteBy`
 (`you` for a rule from the definitions repo, from an edit through `rules.editProposedRule` or from a
 mandate that the user proposed, `nixie` for a rule of a mandate that nixie proposed through
-`rules.propose_mandate`), the words and the raw CEL as `source`. The host renders the words from the
+`rule.propose_mandate`), the words and the raw CEL as `source`. The host renders the words from the
 view, so every client shows the same sentence. A card for a rule with a condition shows, in order:
 
 1. The rule's sentence, which ends "when its condition holds".
@@ -151,7 +151,7 @@ view, so every client shows the same sentence. A card for a rule with a conditio
 A card for a mandate with several rules shows each condition under its own rule. The host's proposal
 list carries the condition of each version of a changed rule.
 
-The approval card, the rule notice after an answer, the mandates page and the `rules.list` tool show
+The approval card, the rule notice after an answer, the mandates page and the `rule.list` tool show
 all 4 parts. `nixie rules list` and `nixie proposals list` print only the note and the words. No
 client form edits a condition: the web client's rule form calls `rules.editRule`, which keeps a
 rule's condition as it is.
@@ -163,7 +163,7 @@ rule's condition as it is.
 | a seed from the definitions repo               | applies at once; a fault fails the seed |
 | `buildProposedRule` and `buildAlwaysAllowRule` | never write one                         |
 | `rules.editProposedRule`                       | accepted when `checkCondition` passes   |
-| `rules.propose_mandate`                        | accepted when `checkCondition` passes   |
+| `rule.propose_mandate`                         | accepted when `checkCondition` passes   |
 | `rules.editRule` from the client               | keeps the condition                     |
 | `rules.removeRule` from the client             | removes the rule with its condition     |
 

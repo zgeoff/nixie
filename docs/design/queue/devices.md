@@ -44,7 +44,7 @@ device.looked                  -- one per look that returns a still; the still i
 ```ts
 type ScreenContent = … | { kind: 'page'; page: string }; // a notebook page's short ID
 // device.show refuses UNKNOWN_PAGE for every page until the notebook's build, then PAGE_FORGOTTEN too
-// devices.list: showing gains { kind: 'page', page, until }
+// device.list: showing gains { kind: 'page', page, until }
 ```
 
 ## Constraints

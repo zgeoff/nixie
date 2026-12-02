@@ -130,7 +130,7 @@ quoted name that holds a semicolon and an extended name such as `filename*=UTF-8
 and keeps each name as its last path segment with no control character.
 
 `mail.read` numbers each link of a plain text as a link ID of the session, such as
-`[L1 · example.org/reset]`, and the model opens it with `web_fetch` by that ID. An address that
+`[L1 · example.org/reset]`, and the model opens it with `web.fetch` by that ID. An address that
 stands alone on its line is taken whole, with any punctuation at its end, and any other address
 loses the punctuation that ends its sentence. The text the model sees holds only a link's host and
 the start of its path, as [link IDs](../connectors/web-fetch.md#link-ids) shows, so a token in a
@@ -140,12 +140,12 @@ there.
 
 ### HTML mail
 
-A mail with an HTML part reads in the fetch sandbox, where `web_fetch` reads a page, whether or not
+A mail with an HTML part reads in the fetch sandbox, where `web.fetch` reads a page, whether or not
 it also has a plain part, because a link may sit only in the HTML. When the model opens such a mail,
 the mail module sends the HTML to the sandbox in the `html` field of a
 [fetch request](../connectors/web-fetch.md#the-fetch-sandbox), and the fetch guest answers with the
 page reply, whose text holds a mark where each link ends. The module numbers each link in the
-session of the call, as `web_fetch` does, and replaces each mark with its link ID. A mail with no
+session of the call, as `web.fetch` does, and replaces each mark with its link ID. A mail with no
 HTML takes its link IDs in the module. When the sandbox fails, `mail.read` gives the plain text of a
 mail that has some, and otherwise refuses with `HTML_UNREADABLE` and leaves the mail unread, so the
 model can open it again.

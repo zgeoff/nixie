@@ -51,7 +51,7 @@ test('it lists a prompt proposal, approves it into a pull request, and the next 
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt_write',
+        name: 'prompt.write',
         input: {
           id: 'compaction',
           entry: { safety: 'prompts/compaction-safety.md' },
@@ -160,7 +160,7 @@ test('it approves a prompt proposal with the edits that --entry and --files give
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt_write',
+        name: 'prompt.write',
         input: {
           id: 'compaction',
           entry: { safety: 'prompts/compaction-safety.md' },
@@ -240,7 +240,7 @@ test('it rejects a prompt proposal with its reason, which the model reads, and t
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt_write',
+        name: 'prompt.write',
         input: {
           id: 'compaction',
           entry: { safety: 'prompts/compaction-safety.md' },
