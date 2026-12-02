@@ -29,17 +29,19 @@ async function setupTest(options: TestImpdOptions = {}) {
   };
 }
 
-test.each(['0.39.0', '1.6.0', '8.0.0'])(
-  'it refuses to read the features of an impd of version %s, which imp client 7 does not speak',
+test.each(['0.39.0', '1.6.0', '9.0.0'])(
+  'it refuses to read the features of an impd of version %s, which imp client 8 does not speak',
   async (version) => {
     const ctx = await setupTest({ version });
 
-    expect(ctx.port.readFeatures()).rejects.toThrow(`impd ${version} does not speak imp client 7.`);
+    expect(ctx.port.readFeatures()).rejects.toThrow(
+      `impd ${version} does not speak imp client 8.0.0`,
+    );
   },
 );
 
-test.each(['2.0.3', '3.0.0', '4.0.0', '5.0.0', '6.0.0', '7.0.0'])(
-  'it reads the features of an impd of version %s with imp client 7',
+test.each(['2.0.3', '3.0.0', '4.0.0', '5.0.0', '6.0.0', '7.0.0', '8.0.0'])(
+  'it reads the features of an impd of version %s with imp client 8',
   async (version) => {
     const ctx = await setupTest({ version, features: { publicEgress: true, backupOptOut: true } });
 
