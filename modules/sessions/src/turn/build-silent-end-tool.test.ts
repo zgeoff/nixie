@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
 import { buildMockToolCall, buildMockToolContext } from '@heynixie/tools/test-utils';
 import { buildTurnSilence } from '../utils/build-turn-silence';
 import { buildSilentEndTool } from './build-silent-end-tool';
@@ -51,9 +52,14 @@ test.each([
   ['your human', 'your human'],
   ['Robin', 'Robin'],
 ])('it names the owner %s in its description', (ownerName, expected) => {
-  const tool = buildSilentEndTool({ ownerName });
+  const registry = buildToolRegistry(
+    [buildSilentEndTool({ ownerName })],
+    buildToolTextValues(ownerName),
+  );
 
-  expect(tool.description).toInclude(`no reply to ${expected} and no task message`);
+  const description = registry.findTool('turn.end_silently')?.definition.description;
+
+  expect(description).toInclude(`no reply to ${expected} and no task message`);
 });
 
 test('it refuses a call that comes from no model turn', async () => {
