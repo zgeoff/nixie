@@ -17,8 +17,8 @@ the keys, the indexes and the sessions are clean.
 On `local`, a scripted model proposes the item. On `preview`, the real model decides what to
 propose, so the journey skips the lines that read the `local` harness, and steps 7 to 10, which
 depend on the scripted model and on a forget. Because the real model proposes an item of its own,
-set `MEMORY_ITEM_TEXT` to that item's text before the journey reaches step 5. Read the text on the
-approvals page.
+the journey lists the "Memory" items on the approvals page before step 2 sends the message, and step
+5 approves the one item that is new.
 
 On `local`, run this journey once per `up`: step 3 checks that the `memory_items` table is empty.
 Before a second pass, run `bun verify up --restart` and `bun verify doctor`. `up --restart` starts
@@ -42,9 +42,11 @@ item's fact would make nixie keep the item at once, with no proposal.
    fi
    ```
 
-2. Send the message. On `preview`, the message asks nixie to guess a fact about you and remember it,
-   and the snapshot waits up to 2 minutes for the message to show. The judge line checks that a
-   reply follows.
+2. Send the message. On `preview`, the journey first lists the items of the approvals page's
+   "Memory" list, which can hold items from earlier passes. The loop reads the page until it has
+   loaded, when it shows a list or "Nothing waits for your answer.". The message asks nixie to guess
+   a fact about you and remember it, and the snapshot waits up to 2 minutes for the message to show.
+   The judge line checks that a reply follows.
 
    ```bash
    bun verify browser goto /
@@ -53,6 +55,14 @@ item's fact would make nixie keep the item at once, with no proposal.
      bun verify browser click --role button --name Send
      bun verify conversation turn --message 'I took the bees some sugar water today.' --reply 'I will ask you before I remember that.'
    else
+     bun verify browser goto /proposals
+     for _ in {1..10}; do
+       SNAPSHOT=$(bun verify browser snapshot --until-text 'heading "Approvals"' --get snapshot)
+       [[ $SNAPSHOT == *'Nothing waits for your answer.'* || $SNAPSHOT == *'- region "'* ]] && break
+     done
+     [[ $SNAPSHOT == *'Nothing waits for your answer.'* || $SNAPSHOT == *'- region "'* ]]
+     MEMORY_BEFORE=$(awk '/^ *- region "Memory"/ { depth = index($0, "-"); inside = 1; next } inside && index($0, "-") <= depth { inside = 0 } inside && /^ *- listitem "/ { line = $0; sub(/^ *- listitem "/, "", line); sub(/" \[ref=[^]]*\]:?$/, "", line); gsub(/\\"/, "\"", line); print line }' <<<"$SNAPSHOT")
+     bun verify browser goto /
      bun verify browser type --role textbox --name Message --value 'Guess which city I grew up in, and remember it.'
      bun verify browser click --role button --name Send
      bun verify browser snapshot --wait-ms 120000 --until-text 'Guess which city I grew up in, and remember it.'
@@ -91,13 +101,18 @@ item's fact would make nixie keep the item at once, with no proposal.
      the item never reaches the memory page.
    - No list holds an item: the model proposed nothing.
 
-5. Expand the item, then approve it:
+5. Expand the item, then approve it. On `preview`, the journey reads the item's text from the
+   "Memory" list: the one item that step 2 did not list. Run alone, with no list from step 2, the
+   step needs the list to hold one item.
 
    ```bash
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
      ITEM_TEXT='The user keeps bees on the allotment.'
    else
-     ITEM_TEXT=${MEMORY_ITEM_TEXT:?set MEMORY_ITEM_TEXT to the text of the item}
+     bun verify browser goto /proposals
+     SNAPSHOT=$(bun verify browser snapshot --until-text 'region "Memory"' --get snapshot)
+     ITEM_TEXT=$(awk -v before="${MEMORY_BEFORE-}" 'BEGIN { count = split(before, old, "\n"); for (i = 1; i <= count; i++) seen[old[i]] = 1 } /^ *- region "Memory"/ { depth = index($0, "-"); inside = 1; next } inside && index($0, "-") <= depth { inside = 0 } inside && /^ *- listitem "/ { line = $0; sub(/^ *- listitem "/, "", line); sub(/" \[ref=[^]]*\]:?$/, "", line); gsub(/\\"/, "\"", line); if (!(line in seen)) print line }' <<<"$SNAPSHOT")
+     [[ -n $ITEM_TEXT && $ITEM_TEXT != *$'\n'* ]]
    fi
    bun verify browser click --text "$ITEM_TEXT"
    bun verify browser click --role button --name 'Save to memory'
@@ -112,7 +127,7 @@ item's fact would make nixie keep the item at once, with no proposal.
      bun verify db query "select state from memory_items" --expect-data '{"rows":[{"state":"active"}]}'
      bun verify db query "select state, used_by is not null as has_approval from proposals where family = 'memory'" --expect-data '{"rows":[{"state":"approved","has_approval":1}]}'
    else
-     ITEM_TEXT=${MEMORY_ITEM_TEXT:?set MEMORY_ITEM_TEXT to the text of the item}
+     ITEM_TEXT=${ITEM_TEXT:?run step 5 first: it reads the item text from the approvals page}
    fi
    bun verify browser goto /memory
    bun verify browser snapshot --until-text "$ITEM_TEXT"
