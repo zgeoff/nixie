@@ -69,19 +69,18 @@ Expect line, and do the same comparison.
    itself, and here the browser started the call.
 
 4. Have the speech layer hand off a request whose reply proposes a memory item, then look at the
-   call screen and read what the speech layer heard.
+   call screen. The `propose` step returns once the speech layer has the turn's answer.
 
    ```bash
    bun verify action call-step --step propose
    bun verify browser snapshot
-   bun verify action call-step --step read
    ```
 
-   Expect: a snapshot holds the region "Proposals from this call" with the card of "The user keeps
-   bees on the allotment.", and `data.speech` of the read holds exactly one `answer` call, whose
-   `text` is "That needs your approval. I've put it on your screen.", because the turn ended on an
-   open proposal. When the snapshot lacks the region, take another snapshot, up to 5 times, about a
-   second apart.
+   Expect: `data.speech` of the `propose` step holds exactly one `answer` call, whose `text` is
+   "That needs your approval. I've put it on your screen.", because the turn ended on an open
+   proposal. A snapshot holds the region "Proposals from this call" with the card of "The user keeps
+   bees on the allotment.". When the snapshot lacks the region, take another snapshot, up to 5
+   times, about a second apart.
 
 5. Leave the call screen by a link of the app.
 

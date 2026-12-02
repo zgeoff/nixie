@@ -154,7 +154,8 @@ async function readSpeech(deps: CallStepDependencies): Promise<CallStepResult['s
 }
 
 // The call that the browser started holds the first speech session since the start. Its turn
-// proposes a memory item that holds no quote of the user's words, so the item waits for approval.
+// proposes a memory item that holds no quote of the user's words, so the item waits for approval,
+// and the step waits for the turn's answer.
 async function propose(deps: CallStepDependencies): Promise<void> {
   deps.model.addReplies(
     {
@@ -172,6 +173,8 @@ async function propose(deps: CallStepDependencies): Promise<void> {
   );
 
   await deps.emitSpeech({ kind: 'hand_off', handOffID: 'ask-2', request: 'Remember my bees' });
+
+  await waitForSpeech(deps, 'answer');
 }
 
 const planText = [
