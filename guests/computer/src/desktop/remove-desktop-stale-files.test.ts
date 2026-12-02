@@ -32,7 +32,7 @@ test('it removes the VNC socket and the display lock and socket, and keeps their
 
   const left = await Promise.all([
     readdir(join(ctx.folder, 'run')),
-    readdir(join(ctx.folder, 'tmp'), { recursive: true }),
+    readdir(join(ctx.folder, 'tmp'), { recursive: true }).then((names) => names.toSorted()),
   ]);
 
   expect(left).toStrictEqual([[], ['.X11-unix', '.X11-unix/X1']]);
