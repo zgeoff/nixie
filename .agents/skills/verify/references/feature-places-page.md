@@ -21,8 +21,8 @@ Run this journey on `local` or on `preview`. It calls no model and no outside se
    bun verify browser snapshot --until-text 'heading "Places"' --until-text 'Add a place'
    ```
 
-2. Add the site `library.example.org` at Known, with the name "Library". The page lists the entry,
-   and the `places` table holds one live row for it.
+2. Add the site `library.example.org` at Known, with the name "Library". The page lists the entry at
+   Known, with the name "Library", and the `places` table holds one live row for it.
 
    ```bash
    bun verify browser type --role textbox --name Place --value library.example.org

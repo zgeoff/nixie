@@ -32,8 +32,8 @@ Before you start:
    bun verify action script-reply --draw '{"prompt":"A heron standing in a pond at dawn.","edit":"Make the sky pink."}' --text 'The heron and its edit are in the gallery.'
    ```
 
-2. Send the message, and check that nixie stored both images. The newest row is the edit, and its
-   `parent_id` is the other row's `image_id`.
+2. Send the message, and check that nixie stored both images. The message adds exactly 2 rows. The
+   newest row is the edit, and its `parent_id` is the other row's `image_id`.
 
    ```bash
    BEFORE=$(bun verify db query "select count(*) as n from images" --get 'rows[0].n')
@@ -71,9 +71,10 @@ Before you start:
    bun verify judge 'The lightbox shows the first image with its prompt and no Edited from link.'
    ```
 
-5. Forget the first image from its lightbox, and check what is left. The erasures are the image, its
-   call record, its result record, and the result of the `image.list` call that `--draw` queues,
-   which quotes the image's prompt.
+5. Forget the first image from its lightbox, and check what is left. The query counts only the
+   erasures recorded after the Forget. The erasures are the image, its call record, its result
+   record, and the result of the `image.list` call that `--draw` queues, which quotes the image's
+   prompt.
 
    ```bash
    IMAGES_QUERY="select image_id from images order by created_at desc, rowid desc limit 2"
