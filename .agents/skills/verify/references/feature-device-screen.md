@@ -37,23 +37,29 @@ A device is a browser that shows what the model puts on its screen. You enrol it
    ```
 
 3. Switch the screen on, and read the `devices` table. The page hides the buttons "Close", "Switch
-   off screen", "Full screen" and "Sign out" until a touch.
+   off screen", "Full screen" and "Sign out" until a touch. The screen shows nothing yet, so its
+   page holds no text at all: the snapshot holds none of the texts of the page's other states, and
+   only the screenshot tells the black screen from a blank page.
 
    ```bash
    bun verify browser click --role button --name 'Switch on screen'
-   bun verify browser snapshot --until-no-text 'Switch on screen' --until-no-text 'button "Close"' --until-no-text 'button "Switch off screen"' --until-no-text 'button "Full screen"' --until-no-text 'button "Sign out"'
+   bun verify browser snapshot --until-no-text 'Switch on screen' --until-no-text 'button "Close"' --until-no-text 'button "Switch off screen"' --until-no-text 'button "Full screen"' --until-no-text 'button "Sign out"' --until-no-text 'Starting device mode' --until-no-text 'Device mode' --until-no-text 'Enrol this browser' --until-no-text 'alert'
+   bun verify browser screenshot
+   bun verify judge 'The screenshot shows a black screen with no text, form or error on it.'
    bun verify db query "select name, json_extract(capabilities, '$.screen') as screen_on from devices where name = 'hall display'" --expect-data '{"rows":[{"name":"hall display","screen_on":1}]}'
    ```
 
 4. Have the model show the photo, once for each `--fit` value. `whole` shows all of the picture and
    `fill` covers the screen. The action sends the user's message with a photo, always with the text
    below, and queues the model turn that shows it. Each `show-on-device` returns `replies` above 0,
-   the count of scripted model replies it queued.
+   the count of scripted model replies it queued. Each pass's reply names its `--fit`, so the `fill`
+   pass's `conversation turn` cannot match the reply of the `whole` pass.
 
    ```bash
    for FIT in whole fill; do
-     bun verify action show-on-device --fit "$FIT" --text 'The hall display shows the photo.'
-     bun verify conversation turn --message 'Show this photo on the screen in the hall.' --reply 'The hall display shows the photo.'
+     REPLIES=$(bun verify action show-on-device --fit "$FIT" --text "The hall display shows the photo, $FIT." --get replies)
+     [[ $REPLIES -gt 0 ]]
+     bun verify conversation turn --message 'Show this photo on the screen in the hall.' --reply "The hall display shows the photo, $FIT."
    done
    ```
 
