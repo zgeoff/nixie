@@ -100,10 +100,10 @@ fails a PR that changes a feature with no verdict.
    the commands in its row. Expect: `ok: true`.
 3. Run `bun verify doctor`. Expect: `data.passed: true`. When a check fails, fix its cause, and run
    `doctor` again.
-4. Run `bun verify journey run <feature>` for a feature in [References](#references). It runs the
-   feature's `## Journey` as one bash script, and stops at the first failed command. Expect:
-   `ok: true`. On an `error.code` other than `check-failed`, follow its row in
-   [Exit codes](references/exit-codes.md).
+4. Do the setup that the feature's file asks for above `## Journey`, such as its own `up`. Then run
+   `bun verify journey run <feature>`. It runs the `## Journey` as one bash script, and stops at the
+   first failed command. Expect: `ok: true`. On an `error.code` other than `check-failed`, follow
+   its row in [Exit codes](references/exit-codes.md).
 5. Judge the result's `data` in one turn, then act on it:
    - Open the `evidence` of each `data.judge` item, and decide whether its `text` holds. Compare
      `data.final` and the app with `data.endState`.
