@@ -21,18 +21,17 @@ nixie's API, on `nixieAPIPort`, and one for the web client, on `nixieWebPort`.
 ## Install
 
 The package ships an ES module with its type declarations, so a Pulumi program on Node or on Bun
-loads it. It takes `@pulumi/pulumi` 3 and `@pulumi/kubernetes` 4 as peer dependencies, which your
-program installs. Add it with `bun add @heynixie/pulumi-k8s`.
+loads it. Add it with `bun add @heynixie/pulumi-k8s`, and install its peer dependencies,
+`@pulumi/pulumi` 3 and `@pulumi/kubernetes` 4.
 
 ## Features
 
-- **nixie's pod.** One replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
+- You run one nixie replica on a `ReadWriteOnce` claim, with the configuration, the encrypted
   secrets and a git-sync container that follows your definitions repo on GitHub.
-- **The web client.** A Deployment that rolls out after nixie and reaches its API by short name.
-- **The backup.** A CronJob that runs the release's backup image on nixie's staging folder, on the
+- You get a web client Deployment that rolls out after nixie and reaches its API by short name.
+- You get a backup CronJob that runs the release's backup image on nixie's staging folder, on the
   node that holds nixie's volume, and ships each snapshot set to your 2 restic repositories.
-- **Moving onto it.** Each resource has an alias to your stack, so a stack that declared them itself
-  moves on with no replacement.
+- You move a stack onto it with no replacement, because each resource aliases the one you declared.
 
 ## Configuration
 
