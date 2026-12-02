@@ -266,15 +266,21 @@ small talk beside the hand-off that follows it. The call's task runs one turn ov
 read. When the turn ends, the module joins the text of all the turn's replies and sends it to the
 speech layer in one `answer` call for each hand-off the turn took: the ones it started with and the
 ones that landed during it, oldest first. A hand-off that already has its answer gets no second one.
-A turn that fails, passes a limit or writes no text sends the `couldnt_finish` line instead. A turn
-that ends with a proposal still waiting for the user sends the `needs_approval` line, unless it also
-passed a limit, which makes it a turn that failed. Neither line claims an outcome, so the speech
-layer never makes one up, and the module writes it as a `call.spoke` record. A proposal counts when
-the turn's task asked for it or it sits on the call's thread, after the turn began. A turn that
-throws answers every hand-off that landed on the call's thread since it started, as one that fails
-does. A turn that the user cut sends nothing. Each hand-off it started with closes, with no answer
-and no holding line, and a hand-off that landed during it stays unread for the next turn to answer.
-A cut turn also drops a hang-up it asked for.
+
+Some turns send a fixed line in place of their replies. The line claims no outcome, so the speech
+layer never makes one up, and the module writes it as a `call.spoke` record:
+
+- A turn that fails or passes a limit sends the `couldnt_finish` line, even when it left a proposal
+  waiting.
+- Any other turn that ends with a proposal still waiting for the user sends the `needs_approval`
+  line. A proposal counts when the turn's task asked for it or it sits on the call's thread, after
+  the turn's step first started, so a rerun of the step still counts its first attempt's proposal.
+- Any other turn that writes no text sends the `couldnt_finish` line.
+
+A turn that throws answers every hand-off that landed on the call's thread since it started, as one
+that fails does. A turn that the user cut sends nothing. Each hand-off it started with closes, with
+no answer and no holding line, and a hand-off that landed during it stays unread for the next turn
+to answer. A cut turn also drops a hang-up it asked for.
 
 When no answer has been sent `hold_after_ms` after a hand-off, the module sends the `holding` line
 through `say`. That line is not part of the answer. The module writes it as a `call.spoke` record

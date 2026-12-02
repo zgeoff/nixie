@@ -92,8 +92,8 @@ Expect line, and do the same comparison.
    Expect: the snapshot holds the region "Call in progress" with the text "On a call", the buttons
    "Mute" and "Hang up" and the link "Back to the call".
 
-6. End the call from the speech provider's side while the other page shows, then go back to the call
-   and read how the call ended.
+6. Hang up through the app's API while the other page shows, as the user does, then go back to the
+   call and read how the call ended.
 
    ```bash
    bun verify action call-step --step hang-up
@@ -111,6 +111,6 @@ Expect line, and do the same comparison.
 
 - After step 2, the call is connected, and the speech layer holds one open session.
 - After step 4, the call's thread holds the proposal, its card shows on the call screen, and the
-  speech layer holds one `answer` call with the line that says the proposal needs approval.
+  speech layer holds one `answer` call with the `needs_approval` line.
 - After step 5, the call is still live, and the call bar shows on the other page.
 - After step 6, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
