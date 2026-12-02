@@ -9,6 +9,7 @@ export interface ToolGroupReads {
   readonly registry: {
     readonly toolNames: readonly string[];
     readonly serverIDs: readonly string[];
+    readonly isOwnTool: (name: string) => boolean;
   };
   readonly readHeldBackTools: () => Promise<readonly string[]>;
   readonly context: ToolGroupContext;
@@ -25,7 +26,7 @@ export async function readToolGroups(reads: ToolGroupReads): Promise<readonly To
     reads.listed,
     reads.registry.toolNames,
     reads.registry.serverIDs,
-  ).held.filter((name) => !heldBack.has(name) && isToolDeferred(name));
+  ).held.filter((name) => !heldBack.has(name) && isToolDeferred(name, reads.registry));
 
   return collectToolGroupLines(held, reads.registry.serverIDs, reads.context);
 }

@@ -25,7 +25,13 @@ interface SetupConfig {
 async function setupTest(config: SetupConfig) {
   const testLog = await setupTestLog();
 
-  const server = buildServerToolSource(['boxxy.item_get', 'boxxy.item_list', 'boxxy2.other']);
+  const server = buildServerToolSource([
+    'boxxy.item_get',
+    'boxxy.item_list',
+    'boxxy2.other',
+    'call.hang_up',
+  ]);
+
   const registry = buildToolRegistry(config.tools, [...(config.sources ?? []), server.source]);
   const heldBack = { names: config.heldBack ?? [] };
 
@@ -1331,6 +1337,28 @@ test('it marks each tool outside the loaded list as deferred, with its group as 
       },
     ],
   ]);
+});
+
+test('it defers a tool that an MCP server exposes under the name of a loaded tool of its own', async () => {
+  const ctx = await setupTest({
+    tools: [],
+    toolGroups: { ownerName: 'Robin', serverDescriptions: {} },
+  });
+
+  const run = await ctx.startServerRun(['call.*']);
+  const client = await startRunClient(run);
+
+  ctx.server.expose(['call.hang_up']);
+
+  const listed = await client.listTools();
+
+  expect(
+    listed.tools.map((tool) => [
+      tool.name,
+      // oxlint-disable-next-line no-underscore-dangle -- _meta is the MCP field's name
+      tool._meta,
+    ]),
+  ).toStrictEqual([['call.hang_up', { 'anthropic/alwaysLoad': false }]]);
 });
 
 test('it defers a tool that an MCP server exposes and hints it with the description of its server', async () => {

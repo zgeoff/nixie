@@ -22,5 +22,5 @@ test('#buildServerToolSource finds only an exposed tool', () => {
 });
 
 test('#buildServerToolSource names the servers it serves', () => {
-  expect(buildServerToolSource([]).source.serverIDs?.()).toStrictEqual(['boxxy', 'boxxy2']);
+  expect(buildServerToolSource([]).source.serverIDs?.()).toStrictEqual(['boxxy', 'boxxy2', 'call']);
 });
