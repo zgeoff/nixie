@@ -528,7 +528,7 @@ test("it registers the web client's Deployment, which calls nixie's API by its S
                 'ghcr.io/example/nixie-web:1.2.3@sha256:2222222222222222222222222222222222222222222222222222222222222222',
               ports: [{ name: 'http', containerPort: 3000 }],
               env: [
-                { name: 'NIXIE_API_URL', value: 'http://nixie.assistant.svc.cluster.local:8080' },
+                { name: 'NIXIE_API_URL', value: 'http://nixie:8080' },
                 { name: 'PORT', value: '3000' },
               ],
               livenessProbe: {
@@ -649,6 +649,16 @@ test("it registers the backup CronJob on nixie's data volume, with the deploymen
                 seccompProfile: { type: 'RuntimeDefault' },
               },
               automountServiceAccountToken: false,
+              affinity: {
+                podAffinity: {
+                  requiredDuringSchedulingIgnoredDuringExecution: [
+                    {
+                      labelSelector: { matchLabels: { app: 'nixie' } },
+                      topologyKey: 'kubernetes.io/hostname',
+                    },
+                  ],
+                },
+              },
               imagePullSecrets: [{ name: 'registry-pull' }],
               containers: [
                 {
@@ -749,6 +759,16 @@ test("it runs the image's own job on the staging folder alone, every 5 minutes i
                 seccompProfile: { type: 'RuntimeDefault' },
               },
               automountServiceAccountToken: false,
+              affinity: {
+                podAffinity: {
+                  requiredDuringSchedulingIgnoredDuringExecution: [
+                    {
+                      labelSelector: { matchLabels: { app: 'nixie' } },
+                      topologyKey: 'kubernetes.io/hostname',
+                    },
+                  ],
+                },
+              },
               imagePullSecrets: [{ name: 'registry-pull' }],
               initContainers: [
                 {
