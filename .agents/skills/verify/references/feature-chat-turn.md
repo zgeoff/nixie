@@ -4,8 +4,8 @@ The user types a message into the conversation page and presses Send. nixie reco
 runs a turn of the model, records the reply, and shows the reply under the message.
 
 The user can also drop an audio file into the message. nixie keeps its bytes under the message, and
-the model listens to the file with the `listen` tool, for the first question and for a follow-up
-about the same file.
+the model listens to the file with the `audio.listen` tool, for the first question and for a
+follow-up about the same file.
 
 On `local`, a scripted model answers in place of the real one, and step 1 queues its reply. On
 `preview`, the real model writes the reply, so the journey skips the lines that read the `local`
@@ -82,11 +82,11 @@ harness, and skips the audio steps 5 and 6.
    fi
    ```
 
-6. On `local`, check that both `listen` calls returned a result:
+6. On `local`, check that both `audio.listen` calls returned a result:
 
    ```bash
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
-     bun verify db query "select json_extract(res.payload, '$.outcome') as outcome from records call join records res on json_extract(res.payload, '$.callID') = json_extract(call.payload, '$.callID') where call.kind = 'tool_called' and res.kind = 'tool_result' and json_extract(call.payload, '$.tool') = 'listen' order by call.sequence" --expect-data '{"rows":[{"outcome":"result"},{"outcome":"result"}]}'
+     bun verify db query "select json_extract(res.payload, '$.outcome') as outcome from records call join records res on json_extract(res.payload, '$.callID') = json_extract(call.payload, '$.callID') where call.kind = 'tool_called' and res.kind = 'tool_result' and json_extract(call.payload, '$.tool') = 'audio.listen' order by call.sequence" --expect-data '{"rows":[{"outcome":"result"},{"outcome":"result"}]}'
    fi
    ```
 
@@ -99,4 +99,4 @@ harness, and skips the audio steps 5 and 6.
 - On `local`, the last snapshot, in step 5, lists an "Audio" list with "harbour.mp3 · 1:00" under
   the first audio message. The turn's details name each call, "listen: What is in this recording?"
   and "listen: And the second half?". The reply "The second half is quieter." ends the list.
-- On `local`, step 6 found 2 `listen` calls that both returned a result.
+- On `local`, step 6 found 2 `audio.listen` calls that both returned a result.

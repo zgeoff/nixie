@@ -63,7 +63,7 @@ this journey once per `up`, because the counts in steps 4 and 6 start from an em
 
 6. Check the wake and the outside content. The model's input holds the link in the text of the
    opened mail as a numbered tag, and never the URL with its token. `web_fetch_links` holds the full
-   URL, which `web_fetch` opens by that number. The first mail is still unread, and the second is
+   URL, which `web.fetch` opens by that number. The first mail is still unread, and the second is
    read.
 
    ```bash

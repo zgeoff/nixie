@@ -159,7 +159,7 @@ under a name, lay the screen out again, and restore the saved layout in one call
     ```bash
     bun verify action layout-on-device --step install --text 'The package is asked for.' --expect-data '{"replies":2}'
     bun verify conversation turn --message 'Get the ripple counter package approved for the pages.' --reply 'The package is asked for.'
-    bun verify proposals --tool device.addPackage --waiting pending --wait-ms 10000
+    bun verify proposals --tool device.add_package --waiting pending --wait-ms 10000
     bun verify action layout-on-device --step approve-install --text 'Approved.' --expect-data '{"replies":1}'
     bun verify db query "select name, version from device_packages" --expect-data '{"rows":[{"name":"ripple-count","version":"1.0.0"}]}'
     ```

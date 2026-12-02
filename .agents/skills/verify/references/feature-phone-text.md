@@ -89,7 +89,7 @@ this journey once per `up`, because the counts in steps 4 and 6 start from an em
    replies. Send the message, and check that nixie took the skill with no check of the number:
 
    ```bash
-   bun verify action script-reply --text 'I wrote the skill.' --mcp-call '{"tool":"skill_write","input":{"name":"depot-texts","files":[{"path":"SKILL.md","text":"---\nname: depot-texts\ndescription: Texts the depot about a parcel.\n---\nText +61455555555 with the parcel code.\n"}]}}' --expect-data '{"replies":2}'
+   bun verify action script-reply --text 'I wrote the skill.' --mcp-call '{"tool":"skill.write","input":{"name":"depot-texts","files":[{"path":"SKILL.md","text":"---\nname: depot-texts\ndescription: Texts the depot about a parcel.\n---\nText +61455555555 with the parcel code.\n"}]}}' --expect-data '{"replies":2}'
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'Write a skill for texting the depot.'
    bun verify browser click --role button --name Send

@@ -54,10 +54,11 @@ Before you start:
    ```
 
 4. Have the speech layer hand off a request whose reply proposes a memory item, then look at the
-   call screen.
+   call screen. The `propose` step returns once the speech layer has the turn's answer, which is the
+   fixed line for a turn that ended on an open proposal.
 
    ```bash
-   bun verify action call-step --step propose
+   bun verify action call-step --step propose --expect-data "{\"speech\":[{\"method\":\"open\",\"text\":null},{\"method\":\"answer\",\"text\":\"That needs your approval. I've put it on your screen.\"}]}"
    bun verify browser snapshot --until-text 'Proposals from this call' --until-text 'The user keeps bees on the allotment.'
    bun verify judge 'The region "Proposals from this call" holds the card of "The user keeps bees on the allotment.".'
    ```
@@ -69,8 +70,8 @@ Before you start:
    bun verify browser snapshot --until-text 'Call in progress' --until-text 'On a call' --until-text 'button "Mute"' --until-text 'button "Hang up"' --until-text 'link "Back to the call"'
    ```
 
-6. End the call from the speech provider's side while the other page shows. The page hears the end
-   over its live stream with no click. Then go back to the call and read how it ended.
+6. Hang up through the app's API while the other page shows, as the user does. The page hears the
+   end over its live stream with no click. Then go back to the call and read how it ended.
 
    ```bash
    bun verify action call-step --step hang-up
@@ -83,6 +84,7 @@ Before you start:
 ## End state
 
 - After step 2, the call is connected, and the speech layer holds one open session.
-- After step 4, the call's thread holds the proposal, and its card shows on the call screen.
+- After step 4, the call's thread holds the proposal, its card shows on the call screen, and the
+  speech layer holds one `answer` call with the `needs_approval` line.
 - After step 5, the call is still live, and the call bar shows on the other page.
 - After step 6, the call has ended with `endedBy: 'you'`, and the screen offers a new call.
