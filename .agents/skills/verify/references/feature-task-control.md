@@ -93,7 +93,7 @@ Run `bun verify up --restart` and `bun verify doctor`, then start again at step 
 
    ```bash
    TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.resumed --wait-ms 10000 --get task.taskID)
-   bun verify db query "select state, coalesce(resume_state, 'null') as resume_state from tasks where task_id = '$TASK_ID'" --expect-data '{"rows":[{"state":"waiting","resume_state":"null"}]}'
+   bun verify db query "select state, resume_state is null as cleared from tasks where task_id = '$TASK_ID'" --expect-data '{"rows":[{"state":"waiting","cleared":1}]}'
    ```
 
 9. Check that the task's memory proposal waits for an answer, before the stop. The "Memory" list of
@@ -103,7 +103,7 @@ Run `bun verify up --restart` and `bun verify doctor`, then start again at step 
    TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.resumed --get task.taskID)
    bun verify db query "select state from proposals where family = 'memory' and thread = '$TASK_ID'" --expect-data '{"rows":[{"state":"pending"}]}'
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'The harbour wall floods at spring tides'
+   bun verify browser snapshot --until-text 'region "Memory"' --until-text 'listitem "The harbour wall floods at spring tides"'
    bun verify judge 'The Memory list holds one item with the text The harbour wall floods at spring tides.'
    ```
 
@@ -123,7 +123,7 @@ Run `bun verify up --restart` and `bun verify doctor`, then start again at step 
     TASK_ID=$(bun verify task --name 'Tide tables' --state stopped --record task.run_ended --wait-ms 10000 --get task.taskID)
     bun verify db query "select state from proposals where family = 'memory' and thread = '$TASK_ID'" --expect-data '{"rows":[{"state":"withdrawn"}]}'
     bun verify browser goto /proposals
-    bun verify browser snapshot --until-no-text 'The harbour wall floods at spring tides'
+    bun verify browser snapshot --until-text 'heading "Approvals"' --until-text 'Nothing waits for your answer.' --until-no-text 'The harbour wall floods at spring tides'
     bun verify judge 'The approvals page has loaded, and no list holds an item with the text The harbour wall floods at spring tides.'
     ```
 
