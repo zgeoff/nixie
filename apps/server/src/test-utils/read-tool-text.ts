@@ -1,0 +1,146 @@
+import { onTestFinished } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildHangUpTool } from '@heynixie/calls';
+import { network } from '@heynixie/mock-server';
+import { waitForCondition } from '@heynixie/testing';
+import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
+import { HttpResponse, http } from 'msw';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { createTestClient } from './create-test-client';
+import { sendClientMessage } from './send-client-message';
+import { startInProcessNixie } from './start-in-process-nixie';
+import { startTestLog } from './start-test-log';
+
+const listedToolSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  inputSchema: z.record(z.string(), z.json()),
+});
+
+// Starts nixie with every feature that adds a tool, and reads the tools that a conversation turn
+// lists, filled as the registry fills them. The call tool joins them, because only a call's thread
+// lists it.
+export async function readToolText() {
+  const stack = new AsyncDisposableStack();
+
+  onTestFinished(() => stack.disposeAsync());
+
+  // the coding runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools
+  network.use(
+    http.post('https://atc.example.test/rpc/*', () =>
+      HttpResponse.json({ error: 'refused' }, { status: 500 }),
+    ),
+  );
+
+  const nixie = await startInProcessNixie({
+    extraConfig: [
+      'coding:',
+      '  atc:',
+      '    url: https://atc.example.test',
+      '    principal: service:nixie',
+      '    token: deployment:atc_token',
+      '    targets:',
+      '      - { daemon: cloud, target: cloud }',
+      '    defaultTarget: cloud/cloud',
+      'images:',
+      '  default: easel',
+      '  profiles:',
+      '    easel:',
+      '      provider: openai',
+      '      model: image-test-1',
+      '      credential: deployment:easel',
+      '      prices: { 1024x1024: 40000, 1536x1024: 60000, 1024x1536: 60000 }',
+      'mail:',
+      '  address: assistant@nixie.example.org',
+      'search:',
+      '  credential: deployment:search',
+      '  api_url: https://search.example.test',
+      'listen: { credential: "deployment:gemini-audio" }',
+      'voice:',
+      '  provider: gpt-live',
+      '  credential: deployment:speech',
+      'phone:',
+      '  number: deployment:phone_number',
+      '  twilio:',
+      '    account_sid: deployment:twilio_account_sid',
+      '    api_key_sid: deployment:twilio_key_sid',
+      '    credential: deployment:twilio',
+      '    api_url: https://api.twilio.test',
+    ],
+    extraSecrets: [
+      'connector_credentials:',
+      '  atc_token: atcs_token-value',
+      '  easel: easel-key',
+      '  search: search-key',
+      '  gemini-audio: audio-key',
+      '  speech: speech-key',
+      '  twilio: twilio-key',
+      'settings:',
+      '  phone_number: "+61411111111"',
+      '  twilio_account_sid: AC00000000000000000000000000000000',
+      '  twilio_key_sid: SK00000000000000000000000000000000',
+    ],
+  });
+
+  const api = await createTestClient(nixie);
+
+  const held = Promise.withResolvers<undefined>();
+
+  nixie.guest.addReplies({ text: 'Hello.', gate: () => held.promise });
+
+  const sent = sendClientMessage(api.client, { text: 'Hi.' }, 'Hello.');
+
+  // The turn's token lists its tools only while the turn runs, so the reply holds it open.
+  await waitForCondition(() =>
+    nixie.guest.received.some((received) => received.frame.type === 'turn'),
+  );
+
+  const turn = nixie.guest.received.findLast(
+    (received) => received.owner === 'conversation' && received.frame.type === 'turn',
+  );
+
+  invariant(turn);
+
+  const turnTools = await nixie.readTools(turn);
+
+  const listed = z.array(listedToolSchema).parse(turnTools);
+
+  held.resolve(undefined);
+
+  await sent;
+
+  const dataDir = await mkdtemp(join(tmpdir(), 'nixie-tool-text-'));
+
+  stack.defer(() => rm(dataDir, { recursive: true, force: true }));
+
+  const log = await startTestLog(dataDir);
+
+  stack.defer(() => log.writer.stop());
+
+  const hangUp = buildToolRegistry(
+    [buildHangUpTool(() => {}, { log })],
+    buildToolTextValues('your human'),
+  ).findTool('call.hang_up');
+
+  invariant(hangUp, 'the registry holds call.hang_up');
+
+  const tools = [
+    ...listed.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      input: tool.inputSchema,
+    })),
+    {
+      name: hangUp.definition.name,
+      description: hangUp.definition.description,
+      input: hangUp.definition.input,
+    },
+  ];
+
+  const status = await api.client.nixie.read();
+
+  return { tools, features: status.features };
+}

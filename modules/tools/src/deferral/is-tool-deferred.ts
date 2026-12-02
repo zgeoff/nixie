@@ -2,7 +2,7 @@ import type { ToolRegistry } from '../types';
 
 // The tools that every session holds in full. The model sees any other tool by its name until it
 // loads the tool with a search, so a tool that most turns need belongs here.
-const loadedToolNames: ReadonlySet<string> = new Set([
+export const loadedToolNames: ReadonlySet<string> = new Set([
   'memory.recall',
   'memory.remember',
   'memory.edit',
