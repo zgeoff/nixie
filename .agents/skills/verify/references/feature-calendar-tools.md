@@ -32,7 +32,9 @@ must be the only held call. Before you run it again, even after a failed pass, r
    bun verify browser click --role button --name 'Register the client'
    bun verify browser snapshot --until-text 'Secret fingerprint'
    bun verify browser click --role button --name 'Connect a Google account'
-   bun verify browser snapshot --until-text 'Scopes granted' --until-text 'verify@example.test' --until-text 'Active'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'heading "verify@example.test" [level=1]' --until-text 'Scopes granted' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: Account\n\s+- definition \[ref=\w+\]: verify@example\.test\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Status\n\s+- definition \[ref=\w+\]: Active\n' <<<"$SNAPSHOT"
    ```
 
 2. Script the model's next turn: it lists the events of the lunch hour, invites a guest to a new
@@ -55,7 +57,7 @@ must be the only held call. Before you run it again, even after a failed pass, r
    `queued`, with no action yet.
 
    ```bash
-   bun verify db query "select outcome from (select sequence, json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = 'conversation' order by sequence desc limit 2) order by sequence" --expect-data '{"rows":[{"outcome":"result"},{"outcome":"queued"}]}'
+   bun verify db query "select outcome, action_id from (select sequence, json_extract(payload, '\$.outcome') as outcome, json_extract(payload, '\$.actionID') as action_id from records where kind = 'tool_result' and thread = 'conversation' order by sequence desc limit 2) order by sequence" --expect-data '{"rows":[{"outcome":"result","action_id":null},{"outcome":"queued","action_id":null}]}'
    bun verify proposals --tool calendar.create_event_with_guests --waiting pending
    bun verify calendar written --count 0
    ```
@@ -65,7 +67,10 @@ must be the only held call. Before you run it again, even after a failed pass, r
    ```bash
    bun verify action script-reply --text 'The invitation is sent.' --expect-data '{"replies":1}'
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'Invite lee@example.org to ' --until-text 'on Wed 2 Dec 2026, 01:00 UTC' --until-text 'checkbox "Select"'
+   START=$(date -d '2026-12-02T12:00:00+11:00' '+%a %-d %b %Y, %H:%M')
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Invite lee@example.org to ' --until-text 'checkbox "Select"' --get snapshot)
+   [[ $(grep -c '^ *- listitem "Invite lee@example.org to ' <<<"$SNAPSHOT") -eq 1 ]]
+   grep -Fq "Invite lee@example.org to \\\"Lunch with Lee\\\" on $START " <<<"$SNAPSHOT"
    bun verify judge 'One collapsed item sits under "Routine", in the group "Conversation".'
    ```
 
@@ -73,9 +78,19 @@ must be the only held call. Before you run it again, even after a failed pass, r
    snapshot ref.
 
    ```bash
-   bun verify browser click --text 'Invite lee@example.org to "Lunch with Lee" on Wed 2 Dec 2026, 01:00 UTC'
-   bun verify browser snapshot --until-text 'Lunch with Lee' --until-text 'lee@example.org (no permission)' --until-text 'primary' --until-text 'button "Send invitations"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Defer"' --until-text 'button "Decline"'
-   bun verify judge 'The card shows the fields title "Lunch with Lee", start and end in the user zone, guests "lee@example.org (no permission)", connection, and calendar "primary".'
+   START=$(date -d '2026-12-02T12:00:00+11:00' '+%a %-d %b %Y, %H:%M')
+   END=$(date -d '2026-12-02T13:00:00+11:00' '+%a %-d %b %Y, %H:%M')
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'Invite lee@example.org to ' --get snapshot)
+   ITEM_LINE=$(awk -v start="$START" 'index($0, "Invite lee@example.org to ") && index($0, "on " start " ") && index($0, "[cursor=pointer]") { print; exit }' <<<"$SNAPSHOT")
+   [[ $ITEM_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'button "Send invitations"' --until-text 'button "Trust this place to read"' --until-text 'button "Trust this place to act"' --until-text 'button "Defer"' --until-text 'button "Decline"' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: title\n\s+- definition \[ref=\w+\]: Lunch with Lee\n' <<<"$SNAPSHOT"
+   grep -Pzq "term \\[ref=\\w+\\]: start\\n\\s+- definition \\[ref=\\w+\\]: $START [^\\n]+\\n" <<<"$SNAPSHOT"
+   grep -Pzq "term \\[ref=\\w+\\]: end\\n\\s+- definition \\[ref=\\w+\\]: $END [^\\n]+\\n" <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: guests\n\s+- definition \[ref=\w+\]: lee@example\.org \(no permission\)\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: connection\n\s+- definition \[ref=\w+\]: \w+\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: calendar\n\s+- definition \[ref=\w+\]: primary\n' <<<"$SNAPSHOT"
    bun verify browser click --role button --name 'Send invitations'
    ```
 
