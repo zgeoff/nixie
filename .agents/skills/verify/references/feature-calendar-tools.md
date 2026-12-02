@@ -13,8 +13,8 @@ that the harness serves. The fake holds one event, "Team standup", and no other.
 `prod` reach the real Google. On them, skip this journey and run no `done`. In your reply, list the
 feature as not verified there.
 
-Before you start, run this journey once per `up`, because a deployment registers one client and the
-card of step 6 must be the only held call. Before you run it again, even after a failed pass, run
+Run this journey once per `up`, because a deployment registers one client and the card of step 6
+must be the only held call. Before you run it again, even after a failed pass, run
 `bun verify up --restart` and `bun verify doctor`. Run this journey and
 [drive-tools](feature-drive-tools.md) in either order, with that restart between them.
 

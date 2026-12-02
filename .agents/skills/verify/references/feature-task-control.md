@@ -129,7 +129,7 @@ Run `bun verify up --restart` and `bun verify doctor`, then start again at step 
 
 ## End state
 
-The feature works when all 3 checks hold:
+The feature works when these hold:
 
 - After Pause, in step 6: the task is `paused`, its `resume_state` is `waiting`, its last record is
   `task.paused`, and its page shows "Paused".

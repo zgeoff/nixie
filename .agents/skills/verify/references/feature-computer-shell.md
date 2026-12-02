@@ -12,7 +12,7 @@ Run this journey on `local` only. The `use-computer` action exists only in `loca
 `preview`, skip the journey and run no `done`. In your reply, list the feature as not verified
 because it needs `local`.
 
-This journey does not check that the shell's network is closed. In a deployment, each command runs
+Do not read a pass as proof that the shell's network is closed. In a deployment, each command runs
 in the computer sandbox, in a network namespace that holds only a loopback and reaches sites through
 a proxy. `local`'s test build runs the shell as a plain process of the host's user.
 

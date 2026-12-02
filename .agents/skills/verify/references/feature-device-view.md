@@ -29,8 +29,8 @@ journey signs in as `hallway tablet`.
    bun verify browser snapshot --until-text 'region "Device view"' --until-no-text 'img' --until-no-text 'alert' --until-no-text 'dialog'
    ```
 
-2. Go back to the chat, and have the model show a photo. Nothing on the page tells the user about
-   the photo, so the snapshot holds the reply and no dialog, no alert and no region "Device view".
+2. Go back to the chat, and have the model show a photo. The page shows no notice of the photo, so
+   the snapshot holds the reply and no dialog, no alert and no region "Device view".
 
    ```bash
    bun verify browser click --role link --name Conversation

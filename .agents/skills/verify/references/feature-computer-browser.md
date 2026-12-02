@@ -18,10 +18,10 @@ This journey does not check that the browser's network is closed. In a deploymen
 in the computer sandbox, beside the shell, and reaches sites only through the sandbox's checking
 proxy. `local`'s test build runs it as a plain process, with no network limits.
 
-Before you start, run this journey once per `up`, before
-[computer-screen](feature-computer-screen.md), which needs the tab that this journey leaves open. A
-second journey finds the page loaded a third time in step 8. Before you run it again, even after a
-failed journey, run `bun verify up --restart` and `bun verify doctor`.
+Run this journey once per `up`, before [computer-screen](feature-computer-screen.md), which needs
+the tab that this journey leaves open. A second journey finds the page loaded a third time in
+step 8. Before you run it again, even after a failed journey, run `bun verify up --restart` and
+`bun verify doctor`.
 
 ## Journey
 

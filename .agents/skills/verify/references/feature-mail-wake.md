@@ -42,8 +42,8 @@ this journey once per `up`, because the counts in steps 4 and 6 start from an em
    bun verify db query "select json_extract(match, '$.from') as from_match, window_ms from wake_rules" --expect-data '{"rows":[{"from_match":"[\"@library.example.org\"]","window_ms":60000}]}'
    ```
 
-4. Deliver a mail that no rule matches, and check that it wakes nothing. The mail reaches the
-   mailbox within a second, so the first query waits for it.
+4. Deliver a mail that no rule matches, and check that it wakes nothing. The mail takes up to a
+   second to reach the mailbox, so the first query waits for it.
 
    ```bash
    bun verify action deliver-mail --from news@school.example.org --subject 'Term dates' --text 'Term starts on Monday.'

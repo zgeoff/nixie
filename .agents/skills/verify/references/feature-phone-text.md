@@ -61,9 +61,9 @@ this journey once per `up`, because the counts in steps 4 and 6 start from an em
 5. Script the turn that the next wake starts: the model lists the texts from the library's number,
    opens the newest, queues a reply text, then replies. Then deliver the library's text, move the
    clock, and wait until the model has received the text and the reply text waits for approval. The
-   `model received` line shows only that the wake reached the model, because the wake holds the
-   code. Step 6 checks that the read returned it. The `proposals` line waits until the turn has
-   queued the reply text, so step 6 reads the finished turn.
+   wake holds the code, so the `model received` line shows only that the wake reached the model.
+   Step 6 checks that the read returned it. The `proposals` line waits until the turn has queued the
+   reply text, so step 6 reads the finished turn.
 
    ```bash
    bun verify action script-reply --text 'I read the text and answered it.' --phone-read '{"from":"+61422222222"}' --phone-send '{"to":"+61422222222","body":"Thanks, I will be there."}' --expect-data '{"replies":4}'

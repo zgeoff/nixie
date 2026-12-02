@@ -19,7 +19,7 @@ fails a PR that changes a feature with no verdict.
 
 - [Check a change](#check-a-change): for each changed feature, run `journey run`, judge its result
   and the end state in one turn, then `done`.
-- [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, not the
+- [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, never on the
   message.
 - [Targets](#targets): check a change on `local`, or on `preview` once you push it.
 - [Commands](#commands): read `--help` before you guess a flag.
@@ -96,14 +96,14 @@ fails a PR that changes a feature with no verdict.
 1. Run `bun verify report`. In `data.report.features`, a feature shows `changed: true` when a file
    that its `entries` import, or that matches its `extra`, differs from the default branch,
    committed or not.
-2. Pick the target your task names, or the first launch target in the [Targets](#targets) table. Run
+2. Pick the target in your task, or the first launch target in the [Targets](#targets) table. Run
    the commands in its row. Expect: `ok: true`.
 3. Run `bun verify doctor`. Expect: `data.passed: true`. When a check fails, fix its cause, and run
    `doctor` again.
 4. Run `bun verify journey run <feature>` for a feature in [References](#references). It runs the
    feature's `## Journey` as one bash script, and stops at the first failed command. Expect:
-   `ok: true`. On an `error.code` other than `check-failed`, do what its row in
-   [Exit codes](references/exit-codes.md) says.
+   `ok: true`. On an `error.code` other than `check-failed`, follow its row in
+   [Exit codes](references/exit-codes.md).
 5. Judge the result's `data` in one turn, then act on it:
    - Open the `evidence` of each `data.judge` item, and decide whether its `text` holds. Compare
      `data.final` and the app with `data.endState`.
@@ -112,7 +112,7 @@ fails a PR that changes a feature with no verdict.
    - When the journey passed, each judge item holds and the end state matches, go on to step 6.
    - When your change broke the feature, fix the app's code. Then run `bun verify up --restart`,
      `bun verify doctor` and `journey run` again.
-   - When your change means to change the journey or the end state, fix the feature's file, run
+   - When your change should alter the journey or the end state, fix the feature's file, run
      `bun verify lint`, and run `journey run` again.
    - Otherwise, such as a `read-only` failure or a bug your change did not cause, skip `done`. List
      the feature in your reply with the end state you expected and the `data`, or the refused write,
@@ -121,8 +121,8 @@ fails a PR that changes a feature with no verdict.
    the verdict `stale`. Then run `bun verify done`. Expect: `ok: true`. `done` fails with
    `check-failed` until a journey command succeeds after `doctor`, and when the feature's last
    `journey run` in this run failed.
-7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature your task names,
-   in the order of the table in [References](#references).
+7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature in your task, in
+   the order of the table in [References](#references).
 8. Run `bun verify report --human`. Expect: `verified` on each changed feature you did not skip in
    step 5. Repeat steps 4 to 6 for each `stale` feature.
 9. Push the branch, and open its PR: `publish` fails without one. Publish with
@@ -134,13 +134,13 @@ fails a PR that changes a feature with no verdict.
 Each command prints one JSON envelope as its last line, after any event lines. Read `ok`, then
 `data`, or `error.code` and `error.hint`. `evidence` lists the files the command kept, and
 `truncatedPath` holds `data` too large to print. `--brief` prints one line, without `error.hint`.
-When a command fails, do what its row in [Exit codes](references/exit-codes.md) says.
+When a command fails, follow its row in [Exit codes](references/exit-codes.md).
 
 ## Targets
 
 `up` starts a launch target's app and `down` stops it. `attach` connects to an app that runs apart
-from `bun verify`, and `detach` leaves it running. Your edits reach `preview` only once you push
-them, and never reach `prod`.
+from `bun verify`, and `detach` leaves it running. Push your edits to get them onto `preview`. They
+never reach `prod`.
 
 `use --target <target>` points every later command in this worktree at a target, and `--target` on
 one command points that command alone. With neither, a command runs on `local`.
@@ -166,9 +166,9 @@ refuses each `[write]` command but `publish`. `<command> --help` or `<group> --h
 <!-- repo: commands -->
 
 - `browser type` and `browser click` take `--role` with `--name`, or `--ref`.
-- `bun verify sign-in` signs the browser in through the enrol form, as the device `hallway tablet`
-  unless `--device` names another. A signed-in browser keeps its session. Add `--reset` to start
-  from a browser with no cookies, storage or tabs.
+- Run `bun verify sign-in` to sign the browser in through the enrol form as the device
+  `hallway tablet`, or pass `--device` to name another. A signed-in browser keeps its session. Add
+  `--reset` to start from a browser with no cookies, storage or tabs.
 
 <!-- /repo -->
 
