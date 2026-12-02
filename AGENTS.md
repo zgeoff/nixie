@@ -48,7 +48,6 @@ adapters/          one outside system each, named <interface>-<system> (sandbox-
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
 libs/              shared code that belongs to no domain
 verify/            the verify CLI, which checks a change in a running nixie
-evals/             evals that need the conversation guest and a module or the server
 research/<name>/   spikes: a Bun package each, indexed in research/README.md; CI typechecks
                    those in the workspace and runs none, and product code never imports them
 deploy/            Compose recipe and reference Kubernetes manifests (outside the workspace)
@@ -93,8 +92,7 @@ Boundaries:
 
 The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
-- The Agent SDK: `guests/conversation`. The memory checker eval runner in `evals/memory-checker/`
-  may import it too, because it drives the SDK itself.
+- The Agent SDK: `guests/conversation`.
 - imp's client: `adapters/sandbox-imp`.
 - atc's client: `adapters/coding-atc`.
 - `bun:sqlite`: `libs/db`. Keep the Kysely dialect in `libs/db` yourself, because the rule has no

@@ -13,7 +13,8 @@ the checker alone decides it. The labels were written before any model saw a cas
 ## Run it
 
 The [memory checker eval runbook](../../runbooks/memory-checker-eval.md) runs a set through the
-production checker, rewrites its report and checks the reports with
+production checker, through a child process that runs the check guest's eval entry, rewrites its
+report and checks the reports with
 `bun run test modules/memory/evals/memory-checker/memory-checker.test.ts`.
 
 ## Results
