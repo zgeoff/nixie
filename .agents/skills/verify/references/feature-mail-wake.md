@@ -67,7 +67,7 @@ this journey once per `up`, because the counts in steps 4 and 6 start from an em
    read.
 
    ```bash
-   bun verify model input --contains '[L1' --lacks 't0k3n'
+   bun verify model input --contains 'Tap Reset password [L1 · library.example.org/reset].' --lacks 't0k3n'
    bun verify db query "select number, url from web_fetch_links" --expect-data '{"rows":[{"number":1,"url":"https://library.example.org/reset?token=t0k3n"}]}'
    bun verify db query "select count(*) as wakes from records where kind = 'trigger.mail_woke'" --expect-data '{"rows":[{"wakes":1}]}'
    bun verify db query "select content_source from records where kind = 'tool_result' order by sequence desc limit 2" --expect-data '{"rows":[{"content_source":"untrusted"},{"content_source":"untrusted"}]}'
