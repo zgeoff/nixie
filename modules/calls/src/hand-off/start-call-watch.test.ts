@@ -223,9 +223,12 @@ test.each([
       outcome,
     });
 
-    expect(ctx.speech.calls.at(-1)).toMatchObject({
+    expect(ctx.speech.calls.at(-1)).toStrictEqual({
       method: 'answer',
+      sessionID: ctx.sessionID,
+      handOffID: 'h1',
       text: "I couldn't finish that one.",
+      final: true,
     });
   },
 );

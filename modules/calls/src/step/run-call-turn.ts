@@ -1,8 +1,8 @@
 import type { LogRecord } from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, readThreadNewestFirst } from '@heynixie/log/records';
 import { probeOpenProposalSince } from '@heynixie/proposals';
 import type { CallStep } from '@heynixie/sessions/runner';
-import { buildStepRunID, readCallTask } from '@heynixie/tasks/runner';
+import { buildStepRunID, readCallTask, taskStepStartedCodec } from '@heynixie/tasks/runner';
 import type { StepInput, StepResult, TasksContext } from '@heynixie/tasks/task';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
@@ -56,8 +56,6 @@ export interface CallTurn {
 export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
   const isClosing = turn.input.inbox.some((record) => record.kind === 'call.closing');
 
-  const startSequence = await readStartSequence(turn);
-
   const ended = await turn
     .runTurn()
     .then((result) => ({ result, error: null }))
@@ -101,7 +99,7 @@ export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
   // passed a limit did not finish, so it is failed even when it left a proposal.
   const isProposed = await probeOpenProposalSince(turn.context.log.writer.db, {
     taskID: turn.input.taskID,
-    afterSequence: startSequence,
+    afterSequence: await readStepFirstStart(turn),
   });
 
   await sendAnswers(turn, handOffIDs, {
@@ -112,24 +110,6 @@ export async function runCallTurn(turn: CallTurn): Promise<StepResult> {
   await turn.hooks.endTurn(turn.callID);
 
   return ended.result;
-}
-
-// The sequence after which the turn's own records come: just before its oldest inbox record, so a
-// step that reruns still counts what its first attempt wrote, or the thread's newest record when
-// the inbox is empty.
-async function readStartSequence(turn: CallTurn): Promise<number> {
-  if (turn.input.inbox.length > 0) {
-    return Math.min(...turn.input.inbox.map((record) => record.sequence)) - 1;
-  }
-
-  const [newest] = await readRecords(turn.context.log, {
-    afterSequence: 0,
-    thread: turn.input.taskID,
-    order: 'newest',
-    limit: 1,
-  });
-
-  return newest?.record.sequence ?? 0;
 }
 
 async function writeClosing(turn: CallTurn, result: StepResult | null): Promise<StepResult> {
@@ -271,6 +251,29 @@ async function readTakenHandOffs(
   return pickHandOffIDs(
     [...starting, ...live].toSorted((earlier, later) => earlier.sequence - later.sequence),
   );
+}
+
+// The sequence of the first start of the turn's step, after which the turn's own records come. A
+// step that reruns keeps its key, so its first attempt's records count, and a step that an earlier
+// cut turn left a hand-off for has a key of its own, so that turn's records do not.
+async function readStepFirstStart(turn: CallTurn): Promise<number> {
+  const starts: number[] = [];
+
+  for await (const record of readThreadNewestFirst(turn.context, turn.input.taskID, [
+    taskStepStartedCodec.kind,
+  ])) {
+    if (taskStepStartedCodec.decode(record.payload).stepKey !== turn.input.stepKey) {
+      break;
+    }
+
+    starts.push(record.sequence);
+  }
+
+  const first = starts.at(-1);
+
+  invariant(first !== undefined, `the step ${turn.input.stepKey} has no start`);
+
+  return first;
 }
 
 interface TurnOutcomeFacts {
