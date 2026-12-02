@@ -41,6 +41,7 @@ export function buildToolRegistry(
       return [...new Set(sources.flatMap((source) => source.serverIDs?.() ?? []))];
     },
     findTool: (name) => tools.get(name) ?? findInSources(sources, name),
+    isOwnTool: (name) => tools.has(name),
     prepareTaskRun: async (names) => {
       await Promise.all(
         sources.map((source) => source.prepareTaskRun?.(names) ?? Promise.resolve()),

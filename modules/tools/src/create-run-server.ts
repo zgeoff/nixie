@@ -110,7 +110,7 @@ function buildDeferral(
   name: string,
   options: ToolCallOptions,
 ): { readonly _meta?: Record<string, unknown> } {
-  if (!isToolDeferred(name)) {
+  if (!isToolDeferred(name) && options.registry.isOwnTool(name)) {
     return {};
   }
 
