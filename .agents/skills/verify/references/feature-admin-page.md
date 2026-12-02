@@ -25,7 +25,7 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`.
    bun verify sign-in
    bun verify browser goto /admin
    S=$(bun verify browser snapshot --until-text 'heading "Admin"' --until-text 'region "Health"' --until-text 'region "Model keys"' --until-text 'region "Connections"' --until-text 'region "Pages that correct state in place"' --get snapshot)
-   [[ $S != *'- alert'* ]]
+   [[ $S != *'- alert'* && $S != *'- dialog'* ]]
    H=${S#*'region "Health"'}; H=${H%%'region "'*}
    [[ $H == *': Model gateway'* && $H == *': ChatGPT plan logins'* && $H == *': Backup'* ]]
    [[ $(grep -c 'Off: ' <<<"$H") -eq 3 ]]
@@ -53,7 +53,7 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`.
    C=${S#*'region "Connections"'}; C=${C%%'region "'*}
    [[ $(grep -c 'listitem' <<<"$C") -eq 1 ]]
    [[ $C == *'link "verify@example.test"'* && $C =~ paragraph\ \[ref=[a-z0-9]+\]:\ Active && $C == *'button "Turn off verify@example.test"'* ]]
-   [[ $S != *'- alert'* ]]
+   [[ $S != *'- alert'* && $S != *'- dialog'* ]]
    ```
 
 3. Press Turn off. No passkey is registered, so nixie refuses and keeps the connection on:

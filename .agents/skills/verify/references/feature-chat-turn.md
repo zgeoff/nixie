@@ -49,7 +49,7 @@ harness, and skips the audio steps 5 and 6.
      REPLY='strong \[ref=[a-z0-9]+\]: nixie.*paragraph \[ref=[a-z0-9]+\]: The heron left the pond at dawn\.'
    else
      S=$(bun verify browser snapshot --wait-ms 60000 --until-text 'Where did the heron go?' --until-no-text 'progressbar "nixie is working"' --get snapshot)
-     REPLY='strong \[ref=[a-z0-9]+\]: nixie'
+     REPLY='strong \[ref=[a-z0-9]+\]: nixie.*paragraph \[ref=[a-z0-9]+\]: [^[:space:]]'
    fi
    AFTER=${S##*'text: Where did the heron go?'}
    [[ $AFTER =~ $REPLY ]]

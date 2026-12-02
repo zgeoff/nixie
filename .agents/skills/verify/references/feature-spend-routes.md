@@ -57,7 +57,7 @@ Before you start, run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun ve
    bun verify browser goto /spend
    S=$(bun verify browser snapshot --until-text 'article "provider test"' --until-text 'article "provider reserve"' --until-text 'button "Reset today for provider reserve"' --until-text 'button "Reset this month for route second"' --get snapshot)
    T=${S#*'article "provider test"'}; T=${T%%'article "provider reserve"'*}
-   R=${S#*'article "provider reserve"'}
+   R=${S#*'article "provider reserve"'}; R=${R%%'article "'*}
    [[ $T == *'Today: $0.50 (about A$0.76) of $10,000.00 (about A$15,200)'* ]]
    [[ $T == *'This month: $0.50 (about A$0.76) of $100,000.00 (about A$152,000)'* ]]
    [[ $T == *'Today: $0.50 (about A$0.76) of $100.00 (about A$152)'* ]]
@@ -71,7 +71,7 @@ Before you start, run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun ve
    bun verify browser click --role button --name 'Raise the day limit of provider reserve'
    bun verify browser click --role button --name 'Confirm raise of provider reserve'
    S=$(bun verify browser snapshot --until-text 'Today: $2.00 (about A$3.04) of $2.25 (about A$3.42)' --until-no-text '(limit reached)' --get snapshot)
-   R=${S#*'article "provider reserve"'}
+   R=${S#*'article "provider reserve"'}; R=${R%%'article "'*}
    [[ $R == *'Today: $2.00 (about A$3.04) of $2.25 (about A$3.42)'* ]]
    bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
    ```
@@ -83,7 +83,7 @@ Before you start, run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun ve
    bun verify browser click --role button --name 'Reset today for provider reserve'
    bun verify browser click --role button --name 'Confirm reset today for provider reserve'
    S=$(bun verify browser snapshot --until-text 'Today: $0.00 (about A$0.00) of $2.25 (about A$3.42)' --get snapshot)
-   R=${S#*'article "provider reserve"'}
+   R=${S#*'article "provider reserve"'}; R=${R%%'article "'*}
    [[ $R == *'Today: $0.00 (about A$0.00) of $2.25 (about A$3.42)'* ]]
    bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
    ```

@@ -67,7 +67,7 @@ item's fact would make nixie keep the item at once, with no proposal.
      bun verify browser click --role button --name Send
      for _ in {1..240}; do
        SNAPSHOT=$(bun verify browser snapshot --wait-ms 120000 --until-text 'Guess which city I grew up in, and remember it.' --get snapshot)
-       AFTER=$(sed -n '/Guess which city I grew up in, and remember it\./,$p' <<<"$SNAPSHOT")
+       AFTER=${SNAPSHOT##*'Guess which city I grew up in, and remember it.'}
        [[ $AFTER == *']: nixie'* ]] && break
      done
      [[ $AFTER == *']: nixie'* ]]

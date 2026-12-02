@@ -31,7 +31,7 @@ Run this journey on `local` or on `preview`. It calls no model and no outside se
    bun verify browser click --role button --name 'Add place'
    bun verify browser snapshot --until-text 'listitem "library.example.org"' --until-text 'radio "Known for library.example.org" [checked]' --until-text 'textbox "Name of library.example.org"' --until-no-text 'nixie holds no places yet'
    S=$(bun verify browser snapshot --get snapshot)
-   [[ $S =~ textbox\ \"Name\ of\ library.example.org\".*:\ Library ]]
+   grep -Eq '^ *- textbox "Name of library\.example\.org".*: Library$' <<<"$S"
    [[ $S != *'radio "Read for library.example.org" [checked]'* && $S != *'radio "Blocked for library.example.org" [checked]'* && $S != *'radio "Act for library.example.org" [checked]'* ]]
    bun verify db query "select trust, name from places where domain = 'library.example.org' and removed_sequence is null" --expect-data '{"rows":[{"trust":"known","name":"Library"}]}'
    ```

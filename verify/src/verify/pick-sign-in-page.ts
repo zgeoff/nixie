@@ -6,8 +6,6 @@ const enrolHeadingPattern = /^\s*- heading "Enrol this browser"(?: \[[^\]]*\])*:
 const messageBoxPattern = /^\s*- textbox "Message"(?: \[[^\]]*\])*(?::.*)?$/mu;
 const sendButtonPattern = /^\s*- button "Send"(?: \[[^\]]*\])*:?$/mu;
 
-// A browser with no session opens on the enrol form, and a signed-in one on the conversation's
-// composer. A page that is still loading shows neither.
 export function pickSignInPage(snapshot: string): SignInPage | null {
   if (enrolHeadingPattern.test(snapshot)) {
     return 'form';

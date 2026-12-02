@@ -60,7 +60,7 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
    ```bash
    bun verify browser goto /settings/connections
    SNAPSHOT=$(bun verify browser snapshot --until-text 'link "verify@example.test"' --get snapshot)
-   [[ $(grep -Ec '^      - listitem \[ref=' <<<"$SNAPSHOT") -eq 1 ]]
+   [[ $(grep -Ec '^      - listitem( "[^"]*")? \[ref=' <<<"$SNAPSHOT") -eq 1 ]]
    grep -Pzq 'link "verify@example\.test" \[ref=\w+\] \[cursor=pointer\]:\n[^\n]+\n\s+- generic \[ref=\w+\]: verify@example\.test · Active\n' <<<"$SNAPSHOT"
    ```
 
@@ -86,7 +86,7 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
    ```bash
    bun verify browser goto /settings/connections
    SNAPSHOT=$(bun verify browser snapshot --until-text 'link "Forgotten connection"' --until-no-text 'verify@example.test' --get snapshot)
-   [[ $(grep -Ec '^      - listitem \[ref=' <<<"$SNAPSHOT") -eq 1 ]]
+   [[ $(grep -Ec '^      - listitem( "[^"]*")? \[ref=' <<<"$SNAPSHOT") -eq 1 ]]
    grep -Pzq 'link "Forgotten connection" \[ref=\w+\] \[cursor=pointer\]:\n[^\n]+\n\s+- generic \[ref=\w+\]: No account kept · Forgotten\n' <<<"$SNAPSHOT"
    bun verify browser screenshot
    bun verify judge 'The list holds one item, a link named Forgotten connection, marked as forgotten with no account.'
