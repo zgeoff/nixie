@@ -624,11 +624,13 @@ test('it lists task.start and coding.start as the committed snapshot of the star
     z.looseObject({ name: z.string(), description: z.string().optional(), inputSchema }),
   );
 
-  const listed = await nixie.readTools(received);
+  const listed: unknown = await nixie.readTools(received);
 
   gate.resolve();
 
-  const snapshot = await Bun.file(snapshotPath).json();
+  const snapshotJSON: unknown = await Bun.file(snapshotPath).json();
+
+  const snapshot = toolsSchema.parse(snapshotJSON);
 
   const startTools = toolsSchema
     .parse(listed)

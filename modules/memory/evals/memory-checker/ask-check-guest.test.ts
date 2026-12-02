@@ -132,7 +132,7 @@ await Bun.write(process.env.SLEEPER_PID_PATH, String(sleeper.pid));
     },
   });
 
-  await expect(asked).rejects.toThrow('the check guest sent no reply');
+  expect(asked).rejects.toThrow('the check guest sent no reply');
 
   const sleeperID = await waitFor(async () => {
     const text = await Bun.file(pidPath).text();
@@ -142,7 +142,9 @@ await Bun.write(process.env.SLEEPER_PID_PATH, String(sleeper.pid));
     return Number(text);
   });
 
-  await waitFor(() => expect(() => process.kill(sleeperID, 0)).toThrow());
+  await waitFor(() => {
+    expect(() => process.kill(sleeperID, 0)).toThrow();
+  });
 });
 
 test('it ends the guest group when the signal aborts', async () => {
@@ -192,9 +194,11 @@ await Bun.sleep(30_000);
 
   controller.abort();
 
-  await expect(asked).rejects.toThrow('the check guest sent no reply');
+  expect(asked).rejects.toThrow('the check guest sent no reply');
 
-  await waitFor(() => expect(() => process.kill(sleeperID, 0)).toThrow());
+  await waitFor(() => {
+    expect(() => process.kill(sleeperID, 0)).toThrow();
+  });
 });
 
 test('it rejects with the missing reply when a signal kills the guest', async () => {
@@ -223,5 +227,5 @@ test('it rejects with the missing reply when a signal kills the guest', async ()
     },
   });
 
-  await expect(asked).rejects.toThrow('the check guest sent no reply');
+  expect(asked).rejects.toThrow('the check guest sent no reply');
 });

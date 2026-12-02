@@ -55,8 +55,7 @@ export async function askCheckGuest(params: AskCheckGuestParams): Promise<GuestR
 
     const requestBytes = new TextEncoder().encode(JSON.stringify(params.request));
 
-    child.stdin.write(encodeFrame(requestBytes));
-
+    await child.stdin.write(encodeFrame(requestBytes));
     await child.stdin.end();
 
     return await readReplyFrame(child.stdout);
