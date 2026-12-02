@@ -512,6 +512,18 @@ test('it accepts a cap on a tool that the definition lists', () => {
   expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({ 'web.fetch': 3 });
 });
 
+test('it accepts a cap that names a listed tool by its old name, and stores it under the new name', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - web_fetch\nmaxCalls:\n  web_fetch: 3\n`,
+  });
+
+  expect(parsed.faults).toStrictEqual([]);
+  expect(parsed.definitions[0]?.form['tools']).toContain('web.fetch');
+  expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({ 'web.fetch': 3 });
+});
+
 test('it gives a definition another hash after an edit of its instructions', () => {
   const ctx = setupTest();
 

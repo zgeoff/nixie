@@ -7,28 +7,49 @@ export interface RenamedBudgets {
   readonly warnings: readonly ToolRenameWarning[];
 }
 
+// The budget that counts the calls of a renamed tool, moved to the tool's current name, or null for
+// a budget that counts no renamed tool. A budget that has the ID of the tool's built-in budget, such
+// as `search-day`, takes the ID of the renamed one, so it still sets that budget's limit.
+export function findRenamedBudget<Budget extends { readonly id: string; readonly counts: string }>(
+  budget: Budget,
+): { readonly budget: Budget; readonly from: string; readonly to: string } | null {
+  const from = budget.counts.startsWith('tool:') ? budget.counts.slice(5) : null;
+  const to = from === null ? null : findRenamedToolName(from);
+
+  if (from === null || to === null) {
+    return null;
+  }
+
+  const id = ['day', 'month'].some((period) => budget.id === `${from}-${period}`)
+    ? `${to}${budget.id.slice(from.length)}`
+    : budget.id;
+
+  return { budget: { ...budget, id, counts: `tool:${to}` }, from, to };
+}
+
 // Moves each budget that counts the calls of a renamed tool to the tool's current name. A budget
-// that has the ID of the tool's built-in budget, such as `search-day`, takes the ID of the renamed
-// one, so it still sets that budget's limit.
+// that already holds the new ID wins over the renamed one, which is dropped.
 export function renameBudgetTools(entries: readonly BudgetFileEntry[]): RenamedBudgets {
   const warnings: ToolRenameWarning[] = [];
 
-  const budgets = entries.map((entry): BudgetFileEntry => {
-    const from = entry.budget.counts.startsWith('tool:') ? entry.budget.counts.slice(5) : null;
-    const to = from === null ? null : findRenamedToolName(from);
+  const held = new Set(entries.map((entry) => entry.budget.id));
 
-    if (from === null || to === null) {
-      return entry;
+  const budgets: BudgetFileEntry[] = [];
+
+  for (const entry of entries) {
+    const found = findRenamedBudget(entry.budget);
+
+    if (found === null) {
+      budgets.push(entry);
+      continue;
     }
 
-    warnings.push({ kind: 'tool_renamed', path: entry.path, from, to });
+    warnings.push({ kind: 'tool_renamed', path: entry.path, from: found.from, to: found.to });
 
-    const id = ['day', 'month'].some((period) => entry.budget.id === `${from}-${period}`)
-      ? `${to}${entry.budget.id.slice(from.length)}`
-      : entry.budget.id;
-
-    return { ...entry, budget: { ...entry.budget, id, counts: `tool:${to}` } };
-  });
+    if (found.budget.id === entry.budget.id || !held.has(found.budget.id)) {
+      budgets.push({ ...entry, budget: found.budget });
+    }
+  }
 
   return { budgets, warnings };
 }

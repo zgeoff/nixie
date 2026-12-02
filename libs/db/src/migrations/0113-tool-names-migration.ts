@@ -380,25 +380,35 @@ async function rewriteActionTools(tx: Transaction<unknown>): Promise<void> {
   }
 }
 
-// The cap and usage queries match the tool of a call record, which is plain JSON beside the
-// sealed fields. A pending approval's card reads the tool of its record too.
+// The cap and usage queries match the tool of a call record, which is plain JSON beside the sealed
+// fields. The action hash of a call or an ask covers its old tool name and its sealed arguments, so
+// the record keeps that name in `hashedTool`, and an approval rebuilds the hash from it.
 async function rewriteRecordTools(tx: Transaction<unknown>): Promise<void> {
   for (const [oldName, newName] of renamedTools) {
-    await sql`update records set payload = json_set(payload, '$.tool', ${newName})
-      where kind != 'action.queued' and json_extract(payload, '$.tool') = ${oldName}`.execute(tx);
+    const isOld = sql`(json_extract(payload, '$.tool') = ${oldName}
+      or substr(json_extract(payload, '$.tool'), 1, ${oldName.length + 1}) = ${`${oldName}/`})`;
+
+    const renamed = sql`${newName} || substr(json_extract(payload, '$.tool'), ${oldName.length + 1})`;
+
+    await sql`update records set payload = json_set(payload, '$.tool', ${renamed})
+      where kind not in ('action.queued', 'tool_called', 'policy.action_proposed') and ${isOld}`.execute(
+      tx,
+    );
+
+    await sql`update records set payload = json_set(payload, '$.tool', ${renamed},
+        '$.hashedTool', ${oldName})
+      where kind in ('tool_called', 'policy.action_proposed') and ${isOld}`.execute(tx);
   }
 }
 
-// The tools that charge budgets named after them, `<name>-day` and `<name>-month`.
-const paidRenames = ['search', 'listen'] as const;
+const budgetPeriodsOfTools = ['day', 'month'];
 
 // The budgets of a paid tool are named after it, so they move with it. Each row that names one
-// follows, and the spend stays where it was.
+// follows, and the spend stays where it was. A budget that already holds the new name takes the
+// spend of the old one.
 async function rewriteBudgets(tx: Transaction<unknown>): Promise<void> {
-  for (const oldTool of paidRenames) {
-    const newTool = renamedTools.get(oldTool);
-
-    for (const period of ['day', 'month']) {
+  for (const [oldTool, newTool] of renamedTools) {
+    for (const period of budgetPeriodsOfTools) {
       const oldID = `${oldTool}-${period}`;
       const newID = `${newTool}-${period}`;
       const oldKey = `budget:${oldID}|`;
@@ -409,13 +419,15 @@ async function rewriteBudgets(tx: Transaction<unknown>): Promise<void> {
           else ${newKey} || substr(ledger_key, ${oldKey.length + 1}) end
         where budget_id = ${oldID}`.execute(tx);
 
-      await sql`update spend_ledger set counter = ${`budget:${newID}`},
-        ledger_key = ${newKey} || substr(ledger_key, ${oldKey.length + 1})
-        where counter = ${`budget:${oldID}`}`.execute(tx);
+      await sql`insert into spend_ledger (ledger_key, counter, unit, period_kind, period_start, amount)
+        select ${newKey} || substr(ledger_key, ${oldKey.length + 1}), ${`budget:${newID}`}, unit,
+          period_kind, period_start, amount
+        from spend_ledger where counter = ${`budget:${oldID}`}
+        on conflict (ledger_key) do update set amount = spend_ledger.amount + excluded.amount`.execute(
+        tx,
+      );
 
-      await sql`update budgets_in_force set budget_id = ${newID},
-        counts = ${`tool:${newTool}`}
-        where budget_id = ${oldID} and counts = ${`tool:${oldTool}`}`.execute(tx);
+      await sql`delete from spend_ledger where counter = ${`budget:${oldID}`}`.execute(tx);
 
       await sql`update records set payload = json_set(payload, '$.ledgerKey',
           ${newKey} || substr(json_extract(payload, '$.ledgerKey'), ${oldKey.length + 1}))
@@ -427,5 +439,69 @@ async function rewriteBudgets(tx: Transaction<unknown>): Promise<void> {
         tx,
       );
     }
+  }
+
+  await rewriteBudgetsInForce(tx);
+}
+
+const budgetInForceSchema = z.object({
+  budget_id: z.string(),
+  counts: z.string(),
+  limit_micros: z.number(),
+  period: z.string(),
+});
+
+// A budget in force that counts the calls of a renamed tool counts them under the new name, with the
+// hash that covers what it counts. One that is named after the tool takes the new name too. When a
+// budget already holds that name, it stays and the old one goes, as the definitions parse does.
+async function rewriteBudgetsInForce(tx: Transaction<unknown>): Promise<void> {
+  const rows = await readQueryRows(
+    sql`select budget_id, counts, limit_micros, period from budgets_in_force
+      where counts like 'tool:%'`,
+    tx,
+    budgetInForceSchema,
+  );
+
+  const heldRows = await readQueryRows(
+    sql`select budget_id from budgets_in_force`,
+    tx,
+    z.object({ budget_id: z.string() }),
+  );
+
+  const held = new Set(heldRows.map((row) => row.budget_id));
+
+  for (const row of rows) {
+    const oldTool = row.counts.slice('tool:'.length);
+    const newTool = renamedTools.get(oldTool);
+
+    if (newTool === undefined) {
+      continue;
+    }
+
+    const isNamedAfterTool = budgetPeriodsOfTools.some(
+      (period) => row.budget_id === `${oldTool}-${period}`,
+    );
+
+    const newID = isNamedAfterTool
+      ? `${newTool}${row.budget_id.slice(oldTool.length)}`
+      : row.budget_id;
+
+    if (newID !== row.budget_id && held.has(newID)) {
+      await sql`delete from budgets_in_force where budget_id = ${row.budget_id}`.execute(tx);
+
+      continue;
+    }
+
+    const counts = `tool:${newTool}`;
+
+    const hash = buildSHA256(
+      toCanonicalJSON({ counts, limitMicros: row.limit_micros, period: row.period }),
+    );
+
+    await sql`update budgets_in_force set budget_id = ${newID}, counts = ${counts}, hash = ${hash}
+      where budget_id = ${row.budget_id}`.execute(tx);
+
+    held.delete(row.budget_id);
+    held.add(newID);
   }
 }

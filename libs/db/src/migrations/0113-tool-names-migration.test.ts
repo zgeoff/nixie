@@ -149,8 +149,96 @@ test('it rewrites the tool of each call record, and leaves a record of another t
   const payloads = await ctx.readPayloads('tool_called');
 
   expect(payloads).toStrictEqual([
-    { callID: 'c1', tool: 'task.list' },
+    { callID: 'c1', tool: 'task.list', hashedTool: 'tasks.list' },
     { callID: 'c2', tool: 'task.start' },
+  ]);
+});
+
+test('it keeps the old name that an ask and its call were hashed under, with the variant of the ask kept on the new name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRecord('policy.action_proposed', { proposalID: 'p1', tool: 'tasks.list/sandbox' });
+  await ctx.writeRecord('policy.action_proposed', { proposalID: 'p2', tool: 'device.addPackage' });
+  await ctx.runMigration();
+
+  const proposed = await ctx.readPayloads('policy.action_proposed');
+
+  expect(proposed).toStrictEqual([
+    { proposalID: 'p1', tool: 'task.list/sandbox', hashedTool: 'tasks.list' },
+    { proposalID: 'p2', tool: 'device.add_package', hashedTool: 'device.addPackage' },
+  ]);
+});
+
+test('it leaves a record whose tool only starts like an old name', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRecord('tool_called', { callID: 'c1', tool: 'searching' });
+  await ctx.runMigration();
+
+  const called = await ctx.readPayloads('tool_called');
+
+  expect(called).toStrictEqual([{ callID: 'c1', tool: 'searching' }]);
+});
+
+test('it moves a budget in force to the new tool, with the hash of what it counts', async () => {
+  const ctx = await setupTest();
+
+  await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
+    values ('search-day', 'tool:search', 8000000, 'day', 'old-hash', 1),
+    ('my-cap', 'tool:listen', 2000000, 'day', 'old-hash', 1),
+    ('shopping-month', 'spend', 100000000, 'month', 'kept-hash', 1)`.execute(ctx.db);
+
+  await ctx.runMigration();
+
+  const rows = await sql`select budget_id, counts, hash from budgets_in_force
+    order by budget_id`.execute(ctx.db);
+
+  expect(rows.rows).toStrictEqual([
+    {
+      budget_id: 'my-cap',
+      counts: 'tool:audio.listen',
+      hash: '884746957dd40681f40cf35abe8f86c34da6fa52f4153ddf18a8c77564c80f16',
+    },
+    { budget_id: 'shopping-month', counts: 'spend', hash: 'kept-hash' },
+    {
+      budget_id: 'web.search-day',
+      counts: 'tool:web.search',
+      hash: '46109cf969ef9e1a2a9f3af4312df9066cb074fccc52b7f85bbc94925a60c0a4',
+    },
+  ]);
+});
+
+test('it keeps the budget that already holds the new ID, and moves the spend of the old one to it', async () => {
+  const ctx = await setupTest();
+
+  await sql`insert into budgets_in_force (budget_id, counts, limit_micros, period, hash, updated_sequence)
+    values ('search-day', 'tool:search', 8000000, 'day', 'old-hash', 1),
+    ('web.search-day', 'spend', 3000000, 'day', 'own-hash', 1)`.execute(ctx.db);
+
+  await sql`insert into budget_charges
+    (charge_id, budget_id, period_start, amount_micros, for_kind, for_id, credited, ledger_key)
+    values ('c1', 'search-day', '2026-10-16', 4000, 'tool_call', 't1', 0,
+      'budget:search-day|micros:USD|day|2026-10-16'),
+    ('c2', 'web.search-day', '2026-10-16', 1000, 'tool_call', 't2', 0,
+      'budget:web.search-day|micros:USD|day|2026-10-16')`.execute(ctx.db);
+
+  await sql`insert into spend_ledger (ledger_key, counter, unit, period_kind, period_start, amount)
+    values ('budget:search-day|micros:USD|day|2026-10-16', 'budget:search-day', 'micros:USD', 'day',
+      '2026-10-16', 4000),
+    ('budget:web.search-day|micros:USD|day|2026-10-16', 'budget:web.search-day', 'micros:USD',
+      'day', '2026-10-16', 1000)`.execute(ctx.db);
+
+  await ctx.runMigration();
+
+  const budgets = await sql`select budget_id, counts, hash from budgets_in_force`.execute(ctx.db);
+  const ledger = await sql`select ledger_key, amount from spend_ledger`.execute(ctx.db);
+
+  expect(budgets.rows).toStrictEqual([
+    { budget_id: 'web.search-day', counts: 'spend', hash: 'own-hash' },
+  ]);
+
+  expect(ledger.rows).toStrictEqual([
+    { ledger_key: 'budget:web.search-day|micros:USD|day|2026-10-16', amount: 5000 },
   ]);
 });
 

@@ -9,6 +9,10 @@ export const toolCalledCodec = defineRecordCodec(
     runID: z.string(),
     toolUseID: z.string().nullable(),
     tool: z.string(),
+
+    // The tool name that the action hash covers, on a record that a rename moved to a new name
+    // after the hash was made, so that an approved call rebuilds the same hash.
+    hashedTool: z.string().exactOptional(),
     model: z.string().exactOptional(),
     profile: z.string().exactOptional(),
     taskRunID: z.string().exactOptional(),

@@ -3,7 +3,11 @@ import { parseJSONObject } from '@heynixie/log/records';
 import { checkPromptOverride } from '@heynixie/prompts';
 import { sandboxStartSchema } from '@heynixie/tasks/runner';
 import { checkCallCaps } from '@heynixie/tools/caps';
-import { collectHeldToolNames, findRenamedToolName } from '@heynixie/tools/names';
+import {
+  collectHeldToolNames,
+  findRenamedToolName,
+  toRenamedCallCaps,
+} from '@heynixie/tools/names';
 import { z } from 'zod';
 import { normalizeInstructions } from '../definition/normalize-instructions';
 import { buildDefinitionHash } from './build-definition-hash';
@@ -170,7 +174,8 @@ export function parseTaskFolder(
   }
 
   const tools = collectDefinitionTools(dropped.tools);
-  const capReasons = checkCallCaps(maxCalls.data, tools);
+  const caps = toRenamedCallCaps(maxCalls.data);
+  const capReasons = checkCallCaps(caps, tools);
 
   if (capReasons.length > 0) {
     faults.push({ path: yamlPath, fault: 'bad_max_calls', reasons: capReasons });
@@ -191,7 +196,7 @@ export function parseTaskFolder(
         ? {}
         : { skills: [...new Set(only.data.skills)].toSorted() }),
       trigger: trigger.trigger,
-      maxCalls: maxCalls.data,
+      maxCalls: caps,
     }),
   );
 

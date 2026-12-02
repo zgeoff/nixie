@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { nixieSchema } from '@heynixie/db/migration';
 import {
   exemptTaskInTransaction,
   pauseNixieInTransaction,
@@ -96,6 +97,40 @@ test('it calls the provider with the action ID as the idempotency key', async ()
       actionHash: expect.any(String),
       deadlineAt: null,
     },
+  ]);
+});
+
+test('it runs an action that was queued under an old tool name once the migration renames it, on the connector of the new name', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const queued = await queueTestAction(ctx.context, {
+    step,
+    tool: 'device.addPackage',
+    actionHash: 'sha256:add-1',
+    arguments: { name: 'weather' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  const migration = nixieSchema.migrations.find(
+    (candidate) => candidate.name === 'store tool names in one style',
+  );
+
+  invariant(migration);
+
+  await withWriteTransaction(ctx.writer, (tx) => migration.up(tx));
+
+  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  const stub = buildStubConnector(() => ({ kind: 'success', result: { added: true } }));
+
+  await runActionAttempt(ctx.context, lease, {
+    connectors: new Map([['device.add_package', stub.connector]]),
+    leaseMs: 60_000,
+  });
+
+  expect(stub.calls).toMatchObject([
+    { actionID: queued.actionID, tool: 'device.add_package', arguments: { name: 'weather' } },
   ]);
 });
 

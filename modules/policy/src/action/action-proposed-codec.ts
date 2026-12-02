@@ -52,6 +52,10 @@ export const actionProposedCodec = defineRecordCodec(
     expectURL: z.string().exactOptional(),
     expectWindow: z.string().exactOptional(),
 
+    // The tool name that the action hash covers, on a record that a rename moved to a new name
+    // after the hash was made, so that an approval rebuilds the same hash.
+    hashedTool: z.string().exactOptional(),
+
     // the action a reopening proposal asks about, when it is not the proposal's own ID
     actionID: z.string().exactOptional(),
 

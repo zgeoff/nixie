@@ -1037,3 +1037,16 @@ test('it reads a budget file that counts an old tool as the budget of the rename
     { kind: 'tool_renamed', path: 'budgets/search.yaml', from: 'search', to: 'web.search' },
   ]);
 });
+
+test('it keeps the budget that holds the new ID when a renamed budget takes the same ID', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'budgets/search.yaml':
+      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nweb.search-day:\n  counts: spend\n  limit: 3\n  period: day\n',
+  });
+
+  expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
+    ['web.search-day', 'spend'],
+  ]);
+});
