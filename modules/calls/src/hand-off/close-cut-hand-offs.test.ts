@@ -64,7 +64,7 @@ test('it sends a hand-off that a cut turn closed no holding line and no answer',
     handOffID: 'h1',
     replies: ['You have two things today.'],
     replyRecordID: '12',
-    isFailed: false,
+    outcome: 'answered',
   });
 
   ctx.speech.emit(ctx.sessionID, { kind: 'heard', text: 'hm', startedAtMs: 0, endedAtMs: 300 });

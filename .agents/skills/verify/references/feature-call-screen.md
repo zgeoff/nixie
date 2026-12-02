@@ -69,16 +69,18 @@ Expect line, and do the same comparison.
    itself, and here the browser started the call.
 
 4. Have the speech layer hand off a request whose reply proposes a memory item, then look at the
-   call screen.
+   call screen. The `propose` step returns once the speech layer has the turn's answer.
 
    ```bash
    bun verify action call-step --step propose
    bun verify browser snapshot
    ```
 
-   Expect: a snapshot holds the region "Proposals from this call" with the card of "The user keeps
-   bees on the allotment.". When the snapshot lacks it, take another snapshot, up to 5 times, about
-   a second apart.
+   Expect: `data.speech` of the `propose` step holds exactly one `answer` call, whose `text` is
+   "That needs your approval. I've put it on your screen.", because the turn ended on an open
+   proposal. A snapshot holds the region "Proposals from this call" with the card of "The user keeps
+   bees on the allotment.". When the snapshot lacks the region, take another snapshot, up to 5
+   times, about a second apart.
 
 5. Leave the call screen by a link of the app.
 
@@ -90,8 +92,8 @@ Expect line, and do the same comparison.
    Expect: the snapshot holds the region "Call in progress" with the text "On a call", the buttons
    "Mute" and "Hang up" and the link "Back to the call".
 
-6. End the call from the speech provider's side while the other page shows, then go back to the call
-   and read how the call ended.
+6. Hang up through the app's API while the other page shows, as the user does, then go back to the
+   call and read how the call ended.
 
    ```bash
    bun verify action call-step --step hang-up
@@ -108,6 +110,7 @@ Expect line, and do the same comparison.
 ## End state
 
 - After step 2, the call is connected, and the speech layer holds one open session.
-- After step 4, the call's thread holds the proposal, and its card shows on the call screen.
+- After step 4, the call's thread holds the proposal, its card shows on the call screen, and the
+  speech layer holds one `answer` call with the `needs_approval` line.
 - After step 5, the call is still live, and the call bar shows on the other page.
 - After step 6, the call has ended with `endedBy: 'you'`, and the screen offers a new call.

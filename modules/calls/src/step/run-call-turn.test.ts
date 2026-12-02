@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import type { LogRecord } from '@heynixie/log/records';
 import { writeRecords } from '@heynixie/log/records';
 import { buildActionProposalInput } from '@heynixie/policy/action';
 import { startTestTasks } from '@heynixie/sessions/test-utils';
+import { taskStepStartedCodec } from '@heynixie/tasks/runner';
 import type { StepInput, StepResult } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { TurnAnswer } from '../hand-off/send-turn-answer';
@@ -35,8 +37,25 @@ async function setupTest() {
     return record;
   };
 
-  const runTurn = (input: StepInput, runStep: () => Promise<StepResult>) =>
-    runCallTurn({
+  const writeStepStart = (input: StepInput) =>
+    writeRecords(tasks.context.log, [
+      {
+        kind: taskStepStartedCodec.kind,
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'call-task',
+        payload: taskStepStartedCodec.encode({
+          taskID: 'call-task',
+          stepKey: input.stepKey,
+          generation: input.lease.generation,
+        }),
+      },
+    ]);
+
+  // the runner records the step's start before it runs the step, as each claim does
+  const runTurn = async (input: StepInput, runStep: () => Promise<StepResult>) => {
+    await writeStepStart(input);
+
+    return runCallTurn({
       context: tasks.context,
       hooks: {
         answer: (answer) => {
@@ -57,6 +76,7 @@ async function setupTest() {
       callID: 'c1',
       runTurn: runStep,
     });
+  };
 
   const buildInput = (inbox: StepInput['inbox']): StepInput => ({
     run: null,
@@ -117,6 +137,7 @@ async function setupTest() {
     writeHandOff,
     writeClosing,
     writeProposal,
+    writeStepStart,
     runTurn,
     buildInput,
     cut,
@@ -136,9 +157,9 @@ test('it answers each hand-off of the turn once, oldest first, when two are in i
     }),
   );
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', false],
-    ['h2', false],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'answered'],
+    ['h2', 'answered'],
   ]);
 });
 
@@ -180,9 +201,9 @@ test('it answers each hand-off of a failed turn with the failure and rethrows', 
 
   expect(ended).rejects.toThrow('the model failed');
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', true],
-    ['h2', true],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'failed'],
+    ['h2', 'failed'],
   ]);
 });
 
@@ -200,9 +221,9 @@ test('it answers each hand-off of a turn that stopped at a limit with the failur
     }),
   );
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', true],
-    ['h2', true],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'failed'],
+    ['h2', 'failed'],
   ]);
 });
 
@@ -220,9 +241,9 @@ test('it answers a hand-off that landed during a failed turn with the failure', 
 
   expect(ended).rejects.toThrow('the model failed');
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', true],
-    ['h2', true],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'failed'],
+    ['h2', 'failed'],
   ]);
 });
 
@@ -250,7 +271,7 @@ test('it closes the hand-off a cut turn started on, and leaves one that landed d
   });
 });
 
-test('it answers the hand-off of a turn that ended on a proposal with the failure', async () => {
+test('it answers the hand-off of a turn that ended on a proposal as needing approval', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeHandOff('h1');
 
@@ -260,23 +281,46 @@ test('it answers the hand-off of a turn that ended on a proposal with the failur
     return { next: 'wait', records: [], acknowledged: [first.sequence] };
   });
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', true],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'proposed'],
   ]);
 });
 
-test('it answers the hand-off of a rerun turn with the failure when its first attempt made a proposal', async () => {
+test('it answers the hand-off of a rerun turn as needing approval when its first attempt made a proposal', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeHandOff('h1');
 
+  const input = ctx.buildInput([first]);
+
+  await ctx.writeStepStart(input);
   await ctx.writeProposal();
 
-  await ctx.runTurn(ctx.buildInput([first]), () =>
+  await ctx.runTurn({ ...input, lease: { ...input.lease, generation: 2 } }, () =>
     Promise.resolve({ next: 'wait', records: [], acknowledged: [first.sequence] }),
   );
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', true],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'proposed'],
+  ]);
+});
+
+test('it answers the hand-off of a turn that stopped at a limit with a proposal open as failed', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeHandOff('h1');
+
+  await ctx.runTurn(ctx.buildInput([first]), async () => {
+    await ctx.writeProposal();
+
+    return {
+      next: 'continue',
+      records: [],
+      acknowledged: [],
+      run: { activity: 'none', limit: { meter: 'turns', used: 25, limit: 25 } },
+    };
+  });
+
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'failed'],
   ]);
 });
 
@@ -291,8 +335,44 @@ test('it answers the hand-off of a turn after a proposal an earlier turn made wi
     Promise.resolve({ next: 'wait', records: [], acknowledged: [first.sequence] }),
   );
 
-  expect(ctx.answers.map((answer) => [answer.handOffID, answer.isFailed])).toStrictEqual([
-    ['h1', false],
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h1', 'answered'],
+  ]);
+});
+
+test('it answers a hand-off a cut turn released with its reply when the cut turn made a proposal', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeHandOff('h1');
+
+  const landed: LogRecord[] = [];
+
+  await ctx.runTurn(ctx.buildInput([first]), async () => {
+    const live = await ctx.writeHandOff('h2');
+
+    landed.push(live);
+
+    await ctx.writeProposal();
+
+    ctx.cut();
+
+    return { next: 'wait', records: [], acknowledged: [first.sequence, live.sequence] };
+  });
+
+  const [live] = landed;
+
+  invariant(live, 'the cut turn wrote the live hand-off');
+
+  await ctx.runTurn(
+    {
+      ...ctx.buildInput([live]),
+      stepKey: 'call-task:3',
+      interrupt: new AbortController().signal,
+    },
+    () => Promise.resolve({ next: 'wait', records: [], acknowledged: [live.sequence] }),
+  );
+
+  expect(ctx.answers.map((answer) => [answer.handOffID, answer.outcome])).toStrictEqual([
+    ['h2', 'answered'],
   ]);
 });
 

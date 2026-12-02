@@ -75,10 +75,15 @@ export type SpeechEvent =
   | { readonly kind: 'session_ending' }
   | { readonly kind: 'dropped' };
 
+// How a turn ended, as far as the answer to its hand-offs is concerned: `proposed` is a turn that
+// ended on a proposal that waits for the user's approval.
+export type TurnOutcome = 'answered' | 'failed' | 'proposed';
+
 export interface VoiceLines {
   readonly holding: string;
   readonly reconnect: string;
   readonly couldntFinish: string;
+  readonly needsApproval: string;
   readonly budget: string;
 }
 
