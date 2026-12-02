@@ -55,8 +55,9 @@ harness, and skips the audio steps 5 and 6.
    browser cannot choose a file, so the test build's pages drop a 60 second MP3 named `harbour.mp3`
    onto the message box when the browser presses Control+Shift+Y. The scripted model names the file
    by the event ID it reads beside the file's `<dropped-audio>` marker in its own input, so the call
-   fails when the marker never reaches the model. The test build's listener repeats the question it
-   was asked.
+   fails when the marker never reaches the model. Each audio turn waits up to 30 s, as the listen
+   call can take longer than the default 10 s. The test build's listener repeats the question it was
+   asked.
 
    ```bash
    if [[ ${WRINGER_TARGET:-local} == local ]]; then
@@ -66,11 +67,11 @@ harness, and skips the audio steps 5 and 6.
      bun verify browser snapshot --until-text 'harbour.mp3'
      bun verify browser type --role textbox --name Message --value 'What is in this recording?'
      bun verify browser click --role button --name Send
-     bun verify conversation turn --message 'What is in this recording?' --reply 'It holds the sound of a harbour.'
+     bun verify conversation turn --message 'What is in this recording?' --reply 'It holds the sound of a harbour.' --wait-ms 30000
      bun verify action listen-to-audio --question 'And the second half?' --from 0:30 --to 1:00 --text 'The second half is quieter.'
      bun verify browser type --role textbox --name Message --value 'And what happens in the second half?'
      bun verify browser click --role button --name Send
-     bun verify conversation turn --message 'And what happens in the second half?' --reply 'The second half is quieter.'
+     bun verify conversation turn --message 'And what happens in the second half?' --reply 'The second half is quieter.' --wait-ms 30000
      bun verify browser snapshot --until-text 'harbour.mp3 · 1:00' --until-text 'listen: What is in this recording?' --until-text 'listen: And the second half?' --until-text 'The second half is quieter.'
      bun verify judge 'An "Audio" list with "harbour.mp3 · 1:00" sits under the first audio message, and the reply "The second half is quieter." ends the "Conversation" list.'
    fi
