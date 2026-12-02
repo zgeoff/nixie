@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import type { Server, Socket } from 'node:net';
 import { connect, createServer } from 'node:net';
 import type { AddressCheck } from './make-address-check';
@@ -58,12 +59,16 @@ export async function startCheckingProxy(options: CheckingProxyOptions): Promise
   return { port: address.port, stop: proxy.stop };
 }
 
-// The same proxy on a Unix socket, which a process in another network namespace reaches by path.
+// The same proxy on a Unix socket, which a process in another network namespace reaches by path. A
+// process that ended without closing its server leaves the socket file behind, and listening on a
+// path that holds a file fails, so the file is removed first. One process owns the path.
 export async function startSocketProxy(
   options: CheckingProxyOptions,
   socketPath: string,
 ): Promise<SocketProxy> {
   const proxy = buildProxyServer(options);
+
+  await rm(socketPath, { force: true });
 
   await new Promise<void>((resolve, reject) => {
     proxy.server.once('error', reject);
