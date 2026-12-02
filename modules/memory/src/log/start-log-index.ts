@@ -42,7 +42,7 @@ export interface LogMeaningMatch {
   readonly score: number;
 }
 
-export type LogMeaningResult =
+type LogMeaningResult =
   | { readonly status: 'found'; readonly matches: readonly LogMeaningMatch[] }
   | { readonly status: 'unavailable' }
   | { readonly status: 'building' }
