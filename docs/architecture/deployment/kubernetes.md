@@ -76,7 +76,10 @@ secrets file and its age key, and the Secret of the definitions deploy key. It r
 server's Deployment and Service beside them, and the web Deployment rolls out after the StatefulSet,
 so a first deploy starts the API before the client that calls it. Its pod differs from the
 manifests' pod in one way: a git-sync container beside nixie keeps the definitions checked out from
-a repo on GitHub, which the deployment names with its ref and its read-only deploy key.
+a repo on GitHub, which the deployment names with its ref and its read-only deploy key. The git-sync
+container retries a failed fetch in place instead of crash-looping, serves its metrics on the
+`git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that port stops
+answering 503.
 
 A deployment that sets a backup gets a CronJob that runs the backup job in the release's
 `nixie-backup` image, pinned by its tag and digest, with the backup repositories and their passwords
@@ -99,8 +102,8 @@ depends on the cluster, the registry or the host name.
 Each resource the component registers keeps a fixed Pulumi name, and an alias to the stack as its
 parent. A stack that registered the same resources at its top level therefore moves onto the
 component with no replacement, and the StatefulSet keeps its volume. The ConfigMap and the Secrets
-take a name that Pulumi generates, so a change to one replaces it and rolls the StatefulSet, and
-nixie reads the change at its next start.
+other than the backup Secret take a name that Pulumi generates, so a change to one replaces it and
+rolls the StatefulSet, and nixie reads the change at its next start.
 
 ## Images
 
