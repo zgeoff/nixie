@@ -93,6 +93,7 @@ async function runServe(flags: CLIFlags, io: CLIIO): Promise<number> {
       ? {}
       : { createSandboxAdapter: io.createSandboxAdapter }),
     ...(io.harness === undefined ? {} : { harness: io.harness }),
+    ...(io.clock === undefined ? {} : { clock: io.clock }),
     ...(io.credentialSite === undefined ? {} : { credentialSite: io.credentialSite }),
     ...(io.speech === undefined ? {} : { speech: io.speech }),
   });

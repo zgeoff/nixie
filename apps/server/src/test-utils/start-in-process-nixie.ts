@@ -3,6 +3,7 @@ import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SpeechLayer } from '@heynixie/calls';
+import type { Clock } from '@heynixie/clock';
 import { countTextTokens } from '@heynixie/compaction';
 import type { LogRecord } from '@heynixie/log/records';
 import { startWriter } from '@heynixie/log/storage';
@@ -66,6 +67,10 @@ export interface InProcessNixieOptions {
   // A loopback site that every credential request goes to, over the connection a release build
   // opens, in place of the mock network.
   readonly credentialSite?: TestCredentialSite;
+
+  // A clock that the server's writer, and the work that reads it, run on in place of the system
+  // clock, so a test advances a wait instead of sitting through it.
+  readonly clock?: Clock;
 
   // The speech layer that the server's calls go through. With none, the server wires no adapter.
   readonly speech?: SpeechLayer;
@@ -243,6 +248,7 @@ async function startFirstRun(
     fetchPages: options.fetchPages ?? [],
     credentialSite: options.credentialSite ?? null,
     speech: options.speech ?? null,
+    clock: options.clock ?? null,
     stack,
     runBeforeCleanup,
     runs: [],
@@ -290,6 +296,7 @@ interface InProcessNixieFiles {
   readonly fetchPages: readonly FetchPage[];
   readonly credentialSite: TestCredentialSite | null;
   readonly speech: SpeechLayer | null;
+  readonly clock: Clock | null;
 
   readonly stack: AsyncDisposableStack;
   readonly runBeforeCleanup: RunBeforeCleanup;
@@ -314,6 +321,7 @@ function startNixieRun(start: InProcessNixieFiles): InProcessNixie {
         waitForSignal: () => stopSignal.promise,
         ...(start.credentialSite === null ? {} : { credentialSite: start.credentialSite }),
         ...(start.speech === null ? {} : { speech: start.speech }),
+        ...(start.clock === null ? {} : { clock: start.clock }),
         createSandboxAdapter: (options) => {
           start.host.attach(options);
 

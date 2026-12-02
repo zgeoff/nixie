@@ -1,5 +1,6 @@
 import type { APIContext } from '@heynixie/api';
 import type { SpeechLayer } from '@heynixie/calls';
+import type { Clock } from '@heynixie/clock';
 import type { CodingStartParts } from '@heynixie/coding';
 import type { FeatureID, HostContractClient } from '@heynixie/contract';
 import type { DefinitionsInForce, DefinitionsSource } from '@heynixie/definitions';
@@ -83,6 +84,8 @@ export interface CLIIO {
   readonly createSandboxAdapter?: (options: SandboxAdapterOptions) => SandboxAdapter;
 
   readonly harness?: CrashHarness;
+
+  readonly clock?: Clock;
 
   readonly credentialSite?: TestCredentialSite;
 

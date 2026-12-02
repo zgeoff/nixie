@@ -3,6 +3,8 @@ import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
 import { kagiAPIURL, kagiStore } from '@heynixie/search-kagi/mocks';
 import { waitForCondition } from '@heynixie/testing';
+import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -1117,7 +1119,10 @@ test('it makes the one attempt that the deployment allows at a search that Kagi 
 });
 
 test('it tries a search again after a server error, up to the attempts that the deployment allows', async () => {
+  const clock = createFakeClock({ startMs: Date.now() });
+
   const nixie = await startInProcessNixie({
+    clock,
     extraConfig: [
       'search:',
       '  credential: deployment:search',
@@ -1137,13 +1142,26 @@ test('it tries a search again after a server error, up to the attempts that the 
     { text: 'Failed.' },
   );
 
-  await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
+  const sending = sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
+
+  await waitFor(() => expect(kagiStore.requests.findMany()).toHaveLength(1));
+
+  await waitFor(() => {
+    clock.advance(250);
+
+    expect(kagiStore.requests.findMany()).toHaveLength(2);
+  });
+
+  await sending;
 
   expect(kagiStore.requests.findMany()).toHaveLength(2);
 });
 
 test('it returns the search of a retry that follows a server error as a success', async () => {
+  const clock = createFakeClock({ startMs: Date.now() });
+
   const nixie = await startInProcessNixie({
+    clock,
     extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
   });
@@ -1167,11 +1185,21 @@ test('it returns the search of a retry that follows a server error as a success'
     { text: 'Every 30 minutes.' },
   );
 
-  const records = await sendClientMessage(
+  const sending = sendClientMessage(
     api.client,
     { text: 'How do I get to Manly?' },
     'Every 30 minutes.',
   );
+
+  await waitFor(() => expect(kagiStore.requests.findMany()).toHaveLength(1));
+
+  await waitFor(() => {
+    clock.advance(250);
+
+    expect(kagiStore.requests.findMany()).toHaveLength(2);
+  });
+
+  const records = await sending;
 
   expect(kagiStore.requests.findMany()).toHaveLength(2);
 
@@ -1186,7 +1214,10 @@ test('it returns the search of a retry that follows a server error as a success'
 });
 
 test('it waits the Retry-After time of a rate limit that Kagi answers, and then returns the search as a success', async () => {
+  const clock = createFakeClock({ startMs: Date.now() });
+
   const nixie = await startInProcessNixie({
+    clock,
     extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
   });
@@ -1210,15 +1241,25 @@ test('it waits the Retry-After time of a rate limit that Kagi answers, and then 
     { text: 'Every 30 minutes.' },
   );
 
-  const records = await sendClientMessage(
+  const delaysBefore = clock.delays.length;
+
+  const sending = sendClientMessage(
     api.client,
     { text: 'How do I get to Manly?' },
     'Every 30 minutes.',
   );
 
-  const [first, second] = kagiStore.requests.findMany();
+  await waitFor(() => expect(kagiStore.requests.findMany()).toHaveLength(1));
 
-  expect((second?.receivedAtMs ?? 0) - (first?.receivedAtMs ?? 0)).toBeGreaterThanOrEqual(2000);
+  await waitFor(() => {
+    clock.advance(500);
+
+    expect(kagiStore.requests.findMany()).toHaveLength(2);
+  });
+
+  const records = await sending;
+
+  expect(clock.delays.slice(delaysBefore)).toContain(2000);
 
   expect(records.find((record) => record.kind === 'tool_result')?.toolCall).toMatchObject({
     outcome: 'result',
@@ -1227,6 +1268,7 @@ test('it waits the Retry-After time of a rate limit that Kagi answers, and then 
 
 test('it returns a rate limit at once with its retry time when the Retry-After of Kagi passes the time budget', async () => {
   const nixie = await startInProcessNixie({
+    clock: createFakeClock({ startMs: Date.now() }),
     extraConfig: ['search:', '  credential: deployment:search', `  api_url: ${kagiAPIURL}`],
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
   });

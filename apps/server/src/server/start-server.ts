@@ -53,6 +53,8 @@ export interface ServerOptions {
 
   readonly harness?: CrashHarness;
 
+  readonly clock?: Clock;
+
   // a test build's loopback site, which every credential request goes to
   readonly credentialSite?: TestCredentialSite;
 
@@ -119,12 +121,14 @@ export async function startServer(options: ServerOptions): Promise<Server> {
     await cleanup.defer(() => encoder.stop());
   }
 
+  const writerClock = options.clock ?? options.harness?.link.clock;
+
   try {
     const writer = await startLoggedWriter(inputs.config.server.dataDir, {
       log: inputs.log,
       features: listFeaturesOn(inputs.config),
       cleanup,
-      ...(options.harness === undefined ? {} : { clock: options.harness.link.clock }),
+      ...(writerClock === undefined ? {} : { clock: writerClock }),
     });
 
     // the release before writes turn records with no fold, so each start counts the ones it left
