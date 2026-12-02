@@ -70,6 +70,9 @@ interface TestAPI {
   // the log index that the record forget cleans, or null without hasLogIndex
   readonly logIndex: LogIndex | null;
 
+  // runs the cleanup before the writer stops
+  readonly defer: (cleanup: () => Promise<void>) => void;
+
   readonly setMemory: (store: ViewMemoryStore) => void;
 
   // the prompts in force and their check, which a running nixie sets once its definitions start
@@ -279,6 +282,9 @@ export async function startTestAPI(
   return {
     dataDir,
     logIndex,
+    defer: (cleanup) => {
+      stack.defer(cleanup);
+    },
     runner,
     effects,
     setSandboxDestroy: (destroy) => {

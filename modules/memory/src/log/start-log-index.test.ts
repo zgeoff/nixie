@@ -1,10 +1,13 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import type { KyselyPlugin } from 'kysely';
 import invariant from 'tiny-invariant';
 import {
   readLogIndexRows,
   readLogIndexVectors,
+  seedBegunConversationErasure,
+  seedBegunRecordErasurePurge,
   startTestMemory,
   waitForLogIndex,
 } from '../test-utils';
@@ -33,7 +36,7 @@ async function setupTest() {
       ...options,
     });
 
-    onTestFinished(() => index.stop());
+    memory.defer(() => index.stop());
 
     return index;
   };
@@ -328,6 +331,88 @@ test('it leaves out a reply that was voided before the index started', async () 
   const vectors = await readLogIndexVectors(index);
 
   expect({ rows, vectors }).toStrictEqual({ rows: [kept], vectors: [kept] });
+});
+
+test('it keeps a message out of the index when its record forget began before the index started', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.writeOwner('The loaf stays');
+  const forgotten = await ctx.writeOwner('The loaf goes');
+
+  await seedBegunRecordErasurePurge(ctx.log, { recordSequence: forgotten, itemIDs: [] });
+
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'meaning');
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({ rows: [kept], vectors: [kept] });
+});
+
+test('it keeps the messages of the conversation out of the index when its reset began before the index started', async () => {
+  const ctx = await setupTest();
+  const other = await ctx.writeOwner('The loaf of the other task', 'task-other');
+
+  await ctx.writeOwner('The loaf of the conversation');
+
+  await seedBegunConversationErasure(ctx.log, 'conversation');
+
+  const index = await ctx.startIndex();
+
+  await waitForLogIndex(index, 'meaning');
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({ rows: [other], vectors: [other] });
+});
+
+test('it never shows a reply between the batch that holds it and the later batch that holds its void', async () => {
+  const ctx = await setupTest();
+  const voided = await writeReplyRecord(ctx.log, 'The loaf is lost');
+
+  for (let count = 0; count < 120; count += 1) {
+    await ctx.writeOwner(`The loaf of the day ${String(count)}`);
+  }
+
+  await writeReplyVoidedRecord(ctx.log, voided);
+
+  const holder: { index: LogIndex | null } = { index: null };
+  const snapshots: (readonly number[])[] = [];
+
+  const readSnapshotPlugin: KyselyPlugin = {
+    transformQuery: (args) => args.node,
+    transformResult: async (args) => {
+      const isVoidRead = args.result.rows.some(
+        (row) => typeof row === 'object' && row !== null && row['kind'] === 'model.reply_voided',
+      );
+
+      if (isVoidRead && holder.index !== null) {
+        const rows = await readLogIndexRows(holder.index);
+
+        snapshots.push(rows);
+      }
+
+      return args.result;
+    },
+  };
+
+  const watchedLog = {
+    ...ctx.log,
+    writer: { ...ctx.log.writer, db: ctx.log.writer.db.withPlugin(readSnapshotPlugin) },
+  };
+
+  const index = await ctx.startIndex({ log: watchedLog });
+
+  holder.index = index;
+
+  await waitForLogIndex(index, 'meaning');
+
+  const everSeen = snapshots.flat();
+
+  expect(snapshots.length).toBeGreaterThan(0);
+  expect(everSeen).not.toContain(voided);
 });
 
 test('it removes a reply that is voided after the index read it', async () => {

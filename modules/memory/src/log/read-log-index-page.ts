@@ -8,6 +8,9 @@ export interface LogIndexSource {
   readonly log: Pick<Log, 'deploymentKey' | 'writer'>;
   readonly index: LogIndex;
   readonly taskNames: ReadonlyMap<string, string>;
+
+  // Whether a page of these entries stays within the tool output limit.
+  readonly fits: (entries: readonly LogEntry[]) => boolean;
 }
 
 export interface LogIndexPageQuery {
@@ -41,9 +44,9 @@ export type LogIndexPage =
     }
   | { readonly status: 'error'; readonly message: string };
 
-// Reads one page of a search from the index, and decrypts only the records it shows. A page walks
-// the matches of a word search from the newest, and the matches of a meaning search from the
-// best.
+// Reads one page of a search from the index, newest word match first or best meaning match first.
+// It decrypts one record at a time and stops at the first that does not fit the page, so at most
+// that one is decrypted and not shown.
 export function readLogIndexPage(
   source: LogIndexSource,
   query: LogIndexPageQuery,
@@ -73,6 +76,13 @@ interface WordPageRead {
 
 const wordCursor = /^w(?<sequence>[0-9]{1,15})$/u;
 
+interface PageState {
+  readonly entries: IndexedEntry[];
+
+  // set once a record did not fit, so the search goes on after the last entry kept
+  isFull: boolean;
+}
+
 async function readWordPage(source: LogIndexSource, read: WordPageRead): Promise<LogIndexPage> {
   const cursor = read.query.after === null ? null : wordCursor.exec(read.query.after);
 
@@ -80,12 +90,12 @@ async function readWordPage(source: LogIndexSource, read: WordPageRead): Promise
     return { status: 'error', message: 'after does not belong to this search' };
   }
 
-  const entries: IndexedEntry[] = [];
+  const page: PageState = { entries: [], isFull: false };
   let before = cursor === null ? null : Number(cursor.groups?.['sequence']);
   let hasMore = true;
 
-  while (entries.length < read.query.limit && hasMore) {
-    const needed = read.query.limit - entries.length;
+  while (page.entries.length < read.query.limit && hasMore && !page.isFull) {
+    const needed = read.query.limit - page.entries.length;
 
     // one match more than the page needs, to learn whether the search goes on; it is never decrypted
     const sequences = await source.index.readWordMatches({
@@ -100,16 +110,60 @@ async function readWordPage(source: LogIndexSource, read: WordPageRead): Promise
     hasMore = sequences.length > needed;
     before = taken.at(-1) ?? before;
 
+    await appendEntries(source, {
+      page,
+      thread: read.query.thread,
+      limit: read.query.limit,
+      matches: taken.map((sequence) => ({ sequence, cursor: `w${sequence}` })),
+    });
+  }
+
+  return { status: 'ok', entries: page.entries, hasMore: hasMore || page.isFull };
+}
+
+interface AppendRead {
+  readonly page: PageState;
+  readonly thread: string;
+  readonly limit: number;
+  readonly matches: readonly { readonly sequence: number; readonly cursor: string }[];
+}
+
+// Decrypts the matches in order, one record at a time, and stops at the limit or at the first
+// record that would push the page past the tool output limit. A page keeps at least one entry.
+// Returns how many matches it passed, which excludes the record that did not fit.
+async function appendEntries(source: LogIndexSource, read: AppendRead): Promise<number> {
+  let passed = 0;
+
+  for (const match of read.matches) {
+    if (read.page.entries.length >= read.limit) {
+      break;
+    }
+
     const shown = await readLogEntries(
       source.log,
-      { thread: read.query.thread, sequences: taken },
+      { thread: read.thread, sequences: [match.sequence] },
       source.taskNames,
     );
 
-    entries.push(...shown.entries.map((entry) => ({ entry, cursor: `w${entry.sequence}` })));
+    const [entry] = shown.entries;
+
+    if (entry !== undefined) {
+      const isOverflow =
+        read.page.entries.length > 0 &&
+        !source.fits([...read.page.entries.map((kept) => kept.entry), entry]);
+
+      if (isOverflow) {
+        read.page.isFull = true;
+        break;
+      }
+
+      read.page.entries.push({ entry, cursor: match.cursor });
+    }
+
+    passed += 1;
   }
 
-  return { status: 'ok', entries, hasMore };
+  return passed;
 }
 
 interface MeaningPageRead {
@@ -158,9 +212,9 @@ async function readMeaningPage(
   }
 
   const matches = found.matches;
-  const entries: IndexedEntry[] = [];
+  const page: PageState = { entries: [], isFull: false };
 
-  let position =
+  const start =
     cursor === null
       ? 0
       : pickPositionAfter(matches, {
@@ -168,29 +222,16 @@ async function readMeaningPage(
           sequence: Number(cursor.groups?.['sequence']),
         });
 
-  while (entries.length < read.query.limit && position < matches.length) {
-    const slice = matches.slice(position, position + read.query.limit - entries.length);
+  const passed = await appendEntries(source, {
+    page,
+    thread: read.query.thread,
+    limit: read.query.limit,
+    matches: matches
+      .slice(start)
+      .map((match) => ({ sequence: match.sequence, cursor: `m${match.score}_${match.sequence}` })),
+  });
 
-    position += slice.length;
-
-    const shown = await readLogEntries(
-      source.log,
-      { thread: read.query.thread, sequences: slice.map((match) => match.sequence) },
-      source.taskNames,
-    );
-
-    const shownBySequence = new Map(shown.entries.map((entry) => [entry.sequence, entry]));
-
-    for (const match of slice) {
-      const entry = shownBySequence.get(match.sequence);
-
-      if (entry !== undefined) {
-        entries.push({ entry, cursor: `m${match.score}_${match.sequence}` });
-      }
-    }
-  }
-
-  return { status: 'ok', entries, hasMore: position < matches.length };
+  return { status: 'ok', entries: page.entries, hasMore: start + passed < matches.length };
 }
 
 // The index of the first match that ranks after the cursor's, whether or not the cursor's own match

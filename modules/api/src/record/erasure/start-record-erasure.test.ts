@@ -1,4 +1,4 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { readImageEntry } from '@heynixie/connectors/image';
 import { encodeTestImage, seedImage } from '@heynixie/connectors/test-utils';
 import type { ErasureFaultPoint } from '@heynixie/log/erasure';
@@ -40,7 +40,7 @@ async function setupTest() {
     startRestartedIndex: async () => {
       const restarted = await startLogIndex({ log: api.context.log, semanticSearch });
 
-      onTestFinished(() => restarted.stop());
+      api.defer(() => restarted.stop());
 
       await waitForLogIndex(restarted, 'meaning');
 

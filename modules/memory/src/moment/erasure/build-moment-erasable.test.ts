@@ -491,7 +491,57 @@ test('it rebuilds the rows of a destroyed moment equal to the live rows', async 
   expect(rebuilt).toStrictEqual(live);
 });
 
-test('it sweeps the log index of each message whose key is gone when a destroy ends, and keeps the span readable', async () => {
+test('it keeps the messages of the span in the log index when a destroy ends, because the destroy takes no message key', async () => {
+  const ctx = await setupTest();
+
+  const index = ctx.memory.logIndex;
+
+  invariant(index, 'the test memory started a log index');
+
+  const [kept, gone] = await writeRecords(
+    ctx.memory.log,
+    ['The pond froze over in one night', 'The heron left at dawn'].map((text) => ({
+      kind: 'owner_message' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { text, spans: [] },
+    })),
+  );
+
+  invariant(kept && gone);
+
+  const moment = await ctx.memory.store.moments.keep({
+    caller: { kind: 'owner' },
+    thread: 'conversation',
+    firstSequence: kept.sequence,
+    lastSequence: gone.sequence,
+    title: 'The pond in winter',
+  });
+
+  invariant(moment.status === 'written');
+
+  await waitFor(async () => {
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
+
+    expect({ rows, vectors }).toStrictEqual({
+      rows: [kept.sequence, gone.sequence],
+      vectors: [kept.sequence, gone.sequence],
+    });
+  });
+
+  await ctx.memory.destroyMoment({ momentID: moment.momentID, version: moment.version });
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({
+    rows: [kept.sequence, gone.sequence],
+    vectors: [kept.sequence, gone.sequence],
+  });
+});
+
+test('it removes the index row and vector of a message whose key went before a destroy ended', async () => {
   const ctx = await setupTest();
 
   const index = ctx.memory.logIndex;

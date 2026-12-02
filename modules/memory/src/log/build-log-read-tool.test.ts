@@ -3,6 +3,7 @@ import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
+import type { KyselyPlugin } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startTestMemory, waitForLogIndex } from '../test-utils';
@@ -57,7 +58,7 @@ async function setupTest(scanLimits?: LogReadScanLimits) {
       ]),
     });
 
-    onTestFinished(() => index.stop());
+    memory.defer(() => index.stop());
 
     return {
       index,
@@ -1134,7 +1135,7 @@ test('it keeps a page of long tool results under the byte limit and pages on wit
   expect(new Set(eventIDs).size).toBe(50);
 });
 
-test('it finds a match three times deeper than the scan can reach once the index is built', async () => {
+test('it finds a match past the records that the scan caps allow once the index is built', async () => {
   const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
 
   await ctx.writeFillerReplies(60);
@@ -1432,11 +1433,77 @@ test('it refuses the cursor of a word search while the index is not ready to con
   expect(outcome).toMatchObject({ status: 'error' });
 });
 
-test('it keeps the bounded scan, with its note, when include holds tools beside owner', async () => {
+test('it answers the owner matches from the index when include holds tools beside owner', async () => {
   const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
 
   await ctx.writeFillerOwnerMessages(30);
+
+  const match = await ctx.writeOwner('The ferry leaves from pier nine');
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry pier', include: ['owner', 'tools'] },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(match)], next: 't0' },
+  });
+});
+
+test('it scans only the tool results after the owner matches, with the cursor of the tail', async () => {
+  const ctx = await setupTest();
+
   await ctx.writeOwner('The ferry leaves from pier nine');
+
+  const [toolRecord] = await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'ferry timetable for pier ten' } },
+    },
+  ]);
+
+  invariant(toolRecord, 'the log wrote the tool result');
+
+  const tool = await ctx.startIndexedTool();
+
+  const tail = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry pier', include: ['owner', 'tools'], after: 't0' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(tail).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(toolRecord.sequence)], next: null },
+  });
+});
+
+test('it scans the tool results at once when no owner message holds the words', async () => {
+  const ctx = await setupTest();
+
+  const [toolRecord] = await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'ferry timetable for pier ten' } },
+    },
+  ]);
+
+  invariant(toolRecord, 'the log wrote the tool result');
 
   const tool = await ctx.startIndexedTool();
 
@@ -1452,6 +1519,74 @@ test('it keeps the bounded scan, with its note, when include holds tools beside 
 
   expect(outcome).toMatchObject({
     status: 'ok',
-    result: { entries: [], note: expect.stringContaining('Stopped early') },
+    record: { eventIDs: [String(toolRecord.sequence)] },
   });
+});
+
+test('it refuses the cursor of a tail when the read has no owner or assistant type to answer first', async () => {
+  const ctx = await setupTest();
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry', include: ['tools'], after: 't0' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({ status: 'error' });
+});
+
+test('it decrypts only the records that a full page shows, and the one that did not fit', async () => {
+  const ctx = await setupTest();
+
+  const unwrappedKeyIDs = new Set<string>();
+
+  const countKeysPlugin: KyselyPlugin = {
+    transformQuery: (args) => args.node,
+    transformResult: (args) => {
+      for (const row of args.result.rows) {
+        if (typeof row === 'object' && row !== null && 'wrapped' in row) {
+          unwrappedKeyIDs.add(String(row['key_id']));
+        }
+      }
+
+      return Promise.resolve(args.result);
+    },
+  };
+
+  const countedLog = {
+    ...ctx.log,
+    writer: { ...ctx.log.writer, keys: ctx.log.writer.keys.withPlugin(countKeysPlugin) },
+  };
+
+  for (let count = 0; count < 20; count += 1) {
+    await ctx.writeOwner(`Harbor note ${String(count)} ${'x'.repeat(5000)}`);
+  }
+
+  const building = await ctx.startBuildingTool();
+
+  await waitForLogIndex(building.index, 'meaning');
+
+  const tool = buildLogReadTool(countedLog, () => Promise.resolve(new Map()), building.index);
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'harbor', limit: 20 },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  invariant(outcome.status === 'ok', 'the read is accepted');
+
+  const shown = z.object({ entries: z.array(z.unknown()) }).parse(outcome.result).entries.length;
+
+  expect(shown).toBeLessThan(20);
+  expect(unwrappedKeyIDs.size).toBe(shown + 1);
 });

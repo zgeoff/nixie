@@ -5,7 +5,9 @@ import type { SemanticSearch } from '../types';
 import { defaultMinSimilarity } from '../utils/default-min-similarity';
 import type { VectorIndex } from '../view/start-vector-index';
 import { startVectorIndex } from '../view/start-vector-index';
+import { readLastSequence } from './read-last-sequence';
 import { readIndexedText } from './read-log-page';
+import { readLogStartHidden } from './read-log-start-hidden';
 import type { LogRowFilter, LogRowKind, LogWordIndex } from './start-log-word-index';
 import { startLogWordIndex } from './start-log-word-index';
 
@@ -100,6 +102,10 @@ interface IndexState {
 
   // for each thread whose forget began, the last sequence it held then
   readonly hiddenThreads: Map<string, number>;
+
+  // the replies that a void in the log already took back, which the start build reads before it
+  // adds any message, so a reply never shows between its batch and the batch of its void
+  readonly voidedReplies: Set<number>;
   done: Promise<void>;
   meaningDone: Promise<void>;
 }
@@ -108,7 +114,7 @@ interface IndexState {
 // order and then each new commit, so the start build and the live updates are the same code. Both
 // indexes stay in memory, because FTS5 on disk would keep a forgotten message's words.
 export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex> {
-  const words = await startLogWordIndex();
+  const words = await startLogWordIndex(options.log.writer);
 
   const semantic = options.semanticSearch;
   const encoding = { hasFailed: false };
@@ -132,11 +138,15 @@ export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex>
     tail: Promise.resolve(),
     hiddenRecords: new Set(),
     hiddenThreads: new Map(),
+    voidedReplies: new Set(),
     done: Promise.resolve(),
     meaningDone: Promise.resolve(),
   };
 
   state.done = runFeedSafely(state);
+
+  // stop runs once, so a later call finds the writer gone and detaches nothing
+  const stopping: { pending: Promise<void> | null } = { pending: null };
 
   return {
     isReady: () => state.isWordsReady,
@@ -185,17 +195,10 @@ export async function startLogIndex(options: LogIndexOptions): Promise<LogIndex>
         }
       }),
     removeShredded: () => enqueue(state, () => removeShreddedRows(state)),
-    stop: async () => {
-      state.isStopped = true;
+    stop: () => {
+      stopping.pending ??= stopIndex(state);
 
-      state.abort.abort();
-
-      await state.done;
-      await state.meaningDone;
-      await state.tail;
-
-      await state.vectors?.stop();
-      await words.stop();
+      return stopping.pending;
     },
   };
 }
@@ -226,6 +229,20 @@ async function runFeed(state: IndexState): Promise<void> {
 
   const cursor = { after: 0 };
   let isCaughtUp = false;
+
+  const hidden = await readLogStartHidden(log);
+
+  for (const sequence of hidden.records) {
+    state.hiddenRecords.add(sequence);
+  }
+
+  for (const [thread, last] of hidden.threads) {
+    state.hiddenThreads.set(thread, last);
+  }
+
+  for (const sequence of hidden.voidedReplies) {
+    state.voidedReplies.add(sequence);
+  }
 
   // The start build encodes after the word pass, so the queue of encodings never holds the whole
   // log; a message that arrives once the words are ready encodes as it is added.
@@ -295,17 +312,19 @@ async function addBatch(
   await enqueue(state, async () => {
     const live = await readLiveKeyIDs(state.options.log, [...keyIDs.values()]);
 
-    for (const row of rows) {
+    const added = rows.flatMap((row) => {
       const keyID = keyIDs.get(row.sequence);
       const time = recordedAt.get(row.sequence);
 
-      if (keyID === undefined || time === undefined || !live.has(keyID) || isHidden(state, row)) {
-        continue;
-      }
+      return keyID === undefined || time === undefined || !live.has(keyID) || isHidden(state, row)
+        ? []
+        : [{ ...row, keyID, recordedAt: time.getTime() }];
+    });
 
-      await state.words.add({ ...row, keyID, recordedAt: time.getTime() });
+    await state.words.add(added);
 
-      if (state.isWordsReady) {
+    if (state.isWordsReady) {
+      for (const row of added) {
         state.vectors?.update({ itemID: String(row.sequence), text: row.text });
       }
     }
@@ -395,6 +414,7 @@ interface HiddenCandidate {
 function isHidden(state: IndexState, row: HiddenCandidate): boolean {
   return (
     state.hiddenRecords.has(row.sequence) ||
+    state.voidedReplies.has(row.sequence) ||
     row.sequence <= (state.hiddenThreads.get(row.thread) ?? 0)
   );
 }
@@ -557,16 +577,6 @@ function collectRankedMatches(
     .toSorted((first, second) => second.score - first.score || second.sequence - first.sequence);
 }
 
-async function readLastSequence(log: Pick<Log, 'writer'>): Promise<number> {
-  const row = await log.writer.db
-    .$extendTables<LogTables>()
-    .selectFrom('records')
-    .select((builder) => builder.fn.max('sequence').as('last'))
-    .executeTakeFirst();
-
-  return row?.last ?? 0;
-}
-
 async function removeShreddedRows(state: IndexState): Promise<void> {
   const rows = await state.words.readKeyedRows();
   const live = await readLiveKeyIDs(state.options.log, [...new Set(rows.map((row) => row.keyID))]);
@@ -574,4 +584,17 @@ async function removeShreddedRows(state: IndexState): Promise<void> {
   const gone = rows.filter((row) => !live.has(row.keyID)).map((row) => row.sequence);
 
   await removeRows(state, gone);
+}
+
+async function stopIndex(state: IndexState): Promise<void> {
+  state.isStopped = true;
+
+  state.abort.abort();
+
+  await state.done;
+  await state.meaningDone;
+  await state.tail;
+
+  await state.vectors?.stop();
+  await state.words.stop();
 }

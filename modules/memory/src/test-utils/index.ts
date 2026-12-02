@@ -39,3 +39,5 @@ export type { BegunPurge } from './seed-begun-purge';
 export { seedBegunPurge } from './seed-begun-purge';
 export type { PurgeRow } from './read-purge-rows';
 export { readPurgeRows } from './read-purge-rows';
+export { seedBegunConversationErasure } from './seed-begun-conversation-erasure';
+export { seedBegunRecordErasurePurge } from './seed-begun-record-erasure-purge';

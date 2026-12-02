@@ -1,4 +1,6 @@
-import { readQueryRows, startDatabase } from '@heynixie/db/database';
+import { readQueryRows } from '@heynixie/db/database';
+import type { Log, WriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -35,11 +37,11 @@ interface LogKeyedRow {
   readonly keyID: string;
 }
 
-// An in-memory SQLite database, so a forgotten message's words never reach disk. The FTS5 rowid is
-// the record's sequence. No change opens a transaction, because the index runs its changes one at
-// a time, and a read joins the words to the rows, so a half-made change never shows.
+// The tables of an in-memory SQLite database that the writer's connection attaches, so a forgotten
+// message's words never reach the log's file or a backup of it. The FTS5 rowid is the record's
+// sequence.
 export interface LogWordIndex {
-  readonly add: (row: LogWordRow) => Promise<void>;
+  readonly add: (rows: readonly LogWordRow[]) => Promise<void>;
   readonly remove: (sequences: readonly number[]) => Promise<void>;
   readonly removeThread: (thread: string) => Promise<readonly number[]>;
   readonly probeRow: (sequence: number) => Promise<boolean>;
@@ -61,59 +63,79 @@ export interface LogWordIndex {
   readonly stop: () => Promise<void>;
 }
 
-export async function startLogWordIndex(): Promise<LogWordIndex> {
-  const db = startDatabase(':memory:');
+export async function startLogWordIndex(writer: Log['writer']): Promise<LogWordIndex> {
+  const db = writer.db;
+  const names = buildTableNames(`log_index_${crypto.randomUUID().replaceAll('-', '')}`);
+
+  await sql`attach database ':memory:' as ${names.schema}`.execute(db);
 
   try {
-    await sql`create virtual table log_words using fts5 (
-      text,
-      tokenize = 'porter unicode61'
-    )`.execute(db);
+    await withWriteTransaction(writer, async (tx) => {
+      await sql`create virtual table ${names.words} using fts5 (
+        text,
+        tokenize = 'porter unicode61'
+      )`.execute(tx);
 
-    await sql`create table log_rows (
-      sequence integer primary key,
-      thread text not null,
-      kind text not null,
-      recorded_at integer not null,
-      key_id text not null
-    )`.execute(db);
+      await sql`create table ${names.rows} (
+        sequence integer primary key,
+        thread text not null,
+        kind text not null,
+        recorded_at integer not null,
+        key_id text not null
+      )`.execute(tx);
 
-    await sql`create index log_rows_thread on log_rows (thread, sequence)`.execute(db);
+      await sql`create index ${names.threadIndex} on log_rows (thread, sequence)`.execute(tx);
+    });
   } catch (error) {
-    await db.destroy();
+    await sql`detach database ${names.schema}`.execute(db);
 
     throw error;
   }
 
+  const write = (change: (tx: WriteTransaction) => Promise<void>) =>
+    withWriteTransaction(writer, change);
+
   return {
-    add: async (row) => {
-      await removeRows(db, [row.sequence]);
+    add: (rows) =>
+      rows.length === 0
+        ? Promise.resolve()
+        : write(async (tx) => {
+            await removeRows(
+              tx,
+              names,
+              rows.map((row) => row.sequence),
+            );
 
-      await sql`insert into log_words (rowid, text)
-        values (${row.sequence}, ${splitWords(row.text).join(' ')})`.execute(db);
+            for (const row of rows) {
+              await sql`insert into ${names.words} (rowid, text)
+                values (${row.sequence}, ${splitWords(row.text).join(' ')})`.execute(tx);
 
-      await sql`insert into log_rows (sequence, thread, kind, recorded_at, key_id)
-        values (${row.sequence}, ${row.thread}, ${row.kind}, ${row.recordedAt}, ${row.keyID})`.execute(
-        db,
-      );
-    },
-    remove: (sequences) => removeRows(db, sequences),
+              await sql`insert into ${names.rows} (sequence, thread, kind, recorded_at, key_id)
+                values (${row.sequence}, ${row.thread}, ${row.kind}, ${row.recordedAt}, ${row.keyID})`.execute(
+                tx,
+              );
+            }
+          }),
+    remove: (sequences) =>
+      sequences.length === 0 ? Promise.resolve() : write((tx) => removeRows(tx, names, sequences)),
     removeThread: async (thread) => {
       const rows = await readQueryRows(
-        sql`select sequence from log_rows where thread = ${thread}`,
+        sql`select sequence from ${names.rows} where thread = ${thread}`,
         db,
         z.object({ sequence: z.number() }),
       );
 
       const sequences = rows.map((row) => row.sequence);
 
-      await removeRows(db, sequences);
+      if (sequences.length > 0) {
+        await write((tx) => removeRows(tx, names, sequences));
+      }
 
       return sequences;
     },
     probeRow: async (sequence) => {
       const rows = await readQueryRows(
-        sql`select sequence from log_rows where sequence = ${sequence}`,
+        sql`select sequence from ${names.rows} where sequence = ${sequence}`,
         db,
         z.object({ sequence: z.number() }),
       );
@@ -121,11 +143,11 @@ export async function startLogWordIndex(): Promise<LogWordIndex> {
       return rows.length > 0;
     },
     isUnsearchable: (query) => splitWords(query).length === 0,
-    readMatches: (query, options) => readMatches(db, query, options),
-    readPassing: (sequences, filter) => readPassing(db, sequences, filter),
+    readMatches: (query, options) => readMatches(db, names, query, options),
+    readPassing: (sequences, filter) => readPassing(db, names, sequences, filter),
     readKeyedRows: async () => {
       const rows = await readQueryRows(
-        sql`select sequence, key_id from log_rows order by sequence`,
+        sql`select sequence, key_id from ${names.rows} order by sequence`,
         db,
         z.object({ sequence: z.number(), key_id: z.string() }),
       );
@@ -134,25 +156,47 @@ export async function startLogWordIndex(): Promise<LogWordIndex> {
     },
     countRows: async () => {
       const rows = await readQueryRows(
-        sql`select count(*) as total from log_rows`,
+        sql`select count(*) as total from ${names.rows}`,
         db,
         z.object({ total: z.number() }),
       );
 
       return rows[0]?.total ?? 0;
     },
-    stop: () => db.destroy(),
+    stop: async () => {
+      await sql`detach database ${names.schema}`.execute(db);
+    },
+  };
+}
+
+interface TableNames {
+  readonly schema: ReturnType<typeof sql.id>;
+  readonly words: ReturnType<typeof sql.id>;
+  readonly rows: ReturnType<typeof sql.id>;
+  readonly threadIndex: ReturnType<typeof sql.id>;
+}
+
+function buildTableNames(schema: string): TableNames {
+  return {
+    schema: sql.id(schema),
+    words: sql.id(schema, 'log_words'),
+    rows: sql.id(schema, 'log_rows'),
+    threadIndex: sql.id(schema, 'log_rows_thread'),
   };
 }
 
 const removeBatchSize = 500;
 
-async function removeRows(db: Kysely<unknown>, sequences: readonly number[]): Promise<void> {
+async function removeRows(
+  tx: WriteTransaction,
+  names: TableNames,
+  sequences: readonly number[],
+): Promise<void> {
   for (let start = 0; start < sequences.length; start += removeBatchSize) {
     const batch = sequences.slice(start, start + removeBatchSize);
 
-    await sql`delete from log_rows where sequence in (${sql.join(batch)})`.execute(db);
-    await sql`delete from log_words where rowid in (${sql.join(batch)})`.execute(db);
+    await sql`delete from ${names.rows} where sequence in (${sql.join(batch)})`.execute(tx);
+    await sql`delete from ${names.words} where rowid in (${sql.join(batch)})`.execute(tx);
   }
 }
 
@@ -164,6 +208,7 @@ function splitWords(text: string): readonly string[] {
 
 async function readMatches(
   db: Kysely<unknown>,
+  names: TableNames,
   query: string,
   options: LogWordQuery,
 ): Promise<readonly number[]> {
@@ -177,8 +222,8 @@ async function readMatches(
   const expression = words.map((word) => `"${word}"`).join(' AND ');
 
   const rows = await readQueryRows(
-    sql`select r.sequence from log_words w
-      join log_rows r on r.sequence = w.rowid
+    sql`select r.sequence from ${names.words} w
+      join ${names.rows} r on r.sequence = w.rowid
       where log_words match ${expression}
         and ${buildFilter(options)}
         ${options.before === null ? sql`` : sql`and r.sequence < ${options.before}`}
@@ -200,6 +245,7 @@ function buildFilter(filter: LogRowFilter) {
 
 async function readPassing(
   db: Kysely<unknown>,
+  names: TableNames,
   sequences: readonly number[],
   filter: LogRowFilter,
 ): Promise<readonly number[]> {
@@ -209,7 +255,7 @@ async function readPassing(
     const batch = sequences.slice(start, start + removeBatchSize);
 
     const rows = await readQueryRows(
-      sql`select r.sequence from log_rows r
+      sql`select r.sequence from ${names.rows} r
         where r.sequence in (${sql.join(batch)}) and ${buildFilter(filter)}`,
       db,
       z.object({ sequence: z.number() }),

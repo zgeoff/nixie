@@ -295,9 +295,11 @@ output limit: when its entries would, the read returns the first ones that fit, 
 the last of them, so a `limit` of 50 over long tool results returns fewer entries.
 
 A search of the owner's messages and the replies runs on the [log index](#the-log-index) and covers
-the whole log. The scan below answers every other read: a read without a search, a search whose
-`include` names `tools` or `tasks`, a query of words that the index drops, and any search while the
-index is still building after a start.
+the whole log. The scan below answers every other read: a read without a search, a query of words
+that the index drops, and any search while the index is still building after a start. A word search
+whose `include` names `tools` or `tasks` beside `owner` or `assistant` answers the owner and
+assistant matches from the index first, newest first, and then scans only the tool results and task
+messages. The last indexed page returns the cursor `t0`, and `t` with a number continues that scan.
 
 Each scan returns a bounded number of entries. It decrypts 500 records a page, and when a page holds
 no entry it reads the next 500, up to 5,000 records in one call, so most searches find their match
@@ -313,8 +315,9 @@ model passes the cursor as `after` to go on, or narrows the range with `from` an
 ### The log index
 
 Two indexes cover the text of the owner's messages and the assistant's replies that a read of
-`owner` and `assistant` shows. The word index is an FTS5 table in an in-memory SQLite database, with
-the porter tokenizer. Every word of a message is indexed, function words too, so a search for
+`owner` and `assistant` shows. The word index is an FTS5 table in an in-memory SQLite database that
+the log writer's connection attaches, so its changes run through the writer's write transactions. It
+uses the porter tokenizer. Every word of a message is indexed, function words too, so a search for
 `book before dawn` never finds `book after dawn`. The meaning index holds the on-device encoder's
 vectors in memory, one per chunk of a message, and ranks by dot product, as the vector index of the
 [memory store](./store.md#the-indexes) does. Neither index touches a disk, a table or a backup. FTS5
@@ -323,16 +326,19 @@ forgotten message's words after its key went, which [erasable fields](../core/er
 forbids.
 
 One feed reads every readable message in order, and then each new commit, so the start build and the
-live updates are the same code and a rebuild from the log gives the rows of the live index. At start
-the feed builds the word index in the background, which never delays the server's start, and logs
-`log_index.built` with the duration and the message count. The meaning index follows: it encodes the
-messages in batches and logs its own `log_index.built`. When the encoder fails on a message, the
-meaning index counts as failed until the next start, and `about` says that the search failed, so the
-index never reports ready beside a message it could not encode. Until a half is built, `log.read`
-answers with the scan, and a read with `about` refuses with a line that says the index is still
-building. A deployment without an encoder has the word index only, and `about` says that meaning
-search is not available. Only a readable message is indexed: a forgotten or expired one never gets a
-row.
+live updates are the same code and a rebuild from the log gives the rows of the live index. Before
+it adds a message, the feed reads what the log already hides: the targets of each unfinished record
+forget and conversation reset, and every reply that a void took back. A restart so never shows a
+message whose forget began but whose key is still live, nor a reply between the batch that holds it
+and the batch that holds its void. At start the feed builds the word index in the background, which
+never delays the server's start, and logs `log_index.built` with the duration and the message count.
+The meaning index follows: it encodes the messages in batches and logs its own `log_index.built`.
+When the encoder fails on a message, the meaning index counts as failed until the next start, and
+`about` says that the search failed, so the index never reports ready beside a message it could not
+encode. Until a half is built, `log.read` answers with the scan, and a read with `about` refuses
+with a line that says the index is still building. A deployment without an encoder has the word
+index only, and `about` says that meaning search is not available. Only a readable message is
+indexed: a forgotten or expired one never gets a row.
 
 A `query` read finds every message that holds every word, newest first, with no scan limit. The
 words match as stems, so `walk` finds `walking`. A read with `about` takes a description in place of

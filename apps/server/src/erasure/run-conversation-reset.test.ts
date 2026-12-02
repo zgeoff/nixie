@@ -1,4 +1,4 @@
-import { expect, mock, onTestFinished, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { createClientRegistry, createPasskeyState, defaultAPISettings } from '@heynixie/api';
 import { readLinkTarget } from '@heynixie/connectors/web';
 import type { ErasureFaultPoint } from '@heynixie/log/erasure';
@@ -517,7 +517,7 @@ test('it takes every message of the conversation out of the log index and leaves
     semanticSearch: { encoder: buildStubEncoder([['lantern']]), onError: () => {} },
   });
 
-  onTestFinished(() => index.stop());
+  ctx.defer(() => index.stop());
 
   await waitForLogIndex(index, 'meaning');
 
