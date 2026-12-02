@@ -113,14 +113,15 @@ sees each tool under its SDK name, as for any other tool. A name that no registe
 own name or its SDK name, stays out of the tool list, and the endpoint logs the warning
 `tools.run_tool_unknown` with the run ID and the name.
 
-Every tool is named `<service>.<action>`, with the service in the singular and the action in
-snake_case, such as `memory.recall` and `calendar.create_event`. A release that renames a tool lists
-the old name and the new one in `renamedToolNames`, in `modules/tools`. A tool list, a pin of a
-connection and a queued action that name the old name, or its old SDK name, reach the renamed tool.
-A rule, a task definition or an effects override in the definitions repo may keep the old name too:
-the parse step writes the new name in its place and logs the warning `definitions.tool_renamed` with
-the file, the old name and the name to write. A condition that compares `tool` to an old name is
-never rewritten, so the parse step logs `definitions.tool_renamed` with the rule's ID instead.
+Name each tool `<service>.<action>`, with the service in the singular and the action in snake_case,
+such as `memory.recall` and `calendar.create_event`. A test fails a tool whose name breaks that
+form. To rename a tool, add its old and new names to `renamedToolNames` in `modules/tools`. A tool
+list, a connection's pin or a queued action that holds the old name, or its old SDK name, then
+reaches the renamed tool. A rule, a task definition or an effects override in the definitions repo
+keeps working with the old name: the parse step puts the new name in its place, and logs the warning
+`definitions.tool_renamed` with the file, the old name and the name to write. The parse step never
+rewrites a condition that compares `tool` to an old name. It logs `definitions.tool_renamed` with
+the rule's ID, so the user can fix the condition.
 
 ## The call steps
 
