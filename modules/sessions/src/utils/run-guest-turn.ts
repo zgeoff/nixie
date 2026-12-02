@@ -1,5 +1,6 @@
 import type { Harness } from '@heynixie/models';
 import type { ExecStream, GuestCommand, Sandbox, StreamExit } from '@heynixie/sandbox';
+import type { GuestTurnPlace } from '@heynixie/tools/definition';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import {
@@ -45,6 +46,10 @@ export interface GuestTurnSpec {
   // sequence of the reply it wrote for the frame, or null when it wrote none. A frame with an
   // error text never reaches it, and read holds the uuids the guest has reported so far.
   readonly onAssistant?: (frame: AssistantFrame, read: readonly string[]) => Promise<number | null>;
+
+  // The guest turn as the tool endpoint knows it, from the token the turn's tool calls carry. It
+  // takes each tool use and compaction the guest reports, so the endpoint can place each call.
+  readonly place?: GuestTurnPlace;
 }
 
 export interface GuestTurn {
@@ -197,7 +202,7 @@ interface MutableTurn {
 // session that no turn resumes. Its inbox records stay unread, and the next step sends them again.
 async function readTurn(
   stream: ExecStream,
-  spec: Pick<GuestTurnSpec, 'harness' | 'readRecallMark' | 'onCall' | 'onAssistant'>,
+  spec: Pick<GuestTurnSpec, 'harness' | 'readRecallMark' | 'onCall' | 'onAssistant' | 'place'>,
 ): Promise<GuestTurn> {
   const turn: MutableTurn = {
     assistants: [],
@@ -223,6 +228,16 @@ async function readTurn(
         text: replies.map((reply) => reply.text).join('\n\n'),
       });
 
+      continue;
+    }
+
+    if (frame.type === 'tool_use') {
+      spec.place?.noteToolUse({ responseID: frame.responseID, toolUseID: frame.toolUseID });
+      continue;
+    }
+
+    if (frame.type === 'context_reset') {
+      spec.place?.noteContextReset();
       continue;
     }
 
@@ -264,7 +279,7 @@ function readFrameMark(frame: GuestFrame, readRecallMark: MarkReader): Promise<n
     : Promise.resolve(undefined);
 }
 
-type TurnStateFrame = Exclude<GuestFrame, { type: 'call' }>;
+type TurnStateFrame = Exclude<GuestFrame, { type: 'call' | 'tool_use' | 'context_reset' }>;
 
 function updateTurn(
   turn: MutableTurn,

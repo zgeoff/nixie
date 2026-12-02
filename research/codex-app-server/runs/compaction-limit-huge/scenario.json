@@ -1,0 +1,7 @@
+{
+  "name": "compaction-limit-huge",
+  "threadConfig": {
+    "model_auto_compact_token_limit": 9000000000000
+  },
+  "catalogFields": {}
+}

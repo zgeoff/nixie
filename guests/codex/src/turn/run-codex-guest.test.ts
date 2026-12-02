@@ -64,7 +64,7 @@ async function setupTest() {
   };
 }
 
-test('it starts a thread with the model, the working directory and the system prompt, then the turn', async () => {
+test('it starts a thread with the model, the working directory, the system prompt and compaction off, then the turn', async () => {
   const ctx = await setupTest();
 
   const server = startFakeAppServer(makeTurnAnswer(undefined));
@@ -87,6 +87,7 @@ test('it starts a thread with the model, the working directory and the system pr
         model: 'gpt-test-1',
         cwd: join(ctx.home, 'codex-work'),
         baseInstructions: 'You are nixie.',
+        config: { model_context_window: 9_000_000_000_000 },
       },
     },
     {
@@ -232,6 +233,46 @@ test('it sends an assistant frame for each completed agent message of its own tu
   await running;
 
   expect(ctx.frames.filter((frame) => frame.type === 'assistant')).toStrictEqual([
+    { type: 'assistant', messageID: 'msg-1', text: 'Hello.', toolUses: [] },
+  ]);
+});
+
+test('it sends a context reset frame for each completed compaction of its own turn', async () => {
+  const ctx = await setupTest();
+
+  const server = startFakeAppServer(
+    makeTurnAnswer([
+      {
+        method: 'item/completed',
+        params: { turnId: 'other-turn', item: { type: 'contextCompaction', id: 'compact-0' } },
+      },
+      {
+        method: 'item/completed',
+        params: { turnId: 'turn-1', item: { type: 'contextCompaction', id: 'compact-1' } },
+      },
+      {
+        method: 'item/completed',
+        params: { turnId: 'turn-1', item: { type: 'agentMessage', id: 'msg-1', text: 'Hello.' } },
+      },
+    ]),
+  );
+
+  const running = ctx.runGuest(server);
+
+  await ctx.sendFrame(buildMockCodexTurnFrame());
+
+  await waitForCondition(() => ctx.frames.some((frame) => frame.type === 'assistant'));
+
+  await ctx.endInput();
+
+  server.close(0);
+
+  await running;
+
+  expect(
+    ctx.frames.filter((frame) => frame.type === 'context_reset' || frame.type === 'assistant'),
+  ).toStrictEqual([
+    { type: 'context_reset' },
     { type: 'assistant', messageID: 'msg-1', text: 'Hello.', toolUses: [] },
   ]);
 });

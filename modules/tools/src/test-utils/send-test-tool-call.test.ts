@@ -45,6 +45,7 @@ test('it calls a tool on the run endpoint with the run token and returns its res
 
   const run = await endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -89,6 +90,7 @@ test('it rejects a call that carries a token the endpoint does not know', async 
 
   const run = await endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',

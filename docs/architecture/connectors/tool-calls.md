@@ -50,6 +50,31 @@ server sends messages of its own, and a relay that buffered it would delay the s
 loop. The socket has no idle timeout, because a listen stream stays open for the guest's whole
 session.
 
+## Where a call stands
+
+The endpoint places each call of a token by 2 keys, which it reads from the call's tool-use ID and
+keeps only in memory:
+
+- **The response key** names the model response the call came in. The model runtime runs every tool
+  call of one response before the model reads any of their results, so a call in the same response
+  as another call is no answer to that call's result. Each model loop runs its guest through
+  `runGuestTurn`, which opens a guest turn on the token its calls carry: a step token for a turn of
+  the conversation or a task, and the tool run's own token for a worker. The host makes a random key
+  for each guest turn. The guest sends a `tool_use` frame for each tool use of the model's own chain
+  ([the guest contract](../core/model-profiles.md#the-guest-contract)), and the endpoint joins the
+  guest turn's key to the frame's response ID. A frame and its call travel on separate channels, so
+  the endpoint waits for a call's frame up to a time the caller gives, and a call whose frame does
+  not arrive gets no response key. Each token keeps the tool uses of its newest 8 responses, and a
+  new guest turn drops those of the turn before, so a tool-use ID that a later turn reuses never
+  finds an earlier turn's response. The Codex guest sends no `tool_use` frame, so a Codex call gets
+  no response key.
+- **The context key** changes when the model loses what it read. On a harness that keeps sessions,
+  it is the key of the step's session, which a compaction or a rebuild replaces, or the step's run
+  ID for a step with no session, or the tool run's ID under the tool run's own token. On a harness
+  that keeps no session, each guest turn starts a new context and so does a compaction inside it, so
+  the key joins the step's run ID, or the tool run's ID, with the guest turn's key and the count of
+  `context_reset` frames the guest sent.
+
 ## Deferred tools
 
 Every tool a request carries costs tokens on every call, so the endpoint lists most tools as

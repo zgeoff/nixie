@@ -224,6 +224,7 @@ function setupTest() {
           .startRun({
             runID: `handed-${crypto.randomUUID()}`,
             toolUseMetaKey: null,
+            keepsSession: true,
             thread: handed.thread,
             logThread: handed.logThread,
             tools: [...handed.tools],

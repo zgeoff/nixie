@@ -122,6 +122,7 @@ async function setupTest() {
   return {
     ...tasks,
     sandboxes,
+    tools,
     callingScript,
     readTurnMemory,
     profile,
@@ -630,6 +631,64 @@ test('it compacts the session from its boundary when a turn overflows, and runs 
   ]);
 
   expect(summaries).toMatchObject([{ payload: { trigger: 'overflow' } }]);
+});
+
+test("it hands each tool use the turn's guest reports to the guest turn of the step's token", async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  ctx.sandboxes.setGuestScript(async (turn, guest) => [
+    { type: 'tool_use', responseID: 'msg_01', toolUseID: 'toolu_a' },
+    { type: 'tool_use', responseID: 'msg_01', toolUseID: 'toolu_b' },
+    ...(await buildStubTurnScript(() => ({ reply: 'ok' }))(turn, guest)),
+  ]);
+
+  await ctx.sendMessage(runner, 'What does the tide gauge read?');
+
+  expect(ctx.tools.guestTurns).toStrictEqual([
+    {
+      token: ctx.tools.steps.at(-1)?.token ?? 'no step',
+      toolUses: [
+        { responseID: 'msg_01', toolUseID: 'toolu_a' },
+        { responseID: 'msg_01', toolUseID: 'toolu_b' },
+      ],
+      resets: 0,
+    },
+  ]);
+});
+
+test("it opens the guest turn after a compaction under a step token of the new session's key", async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  ctx.sandboxes.setGuestScript(
+    buildStubTurnScript((turn) => ({
+      boundary: {
+        harness: 'agent-sdk',
+        sessionID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d001',
+        messageID: '7d3c1a52-8a3c-4b46-9a4e-1c51f0f6d002',
+      },
+      contextSize: 20_000,
+      ...(turn.resume === null ? {} : { terminalReason: 'blocking_limit' }),
+    })),
+  );
+
+  await ctx.sendMessage(runner, 'What does the tide gauge read?');
+  await ctx.sendMessage(runner, 'Read me every page of the gauge log.');
+  await ctx.runNextStep(runner);
+
+  const keys = ctx.tools.guestTurns.map(
+    (turn) => ctx.tools.steps.find((step) => step.token === turn.token)?.session?.key,
+  );
+
+  expect(keys).toStrictEqual([expect.toBeString(), keys[0], expect.toBeString()]);
+  expect(keys[2]).not.toBe(keys[0]);
 });
 
 test('it fails a turn that overflows a new session, and commits nothing of it', async () => {

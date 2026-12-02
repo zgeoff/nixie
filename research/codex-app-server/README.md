@@ -23,6 +23,11 @@ login, does the CLI refresh its own token? Should the Codex guest use app-server
   compaction. An event is a new call only when its turn started in this process and its `total`
   grows by its `last`.
 - Codex sends `_meta.callId` on each `tools/call`, equal to the app-server item ID of that call.
+  With the guest's catalog, `_meta.itemId` is the model's function call item, so 2 calls of one
+  response carry 2 item IDs.
+- Every model request sets `parallel_tool_calls: true`, and no 0.166.0 setting changes it.
+- `model_context_window: 9000000000000` in `thread/start`'s `config` turns automatic compaction off.
+  Without it, the CLI compacts mid-turn and app-server reports a `contextCompaction` item.
 - With `supports_websockets = true`, Codex tried a websocket first; with `false`, it sent HTTP only.
 - `tool_output_token_limit` is a top-level key: strict config refuses it under
   `[mcp_servers.nixie]`.
@@ -47,14 +52,17 @@ OPENAI_API_KEY=<api_key> bun run.ts <run_name> gpt-6-luna
 
 Expect 1 line per turn, ending `supports_websockets = true: completed`, and the logs in
 `runs/<run_name>/`. The [setup](results.md#setup) gives the versions, the steps and the cost.
+`bun probe-item-ids.ts` needs no key, and writes `runs/<scenario>/` for each scenario.
 
 ## Results
 
 The [results](results.md) give each answer with the command over [`runs/luna-low/`](runs/luna-low/)
-and its output, and the [capability table](results.md#capabilities).
+and its output, the [capability table](results.md#capabilities), and the
+[item ID and compaction probe](results.md#item-ids-parallel-calls-and-automatic-compaction) over its
+own `runs/` folders.
 
 ## Untested
 
-`thread/revert`, the built-in `openai` provider, automatic compaction, failed model calls, a plan
-login against the real ChatGPT backend, and Codex inside an imp sandbox. The
+`thread/revert`, the built-in `openai` provider, automatic compaction against a real model, failed
+model calls, a plan login against the real ChatGPT backend, and Codex inside an imp sandbox. The
 [untested list](results.md#untested) gives the rest.

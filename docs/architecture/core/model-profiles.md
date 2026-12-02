@@ -93,8 +93,12 @@ A `codex` profile holds `harness`, `base_url`, `credential`, `model`, `effort`, 
 `chatgpt_login`. `effort` is one of `low`, `medium`, `high`, `xhigh` and `max`. The harness runs the
 Codex CLI's app server in a sandbox on the codex image, with nixie's tool route as the CLI's only
 tool source. It has no session and no context window, so nixie sends it the whole history at each
-step. It runs system tasks only, and has no conversation row yet. The CLI also lists 3 MCP resource
-tools that nixie cannot remove, so a model on this harness sees them beside nixie's tools.
+step. The guest starts each thread with a `model_context_window` far past any real context, because
+0.166.0 caps `model_auto_compact_token_limit` at 90% of the window and no other setting stops the
+CLI compacting inside a turn
+([the spike's results](../../../research/codex-app-server/results.md#automatic-compaction)). It runs
+system tasks only, and has no conversation row yet. The CLI also lists 3 MCP resource tools that
+nixie cannot remove, so a model on this harness sees them beside nixie's tools.
 
 A profile with `chatgpt_login: true` runs on a ChatGPT plan login in place of an API key. Its
 `base_url` is `https://chatgpt.com`, and the schema refuses another value. Its requests go to the
@@ -183,6 +187,12 @@ the model API refuses, and `error` when the loop errors or its stream closes. A 
 usage in one schema, and the turn's usage is their sum. Without a gateway, the host prices each call
 frame with the profile's price table. Each step starts the guest, runs one turn and ends the guest.
 A guest resumes, takes live messages and compacts only when its harness declares the capability.
+
+The Agent SDK guest sends a `tool_use` frame for each tool use that the model starts in its own
+chain, with the model API's ID of that response, before the CLI runs the call. The Codex guest sends
+a `context_reset` frame when the CLI reports a compaction inside the turn. These 2 frames carry no
+input and no text, and the host keeps them only in memory, to place each tool call
+([where a call stands](../connectors/tool-calls.md#where-a-call-stands)).
 
 ### Turn outcomes and the session position
 

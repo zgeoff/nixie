@@ -3,7 +3,7 @@ import type { RuleSource } from '@heynixie/policy/rules';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
 import { LeaseLostError, conversationTaskID } from '@heynixie/tasks/task';
-import type { ToolSession } from '@heynixie/tools/definition';
+import type { GuestTurnPlace, ToolSession } from '@heynixie/tools/definition';
 import type { InboxMessage, SessionPoint } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
@@ -114,6 +114,7 @@ export async function runLiveTurn(
     return await runTokenTurn(run, input, {
       ...plan,
       token: stepToken.token,
+      place: stepToken.openGuestTurn(),
       opening,
       silence,
       live,
@@ -135,6 +136,7 @@ export async function runLiveTurn(
 
 interface TokenTurnPlan extends LiveTurnPlan {
   readonly token: string;
+  readonly place: GuestTurnPlace;
   readonly opening: OpeningBatch;
   readonly silence: TurnSilence;
   readonly live: LiveWrites;
@@ -245,6 +247,7 @@ async function runTokenTurn(
       ...(run.onModelCall === undefined ? {} : { onCall: run.onModelCall }),
       onAssistant: (frame, read) =>
         writeAssistantReply(run, input, plan.live, { frame, read, sent }),
+      place: plan.place,
     });
 
     return {

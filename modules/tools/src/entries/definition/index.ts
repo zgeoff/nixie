@@ -4,11 +4,20 @@ export type { LimitUnit } from '../../schema/format-over-limit';
 export { formatOverLimit } from '../../schema/format-over-limit';
 
 export type {
+  CallPlace,
+  GuestTurnPlace,
+  PlacedCall,
+  ReadCallPlace,
+  ToolUseNote,
+} from '../../call-place/types';
+
+export type {
   ConnectorErrorCode,
   ConnectorFailure,
   ActionOutcome,
   ActionQueue,
   DirectResult,
+  StepToken,
   ImageRoom,
   PaidCallContext,
   Prepared,

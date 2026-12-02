@@ -10,6 +10,7 @@ import type {
 } from '@heynixie/policy/rules';
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
+import type { GuestTurnPlace, ReadCallPlace } from './call-place/types';
 import type { ConnectorFailure } from './failure/types';
 
 export type { ConnectorErrorCode, ConnectorFailure } from './failure/types';
@@ -597,14 +598,26 @@ export interface RunEndpoint {
   // token of a step that has stopped refuses.
   readonly runApproved: (token: string, request: ApprovedCallRequest) => Promise<ApprovedRun>;
 
+  // Starts a guest turn under the run's own token, and places the calls it sends from then on.
+  readonly openGuestTurn: () => GuestTurnPlace;
+
+  // places a call sent under the run's own token
+  readonly readCallPlace: ReadCallPlace;
+
   readonly socketPath: string;
   readonly target: ToolTarget;
 
   readonly stop: () => Promise<void>;
 }
 
-interface StepToken {
+export interface StepToken {
   readonly token: string;
+
+  // Starts a guest turn under the step's token, and places the calls it sends from then on.
+  readonly openGuestTurn: () => GuestTurnPlace;
+
+  // places a call sent under the step's token
+  readonly readCallPlace: ReadCallPlace;
 
   readonly stop: () => Promise<void>;
 }
@@ -614,6 +627,9 @@ export interface GuestToolRun extends ToolRun {
   // the MCP _meta key that carries the model's tool-use ID on each call, or null when the guest
   // sends none
   readonly toolUseMetaKey: string | null;
+
+  // whether the harness keeps the model's context between guest turns as a session
+  readonly keepsSession: boolean;
 
   // the sequence that each tool_called of this tool run takes as its parent
   readonly parent?: number;

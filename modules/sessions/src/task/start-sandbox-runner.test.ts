@@ -543,6 +543,7 @@ test("it runs a started task's tool run on its own ID with the tools it is given
   expect(ctx.runs).toStrictEqual([
     {
       toolUseMetaKey: 'claudecode/toolUseId',
+      keepsSession: true,
       runID: taskID,
       thread: taskID,
       logThread: taskID,
@@ -1066,6 +1067,7 @@ test("it runs a task on its chosen model's profile, through that profile's host,
   expect(ctx.runs).toStrictEqual([
     {
       toolUseMetaKey: 'claudecode/toolUseId',
+      keepsSession: true,
       runID: taskID,
       thread: taskID,
       logThread: taskID,

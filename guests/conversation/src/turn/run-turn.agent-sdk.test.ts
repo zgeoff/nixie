@@ -243,13 +243,14 @@ test('it reports each inbox message the model read, then the turn end at the las
     ctx.deps,
   );
 
-  const reply = ctx.frames.at(3);
+  const reply = ctx.frames.at(4);
 
   if (reply?.type !== 'assistant') {
-    throw new Error('the fourth frame is not an assistant frame');
+    throw new Error('the fifth frame is not an assistant frame');
   }
 
   expect(ctx.frames).toStrictEqual([
+    { type: 'tool_use', responseID: expect.toBeString(), toolUseID: expect.toBeString() },
     { type: 'read', uuids: ['6e697869-0000-8000-8000-000000000001'] },
     {
       type: 'assistant',
@@ -292,6 +293,47 @@ test('it reports each inbox message the model read, then the turn end at the las
       turns: 2,
       usage: { inputTokens: 20, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },
       context: { size: 10, window: 200_000 },
+    },
+  ]);
+});
+
+test('it reports each tool use with the model response it came in, one response key for the uses of one response', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.addReplies(
+    {
+      toolUses: [
+        { name: 'mcp__nixie__note_read', input: { name: 'groceries' } },
+        { name: 'mcp__nixie__note_read', input: { name: 'pantry' } },
+      ],
+    },
+    { toolUse: { name: 'mcp__nixie__note_read', input: { name: 'garden' } } },
+    { text: 'You need milk.' },
+  );
+
+  await runTurn(
+    buildMockTurnFrame({
+      profile: { baseURL: ctx.model.url },
+      input: [{ uuid: '6e697869-0000-8000-8000-000000000001', text: 'What do I need?' }],
+    }),
+    ctx.deps,
+  );
+
+  const toolUses = ctx.frames.flatMap((frame) => (frame.type === 'tool_use' ? [frame] : []));
+
+  const called = ctx.frames.flatMap((frame) =>
+    frame.type === 'assistant' ? frame.toolUses.map((use) => use.id) : [],
+  );
+
+  const firstResponseID = toolUses[0]?.responseID ?? 'no first response';
+
+  expect(toolUses).toStrictEqual([
+    { type: 'tool_use', responseID: expect.toStartWith('msg_'), toolUseID: called[0] ?? '' },
+    { type: 'tool_use', responseID: firstResponseID, toolUseID: called[1] ?? '' },
+    {
+      type: 'tool_use',
+      responseID: expect.not.stringMatching(`^${firstResponseID}$`),
+      toolUseID: called[2] ?? '',
     },
   ]);
 });
@@ -738,6 +780,7 @@ test('it reports the replies before a refused call, then fails the turn with no 
   );
 
   expect(ctx.frames).toStrictEqual([
+    { type: 'tool_use', responseID: expect.toBeString(), toolUseID: expect.toBeString() },
     { type: 'read', uuids: ['6e697869-0000-8000-8000-000000000001'] },
     {
       type: 'assistant',
@@ -1450,6 +1493,7 @@ test('it never compacts the session itself when a call reads past the profile wi
   await runTurnAt('three', null);
 
   expect(ctx.frames.filter((frame) => frame.type !== 'read')).toMatchObject([
+    { type: 'tool_use' },
     { type: 'assistant', text: '' },
     { type: 'call', usage: { uncachedInputTokens: 150_000 } },
     { type: 'assistant', text: 'CHERRY' },

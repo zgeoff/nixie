@@ -80,6 +80,7 @@ async function setupTest(config: SetupConfig) {
     startServerRun: (tools: readonly string[]) =>
       endpoint.startRun({
         toolUseMetaKey: null,
+        keepsSession: true,
         runID: 'run-1',
         thread: 'task-1',
         logThread: 'task-1',
@@ -96,6 +97,7 @@ test('it lists and runs a tool that the run names by its SDK name under the regi
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -135,6 +137,7 @@ test('it lets a source ready the tools a run names before it reads the run its t
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -162,6 +165,7 @@ test('it leaves out of a run the tools that are held back, and lists the others'
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -183,6 +187,7 @@ test('it lists a tool again once its scope returns, in a run that started while 
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -214,6 +219,7 @@ test('it lists no tool whose pins all name forgotten connections', async () => {
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -245,6 +251,7 @@ test('it lists a tool pinned to one live connection without the connection argum
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -272,6 +279,7 @@ test('it lists the pinned connections with their labels and requires the argumen
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -315,6 +323,7 @@ test('it gives a tool the connections its run pins it to when the call resolves 
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -343,6 +352,7 @@ test('it lists the pinned connections of a tool with their labels, and never a l
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -375,6 +385,7 @@ test('it lists a tool without the connection argument once only one of its pinne
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -425,6 +436,7 @@ test('it refuses a call that names a connection outside the pins of its run, eve
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -465,6 +477,7 @@ test('it refuses a call to a tool that is held back when the call arrives', asyn
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -486,6 +499,7 @@ test('it warns once for each tool of a run that no registered tool answers', asy
 
   await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -517,6 +531,7 @@ test("it lists only the run's tools, each with its name, description, input sche
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -552,6 +567,7 @@ test('it denies a registered tool missing from the run list at the scope stage w
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -579,6 +595,7 @@ test("it records the tool-use ID that the call carries under the run's _meta key
   const run = await ctx.endpoint.startRun({
     runID: 'run-1',
     toolUseMetaKey: 'example/toolUseId',
+    keepsSession: true,
     thread: 'task-1',
     logThread: 'task-1',
     tools: ['notes_read'],
@@ -609,6 +626,7 @@ test('it records no tool-use ID for a run whose guest sends none', async () => {
   const run = await ctx.endpoint.startRun({
     runID: 'run-1',
     toolUseMetaKey: null,
+    keepsSession: true,
     thread: 'task-1',
     logThread: 'task-1',
     tools: ['notes_read'],
@@ -638,6 +656,7 @@ test('it returns a typed result to the client as structured content with no text
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -656,6 +675,7 @@ test('it refuses a request with no bearer token', async () => {
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -678,6 +698,7 @@ test("it refuses another run's token on this run's socket", async () => {
 
   const runA = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-a',
     thread: 'task-a',
     logThread: 'task-a',
@@ -687,6 +708,7 @@ test("it refuses another run's token on this run's socket", async () => {
 
   const runB = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-b',
     thread: 'task-b',
     logThread: 'task-b',
@@ -709,6 +731,7 @@ test('it revokes the run token when the run ends, so a restarted run refuses the
 
   const ended = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -720,6 +743,7 @@ test('it revokes the run token when the run ends, so a restarted run refuses the
 
   const restarted = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -745,6 +769,7 @@ test('it hands each call the run identity of the step whose token the call carri
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -778,6 +803,7 @@ test('it hands each call the session its step token names', async () => {
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -812,6 +838,7 @@ test('it hands a call under the run token no step run identity', async () => {
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -842,6 +869,7 @@ test('it refuses a step token once its step stops', async () => {
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -868,6 +896,7 @@ test('it keeps the run token when a step stops', async () => {
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -890,6 +919,7 @@ test("it keeps another step's token when one step stops", async () => {
 
   const endpoint = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -913,6 +943,7 @@ test('it stops listening on the run socket when the run ends', async () => {
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -936,6 +967,7 @@ test('it refuses a second endpoint for a run that has one', async () => {
 
   await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -946,6 +978,7 @@ test('it refuses a second endpoint for a run that has one', async () => {
   expect(
     ctx.endpoint.startRun({
       toolUseMetaKey: null,
+      keepsSession: true,
       runID: 'run-1',
       thread: 'task-1',
       logThread: 'task-1',
@@ -982,6 +1015,7 @@ test("it leaves a later writer's socket for the same run in place when its run s
 
   const stale = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
@@ -991,6 +1025,7 @@ test("it leaves a later writer's socket for the same run in place when its run s
 
   const live = await other.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
@@ -1015,6 +1050,7 @@ test('it gives a sandbox the socket of the run that owns it', async () => {
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1032,6 +1068,7 @@ test('it gives the sandbox of a worker run the socket of the tool run that takes
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: '0d9c6a52-3f5e-4b6a-9a52-2f0f4f2b7c11',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1052,6 +1089,7 @@ test('it records each call of a tool run that names a parent under that parent',
 
   const caller = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1067,6 +1105,7 @@ test('it records each call of a tool run that names a parent under that parent',
 
   const worker = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-2',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1114,6 +1153,7 @@ test('it gives a sandbox the socket of a run that another endpoint of the same w
 
   const run = await other.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'sweeper',
     thread: 'sweeper',
     logThread: 'sweeper',
@@ -1131,6 +1171,7 @@ test('it sends the listen acknowledgement while the listen stream stays open', a
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1188,6 +1229,7 @@ test("it runs an approved call under the session and the step run of the token's
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1227,6 +1269,7 @@ test('it refuses an approved call under the token of a step that stopped', async
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -1393,4 +1436,150 @@ test('it defers a tool that an MCP server exposes and hints it with the descript
     ],
     ['boxxy2.other', { 'anthropic/alwaysLoad': false }],
   ]);
+});
+
+test("it places a step's calls in the step's session and in the response its guest reported", async () => {
+  const ctx = await setupTest({ tools: [] });
+
+  const endpoint = await ctx.endpoint.startRun({
+    runID: 'conversation',
+    toolUseMetaKey: 'claudecode/toolUseId',
+    keepsSession: true,
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: [],
+    model: { model: 'model-a', profile: 'chat-direct' },
+  });
+
+  const step = endpoint.startStep('conversation:3@2', { key: 'session-a', invalidatedThrough: 0 });
+  const turn = step.openGuestTurn();
+
+  turn.noteToolUse({ responseID: 'msg_01', toolUseID: 'toolu_a' });
+  turn.noteToolUse({ responseID: 'msg_01', toolUseID: 'toolu_b' });
+  turn.noteToolUse({ responseID: 'msg_02', toolUseID: 'toolu_c' });
+
+  const placed = await Promise.all(
+    ['toolu_a', 'toolu_b', 'toolu_c'].map((toolUseID) =>
+      step.readCallPlace({ toolUseID, meta: { 'claudecode/toolUseId': toolUseID } }, 1000),
+    ),
+  );
+
+  expect(placed).toStrictEqual([
+    { contextKey: 'session-a', response: expect.stringMatching(/:msg_01$/u) },
+    { contextKey: 'session-a', response: placed[0]?.response ?? null },
+    { contextKey: 'session-a', response: expect.stringMatching(/:msg_02$/u) },
+  ]);
+});
+
+test("it never places a call in a response that another step's guest reported", async () => {
+  const ctx = await setupTest({ tools: [] });
+
+  const endpoint = await ctx.endpoint.startRun({
+    runID: 'conversation',
+    toolUseMetaKey: 'claudecode/toolUseId',
+    keepsSession: true,
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: [],
+    model: { model: 'model-a', profile: 'chat-direct' },
+  });
+
+  const first = endpoint.startStep('conversation:3@2', { key: 'session-a', invalidatedThrough: 0 });
+
+  const second = endpoint.startStep('conversation:4@2', {
+    key: 'session-b',
+    invalidatedThrough: 0,
+  });
+
+  first.openGuestTurn().noteToolUse({ responseID: 'msg_01', toolUseID: 'toolu_a' });
+  second.openGuestTurn();
+
+  const placed = await second.readCallPlace({ toolUseID: 'toolu_a', meta: {} }, 20);
+
+  expect(placed).toStrictEqual({ contextKey: 'session-b', response: null });
+});
+
+test("it places the calls under a worker run's own token in the run's ID as its context", async () => {
+  const ctx = await setupTest({ tools: [] });
+
+  const endpoint = await ctx.endpoint.startRun({
+    runID: 'worker-run-7',
+    toolUseMetaKey: 'claudecode/toolUseId',
+    keepsSession: true,
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: [],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    parent: 41,
+  });
+
+  const turn = endpoint.openGuestTurn();
+
+  turn.noteToolUse({ responseID: 'msg_01', toolUseID: 'toolu_a' });
+  turn.noteToolUse({ responseID: 'msg_01', toolUseID: 'toolu_b' });
+
+  const placed = await Promise.all(
+    ['toolu_a', 'toolu_b'].map((toolUseID) =>
+      endpoint.readCallPlace({ toolUseID, meta: {} }, 1000),
+    ),
+  );
+
+  expect(placed).toStrictEqual([
+    { contextKey: 'worker-run-7', response: expect.toBeString() },
+    { contextKey: 'worker-run-7', response: placed[0]?.response ?? null },
+  ]);
+});
+
+test("it keys a Codex worker's context by its run ID and each compaction its guest reported", async () => {
+  const ctx = await setupTest({ tools: [] });
+
+  const endpoint = await ctx.endpoint.startRun({
+    runID: 'worker-run-7',
+    toolUseMetaKey: 'callId',
+    keepsSession: false,
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: [],
+    model: { model: 'gpt-test-1', profile: 'codex' },
+  });
+
+  const turn = endpoint.openGuestTurn();
+  const call = { toolUseID: null, meta: {} };
+
+  const before = await endpoint.readCallPlace(call, 0);
+
+  turn.noteContextReset();
+
+  const after = await endpoint.readCallPlace(call, 0);
+
+  expect([before.contextKey, after.contextKey]).toStrictEqual([
+    expect.stringMatching(/^worker-run-7:.+:0$/u),
+    expect.stringMatching(/^worker-run-7:.+:1$/u),
+  ]);
+});
+
+test("it ends the wait of a step's call with no response key when the run stops", async () => {
+  const ctx = await setupTest({ tools: [] });
+
+  const endpoint = await ctx.endpoint.startRun({
+    runID: 'conversation',
+    toolUseMetaKey: 'claudecode/toolUseId',
+    keepsSession: true,
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: [],
+    model: { model: 'model-a', profile: 'chat-direct' },
+  });
+
+  const step = endpoint.startStep('conversation:3@2', { key: 'session-a', invalidatedThrough: 0 });
+
+  step.openGuestTurn();
+
+  const reading = step.readCallPlace({ toolUseID: 'toolu_a', meta: {} }, 60_000);
+
+  await endpoint.stop();
+
+  const placed = await reading;
+
+  expect(placed).toStrictEqual({ contextKey: 'session-a', response: null });
 });

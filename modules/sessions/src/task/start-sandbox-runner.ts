@@ -260,6 +260,7 @@ function buildTaskImpParts(runner: TaskRunner, taskID: string): TaskImpParts {
           ? { hasSelfNoteGrant: true, selfNoteOnlyTools: run.selfNoteOnlyTools }
           : {}),
         toolUseMetaKey: run.harness.toolUseMetaKey,
+        keepsSession: run.harness.session !== null,
       });
     },
     readSandbox: (id) => readCurrentSandbox(runner, taskID, id),

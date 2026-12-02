@@ -125,6 +125,21 @@ const modelAPIFailedFrameSchema = z
   })
   .readonly();
 
+// The guest sends one for each tool use the model starts in its own chain, before the call reaches
+// the tool route, so the host knows which model response each call came in. responseID is the model
+// API's ID of that response.
+const toolUseFrameSchema = z
+  .object({
+    type: z.literal('tool_use'),
+    responseID: z.string().min(1),
+    toolUseID: z.string().min(1),
+  })
+  .readonly();
+
+// The model's runtime compacted its context inside the turn, so the model no longer holds what it
+// read before.
+const contextResetFrameSchema = z.object({ type: z.literal('context_reset') }).readonly();
+
 const failedFrameSchema = z.discriminatedUnion('reason', [
   turnFailedFrameSchema,
   modelAPIFailedFrameSchema,
@@ -138,6 +153,8 @@ export const guestFrameSchema = z.discriminatedUnion('type', [
   failedFrameSchema,
   purgedFrameSchema,
   callFrameSchema,
+  toolUseFrameSchema,
+  contextResetFrameSchema,
 ]);
 
 export type GuestFrame = z.infer<typeof guestFrameSchema>;

@@ -101,6 +101,7 @@ test("it routes a guest to its run's endpoint in a test build, passing each chun
 
   const run = await ctx.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',

@@ -5,7 +5,7 @@ import type { SandboxCount } from '@heynixie/models';
 import type { Sandbox } from '@heynixie/sandbox';
 import { buildSandboxSpec, buildWorkerRunOwner } from '@heynixie/sandbox';
 import { readTaskGateSnapshot } from '@heynixie/tasks/task';
-import type { RunEndpoint } from '@heynixie/tools/definition';
+import type { GuestTurnPlace, RunEndpoint } from '@heynixie/tools/definition';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import invariant from 'tiny-invariant';
 import { resolvePlanTurnProfile } from '../turn/resolve-plan-turn-profile';
@@ -267,6 +267,7 @@ async function runStages(deps: WorkerDeps, plan: WorkerPlan, run: WorkerRun): Pr
       sandbox: run.held.sandbox,
       url: route.url,
       token: run.held.endpoint.token,
+      place: run.held.endpoint.openGuestTurn(),
       systemPrompt: await readWorkerSystemPrompt(deps, plan),
     });
 
@@ -333,6 +334,7 @@ interface GuestRoute {
   readonly sandbox: Sandbox;
   readonly url: string;
   readonly token: string;
+  readonly place: GuestTurnPlace;
   readonly systemPrompt: string;
 }
 
@@ -375,6 +377,7 @@ function runGuest(
     signal: run.stops.hard,
     ...(capabilities.has('interrupt') ? { interrupt: run.stops.interrupt } : {}),
     onCall: (usage, replies) => runCall(deps, plan, run, { usage, text: replies.text }),
+    place: route.place,
   });
 }
 

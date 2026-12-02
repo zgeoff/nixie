@@ -35,6 +35,7 @@ export function startToolServer(slowMs: number): ToolServer {
   async function answerRequest(request: Request): Promise<Response> {
     if (request.method === 'POST') {
       requests.push({
+        receivedAtMs: Date.now(),
         authorization: request.headers.has('authorization') ? 'present' : 'absent',
         body: await request.clone().json(),
       });

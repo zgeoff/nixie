@@ -1,13 +1,16 @@
 import { z } from 'zod';
 
+interface ScriptedToolUse {
+  readonly name: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
 type ScriptedMessage = (
   | { readonly text: string }
-  | {
-      readonly toolUse: {
-        readonly name: string;
-        readonly input: Readonly<Record<string, unknown>>;
-      };
-    }
+  | { readonly toolUse: ScriptedToolUse }
+
+  // several tool uses in one response, which the CLI runs before the model reads any result
+  | { readonly toolUses: readonly ScriptedToolUse[] }
 ) & {
   readonly inputTokens?: number;
   readonly cacheReadTokens?: number;
@@ -218,10 +221,14 @@ function renderAPIError(error: StubAPIError): Response {
 }
 
 function renderStream(reply: ScriptedMessage, model: string): Response {
-  const block = buildBlock(reply);
-  const isTool = 'toolUse' in reply;
   const thinkingEvents = buildThinkingStreamEvents(reply.thinking);
-  const index = thinkingEvents.length === 0 ? 0 : 1;
+  const firstIndex = thinkingEvents.length === 0 ? 0 : 1;
+  const blocks = buildBlocks(reply);
+  const finalIndex = firstIndex + blocks.length - 1;
+
+  const blockEvents = blocks.flatMap((block, offset) =>
+    buildBlockStreamEvents(block, firstIndex + offset),
+  );
 
   const opening = [
     {
@@ -238,22 +245,13 @@ function renderStream(reply: ScriptedMessage, model: string): Response {
       },
     },
     ...thinkingEvents,
-    {
-      type: 'content_block_start',
-      index,
-      content_block: isTool ? { ...block, input: {} } : { type: 'text', text: '' },
-    },
-    {
-      type: 'content_block_delta',
-      index,
-      delta: isTool
-        ? { type: 'input_json_delta', partial_json: JSON.stringify(reply.toolUse.input) }
-        : { type: 'text_delta', text: reply.text },
-    },
+
+    // an endless reply leaves its last block open
+    ...blockEvents.slice(0, -1),
   ];
 
   const closing = [
-    { type: 'content_block_stop', index },
+    { type: 'content_block_stop', index: finalIndex },
     {
       type: 'message_delta',
       delta: { stop_reason: pickStopReason(reply), stop_sequence: null },
@@ -284,19 +282,6 @@ function renderStream(reply: ScriptedMessage, model: string): Response {
   );
 }
 
-function buildBlock(reply: ScriptedMessage): Readonly<Record<string, unknown>> {
-  if ('toolUse' in reply) {
-    return {
-      type: 'tool_use',
-      id: `toolu_${crypto.randomUUID().replaceAll('-', '')}`,
-      name: reply.toolUse.name,
-      input: reply.toolUse.input,
-    };
-  }
-
-  return { type: 'text', text: reply.text };
-}
-
 interface StreamEvent {
   readonly type: string;
   readonly [key: string]: unknown;
@@ -323,6 +308,57 @@ function buildThinkingStreamEvents(thinking: ScriptedMessage['thinking']): reado
   ];
 }
 
+type Block =
+  | { readonly type: 'text'; readonly text: string }
+  | {
+      readonly type: 'tool_use';
+      readonly id: string;
+      readonly name: string;
+      readonly input: Readonly<Record<string, unknown>>;
+    };
+
+function buildBlocks(reply: ScriptedMessage): readonly Block[] {
+  if ('toolUse' in reply) {
+    return [buildToolUseBlock(reply.toolUse)];
+  }
+
+  if ('toolUses' in reply) {
+    return reply.toolUses.map(buildToolUseBlock);
+  }
+
+  return [{ type: 'text', text: reply.text }];
+}
+
+function buildToolUseBlock(toolUse: ScriptedToolUse): Block {
+  return {
+    type: 'tool_use',
+    id: `toolu_${crypto.randomUUID().replaceAll('-', '')}`,
+    name: toolUse.name,
+    input: toolUse.input,
+  };
+}
+
+// the events that stream one block: its start, its one delta and its stop
+function buildBlockStreamEvents(block: Block, index: number): readonly StreamEvent[] {
+  if (block.type === 'text') {
+    return [
+      { type: 'content_block_start', index, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index, delta: { type: 'text_delta', text: block.text } },
+      { type: 'content_block_stop', index },
+    ];
+  }
+
+  return [
+    { type: 'content_block_start', index, content_block: { ...block, input: {} } },
+    {
+      type: 'content_block_delta',
+      index,
+      delta: { type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
+    },
+    { type: 'content_block_stop', index },
+  ];
+}
+
 function buildUsage(reply: ScriptedMessage, outputTokens: number): Record<string, number> {
   return {
     input_tokens: reply.inputTokens ?? 10,
@@ -341,7 +377,7 @@ function pickStopReason(reply: ScriptedMessage): string {
     return 'max_tokens';
   }
 
-  return 'toolUse' in reply ? 'tool_use' : 'end_turn';
+  return 'text' in reply ? 'end_turn' : 'tool_use';
 }
 
 function renderEvents(events: readonly StreamEvent[]): string {
@@ -349,7 +385,7 @@ function renderEvents(events: readonly StreamEvent[]): string {
 }
 
 function renderWhole(reply: ScriptedMessage, model: string): Response {
-  const block = buildBlock(reply);
+  const blocks = buildBlocks(reply);
   const thinking = reply.thinking;
 
   return Response.json({
@@ -357,7 +393,7 @@ function renderWhole(reply: ScriptedMessage, model: string): Response {
     type: 'message',
     role: 'assistant',
     model,
-    content: thinking === undefined ? [block] : [buildThinkingBlock(thinking), block],
+    content: thinking === undefined ? blocks : [buildThinkingBlock(thinking), ...blocks],
     stop_reason: pickStopReason(reply),
     stop_sequence: null,
     usage: {

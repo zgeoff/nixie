@@ -23,6 +23,7 @@ export function startWorkerToolRun(
       ? {}
       : { connectionPins: plan.caller.connectionPins }),
     toolUseMetaKey: plan.target.harness.toolUseMetaKey,
+    keepsSession: plan.target.harness.session !== null,
     parent: plan.caller.callSequence,
   });
 }

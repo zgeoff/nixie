@@ -1,0 +1,203 @@
+{
+  "modelRequests": [
+    {
+      "request": 1,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_l1_garden"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 1000
+    },
+    {
+      "request": 2,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_l2_boat"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 250000
+    },
+    {
+      "request": 3,
+      "path": "/v1/responses",
+      "kind": "compaction",
+      "parallelToolCalls": false,
+      "servedCallIDs": [],
+      "toolNames": [],
+      "reportedInputTokens": 2000
+    },
+    {
+      "request": 4,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_l3_tide"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 250000
+    },
+    {
+      "request": 5,
+      "path": "/v1/responses",
+      "kind": "compaction",
+      "parallelToolCalls": false,
+      "servedCallIDs": [],
+      "toolNames": [],
+      "reportedInputTokens": 2000
+    },
+    {
+      "request": 6,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_l4_moon"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 250000
+    },
+    {
+      "request": 7,
+      "path": "/v1/responses",
+      "kind": "compaction",
+      "parallelToolCalls": false,
+      "servedCallIDs": [],
+      "toolNames": [],
+      "reportedInputTokens": 2000
+    },
+    {
+      "request": 8,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 250000
+    }
+  ],
+  "calls": [
+    {
+      "topic": "garden",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_l1_garden",
+      "itemId": "fc_call_l1_garden",
+      "modelRequest": 1,
+      "receivedAtMs": 1796233594058
+    },
+    {
+      "topic": "boat",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_l2_boat",
+      "itemId": "fc_call_l2_boat",
+      "modelRequest": 2,
+      "receivedAtMs": 1796233594089
+    },
+    {
+      "topic": "tide",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_l3_tide",
+      "itemId": "fc_call_l3_tide",
+      "modelRequest": 4,
+      "receivedAtMs": 1796233594154
+    },
+    {
+      "topic": "moon",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_l4_moon",
+      "itemId": "fc_call_l4_moon",
+      "modelRequest": 6,
+      "receivedAtMs": 1796233594224
+    }
+  ],
+  "methodCounts": {
+    "initialize": 1,
+    "thread/start": 1,
+    "configWarning": 1,
+    "remoteControl/status/changed": 1,
+    "turn/start": 1,
+    "thread/started": 1,
+    "mcpServer/startupStatus/updated": 2,
+    "thread/status/changed": 2,
+    "turn/started": 1,
+    "item/started": 9,
+    "item/completed": 9,
+    "thread/tokenUsage/updated": 14,
+    "account/rateLimits/updated": 14,
+    "thread/readState/changed": 1,
+    "turn/completed": 1
+  },
+  "completedItemTypes": [
+    "userMessage",
+    "mcpToolCall",
+    "mcpToolCall",
+    "contextCompaction",
+    "mcpToolCall",
+    "contextCompaction",
+    "mcpToolCall",
+    "contextCompaction",
+    "agentMessage"
+  ]
+}

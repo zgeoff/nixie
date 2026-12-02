@@ -176,6 +176,7 @@ function setupTest() {
           const run = await endpoint.startRun({
             runID: `run-${crypto.randomUUID()}`,
             toolUseMetaKey: null,
+            keepsSession: true,
             thread: 'run-fire',
             logThread: 'run-fire',
             tools: [...tools],

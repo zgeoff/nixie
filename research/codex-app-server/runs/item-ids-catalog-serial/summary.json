@@ -1,0 +1,125 @@
+{
+  "modelRequests": [
+    {
+      "request": 1,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_r1_slow",
+        "call_r1_garden"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 1000
+    },
+    {
+      "request": 2,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_r2_tide"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 1100
+    },
+    {
+      "request": 3,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource",
+        "mcp__nixie/find_note"
+      ],
+      "reportedInputTokens": 1200
+    }
+  ],
+  "calls": [
+    {
+      "topic": "slow",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_r1_slow",
+      "itemId": "fc_call_r1_slow",
+      "modelRequest": 1,
+      "receivedAtMs": 1796233590915
+    },
+    {
+      "topic": "garden",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_r1_garden",
+      "itemId": "fc_call_r1_garden",
+      "modelRequest": 1,
+      "receivedAtMs": 1796233592929
+    },
+    {
+      "topic": "tide",
+      "metaKeys": [
+        "callId",
+        "itemId",
+        "progressToken",
+        "sessionId",
+        "threadId",
+        "windowId",
+        "x-codex-turn-metadata"
+      ],
+      "callId": "call_r2_tide",
+      "itemId": "fc_call_r2_tide",
+      "modelRequest": 2,
+      "receivedAtMs": 1796233592967
+    }
+  ],
+  "methodCounts": {
+    "initialize": 1,
+    "thread/start": 1,
+    "configWarning": 1,
+    "remoteControl/status/changed": 1,
+    "turn/start": 1,
+    "thread/started": 1,
+    "mcpServer/startupStatus/updated": 2,
+    "thread/status/changed": 2,
+    "turn/started": 1,
+    "item/started": 5,
+    "item/completed": 5,
+    "thread/tokenUsage/updated": 3,
+    "account/rateLimits/updated": 3,
+    "thread/readState/changed": 1,
+    "turn/completed": 1
+  },
+  "completedItemTypes": [
+    "userMessage",
+    "mcpToolCall",
+    "mcpToolCall",
+    "mcpToolCall",
+    "agentMessage"
+  ]
+}

@@ -198,6 +198,11 @@ async function driveTurn(client: AppServerClient, run: TurnRun): Promise<void> {
 const threadSchema = z.object({ thread: z.object({ id: z.string() }) });
 const toolsNotConnectedMark = 'required MCP servers failed to initialize';
 
+// nixie compacts between turns, so the CLI must never compact inside one. 0.166.0 caps
+// model_auto_compact_token_limit at 90% of the context window, and compacts at every request for 0
+// or -1, so only a window too large to reach turns its own compaction off.
+const noCompactionConfig = { model_context_window: 9_000_000_000_000 };
+
 // Starts the thread, or sends the failure and gives null when the tool server is not connected.
 async function startThread(client: AppServerClient, run: TurnRun): Promise<string | null> {
   try {
@@ -205,6 +210,7 @@ async function startThread(client: AppServerClient, run: TurnRun): Promise<strin
       model: run.turn.profile.model,
       cwd: run.workDir,
       baseInstructions: run.turn.systemPrompt,
+      config: noCompactionConfig,
     });
 
     return threadSchema.parse(started).thread.id;
@@ -277,13 +283,20 @@ async function handleItem(
 ): Promise<boolean> {
   const params = notification.params;
 
-  if (params.turnId === handling.turnID && params.item.type === 'agentMessage') {
+  if (params.turnId !== handling.turnID) {
+    return false;
+  }
+
+  if (params.item.type === 'agentMessage') {
     await handling.run.deps.emit({
       type: 'assistant',
       messageID: params.item.id,
       text: params.item.text ?? '',
       toolUses: [],
     });
+  } else if (params.item.type === 'contextCompaction') {
+    // the thread's config turns automatic compaction off, so this is the backstop for one that ran
+    await handling.run.deps.emit({ type: 'context_reset' });
   }
 
   return false;

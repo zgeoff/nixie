@@ -152,6 +152,9 @@ async function setupTest(config: SetupConfig = {}) {
   const spent: number[] = [];
   const stoppedRuns: string[] = [];
   const startedRuns: GuestToolRun[] = [];
+
+  // the run ID of each tool run that opened a guest turn on its own token
+  const openedTurns: string[] = [];
   const endWrite = { hasFailed: false };
 
   const readDefinitions: typeof host.context.definitions = () => {
@@ -191,6 +194,11 @@ async function setupTest(config: SetupConfig = {}) {
 
         return {
           ...run,
+          openGuestTurn: () => {
+            openedTurns.push(run.runID);
+
+            return run.openGuestTurn();
+          },
           stop: async () => {
             stoppedRuns.push(run.runID);
 
@@ -303,6 +311,7 @@ async function setupTest(config: SetupConfig = {}) {
     destroys,
     stoppedRuns,
     startedRuns,
+    openedTurns,
     caller,
     interrupt,
     callWorker,
@@ -360,6 +369,16 @@ test("it answers with the worker's last reply and the use of its calls, after a 
       },
     },
   });
+});
+
+test("it runs the worker's guest turn as a guest turn of the worker run's own token", async () => {
+  const ctx = await setupTest();
+
+  ctx.guest.addKindReplies('worker', { text: 'Three cafes are open.' });
+
+  await ctx.callWorker({ question: 'Which cafes are open?' });
+
+  expect(ctx.openedTurns).toStrictEqual([ctx.startedRuns[0]?.runID ?? 'no started run']);
 });
 
 test('it answers with the text of a reply that ends with a reasoning block', async () => {

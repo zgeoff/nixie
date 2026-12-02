@@ -185,7 +185,10 @@ Decision it informs: the descriptor's `toolUseMetaKey` for Codex.
 
 Codex sends `_meta.callId` on every MCP `tools/call`, and it equals the `id` of the `mcpToolCall`
 item that app-server reports for that call [measured]. `_meta.itemId` is the model's own call item,
-and the 2 calls of the tool turn shared one, so it identifies no single call [measured].
+and the 2 calls of the tool turn shared one, so it identifies no single call [measured]. That turn
+ran with the bundled catalog entry, which wraps MCP tools in one script tool call. With the guest's
+catalog entry, each call gets its own `itemId`, as
+[one `_meta.itemId` for each call](#one-_metaitemid-for-each-call) shows.
 
 ```bash
 jq -c '.[] | .body | select(.method == "tools/call") | {callId: .params._meta.callId, itemId: .params._meta.itemId}' mcp.json
@@ -342,6 +345,151 @@ jq -c '[.[].otherPaths[]] | unique' runs/plan-login/probe.json
 ["200 /backend-api/wham/accounts/check","404 /backend-api/codex/analytics-events/events","404 /backend-api/codex/models","404 /backend-api/plugins/featured","404 /backend-api/ps/mcp","404 /backend-api/ps/plugins/installed","404 /backend-api/ps/plugins/list","404 /backend-api/ps/plugins/suggested/codex","404 /backend-api/wham/settings/user"]
 ```
 
+## Item IDs, parallel calls and automatic compaction
+
+Decisions it informs: the key the Codex guest gives a model response, and the setting that turns the
+CLI's own compaction off.
+
+[`probe-item-ids.ts`](probe-item-ids.ts) runs one turn per scenario with the Codex guest's own
+config and model catalog, built by its `buildCodexConfig` and `buildModelCatalog`, so MCP tools
+reach the model as plain functions. A scripted stand-in serves `/v1/responses` and records each
+request body and the `call_id` of each function call it served. It never needs a key, and no request
+leaves the machine. [`pick-scripted-reply.ts`](pick-scripted-reply.ts) picks each reply, and serves
+one call at a time to a request that sets `parallel_tool_calls: false`, as the model API does. The
+tool server holds a call for the topic `slow` for 2 seconds, which shows whether 2 calls overlap.
+Each scenario writes `summary.json`, `model-api.json`, `mcp.json`, `rpc.json` and `scenario.json` to
+`runs/<scenario>/`.
+
+```bash
+PATH=<dir_of_codex_0.166.0>:$PATH bun probe-item-ids.ts
+```
+
+Expect 10 lines, each `<scenario>: completed`. Run each command below from this spike's folder.
+
+### One `_meta.itemId` for each call
+
+The CLI exposes the MCP tool as `find_note` inside a tool of type `namespace` named `mcp__nixie`
+[measured]. In [`runs/item-ids-parallel/`](runs/item-ids-parallel/), response 1 carried 2 calls and
+response 2 carried 1. Each call's `_meta.callId` equals the `call_id` of its function call, and its
+`_meta.itemId` equals the `id` of that function call's output item, so the 2 calls of response 1 got
+2 item IDs [measured]. The `_meta` keys are `callId`, `itemId`, `progressToken`, `sessionId`,
+`threadId`, `windowId` and `x-codex-turn-metadata` [measured].
+
+```bash
+jq -c '.calls[] | {callId, itemId, modelRequest}' runs/item-ids-parallel/summary.json
+```
+
+```text
+{"callId":"call_r1_slow","itemId":"fc_call_r1_slow","modelRequest":1}
+{"callId":"call_r1_garden","itemId":"fc_call_r1_garden","modelRequest":1}
+{"callId":"call_r2_tide","itemId":"fc_call_r2_tide","modelRequest":2}
+```
+
+`_meta.itemId` therefore keys a call, and never a model response. The stand-in gave each output item
+its own `id`, as the model API does [guess: no real model ran in this probe]. The shared `ctc_…`
+item ID in [the tool-call ID in `_meta`](#the-tool-call-id-in-_meta) came from the bundled catalog
+entry, which wraps MCP tools in one script tool call; the guest's catalog entry sets `tool_mode` to
+null and has no such call [measured].
+
+### No setting stops parallel calls
+
+Every request the CLI sent for a turn set `parallel_tool_calls: true`, under each setting the probe
+tried [measured]:
+
+| Scenario                  | Setting                                                                      | `parallel_tool_calls` | Gap between the 2 calls of response 1 |
+| ------------------------- | ---------------------------------------------------------------------------- | --------------------- | ------------------------------------- |
+| `item-ids-parallel`       | none                                                                         | `true`                | 2017 ms: one after the other          |
+| `item-ids-catalog-serial` | catalog entry `supports_parallel_tool_calls: false`                          | `true`                | 2014 ms                               |
+| `item-ids-mcp-parallel`   | `thread/start` config `mcp_servers.nixie.supports_parallel_tool_calls: true` | `true`                | 3 ms: at once                         |
+
+`supports_parallel_tool_calls` under `[mcp_servers.<name>]` only decides whether the CLI runs a
+server's calls at once; it defaults to false, and leaves the model request alone [measured]. The
+0.166.0 catalog has no `supports_parallel_tool_calls` field: the binary's strings list the catalog's
+fields, and that name appears only among the MCP server and tool fields [measured]. The
+`thread/start` override took effect: in `item-ids-mcp-no-tools`,
+`mcp_servers.nixie.enabled_tools: []` removed `find_note` from the request [measured]. The only
+request with `parallel_tool_calls: false` was the CLI's own compaction request, which offers no
+tools ([automatic compaction](#automatic-compaction)).
+
+```bash
+for r in item-ids-parallel item-ids-catalog-serial item-ids-mcp-parallel item-ids-mcp-no-tools; do echo "$r $(jq -c '{ptc: [.modelRequests[].parallelToolCalls] | unique, lastTool: .modelRequests[0].toolNames[-1]}' runs/$r/summary.json)"; done
+```
+
+```text
+item-ids-parallel {"ptc":[true],"lastTool":"mcp__nixie/find_note"}
+item-ids-catalog-serial {"ptc":[true],"lastTool":"mcp__nixie/find_note"}
+item-ids-mcp-parallel {"ptc":[true],"lastTool":"mcp__nixie/find_note"}
+item-ids-mcp-no-tools {"ptc":[true],"lastTool":"read_mcp_resource"}
+```
+
+### Usage updates split the responses
+
+app-server sends one `thread/tokenUsage/updated` after each model response, and it sends
+`item/started` for each `mcpToolCall` of a response before that response's usage update [measured].
+So the calls that start between 2 usage updates came in one response, whether the CLI ran them one
+after the other or at once. In the output below, each `|` is a usage update.
+
+```bash
+for r in item-ids-parallel item-ids-mcp-parallel compaction-default; do echo "$r: $(jq -r '[.[] | select(.method == "item/started" or .method == "thread/tokenUsage/updated") | if .method == "thread/tokenUsage/updated" then "|" elif .params.item.type == "mcpToolCall" then .params.item.id elif .params.item.type == "contextCompaction" then "compaction" else empty end] | join(" ")' runs/$r/rpc.json)"; done
+```
+
+```text
+item-ids-parallel: call_r1_slow call_r1_garden | call_r2_tide | |
+item-ids-mcp-parallel: call_r1_slow call_r1_garden | call_r2_tide | |
+compaction-default: call_l1_garden | call_l2_boat | compaction | | | call_l3_tide | compaction | | | call_l4_moon | compaction | | | |
+```
+
+A compaction adds usage updates of its own, because the CLI's compaction request is a model call
+too.
+
+### Automatic compaction
+
+In the compaction scenarios, response 1 reports 1,000 input tokens and responses 2 to 5 report
+250,000 each, past the default limit of 244,800: 90% of the catalog entry's `context_window` of
+272,000. Without a setting, in [`runs/compaction-default/`](runs/compaction-default/), the CLI
+compacted after each response past the limit [measured]:
+
+- It sent the compaction to the same `/v1/responses` path, with no tools,
+  `parallel_tool_calls: false`, and a last user message that opens
+  `You are performing a CONTEXT CHECKPOINT COMPACTION`. It called no other path [measured].
+- app-server sent `item/started` and `item/completed` for an item of type `contextCompaction`, in
+  the same turn, between the tool calls [measured].
+- app-server never sent `thread/compacted`, though its protocol lists it [measured].
+- The next model request held the system message, the user's message, and a user message that opens
+  `Another language model started to solve this problem and produced a summary of i…` [measured].
+
+Set `model_context_window` in the `config` map of `thread/start` to a number far past any real
+context, such as `9000000000000`. In [`runs/compaction-window-huge/`](runs/compaction-window-huge/),
+the same 5 responses ran with no compaction [measured]. `thread/tokenUsage/updated` then reports
+`modelContextWindow` as 8550000000000, 95% of the value set [measured].
+
+A catalog entry with no `context_window` also stops compaction, in
+[`runs/compaction-catalog-no-window/`](runs/compaction-catalog-no-window/), and makes
+`modelContextWindow` null [measured]. The guest writes that catalog itself. The other candidates
+fail:
+
+| Scenario                    | Setting                                         | Outcome                                                        |
+| --------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| `compaction-limit-huge`     | `model_auto_compact_token_limit: 9000000000000` | 3 compactions: the CLI caps the limit at 90% of the window     |
+| `compaction-limit-zero`     | `model_auto_compact_token_limit: 0`             | 5 compactions: one before each model request                   |
+| `compaction-limit-negative` | `model_auto_compact_token_limit: -1`            | 5 compactions                                                  |
+| none kept                   | `model_context_window: null`                    | `thread/start` failed: `invalid type: string "", expected i64` |
+
+```bash
+for r in compaction-default compaction-limit-huge compaction-limit-zero compaction-limit-negative compaction-window-huge compaction-catalog-no-window; do echo "$r $(jq -c '{requests: [.modelRequests[].kind | if . == "compaction" then "C" else "S" end] | join(""), compactionItems: [.completedItemTypes[] | select(. == "contextCompaction")] | length, threadCompacted: (.methodCounts["thread/compacted"] // 0)}' runs/$r/summary.json)"; done
+```
+
+```text
+compaction-default {"requests":"SSCSCSCS","compactionItems":3,"threadCompacted":0}
+compaction-limit-huge {"requests":"SSCSCSCS","compactionItems":3,"threadCompacted":0}
+compaction-limit-zero {"requests":"CSCSCSCSCS","compactionItems":5,"threadCompacted":0}
+compaction-limit-negative {"requests":"CSCSCSCSCS","compactionItems":5,"threadCompacted":0}
+compaction-window-huge {"requests":"SSSSS","compactionItems":0,"threadCompacted":0}
+compaction-catalog-no-window {"requests":"SSSSS","compactionItems":0,"threadCompacted":0}
+```
+
+`S` is a scripted model request and `C` a compaction request.
+
 ## Capabilities
 
 Decision it informs: the `codex` entry of `harnessCapabilities`.
@@ -407,7 +555,8 @@ These would change the pick:
 - `thread/revert`, which the spike read in the protocol and never called.
 - A resume or a fork of a thread with a single model call.
 - The built-in `openai` provider, and a custom provider that leaves out `supports_websockets`.
-- A turn long enough for automatic compaction, and a model call that fails or retries.
+- Automatic compaction against a real model: the probe reported its usage from a stand-in.
+- A model call that fails or retries.
 - Reasoning effort above `low`, and models other than `gpt-6-luna`.
 - An MCP server that refuses the bearer token, and an MCP server that is down at `required = true`.
 - Codex inside an imp sandbox, behind the real model gateway.

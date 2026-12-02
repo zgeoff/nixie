@@ -1004,6 +1004,7 @@ test('it records the model and the profile on the turn end and on every tool cal
   expect(ctx.runs).toStrictEqual([
     {
       toolUseMetaKey: 'claudecode/toolUseId',
+      keepsSession: true,
       runID: 'conversation',
       thread: 'conversation',
       logThread: 'conversation',

@@ -43,6 +43,59 @@ test('it answers each request with the next scripted reply', async () => {
   });
 });
 
+test('it answers with every tool use of a reply that holds several, in one response', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.addReplies({
+    toolUses: [
+      { name: 'mcp__nixie__note_read', input: { name: 'a' } },
+      { name: 'mcp__nixie__note_read', input: { name: 'b' } },
+    ],
+  });
+
+  const response = await fetch(`${ctx.stub.url}/v1/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ model: 'model-a', messages: [] }),
+  });
+
+  const body: unknown = await response.json();
+
+  expect(body).toMatchObject({
+    stop_reason: 'tool_use',
+    content: [
+      { type: 'tool_use', id: expect.toStartWith('toolu_'), input: { name: 'a' } },
+      { type: 'tool_use', id: expect.toStartWith('toolu_'), input: { name: 'b' } },
+    ],
+  });
+});
+
+test('it streams each tool use of a reply that holds several as a block of its own', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.addReplies({
+    toolUses: [
+      { name: 'mcp__nixie__note_read', input: { name: 'a' } },
+      { name: 'mcp__nixie__note_read', input: { name: 'b' } },
+    ],
+  });
+
+  const response = await fetch(`${ctx.stub.url}/v1/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ model: 'model-a', stream: true, messages: [] }),
+  });
+
+  const text = await response.text();
+
+  const starts = text
+    .split('\n')
+    .filter((line) => line.startsWith('data: {"type":"content_block_start"'));
+
+  expect(starts).toStrictEqual([
+    expect.stringMatching(/"index":0,"content_block":\{"type":"tool_use"/u),
+    expect.stringMatching(/"index":1,"content_block":\{"type":"tool_use"/u),
+  ]);
+});
+
 test('it streams a reply as server-sent events when the request asks', async () => {
   const ctx = setupTest();
 

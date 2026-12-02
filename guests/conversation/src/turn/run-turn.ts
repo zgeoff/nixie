@@ -92,6 +92,7 @@ async function runTurnThrough(
     canCut: false,
     isStreaming: false,
     hasToolUse: false,
+    responseID: null,
     cut: null,
     cutCalls: 0,
     carried: noCarried,
@@ -597,7 +598,11 @@ async function emitCallUsage(
   deps: TurnDependencies,
   state: TurnState,
 ): Promise<MessageOutcome> {
-  trackStreaming(message, state);
+  const toolUse = trackStreaming(message, state);
+
+  if (toolUse !== null) {
+    await deps.emit(toolUse);
+  }
 
   if (message.event.type !== 'message_stop') {
     state.reported = foldAnthropicUsageEvent(state.reported, message.event);

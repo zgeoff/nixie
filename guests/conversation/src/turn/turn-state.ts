@@ -28,6 +28,9 @@ export interface TurnState extends TurnInputState {
   // true when the call in flight has begun a tool use, which the CLI may already run
   hasToolUse: boolean;
 
+  // the model API's ID of the main-chain response in flight, or of the last one
+  responseID: string | null;
+
   // the cut in flight, from the interrupt that ends the model call to the result that follows
   cut: Cut | null;
 

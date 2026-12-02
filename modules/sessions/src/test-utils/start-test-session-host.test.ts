@@ -111,6 +111,7 @@ test("it sends a tool call of the stub guest's turn to the run endpoint of the s
 
   const run = await endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'task-1',
     thread: 'task-1',
     logThread: 'task-1',
@@ -165,6 +166,7 @@ test('it reads the names of the tools a turn of the stub guest is offered', asyn
 
   const run = await endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'task-1',
     thread: 'task-1',
     logThread: 'task-1',

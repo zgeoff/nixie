@@ -50,6 +50,7 @@ function setupTest() {
 
   const run = {
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'k3vq8m2xpa',
     thread: 'k3vq8m2xpa',
     logThread: 'k3vq8m2xpa',

@@ -1,0 +1,763 @@
+[
+  {
+    "from": "client",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+      "clientInfo": {
+        "name": "nixie-spike",
+        "title": null,
+        "version": "0.0.0"
+      },
+      "capabilities": {
+        "experimentalApi": true,
+        "requestAttestation": false,
+        "optOutNotificationMethods": [
+          "item/agentMessage/delta",
+          "item/reasoning/summaryTextDelta",
+          "item/reasoning/summaryPartAdded",
+          "item/reasoning/textDelta"
+        ]
+      }
+    }
+  },
+  {
+    "from": "server",
+    "id": 1,
+    "result": {
+      "userAgent": "nixie-spike/0.166.0 (Ubuntu 26.4.0; x86_64) unknown (nixie-spike; 0.0.0)",
+      "codexHome": "<state>/codex",
+      "platformFamily": "unix",
+      "platformOs": "linux"
+    }
+  },
+  {
+    "from": "client",
+    "method": "initialized"
+  },
+  {
+    "from": "client",
+    "id": 2,
+    "method": "thread/start",
+    "params": {
+      "model": "gpt-6-luna",
+      "cwd": "<state>/work",
+      "baseInstructions": "You are a terse assistant. Read notes only through the find_note tool."
+    }
+  },
+  {
+    "from": "server",
+    "method": "configWarning",
+    "params": {
+      "summary": "Codex could not find bubblewrap on PATH. Install bubblewrap with your OS package manager. See the sandbox prerequisites: https://developers.openai.com/codex/concepts/sandboxing#prerequisites. Codex will use the bundled bubblewrap in the meantime.",
+      "details": null
+    },
+    "emittedAtMs": 1796233590776
+  },
+  {
+    "from": "server",
+    "method": "remoteControl/status/changed",
+    "params": {
+      "status": "disabled",
+      "serverName": "<host>",
+      "installationId": "23513271-8899-476a-a1a4-0adb98659f8d",
+      "environmentId": null
+    },
+    "emittedAtMs": 1796233590776
+  },
+  {
+    "from": "server",
+    "id": 2,
+    "result": {
+      "thread": {
+        "id": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+        "environments": [
+          {
+            "environmentId": "local",
+            "cwd": "<state>/work",
+            "runtimeWorkspaceRoots": [
+              "<state>/work"
+            ]
+          }
+        ],
+        "extra": null,
+        "sessionId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+        "forkedFromId": null,
+        "parentThreadId": null,
+        "preview": "",
+        "ephemeral": false,
+        "section": null,
+        "sectionEnteredAt": null,
+        "projectId": null,
+        "historyMode": "paginated",
+        "modelProvider": "nixie",
+        "model": "gpt-6-luna",
+        "reasoningEffort": "low",
+        "createdAt": 1796233590,
+        "updatedAt": 1796233590,
+        "recencyAt": 1796233590,
+        "status": {
+          "type": "idle"
+        },
+        "path": "<state>/codex/sessions/2026/12/02/rollout-2026-12-02T17-46-30-01a237dd-7805-7e50-9774-c6ea0ab53592.jsonl",
+        "cwd": "<state>/work",
+        "cliVersion": "0.166.0",
+        "originator": "nixie-spike",
+        "source": "vscode",
+        "canAcceptDirectInput": true,
+        "threadSource": null,
+        "agentNickname": null,
+        "agentRole": null,
+        "gitInfo": null,
+        "name": null,
+        "daybreakEnabled": null,
+        "turns": []
+      },
+      "model": "gpt-6-luna",
+      "modelProvider": "nixie",
+      "serviceTier": null,
+      "disabledPluginIds": [],
+      "cwd": "<state>/work",
+      "runtimeWorkspaceRoots": [
+        "<state>/work"
+      ],
+      "instructionSources": [],
+      "approvalPolicy": "never",
+      "approvalsReviewer": "user",
+      "sandbox": {
+        "type": "readOnly",
+        "networkAccess": false
+      },
+      "activePermissionProfile": null,
+      "reasoningEffort": "low",
+      "multiAgentMode": "explicitRequestOnly"
+    }
+  },
+  {
+    "from": "client",
+    "id": 3,
+    "method": "turn/start",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "input": [
+        {
+          "type": "text",
+          "text": "Read the notes I named.",
+          "text_elements": []
+        }
+      ]
+    }
+  },
+  {
+    "from": "server",
+    "method": "thread/started",
+    "params": {
+      "thread": {
+        "id": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+        "environments": [
+          {
+            "environmentId": "local",
+            "cwd": "<state>/work",
+            "runtimeWorkspaceRoots": [
+              "<state>/work"
+            ]
+          }
+        ],
+        "extra": null,
+        "sessionId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+        "forkedFromId": null,
+        "parentThreadId": null,
+        "preview": "",
+        "ephemeral": false,
+        "section": null,
+        "sectionEnteredAt": null,
+        "projectId": null,
+        "historyMode": "paginated",
+        "modelProvider": "nixie",
+        "model": "gpt-6-luna",
+        "reasoningEffort": "low",
+        "createdAt": 1796233590,
+        "updatedAt": 1796233590,
+        "recencyAt": 1796233590,
+        "status": {
+          "type": "idle"
+        },
+        "path": "<state>/codex/sessions/2026/12/02/rollout-2026-12-02T17-46-30-01a237dd-7805-7e50-9774-c6ea0ab53592.jsonl",
+        "cwd": "<state>/work",
+        "cliVersion": "0.166.0",
+        "originator": "nixie-spike",
+        "source": "vscode",
+        "canAcceptDirectInput": true,
+        "threadSource": null,
+        "agentNickname": null,
+        "agentRole": null,
+        "gitInfo": null,
+        "name": null,
+        "daybreakEnabled": null,
+        "turns": []
+      }
+    },
+    "emittedAtMs": 1796233590827
+  },
+  {
+    "from": "server",
+    "method": "mcpServer/startupStatus/updated",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "name": "nixie",
+      "status": "starting",
+      "error": null,
+      "failureReason": null
+    },
+    "emittedAtMs": 1796233590827
+  },
+  {
+    "from": "server",
+    "method": "mcpServer/startupStatus/updated",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "name": "nixie",
+      "status": "ready",
+      "error": null,
+      "failureReason": null
+    },
+    "emittedAtMs": 1796233590827
+  },
+  {
+    "from": "server",
+    "id": 3,
+    "result": {
+      "turn": {
+        "id": "01a237dd-7831-7852-94d6-8ec2ef238081",
+        "rootTurnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+        "items": [],
+        "itemsView": "notLoaded",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": null,
+        "completedAt": null,
+        "durationMs": null
+      }
+    }
+  },
+  {
+    "from": "server",
+    "method": "thread/status/changed",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "status": {
+        "type": "active",
+        "activeFlags": []
+      }
+    },
+    "emittedAtMs": 1796233590879
+  },
+  {
+    "from": "server",
+    "method": "turn/started",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turn": {
+        "id": "01a237dd-7831-7852-94d6-8ec2ef238081",
+        "rootTurnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+        "items": [],
+        "itemsView": "notLoaded",
+        "status": "inProgress",
+        "error": null,
+        "startedAt": 1796233590,
+        "completedAt": null,
+        "durationMs": null
+      }
+    },
+    "emittedAtMs": 1796233590879
+  },
+  {
+    "from": "server",
+    "method": "item/started",
+    "params": {
+      "item": {
+        "type": "userMessage",
+        "id": "01a237dd-7868-7fc3-be46-2f1c792d7175",
+        "clientId": null,
+        "content": [
+          {
+            "type": "text",
+            "text": "Read the notes I named.",
+            "text_elements": []
+          }
+        ],
+        "startedAtMs": 1796233590890,
+        "completedAtMs": null
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "startedAtMs": 1796233590890
+    },
+    "emittedAtMs": 1796233590890
+  },
+  {
+    "from": "server",
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "userMessage",
+        "id": "01a237dd-7868-7fc3-be46-2f1c792d7175",
+        "clientId": null,
+        "content": [
+          {
+            "type": "text",
+            "text": "Read the notes I named.",
+            "text_elements": []
+          }
+        ],
+        "startedAtMs": 1796233590890,
+        "completedAtMs": 1796233590890
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "completedAtMs": 1796233590890
+    },
+    "emittedAtMs": 1796233590894
+  },
+  {
+    "from": "server",
+    "method": "item/started",
+    "params": {
+      "item": {
+        "type": "mcpToolCall",
+        "id": "call_r1_slow",
+        "server": "nixie",
+        "tool": "find_note",
+        "status": "inProgress",
+        "arguments": {
+          "topic": "slow"
+        },
+        "appContext": null,
+        "mcpAppUi": null,
+        "pluginId": null,
+        "readOnlyHint": null,
+        "result": null,
+        "error": null,
+        "durationMs": null,
+        "startedAtMs": 1796233590914,
+        "completedAtMs": null
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "startedAtMs": 1796233590914
+    },
+    "emittedAtMs": 1796233590914
+  },
+  {
+    "from": "server",
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "mcpToolCall",
+        "id": "call_r1_slow",
+        "server": "nixie",
+        "tool": "find_note",
+        "status": "completed",
+        "arguments": {
+          "topic": "slow"
+        },
+        "appContext": null,
+        "mcpAppUi": null,
+        "pluginId": null,
+        "readOnlyHint": null,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "The slow note arrived after a long wait."
+            }
+          ],
+          "structuredContent": null,
+          "_meta": null
+        },
+        "error": null,
+        "durationMs": 2004,
+        "startedAtMs": 1796233590914,
+        "completedAtMs": 1796233592919
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "completedAtMs": 1796233592919
+    },
+    "emittedAtMs": 1796233592922
+  },
+  {
+    "from": "server",
+    "method": "item/started",
+    "params": {
+      "item": {
+        "type": "mcpToolCall",
+        "id": "call_r1_garden",
+        "server": "nixie",
+        "tool": "find_note",
+        "status": "inProgress",
+        "arguments": {
+          "topic": "garden"
+        },
+        "appContext": null,
+        "mcpAppUi": null,
+        "pluginId": null,
+        "readOnlyHint": null,
+        "result": null,
+        "error": null,
+        "durationMs": null,
+        "startedAtMs": 1796233592926,
+        "completedAtMs": null
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "startedAtMs": 1796233592926
+    },
+    "emittedAtMs": 1796233592928
+  },
+  {
+    "from": "server",
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "mcpToolCall",
+        "id": "call_r1_garden",
+        "server": "nixie",
+        "tool": "find_note",
+        "status": "completed",
+        "arguments": {
+          "topic": "garden"
+        },
+        "appContext": null,
+        "mcpAppUi": null,
+        "pluginId": null,
+        "readOnlyHint": null,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "The tomato bed needs water on Thursdays."
+            }
+          ],
+          "structuredContent": null,
+          "_meta": null
+        },
+        "error": null,
+        "durationMs": 2,
+        "startedAtMs": 1796233592926,
+        "completedAtMs": 1796233592931
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "completedAtMs": 1796233592931
+    },
+    "emittedAtMs": 1796233592933
+  },
+  {
+    "from": "server",
+    "method": "thread/tokenUsage/updated",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "tokenUsage": {
+        "total": {
+          "totalTokens": 1020,
+          "inputTokens": 1000,
+          "cachedInputTokens": 0,
+          "cacheWriteInputTokens": 0,
+          "outputTokens": 20,
+          "reasoningOutputTokens": 0
+        },
+        "last": {
+          "totalTokens": 1020,
+          "inputTokens": 1000,
+          "cachedInputTokens": 0,
+          "cacheWriteInputTokens": 0,
+          "outputTokens": 20,
+          "reasoningOutputTokens": 0
+        },
+        "modelContextWindow": 258400
+      }
+    },
+    "emittedAtMs": 1796233592946
+  },
+  {
+    "from": "server",
+    "method": "account/rateLimits/updated",
+    "params": {
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "normalModelSlug": null,
+        "primary": null,
+        "secondary": null,
+        "credits": null,
+        "individualLimit": null,
+        "spendControlReached": null,
+        "planType": null,
+        "rateLimitReachedType": null
+      }
+    },
+    "emittedAtMs": 1796233592946
+  },
+  {
+    "from": "server",
+    "method": "item/started",
+    "params": {
+      "item": {
+        "type": "mcpToolCall",
+        "id": "call_r2_tide",
+        "server": "nixie",
+        "tool": "find_note",
+        "status": "inProgress",
+        "arguments": {
+          "topic": "tide"
+        },
+        "appContext": null,
+        "mcpAppUi": null,
+        "pluginId": null,
+        "readOnlyHint": null,
+        "result": null,
+        "error": null,
+        "durationMs": null,
+        "startedAtMs": 1796233592966,
+        "completedAtMs": null
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "startedAtMs": 1796233592966
+    },
+    "emittedAtMs": 1796233592967
+  },
+  {
+    "from": "server",
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "mcpToolCall",
+        "id": "call_r2_tide",
+        "server": "nixie",
+        "tool": "find_note",
+        "status": "completed",
+        "arguments": {
+          "topic": "tide"
+        },
+        "appContext": null,
+        "mcpAppUi": null,
+        "pluginId": null,
+        "readOnlyHint": null,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "No note is saved under tide."
+            }
+          ],
+          "structuredContent": null,
+          "_meta": null
+        },
+        "error": null,
+        "durationMs": 2,
+        "startedAtMs": 1796233592966,
+        "completedAtMs": 1796233592969
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "completedAtMs": 1796233592969
+    },
+    "emittedAtMs": 1796233592972
+  },
+  {
+    "from": "server",
+    "method": "thread/tokenUsage/updated",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "tokenUsage": {
+        "total": {
+          "totalTokens": 2140,
+          "inputTokens": 2100,
+          "cachedInputTokens": 0,
+          "cacheWriteInputTokens": 0,
+          "outputTokens": 40,
+          "reasoningOutputTokens": 0
+        },
+        "last": {
+          "totalTokens": 1120,
+          "inputTokens": 1100,
+          "cachedInputTokens": 0,
+          "cacheWriteInputTokens": 0,
+          "outputTokens": 20,
+          "reasoningOutputTokens": 0
+        },
+        "modelContextWindow": 258400
+      }
+    },
+    "emittedAtMs": 1796233592979
+  },
+  {
+    "from": "server",
+    "method": "account/rateLimits/updated",
+    "params": {
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "normalModelSlug": null,
+        "primary": null,
+        "secondary": null,
+        "credits": null,
+        "individualLimit": null,
+        "spendControlReached": null,
+        "planType": null,
+        "rateLimitReachedType": null
+      }
+    },
+    "emittedAtMs": 1796233592979
+  },
+  {
+    "from": "server",
+    "method": "item/started",
+    "params": {
+      "item": {
+        "type": "agentMessage",
+        "id": "msg_mock_3_0",
+        "text": "Slow, garden and tide are read.",
+        "phase": null,
+        "memoryCitation": null,
+        "delivery": null,
+        "questions": null,
+        "startedAtMs": 1796233592995,
+        "completedAtMs": null
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "startedAtMs": 1796233592995
+    },
+    "emittedAtMs": 1796233592996
+  },
+  {
+    "from": "server",
+    "method": "item/completed",
+    "params": {
+      "item": {
+        "type": "agentMessage",
+        "id": "msg_mock_3_0",
+        "text": "Slow, garden and tide are read.",
+        "phase": null,
+        "memoryCitation": null,
+        "delivery": null,
+        "questions": null,
+        "startedAtMs": 1796233592995,
+        "completedAtMs": 1796233592996
+      },
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "completedAtMs": 1796233592996
+    },
+    "emittedAtMs": 1796233592998
+  },
+  {
+    "from": "server",
+    "method": "thread/tokenUsage/updated",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+      "tokenUsage": {
+        "total": {
+          "totalTokens": 3360,
+          "inputTokens": 3300,
+          "cachedInputTokens": 0,
+          "cacheWriteInputTokens": 0,
+          "outputTokens": 60,
+          "reasoningOutputTokens": 0
+        },
+        "last": {
+          "totalTokens": 1220,
+          "inputTokens": 1200,
+          "cachedInputTokens": 0,
+          "cacheWriteInputTokens": 0,
+          "outputTokens": 20,
+          "reasoningOutputTokens": 0
+        },
+        "modelContextWindow": 258400
+      }
+    },
+    "emittedAtMs": 1796233593004
+  },
+  {
+    "from": "server",
+    "method": "account/rateLimits/updated",
+    "params": {
+      "rateLimits": {
+        "limitId": "codex",
+        "limitName": null,
+        "normalModelSlug": null,
+        "primary": null,
+        "secondary": null,
+        "credits": null,
+        "individualLimit": null,
+        "spendControlReached": null,
+        "planType": null,
+        "rateLimitReachedType": null
+      }
+    },
+    "emittedAtMs": 1796233593004
+  },
+  {
+    "from": "server",
+    "method": "thread/readState/changed",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "readState": {
+        "firstUnread": {
+          "type": "turn",
+          "turnId": "01a237dd-7831-7852-94d6-8ec2ef238081"
+        },
+        "revision": "41e6c113-cb18-4849-815d-94c15ff629ec"
+      }
+    },
+    "emittedAtMs": 1796233593018
+  },
+  {
+    "from": "server",
+    "method": "thread/status/changed",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "status": {
+        "type": "idle"
+      }
+    },
+    "emittedAtMs": 1796233593018
+  },
+  {
+    "from": "server",
+    "method": "turn/completed",
+    "params": {
+      "threadId": "01a237dd-7805-7e50-9774-c6ea0ab53592",
+      "turn": {
+        "id": "01a237dd-7831-7852-94d6-8ec2ef238081",
+        "rootTurnId": "01a237dd-7831-7852-94d6-8ec2ef238081",
+        "items": [
+          {
+            "type": "agentMessage",
+            "id": "msg_mock_3_0",
+            "text": "Slow, garden and tide are read.",
+            "phase": null,
+            "memoryCitation": null,
+            "delivery": null,
+            "questions": null,
+            "startedAtMs": 1796233592995,
+            "completedAtMs": 1796233592996
+          }
+        ],
+        "itemsView": "summary",
+        "status": "completed",
+        "error": null,
+        "startedAt": 1796233590,
+        "completedAt": 1796233593,
+        "durationMs": 2174
+      }
+    },
+    "emittedAtMs": 1796233593018
+  }
+]

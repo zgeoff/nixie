@@ -1,0 +1,7 @@
+{
+  "name": "item-ids-mcp-no-tools",
+  "threadConfig": {
+    "mcp_servers.nixie.enabled_tools": []
+  },
+  "catalogFields": {}
+}

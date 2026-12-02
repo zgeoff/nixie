@@ -6,6 +6,7 @@ test('it records each run it starts and hands back its token', async () => {
 
   const run = {
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
@@ -24,6 +25,7 @@ test('it numbers each step token a run issues and records which ones stopped', a
 
   const endpoint = await stub.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
@@ -50,11 +52,41 @@ test('it numbers each step token a run issues and records which ones stopped', a
   ]);
 });
 
+test('it records what the guest of each turn a token opens reports', async () => {
+  const stub = buildStubToolEndpoint();
+
+  const endpoint = await stub.endpoint.startRun({
+    toolUseMetaKey: null,
+    keepsSession: true,
+    runID: 'conversation',
+    thread: 'conversation',
+    logThread: 'conversation',
+    tools: ['notes_read'],
+    model: { model: 'claude-test-1', profile: 'chat-direct' },
+  });
+
+  const stepTurn = endpoint.startStep('conversation:1@1').openGuestTurn();
+  const runTurn = endpoint.openGuestTurn();
+
+  stepTurn.noteToolUse({ responseID: 'msg_01', toolUseID: 'toolu_a' });
+  runTurn.noteContextReset();
+
+  expect(stub.guestTurns).toStrictEqual([
+    {
+      token: 'step-token-1',
+      toolUses: [{ responseID: 'msg_01', toolUseID: 'toolu_a' }],
+      resets: 0,
+    },
+    { token: 'run-token', toolUses: [], resets: 1 },
+  ]);
+});
+
 test('it rejects the first starts it is told to fail, then starts the run', async () => {
   const stub = buildStubToolEndpoint({ failedStarts: 1 });
 
   const run = {
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'k3vq8m2xpa',
     thread: 'k3vq8m2xpa',
     logThread: 'k3vq8m2xpa',

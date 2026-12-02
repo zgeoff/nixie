@@ -328,6 +328,7 @@ test('it opens the tool run for the system task on the profile model', async () 
   expect(ctx.runs).toStrictEqual([
     {
       toolUseMetaKey: 'claudecode/toolUseId',
+      keepsSession: true,
       runID: 'sweeper',
       thread: 'sweeper',
       logThread: 'sweeper',

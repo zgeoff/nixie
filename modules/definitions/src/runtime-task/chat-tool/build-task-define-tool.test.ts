@@ -150,6 +150,7 @@ async function setupTest() {
       const run = await endpoint.startRun({
         runID: 'run-fire',
         toolUseMetaKey: null,
+        keepsSession: true,
         thread: 'run-fire',
         logThread: 'run-fire',
         tools: [...tools],

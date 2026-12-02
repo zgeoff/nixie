@@ -1,0 +1,215 @@
+[
+  {
+    "receivedAtMs": 1796233593954,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "elicitation": {
+            "form": {},
+            "url": {}
+          }
+        },
+        "clientInfo": {
+          "name": "codex-mcp-client",
+          "title": "Codex",
+          "version": "0.166.0"
+        }
+      }
+    }
+  },
+  {
+    "receivedAtMs": 1796233593957,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    }
+  },
+  {
+    "receivedAtMs": 1796233593959,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/list",
+      "params": {
+        "_meta": {
+          "progressToken": 0
+        }
+      }
+    }
+  },
+  {
+    "receivedAtMs": 1796233594058,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "tools/call",
+      "params": {
+        "_meta": {
+          "callId": "call_l1_garden",
+          "x-codex-turn-metadata": {
+            "session_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "thread_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "reasoning_effort": "low",
+            "turn_id": "01a237dd-8470-78b1-bc38-3258402a0126",
+            "model": "gpt-6-luna",
+            "sandbox": "seccomp",
+            "sandbox_mode": "read-only",
+            "auto_review_enabled": false,
+            "node_repl_auto_review_required": false,
+            "node_repl_disabled": false,
+            "workspaces": {
+              "<state>/work": {
+                "has_changes": false
+              }
+            },
+            "turn_started_at_unix_ms": 1796233593969,
+            "codex_version": "0.166.0"
+          },
+          "threadId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "sessionId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "windowId": "01a237dd-8443-7460-8f9b-8abd4a5005f8:0",
+          "itemId": "fc_call_l1_garden",
+          "progressToken": 1
+        },
+        "name": "find_note",
+        "arguments": {
+          "topic": "garden"
+        }
+      }
+    }
+  },
+  {
+    "receivedAtMs": 1796233594089,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "method": "tools/call",
+      "params": {
+        "_meta": {
+          "callId": "call_l2_boat",
+          "x-codex-turn-metadata": {
+            "session_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "thread_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "reasoning_effort": "low",
+            "turn_id": "01a237dd-8470-78b1-bc38-3258402a0126",
+            "model": "gpt-6-luna",
+            "sandbox": "seccomp",
+            "sandbox_mode": "read-only",
+            "auto_review_enabled": false,
+            "node_repl_auto_review_required": false,
+            "node_repl_disabled": false,
+            "workspaces": {
+              "<state>/work": {
+                "has_changes": false
+              }
+            },
+            "turn_started_at_unix_ms": 1796233593969,
+            "codex_version": "0.166.0"
+          },
+          "threadId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "sessionId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "windowId": "01a237dd-8443-7460-8f9b-8abd4a5005f8:0",
+          "itemId": "fc_call_l2_boat",
+          "progressToken": 2
+        },
+        "name": "find_note",
+        "arguments": {
+          "topic": "boat"
+        }
+      }
+    }
+  },
+  {
+    "receivedAtMs": 1796233594154,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "method": "tools/call",
+      "params": {
+        "_meta": {
+          "callId": "call_l3_tide",
+          "x-codex-turn-metadata": {
+            "session_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "thread_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "reasoning_effort": "low",
+            "turn_id": "01a237dd-8470-78b1-bc38-3258402a0126",
+            "model": "gpt-6-luna",
+            "sandbox": "seccomp",
+            "sandbox_mode": "read-only",
+            "auto_review_enabled": false,
+            "node_repl_auto_review_required": false,
+            "node_repl_disabled": false,
+            "workspaces": {
+              "<state>/work": {
+                "has_changes": false
+              }
+            },
+            "turn_started_at_unix_ms": 1796233593969,
+            "codex_version": "0.166.0"
+          },
+          "threadId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "sessionId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "windowId": "01a237dd-8443-7460-8f9b-8abd4a5005f8:1",
+          "itemId": "fc_call_l3_tide",
+          "progressToken": 3
+        },
+        "name": "find_note",
+        "arguments": {
+          "topic": "tide"
+        }
+      }
+    }
+  },
+  {
+    "receivedAtMs": 1796233594224,
+    "authorization": "present",
+    "body": {
+      "jsonrpc": "2.0",
+      "id": 5,
+      "method": "tools/call",
+      "params": {
+        "_meta": {
+          "callId": "call_l4_moon",
+          "x-codex-turn-metadata": {
+            "session_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "thread_id": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+            "reasoning_effort": "low",
+            "turn_id": "01a237dd-8470-78b1-bc38-3258402a0126",
+            "model": "gpt-6-luna",
+            "sandbox": "seccomp",
+            "sandbox_mode": "read-only",
+            "auto_review_enabled": false,
+            "node_repl_auto_review_required": false,
+            "node_repl_disabled": false,
+            "workspaces": {
+              "<state>/work": {
+                "has_changes": false
+              }
+            },
+            "turn_started_at_unix_ms": 1796233593969,
+            "codex_version": "0.166.0"
+          },
+          "threadId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "sessionId": "01a237dd-8443-7460-8f9b-8abd4a5005f8",
+          "windowId": "01a237dd-8443-7460-8f9b-8abd4a5005f8:2",
+          "itemId": "fc_call_l4_moon",
+          "progressToken": 4
+        },
+        "name": "find_note",
+        "arguments": {
+          "topic": "moon"
+        }
+      }
+    }
+  }
+]

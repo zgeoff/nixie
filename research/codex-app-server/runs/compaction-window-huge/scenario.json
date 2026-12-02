@@ -1,0 +1,7 @@
+{
+  "name": "compaction-window-huge",
+  "threadConfig": {
+    "model_context_window": 9000000000000
+  },
+  "catalogFields": {}
+}

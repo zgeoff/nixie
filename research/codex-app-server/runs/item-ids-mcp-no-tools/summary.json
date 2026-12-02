@@ -1,0 +1,70 @@
+{
+  "modelRequests": [
+    {
+      "request": 1,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_r1_slow",
+        "call_r1_garden"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource"
+      ],
+      "reportedInputTokens": 1000
+    },
+    {
+      "request": 2,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [
+        "call_r2_tide"
+      ],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource"
+      ],
+      "reportedInputTokens": 1100
+    },
+    {
+      "request": 3,
+      "path": "/v1/responses",
+      "kind": "scripted",
+      "parallelToolCalls": true,
+      "servedCallIDs": [],
+      "toolNames": [
+        "list_mcp_resources",
+        "list_mcp_resource_templates",
+        "read_mcp_resource"
+      ],
+      "reportedInputTokens": 1200
+    }
+  ],
+  "calls": [],
+  "methodCounts": {
+    "initialize": 1,
+    "thread/start": 1,
+    "configWarning": 1,
+    "remoteControl/status/changed": 1,
+    "turn/start": 1,
+    "mcpServer/startupStatus/updated": 2,
+    "thread/started": 1,
+    "thread/status/changed": 2,
+    "turn/started": 1,
+    "item/started": 2,
+    "item/completed": 2,
+    "thread/tokenUsage/updated": 3,
+    "account/rateLimits/updated": 3,
+    "thread/readState/changed": 1,
+    "turn/completed": 1
+  },
+  "completedItemTypes": [
+    "userMessage",
+    "agentMessage"
+  ]
+}

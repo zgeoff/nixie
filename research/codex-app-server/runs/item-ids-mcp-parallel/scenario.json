@@ -1,0 +1,7 @@
+{
+  "name": "item-ids-mcp-parallel",
+  "threadConfig": {
+    "mcp_servers.nixie.supports_parallel_tool_calls": true
+  },
+  "catalogFields": {}
+}

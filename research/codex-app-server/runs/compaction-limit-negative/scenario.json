@@ -1,0 +1,7 @@
+{
+  "name": "compaction-limit-negative",
+  "threadConfig": {
+    "model_auto_compact_token_limit": -1
+  },
+  "catalogFields": {}
+}

@@ -77,6 +77,59 @@ test.each([
   expect(ctx.stub.turns[0]?.limits).toStrictEqual({ modelCalls: null, toolCallWaitMs });
 });
 
+test("it hands the tool uses and compactions the guest reports to the turn's place, apart from the turn's frames", async () => {
+  const ctx = setupTest();
+
+  const sandbox = await ctx.stub.adapter.create(buildMockSandboxSpec({ kind: 'conversation' }));
+
+  ctx.stub.setGuestScript(() =>
+    Promise.resolve([
+      { type: 'tool_use', responseID: 'msg_01', toolUseID: 'toolu_a' },
+      { type: 'tool_use', responseID: 'msg_01', toolUseID: 'toolu_b' },
+      { type: 'context_reset' },
+      { type: 'tool_use', responseID: 'msg_02', toolUseID: 'toolu_c' },
+      ctx.ended,
+    ]),
+  );
+
+  const noted: unknown[] = [];
+
+  const turn = await runGuestTurn({
+    harness: ctx.harness,
+    sandbox,
+    command: { argv: ['guest'], env: {} },
+    turn: buildMockTurnFrame({
+      input: [{ uuid: '6e697869-0000-8000-8000-000000000002', text: 'Hi.' }],
+    }),
+    messages: [],
+    signal: new AbortController().signal,
+    place: {
+      noteToolUse: (use) => {
+        noted.push(use);
+      },
+      noteContextReset: () => {
+        noted.push('reset');
+      },
+    },
+  });
+
+  expect(noted).toStrictEqual([
+    { responseID: 'msg_01', toolUseID: 'toolu_a' },
+    { responseID: 'msg_01', toolUseID: 'toolu_b' },
+    'reset',
+    { responseID: 'msg_02', toolUseID: 'toolu_c' },
+  ]);
+
+  expect(turn).toStrictEqual({
+    assistants: [],
+    read: [],
+    ended: [ctx.ended],
+    failure: null,
+    written: [],
+    settledWritten: 0,
+  });
+});
+
 test('it drops the reads and replies a guest sent after its last result when it dies before the next', async () => {
   const ctx = setupTest();
 

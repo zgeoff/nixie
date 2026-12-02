@@ -108,6 +108,7 @@ export async function startConversationRunner(
     tools: options.toolNames,
     model,
     toolUseMetaKey: harness.toolUseMetaKey,
+    keepsSession: harness.session !== null,
   });
 
   const shutdown = new AbortController();

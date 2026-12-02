@@ -51,6 +51,7 @@ export async function readListedTools(
 
   const run = await endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: crypto.randomUUID(),
     thread: 'thread-1',
     logThread: 'thread-1',

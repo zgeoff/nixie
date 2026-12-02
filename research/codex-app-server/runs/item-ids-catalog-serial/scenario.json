@@ -1,0 +1,7 @@
+{
+  "name": "item-ids-catalog-serial",
+  "threadConfig": null,
+  "catalogFields": {
+    "supports_parallel_tool_calls": false
+  }
+}

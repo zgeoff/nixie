@@ -1,0 +1,7 @@
+{
+  "name": "compaction-catalog-no-window",
+  "threadConfig": null,
+  "catalogFields": {
+    "context_window": null
+  }
+}

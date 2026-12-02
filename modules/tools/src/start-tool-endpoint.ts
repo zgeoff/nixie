@@ -5,6 +5,8 @@ import type { Logger } from '@heynixie/logger';
 import { findWorkerRunID } from '@heynixie/sandbox';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { runApprovedCall } from './approved-call/run-approved-call';
+import type { CallPlaces } from './call-place/create-call-places';
+import { createCallPlaces } from './call-place/create-call-places';
 import type { ToolCallOptions } from './call-record/tool-call-options';
 import { createRunServer } from './create-run-server';
 import { collectHeldToolNames } from './tool-name/collect-held-tool-names';
@@ -96,6 +98,13 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
   const state = { isRevoked: false };
 
   const stepRuns = new Map<string, GuestToolRun>();
+  const stepPlacesByToken = new Map<string, CallPlaces>();
+
+  const places = createCallPlaces({
+    keepsSession: spec.run.keepsSession,
+    sessionKey: null,
+    runKey: spec.run.runID,
+  });
 
   const handlers = new Map<string, EndpointHandler>([
     [token, createMcpHandler(() => createRunServer(spec.run, spec.options))],
@@ -116,7 +125,7 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
     token,
     socketPath: spec.socketPath,
     target: { path: spec.socketPath },
-    startStep: makeStepStarter(spec, { handlers, stepRuns }),
+    startStep: makeStepStarter(spec, { handlers, stepRuns, stepPlacesByToken }),
     runApproved: (stepToken, request) => {
       const stepRun = stepRuns.get(stepToken);
 
@@ -124,7 +133,12 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
         return Promise.reject(new Error('the step of this token has stopped, so it runs no call'));
       }
 
-      const { toolUseMetaKey: _key, parent: _parent, ...run } = stepRun;
+      const {
+        toolUseMetaKey: _key,
+        keepsSession: _keepsSession,
+        parent: _parent,
+        ...run
+      } = stepRun;
 
       const names = collectHeldToolNames(
         run.tools,
@@ -134,6 +148,8 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       return runApprovedCall(request, { ...run, tools: [...names.held] }, spec.options);
     },
+    openGuestTurn: places.openGuestTurn,
+    readCallPlace: places.readCallPlace,
     stop: async () => {
       if (state.isRevoked) {
         return;
@@ -141,12 +157,18 @@ function startRunEndpoint(spec: RunEndpointSpec): RunEndpoint {
 
       state.isRevoked = true;
 
+      places.close();
       spec.onStop();
+
+      for (const stepPlaces of stepPlacesByToken.values()) {
+        stepPlaces.close();
+      }
 
       const stopped = [...handlers.values()];
 
       handlers.clear();
       stepRuns.clear();
+      stepPlacesByToken.clear();
 
       await Promise.all(stopped.map((handler) => handler.close()));
       await server.stop(true);
@@ -201,6 +223,7 @@ function isRunToken(authorization: string | null, token: string): boolean {
 interface StepTokens {
   readonly handlers: Map<string, EndpointHandler>;
   readonly stepRuns: Map<string, GuestToolRun>;
+  readonly stepPlacesByToken: Map<string, CallPlaces>;
 }
 
 function makeStepStarter(spec: RunEndpointSpec, tokens: StepTokens): RunEndpoint['startStep'] {
@@ -216,13 +239,26 @@ function makeStepStarter(spec: RunEndpointSpec, tokens: StepTokens): RunEndpoint
 
     const handler = createMcpHandler(() => createRunServer(stepRun, spec.options));
 
+    // A call looks only among the tool uses of its own token, so a tool-use ID that a later turn
+    // reuses never finds an earlier turn's response.
+    const places = createCallPlaces({
+      keepsSession: spec.run.keepsSession,
+      sessionKey: session?.key ?? null,
+      runKey: stepRunID,
+    });
+
     tokens.handlers.set(token, handler);
     tokens.stepRuns.set(token, stepRun);
+    tokens.stepPlacesByToken.set(token, places);
 
     return {
       token,
+      openGuestTurn: places.openGuestTurn,
+      readCallPlace: places.readCallPlace,
       stop: async () => {
+        places.close();
         tokens.stepRuns.delete(token);
+        tokens.stepPlacesByToken.delete(token);
 
         if (tokens.handlers.delete(token)) {
           await handler.close();

@@ -137,6 +137,7 @@ test('it serves the tools it is given, and passes each call through the decision
 
   const run = await server.endpoint.startRun({
     toolUseMetaKey: null,
+    keepsSession: true,
     runID: 'run-1',
     thread: 'conversation',
     logThread: 'conversation',

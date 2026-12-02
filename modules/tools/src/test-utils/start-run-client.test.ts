@@ -32,13 +32,8 @@ test('it sends the run token over the run socket', async () => {
   onTestFinished(() => server.stop(true));
 
   const refusal: unknown = await startRunClient({
-    runID: 'run-1',
     token: 'secret-token',
     socketPath,
-    target: { path: socketPath },
-    startStep: () => ({ token: 'step-token', stop: () => Promise.resolve() }),
-    runApproved: () => Promise.resolve({ status: 'unavailable' as const }),
-    stop: () => Promise.resolve(),
   }).catch((error: unknown) => error);
 
   expect(refusal).toBeInstanceOf(Error);
@@ -65,15 +60,7 @@ test('it sends the token given in place of the run token', async () => {
   onTestFinished(() => server.stop(true));
 
   const refusal: unknown = await startRunClient(
-    {
-      runID: 'run-1',
-      token: 'secret-token',
-      socketPath,
-      target: { path: socketPath },
-      startStep: () => ({ token: 'step-token', stop: () => Promise.resolve() }),
-      runApproved: () => Promise.resolve({ status: 'unavailable' as const }),
-      stop: () => Promise.resolve(),
-    },
+    { token: 'secret-token', socketPath },
     'step-token',
   ).catch((error: unknown) => error);
 

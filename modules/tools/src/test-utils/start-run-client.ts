@@ -3,7 +3,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { RunEndpoint } from '../types';
 
 export async function startRunClient(
-  endpoint: RunEndpoint,
+  endpoint: Pick<RunEndpoint, 'token' | 'socketPath'>,
   token: string = endpoint.token,
 ): Promise<Client> {
   const socketPath = endpoint.socketPath;

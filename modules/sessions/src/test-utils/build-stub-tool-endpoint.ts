@@ -1,4 +1,10 @@
-import type { GuestToolRun, ToolEndpoint, ToolSession } from '@heynixie/tools/definition';
+import type {
+  GuestToolRun,
+  GuestTurnPlace,
+  ToolEndpoint,
+  ToolSession,
+  ToolUseNote,
+} from '@heynixie/tools/definition';
 import type { ApprovedCallRequest, ApprovedRun } from '@heynixie/tools/run';
 
 interface StubStepToken {
@@ -8,12 +14,22 @@ interface StubStepToken {
   isStopped: boolean;
 }
 
+// one guest turn that a token opened, with what its guest reported
+interface StubGuestTurn {
+  readonly token: string;
+  readonly toolUses: ToolUseNote[];
+  resets: number;
+}
+
 export interface StubToolEndpoint {
   readonly endpoint: Pick<ToolEndpoint, 'startRun'>;
 
   readonly runs: readonly GuestToolRun[];
 
   readonly steps: readonly StubStepToken[];
+
+  // each guest turn opened under a step's token or a run's own token, in order
+  readonly guestTurns: readonly StubGuestTurn[];
 
   // each approved call that a step ran, with the token of the step that ran it
   readonly approved: readonly { readonly token: string; readonly request: ApprovedCallRequest }[];
@@ -30,11 +46,28 @@ export interface StubToolEndpointOptions {
 export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): StubToolEndpoint {
   const runs: GuestToolRun[] = [];
   const steps: StubStepToken[] = [];
+  const guestTurns: StubGuestTurn[] = [];
   const approved: { token: string; request: ApprovedCallRequest }[] = [];
+
+  const openGuestTurn = (token: string): GuestTurnPlace => {
+    const turn: StubGuestTurn = { token, toolUses: [], resets: 0 };
+
+    guestTurns.push(turn);
+
+    return {
+      noteToolUse: (use) => {
+        turn.toolUses.push(use);
+      },
+      noteContextReset: () => {
+        turn.resets += 1;
+      },
+    };
+  };
 
   return {
     runs,
     steps,
+    guestTurns,
     approved,
     endpoint: {
       startRun: (run) => {
@@ -61,6 +94,8 @@ export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): St
 
             return {
               token: step.token,
+              openGuestTurn: () => openGuestTurn(step.token),
+              readCallPlace,
               stop: () => {
                 step.isStopped = true;
 
@@ -75,9 +110,15 @@ export function buildStubToolEndpoint(options: StubToolEndpointOptions = {}): St
               ? Promise.reject(new Error('the stub endpoint runs no approved call'))
               : options.runApproved(token, request);
           },
+          openGuestTurn: () => openGuestTurn('run-token'),
+          readCallPlace,
           stop: () => Promise.resolve(),
         });
       },
     },
   };
+}
+
+function readCallPlace(): Promise<never> {
+  return Promise.reject(new Error('the stub endpoint places no call'));
 }

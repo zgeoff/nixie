@@ -4,7 +4,12 @@ import { bindHarness, grantModelSecret } from '@heynixie/models';
 import type { Harness, ModelRole, ResolvedProfile } from '@heynixie/models';
 import type { GuestCommand, Sandbox, SandboxAdapter, SandboxLimits } from '@heynixie/sandbox';
 import type { TasksContext } from '@heynixie/tasks/task';
-import type { RunEndpoint, ToolEndpoint, ToolRunModel } from '@heynixie/tools/definition';
+import type {
+  GuestTurnPlace,
+  RunEndpoint,
+  ToolEndpoint,
+  ToolRunModel,
+} from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { createWorkerSandbox } from '../utils/create-worker-sandbox';
 import { isContextOverflow } from '../utils/is-context-overflow';
@@ -81,6 +86,7 @@ export async function startSessionRunner(options: SessionRunnerOptions): Promise
     tools: options.toolNames,
     model,
     toolUseMetaKey: harness.toolUseMetaKey,
+    keepsSession: harness.session !== null,
   });
 
   return {
@@ -111,6 +117,7 @@ async function runSession(run: SessionRun, session: SessionInput): Promise<Sessi
     return await runStepSession(run, session, {
       url: route.url,
       token: step.token,
+      place: step.openGuestTurn(),
     });
   } finally {
     await step.stop();
@@ -120,6 +127,7 @@ async function runSession(run: SessionRun, session: SessionInput): Promise<Sessi
 interface SessionTools {
   readonly url: string;
   readonly token: string;
+  readonly place: GuestTurnPlace;
 }
 
 async function runStepSession(
@@ -161,7 +169,7 @@ async function runCapturedSession(
   captured: CapturedSession,
 ): Promise<SessionUsage> {
   const harness = run.harness;
-  const tools = captured.tools;
+  const { place, ...tools } = captured.tools;
 
   const turn = await runGuestTurn({
     harness,
@@ -186,6 +194,7 @@ async function runCapturedSession(
 
       return Promise.resolve();
     },
+    place,
   });
 
   if (turn.failure !== null || turn.ended.length === 0) {
