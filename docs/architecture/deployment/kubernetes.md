@@ -99,6 +99,12 @@ the age key, the volume's storage class and the backup's schedule. The namespace
 policies, the image pull Secret and the ingress stay in the deployment's own program, because each
 depends on the cluster, the registry or the host name.
 
+The deployment may also pass `dependsOn`, the type of Pulumi's own option of that name, such as a
+storage class or a namespace setup that its own program creates. Every resource the component
+registers then waits for it, beside any dependency the component sets itself: the web client's wait
+for nixie, and the backup job's wait for its Secret, nixie and, when you set a script, its
+ConfigMap. With no `dependsOn`, each resource's options stay as they were.
+
 Each resource the component registers keeps a fixed Pulumi name, and an alias to the stack as its
 parent. A stack that registered the same resources at its top level therefore moves onto the
 component with no replacement, and the StatefulSet keeps its volume. The ConfigMap and the Secrets

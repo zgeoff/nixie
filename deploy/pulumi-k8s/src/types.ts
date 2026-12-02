@@ -1,4 +1,4 @@
-import type { Input } from '@pulumi/pulumi';
+import type { Input, Resource } from '@pulumi/pulumi';
 
 export interface NixieArgs {
   readonly namespace: Input<string>;
@@ -17,6 +17,10 @@ export interface NixieArgs {
   // the class of the data volume, which holds nixie.db and keys.db
   readonly storageClassName: Input<string>;
   readonly web: NixieWebArgs;
+
+  // what every resource the component creates waits for, such as a storage class or a namespace
+  // setup; the type of Pulumi's own dependsOn option
+  readonly dependsOn?: Input<Input<Resource>[]> | Input<Resource>;
 
   // with none, the component registers no backup
   readonly backup?: NixieBackupArgs;
