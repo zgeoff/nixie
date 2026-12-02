@@ -29,7 +29,7 @@ test('it shows the kind and the text of the record, with the moments and the mem
   invariant(kept.status === 'written');
 
   const fields = await readForgetBodyFields(ctx.memory.log, {
-    tool: 'log.forget',
+    tool: 'forget.message',
     thread: 'conversation',
     input: { record: `#${String(ctx.sequence)}` },
     callSequence: 1,
@@ -69,7 +69,7 @@ test('it cuts a long text and ends it with an ellipsis', async () => {
   });
 
   const fields = await readForgetBodyFields(ctx.memory.log, {
-    tool: 'log.forget',
+    tool: 'forget.message',
     thread: 'conversation',
     input: { record: String(long.recordSequence) },
     callSequence: 1,
@@ -89,7 +89,7 @@ test.each([
   const ctx = await setupTest();
 
   const fields = await readForgetBodyFields(ctx.memory.log, {
-    tool: 'log.forget',
+    tool: 'forget.message',
     thread: request.thread,
     input: { record: request.record },
     callSequence: 1,
@@ -104,7 +104,7 @@ test('it leaves the card without a body when the log cannot be read', async () =
   await ctx.memory.writer.stop();
 
   const fields = await readForgetBodyFields(ctx.memory.log, {
-    tool: 'log.forget',
+    tool: 'forget.message',
     thread: 'conversation',
     input: { record: String(ctx.sequence) },
     callSequence: 1,

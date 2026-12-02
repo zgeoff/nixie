@@ -1067,13 +1067,13 @@ test('it lists each matched allow rule that names the tool exactly, and leaves o
     declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
     rules: [
       buildRuleEntry('allow-notes', { outcome: 'allow', effects: ['note'] }),
-      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill_write'] }),
+      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill.write'] }),
       buildRuleEntry('allow-skill-tools', { outcome: 'allow', tools: ['skill_*'] }),
     ],
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill_write', toolList: ['skill_write'] }),
+    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
   );
 
   expect(decided.namingRules).toStrictEqual([{ id: 'allow-skill-writes', revision: 2 }]);
@@ -1086,7 +1086,7 @@ test('it lists no naming rule when only a rule on the note effect allows the cal
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill_write', toolList: ['skill_write'] }),
+    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
   );
 
   expect([decided.decision.outcome, decided.namingRules]).toStrictEqual(['allow', undefined]);
@@ -1096,13 +1096,13 @@ test('it lists no naming rule when a deny rule refuses a call that an allow rule
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['note'], destinations: [] }),
     rules: [
-      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill_write'] }),
-      buildRuleEntry('deny-skill-writes', { outcome: 'deny', tools: ['skill_write'] }),
+      buildRuleEntry('allow-skill-writes', { outcome: 'allow', tools: ['skill.write'] }),
+      buildRuleEntry('deny-skill-writes', { outcome: 'deny', tools: ['skill.write'] }),
     ],
   });
 
   const decided = await ctx.decide(
-    buildPolicyCall({ tool: 'skill_write', toolList: ['skill_write'] }),
+    buildPolicyCall({ tool: 'skill.write', toolList: ['skill.write'] }),
   );
 
   expect([decided.decision.outcome, decided.namingRules]).toStrictEqual(['deny', undefined]);
@@ -1493,8 +1493,8 @@ test('it denies a call to a blocked place at stage 3 and names only its short ID
 
   const decided = await ctx.decide(
     buildPolicyCall({
-      tool: 'web_fetch',
-      toolList: ['web_fetch'],
+      tool: 'web.fetch',
+      toolList: ['web.fetch'],
       destinations: [{ value: 'catalog.library.example.org', replyTarget: false }],
     }),
   );

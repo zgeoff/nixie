@@ -7,7 +7,7 @@ function setupTest() {
 
 test('it refuses a device that does not exist', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.call('devices.watch', { device: 'zz9plural1', wake: ['online'] });
+  const outcome = await ctx.call('device.watch', { device: 'zz9plural1', wake: ['online'] });
 
   expect(outcome).toMatchObject({ status: 'ok', refusalCode: 'UNKNOWN_DEVICE' });
 });
@@ -16,7 +16,7 @@ test('it sets the changes that wake the model, and answers them', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device();
 
-  const outcome = await ctx.call('devices.watch', {
+  const outcome = await ctx.call('device.watch', {
     device: device.deviceID,
     wake: ['online', 'offline'],
   });
@@ -28,7 +28,7 @@ test('it answers each change once when a call names it twice', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device();
 
-  const outcome = await ctx.call('devices.watch', {
+  const outcome = await ctx.call('device.watch', {
     device: device.deviceID,
     wake: ['online', 'online'],
   });
@@ -39,19 +39,19 @@ test('it answers each change once when a call names it twice', async () => {
 test('it fails a change that is neither online nor offline', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device();
-  const outcome = await ctx.call('devices.watch', { device: device.deviceID, wake: ['asleep'] });
+  const outcome = await ctx.call('device.watch', { device: device.deviceID, wake: ['asleep'] });
 
   expect(outcome.status).toBe('error');
 });
 
-test('it lets devices.list show the list that the newest call set', async () => {
+test('it lets device.list show the list that the newest call set', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device({ name: 'desk panel' });
 
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['online'] });
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['offline'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['online'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['offline'] });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     status: 'ok',
@@ -68,9 +68,9 @@ test('it leaves an empty list to a device that no call named', async () => {
 
   const other = await ctx.seed.device({ name: 'bedroom speaker' });
 
-  await ctx.call('devices.watch', { device: watched.deviceID, wake: ['online'] });
+  await ctx.call('device.watch', { device: watched.deviceID, wake: ['online'] });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({
     result: {
@@ -86,10 +86,10 @@ test('it empties the list with an empty call', async () => {
   const ctx = await setupTest();
   const device = await ctx.seed.device();
 
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['online'] });
-  await ctx.call('devices.watch', { device: device.deviceID, wake: [] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['online'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: [] });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(listed).toMatchObject({ result: { devices: [{ wake: [] }] } });
 });

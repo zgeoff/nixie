@@ -3,6 +3,7 @@ import type { SeedResult } from '@heynixie/definitions';
 import { runInForceSeed, runSeed } from '@heynixie/definitions';
 import { writeOwnPlaces, writePersonalRemovals } from '@heynixie/policy/place';
 import { readArmedReminders } from '@heynixie/reminders';
+import { match } from 'ts-pattern';
 import { listOwnPlaceSources } from '../place/list-own-place-sources';
 import type { SeedParts } from '../seed/run-queued-seed';
 import { runQueuedSeed } from '../seed/run-queued-seed';
@@ -16,14 +17,18 @@ export function runDefinitionsSeed(parts: SeedParts): Promise<SeedResult> {
       onRuleWarning: (warning) => {
         parts.log('definitions.rule_field_unknown', { ...warning }, 'warn');
       },
+      onToolRenamed: (warning) => {
+        parts.log('definitions.tool_renamed', { ...warning }, 'warn');
+      },
       onRetiredPromptKey: (key) => {
         parts.log('definitions.prompt_key_retired', { key }, 'warn');
       },
       onTaskWarning: (warning) => {
-        const event =
-          warning.kind === 'field_unknown'
-            ? 'definitions.task_skipped'
-            : 'definitions.task_tool_dropped';
+        const event = match(warning)
+          .with({ kind: 'field_unknown' }, () => 'definitions.task_skipped')
+          .with({ kind: 'tool_dropped' }, () => 'definitions.task_tool_dropped')
+          .with({ kind: 'tool_renamed' }, () => 'definitions.tool_renamed')
+          .exhaustive();
 
         parts.log(event, { ...warning }, 'warn');
       },

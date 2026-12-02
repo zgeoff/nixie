@@ -9,7 +9,7 @@ test('it tells the call turn to keep speech to about 3 sentences and put long ma
     'put it on a device with the device tools, then say where it is',
   );
 
-  expect(callTurnPrompt).toContain('the one devices.list marks onCall');
+  expect(callTurnPrompt).toContain('the one device.list marks onCall');
   expect(callTurnPrompt).toContain('Showing anything is your choice each time.');
 });
 

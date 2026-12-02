@@ -29,7 +29,7 @@ export function buildDeviceShowReplies(input: DeviceShowInput, photo: SentPhoto)
     input.device === undefined ? { kind: 'screen' } : { name: input.device };
 
   return [
-    { toolUse: { name: 'mcp__nixie__devices_list', input: {} }, gate: photo.isSent },
+    { toolUse: { name: 'mcp__nixie__device_list', input: {} }, gate: photo.isSent },
     {
       toolUse: {
         name: 'mcp__nixie__image_import',

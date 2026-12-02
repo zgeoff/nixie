@@ -23,11 +23,11 @@ const writeArguments = z.object({
 
 export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition {
   return {
-    name: 'skill_write',
+    name: 'skill.write',
     description:
       'Writes a skill: a new skill, or a new version of one, with its complete set of files. ' +
       'SKILL.md opens with YAML frontmatter that holds the name and a description of when to use ' +
-      "the skill. When an allow rule of the owner's names skill_write, the write applies at once " +
+      "the skill. When an allow rule of the owner's names skill.write, the write applies at once " +
       'and the skill is in force for new tasks. Otherwise the write becomes a proposal that the ' +
       'owner reviews. When memory ' +
       'holds active items close to the skill, `related` lists them with their IDs and text.',
@@ -152,7 +152,7 @@ async function runSkillWrite(
           status: 'applied',
           message:
             `applied ${name} under the rule ${rule.id}; it is in force for new tasks. Call ` +
-            `skill_reload with ${name} to use it in this conversation.`,
+            `skill.reload with ${name} to use it in this conversation.`,
         },
       };
     }

@@ -16,7 +16,5 @@ test('#makeDeviceToolPreparer answers the refusal of a call to a device that doe
 test('#makeDeviceToolPreparer fails for a tool that reads nothing before its call', async () => {
   const ctx = await startTestDevices();
 
-  expect(() => ctx.prepare('devices.list', {})).toThrow(
-    'devices.list reads nothing before its call',
-  );
+  expect(() => ctx.prepare('device.list', {})).toThrow('device.list reads nothing before its call');
 });

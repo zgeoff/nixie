@@ -51,7 +51,7 @@ test('it offers the model the MCP servers tool when the config has an mcp sectio
   const request = nixie.model.requests.find((entry) => entry.path === '/v1/messages');
   const tools = collectOfferedToolNames(request?.body ?? {});
 
-  expect(tools).toContain('mcp__nixie__mcp_servers');
+  expect(tools).toContain('mcp__nixie__mcp_list_servers');
 });
 
 test('it leaves mcp out of the features that nixie.read reports when the config has no mcp section', async () => {

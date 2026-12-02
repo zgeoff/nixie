@@ -61,7 +61,7 @@ export interface JoinedSessionSeed {
 }
 
 // Adds a session that runs outside nixie, then joins it from a conversation step, as the model does
-// with coding.sessions and coding.start. Returns the ID of the coding task.
+// with coding.list_sessions and coding.start. Returns the ID of the coding task.
 export async function seedJoinedSession(
   wired: WiredTestCoding,
   context: TasksContext,
@@ -97,11 +97,11 @@ export async function seedJoinedSession(
     );
   };
 
-  const listed = await callTool('coding.sessions', {});
+  const listed = await callTool('coding.list_sessions', {});
 
   const shortID = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed))?.groups?.['id'];
 
-  invariant(shortID !== undefined && shortID !== '', 'coding.sessions lists the session');
+  invariant(shortID !== undefined && shortID !== '', 'coding.list_sessions lists the session');
 
   const started = await callTool('coding.start', {
     name: seed.name,

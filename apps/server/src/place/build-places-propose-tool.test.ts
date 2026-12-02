@@ -27,7 +27,7 @@ async function setupTest() {
       tool.run(
         {
           callID: 'call-1',
-          tool: 'places.propose',
+          tool: 'place.propose',
           input: { places: [...places] },
           toolUseID: null,
         },

@@ -113,7 +113,7 @@ test('it lists the packages and the fetch URLs of a page and never its markup', 
     fetches: [{ url: 'https://tides.example/today', refreshMinutes: 30 }],
   });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   expect(JSON.stringify(listed)).not.toContain('secret-markup');
   expect(JSON.stringify(listed)).toContain('chart.js@4.4.6');

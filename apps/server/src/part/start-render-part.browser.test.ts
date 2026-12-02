@@ -81,7 +81,7 @@ test('it draws the page a region holds in the preview, with its retained message
     },
   });
 
-  await ctx.devices.call('device.sendToPage', {
+  await ctx.devices.call('device.send_to_page', {
     device: device.deviceID,
     region: 'pond',
     data: { fill: 'rgb(255, 0, 0)' },

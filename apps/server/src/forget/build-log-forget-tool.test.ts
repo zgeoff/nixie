@@ -60,12 +60,12 @@ function setupTest() {
 
       const callTool = (record: string) =>
         runToolCall(
-          { tool: 'log.forget', input: { record }, toolUseID: null },
+          { tool: 'forget.message', input: { record }, toolUseID: null },
           {
             runID: 'run-1',
             thread: 'conversation',
             logThread: 'conversation',
-            tools: ['log.forget'],
+            tools: ['forget.message'],
             model: { model: 'claude-test-1', profile: 'chat-direct' },
           },
           {
@@ -86,12 +86,12 @@ function setupTest() {
       const allowEntry: RuleEntry = {
         id: 'allow-log-forget',
         revision: 2,
-        rule: { id: 'allow-log-forget', outcome: 'allow', tools: ['log.forget'] },
+        rule: { id: 'allow-log-forget', outcome: 'allow', tools: ['forget.message'] },
       };
 
       const call = buildPolicyCall({
-        tool: 'log.forget',
-        toolList: ['log.forget'],
+        tool: 'forget.message',
+        toolList: ['forget.message'],
         args: { record: '4' },
       });
 
@@ -124,7 +124,7 @@ function setupTest() {
           await writeFile(
             join(definitions, 'rules', 'start.yaml'),
             'allow-reads:\n  outcome: allow\n  tools: [time.now, log.read]\n' +
-              'ask-log-forget:\n  outcome: ask\n  tools: [log.forget]\n',
+              'ask-log-forget:\n  outcome: ask\n  tools: [forget.message]\n',
           );
         },
       });
@@ -275,7 +275,7 @@ test('it refuses at run time what became unremovable after the ask, with the sam
 
   const response = await ctx.forget.connector.run({
     actionID: action.action_id,
-    tool: 'log.forget',
+    tool: 'forget.message',
     arguments: { record: String(sequence) },
     attempt: 1,
     snapshotHash: 'sha256:test',
@@ -301,7 +301,7 @@ test('it removes the record and answers with its eventID and kind, never its tex
 
   const response = await ctx.forget.connector.run({
     actionID: action.action_id,
-    tool: 'log.forget',
+    tool: 'forget.message',
     arguments: { record: String(sequence) },
     attempt: 1,
     snapshotHash: 'sha256:test',
@@ -327,7 +327,7 @@ test('it answers not found to a check before the forget started, and found with 
 
   const attempt = {
     actionID: action.action_id,
-    tool: 'log.forget',
+    tool: 'forget.message',
     arguments: { record: String(sequence) },
     attempt: 1,
     snapshotHash: 'sha256:test',
@@ -363,7 +363,7 @@ test('it answers not found to a check after a forget that started and failed in 
 
   const attempt = {
     actionID: action.action_id,
-    tool: 'log.forget',
+    tool: 'forget.message',
     arguments: { record: String(sequence) },
     attempt: 1,
     snapshotHash: 'sha256:test',
@@ -447,7 +447,7 @@ test('it takes the ID that an owner message, a reply and a log.read entry show a
   const answers = await Promise.all(
     Object.values(ids)
       .flat()
-      .map((record) => ctx.nixie.callTool(received, 'log.forget', { record })),
+      .map((record) => ctx.nixie.callTool(received, 'forget.message', { record })),
   );
 
   gate.resolve();

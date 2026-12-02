@@ -126,7 +126,7 @@ async function setupTest(options: { hasTrustedTypes?: boolean } = {}) {
         content: { kind: 'html', html, ...(packages.length === 0 ? {} : { packages }) },
       });
 
-      const listed = await call('devices.list', {});
+      const listed = await call('device.list', {});
 
       const found = /"shown":"(?<shown>[^"]+)"/u.exec(JSON.stringify(listed));
 

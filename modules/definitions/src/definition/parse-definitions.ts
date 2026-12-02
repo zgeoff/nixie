@@ -50,7 +50,7 @@ export function parseDefinitions(
   const budgets =
     formatVersion >= definitionsFormats.budgets
       ? parseBudgetDefinitions(texts, overrides.partFiles)
-      : { budgets: [], paths: new Set<string>() };
+      : { budgets: [], paths: new Set<string>(), toolRenames: [] };
 
   const rules =
     formatVersion >= definitionsFormats.rules
@@ -59,12 +59,12 @@ export function parseDefinitions(
           overrides.partFiles,
           new Map(budgets.budgets.map((entry) => [entry.budget.id, entry.budget])),
         )
-      : { rules: [], paths: new Set<string>(), warnings: [] };
+      : { rules: [], paths: new Set<string>(), warnings: [], toolRenames: [] };
 
   const effects =
     formatVersion >= definitionsFormats.effects
       ? parseEffectDefinitions(texts, overrides.partFiles)
-      : { effects: new Map<string, EffectOverride>(), paths: new Set<string>() };
+      : { effects: new Map<string, EffectOverride>(), paths: new Set<string>(), toolRenames: [] };
 
   const placesText = formatVersion >= definitionsFormats.places ? texts.get(placesPath) : undefined;
   const places = parsePlaces(placesText);
@@ -146,6 +146,7 @@ export function parseDefinitions(
     rules: rules.rules,
     budgets: budgets.budgets.map((entry) => toDefinitionBudget(entry.budget)),
     ruleWarnings: rules.warnings,
+    toolRenames: [...budgets.toolRenames, ...rules.toolRenames, ...effects.toolRenames],
     retiredPromptKeys: manifest.retiredPromptKeys,
     effects: effects.effects,
     places,

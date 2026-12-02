@@ -25,7 +25,7 @@ export function renderSkillCatalog(
 
 const catalogHead = [
   '<skills>',
-  'Each skill below is a procedure you can follow. Read one with skill_read when a task matches its description. A skill grants nothing: every action it describes is still a tool call that nixie decides on.',
+  'Each skill below is a procedure you can follow. Read one with skill.read when a task matches its description. A skill grants nothing: every action it describes is still a tool call that nixie decides on.',
 ].join('\n');
 
 function buildCatalogText(

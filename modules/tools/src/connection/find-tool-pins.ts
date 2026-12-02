@@ -1,3 +1,4 @@
+import { findRenamedToolName } from '../tool-name/renamed-tool-names';
 import { toSDKToolName } from '../tool-name/to-sdk-tool-name';
 
 // The connections a run pins one tool to, or undefined when the pins leave the tool out. A run lists
@@ -18,5 +19,7 @@ export function findToolPins(
 const sdkPrefix = 'mcp__nixie__';
 
 function toKey(name: string): string {
-  return name.startsWith(sdkPrefix) ? name : toSDKToolName(name);
+  const current = findRenamedToolName(name) ?? name;
+
+  return current.startsWith(sdkPrefix) ? current : toSDKToolName(current);
 }

@@ -13,10 +13,10 @@ const listArguments = z.object({
   after: z.string().optional(),
 });
 
-// Declares read with no destination, as tasks.list does.
+// Declares read with no destination, as task.list does.
 export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefinition {
   return {
-    name: 'places.list',
+    name: 'place.list',
     description:
       'Lists the places nixie trusts, with the level of each. Pass place to see the entry that ' +
       'covers one host, address, number or handle. total counts every match, and nextAfter, when ' +
@@ -66,7 +66,7 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
         return {
           status: 'error',
           message:
-            'that after is not a place ID this list gave; call places.list again with no after',
+            'that after is not a place ID this list gave; call place.list again with no after',
         };
       }
 

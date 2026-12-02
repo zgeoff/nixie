@@ -74,7 +74,7 @@ test.each<Connection>(['the mock network', 'a pinned connection'])(
     const ctx = await setupTest(connection);
 
     ctx.nixie.guest.addReplies(
-      { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+      { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
       { text: 'Searched.' },
     );
 
@@ -112,7 +112,7 @@ test.each<Connection>(['the mock network', 'a pinned connection'])(
     const ctx = await setupTest(connection);
 
     ctx.nixie.guest.addReplies(
-      { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+      { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
       { text: 'Searched.' },
     );
 

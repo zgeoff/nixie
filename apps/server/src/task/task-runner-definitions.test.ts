@@ -117,7 +117,7 @@ async function setupTest() {
   };
 
   const declarations: Record<string, EffectDeclaration> = {
-    'tasks.list': {
+    'task.list': {
       effects: ['read'],
       destinations: [],
       amount: null,
@@ -340,7 +340,7 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
       definitionID: 'water-the-tomatoes',
       definitionHash: 'hash-1',
       version: {
-        tools: ['tasks.list', 'test.send'],
+        tools: ['task.list', 'test.send'],
         trigger: {
           schedule: {
             every: 'day',
@@ -425,8 +425,8 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
   const [turn] = ctx.guest.turns;
 
   expect(fire?.record.contentSource).toBeNull();
-  expect(offered).toStrictEqual(['tasks.list', 'test.send', 'turn.end_silently', 'task.report']);
-  expect(calls.listed).toStrictEqual(['tasks.list', 'test.send']);
+  expect(offered).toStrictEqual(['task.list', 'test.send', 'turn.end_silently', 'task.report']);
+  expect(calls.listed).toStrictEqual(['task.list', 'test.send']);
 
   expect(session.policy).toStrictEqual({
     arrivedMails: [],

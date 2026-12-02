@@ -14,12 +14,12 @@ test('it builds a default step activity', () => {
 test('it applies overrides on top of the defaults', () => {
   expect(
     buildMockStepActivity({
-      calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web_fetch' }],
+      calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web.fetch' }],
       status: 'running',
       taskID: 'conversation',
     }),
   ).toStrictEqual({
-    calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web_fetch' }],
+    calls: [{ callID: 'a', input: { url: 'https://example.com/' }, tool: 'web.fetch' }],
     key: expect.toBeWithin(1, 1_000_001),
     kind: 'step',
     records: [],

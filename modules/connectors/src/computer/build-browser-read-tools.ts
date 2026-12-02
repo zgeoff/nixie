@@ -44,7 +44,7 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
     name: 'computer.browser_open',
     description: [
       'Opens a web page in your own browser, in a new tab, and returns its text. The browser ',
-      'runs scripts and keeps its sign-ins, so use it for a page web_fetch cannot read. A tab ',
+      'runs scripts and keeps its sign-ins, so use it for a page web.fetch cannot read. A tab ',
       'stays open until you close it; at most 5 tabs. Reach for the ',
       'computer when the result must still be there tomorrow, or when a site needs you signed in. ',
       'The page tools stay your main way in, because page text costs far fewer tokens than a ',

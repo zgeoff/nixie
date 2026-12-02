@@ -33,9 +33,9 @@ async function setupTest() {
     },
     openLink: (link: string) =>
       buildTestWebFetch(mail).run(
-        buildMockToolCall({ tool: 'web_fetch', input: { link } }),
+        buildMockToolCall({ tool: 'web.fetch', input: { link } }),
         buildMockToolContext({
-          run: { tools: ['web_fetch'], session: { key: 'test-session', invalidatedThrough: 0 } },
+          run: { tools: ['web.fetch'], session: { key: 'test-session', invalidatedThrough: 0 } },
         }),
       ),
     waitForWake: () =>

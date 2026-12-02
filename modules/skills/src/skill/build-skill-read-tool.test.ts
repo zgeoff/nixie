@@ -72,7 +72,7 @@ test('it returns the instructions without their frontmatter and the list of the 
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -110,7 +110,7 @@ test("it labels a skill's text and file list as untrusted, and its name and vers
     }),
   ]);
 
-  const tool = registry.findTool('skill_read');
+  const tool = registry.findTool('skill.read');
 
   invariant(tool);
 
@@ -155,7 +155,7 @@ test('it returns the file at a path inside the skill folder', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_read',
+      tool: 'skill.read',
       input: { name: 'tide-tables', path: './references/ports.md' },
       toolUseID: null,
     },
@@ -221,7 +221,7 @@ test.each([
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'tide-tables', path }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'tide-tables', path }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -271,7 +271,7 @@ test('it refuses a path the skill has no file at', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'skill_read',
+      tool: 'skill.read',
       input: { name: 'tide-tables', path: 'ports.md' },
       toolUseID: null,
     },
@@ -328,7 +328,7 @@ test("it refuses a skill that is off the caller's skill list", async () => {
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'bird-log' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'bird-log' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -378,7 +378,7 @@ test('it reads the version the task first loaded after a seed changes the skill'
   });
 
   await firstTool.run(
-    { callID: 'call-1', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -413,7 +413,7 @@ test('it reads the version the task first loaded after a seed changes the skill'
   });
 
   const outcome = await secondTool.run(
-    { callID: 'call-2', tool: 'skill_read', input: { name: 'tide-tables' }, toolUseID: null },
+    { callID: 'call-2', tool: 'skill.read', input: { name: 'tide-tables' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
@@ -487,7 +487,7 @@ test.each([
     });
 
     const outcome = await tool.run(
-      { callID: 'call-1', tool: 'skill_read', input: { name }, toolUseID: null },
+      { callID: 'call-1', tool: 'skill.read', input: { name }, toolUseID: null },
       {
         callSequence: 1,
         run: {

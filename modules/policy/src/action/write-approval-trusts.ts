@@ -14,7 +14,7 @@ export interface ApprovedCallFacts {
 }
 
 // Writes what an approval trusts beside its action: the place a trust answer names, or the ticked
-// places of an approved places.propose. A refusal writes nothing.
+// places of an approved place.propose. A refusal writes nothing.
 export async function writeApprovalTrusts(
   readPlaces: (() => PlaceContext | null) | undefined,
   tx: Transaction<unknown>,
@@ -44,7 +44,7 @@ export async function writeApprovalTrusts(
     return toRefusal(trusted);
   }
 
-  if (call.tool !== 'places.propose') {
+  if (call.tool !== 'place.propose') {
     return null;
   }
 

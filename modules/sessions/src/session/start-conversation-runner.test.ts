@@ -899,7 +899,7 @@ test('it clears every web fetch pause on a forget, so the next fetch of a paused
   const runner = await ctx.startRunner({
     models: buildMockModelsConfig(),
     credential: buildMockCredentialRef(),
-    toolNames: ['web_fetch'],
+    toolNames: ['web.fetch'],
     clearFetchPauses: backoff.clear,
   });
 
@@ -907,7 +907,7 @@ test('it clears every web fetch pause on a forget, so the next fetch of a paused
     tool.run(
       {
         callID: 'call-1',
-        tool: 'web_fetch',
+        tool: 'web.fetch',
         input: { url: 'https://example.com/a' },
         toolUseID: null,
       },
@@ -916,7 +916,7 @@ test('it clears every web fetch pause on a forget, so the next fetch of a paused
           runID: 'conversation',
           thread: 'conversation',
           logThread: 'conversation',
-          tools: ['web_fetch'],
+          tools: ['web.fetch'],
           model: { model: 'model-a', profile: 'chat-direct' },
           session: { key: 'session-a', invalidatedThrough: 0 },
         },

@@ -546,7 +546,7 @@ test("it runs a started task's tool run on its own ID with the tools it is given
       runID: taskID,
       thread: taskID,
       logThread: taskID,
-      tools: ['tasks.list', 'task.message', 'task.report', 'time.now', 'turn.end_silently'],
+      tools: ['task.list', 'task.message', 'task.report', 'time.now', 'turn.end_silently'],
       skills: [],
       model: { model: 'claude-test-errands', profile: 'errands' },
     },
@@ -1033,7 +1033,7 @@ test("it runs a task on its chosen model's profile, through that profile's host,
     options: {
       model: 'second-look',
       profile: 'router-b',
-      tools: ['tasks.list', 'task.message', 'web_fetch'],
+      tools: ['task.list', 'task.message', 'web.fetch'],
     },
   });
 
@@ -1069,7 +1069,7 @@ test("it runs a task on its chosen model's profile, through that profile's host,
       runID: taskID,
       thread: taskID,
       logThread: taskID,
-      tools: ['tasks.list', 'task.message', 'web_fetch', 'turn.end_silently', 'task.report'],
+      tools: ['task.list', 'task.message', 'web.fetch', 'turn.end_silently', 'task.report'],
       skills: [],
       model: { model: 'other-family-test-3', profile: 'router-b' },
     },
@@ -1084,7 +1084,7 @@ test("it sends a task turn to its profile's base URL with the sandbox name and t
     starter: starter.claim,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { model: 'second-look', profile: 'router-b', tools: ['tasks.list'] },
+    options: { model: 'second-look', profile: 'router-b', tools: ['task.list'] },
   });
 
   const runner = await ctx.startRunner({ gateway: buildStubModelMeter() });
@@ -1108,7 +1108,7 @@ test('it opens the capture of a task step on the routed base URL, so the tag fol
     starter: starter.claim,
     name: 'Tide tables',
     brief: 'Find the high tides for Saturday.',
-    options: { model: 'second-look', profile: 'router-b', tools: ['tasks.list'] },
+    options: { model: 'second-look', profile: 'router-b', tools: ['task.list'] },
   });
 
   const openCapture = mock((input: StepCaptureInput) =>
@@ -3128,7 +3128,7 @@ test('it starts the tool list of a definition task from the version its task run
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { tools: ['tasks.list'] },
+    version: { tools: ['task.list'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-3');
@@ -3138,7 +3138,7 @@ test('it starts the tool list of a definition task from the version its task run
   await ctx.runNextStep(runner);
 
   expect(ctx.runs.map((run) => run.tools)).toStrictEqual([
-    ['tasks.list', 'turn.end_silently', 'task.report'],
+    ['task.list', 'turn.end_silently', 'task.report'],
   ]);
 });
 
@@ -3150,7 +3150,7 @@ test('it gives a definition task that lists skills the skill tools that read, it
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { tools: ['tasks.list'], skills: ['tide-tables'] },
+    version: { tools: ['task.list'], skills: ['tide-tables'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-skills');
@@ -3171,10 +3171,10 @@ test('it gives a definition task that lists skills the skill tools that read, it
   expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
     {
       tools: [
-        'tasks.list',
-        'skill_read',
-        'skill_reload',
-        'skill_reload_all',
+        'task.list',
+        'skill.read',
+        'skill.reload',
+        'skill.reload_all',
         'code.run',
         'turn.end_silently',
         'task.report',
@@ -3195,7 +3195,7 @@ test('it gives a definition task that lists no skill no skill tool, no catalog a
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { tools: ['tasks.list'] },
+    version: { tools: ['task.list'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-no-skills');
@@ -3214,7 +3214,7 @@ test('it gives a definition task that lists no skill no skill tool, no catalog a
   await ctx.runNextStep(runner);
 
   expect(ctx.runs.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
-    { tools: ['tasks.list', 'turn.end_silently', 'task.report'], skills: [] },
+    { tools: ['task.list', 'turn.end_silently', 'task.report'], skills: [] },
   ]);
 
   expect(joined).toStrictEqual([]);
@@ -3228,7 +3228,7 @@ test("it starts a definition task's tool run with the pins of the version its ta
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
     version: {
-      tools: ['tasks.list', 'gmail.search'],
+      tools: ['task.list', 'gmail.search'],
       connections: { 'gmail.search': ['k3x9m2p7qa'] },
     },
   });
@@ -3250,7 +3250,7 @@ test('it starts a definition task whose version pins nothing with no pins on its
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { tools: ['tasks.list'] },
+    version: { tools: ['task.list'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-no-pins');
@@ -3268,7 +3268,7 @@ test('it adds the memory tools that only read to the tool list of a definition t
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { memory: 'read', tools: ['tasks.list', 'memory.recall'] },
+    version: { memory: 'read', tools: ['task.list', 'memory.recall'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-3');
@@ -3278,7 +3278,7 @@ test('it adds the memory tools that only read to the tool list of a definition t
   await ctx.runNextStep(runner);
 
   expect(ctx.runs.map((run) => run.tools)).toStrictEqual([
-    ['tasks.list', 'memory.recall', 'moment.find', 'turn.end_silently', 'task.report'],
+    ['task.list', 'memory.recall', 'moment.find', 'turn.end_silently', 'task.report'],
   ]);
 });
 
@@ -3288,7 +3288,7 @@ test('it adds the read tools and the self-note write tools to a definition task 
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'tidy-the-notes',
     definitionHash: 'hash-1',
-    version: { memory: 'self_notes', tools: ['tasks.list'] },
+    version: { memory: 'self_notes', tools: ['task.list'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-3');
@@ -3300,7 +3300,7 @@ test('it adds the read tools and the self-note write tools to a definition task 
   expect(ctx.runs).toMatchObject([
     {
       tools: [
-        'tasks.list',
+        'task.list',
         'memory.recall',
         'moment.find',
         'memory.remember',
@@ -3340,7 +3340,7 @@ test('it keeps a memory write tool that the list of a definition task with self 
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'tidy-the-notes',
     definitionHash: 'hash-1',
-    version: { memory: 'self_notes', tools: ['tasks.list', 'memory.fold', 'memory.edit'] },
+    version: { memory: 'self_notes', tools: ['task.list', 'memory.set_fold', 'memory.edit'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-3');
@@ -3351,8 +3351,8 @@ test('it keeps a memory write tool that the list of a definition task with self 
 
   expect(ctx.runs.map((run) => run.tools)).toStrictEqual([
     [
-      'tasks.list',
-      'memory.fold',
+      'task.list',
+      'memory.set_fold',
       'memory.edit',
       'memory.recall',
       'moment.find',
@@ -3371,7 +3371,7 @@ test('it limits to self-notes the self-note tools that only the grant gives a de
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'tidy-the-notes',
     definitionHash: 'hash-1',
-    version: { memory: 'self_notes', tools: ['tasks.list', 'memory.fold', 'memory.edit'] },
+    version: { memory: 'self_notes', tools: ['task.list', 'memory.set_fold', 'memory.edit'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-3');
@@ -3391,7 +3391,7 @@ test('it leaves the run of a definition task with memory read ungranted', async 
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { memory: 'read', tools: ['tasks.list'] },
+    version: { memory: 'read', tools: ['task.list'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-3');
@@ -3409,7 +3409,7 @@ test('it starts a new endpoint for a task run that pins another version of a def
   const taskID = await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-1',
-    version: { tools: ['tasks.list'] },
+    version: { tools: ['task.list'] },
   });
 
   await ctx.writeFire(taskID, 'hash-1', 'fire-4');
@@ -3421,15 +3421,15 @@ test('it starts a new endpoint for a task run that pins another version of a def
   await ctx.writeDefinitionTask({
     definitionID: 'water-the-tomatoes',
     definitionHash: 'hash-2',
-    version: { tools: ['tasks.list', 'task.message'] },
+    version: { tools: ['task.list', 'task.message'] },
   });
 
   await ctx.writeFire(taskID, 'hash-2', 'fire-5');
   await ctx.runNextStep(runner);
 
   expect(ctx.runs.map((run) => run.tools)).toStrictEqual([
-    ['tasks.list', 'turn.end_silently', 'task.report'],
-    ['tasks.list', 'task.message', 'turn.end_silently', 'task.report'],
+    ['task.list', 'turn.end_silently', 'task.report'],
+    ['task.list', 'task.message', 'turn.end_silently', 'task.report'],
   ]);
 });
 

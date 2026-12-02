@@ -563,6 +563,32 @@ test('it fails an action whose tool has no connector', async () => {
   expect(action).toMatchObject({ status: 'failed', reason: 'unknown_tool', attempt_count: 0 });
 });
 
+test('it runs an action queued under the old name of a renamed tool on the connector of the new name', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  await queueTestAction(ctx.context, {
+    step,
+    tool: 'device.addPackage',
+    actionHash: 'sha256:install-1',
+    arguments: { name: 'ripple-count' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  const stub = buildStubConnector(() => ({ kind: 'success', result: {} }));
+
+  await runActionAttempt(ctx.context, lease, {
+    connectors: new Map([['device.add_package', stub.connector]]),
+    leaseMs: 60_000,
+  });
+
+  const action = await ctx.db.selectFrom('actions').selectAll().executeTakeFirstOrThrow();
+
+  expect(action).toMatchObject({ status: 'done', attempt_count: 1 });
+});
+
 test('it reaches each attempt fault point in order', async () => {
   const ctx = await setupTest();
 

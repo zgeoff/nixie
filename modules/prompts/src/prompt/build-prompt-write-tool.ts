@@ -12,14 +12,14 @@ import { promptPartFileSchema } from './prompt-proposal-schema';
 
 export function buildPromptWriteTool(context: PromptToolsContext): ToolDefinition {
   return {
-    name: 'prompt_write',
+    name: 'prompt.write',
     description:
       "Proposes an override of one of nixie's built-in prompts for the owner to review: the " +
       "prompt's entry in the prompts: map of nixie.yaml, the part files it reads, and the reason " +
       'for the change. A part file sits under prompts/ in the definitions. The owner approves, ' +
       'edits or rejects each proposal, and an approval opens a pull request to the definitions ' +
       'repo, so the override applies only after that pull request merges and live is promoted. ' +
-      'Read the prompt with prompt_read first.',
+      'Read the prompt with prompt.read first.',
     input: {
       type: 'object',
       properties: {

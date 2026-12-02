@@ -628,7 +628,7 @@ test('it writes the result with the source of each field, under the call it answ
   const ctx = await setupTest({
     tools: [
       buildMockToolDefinition({
-        name: 'web_fetch',
+        name: 'web.fetch',
         output: { properties: { fetchedAt: { type: 'string' } } },
         run: () => Promise.resolve({ status: 'ok', result: { text: 'Example', fetchedAt: 'now' } }),
         declaration: {
@@ -640,12 +640,12 @@ test('it writes the result with the source of each field, under the call it answ
   });
 
   await runToolCall(
-    { tool: 'web_fetch', input: { query: 'milk' }, toolUseID: 'toolu_2' },
+    { tool: 'web.fetch', input: { query: 'milk' }, toolUseID: 'toolu_2' },
     {
       runID: 'run-1',
       thread: 'task-1',
       logThread: 'task-1',
-      tools: ['web_fetch'],
+      tools: ['web.fetch'],
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     ctx.options,

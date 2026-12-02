@@ -24,7 +24,7 @@ test('it lists the versions newest first with the time, the writer, the model an
 
   await ctx.call('notebook.edit', { note, append: ' two' }, { thread: 'task-4', model: 'model-b' });
 
-  const outcome = await ctx.call('notebook.history', { note });
+  const outcome = await ctx.call('notebook.read_history', { note });
 
   expect(outcome).toMatchObject({
     status: 'ok',
@@ -53,7 +53,7 @@ test('it lists 50 versions a call, with a cursor for the older ones', async () =
     await ctx.call('notebook.edit', { note, append: 'x' });
   }
 
-  const first = await ctx.call('notebook.history', { note });
+  const first = await ctx.call('notebook.read_history', { note });
 
   invariant(first.status === 'ok');
 
@@ -61,7 +61,7 @@ test('it lists 50 versions a call, with a cursor for the older ones', async () =
 
   invariant(typeof next === 'string');
 
-  const second = await ctx.call('notebook.history', { note, after: next });
+  const second = await ctx.call('notebook.read_history', { note, after: next });
 
   invariant(second.status === 'ok');
 
@@ -74,7 +74,7 @@ test('it lists 50 versions a call, with a cursor for the older ones', async () =
 
 test('it refuses an unknown note with UNKNOWN_NOTE', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.call('notebook.history', { note: 'zzzzzzzzzz' });
+  const outcome = await ctx.call('notebook.read_history', { note: 'zzzzzzzzzz' });
 
   expect(outcome).toMatchObject({ refusalCode: 'UNKNOWN_NOTE' });
 });

@@ -5,7 +5,7 @@ import { skillReloadOutput } from './skill-reload-output';
 
 export function buildSkillReloadAllTool(context: SkillToolsContext): ToolDefinition {
   return {
-    name: 'skill_reload_all',
+    name: 'skill.reload_all',
     description:
       'Moves all of your skills to their newest versions from the definitions, for the rest of ' +
       'this task, and returns the old and new version of each. A skill added to your list joins, ' +

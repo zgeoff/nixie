@@ -11,7 +11,7 @@ interface LinkTagRequest {
 
 // Numbers each URL in the session of the call, as a search hit is, and returns each URL's tag, such
 // as `[L4 · example.org/docs/…]`. Null when the session ended, which a forget does. A tool outside
-// the web tools reads a link that way, and web_fetch opens it by the ID.
+// the web tools reads a link that way, and web.fetch opens it by the ID.
 export async function writeLinkTags(
   log: Pick<Log, 'writer'>,
   run: ToolRun,

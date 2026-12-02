@@ -116,7 +116,7 @@ export interface TaskRunnerDefinition {
     | ((context: RunnerEndContext, taskID: string, cause: RunnerEndCause) => Promise<void>)
     | null;
 
-  // the fields that tasks.list adds to each listed task of this runner; null: none
+  // the fields that task.list adds to each listed task of this runner; null: none
   readonly listFields:
     | ((
         context: Pick<TasksContext, 'log'>,

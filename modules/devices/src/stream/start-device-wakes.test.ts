@@ -41,7 +41,7 @@ async function setupTest() {
     settle: async () => {
       const sentinel = await devices.seed.device({ name: 'sentinel' });
 
-      await devices.call('devices.watch', { device: sentinel.deviceID, wake: ['online'] });
+      await devices.call('device.watch', { device: sentinel.deviceID, wake: ['online'] });
 
       devices.streams.open(sentinel.deviceID, { width: 800, height: 600, pixelRatio: 1 });
 
@@ -69,7 +69,7 @@ test('it writes a record on the conversation when a device with a list naming on
   const ctx = await setupTest();
   const device = await ctx.seed.device({ name: 'desk panel' });
 
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['online'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['online'] });
 
   ctx.streams.open(device.deviceID, { width: 800, height: 600, pixelRatio: 1 });
 
@@ -94,7 +94,7 @@ test('it writes a record when a device with a list naming offline goes offline',
   const ctx = await setupTest();
   const device = await ctx.seed.device({ name: 'desk panel' });
 
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['offline'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['offline'] });
 
   const stream = ctx.streams.open(device.deviceID, { width: 800, height: 600, pixelRatio: 1 });
 
@@ -128,7 +128,7 @@ test('it writes nothing for a change that the list leaves out, only for the sent
   const ctx = await setupTest();
   const device = await ctx.seed.device();
 
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['offline'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['offline'] });
 
   ctx.streams.open(device.deviceID, { width: 800, height: 600, pixelRatio: 1 });
 
@@ -143,7 +143,7 @@ test('it writes nothing for a device that reconnects within the grace, only for 
   const ctx = await setupTest();
   const device = await ctx.seed.device();
 
-  await ctx.call('devices.watch', { device: device.deviceID, wake: ['offline'] });
+  await ctx.call('device.watch', { device: device.deviceID, wake: ['offline'] });
 
   const first = ctx.streams.open(device.deviceID, { width: 800, height: 600, pixelRatio: 1 });
 

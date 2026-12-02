@@ -31,6 +31,13 @@ export type TaskDefinitionWarning =
       readonly kind: 'tool_dropped';
       readonly definition: string;
       readonly tool: string;
+    }
+  | {
+      readonly kind: 'tool_renamed';
+      readonly definition: string;
+      readonly path: string;
+      readonly from: string;
+      readonly to: string;
     };
 
 export type CheckTaskStart = (

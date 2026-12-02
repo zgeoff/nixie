@@ -32,7 +32,7 @@ test.each([
 
 test.each([
   'notebook.read',
-  'notebook.history',
+  'notebook.read_history',
   'notebook.find',
   'notebook.check',
   'notebook.walk',

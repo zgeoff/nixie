@@ -22,7 +22,7 @@ async function setupTest() {
     },
     run: (input: JSONObject) =>
       tool.run(
-        { callID: 'call-1', tool: 'memory.fold', input, toolUseID: null },
+        { callID: 'call-1', tool: 'memory.set_fold', input, toolUseID: null },
         buildMockToolContext(),
       ),
   };

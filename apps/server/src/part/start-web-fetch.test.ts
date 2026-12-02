@@ -57,14 +57,14 @@ test("it fetches through a new fetcher process in a test build's fetch sandbox, 
   ctx.stack.defer(() => webFetch.stop());
 
   const outcome = await webFetch.tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { url: 'https://localhost/' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { url: 'https://localhost/' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -191,14 +191,14 @@ test("it stores a page past the web fetch's text limit whole, in parts of that l
     runID: 'run-1',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
 
   const first = await webFetch.tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://pages.test/files/30000' },
       toolUseID: null,
     },
@@ -210,7 +210,7 @@ test("it stores a page past the web fetch's text limit whole, in parts of that l
   const second = await webFetch.tool.run(
     {
       callID: 'call-2',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { page: first.result['page'], part: 2 },
       toolUseID: null,
     },
@@ -282,7 +282,7 @@ test('it keeps the whole text of a page whose text decodes to 3 times its body b
   const outcome = await webFetch.tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://pages.test/files/3000' },
       toolUseID: null,
     },
@@ -292,7 +292,7 @@ test('it keeps the whole text of a page whose text decodes to 3 times its body b
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -359,14 +359,14 @@ test('it creates the web fetch sandbox and the skill fetch sandbox at the fetch 
   ctx.stack.defer(() => webFetch.stop());
 
   await webFetch.tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { url: 'https://localhost/' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { url: 'https://localhost/' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -451,13 +451,13 @@ test('it gives a worker the page that its web fetch call reads in the fetch sand
 
   const workerTool = worker.buildTool({
     memoryTools: { read: ['memory.recall'], write: ['memory.remember'] },
-    conversationTools: ['log.forget'],
+    conversationTools: ['forget.message'],
     models: [],
   });
 
   host.guest.addKindReplies(
     'worker',
-    { toolUse: { name: 'web_fetch', input: { url: 'https://pages.test/files/17' } } },
+    { toolUse: { name: 'web.fetch', input: { url: 'https://pages.test/files/17' } } },
     { text: 'The page is 17 characters long.' },
   );
 
@@ -465,7 +465,7 @@ test('it gives a worker the page that its web fetch call reads in the fetch sand
     {
       callID: 'call-1',
       tool: 'worker.run',
-      input: { question: 'Read the page.', tools: ['web_fetch'] },
+      input: { question: 'Read the page.', tools: ['web.fetch'] },
       toolUseID: null,
     },
     buildMockToolContext({
@@ -473,7 +473,7 @@ test('it gives a worker the page that its web fetch call reads in the fetch sand
       run: {
         thread: 'task-1',
         logThread: 'task-1',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         stepRunID: 'step-a',
         session: {
           key: 'session-1',
@@ -496,7 +496,7 @@ test('it gives a worker the page that its web fetch call reads in the fetch sand
     result: { answer: 'The page is 17 characters long.' },
   });
 
-  expect(host.toolResults.map((result) => result.name)).toStrictEqual(['web_fetch']);
+  expect(host.toolResults.map((result) => result.name)).toStrictEqual(['web.fetch']);
   expect(host.toolResults[0]?.result).toContain('x'.repeat(17));
 
   expect(

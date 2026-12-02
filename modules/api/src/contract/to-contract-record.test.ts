@@ -365,7 +365,7 @@ test('it carries a tool call with its tool and input', () => {
       decision: null,
       promptCause: null,
       approval: null,
-      payload: { callID: 'call-1', runID: 'run-1', tool: 'web_fetch', toolUseID: 'use-1' },
+      payload: { callID: 'call-1', runID: 'run-1', tool: 'web.fetch', toolUseID: 'use-1' },
       erasable: { status: 'readable', fields: { input: { url: 'https://example.com/' } } },
     }),
   ).toStrictEqual({
@@ -377,7 +377,7 @@ test('it carries a tool call with its tool and input', () => {
       callID: 'call-1',
       input: { url: 'https://example.com/' },
       runID: 'run-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
     },
   });
 });
@@ -1117,7 +1117,7 @@ test.each([
   {
     label: 'a finished removal names the record',
     status: 'done',
-    tool: 'log.forget',
+    tool: 'forget.message',
     callSequence: 3,
     erasable: { status: 'readable', fields: { result: { removed: '4190', kind: 'tool_result' } } },
     removal: { kind: 'tool_result', sequence: 4190, callSequence: 3 },
@@ -1125,7 +1125,7 @@ test.each([
   {
     label: 'a finished removal that no call made names no call',
     status: 'done',
-    tool: 'log.forget',
+    tool: 'forget.message',
     callSequence: null,
     erasable: { status: 'readable', fields: { result: { removed: '4190', kind: 'tool_result' } } },
     removal: { kind: 'tool_result', sequence: 4190 },
@@ -1133,7 +1133,7 @@ test.each([
   {
     label: 'a failed removal names nothing',
     status: 'failed',
-    tool: 'log.forget',
+    tool: 'forget.message',
     callSequence: 3,
     erasable: { status: 'readable', fields: { message: 'nixie cannot remove a session record' } },
     removal: undefined,
@@ -1149,7 +1149,7 @@ test.each([
   {
     label: 'an outcome with its result erased names nothing',
     status: 'done',
-    tool: 'log.forget',
+    tool: 'forget.message',
     callSequence: 3,
     erasable: { status: 'shredded' },
     removal: undefined,

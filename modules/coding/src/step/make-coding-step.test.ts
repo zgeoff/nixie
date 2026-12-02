@@ -180,7 +180,7 @@ async function setupTest() {
       }
     },
     listSession: async () => {
-      const listed = await ctx.callTool(claim, 'coding.sessions', {});
+      const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
       return /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'] ?? '';
     },

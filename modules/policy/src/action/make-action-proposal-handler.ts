@@ -118,7 +118,7 @@ export interface ActionHandlerDeps {
   // Writes a record on the proposal's thread. A task that is still open takes it as an inbox record.
   readonly writeThreadRecord: (tx: Transaction<unknown>, input: RecordInput) => Promise<void>;
 
-  // The directory an approval writes to, for a trust answer and for an approved places.propose.
+  // The directory an approval writes to, for a trust answer and for an approved place.propose.
   // Absent, such an answer is refused.
   readonly readPlaces?: () => PlaceContext | null;
 
@@ -281,7 +281,7 @@ function toBody(
   const own = extra.status === 'fields' ? extra.sentence : undefined;
   const sentence = own ?? buildActionProposalSentence(payload.tool, payload.effects, destinations);
   const offer = buildCardPlaceOffer(destinations);
-  const proposed = payload.tool === 'places.propose' ? parseProposedPlaces(erasable.input) : null;
+  const proposed = payload.tool === 'place.propose' ? parseProposedPlaces(erasable.input) : null;
 
   return {
     ...(offer === null

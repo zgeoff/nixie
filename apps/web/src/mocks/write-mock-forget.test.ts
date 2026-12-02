@@ -161,7 +161,7 @@ test('it drops the input and the content of a tool record it forgets, and keeps 
       content: { page: 'The locker code is 2291.' },
       input: { url: 'https://lockers.test/' },
       outcome: 'result',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
     },
   });
 
@@ -176,6 +176,6 @@ test('it drops the input and the content of a tool record it forgets, and keeps 
   expect(removed?.toolCall).toStrictEqual({
     callID: 'call-1',
     outcome: 'result',
-    tool: 'web_fetch',
+    tool: 'web.fetch',
   });
 });

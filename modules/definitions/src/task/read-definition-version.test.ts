@@ -20,7 +20,7 @@ async function setupTest() {
     // guest offers the model what the endpoint lists.
     readRunTools: async (tools: readonly string[]) => {
       const registry = buildToolRegistry(
-        ['tasks.list', 'task.message', 'task.report', 'time.now'].map((name) =>
+        ['task.list', 'task.message', 'task.report', 'time.now'].map((name) =>
           buildMockToolDefinition({
             name,
             execution: 'direct',
@@ -82,7 +82,7 @@ test('it offers the task run of a version stored with SDK tool names the tools i
       definitionID: 'check-the-tide-times',
       name: 'Check the tide times',
       brief: 'Read the tide table and report the next high tide.',
-      tools: ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'],
+      tools: ['mcp__nixie__task_list', 'mcp__nixie__time_now'],
     },
   ]);
 
@@ -94,5 +94,5 @@ test('it offers the task run of a version stored with SDK tool names the tools i
 
   const offered = await ctx.readRunTools(version.tools);
 
-  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report', 'time.now']);
+  expect(offered).toStrictEqual(['task.list', 'task.message', 'task.report', 'time.now']);
 });

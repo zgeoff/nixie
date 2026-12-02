@@ -64,10 +64,10 @@ async function setupTest() {
 
     // asks for a package as the conversation does, and answers how the owner's approval runs it
     ask: async (input: JSONObject) => {
-      const prepared = await ctx.prepare('device.addPackage', input);
+      const prepared = await ctx.prepare('device.add_package', input);
 
       await runToolCall(
-        { tool: 'device.addPackage', input, toolUseID: 'toolu_1' },
+        { tool: 'device.add_package', input, toolUseID: 'toolu_1' },
         run,
         toolOptions,
       );
@@ -89,7 +89,7 @@ async function setupTest() {
       // the attempt the action queue hands the connector for the approved call
       const attempt: ActionAttempt = {
         actionID: 'action-1',
-        tool: 'device.addPackage',
+        tool: 'device.add_package',
         arguments: input,
         attempt: 1,
         snapshotHash: 'sha256:test',
@@ -113,7 +113,7 @@ async function setupTest() {
         },
         hash: () =>
           buildActionHash({
-            tool: 'device.addPackage',
+            tool: 'device.add_package',
             input,
             destinations: isReady ? prepared.destinations : [],
             expectURL: isReady ? prepared.expectURL : undefined,
@@ -129,7 +129,7 @@ test('it prepares the call with the registry as its destination and the hash in 
 
   ctx.site.addPackage('chart.js@4.4.6', { files: { 'dist/chart.js': 'var Chart = 1;' } });
 
-  const prepared = await ctx.prepare('device.addPackage', { name: 'chart.js', version: '4.4.6' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '4.4.6' });
 
   expect(prepared).toStrictEqual({
     destinations: ['registry.test'],
@@ -149,7 +149,7 @@ test('it declares the install_package effect, queued', async () => {
     clock: ctx.clock,
     streams: ctx.streams,
     readCallSession: ctx.readCallSession,
-  }).find((candidate) => candidate.name === 'device.addPackage');
+  }).find((candidate) => candidate.name === 'device.add_package');
 
   expect([tool?.declaration.effects, tool?.execution]).toStrictEqual([
     ['install_package'],
@@ -248,7 +248,7 @@ test('it stores nothing when the registry holds other files than the ones the ow
 
 test('it refuses a package that the registry does not know', async () => {
   const ctx = await setupTest();
-  const prepared = await ctx.prepare('device.addPackage', { name: 'nope', version: '1.0.0' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'nope', version: '1.0.0' });
 
   expect(prepared).toMatchObject({ result: { refused: 'UNKNOWN_PACKAGE' } });
 });
@@ -260,7 +260,7 @@ test('it refuses a package that is approved already', async () => {
 
   await ctx.seed.package('chart.js@4.4.6', { 'a.js': '1' });
 
-  const prepared = await ctx.prepare('device.addPackage', { name: 'chart.js', version: '4.4.6' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '4.4.6' });
 
   expect(prepared).toMatchObject({ result: { refused: 'PACKAGE_KNOWN' } });
 });
@@ -271,21 +271,21 @@ test('it refuses a registry that redirects the document to another host', async 
   ctx.site.addPackage('chart.js@4.4.6', { files: { 'a.js': '1' } });
   ctx.site.addRedirect(`${testRegistry}/chart.js/4.4.6`, 'https://elsewhere.test/chart.js.json');
 
-  const prepared = await ctx.prepare('device.addPackage', { name: 'chart.js', version: '4.4.6' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '4.4.6' });
 
   expect(prepared).toMatchObject({ result: { refused: 'REGISTRY_UNAVAILABLE' } });
 });
 
 test('it refuses a version that is no exact one', async () => {
   const ctx = await setupTest();
-  const prepared = await ctx.prepare('device.addPackage', { name: 'chart.js', version: '^4' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '^4' });
 
   expect(prepared).toMatchObject({ result: { refused: 'INVALID' } });
 });
 
 test('it refuses a package when the server holds no fetch sandbox', async () => {
   const ctx = await startTestDevices();
-  const prepared = await ctx.prepare('device.addPackage', { name: 'chart.js', version: '4.4.6' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '4.4.6' });
 
   expect(prepared).toMatchObject({ result: { refused: 'PACKAGES_UNAVAILABLE' } });
 });
@@ -310,7 +310,7 @@ test('it refuses to read the registry document through a redirect to http', asyn
   ctx.site.addPackage('chart.js@4.4.6', { files: { 'dist/chart.js': 'var Chart = 1;' } });
   ctx.site.addRedirect(`${testRegistry}/chart.js/4.4.6`, 'http://registry.test/chart.js/4.4.6');
 
-  const prepared = await ctx.prepare('device.addPackage', { name: 'chart.js', version: '4.4.6' });
+  const prepared = await ctx.prepare('device.add_package', { name: 'chart.js', version: '4.4.6' });
 
   expect(prepared).toMatchObject({
     result: { refused: 'REGISTRY_UNAVAILABLE', message: expect.stringContaining('not https') },

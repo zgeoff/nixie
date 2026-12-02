@@ -111,7 +111,7 @@ test('it lists the tasks other than the caller, with each last activity in UTC',
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: {} }),
+    buildMockToolCall({ tool: 'task.list', input: {} }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -168,7 +168,7 @@ test('it lists a started task with the name and brief it started with', async ()
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: {} }),
+    buildMockToolCall({ tool: 'task.list', input: {} }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -218,7 +218,7 @@ test('it lists only as many tasks as the limit asks for', async () => {
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { limit: 1 } }),
+    buildMockToolCall({ tool: 'task.list', input: { limit: 1 } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -273,7 +273,7 @@ test('it lists each task with the model it runs on', async () => {
   });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: {} }),
+    buildMockToolCall({ tool: 'task.list', input: {} }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -366,7 +366,7 @@ test.each([
     const tool = buildTasksListTool(ctx.context, messaging);
 
     const outcome = await tool.run(
-      buildMockToolCall({ tool: 'tasks.list', input: {} }),
+      buildMockToolCall({ tool: 'task.list', input: {} }),
       buildMockToolContext({ run: { thread: 'conversation' } }),
     );
 
@@ -453,7 +453,7 @@ test('it lists a finished task under done within the limit, behind a newer idle 
   const tool = buildTasksListTool(ctx.context, messaging);
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { state: 'done', limit: 1 } }),
+    buildMockToolCall({ tool: 'task.list', input: { state: 'done', limit: 1 } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -534,7 +534,7 @@ test.each([
     });
 
     const outcome = await tool.run(
-      buildMockToolCall({ tool: 'tasks.list', input: { state } }),
+      buildMockToolCall({ tool: 'task.list', input: { state } }),
       buildMockToolContext({ run: { thread: 'conversation' } }),
     );
 
@@ -633,7 +633,7 @@ test.each([
   const tool = buildTasksListTool(ctx.context, messaging);
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { state } }),
+    buildMockToolCall({ tool: 'task.list', input: { state } }),
     buildMockToolContext({ run: { thread: 'sorter' } }),
   );
 
@@ -672,7 +672,7 @@ test.each([
   const tool = buildTasksListTool(ctx.context, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { state: 'waiting' } }),
+    buildMockToolCall({ tool: 'task.list', input: { state: 'waiting' } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -711,7 +711,7 @@ test('it lists a wakeable definition task as idle with no next run', async () =>
   const tool = buildTasksListTool(ctx.context, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: {} }),
+    buildMockToolCall({ tool: 'task.list', input: {} }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -761,7 +761,7 @@ test('it lists a wakeable definition task as finished when its newest task run r
   const tool = buildTasksListTool(ctx.context, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: {} }),
+    buildMockToolCall({ tool: 'task.list', input: {} }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -817,7 +817,7 @@ test('it pages 200 tasks with long briefs under the byte budget, listing each on
   do {
     const outcome = await tool.run(
       buildMockToolCall({
-        tool: 'tasks.list',
+        tool: 'task.list',
         input: cursor.next === undefined ? {} : { cursor: cursor.next },
       }),
       buildMockToolContext({ run: { thread: 'conversation' } }),
@@ -894,7 +894,7 @@ test('it pages a task out of force with a task run open, and a started task, lis
   do {
     const outcome = await tool.run(
       buildMockToolCall({
-        tool: 'tasks.list',
+        tool: 'task.list',
         input: cursor.next === undefined ? { limit: 1 } : { limit: 1, cursor: cursor.next },
       }),
       buildMockToolContext({ run: { thread: 'conversation' } }),
@@ -931,7 +931,7 @@ test('it lists one task with its whole brief when given its ID', async () => {
   const tool = buildTasksListTool(ctx.context, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { taskID, state: 'done', limit: 1 } }),
+    buildMockToolCall({ tool: 'task.list', input: { taskID, state: 'done', limit: 1 } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -961,14 +961,14 @@ test('it answers an unknown task ID with an error that points at the list', asyn
   const tool = buildTasksListTool(ctx.context, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { taskID: 'nosuchtask' } }),
+    buildMockToolCall({ tool: 'task.list', input: { taskID: 'nosuchtask' } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
   expect(outcome).toStrictEqual({
     status: 'error',
     message:
-      'no task you can list has the ID nosuchtask; call tasks.list with no taskID to see the IDs',
+      'no task you can list has the ID nosuchtask; call task.list with no taskID to see the IDs',
   });
 });
 
@@ -978,13 +978,13 @@ test('it answers a cursor it did not give with an error that says to start again
   const tool = buildTasksListTool(ctx.context, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { cursor: 'not-a-cursor' } }),
+    buildMockToolCall({ tool: 'task.list', input: { cursor: 'not-a-cursor' } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'that cursor is not one tasks.list gave; call tasks.list again with no cursor',
+    message: 'that cursor is not one task.list gave; call task.list again with no cursor',
   });
 });
 
@@ -1007,7 +1007,7 @@ test('it lists only the tasks of the runner that the runner filter names, with t
   const tool = buildTasksListTool(ctx.codingContext, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { runner: 'coding' } }),
+    buildMockToolCall({ tool: 'task.list', input: { runner: 'coding' } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 
@@ -1046,7 +1046,7 @@ test('it lists one task by its ID with the fields its runner adds', async () => 
   const tool = buildTasksListTool(ctx.codingContext, { directory: [] });
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'tasks.list', input: { taskID } }),
+    buildMockToolCall({ tool: 'task.list', input: { taskID } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 

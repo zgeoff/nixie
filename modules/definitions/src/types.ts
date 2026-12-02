@@ -99,6 +99,16 @@ export interface ParsedSkill extends SkillVersion {
   readonly origin: DefinitionsSkillOrigin;
 }
 
+// A file that names a tool by the name of an earlier release; a condition that compares `tool` to
+// one names the rule as well
+export interface ToolRenameWarning {
+  readonly kind: 'tool_renamed' | 'condition_names_renamed_tool';
+  readonly path: string;
+  readonly from: string;
+  readonly to: string;
+  readonly ruleID?: string;
+}
+
 export interface ParsedDefinitions {
   readonly formatVersion: number;
   readonly persona: string;
@@ -113,6 +123,7 @@ export interface ParsedDefinitions {
   readonly rules: readonly RuleFileEntry[];
   readonly budgets: readonly DefinitionBudget[];
   readonly ruleWarnings: readonly RuleFileWarning[];
+  readonly toolRenames: readonly ToolRenameWarning[];
   readonly effects: ReadonlyMap<string, EffectOverride>;
 
   // the sites and mail domains that places.yaml sets, with their levels

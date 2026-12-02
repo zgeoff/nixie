@@ -59,7 +59,7 @@ function setupTest() {
       const claim = await ctx.claimConversation();
 
       const joinSession = async (): Promise<string> => {
-        const listed = await ctx.callTool(claim, 'coding.sessions', {});
+        const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
         const session = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'];
 
@@ -130,14 +130,14 @@ test('it refuses a read of the tasks context before the server binds it', () => 
   expect(() => coding?.context.tasks).toThrow('the coding runner ran before the server bound');
 });
 
-test('#coding.sessions lists the sessions of a configured target from the gateway, with a short ID', async () => {
+test('#coding.list_sessions lists the sessions of a configured target from the gateway, with a short ID', async () => {
   const base = setupTest();
 
   const ctx = await base.startATCGateway();
 
   ctx.gateway.addSession({ id: 'cloud.3f9a1c2e.7c1d0e55', name: 'billing refactor' });
 
-  const listed = await ctx.callTool(ctx.claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(ctx.claim, 'coding.list_sessions', {});
 
   expect(listed.outcome).toStrictEqual({
     status: 'ok',
@@ -156,14 +156,14 @@ test('#coding.sessions lists the sessions of a configured target from the gatewa
   });
 });
 
-test('#coding.sessions gives an error outcome with the reason when a configured daemon is not in the gateway registry', async () => {
+test('#coding.list_sessions gives an error outcome with the reason when a configured daemon is not in the gateway registry', async () => {
   const base = setupTest();
 
   const ctx = await base.startATCGateway();
 
   ctx.gateway.setDaemonState('missing');
 
-  const listed = await ctx.callTool(ctx.claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(ctx.claim, 'coding.list_sessions', {});
 
   expect(listed.outcome).toStrictEqual({
     status: 'error',

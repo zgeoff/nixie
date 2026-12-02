@@ -25,7 +25,7 @@ export function buildDevicePreviewTool(options: DeviceToolOptions): ToolDefiniti
     input: {
       type: 'object',
       properties: {
-        device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+        device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
       },
       required: ['device'],
       additionalProperties: false,

@@ -44,7 +44,7 @@ test("it records a proposal on the caller's thread and returns its short ID", as
   const outcome = await tool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt_write',
+      tool: 'prompt.write',
       input: {
         id: 'compaction',
         entry: { safety: 'prompts/compaction-safety.md' },
@@ -107,7 +107,7 @@ test('it records the hash of the override in force as the base of the proposal',
   await tool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt_write',
+      tool: 'prompt.write',
       input: {
         id: 'compaction',
         entry: { safety: 'prompts/compaction-safety.md' },
@@ -146,7 +146,7 @@ test('it passes the entry and the files to the definitions check, and refuses wi
   const outcome = await tool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt_write',
+      tool: 'prompt.write',
       input: {
         id: 'compaction',
         entry: { tone: 'prompts/compaction-tone.md' },
@@ -190,7 +190,7 @@ test('it refuses a proposal with no reason', async () => {
   const outcome = await tool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt_write',
+      tool: 'prompt.write',
       input: {
         id: 'compaction',
         entry: { _template: '{{ parts.safety }}' },
@@ -220,7 +220,7 @@ test('it refuses a proposal before any definitions are in force', async () => {
   const outcome = await tool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt_write',
+      tool: 'prompt.write',
       input: {
         id: 'compaction',
         entry: { _template: '{{ parts.safety }}' },

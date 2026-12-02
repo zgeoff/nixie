@@ -10,7 +10,7 @@ async function setupTest() {
     ...ctx,
     readBinding: (taskID: string) => readBinding(ctx.log.writer.db, taskID),
     joinSession: async (claim: StartedClaim) => {
-      const listed = await ctx.callTool(claim, 'coding.sessions', {});
+      const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
       const session = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'];
 

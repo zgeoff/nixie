@@ -1,7 +1,7 @@
 import type { DirectResult } from '@heynixie/tools/definition';
 
 const messages: Readonly<Record<string, string>> = {
-  UNKNOWN_DEVICE: 'No device of yours has this ID. devices.list names them.',
+  UNKNOWN_DEVICE: 'No device of yours has this ID. device.list names them.',
   SCREEN_OFF: 'The screen of this device is off. Only the device itself switches it on.',
   UNKNOWN_IMAGE: 'No image has this ID.',
   IMAGE_FORGOTTEN: 'The owner forgot this image, so it cannot be shown.',
@@ -9,9 +9,9 @@ const messages: Readonly<Record<string, string>> = {
   BAD_LAYOUT: 'The layout is not a grid of regions that fit.',
   NO_LAYOUT: 'The device holds no layout, so there is nothing to save. device.layout sets one.',
   UNKNOWN_REGION:
-    'The device has no layout with a region of this name. devices.list shows the layout.',
+    'The device has no layout with a region of this name. device.list shows the layout.',
   UNKNOWN_PACKAGE:
-    'No approved package matches. device.addPackage asks the owner to approve one, and the page names it as name@version.',
+    'No approved package matches. device.add_package asks the owner to approve one, and the page names it as name@version.',
   TOO_BIG: 'The package holds more than 5 MiB once unpacked.',
   PACKAGE_KNOWN: 'The owner already approved this version of the package.',
   INTEGRITY_CHANGED:

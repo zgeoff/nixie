@@ -55,7 +55,7 @@ test('it starts the task with the options it is given over the default ones', as
     persona: 'none',
     memory: 'none',
     log: 'own',
-    tools: ['tasks.list', 'task.message', 'task.report', 'time.now'],
+    tools: ['task.list', 'task.message', 'task.report', 'time.now'],
     report: 'none',
     limits: { turns: 25, dollars: 2 },
   });

@@ -9,7 +9,7 @@ const markArguments = z.object({ destination: z.string(), name: z.string().optio
 // puts the snapshot that holds the new place in force.
 export function buildContactTool(readContext: () => PlaceContext): ToolDefinition {
   return {
-    name: 'contacts.mark_known',
+    name: 'contact.mark_known',
     description:
       'Proposes a destination as a known contact, so a later send to it passes the destination ' +
       'limits. The destination is an address, a number, a handle or a site.',

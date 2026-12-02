@@ -6,7 +6,7 @@ test('it plans a child start with the pins of the starter for the tools the chil
   const plan = planSandboxStart(
     { name: 'Tide check', brief: 'Check the tides.', tools: ['gmail.search'] },
     {
-      tools: ['tasks.list', 'task.message', 'time.now', 'gmail.search'],
+      tools: ['task.list', 'task.message', 'time.now', 'gmail.search'],
       memory: 'none',
       persona: 'default',
       log: 'own',

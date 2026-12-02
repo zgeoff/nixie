@@ -3,7 +3,7 @@ import { parseJSONObject } from '@heynixie/log/records';
 import { checkPromptOverride } from '@heynixie/prompts';
 import { sandboxStartSchema } from '@heynixie/tasks/runner';
 import { checkCallCaps } from '@heynixie/tools/caps';
-import { collectHeldToolNames } from '@heynixie/tools/names';
+import { collectHeldToolNames, findRenamedToolName } from '@heynixie/tools/names';
 import { z } from 'zod';
 import { normalizeInstructions } from '../definition/normalize-instructions';
 import { buildDefinitionHash } from './build-definition-hash';
@@ -294,9 +294,24 @@ function dropUnknownTools(
 
   const names = collectHeldToolNames(tools, toolNames);
 
+  const renamed = tools.flatMap((from): TaskDefinitionWarning[] => {
+    const to = findRenamedToolName(from);
+
+    return to === null || names.unknown.includes(from)
+      ? []
+      : [{ kind: 'tool_renamed', definition, path: `tasks/${definition}/task.yaml`, from, to }];
+  });
+
   return {
     tools: names.held,
-    warnings: names.unknown.map((tool) => ({ kind: 'tool_dropped', definition, tool })),
+    warnings: [
+      ...renamed,
+      ...names.unknown.map((tool): TaskDefinitionWarning => ({
+        kind: 'tool_dropped',
+        definition,
+        tool,
+      })),
+    ],
   };
 }
 

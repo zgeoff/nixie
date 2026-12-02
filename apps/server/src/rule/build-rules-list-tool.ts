@@ -6,7 +6,7 @@ import type { ProposalContext } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 
-const rulesListToolName = 'rules.list';
+const rulesListToolName = 'rule.list';
 const sentencesSchema = { type: 'array', items: { type: 'string' } } as const;
 
 const conditionProperties = {

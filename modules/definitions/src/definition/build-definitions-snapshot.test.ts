@@ -17,13 +17,13 @@ test('it builds the canonical form and its hashes', () => {
     prompts: {},
     policy: {
       rules: [{ id: 'allow-reads', outcome: 'allow', effects: ['read', 'fetch', 'note'] }],
-      tools: [{ name: 'web_fetch', effects: ['fetch'], destinations: [] }],
+      tools: [{ name: 'web.fetch', effects: ['fetch'], destinations: [] }],
     },
   });
 
   expect(snapshot).toMatchInlineSnapshot(`
     {
-      "form": "{"conversation":{"skills":["tide-tables"]},"persona":"0cb77da5ed72ee52da2815cace63e7221ed3f3a3ca6bb1f8775f9e3f1b065575","policy":{"consent":{},"places":[],"rules":[{"effects":["read","fetch","note"],"id":"allow-reads","outcome":"allow"}],"tools":[{"destinations":[],"effects":["fetch"],"name":"web_fetch"}]},"skills":[{"name":"pdf-forms","origin":"vendored","skillHash":"b2"},{"name":"tide-tables","origin":"definitions","skillHash":"a1"}],"tasks":[{"hash":"e1","id":"book-dentist","origin":"definitions"},{"hash":"f2","id":"water-plants","origin":"definitions"}]}",
+      "form": "{"conversation":{"skills":["tide-tables"]},"persona":"0cb77da5ed72ee52da2815cace63e7221ed3f3a3ca6bb1f8775f9e3f1b065575","policy":{"consent":{},"places":[],"rules":[{"effects":["read","fetch","note"],"id":"allow-reads","outcome":"allow"}],"tools":[{"destinations":[],"effects":["fetch"],"name":"web.fetch"}]},"skills":[{"name":"pdf-forms","origin":"vendored","skillHash":"b2"},{"name":"tide-tables","origin":"definitions","skillHash":"a1"}],"tasks":[{"hash":"e1","id":"book-dentist","origin":"definitions"},{"hash":"f2","id":"water-plants","origin":"definitions"}]}",
       "persona": 
     "# Persona
 
@@ -31,10 +31,10 @@ test('it builds the canonical form and its hashes', () => {
     "
     ,
       "personaVersion": "0cb77da5ed72ee52da2815cace63e7221ed3f3a3ca6bb1f8775f9e3f1b065575",
-      "policyHash": "2b7f4c9e21d0feed5815d7d907cd231696123131060ea71c2264b57fb52a979e",
+      "policyHash": "c0611eb243ad03f76de89519b35596c58871e1708faa6678f0b4657455e224b3",
       "prompts": {},
       "sections": {},
-      "snapshotHash": "6bf9f7492fe91b1f24b40b0ea7c880b9e949a0ae15b018a817e5104cc2f0c737",
+      "snapshotHash": "cebe99aaa846698f599d7943578ee8ad1f51ca2264c509715bd3f7b6cf3e47d6",
       "tasks": [
         {
           "hash": "e1",
@@ -55,7 +55,7 @@ test('it gives the same snapshot for the same definitions', () => {
   const input = {
     persona: '# Persona\n',
     prompts: {},
-    policy: { rules: [{ id: 'allow-reads' }], tools: [{ name: 'web_fetch', effects: [] }] },
+    policy: { rules: [{ id: 'allow-reads' }], tools: [{ name: 'web.fetch', effects: [] }] },
     skills: [{ name: 'tide-tables', skillHash: 'hash-a', origin: 'definitions' as const }],
     conversationSkills: ['tide-tables'],
     tasks: [],
@@ -203,7 +203,7 @@ test('it gives declarations with keys in any order the same snapshot hash', () =
     prompts: {},
     policy: {
       rules: [{ id: 'allow-reads', outcome: 'allow' }],
-      tools: [{ name: 'web_fetch', effects: ['fetch'], execution: 'direct' }],
+      tools: [{ name: 'web.fetch', effects: ['fetch'], execution: 'direct' }],
     },
   });
 
@@ -215,7 +215,7 @@ test('it gives declarations with keys in any order the same snapshot hash', () =
     prompts: {},
     policy: {
       rules: [{ outcome: 'allow', id: 'allow-reads' }],
-      tools: [{ execution: 'direct', effects: ['fetch'], name: 'web_fetch' }],
+      tools: [{ execution: 'direct', effects: ['fetch'], name: 'web.fetch' }],
     },
   });
 
@@ -233,7 +233,7 @@ test('it sorts the rules by ID and the tools by name', () => {
     policy: {
       rules: [{ id: 'test.allow-send' }, { id: 'allow-reads' }],
       tools: [
-        { name: 'web_fetch', effects: ['fetch'] },
+        { name: 'web.fetch', effects: ['fetch'] },
         { name: 'memory_note', effects: ['note'] },
       ],
     },
@@ -242,7 +242,7 @@ test('it sorts the rules by ID and the tools by name', () => {
   expect(JSON.parse(snapshot.form)).toMatchObject({
     policy: {
       rules: [{ id: 'allow-reads' }, { id: 'test.allow-send' }],
-      tools: [{ name: 'memory_note' }, { name: 'web_fetch' }],
+      tools: [{ name: 'memory_note' }, { name: 'web.fetch' }],
     },
   });
 });
@@ -276,7 +276,7 @@ test('it changes the snapshot hash and the policy hash when a tool declaration c
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy: { rules: [], tools: [{ name: 'web_fetch', effects: ['fetch'] }] },
+    policy: { rules: [], tools: [{ name: 'web.fetch', effects: ['fetch'] }] },
   });
 
   const after = buildDefinitionsSnapshot({
@@ -285,7 +285,7 @@ test('it changes the snapshot hash and the policy hash when a tool declaration c
     tasks: [],
     persona: '# Persona\n',
     prompts: {},
-    policy: { rules: [], tools: [{ name: 'web_fetch', effects: ['fetch', 'send'] }] },
+    policy: { rules: [], tools: [{ name: 'web.fetch', effects: ['fetch', 'send'] }] },
   });
 
   expect(after.policyHash).not.toBe(before.policyHash);
@@ -316,10 +316,10 @@ test('it refuses a policy with 2 tools under one name', () => {
       policy: {
         rules: [],
         tools: [
-          { name: 'web_fetch', effects: ['fetch'] },
-          { name: 'web_fetch', effects: ['read'] },
+          { name: 'web.fetch', effects: ['fetch'] },
+          { name: 'web.fetch', effects: ['read'] },
         ],
       },
     }),
-  ).toThrowWithMessage(Error, 'the policy holds 2 entries with name web_fetch');
+  ).toThrowWithMessage(Error, 'the policy holds 2 entries with name web.fetch');
 });

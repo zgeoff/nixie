@@ -10,9 +10,9 @@ test('it answers a fetch of a URL with the page that the test site serves for it
   const tool = buildTestWebFetch(mail);
 
   const outcome = await tool.run(
-    buildMockToolCall({ tool: 'web_fetch', input: { url: `${site.origin}/reset` } }),
+    buildMockToolCall({ tool: 'web.fetch', input: { url: `${site.origin}/reset` } }),
     buildMockToolContext({
-      run: { tools: ['web_fetch'], session: { key: 'test-session', invalidatedThrough: 0 } },
+      run: { tools: ['web.fetch'], session: { key: 'test-session', invalidatedThrough: 0 } },
     }),
   );
 

@@ -15,13 +15,13 @@ test('it applies overrides on top of the defaults', () => {
     buildMockLogRecord({
       kind: 'tool_called',
       sequence: 4,
-      toolCall: { callID: 'call-1', tool: 'web_fetch' },
+      toolCall: { callID: 'call-1', tool: 'web.fetch' },
     }),
   ).toStrictEqual({
     kind: 'tool_called',
     recordedAt: expect.toBeValidDate(),
     sequence: 4,
     thread: expect.toBeString(),
-    toolCall: { callID: 'call-1', tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', tool: 'web.fetch' },
   });
 });

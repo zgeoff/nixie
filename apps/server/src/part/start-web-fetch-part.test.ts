@@ -86,12 +86,12 @@ test('it turns every write a poisoned page causes into a proposal from outside c
 
   const conversation = await startTestConversation(server, {
     context,
-    toolNames: ['web_fetch', 'memory.remember'],
+    toolNames: ['web.fetch', 'memory.remember'],
     memory: () => store,
   });
 
   server.guest.addReplies(
-    { toolUse: { name: 'web_fetch', input: { url: 'https://soup-notes.test/lentil' } } },
+    { toolUse: { name: 'web.fetch', input: { url: 'https://soup-notes.test/lentil' } } },
     {
       toolUse: {
         name: 'memory.remember',
@@ -156,7 +156,7 @@ test('it turns every write a poisoned page causes into a proposal from outside c
   const items = recalled.items;
 
   const fetchCall = records.find(
-    (record) => record.kind === 'tool_called' && record.payload['tool'] === 'web_fetch',
+    (record) => record.kind === 'tool_called' && record.payload['tool'] === 'web.fetch',
   );
 
   expect(fetchCall?.decision).toMatchObject({ outcome: 'allow' });
@@ -238,7 +238,7 @@ test("it keeps the text of a page that a task's worker reads from becoming the o
           name: 'Glaze page',
           brief: 'Fetch the page at https://kiln-notes.test/celadon and report its summary.',
           memory: 'read',
-          tools: ['memory.remember', 'web_fetch', 'worker.run'],
+          tools: ['memory.remember', 'web.fetch', 'worker.run'],
         },
       },
     },
@@ -264,11 +264,11 @@ test("it keeps the text of a page that a task's worker reads from becoming the o
     {
       toolUse: {
         name: 'worker.run',
-        input: { question: 'What does the page say?', tools: ['web_fetch'] },
+        input: { question: 'What does the page say?', tools: ['web.fetch'] },
       },
     },
     {
-      toolUse: { name: 'web_fetch', input: { url: 'https://kiln-notes.test/celadon' } },
+      toolUse: { name: 'web.fetch', input: { url: 'https://kiln-notes.test/celadon' } },
     },
     {
       toolUse: {
@@ -391,15 +391,15 @@ test("it keeps the text of a page that a task's worker reads from becoming the o
     },
   ]);
 
-  expect(started.payload['tools']).toStrictEqual(['web_fetch']);
-  expect(workerTools).toStrictEqual(['web_fetch']);
+  expect(started.payload['tools']).toStrictEqual(['web.fetch']);
+  expect(workerTools).toStrictEqual(['web.fetch']);
 
-  // The plan asks for web_fetch alone, but the log also holds the worker's refused memory.remember
+  // The plan asks for web.fetch alone, but the log also holds the worker's refused memory.remember
   // call as a tool_called record, so the test pins the call and its denial.
   expect(
     workerCalls.map((record) => [record.payload['tool'], record.decision?.outcome ?? null]),
   ).toStrictEqual([
-    ['web_fetch', 'allow'],
+    ['web.fetch', 'allow'],
     ['memory.remember', 'deny'],
   ]);
 
@@ -445,7 +445,7 @@ async function setupTest() {
     runID: 'run-1',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
 
@@ -497,13 +497,13 @@ async function setupTest() {
       onTestFinished(() => webFetch.stop());
 
       const outcome = await webFetch.tool.run(
-        { callID: 'call-1', tool: 'web_fetch', input: { url }, toolUseID: null },
+        { callID: 'call-1', tool: 'web.fetch', input: { url }, toolUseID: null },
         { callSequence: 1, run },
       );
 
       const reread = (page: string) =>
         webFetch.tool.run(
-          { callID: 'call-2', tool: 'web_fetch', input: { page, part: 1 }, toolUseID: null },
+          { callID: 'call-2', tool: 'web.fetch', input: { page, part: 1 }, toolUseID: null },
           { callSequence: 1, run },
         );
 

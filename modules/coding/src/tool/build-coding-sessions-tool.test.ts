@@ -25,7 +25,7 @@ test('it lists every session that has not ended, each with a short ID and no tas
 
   ctx.adapter.addSession({ id: 'cloud.3f9a1c2e.11aa22bb', name: 'old spike', state: 'ended' });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   expect(listed.outcome).toStrictEqual({
     status: 'ok',
@@ -62,7 +62,7 @@ test('it never puts the session ID of the system in the result', async () => {
     state: 'idle',
   });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   expect(JSON.stringify(listed.outcome)).not.toContain('7c1d0e55');
 });
@@ -77,8 +77,8 @@ test('it gives a session the same short ID across two listings', async () => {
     state: 'idle',
   });
 
-  const first = await ctx.callTool(claim, 'coding.sessions', {});
-  const second = await ctx.callTool(claim, 'coding.sessions', {});
+  const first = await ctx.callTool(claim, 'coding.list_sessions', {});
+  const second = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   expect(second.outcome).toStrictEqual(first.outcome);
 });
@@ -93,7 +93,7 @@ test('it names the coding task that joined a session in boundTo', async () => {
     state: 'idle',
   });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   const shortID = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'];
 
@@ -108,7 +108,7 @@ test('it names the coding task that joined a session in boundTo', async () => {
   await ctx.runActions();
   await ctx.runSteps();
 
-  const relisted = await ctx.callTool(claim, 'coding.sessions', {});
+  const relisted = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   expect(relisted.outcome).toStrictEqual({
     status: 'ok',
@@ -133,7 +133,7 @@ test('it gives an error outcome with the reason when the system refuses the list
 
   ctx.adapter.replyNext('list', { status: 'refused', canClear: true, reason: 'host_asleep' });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   expect(listed.outcome).toStrictEqual({
     status: 'error',
@@ -144,7 +144,7 @@ test('it gives an error outcome with the reason when the system refuses the list
 test('it gives an error outcome for an adapter that is not its own', async () => {
   const ctx = await setupTest();
   const claim = await ctx.claimConversation();
-  const listed = await ctx.callTool(claim, 'coding.sessions', { adapter: 'other' });
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', { adapter: 'other' });
 
   expect(listed.outcome).toStrictEqual({ status: 'error', message: 'The adapter must be atc.' });
 });

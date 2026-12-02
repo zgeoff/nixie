@@ -42,7 +42,7 @@ const foldOutput = {
 
 export function buildFoldTool(memory: Pick<ModelWriteStore, 'writes'>): ToolDefinition {
   return {
-    name: 'memory.fold',
+    name: 'memory.set_fold',
     description:
       'Sets which 3 items a folded row of the memory index shows for a topic: the newest, which ' +
       'is the default, or the oldest. The setting covers the topic and the sub-topics under it ' +
@@ -89,7 +89,7 @@ async function runFoldCall(
       subject: input.subject,
       topic: input.topic,
       order: input.order,
-      caller: buildWriteCaller(context, 'memory.fold'),
+      caller: buildWriteCaller(context, 'memory.set_fold'),
     });
 
     return { status: 'ok', result: { status: 'applied', topic, order: input.order } };

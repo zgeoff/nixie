@@ -26,11 +26,11 @@ async function setupTest() {
         }
       }),
     runList: (input: object = {}) =>
-      list.run(buildReminderToolCall('reminders.list', input), buildMockToolContext()),
+      list.run(buildReminderToolCall('reminder.list', input), buildMockToolContext()),
   };
 }
 
-test('#reminders.list is allowed under the starter rules with no approval', async () => {
+test('#reminder.list is allowed under the starter rules with no approval', async () => {
   const ctx = await setupTest();
 
   const tool = buildRemindersListTool(ctx.reminders);
@@ -38,8 +38,8 @@ test('#reminders.list is allowed under the starter rules with no approval', asyn
 
   const decided = await decide(
     buildPolicyCall({
-      tool: 'reminders.list',
-      toolList: ['reminders.list'],
+      tool: 'reminder.list',
+      toolList: ['reminder.list'],
       context: 'conversation',
     }),
   );
@@ -47,7 +47,7 @@ test('#reminders.list is allowed under the starter rules with no approval', asyn
   expect(decided.decision).toMatchObject({ outcome: 'allow' });
 });
 
-test('#reminders.list lists a reminder with its ID, words, state and next fire', async () => {
+test('#reminder.list lists a reminder with its ID, words, state and next fire', async () => {
   const ctx = await setupTest();
 
   await ctx.addReminders(1);
@@ -72,7 +72,7 @@ test('#reminders.list lists a reminder with its ID, words, state and next fire',
   });
 });
 
-test('#reminders.list pages over 200 reminders and lists each once, the newest set first', async () => {
+test('#reminder.list pages over 200 reminders and lists each once, the newest set first', async () => {
   const ctx = await setupTest();
 
   await ctx.addReminders(200);
@@ -101,12 +101,12 @@ test('#reminders.list pages over 200 reminders and lists each once, the newest s
   expect(names).toStrictEqual(Array.from({ length: 200 }, (_, index) => `Reminder ${199 - index}`));
 });
 
-test('#reminders.list refuses a cursor it did not give', async () => {
+test('#reminder.list refuses a cursor it did not give', async () => {
   const ctx = await setupTest();
   const outcome = await ctx.runList({ cursor: 'junk' });
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'that cursor is not one reminders.list gave; call reminders.list again with no cursor',
+    message: 'that cursor is not one reminder.list gave; call reminder.list again with no cursor',
   });
 });

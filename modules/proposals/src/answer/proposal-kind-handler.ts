@@ -54,7 +54,7 @@ export interface ProposalAnswerInput {
   readonly trust?: 'read' | 'act' | undefined;
   readonly placeHash?: string | undefined;
 
-  // The places of a places.propose card that stay ticked, by their place in the list. Absent, every
+  // The places of a place.propose card that stay ticked, by their place in the list. Absent, every
   // place is ticked.
   readonly tickedPlaces?: readonly number[] | undefined;
 
@@ -128,7 +128,7 @@ export type ApplyOutcome =
       // the ID the apply made, such as memory's approval; goes into the settlement
       readonly usedBy: string | null;
 
-      // the family's own line for the proposer, such as "call skill_reload"
+      // the family's own line for the proposer, such as "call skill.reload"
       readonly detail: string | null;
 
       // the stakes of the other proposers of a merged proposal, which also hear the settlement
@@ -200,7 +200,7 @@ export interface ProposalBody {
     readonly actHash: string;
   };
 
-  // The places that a places.propose card lists, which the user ticks or unticks
+  // The places that a place.propose card lists, which the user ticks or unticks
   readonly places?: {
     readonly words: string;
     readonly trust: 'read' | 'act';

@@ -8,7 +8,7 @@ import type { CodingAdapter, CodingContext } from '../types';
 
 const inputSchema = z.strictObject({ adapter: z.string().exactOptional() });
 
-// coding.sessions: every session in reach that has not ended, each named by a short ID that it
+// coding.list_sessions: every session in reach that has not ended, each named by a short ID that it
 // keeps across listings, with the task that binds it. The adapter's session IDs never reach the
 // result.
 export function buildCodingSessionsTool(

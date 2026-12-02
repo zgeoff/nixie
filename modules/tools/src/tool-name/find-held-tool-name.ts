@@ -1,8 +1,22 @@
+import { findRenamedToolName } from './renamed-tool-names';
 import { toSDKToolName } from './to-sdk-tool-name';
 
 // The model sees each tool by its SDK name, so a tool list may name a tool either way. A list that
-// holds `<server>.*` holds every tool of that server by its own name.
+// holds `<server>.*` holds every tool of that server by its own name. A list that still names a
+// tool by the name of an earlier release holds the tool that replaced it.
 export function findHeldToolName(name: string, toolNames: readonly string[]): string | null {
+  const direct = findDirectToolName(name, toolNames);
+
+  if (direct !== null) {
+    return direct;
+  }
+
+  const renamed = findRenamedToolName(name);
+
+  return renamed === null ? null : findDirectToolName(renamed, toolNames);
+}
+
+function findDirectToolName(name: string, toolNames: readonly string[]): string | null {
   if (toolNames.includes(name)) {
     return name;
   }

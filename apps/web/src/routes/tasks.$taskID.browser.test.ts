@@ -213,7 +213,7 @@ test('it shows a payload past the clip limit cut, and loads it whole from its co
     toolCall: {
       callID: 'call-1',
       input: { url: 'https://cafe-list.test/north' },
-      tool: 'web_fetch',
+      tool: 'web.fetch',
     },
   });
 
@@ -247,7 +247,7 @@ test('it shows a payload past the clip limit cut, and loads it whole from its co
 
   const readShownLength = `
     (() => {
-      const label = [...document.querySelectorAll('section[aria-label="web_fetch"] button')]
+      const label = [...document.querySelectorAll('section[aria-label="web.fetch"] button')]
         .map((button) => button.textContent)
         .find((text) => text.startsWith('Show all'));
 

@@ -358,7 +358,7 @@ test('it sends a changed event with the approvals topic when a prompt override i
   await ctx.promptWriteTool.run(
     buildMockToolCall({
       callID: 'call-1',
-      tool: 'prompt_write',
+      tool: 'prompt.write',
       input: {
         id: 'compaction',
         entry: { safety: 'prompts/compaction-safety.md' },

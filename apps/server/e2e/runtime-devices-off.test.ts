@@ -39,8 +39,8 @@ test('it registers the device tools when the config has a devices section, so th
   const names = z.array(z.string()).parse(reply);
 
   expect(names.filter((name) => /^devices?\./u.test(name))).toIncludeAllMembers([
-    'devices.list',
-    'devices.watch',
+    'device.list',
+    'device.watch',
   ]);
 });
 

@@ -1,7 +1,7 @@
 import type { PlaceNarrowingActivity } from './build-activity';
 import type { LiveRecord } from './use-live-records';
 
-// One entry per places.narrow notice, in record order.
+// One entry per place.narrow notice, in record order.
 export function collectPlaceNarrowings(
   records: readonly LiveRecord[],
 ): readonly PlaceNarrowingActivity[] {

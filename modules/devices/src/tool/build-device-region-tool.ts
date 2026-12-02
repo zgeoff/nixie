@@ -17,7 +17,7 @@ import { writeRegion } from './write-region';
 const regionInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
     region: { type: 'string', minLength: 1, description: 'the name of a region of its layout' },
     content: {
       type: 'object',
@@ -62,7 +62,7 @@ const regionInput = {
           minLength: 1,
           maxLength: regionHTMLLimit,
           description:
-            'for a page: the markup of its body, with inline script and style. The page has no network, and no files but its approved packages and declared images. It reads `nixie`: nixie.send(name, data, { wake }) sends an event to the conversation, nixie.onMessage(fn) takes each device.sendToPage message, nixie.data(url) gives a declared fetch, nixie.image(id) gives the URL of a declared image, and nixie.size() gives the region size in CSS pixels',
+            'for a page: the markup of its body, with inline script and style. The page has no network, and no files but its approved packages and declared images. It reads `nixie`: nixie.send(name, data, { wake }) sends an event to the conversation, nixie.onMessage(fn) takes each device.send_to_page message, nixie.data(url) gives a declared fetch, nixie.image(id) gives the URL of a declared image, and nixie.size() gives the region size in CSS pixels',
         },
         images: {
           type: 'array',
@@ -75,7 +75,7 @@ const regionInput = {
           items: { type: 'string' },
           maxItems: regionPackagesLimit,
           description:
-            'for a page: the approved packages it loads, each as name@version. device.addPackage asks the owner to approve one; a call that names a package nobody approved is refused with UNKNOWN_PACKAGE and changes nothing. The page loads a file of a package it names from /rpc/device/packages/<name>@<version>/<path>, with a script element or an @import inside a style element',
+            'for a page: the approved packages it loads, each as name@version. device.add_package asks the owner to approve one; a call that names a package nobody approved is refused with UNKNOWN_PACKAGE and changes nothing. The page loads a file of a package it names from /rpc/device/packages/<name>@<version>/<path>, with a script element or an @import inside a style element',
         },
         fetches: {
           type: 'array',
@@ -144,7 +144,7 @@ export function buildDeviceRegionTool(options: DeviceToolOptions): ToolDefinitio
       'value that the device keeps fresh by itself: a clock, or a countdown to a time. A page ' +
       "(kind html) is the assistant's own markup and script, which runs sealed in the region with " +
       'no network, except that it loads the approved packages it names and reads the fetches it ' +
-      'declares: device.sendToPage sends it messages, its events come back to the conversation, ' +
+      'declares: device.send_to_page sends it messages, its events come back to the conversation, ' +
       'and device.preview shows its errors, among them each fetch that was refused. After ' +
       '`minutes` the region goes blank, or with then: previous shows again the content this call ' +
       'replaced, when its own minutes have not passed. Without `minutes` the region keeps the ' +

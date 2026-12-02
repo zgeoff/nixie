@@ -6,7 +6,7 @@ import { erasureNotStartedMessage, stuckForgetsOutput, stuckForgetsResults } fro
 // Declares read, so the starter rule that allows reads lets it through in the conversation.
 export function buildForgetStuckTool(readPort: () => ErasureStuckPort | null): ToolDefinition {
   return {
-    name: 'forget.stuck',
+    name: 'forget.list_stuck',
     description:
       'Lists each forget that has stayed open past the stuck threshold, which is 5 minutes ' +
       'unless the owner set another. A stuck forget has hidden its target, but a step of its ' +

@@ -186,7 +186,7 @@ const planText = [
 
 async function showOnDevice(deps: CallStepDependencies): Promise<void> {
   deps.model.addReplies(
-    { toolUse: { name: 'mcp__nixie__devices_list', input: {} }, when: isCallTurn },
+    { toolUse: { name: 'mcp__nixie__device_list', input: {} }, when: isCallTurn },
     {
       toolUse: {
         name: 'mcp__nixie__device_show',

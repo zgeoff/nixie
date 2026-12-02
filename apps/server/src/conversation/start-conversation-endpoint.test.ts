@@ -19,14 +19,14 @@ function setupTest() {
   };
 }
 
-test('it serves prompt_read to the conversation, which returns the built-in compaction prompt', async () => {
+test('it serves prompt.read to the conversation, which returns the built-in compaction prompt', async () => {
   const base = setupTest();
 
   const ctx = await base.startNixie();
   const api = await createTestClient(ctx);
 
   ctx.guest.addReplies(
-    { toolUse: { name: 'prompt_read', input: { id: 'compaction' } } },
+    { toolUse: { name: 'prompt.read', input: { id: 'compaction' } } },
     { text: 'Read it.' },
   );
 
@@ -38,7 +38,7 @@ test('it serves prompt_read to the conversation, which returns the built-in comp
 
   const answer: unknown = JSON.parse(read.result);
 
-  expect(read.name).toBe('prompt_read');
+  expect(read.name).toBe('prompt.read');
 
   expect(answer).toMatchObject({
     structuredContent: {
@@ -134,7 +134,7 @@ test.each([
   );
 });
 
-test('it refuses a prompt_write proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
+test('it refuses a prompt.write proposal whose template reads a path the prompt does not accept, and keeps no proposal', async () => {
   const nixie = await startInProcessNixie({
     extraDefinitions: [
       'export:',
@@ -149,7 +149,7 @@ test('it refuses a prompt_write proposal whose template reads a path the prompt 
   nixie.guest.addReplies(
     {
       toolUse: {
-        name: 'prompt_write',
+        name: 'prompt.write',
         input: {
           id: 'compaction',
           entry: { _template: '{{ parts.instruction }}\n{{ owner.birthday }}' },
@@ -171,7 +171,7 @@ test('it refuses a prompt_write proposal whose template reads a path the prompt 
 
   const pending = await runHostCommand(nixie.configPath, ['prompt-pending']);
 
-  expect(written.name).toBe('prompt_write');
+  expect(written.name).toBe('prompt.write');
 
   expect(answer).toMatchObject({
     isError: true,
@@ -224,7 +224,7 @@ test('it starts a task from the conversation, and lists it under the name the co
   );
 });
 
-test('it refuses a task start from the conversation that gives the task tasks.definitions', async () => {
+test('it refuses a task start from the conversation that gives the task task.list_definitions', async () => {
   const base = setupTest();
 
   const ctx = await base.startNixie();
@@ -238,7 +238,7 @@ test('it refuses a task start from the conversation that gives the task tasks.de
         input: {
           name: 'Chore check',
           brief: 'List the chores that run each week.',
-          tools: ['tasks.definitions'],
+          tools: ['task.list_definitions'],
         },
       },
     },
@@ -260,7 +260,7 @@ test('it refuses a task start from the conversation that gives the task tasks.de
         {
           type: 'text',
           text: expect.stringMatching(
-            /^only the conversation can use tasks\.definitions, so nixie started nothing\./u,
+            /^only the conversation can use task\.list_definitions, so nixie started nothing\./u,
           ),
         },
       ],
@@ -268,10 +268,12 @@ test('it refuses a task start from the conversation that gives the task tasks.de
     },
   });
 
-  expect(refused?.result).not.toInclude('tasks.definitions or mcp__nixie__tasks_definitions');
+  expect(refused?.result).not.toInclude(
+    'task.list_definitions or mcp__nixie__task_list_definitions',
+  );
 });
 
-test("it lists the conversation's reminders to a started task that holds reminders.list", async () => {
+test("it lists the conversation's reminders to a started task that holds reminder.list", async () => {
   const base = setupTest();
 
   const ctx = await base.startNixie();
@@ -295,7 +297,7 @@ test("it lists the conversation's reminders to a started task that holds reminde
         input: {
           name: 'Reminder check',
           brief: 'Read the reminders that wait.',
-          tools: ['reminders.list'],
+          tools: ['reminder.list'],
         },
       },
     },
@@ -304,14 +306,14 @@ test("it lists the conversation's reminders to a started task that holds reminde
 
   ctx.guest.addKindReplies(
     'worker',
-    { toolUse: { name: 'reminders.list', input: {} } },
+    { toolUse: { name: 'reminder.list', input: {} } },
     { text: 'Listed.' },
   );
 
   await sendClientMessage(api.client, { text: 'Remind me to water the ferns.' }, 'Started.');
-  await waitForCondition(() => ctx.toolResults.some((result) => result.name === 'reminders.list'));
+  await waitForCondition(() => ctx.toolResults.some((result) => result.name === 'reminder.list'));
 
-  const listed = ctx.toolResults.find((result) => result.name === 'reminders.list');
+  const listed = ctx.toolResults.find((result) => result.name === 'reminder.list');
 
   expect(listed?.result).toInclude('Water the ferns');
   expect(listed?.result).not.toInclude('"isError":true');
@@ -580,7 +582,7 @@ test("it serves search to the conversation with the key from the secrets file, s
   });
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'low tide today' } } },
+    { toolUse: { name: 'web.search', input: { query: 'low tide today' } } },
     { text: 'Low tide is at 13:40.' },
   );
 
@@ -650,7 +652,7 @@ test('it charges and records the one search price that the config sets, and the 
   });
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'low tide today' } } },
+    { toolUse: { name: 'web.search', input: { query: 'low tide today' } } },
     { text: 'Low tide is at 13:40.' },
   );
 
@@ -662,7 +664,7 @@ test('it charges and records the one search price that the config sets, and the 
 
   const result = records.find((record) => record.kind === 'tool_result');
 
-  const day = await readHostLedger(nixie.configPath, 'search-day');
+  const day = await readHostLedger(nixie.configPath, 'web.search-day');
 
   expect(result?.toolCall).toMatchObject({ content: { hidden: { costUSD: 0.015 } } });
   expect(day.spentMicros).toBe(15_000);
@@ -719,7 +721,7 @@ test('it keeps the search key out of every record, log event and sandbox', async
   });
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Every 30 minutes.' },
   );
 
@@ -765,8 +767,8 @@ test('it refuses the second search of a day under the cap of 1 the configuration
   await kagiStore.keys.create({ key: 'kagi-key-a' });
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
-    { toolUse: { name: 'search', input: { query: 'bus timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'bus timetable' } } },
     { text: 'Searched twice.' },
   );
 
@@ -776,7 +778,7 @@ test('it refuses the second search of a day under the cap of 1 the configuration
   const result: unknown = JSON.parse(refused?.result ?? '{}');
 
   expect({ name: refused?.name, result }).toStrictEqual({
-    name: 'search',
+    name: 'web.search',
     result: {
       _meta: {
         'io.modelcontextprotocol/serverInfo': { name: 'nixie', version: expect.any(String) },
@@ -807,21 +809,21 @@ test('it charges a search to its day and month budgets before Kagi sees it', asy
   await kagiStore.keys.create({ key: 'kagi-key-a' });
 
   kagiStore.hooks.onRequest = async () => {
-    const day = await readHostLedger(nixie.configPath, 'search-day');
-    const month = await readHostLedger(nixie.configPath, 'search-month');
+    const day = await readHostLedger(nixie.configPath, 'web.search-day');
+    const month = await readHostLedger(nixie.configPath, 'web.search-month');
 
     seen.push({ day: day.spentMicros, month: month.spentMicros });
   };
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Searched.' },
   );
 
   await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Searched.');
 
-  const day = await readHostLedger(nixie.configPath, 'search-day');
-  const month = await readHostLedger(nixie.configPath, 'search-month');
+  const day = await readHostLedger(nixie.configPath, 'web.search-day');
+  const month = await readHostLedger(nixie.configPath, 'web.search-month');
 
   expect(seen).toStrictEqual([{ day: 12_000, month: 12_000 }]);
   expect(day.spentMicros).toBe(12_000);
@@ -837,14 +839,14 @@ test('it credits both charges of a search that Kagi fails', async () => {
   const api = await createTestClient(nixie);
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Failed.' },
   );
 
   await sendClientMessage(api.client, { text: 'How do I get to Manly?' }, 'Failed.');
 
-  const day = await readHostLedger(nixie.configPath, 'search-day');
-  const month = await readHostLedger(nixie.configPath, 'search-month');
+  const day = await readHostLedger(nixie.configPath, 'web.search-day');
+  const month = await readHostLedger(nixie.configPath, 'web.search-month');
 
   expect(kagiStore.requests.findMany()).toHaveLength(1);
   expect(day.spentMicros).toBe(0);
@@ -859,8 +861,8 @@ test('it refuses a search whose day budget is full, with the budget notice, and 
     extraSecrets: ['connector_credentials:', '  search: kagi-key-a'],
     beforeStart: (files) =>
       seedPaidBudgetSpend(files, {
-        tool: 'search',
-        budgetID: 'search-day',
+        tool: 'web.search',
+        budgetID: 'web.search-day',
         amountMicros: 5_000_000,
       }),
   });
@@ -870,7 +872,7 @@ test('it refuses a search whose day budget is full, with the budget notice, and 
   await kagiStore.keys.create({ key: 'kagi-key-a' });
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Refused.' },
   );
 
@@ -890,13 +892,13 @@ test('it refuses a search whose day budget is full, with the budget notice, and 
     content: [
       {
         type: 'text',
-        text: 'budget reached: search-day. Resets at midnight.',
+        text: 'budget reached: web.search-day. Resets at midnight.',
       },
     ],
     isError: true,
   });
 
-  expect(noticeMessage).toBe('budget reached: search-day. Resets at midnight.');
+  expect(noticeMessage).toBe('budget reached: web.search-day. Resets at midnight.');
   expect(kagiStore.requests.findMany()).toHaveLength(0);
 });
 
@@ -914,8 +916,8 @@ test('it counts a search that Kagi fails against the daily cap, and refuses the 
   const api = await createTestClient(nixie);
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
-    { toolUse: { name: 'search', input: { query: 'bus timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'bus timetable' } } },
     { text: 'Searched twice.' },
   );
 
@@ -923,7 +925,7 @@ test('it counts a search that Kagi fails against the daily cap, and refuses the 
 
   const refused = nixie.toolResults.at(-1);
 
-  const day = await readHostLedger(nixie.configPath, 'search-day');
+  const day = await readHostLedger(nixie.configPath, 'web.search-day');
 
   expect(refused?.result).toInclude('the search cap of 1 calls a day is reached');
   expect(kagiStore.requests.findMany()).toHaveLength(1);
@@ -956,7 +958,7 @@ test('it offers no search tool when the configuration names no search credential
 
   gate.resolve();
 
-  expect(names).not.toContain('search');
+  expect(names).not.toContain('web.search');
 });
 
 test('it lets no registered tool run a call that no rule in force allows', async () => {
@@ -1098,7 +1100,7 @@ test('it makes the one attempt that the deployment allows at a search that Kagi 
   kagiStore.hooks.failWith = 503;
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Failed.' },
   );
 
@@ -1133,7 +1135,7 @@ test('it tries a search again after a server error, up to the attempts that the 
   kagiStore.hooks.failWith = 503;
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Failed.' },
   );
 
@@ -1163,7 +1165,7 @@ test('it returns the search of a retry that follows a server error as a success'
   kagiStore.hooks.failFirst = [{ status: 503 }];
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Every 30 minutes.' },
   );
 
@@ -1206,7 +1208,7 @@ test('it waits the Retry-After time of a rate limit that Kagi answers, and then 
   kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 2 }];
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Every 30 minutes.' },
   );
 
@@ -1236,7 +1238,7 @@ test('it returns a rate limit at once with its retry time when the Retry-After o
   kagiStore.hooks.failFirst = [{ status: 429, retryAfterSeconds: 600 }];
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Limited.' },
   );
 
@@ -1272,7 +1274,7 @@ test('it stops trying a search again when the wait would pass the time budget th
   kagiStore.hooks.failWith = 503;
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Failed.' },
   );
 
@@ -1296,7 +1298,7 @@ test("it cuts Kagi's message to the length that the deployment sets", async () =
   const api = await createTestClient(nixie);
 
   nixie.guest.addReplies(
-    { toolUse: { name: 'search', input: { query: 'ferry timetable' } } },
+    { toolUse: { name: 'web.search', input: { query: 'ferry timetable' } } },
     { text: 'Refused.' },
   );
 

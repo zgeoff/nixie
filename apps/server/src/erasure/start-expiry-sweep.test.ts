@@ -98,7 +98,7 @@ function setupTest() {
 
           await writeFile(
             join(definitions, 'rules', 'start.yaml'),
-            'allow-tools:\n  outcome: allow\n  tools: [time.now, log.forget]\n',
+            'allow-tools:\n  outcome: allow\n  tools: [time.now, forget.message]\n',
           );
         },
       });
@@ -122,7 +122,7 @@ function setupTest() {
       nixie.guest.addKindReplies(
         'conversation',
         { toolUse: { name: 'time.now', input: {} } },
-        { toolUse: { name: 'log.forget', input: { record: String(reply.sequence) } } },
+        { toolUse: { name: 'forget.message', input: { record: String(reply.sequence) } } },
         { text: 'Removed it.' },
       );
 
@@ -216,7 +216,7 @@ test('it expires the tool result and the connector result of a past run at the n
   const second = await again.waitForExit();
 
   const isForgetOutcome = (record: (typeof first.records)[number]) =>
-    record.kind === 'action.outcome' && record.payload['tool'] === 'log.forget';
+    record.kind === 'action.outcome' && record.payload['tool'] === 'forget.message';
 
   const expirable = first.records.filter(
     (record) =>

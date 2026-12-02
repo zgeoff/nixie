@@ -123,7 +123,7 @@ export interface StepActivity {
   // the places that calls of the step acted at, which an act place allowed
   readonly placeActs?: readonly PlaceActActivity[];
 
-  // the places that a places.narrow call of the step lowered or removed
+  // the places that a place.narrow call of the step lowered or removed
   readonly placeNarrowings?: readonly PlaceNarrowingActivity[];
 
   readonly memories?: readonly RecalledMemory[];

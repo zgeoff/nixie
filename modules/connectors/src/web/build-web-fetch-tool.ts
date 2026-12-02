@@ -160,7 +160,7 @@ export function buildWebFetchTool(
   };
 
   return {
-    name: 'web_fetch',
+    name: 'web.fetch',
     description:
       'Fetches one public web page and returns its final URL, status code, content type and ' +
       'text. An http URL is tried over https first, and the final URL shows the scheme that ' +

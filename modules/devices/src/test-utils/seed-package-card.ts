@@ -19,7 +19,7 @@ export async function seedPackageCard(context: APIContext): Promise<{ readonly s
         callID: 'call-1',
         runID: 'run-1',
         toolUseID: null,
-        tool: 'device.addPackage',
+        tool: 'device.add_package',
       }),
       erasable: { input },
       attachments: [
@@ -41,7 +41,7 @@ export async function seedPackageCard(context: APIContext): Promise<{ readonly s
     definitions: context.definitions(),
     thread: 'conversation',
     callSequence: called.sequence,
-    tool: 'device.addPackage',
+    tool: 'device.add_package',
     effects: ['install_package'],
     cause: 'always_ask',
     input,

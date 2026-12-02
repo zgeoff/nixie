@@ -139,7 +139,7 @@ async function setupTest() {
         seed: buildSeeder(host),
         workerTool: worker.buildTool({
           memoryTools: { read: ['memory.recall'], write: ['memory.remember'] },
-          conversationTools: ['log.forget'],
+          conversationTools: ['forget.message'],
           models: [],
         }),
         writeMessage: (taskID: string, text: string) =>

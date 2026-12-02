@@ -226,7 +226,7 @@ async function setupTest(config: SetupConfig = {}) {
 
   const tool = worker.buildTool({
     memoryTools: { read: ['memory.recall'], write: ['memory.remember'] },
-    conversationTools: ['log.forget'],
+    conversationTools: ['forget.message'],
     models: [
       { name: 'big', profile: 'big-direct', description: 'Slower and stronger.', missing: [] },
     ],
@@ -537,11 +537,11 @@ test('it starts the tool run of a worker with the skills its call names, the too
 
   await ctx.callWorker(
     { question: 'When is low tide?', skills: ['tide-tables'] },
-    { tools: ['notes_read', 'skill_read'], skills: ['bird-log', 'tide-tables'] },
+    { tools: ['notes_read', 'skill.read'], skills: ['bird-log', 'tide-tables'] },
   );
 
   expect(ctx.startedRuns.map((run) => ({ tools: run.tools, skills: run.skills }))).toStrictEqual([
-    { tools: ['skill_read'], skills: ['tide-tables'] },
+    { tools: ['skill.read'], skills: ['tide-tables'] },
   ]);
 
   expect(ctx.guest.turns.map((turn) => turn.systemPrompt)).toStrictEqual([
@@ -556,7 +556,7 @@ test('it starts the tool run of a worker with no skill when its call names none'
 
   await ctx.callWorker(
     { question: 'Which cafes are open?' },
-    { tools: ['notes_read', 'skill_read'], skills: ['bird-log'] },
+    { tools: ['notes_read', 'skill.read'], skills: ['bird-log'] },
   );
 
   expect(ctx.startedRuns.map((run) => run.skills)).toStrictEqual([[]]);
@@ -572,7 +572,7 @@ test('it refuses a skill outside the list of its caller, and starts no sandbox',
 
   const outcome = await ctx.callWorker(
     { question: 'Which?', skills: ['bird-log'] },
-    { tools: ['notes_read', 'skill_read'], skills: ['tide-tables'] },
+    { tools: ['notes_read', 'skill.read'], skills: ['tide-tables'] },
   );
 
   expect(outcome).toStrictEqual({
@@ -587,11 +587,11 @@ test('it refuses a skill outside the list of its caller, and starts no sandbox',
 
 test('it refuses a tool that the caller does not hold, and starts no sandbox', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.callWorker({ question: 'Which?', tools: ['web_fetch'] });
+  const outcome = await ctx.callWorker({ question: 'Which?', tools: ['web.fetch'] });
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: expect.toInclude('you do not hold web_fetch'),
+    message: expect.toInclude('you do not hold web.fetch'),
   });
 
   const owners = await ctx.readOwners();

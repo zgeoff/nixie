@@ -33,7 +33,7 @@ test('#writeLinkedText replaces each mark with the tag of its link and keeps no 
   expect(text).toBe('Tap Reset password [L1 · pier.test/reset].');
 });
 
-test('#writeLinkedText stores each target where web_fetch reads a link of the session', async () => {
+test('#writeLinkedText stores each target where web.fetch reads a link of the session', async () => {
   const ctx = await setupTest();
 
   await writeLinkedText(ctx.log, ctx.run, {

@@ -19,7 +19,7 @@ test('it queues a layout of 3 regions and the content of each, naming the listed
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [
       'mcp__nixie__device_layout',
       {
@@ -79,7 +79,7 @@ test('it queues a replacement of the text of the second region', () => {
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [
       'mcp__nixie__device_region',
       {
@@ -112,7 +112,7 @@ test.each([
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [row.tool, { device: 'dk4m7q2w9x', name: 'evening' }],
   ]);
 });
@@ -135,7 +135,7 @@ test('it queues a layout of 2 regions that keeps the note, and fills the new one
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [
       'mcp__nixie__device_layout',
       {
@@ -177,7 +177,7 @@ test('it queues a preview of the listed device', () => {
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     ['mcp__nixie__device_preview', { device: 'dk4m7q2w9x' }],
   ]);
 });
@@ -200,7 +200,7 @@ test('it queues a page for the pond, and a retained message into it', () => {
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [
       'mcp__nixie__device_region',
       {
@@ -209,9 +209,9 @@ test('it queues a page for the pond, and a retained message into it', () => {
         content: { kind: 'html', html: expect.stringContaining('nixie.onMessage') },
       },
     ],
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [
-      'mcp__nixie__device_sendToPage',
+      'mcp__nixie__device_send_to_page',
       { device: 'dk4m7q2w9x', region: 'pond', data: { text: 'hello' }, retain: true },
     ],
   ]);
@@ -235,7 +235,7 @@ test('it queues a page for the pond that names the approved package and the decl
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__devices_list', {}],
+    ['mcp__nixie__device_list', {}],
     [
       'mcp__nixie__device_region',
       {
@@ -260,6 +260,6 @@ test('it queues the install of the ripple-count package', () => {
   });
 
   expect(calls).toStrictEqual([
-    ['mcp__nixie__device_addPackage', { name: 'ripple-count', version: '1.0.0' }],
+    ['mcp__nixie__device_add_package', { name: 'ripple-count', version: '1.0.0' }],
   ]);
 });

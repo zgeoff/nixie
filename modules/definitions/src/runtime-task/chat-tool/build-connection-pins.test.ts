@@ -79,7 +79,7 @@ function setupTest() {
       };
 
       const registry = buildToolRegistry([
-        ...['tasks.list', 'task.message', 'task.report'].map((name) =>
+        ...['task.list', 'task.message', 'task.report'].map((name) =>
           buildMockToolDefinition({ name, execution: 'direct', declaration }),
         ),
         buildMockToolDefinition({
@@ -370,5 +370,5 @@ test('it lists a pinned job run no connector tool once every connection its vers
     return found.tools.map((tool) => tool.name);
   });
 
-  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report']);
+  expect(offered).toStrictEqual(['task.list', 'task.message', 'task.report']);
 });

@@ -76,7 +76,7 @@ test('#reminder.update refuses an unknown ID', async () => {
     result: {
       refused: {
         code: 'UNKNOWN_REMINDER',
-        sentence: 'No reminder has the ID nope. Call reminders.list to see the IDs.',
+        sentence: 'No reminder has the ID nope. Call reminder.list to see the IDs.',
       },
     },
     refusalCode: 'UNKNOWN_REMINDER',

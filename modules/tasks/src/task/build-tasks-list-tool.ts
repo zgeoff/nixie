@@ -50,7 +50,7 @@ export function buildTasksListTool(
   messaging: Pick<TaskMessaging, 'directory'>,
 ): ToolDefinition {
   return {
-    name: 'tasks.list',
+    name: 'task.list',
     description:
       'Lists the other tasks you can message with task.message, the most recently active first: ' +
       "each task's ID, name, state, model, brief and last activity, and the ID of the task it " +
@@ -160,7 +160,7 @@ export function buildTasksListTool(
         if (task === undefined) {
           return {
             status: 'error',
-            message: `no task you can list has the ID ${input.taskID}; call tasks.list with no taskID to see the IDs`,
+            message: `no task you can list has the ID ${input.taskID}; call task.list with no taskID to see the IDs`,
           };
         }
 
@@ -188,7 +188,7 @@ export function buildTasksListTool(
       if (input.cursor !== undefined && after === null) {
         return {
           status: 'error',
-          message: 'that cursor is not one tasks.list gave; call tasks.list again with no cursor',
+          message: 'that cursor is not one task.list gave; call task.list again with no cursor',
         };
       }
 

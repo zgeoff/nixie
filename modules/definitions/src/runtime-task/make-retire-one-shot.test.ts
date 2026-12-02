@@ -66,7 +66,7 @@ async function setupTest() {
     },
     readRuns: () =>
       runs.run(
-        buildMockToolCall({ tool: 'tasks.runs', input: {} }),
+        buildMockToolCall({ tool: 'task.list_runs', input: {} }),
         buildMockToolContext({ run: { thread: 'conversation' } }),
       ),
     readSettled: () => readRecords(ctx.log, { afterSequence: 0, kinds: ['definition.settled'] }),

@@ -58,7 +58,7 @@ export interface InProcessNixieOptions {
   readonly isDevicesOff?: boolean;
   readonly isMcpOff?: boolean;
 
-  // Pages that web_fetch serves, because the fetch guest refuses every address a test can serve.
+  // Pages that web.fetch serves, because the fetch guest refuses every address a test can serve.
   // With none, a fetch sandbox goes to the stub guest like any other.
   readonly fetchPages?: readonly FetchPage[];
 
