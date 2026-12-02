@@ -1,7 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync } from 'node:fs';
+import { nixieSchema } from '@heynixie/db/migration';
 import { loadDeploymentConfig } from '../deployment/load-deployment-config';
+import type { SpawnedNixieOptions } from './start-spawned-nixie';
 import { startSpawnedNixie } from './start-spawned-nixie';
+
+async function setupTest(options: SpawnedNixieOptions = {}) {
+  return { nixie: await startSpawnedNixie(options) };
+}
 
 test('it starts nixie on the crash harness clock at 1,000,000 ms', async () => {
   const nixie = await startSpawnedNixie();
@@ -127,36 +133,44 @@ test('it reads nixie.db and keys.db from the data directory', async () => {
 });
 
 test('it starts nixie again on the same data directory once it exits', async () => {
-  const nixie = await startSpawnedNixie();
+  const ctx = await setupTest();
 
-  const first = nixie.harness.start();
+  const first = ctx.nixie.harness.start();
 
-  await first.ready;
+  const firstStarted = await first.waitForLogEvent('writer.started');
 
   first.signal('SIGTERM');
 
-  await first.waitForExit();
+  await first.exited;
 
-  const epochBefore = await nixie.readWriterEpoch();
+  const again = ctx.nixie.harness.start();
 
-  const again = nixie.harness.start();
+  const againStarted = await again.waitForLogEvent('writer.started');
 
-  const started = await again.waitForLogEvent('writer.started');
-
-  await again.ready;
-
-  expect(started['schemaFrom']).toBeGreaterThan(0);
-
-  const epochAfter = await nixie.readWriterEpoch();
-
-  expect(epochAfter).toBeGreaterThan(epochBefore ?? 0);
+  expect([firstStarted['epoch'], againStarted['epoch']]).toStrictEqual([1, 2]);
+  expect(againStarted['schemaFrom']).toBe(nixieSchema.migrations.length);
 });
 
 test('it starts nixie on a migrated copy of the template', async () => {
-  const nixie = await startSpawnedNixie();
-  const started = await nixie.harness.start().waitForLogEvent('writer.started');
+  const ctx = await setupTest();
+  const started = await ctx.nixie.harness.start().waitForLogEvent('writer.started');
 
-  expect(started).toMatchObject({ isCopied: false, schemaFrom: started['schemaTo'] });
+  expect(started).toMatchObject({
+    isCopied: false,
+    schemaFrom: nixieSchema.migrations.length,
+    schemaTo: nixieSchema.migrations.length,
+  });
+});
+
+test('it migrates an empty data directory when asked to leave it empty', async () => {
+  const ctx = await setupTest({ isDataEmpty: true });
+  const started = await ctx.nixie.harness.start().waitForLogEvent('writer.started');
+
+  expect(started).toMatchObject({
+    isCopied: false,
+    schemaFrom: 0,
+    schemaTo: nixieSchema.migrations.length,
+  });
 });
 
 test('it reads the ID of each sandbox the process double holds', async () => {

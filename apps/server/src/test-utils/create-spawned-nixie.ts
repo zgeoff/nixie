@@ -188,6 +188,9 @@ export interface SpawnedNixieOptions {
 
   readonly release?: string;
 
+  // leaves the data directory empty, so the first start migrates it from nothing
+  readonly isDataEmpty?: boolean;
+
   // The entry file of the test bundle to run, where a suite gets it from a rig program; the test
   // bundle that the unit run builds otherwise
   readonly entry?: string;
@@ -251,8 +254,9 @@ export async function createSpawnedNixie(
     ),
   );
 
-  // Only this fresh data directory gets the copy: a restart on it keeps the data it holds.
-  await writeTestMigratedData(files.dataDir);
+  if (options.isDataEmpty !== true) {
+    await writeTestMigratedData(files.dataDir);
+  }
 
   const reader = startLogReader(files.dataDir, stack);
 
