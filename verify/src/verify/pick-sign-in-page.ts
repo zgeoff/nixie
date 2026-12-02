@@ -1,13 +1,19 @@
-export type SignInPage = 'form' | 'signed-in';
+import type { SignInPage } from './types';
 
-// A browser with no session opens on the enrol form, and a signed-in one on the conversation. The
-// page can still be loading, which shows neither.
+// Each pattern matches an element line of the accessibility snapshot, never the same words inside
+// another element's text.
+const enrolHeadingPattern = /^\s*- heading "Enrol this browser"(?: \[[^\]]*\])*:?$/mu;
+const messageBoxPattern = /^\s*- textbox "Message"(?: \[[^\]]*\])*(?::.*)?$/mu;
+const sendButtonPattern = /^\s*- button "Send"(?: \[[^\]]*\])*:?$/mu;
+
+// A browser with no session opens on the enrol form, and a signed-in one on the conversation's
+// composer. A page that is still loading shows neither.
 export function pickSignInPage(snapshot: string): SignInPage | null {
-  if (snapshot.includes('heading "Enrol this browser"')) {
+  if (enrolHeadingPattern.test(snapshot)) {
     return 'form';
   }
 
-  if (snapshot.includes('textbox "Message"')) {
+  if (messageBoxPattern.test(snapshot) && sendButtonPattern.test(snapshot)) {
     return 'signed-in';
   }
 

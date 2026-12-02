@@ -2,11 +2,11 @@ import type { BrowserClient } from '@wringer/browser';
 import type { DriveContext } from '@wringer/core';
 import { WringerError } from '@wringer/core';
 import { pickSignInPage } from './pick-sign-in-page';
-import type { SignInPage } from './pick-sign-in-page';
 import { readSessionCheck } from './read-session-check';
 import { runEnrolCode } from './run-enrol-code';
+import type { SignInPage } from './types';
 
-interface SignInContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec'> {
+interface SignInContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec' | 'secrets'> {
   readonly drivers: {
     readonly browser: Pick<BrowserClient, 'reset' | 'goto' | 'snapshot' | 'type' | 'click'>;
   };
@@ -17,7 +17,7 @@ interface SignInRequest {
   readonly reset: boolean;
 }
 
-export interface SignedIn {
+interface SignedIn {
   readonly enrolled: boolean;
   readonly device: string | null;
 }
@@ -33,21 +33,17 @@ export async function runSignIn(ctx: SignInContext, request: SignInRequest): Pro
 
   await browser.goto({ path: '/' });
 
-  if ((await readSignInPage(browser)) === 'signed-in') {
+  if ((await readSignInPage(browser, ['form', 'signed-in'])) === 'signed-in') {
     return { enrolled: false, device: null };
   }
 
-  const enrol = await runEnrolCode(ctx);
+  const enrol = await runEnrolCode(ctx, 'browser');
 
   await browser.type({ role: 'textbox', name: 'Enrolment code', value: enrol.code });
   await browser.type({ role: 'textbox', name: 'Device name', value: request.device });
   await browser.click({ role: 'button', name: 'Enrol' });
 
-  await browser.snapshot({
-    untilText: 'textbox "Message"',
-    untilNoText: 'heading "Enrol this browser"',
-  });
-
+  await readSignInPage(browser, ['signed-in']);
   await readSessionCheck(ctx, request.device);
 
   return { enrolled: true, device: request.device };
@@ -56,7 +52,10 @@ export async function runSignIn(ctx: SignInContext, request: SignInRequest): Pro
 const pageWaitMs = 10_000;
 const pagePollMs = 250;
 
-async function readSignInPage(browser: Pick<BrowserClient, 'snapshot'>): Promise<SignInPage> {
+async function readSignInPage(
+  browser: Pick<BrowserClient, 'snapshot'>,
+  accepted: readonly SignInPage[],
+): Promise<SignInPage> {
   const deadlineMs = performance.now() + pageWaitMs;
 
   for (;;) {
@@ -64,13 +63,13 @@ async function readSignInPage(browser: Pick<BrowserClient, 'snapshot'>): Promise
 
     const page = pickSignInPage(read.snapshot);
 
-    if (page !== null) {
+    if (page !== null && accepted.includes(page)) {
       return page;
     }
 
     if (performance.now() >= deadlineMs) {
       throw new WringerError('check-failed', {
-        message: 'the start page showed neither the enrol form nor the conversation',
+        message: `the page at ${read.url} showed none of: ${accepted.join(', ')}`,
       });
     }
 
