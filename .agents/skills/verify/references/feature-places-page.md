@@ -29,7 +29,10 @@ Run this journey on `local` or on `preview`. It calls no model and no outside se
    bun verify browser type --role textbox --name Name --value Library
    bun verify browser check --role radio --name 'Add at Known'
    bun verify browser click --role button --name 'Add place'
-   bun verify browser snapshot --until-text 'Level of library.example.org'
+   bun verify browser snapshot --until-text 'listitem "library.example.org"' --until-text 'radio "Known for library.example.org" [checked]' --until-text 'textbox "Name of library.example.org"' --until-no-text 'nixie holds no places yet'
+   S=$(bun verify browser snapshot --get snapshot)
+   [[ $S =~ textbox\ \"Name\ of\ library.example.org\".*:\ Library ]]
+   [[ $S != *'radio "Read for library.example.org" [checked]'* && $S != *'radio "Blocked for library.example.org" [checked]'* && $S != *'radio "Act for library.example.org" [checked]'* ]]
    bun verify db query "select trust, name from places where domain = 'library.example.org' and removed_sequence is null" --expect-data '{"rows":[{"trust":"known","name":"Library"}]}'
    ```
 
@@ -37,7 +40,7 @@ Run this journey on `local` or on `preview`. It calls no model and no outside se
 
    ```bash
    bun verify browser click --role radio --name 'Read for library.example.org'
-   bun verify browser snapshot --until-text 'radio "Read for library.example.org" [checked]'
+   bun verify browser snapshot --until-text 'radio "Read for library.example.org" [checked]' --until-no-text 'radio "Known for library.example.org" [checked]'
    bun verify db query "select trust from places where domain = 'library.example.org' and removed_sequence is null" --expect-data '{"rows":[{"trust":"read"}]}'
    ```
 
