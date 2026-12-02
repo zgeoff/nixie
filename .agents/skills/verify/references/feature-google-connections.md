@@ -39,7 +39,7 @@ even after a failed pass, run `bun verify up --restart` and `bun verify doctor`.
    bun verify browser click --role button --name 'Register the client'
    SNAPSHOT=$(bun verify browser snapshot --until-text 'region "Registered OAuth client"' --until-no-text 'verify-secret-value' --until-no-text 'button "Connect a Google account" [disabled]' --get snapshot)
    grep -Pzq 'term \[ref=\w+\]: Redirect URI\n\s+- definition \[ref=\w+\]: https?://[^\n]+/connections/google/return\n' <<<"$SNAPSHOT"
-   grep -Pzq 'term \[ref=\w+\]: Secret fingerprint\n\s+- definition \[ref=\w+\]: [0-9a-f]{8}\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Secret fingerprint\n\s+- definition \[ref=\w+\]: ("[0-9a-f]{8}"|[0-9a-f]{8})\n' <<<"$SNAPSHOT"
    ```
 
 3. Press Connect. The browser goes to the fake Google, which sends it back to nixie's return route.
