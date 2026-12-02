@@ -27,29 +27,41 @@ test('it finds each tool that a session loads in the tools it checks', async () 
   ).toStrictEqual([]);
 });
 
-test('it finds no tool text that breaks a rule, beyond the tools in the exemption list', async () => {
+test('it reads the tools that only a definitions export adds', async () => {
   const ctx = await setupTest();
 
+  expect(ctx.tools.map((tool) => tool.name)).toIncludeAllMembers(['prompt.write', 'skill.vendor']);
+});
+
+test('it finds no tool text that breaks a rule, beyond the fields in the exemption list', async () => {
+  const ctx = await setupTest();
+
+  const exempt = new Set(
+    toolTextExemptions.map((entry) => `${entry.tool} ${entry.rule} ${entry.path}`),
+  );
+
   const unexpected = ctx.failures.filter(
-    (failure) =>
-      !toolTextExemptions.some(
-        (entry) => entry.tool === failure.tool && entry.rule === failure.rule,
-      ),
+    (failure) => !exempt.has(`${failure.tool} ${failure.rule} ${failure.path}`),
   );
 
   expect(unexpected.map((failure) => failure.message)).toStrictEqual([]);
 });
 
-test('it keeps no tool in the exemption list that has stopped breaking its rule', async () => {
+test('it keeps no entry in the exemption list that has stopped breaking its rule', async () => {
   const ctx = await setupTest();
 
+  const failing = new Set(
+    ctx.failures.map((failure) => `${failure.tool} ${failure.rule} ${failure.path}`),
+  );
+
   const fixed = toolTextExemptions.filter(
-    (entry) =>
-      !ctx.failures.some((failure) => failure.tool === entry.tool && failure.rule === entry.rule),
+    (entry) => !failing.has(`${entry.tool} ${entry.rule} ${entry.path}`),
   );
 
   expect(
-    fixed.map((entry) => `remove ${entry.tool} (${entry.rule}) from the exemption list`),
+    fixed.map(
+      (entry) => `remove ${entry.tool} ${entry.path} (${entry.rule}) from the exemption list`,
+    ),
   ).toStrictEqual([]);
 });
 

@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
+import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
 import { ownerConfigSchema } from './owner-config-schema';
 
 test("it reads the owner's name and pronouns", () => {
@@ -41,4 +43,22 @@ test('it refuses a key the section does not have', () => {
   const result = ownerConfigSchema.safeParse({ name: 'Avery', time_zone: 'Europe/London' });
 
   expect(result.error?.issues).toPartiallyContain({ code: 'unrecognized_keys' });
+});
+
+test('it fills tool text with your human when the owner section sets no name', () => {
+  const owner = ownerConfigSchema.parse({});
+
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        description: '{{ owner.nameAtSentenceStart }} reads; ask {{ owner.name }}.',
+      }),
+    ],
+    buildToolTextValues(owner.name),
+  );
+
+  expect(registry.findTool('notes_read')?.definition.description).toBe(
+    'Your human reads; ask your human.',
+  );
 });

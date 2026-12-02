@@ -19,12 +19,15 @@ export interface ToolTextFailure {
   readonly message: string;
 }
 
-// Finds each place where a tool's text breaks a rule that the model's reading of it depends on:
-// an input field with no description, and the words "the owner" or "the user" in a description,
-// which the text variables of the registry replace.
+// Finds each place where a tool's text breaks a rule: an input field with no description or a blank
+// one, and the words "the owner" or "the user", which the registry's text variables replace. It
+// walks every schema keyword, so a field that a `$ref` points to is checked where it is defined.
 export function collectToolTextFailures(tools: readonly ToolText[]): readonly ToolTextFailure[] {
   return tools.flatMap((tool) => [
     ...collectOwnerWordFailures(tool.name, 'description', tool.description),
+    ...(isBlank(tool.description)
+      ? [buildBlankFailure(tool.name, 'description', `the tool ${tool.name}`)]
+      : []),
     ...collectSchemaFailures(tool.name, tool.input, 'input'),
   ]);
 }
@@ -50,7 +53,27 @@ function collectOwnerWordFailures(
       ];
 }
 
-const schemaListKeys = ['anyOf', 'oneOf', 'allOf'] as const;
+function isBlank(text: string): boolean {
+  return text.trim() === '';
+}
+
+function buildBlankFailure(tool: string, path: string, subject: string): ToolTextFailure {
+  return {
+    tool,
+    rule: 'field-description',
+    path,
+    message: `the tool ${tool} has a blank description for ${subject}; describe what it takes`,
+  };
+}
+
+const dataKeywords: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'examples']);
+
+const schemaMapKeywords: ReadonlySet<string> = new Set([
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'patternProperties',
+]);
 
 function collectSchemaFailures(
   tool: string,
@@ -65,18 +88,27 @@ function collectSchemaFailures(
     return [];
   }
 
-  const description = node['description'];
-  const properties = node['properties'];
+  return Object.entries(node).flatMap(([key, child]) => {
+    if (key === 'description') {
+      return typeof child === 'string'
+        ? collectOwnerWordFailures(tool, `${path}.${key}`, child)
+        : [];
+    }
 
-  return [
-    ...(typeof description === 'string'
-      ? collectOwnerWordFailures(tool, `${path}.description`, description)
-      : []),
-    ...collectPropertyFailures(tool, properties ?? null, path),
-    ...['items', 'additionalProperties', ...schemaListKeys].flatMap((key) =>
-      collectSchemaFailures(tool, node[key] ?? null, path),
-    ),
-  ];
+    if (dataKeywords.has(key)) {
+      return [];
+    }
+
+    if (key === 'properties') {
+      return collectPropertyFailures(tool, child, path);
+    }
+
+    if (schemaMapKeywords.has(key)) {
+      return collectSchemaMapFailures(tool, child, `${path}.${key}`);
+    }
+
+    return collectSchemaFailures(tool, child, path);
+  });
 }
 
 function isList(node: JSONValue): node is readonly JSONValue[] {
@@ -114,10 +146,17 @@ function collectMissingDescription(
   }
 
   const fixed = field['enum'];
-  const isFixed = Array.isArray(fixed) && fixed.length === 1;
+  const description = field['description'];
 
-  return typeof field['description'] === 'string' || isFixed
-    ? []
+  if (
+    (typeof description === 'string' && !isBlank(description)) ||
+    (Array.isArray(fixed) && fixed.length === 1)
+  ) {
+    return [];
+  }
+
+  return typeof description === 'string'
+    ? [buildBlankFailure(tool, path, `the field ${path}`)]
     : [
         {
           tool,
@@ -126,4 +165,18 @@ function collectMissingDescription(
           message: `the tool ${tool} has no description for the field ${path}; describe what the field takes`,
         },
       ];
+}
+
+function collectSchemaMapFailures(
+  tool: string,
+  map: JSONValue,
+  path: string,
+): readonly ToolTextFailure[] {
+  if (typeof map !== 'object' || map === null || isList(map)) {
+    return [];
+  }
+
+  return Object.entries(map).flatMap(([name, schema]) =>
+    collectSchemaFailures(tool, schema, `${path}.${name}`),
+  );
 }

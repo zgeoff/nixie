@@ -71,3 +71,67 @@ test('it says which tool, path and rule to fix in each message', () => {
     'the tool notes.write has no description for the field input.to; describe what the field takes',
   ]);
 });
+
+test('it finds an undocumented field and an owner word in an object that a $ref points to', () => {
+  const failures = collectToolTextFailures([
+    {
+      name: 'notes.write',
+      description: 'Writes a note.',
+      input: {
+        type: 'object',
+        properties: { target: { $ref: '#/$defs/target', description: 'where it goes' } },
+        $defs: {
+          target: {
+            type: 'object',
+            properties: {
+              folder: { type: 'string' },
+              label: { type: 'string', description: 'shown to the user' },
+            },
+          },
+        },
+      },
+    },
+  ]);
+
+  expect(failures.map((failure) => [failure.rule, failure.path])).toStrictEqual([
+    ['field-description', 'input.$defs.target.folder'],
+    ['owner-word', 'input.$defs.target.label.description'],
+  ]);
+});
+
+test('it finds a field whose description is blank', () => {
+  const failures = collectToolTextFailures([
+    {
+      name: 'notes.write',
+      description: 'Writes a note.',
+      input: {
+        type: 'object',
+        properties: { title: { type: 'string', description: '  ' } },
+      },
+    },
+  ]);
+
+  expect(failures.map((failure) => [failure.rule, failure.path])).toStrictEqual([
+    ['field-description', 'input.title'],
+  ]);
+});
+
+test('it does not read the text of a const or an enum value as a schema', () => {
+  const failures = collectToolTextFailures([
+    {
+      name: 'notes.write',
+      description: 'Writes a note.',
+      input: {
+        type: 'object',
+        properties: {
+          kind: {
+            description: 'the kind',
+            enum: [{ properties: { bare: {} }, description: 'the user' }, 'x'],
+          },
+        },
+      },
+    },
+  ]);
+
+  expect(failures).toStrictEqual([]);
+});

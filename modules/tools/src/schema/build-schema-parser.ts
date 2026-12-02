@@ -18,6 +18,7 @@ export function buildSchemaParser(schema: JsonSchema): (value: unknown) => Schem
 
     if (parser.validate === null) {
       acceptUnknownFormats(compiler.ajv, schema);
+      forgetSchemaIDs(compiler.ajv, schema);
 
       parser.validate = compiler.ajv.compile(schema);
     }
@@ -113,6 +114,32 @@ function acceptUnknownFormats(ajv: Ajv2020, node: unknown): void {
       }
     } else if (!dataKeywords.has(key)) {
       acceptUnknownFormats(ajv, child);
+    }
+  }
+}
+
+// Two copies of one schema, such as the copies that filling a tool's text makes, carry the same
+// `$id`, and Ajv refuses the second as a duplicate. The copy that compiles last owns the id.
+function forgetSchemaIDs(ajv: Ajv2020, node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      forgetSchemaIDs(ajv, item);
+    }
+
+    return;
+  }
+
+  if (typeof node !== 'object' || node === null) {
+    return;
+  }
+
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(node);
+
+  for (const [key, child] of entries) {
+    if (key === '$id' && typeof child === 'string') {
+      ajv.removeSchema(child);
+    } else if (!dataKeywords.has(key)) {
+      forgetSchemaIDs(ajv, child);
     }
   }
 }

@@ -107,13 +107,15 @@ Streamable HTTP servers built on either major version of the MCP SDK.
 Tool text can use the variables `{{ owner.name }}` and `{{ owner.nameAtSentenceStart }}`, the same
 two paths that the prompts fill from the config's `owner.name`. The registry fills them once, in the
 description and in each field description of the input schema, when it registers a tool of nixie's
-own. Tools that a source supplies, such as the tools of an MCP server, pass through as written, and
-a `{{` in their text neither fills nor throws. A path the registry holds no value for stops the
-server at startup. A test starts nixie with every feature on and checks the text of each tool: every
-input field has a description, no text says "the owner" or "the user", and the tools that every
-session loads stay within a character budget. An exemption list in
-[`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts) holds the
-tools that fail today, and a tool leaves it when its text passes.
+own. It leaves a `const`, an `enum` and the other values a schema holds as data as written, and a
+backslash before `{{` keeps the braces. Tools that a source supplies, such as the tools of an MCP
+server, pass through as written, and a `{{` in their text neither fills nor throws. A path the
+registry holds no value for stops the server at startup. A test starts nixie with every feature on
+and checks the text of each tool: every input field, in a `$defs` entry too, has a description that
+is not blank, no text says "the owner" or "the user", and the tools that every session loads stay
+within a character budget. An exemption list in
+[`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts) holds each
+tool, field and rule that fails today, and an entry leaves it when its text passes.
 
 ### Tool names
 

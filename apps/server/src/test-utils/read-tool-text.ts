@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildHangUpTool } from '@heynixie/calls';
+import { githubAPIURL } from '@heynixie/definitions-repo-github/mocks';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
 import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
@@ -70,7 +71,13 @@ export async function readToolText() {
       '    credential: deployment:twilio',
       '    api_url: https://api.twilio.test',
     ],
+    extraDefinitions: [
+      'export:',
+      '  repository: harbour/definitions',
+      `  api_url: ${githubAPIURL}`,
+    ],
     extraSecrets: [
+      'definitions_export_token: token-a',
       'connector_credentials:',
       '  atc_token: atcs_token-value',
       '  easel: easel-key',

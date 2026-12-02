@@ -42,15 +42,6 @@ test('it fills the owner name in a description and in each nested field descript
   });
 });
 
-test('it fills the name the config sets by default as your human', () => {
-  const registry = buildToolRegistry(
-    [buildMockToolDefinition({ name: 'notes_read', description: 'Reads for {{ owner.name }}.' })],
-    buildToolTextValues('your human'),
-  );
-
-  expect(registry.findTool('notes_read')?.definition.description).toBe('Reads for your human.');
-});
-
 test('it capitalises only the first letter of the name at a sentence start', () => {
   const registry = buildToolRegistry(
     [
@@ -121,4 +112,79 @@ test('it passes a source tool through with its braces as written', () => {
   const registry = buildToolRegistry([], buildToolTextValues('Ines'), [source]);
 
   expect(registry.findTool('srv.read')?.definition.description).toBe('Reads {{ owner.name }}.');
+});
+
+test('it leaves a const and an enum as written, so the schema keeps the value it declares', () => {
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        input: {
+          properties: {
+            literal: { const: { description: '{{ owner.name }}' } },
+            kind: { enum: [{ description: '{{ nobody.here }}' }] },
+          },
+        },
+      }),
+    ],
+    buildToolTextValues('Ines'),
+  );
+
+  expect(registry.findTool('notes_read')?.definition.input).toMatchObject({
+    properties: {
+      literal: { const: { description: '{{ owner.name }}' } },
+      kind: { enum: [{ description: '{{ nobody.here }}' }] },
+    },
+  });
+});
+
+test('it fills the description of a field that is named const', () => {
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        input: {
+          properties: { const: { type: 'string', description: 'for {{ owner.name }}' } },
+        },
+      }),
+    ],
+    buildToolTextValues('Ines'),
+  );
+
+  expect(registry.findTool('notes_read')?.definition.input).toMatchObject({
+    properties: { const: { description: 'for Ines' } },
+  });
+});
+
+test('it keeps braces that a backslash escapes', () => {
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'notes_read',
+        description: String.raw`Reads \{{ path }} values.`,
+      }),
+    ],
+    buildToolTextValues('Ines'),
+  );
+
+  expect(registry.findTool('notes_read')?.definition.description).toBe('Reads {{ path }} values.');
+});
+
+test('it parses calls of a filled tool whose schema has an $id, in each registry', () => {
+  const definition = buildMockToolDefinition({
+    name: 'notes_read',
+    input: {
+      $id: 'https://schemas.example.test/notes-read',
+      properties: { query: { type: 'string', description: 'for {{ owner.name }}' } },
+      $defs: { tag: { $id: 'https://schemas.example.test/tag', type: 'string' } },
+    },
+  });
+
+  const parsed = [1, 2].map(() =>
+    buildToolRegistry([definition], buildToolTextValues('Ines'))
+      .findTool('notes_read')
+      ?.parseInput({ query: 'a' }),
+  );
+
+  expect(parsed).toStrictEqual([{ isValid: true }, { isValid: true }]);
 });
