@@ -55,12 +55,24 @@ Before you start, run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun ve
 
    ```bash
    bun verify browser goto /spend
-   bun verify browser snapshot --until-text 'Provider test' --until-text 'Today: $0.50 (about A$0.76) of $10,000.00 (about A$15,200)' --until-text 'This month: $0.50 (about A$0.76) of $100,000.00 (about A$152,000)' --until-text 'Today: $0.50 (about A$0.76) of $100.00 (about A$152)' --until-text 'This month: $0.50 (about A$0.76) of $1,000.00 (about A$1,520)' --until-text 'Provider reserve' --until-text 'Today: $2.00 (about A$3.04) of $1.50 (about A$2.28) (limit reached)' --until-text 'This month: $2.00 (about A$3.04) of $50.00 (about A$76)' --until-text 'no limit of its own' --until-text 'button "Reset today for provider reserve"'
-   bun verify judge 'Under the heading Provider test, the heading scripted holds the counts of $0.50, and under the heading Provider reserve, the route second holds $2.00 with no limit of its own.'
-   bun verify judge 'The page says that the figures in Australian dollars are approximate.'
+   S=$(bun verify browser snapshot --until-text 'article "provider test"' --until-text 'article "provider reserve"' --until-text 'button "Reset today for provider reserve"' --until-text 'button "Reset this month for route second"' --get snapshot)
+   T=${S#*'article "provider test"'}; T=${T%%'article "provider reserve"'*}
+   R=${S#*'article "provider reserve"'}
+   [[ $T == *'Today: $0.50 (about A$0.76) of $10,000.00 (about A$15,200)'* ]]
+   [[ $T == *'This month: $0.50 (about A$0.76) of $100,000.00 (about A$152,000)'* ]]
+   [[ $T == *'Today: $0.50 (about A$0.76) of $100.00 (about A$152)'* ]]
+   [[ $T == *'This month: $0.50 (about A$0.76) of $1,000.00 (about A$1,520)'* ]]
+   [[ $R == *'Today: $2.00 (about A$3.04) of $1.50 (about A$2.28) (limit reached)'* ]]
+   [[ $R == *'This month: $2.00 (about A$3.04) of $50.00 (about A$76)'* ]]
+   [[ $R == *'Today: $2.00 (about A$3.04) no limit of its own'* && $R == *'This month: $2.00 (about A$3.04) no limit of its own'* ]]
+   for B in 'Reset today for provider test' 'Reset this month for provider test' 'Reset today for route scripted' 'Reset this month for route scripted'; do [[ $T == *"button \"$B\""* ]]; done
+   for B in 'Reset today for provider reserve' 'Reset this month for provider reserve' 'Reset today for route second' 'Reset this month for route second'; do [[ $R == *"button \"$B\""* ]]; done
+   [[ $S == *'The AUD figures are approximate.'* ]]
    bun verify browser click --role button --name 'Raise the day limit of provider reserve'
    bun verify browser click --role button --name 'Confirm raise of provider reserve'
-   bun verify browser snapshot --until-text 'Today: $2.00 (about A$3.04) of $2.25 (about A$3.42)' --until-no-text '(limit reached)'
+   S=$(bun verify browser snapshot --until-text 'Today: $2.00 (about A$3.04) of $2.25 (about A$3.42)' --until-no-text '(limit reached)' --get snapshot)
+   R=${S#*'article "provider reserve"'}
+   [[ $R == *'Today: $2.00 (about A$3.04) of $2.25 (about A$3.42)'* ]]
    bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
    ```
 
@@ -70,7 +82,9 @@ Before you start, run `NIXIE_VERIFY_SPEND=1 bun verify up --restart` and `bun ve
    ```bash
    bun verify browser click --role button --name 'Reset today for provider reserve'
    bun verify browser click --role button --name 'Confirm reset today for provider reserve'
-   bun verify browser snapshot --until-text 'Today: $0.00 (about A$0.00) of $2.25 (about A$3.42)'
+   S=$(bun verify browser snapshot --until-text 'Today: $0.00 (about A$0.00) of $2.25 (about A$3.42)' --get snapshot)
+   R=${S#*'article "provider reserve"'}
+   [[ $R == *'Today: $0.00 (about A$0.00) of $2.25 (about A$3.42)'* ]]
    bun verify action probe-route --route second --expect-data '{"status":200,"error":null}'
    ```
 
