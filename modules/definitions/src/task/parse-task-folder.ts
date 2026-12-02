@@ -299,7 +299,7 @@ function dropUnknownTools(
 
   const names = collectHeldToolNames(tools, toolNames);
 
-  const renamed = tools.flatMap((from): TaskDefinitionWarning[] => {
+  const renamed = [...new Set(tools)].flatMap((from): TaskDefinitionWarning[] => {
     const to = findRenamedToolName(from);
 
     return to === null || names.unknown.includes(from)

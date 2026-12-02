@@ -151,10 +151,10 @@ the `memory.recalled` records written before the call, so a recall never counts 
 - The date after the counts shows only for an item saved before the log's first usage record, so the
   reader knows the counts miss part of its life.
 
-`memory.usage({ days })` lists the active items that no search or push surfaced in the last `days`
-days, with the never-surfaced items first and then the longest unsurfaced. It leaves out pinned
-items, because the session's opening holds them and no push places them. Each entry holds the item's
-short ID, topic, gist, the day the item was first saved as `created`, its usage line, and
+`memory.list_unused({ days })` lists the active items that no search or push surfaced in the last
+`days` days, with the never-surfaced items first and then the longest unsurfaced. It leaves out
+pinned items, because the session's opening holds them and no push places them. Each entry holds the
+item's short ID, topic, gist, the day the item was first saved as `created`, its usage line, and
 `neverFiredTriggers`: the trigger phrases of an item that no push ever placed, which are the ones to
 reword. A page that outgrows the recall page limit ends with a `next` cursor that the model passes
 back as `cursor`. The tool writes no `memory.recalled` record, so listing usage never changes it.

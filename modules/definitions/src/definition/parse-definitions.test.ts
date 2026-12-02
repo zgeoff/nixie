@@ -1019,6 +1019,19 @@ test('it reads an effects override of a tool by its old name as the override of 
   ]);
 });
 
+test('it names the file that holds an old-name override in its warning, even when an earlier file names the tool in a comment', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'effects/a.yaml': '# tasks.list is overridden in b.yaml\ntime.now:\n  add: [write]\n',
+    'effects/b.yaml': 'tasks.list:\n  add: [write]\n',
+  });
+
+  expect(parsed.toolRenames).toStrictEqual([
+    { kind: 'tool_renamed', path: 'effects/b.yaml', from: 'tasks.list', to: 'task.list' },
+  ]);
+});
+
 test('it reads a budget file that counts an old tool as the budget of the renamed tool, with a warning', () => {
   const ctx = setupTest();
 

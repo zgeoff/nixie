@@ -218,7 +218,7 @@ interface PolicyContactUnmarked {
 
 // The tool nixie proposes a contact with. It declares policy_widen, so stage 4 always asks, and an
 // approval marks the contact as the host command does.
-// contacts.mark_known({ destination: 'sam@example.org', name: 'Sam' })
+// contact.mark_known({ destination: 'sam@example.org', name: 'Sam' })
 ```
 
 ```text

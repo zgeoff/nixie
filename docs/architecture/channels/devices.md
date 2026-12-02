@@ -291,7 +291,7 @@ the document of the old one.
 
 ### Packages
 
-`device.addPackage({ name, version })` asks the user to approve one npm package at an exact SemVer
+`device.add_package({ name, version })` asks the user to approve one npm package at an exact SemVer
 version, with no range, no tag and no leading zero in a number. The call declares `install_package`,
 an effect of the always-ask risk class, so the card needs the passkey and offers no always-allow,
 and each new version is a new approval. The call runs queued.
@@ -433,7 +433,7 @@ among them.
 
 ## Waking the model
 
-`devices.watch({ device, wake })` sets the list of changes that wake the model, and each call
+`device.watch({ device, wake })` sets the list of changes that wake the model, and each call
 replaces the list before it. The list is the newest `device.watch_set` record for that device, and a
 device that no call named has an empty list. When a device's change to online or offline is on its
 list, the server writes a `device.status_changed` record to the conversation's thread, which the

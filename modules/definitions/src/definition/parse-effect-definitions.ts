@@ -31,16 +31,23 @@ export function parseEffectDefinitions(
   return { effects: renamed.effects, paths: new Set(files.keys()), toolRenames: renamed.warnings };
 }
 
-// The first file, in path order, that holds a key for each tool.
+// The first file, in path order, whose parsed overrides hold a key for each tool. Each file is parsed
+// on its own, so a tool named only in another file's comment never counts.
 function findToolFiles(
   overrides: ReadonlyMap<string, EffectOverride>,
   files: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> {
   const sorted = [...files].toSorted(([left], [right]) => (left < right ? -1 : 1));
 
+  const fileKeys = sorted.map(([path, text]) => {
+    const parsed = parseEffectOverrides(new Map([[path, text]]));
+
+    return [path, parsed.status === 'refused' ? [] : [...parsed.overrides.keys()]] as const;
+  });
+
   return new Map(
     [...overrides.keys()].flatMap((tool) => {
-      const found = sorted.find(([, text]) => text.includes(tool));
+      const found = fileKeys.find(([, keys]) => keys.includes(tool));
 
       return found === undefined ? [] : [[tool, found[0]] as const];
     }),

@@ -839,6 +839,24 @@ test('it drops a server entry whose server the config lacks, with a warning', ()
   ]);
 });
 
+test('it warns once for an old name that a file lists twice', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - tasks.list\n  - tasks.list\n`,
+  });
+
+  expect(parsed.warnings).toStrictEqual([
+    {
+      kind: 'tool_renamed',
+      definition: 'rain-gauge',
+      path: 'tasks/rain-gauge/task.yaml',
+      from: 'tasks.list',
+      to: 'task.list',
+    },
+  ]);
+});
+
 test('it holds a tool that a file lists by its old name, and warns with the name to write', () => {
   const ctx = setupTest();
 
