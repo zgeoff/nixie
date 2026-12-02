@@ -1061,7 +1061,7 @@ test('it makes every resource, the component too, wait for the dependsOn it is g
   await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
 
   expect(recorded.all()).toHaveLength(11);
-  expect(recorded.all()).toSatisfyAll((urns) => urns.includes(prerequisiteURN));
+  expect(recorded.all()).toSatisfyAll((urns: string[]) => urns.includes(prerequisiteURN));
 });
 
 test("it keeps a resource's own dependencies beside the ones it is given", async () => {
