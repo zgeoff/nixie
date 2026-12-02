@@ -94,8 +94,7 @@ gone, and the notifier removes the row that holds the same endpoint and keys, so
 old subscription never deletes the one that replaced it. A 429 or a 5xx is a retry, after the wait
 the push service names or a default wait, and the notifier tries again up to 3 times in all, sending
 only to the subscriptions that are still stored. Every other answer is a failure, and so is a post
-that gets no answer within 15 seconds or that the proxy refuses. The notifier logs a failure by
-status alone.
+that gets no answer or that the proxy refuses. The notifier logs a failure by status alone.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes

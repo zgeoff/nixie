@@ -3,7 +3,7 @@
 // address it checked as public.
 export function makePushFetch(
   proxyURL: string,
-): (url: string, init: RequestInit) => Promise<Response> {
+): (url: string, init: BunFetchRequestInit) => Promise<Response> {
   // Bun's fetch skips even an explicit proxy for a host that NO_PROXY or no_proxy lists, unless
   // respectNoProxy is false
   return (url, init) =>
