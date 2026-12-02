@@ -75,11 +75,11 @@ first.
    bun verify action advance-clock --minutes 3
    AFTER=$(bun verify db query "$CURSOR_QUERY" --get 'rows[0].polled_at')
    for _ in 1 2 3 4 5; do
-     [[ $AFTER != "$BEFORE" ]] && break
+     [[ $AFTER -gt $BEFORE ]] && break
      bun verify action advance-clock --minutes 3
      AFTER=$(bun verify db query "$CURSOR_QUERY" --get 'rows[0].polled_at')
    done
-   [[ $AFTER != "$BEFORE" ]]
+   [[ $AFTER -gt $BEFORE ]]
    bun verify db query "select count(*) as arrivals from records where kind = 'trigger.mail_arrived'" --expect-data '{"rows":[{"arrivals":0}]}'
    bun verify db query "select count(*) as wakes from records where kind = 'trigger.mail_woke'" --expect-data '{"rows":[{"wakes":0}]}'
    ```
