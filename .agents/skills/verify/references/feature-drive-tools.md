@@ -33,7 +33,9 @@ client is already registered, and the create may have run.
    bun verify browser click --role button --name 'Register the client'
    bun verify browser snapshot --until-text 'Secret fingerprint'
    bun verify browser click --role button --name 'Connect a Google account'
-   bun verify browser snapshot --until-text 'Scopes granted' --until-text 'verify@example.test' --until-text 'Active'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'heading "verify@example.test" [level=1]' --until-text 'Scopes granted' --get snapshot)
+   grep -Pzq 'term \[ref=\w+\]: Account\n\s+- definition \[ref=\w+\]: verify@example\.test\n' <<<"$SNAPSHOT"
+   grep -Pzq 'term \[ref=\w+\]: Status\n\s+- definition \[ref=\w+\]: Active\n' <<<"$SNAPSHOT"
    ```
 
 2. Script the model's next turn to search the files for "plan", create a text file and then answer.
