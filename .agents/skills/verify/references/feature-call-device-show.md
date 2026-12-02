@@ -35,12 +35,11 @@ Before you start:
    ```
 
 2. Have the speech layer hand off a request whose reply puts a week of plans on the call's device.
-   The speech layer gets the short answer and no line of the plans.
+   The speech layer holds the open session and one `answer`, the short reply, and nothing else, so
+   no line of the plans reaches speech.
 
    ```bash
-   SPEECH=$(bun verify action call-step --step show --get speech)
-   [[ $SPEECH == *"I've put that on your screen."* ]]
-   [[ $SPEECH != *Monday* && $SPEECH != *dentist* && $SPEECH != *allotment* ]]
+   bun verify action call-step --step show --expect-data "{\"speech\":[{\"method\":\"open\",\"text\":null},{\"method\":\"answer\",\"text\":\"I've put that on your screen.\"}]}"
    ```
 
 3. Open the Device view from the menu, and read it. A snapshot holds clipped text too, so only the
@@ -49,8 +48,8 @@ Before you start:
    ```bash
    bun verify browser click --role link --name 'Device view'
    bun verify browser snapshot --until-text 'Call in progress' --until-text 'On a call' --until-text 'Device view' --until-text 'heading "This week"' --until-text 'Monday: dentist at 9, then the allotment' --until-text 'Friday: tidy the shed'
-   bun verify browser screenshot
    bun verify judge 'The snapshot lists each day of the week in order, from Monday to Friday, in the region "Device view".'
+   bun verify browser screenshot
    bun verify judge 'The screenshot shows the heading and every line of the plans whole, with the last line above the bottom edge of the window and no line cut off or hidden behind the call bar.'
    ```
 
