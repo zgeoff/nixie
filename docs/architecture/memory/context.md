@@ -320,10 +320,10 @@ the log writer's connection attaches, so its changes run through the writer's wr
 uses the porter tokenizer. Every word of a message is indexed, function words too, so a search for
 `book before dawn` never finds `book after dawn`. The meaning index holds the on-device encoder's
 vectors in memory, one per chunk of a message, and ranks by dot product, as the vector index of the
-[memory store](./store.md#the-indexes) does. Neither index touches a disk, a table or a backup. FTS5
-keeps the words of a deleted row until its segments merge, so an index on disk would keep a
-forgotten message's words after its key went, which [erasable fields](../core/erasable-fields.md)
-forbids.
+[memory store](./store.md#the-indexes) does. Neither index touches a disk, a table in a database
+file, or a backup. FTS5 keeps the words of a deleted row until its segments merge, so an index on
+disk would keep a forgotten message's words after its key went, which
+[erasable fields](../core/erasable-fields.md) forbids.
 
 One feed reads every readable message in order, and then each new commit, so the start build and the
 live updates are the same code and a rebuild from the log gives the rows of the live index. Before
