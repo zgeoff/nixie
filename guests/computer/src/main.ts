@@ -21,7 +21,7 @@ import {
 } from './desktop/constants';
 import { createTerminalCgroup } from './desktop/create-terminal-cgroup';
 import { prepareDisk } from './desktop/prepare-disk';
-import { startFreshDesktop } from './desktop/start-fresh-desktop';
+import { startDesktop } from './desktop/start-desktop';
 import { makeComputerHandler } from './make-computer-handler';
 import { makeDiskMarker } from './make-disk-marker';
 import { makeScanChannel } from './make-scan-channel';
@@ -121,7 +121,7 @@ const baseEnv = Object.fromEntries(inheritedEntries.map(([name, value]) => [name
 const terminalBaseEnv = { ...baseEnv, HOME: home, USER: terminalAccount.name };
 const bridgeURL = `http://127.0.0.1:${String(bridgePort)}`;
 
-await startFreshDesktop({
+await startDesktop({
   locations: { display, vncSocketPath, tmpFolder: '/tmp' },
   processes: buildDesktopProcesses({
     terminal: account,
