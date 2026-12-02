@@ -28,18 +28,20 @@ journey once per `up`, because the server joins once.
    bun verify use --feature mcp-servers
    bun verify sign-in
    bun verify browser goto /settings/mcp
-   bun verify browser snapshot --until-text 'MCP servers' --until-text 'tracker' --until-text 'Held · Waiting for your approval · Healthy' --until-text 'Review the proposal to add this server' --until-no-text 'Connect to tracker'
+   S=$(bun verify browser snapshot --until-text 'heading "MCP servers"' --until-text 'listitem "tracker"' --until-text 'Held · Waiting for your approval · Healthy' --until-text 'Review the proposal to add this server' --until-no-text 'Connect to tracker' --get snapshot)
+   [[ $(grep -c 'listitem' <<<"$S") -eq 1 ]]
    ```
 
 2. Open the server's card among the approvals, check its fields, then approve it:
 
    ```bash
    bun verify browser goto /proposals
-   bun verify browser snapshot --until-text 'Connect to the MCP server tracker.'
-   bun verify judge 'The item Connect to the MCP server tracker. sits under Always asks.'
+   S=$(bun verify browser snapshot --until-text 'region "Always asks"' --until-text 'listitem "Connect to the MCP server tracker."' --get snapshot)
+   A=${S#*'region "Always asks"'}; A=${A%%'region "'*}
+   [[ $A == *'listitem "Connect to the MCP server tracker."'* ]]
    bun verify browser click --text 'Connect to the MCP server tracker.'
-   bun verify browser snapshot --until-text 'clientID' --until-text 'scopes' --until-text 'read write' --until-text 'privateRange' --until-text '127.0.0.0/8' --until-text 'button "Add the server"'
-   bun verify judge 'The url field of the card is a loopback address that ends in /mcp.'
+   S=$(bun verify browser snapshot --until-text 'clientID' --until-text 'scopes' --until-text 'read write' --until-text 'privateRange' --until-text '127.0.0.0/8' --until-text 'button "Add the server"' --get snapshot)
+   grep -Eq 'definition \[ref=[a-z0-9]+\]: http://127\.0\.0\.1:[0-9]+/mcp$' <<<"$S"
    bun verify action approve-held-mcp --expect-data '{"approved":1}'
    bun verify browser goto /settings/mcp
    bun verify browser snapshot --until-text 'Added · Not signed in · Healthy' --until-text 'button "Connect to tracker"' --until-text 'No tools listed yet.'
@@ -50,7 +52,8 @@ journey once per `up`, because the server joins once.
 
    ```bash
    bun verify browser click --role button --name 'Connect to tracker'
-   bun verify browser snapshot --until-url '/settings/mcp' --until-text 'Added · Signed in · Healthy' --until-text 'tracker.lookup' --until-text 'Available' --until-no-text 'Connect to tracker'
+   URL=$(bun verify browser snapshot --until-url '/settings/mcp' --until-text 'Added · Signed in · Healthy' --until-text 'tracker.lookup' --until-text 'Available' --until-no-text 'Connect to tracker' --get url)
+   [[ $URL == */settings/mcp ]]
    bun verify browser screenshot
    bun verify judge 'The list Tools of tracker holds one item, tracker.lookup Available.'
    bun verify db query "select state from mcp_tools" --expect-data '{"rows":[{"state":"exposed"}]}'
