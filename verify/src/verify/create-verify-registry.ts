@@ -18,6 +18,7 @@ import { conversationRecordSchema } from './collect-conversation-records';
 import { computerFeatures } from './computer-features';
 import { prodReadPaths, refusalHint, taskListSchema } from './constants';
 import { driveFilesCommand } from './drive-files-command';
+import { enrolCodeCommand } from './enrol-code-command';
 import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
@@ -43,7 +44,6 @@ import { readModelReceived } from './read-model-received';
 import { readSessionCheck } from './read-session-check';
 import { refuseHarnessless } from './refuse-harnessless';
 import { refuseOffProd } from './refuse-off-prod';
-import { runEnrolCode } from './run-enrol-code';
 import { runHostCLI } from './run-host-cli';
 import { runPauseFromHost } from './run-pause-from-host';
 import { sessionsSchema } from './sessions-schema';
@@ -138,14 +138,6 @@ export function createVerifyRegistry(): Wringer {
     )
     .secret('NIXIE_PREVIEW_SSH', 'NIXIE_PREVIEW_IMP_EXEC')
     .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
-    .action({
-      name: 'enrol-code',
-      summary: 'Issue a sign-in code with `nixie enrol-code`, for the enrol form',
-      effect: 'write',
-      input: z.strictObject({}),
-      data: z.strictObject({ code: z.string() }),
-      run: (_input, ctx) => runEnrolCode(ctx),
-    })
     .action({
       name: 'pause-from-host',
       summary: 'Pause nixie with `nixie pause`, or resume it with `nixie resume`',
@@ -351,6 +343,7 @@ export function createVerifyRegistry(): Wringer {
     })
     .command(taskCommand)
     .command(signInCommand)
+    .command(enrolCodeCommand)
     .command({
       path: ['model', 'received'],
       summary: 'Check that a request of the scripted model holds --text, waiting up to 10 seconds',

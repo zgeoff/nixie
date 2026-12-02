@@ -25,22 +25,20 @@ under a name, lay the screen out again, and restore the saved layout in one call
 
 ## Journey
 
-1. Start the `enrol-device-code` terminal, which runs `nixie enrol-code device`, and wait for the
-   code it prints:
+1. Record the next commands under this feature:
 
    ```bash
    bun verify use --feature device-layout
-   bun verify terminal start enrol-device-code
-   bun verify terminal wait --regex '[A-Z0-9]{5}-[A-Z0-9]{5}' --get match.text
    ```
 
-2. Open the device page, enrol, and switch the screen on. The page hides the buttons "Close",
-   "Switch off screen" and "Sign out" until a touch.
+2. Open the device page, enrol, and switch the screen on. `bun verify enrol-code --kind device`
+   issues a code with `nixie enrol-code device` and types it into the form, so the code never
+   reaches the journey's shell or its log. The page hides the buttons "Close", "Switch off screen"
+   and "Sign out" until a touch.
 
    ```bash
-   CODE=$(bun verify terminal wait --regex '[A-Z0-9]{5}-[A-Z0-9]{5}' --get match.text)
    bun verify browser goto /device
-   bun verify browser type --role textbox --name 'Enrolment code' --value "$CODE"
+   bun verify enrol-code --kind device
    bun verify browser type --role textbox --name 'Device name' --value 'hall display'
    bun verify browser click --role button --name Enrol
    bun verify browser click --role button --name 'Switch on screen'

@@ -27,22 +27,18 @@ needs it, because `bun verify sign-in` keeps a session that is already there.
    bun verify browser snapshot --until-text 'heading "Enrol this browser"'
    ```
 
-3. Get an enrolment code, fill the form, and press Enrol. `browser type` replaces the text a field
-   holds. On `local`, the code comes from `nixie enrol-code` in the target's terminal. On `preview`,
-   an earlier session can hold the device name, so the journey types `hallway tablet 2`. The page
-   then shows the textbox "Message", where the conversation starts, and nixie lists a session with
-   that device name.
+3. Fill the form and press Enrol. `bun verify enrol-code` issues a code with `nixie enrol-code` on
+   the target's host and types it into the textbox "Enrolment code", so the code never reaches the
+   journey's shell or its log. On `preview`, an earlier session can hold the device name, so the
+   journey types `hallway tablet 2`. The page then shows the textbox "Message", where the
+   conversation starts, and nixie lists a session with that device name.
 
    ```bash
    DEVICE='hallway tablet'
-   if [[ ${WRINGER_TARGET:-local} == local ]]; then
-     bun verify terminal start enrol-code
-     CODE=$(bun verify terminal wait --regex '[A-Z0-9]{5}-[A-Z0-9]{5}' --get match.text)
-   else
+   if [[ ${WRINGER_TARGET:-local} != local ]]; then
      DEVICE='hallway tablet 2'
-     CODE=$(bun verify action enrol-code --get code)
    fi
-   bun verify browser type --role textbox --name 'Enrolment code' --value "$CODE"
+   bun verify enrol-code
    bun verify browser type --role textbox --name 'Device name' --value "$DEVICE"
    bun verify browser click --role button --name Enrol
    bun verify browser snapshot --until-text 'textbox "Message"' --until-no-text 'Enrol this browser'
