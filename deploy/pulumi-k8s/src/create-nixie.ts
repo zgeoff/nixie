@@ -165,7 +165,7 @@ function createWebDeployment(
       metadata: { name: 'nixie-web', namespace: args.namespace },
       spec: buildNixieWebSpec({
         image: args.web.image,
-        apiURL: interpolate`http://${api.metadata.name}.${args.namespace}.svc.cluster.local:${nixieAPIPort}`,
+        apiURL: interpolate`http://${api.metadata.name}:${nixieAPIPort}`,
       }),
     },
     opts,

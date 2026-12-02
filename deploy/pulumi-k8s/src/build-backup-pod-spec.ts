@@ -1,5 +1,6 @@
 import type { types } from '@pulumi/kubernetes';
 import type { Input } from '@pulumi/pulumi';
+import { nixieNodeAffinity } from './build-nixie-spec';
 
 export interface BackupPodInputs {
   readonly image: Input<string>;
@@ -22,6 +23,7 @@ export function buildBackupPodSpec(inputs: BackupPodInputs): types.input.core.v1
       seccompProfile: { type: 'RuntimeDefault' },
     },
     automountServiceAccountToken: false,
+    affinity: nixieNodeAffinity,
     imagePullSecrets: [{ name: inputs.pullSecret }],
     containers: [
       {

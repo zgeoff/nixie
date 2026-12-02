@@ -3,6 +3,19 @@ import type { Input } from '@pulumi/pulumi';
 
 export const nixieLabels = { app: 'nixie' };
 
+// A pod that mounts nixie's ReadWriteOnce data volume must run on nixie's node, or it stays pending
+// on a cluster of more than one node.
+export const nixieNodeAffinity: types.input.core.v1.Affinity = {
+  podAffinity: {
+    requiredDuringSchedulingIgnoredDuringExecution: [
+      {
+        labelSelector: { matchLabels: nixieLabels },
+        topologyKey: 'kubernetes.io/hostname',
+      },
+    ],
+  },
+};
+
 export interface NixieSpecInputs {
   readonly image: Input<string>;
   readonly serviceName: Input<string>;
