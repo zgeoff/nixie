@@ -1,6 +1,6 @@
 export type ProposalWaitStep =
   | { kind: 'accept' }
-  | { kind: 'fail' }
+  | { kind: 'fail'; message: string }
   | { kind: 'sleep'; sleepMs: number };
 
 const proposalPollMs = 200;
@@ -12,21 +12,25 @@ interface ProposalWaitInput {
   readonly nowMs: number;
 }
 
-// Decides what to do after a read. A call to read with no `waitMs` is the only read, so it ends the
-// wait whatever the clock says, and a sleep never runs past the deadline.
+// A call with no `waitMs` reads once, so its one read ends the wait whatever the clock says.
 export function pickProposalWaitStep(input: ProposalWaitInput): ProposalWaitStep {
-  if (input.refusal === null) {
-    return { kind: 'accept' };
-  }
-
   if (input.waitMs === undefined) {
-    return { kind: 'fail' };
+    return input.refusal === null ? { kind: 'accept' } : { kind: 'fail', message: input.refusal };
   }
 
   const remainingMs = input.startedAtMs + input.waitMs - input.nowMs;
 
+  if (input.refusal === null) {
+    return remainingMs < 0
+      ? {
+          kind: 'fail',
+          message: `the match came ${String(-remainingMs)} ms after the ${String(input.waitMs)} ms wait ran out`,
+        }
+      : { kind: 'accept' };
+  }
+
   if (remainingMs <= 0) {
-    return { kind: 'fail' };
+    return { kind: 'fail', message: input.refusal };
   }
 
   return { kind: 'sleep', sleepMs: Math.min(proposalPollMs, remainingMs) };

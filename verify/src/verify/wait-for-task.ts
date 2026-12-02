@@ -1,7 +1,9 @@
 import { WringerError } from '@wringer/core';
 import invariant from 'tiny-invariant';
+import { monotonicClock } from './constants';
 import { pickProposalWaitStep } from './pick-proposal-wait-step';
 import { pickTaskRefusal } from './pick-task-refusal';
+import type { WaitClock } from './types';
 
 type ListedTask = Parameters<typeof pickTaskRefusal>[0][number];
 
@@ -12,18 +14,9 @@ interface TaskWait {
   readonly waitMs?: number | undefined;
 }
 
-interface WaitClock {
-  readonly nowMs: () => number;
-  readonly sleep: (durationMs: number) => Promise<void>;
-}
-
-const monotonicClock: WaitClock = {
-  nowMs: () => performance.now(),
-  sleep: (durationMs) => Bun.sleep(durationMs),
-};
-
 // Lists the tasks until the named one matches, and fails with `check-failed` when it does not in
-// time. With no `waitMs` it reads once. It returns the list and the matched task.
+// time. With no `waitMs` it reads once. With one, it refuses a match read after the wait ran out. It
+// returns the list and the matched task.
 export async function waitForTask(
   listTasks: () => Promise<{ readonly tasks: readonly ListedTask[] }>,
   wait: TaskWait,
@@ -52,7 +45,7 @@ export async function waitForTask(
     }
 
     if (step.kind === 'fail') {
-      throw new WringerError('check-failed', { message: refusal ?? '', data: listed });
+      throw new WringerError('check-failed', { message: step.message, data: listed });
     }
 
     await clock.sleep(step.sleepMs);

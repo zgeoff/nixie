@@ -105,3 +105,49 @@ test('#waitForTask fails with check-failed once the wait runs out', () => {
     message: 'tasks named Heron count: 0, not 1',
   });
 });
+
+test('#waitForTask refuses a match that arrives after the wait', () => {
+  const ctx = setupTest();
+
+  const result = waitForTask(
+    () => {
+      ctx.state.nowMs += 500;
+
+      return Promise.resolve({
+        tasks: [
+          {
+            taskID: 'tsk-heron',
+            name: 'Heron count',
+            state: 'waiting',
+            records: ['task.created', 'task.step_committed'],
+          },
+        ],
+      });
+    },
+    { name: 'Heron count', state: 'waiting', record: 'task.step_committed', waitMs: 10 },
+    ctx.clock,
+  );
+
+  expect(result).rejects.toMatchObject({
+    code: 'check-failed',
+    message: 'the match came 490 ms after the 10 ms wait ran out',
+  });
+});
+
+test('#waitForTask never sleeps past the wait', async () => {
+  const ctx = setupTest();
+
+  const result = waitForTask(
+    () => {
+      ctx.state.reads += 1;
+
+      return Promise.resolve({ tasks: [] });
+    },
+    { name: 'Heron count', state: 'waiting', record: 'task.step_committed', waitMs: 50 },
+    ctx.clock,
+  );
+
+  await Promise.allSettled([result]);
+
+  expect(ctx.state).toStrictEqual({ nowMs: 50, reads: 2 });
+});

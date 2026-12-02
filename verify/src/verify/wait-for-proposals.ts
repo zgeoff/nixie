@@ -1,6 +1,8 @@
 import { WringerError } from '@wringer/core';
+import { monotonicClock } from './constants';
 import { pickProposalRefusal } from './pick-proposal-refusal';
 import { pickProposalWaitStep } from './pick-proposal-wait-step';
+import type { WaitClock } from './types';
 
 type ListedProposals = Parameters<typeof pickProposalRefusal>[0];
 
@@ -9,16 +11,6 @@ interface ProposalWait {
   readonly waiting: 'pending' | 'none';
   readonly waitMs?: number | undefined;
 }
-
-interface WaitClock {
-  readonly nowMs: () => number;
-  readonly sleep: (durationMs: number) => Promise<void>;
-}
-
-const monotonicClock: WaitClock = {
-  nowMs: () => performance.now(),
-  sleep: (durationMs) => Bun.sleep(durationMs),
-};
 
 // Lists the held calls until they match, and fails with `check-failed` when they do not in time.
 // It returns only the calls of the named tool. With no `waitMs` it reads once. With one, it never
@@ -49,8 +41,8 @@ export async function waitForProposals<Listed extends { readonly proposals: List
       };
     }
 
-    if (step.kind === 'fail' || refusal === null) {
-      throw new WringerError('check-failed', { message: refusal ?? '', data: listed });
+    if (step.kind === 'fail') {
+      throw new WringerError('check-failed', { message: step.message, data: listed });
     }
 
     await clock.sleep(step.sleepMs);
@@ -63,7 +55,7 @@ export async function waitForProposals<Listed extends { readonly proposals: List
     });
 
     if (afterSleep.kind === 'fail') {
-      throw new WringerError('check-failed', { message: refusal, data: listed });
+      throw new WringerError('check-failed', { message: afterSleep.message, data: listed });
     }
   }
 }
