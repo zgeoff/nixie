@@ -36,11 +36,12 @@ Before you start:
    `parent_id` is the other row's `image_id`.
 
    ```bash
+   BEFORE=$(bun verify db query "select count(*) as n from images" --get 'rows[0].n')
    bun verify browser goto /
    bun verify browser type --role textbox --name Message --value 'Draw a heron for the gallery, then make the sky pink.'
    bun verify browser click --role button --name Send
    bun verify conversation turn --message 'Draw a heron for the gallery, then make the sky pink.' --reply 'The heron and its edit are in the gallery.'
-   bun verify db query "select a.parent_id = b.image_id as linked from (select * from images order by created_at desc, rowid desc limit 1) a, (select * from images order by created_at desc, rowid desc limit 1 offset 1) b" --expect-data '{"rows":[{"linked":1}]}'
+   bun verify db query "select (select count(*) from images) - $BEFORE as added, a.parent_id = b.image_id as linked from (select * from images order by created_at desc, rowid desc limit 1) a, (select * from images order by created_at desc, rowid desc limit 1 offset 1) b" --expect-data '{"rows":[{"added":2,"linked":1}]}'
    ```
 
 3. Open the images page, and tick "Show all". The page holds the 2 images of the journey, and the
@@ -51,9 +52,9 @@ Before you start:
    SECOND=$(bun verify db query "$IMAGES_QUERY" --get 'rows[0].image_id')
    FIRST=$(bun verify db query "$IMAGES_QUERY" --get 'rows[1].image_id')
    bun verify browser goto /images
-   bun verify browser snapshot --until-text 'heading "Images"' --until-text 'checkbox "Show all"' --until-text 'No image is pinned' --until-no-text '"Show all" [checked]'
+   bun verify browser snapshot --until-text 'heading "Images"' --until-text 'checkbox "Show all"' --until-text 'No image is pinned' --until-no-text '"Show all" [checked]' --until-no-text 'button "Open ' --until-no-text 'Loading images'
    bun verify browser check --role checkbox --name 'Show all'
-   bun verify browser snapshot --until-text '"Show all" [checked]' --until-text "button \"Open $FIRST\"" --until-text "button \"Open $SECOND\""
+   bun verify browser snapshot --until-text '"Show all" [checked]' --until-text "button \"Open $FIRST\"" --until-text "button \"Open $SECOND\"" --until-no-text 'No image is pinned' --until-no-text 'Loading images'
    ```
 
 4. Open the second image, which is the edit, and follow its edit link:
@@ -78,10 +79,11 @@ Before you start:
    IMAGES_QUERY="select image_id from images order by created_at desc, rowid desc limit 2"
    SECOND=$(bun verify db query "$IMAGES_QUERY" --get 'rows[0].image_id')
    FIRST=$(bun verify db query "$IMAGES_QUERY" --get 'rows[1].image_id')
+   SEQ=$(bun verify db query "select coalesce(max(sequence), 0) as s from records" --get 'rows[0].s')
    bun verify browser click --role button --name Forget
    bun verify browser click --role button --name 'Forget for good'
    bun verify browser snapshot --until-text 'Forgotten' --until-text 'Key backups'
-   bun verify db query "select json_extract(payload, '$.kind') as target, count(*) as finished from records where kind = 'erasure.finished' group by target order by target" --expect-data '{"rows":[{"target":"image","finished":1},{"target":"record","finished":3}]}'
+   bun verify db query "select json_extract(payload, '$.kind') as target, count(*) as finished from records where kind = 'erasure.finished' and sequence > $SEQ group by target order by target" --expect-data '{"rows":[{"target":"image","finished":1},{"target":"record","finished":3}]}'
    bun verify browser goto '/images?all=true'
    bun verify browser snapshot --until-text "button \"Open $SECOND\"" --until-no-text "Open $FIRST"
    ```
