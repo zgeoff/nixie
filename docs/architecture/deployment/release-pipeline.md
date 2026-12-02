@@ -34,6 +34,8 @@ manifest, so the server knows the release it runs without reading a tag.
 
 Each image gets the tag `<version>` without the `v`, such as `nixie:0.4.0`, and no image gets
 `latest`, because every consumer pins a digest and a moving tag would invite an unpinned pull.
+Renovate updates each Dockerfile's base image digest and each workflow's action pins by pull
+request, through the shared config that `renovate.json` extends.
 
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never
@@ -332,8 +334,10 @@ starts the build on a fresh data directory, with the scripted model of the end-t
 waits until the build reports its database part ready. It stops the build with `SIGTERM` and needs a
 clean exit. It then starts the release before, the newest `v*` tag merged into `HEAD` other than a
 tag on `HEAD` itself, on the same data directory and config, with no step between. The check fails
-when that release does not start. It runs in the end-to-end lane, so pull-request CI runs it on
-every pull request and on every push to `main`.
+when that release does not start, unless it refuses the schema with a break that the pull request
+declared by raising the oldest reader. It runs in the end-to-end lane, so pull-request CI runs it on
+every pull request and on every push to `main`. Its tests also seed memory items and budget records
+between the two starts, so the release before must start on data that holds them.
 
 The config schema check lists each change between two copies of `config.schema.json` that can refuse
 a `config.yaml` the older copy accepts: a removed or newly required key, a narrower type, bound or

@@ -242,8 +242,8 @@ built from the checkout.
 
 A request that the job leaves unanswered for a day records a failed check, so a stopped job shows up
 as a failure and a new request follows a day later. nixie sends no push notice on a failed check
-until [the push notifier](https://linear.app/zgeoff/issue/GEO-2789) exists. Read the log line and
-`restore-check-record.json` to see a result.
+([a notice for a failed check](https://linear.app/zgeoff/issue/GEO-2789) is not built). Read the log
+line and `restore-check-record.json` to see a result.
 
 ## Receipts in nixie
 
