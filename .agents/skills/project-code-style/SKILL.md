@@ -57,7 +57,9 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
 - Name the person nixie works for as `{{ owner.name }}`, or `{{ owner.nameAtSentenceStart }}` at the
   start of a sentence. The registry fills both from the config's `owner.name` when it registers the
   tool, so a builder takes no owner name for its text. Write no fallback, because the config schema
-  defaults the name to "your human". Never write "the owner" or "the user" in tool text.
+  defaults the name to "your human". Never write "the owner" or "the user" in tool text, because the
+  assistant knows the person by name and reads either phrase as someone else, such as whoever sent
+  the message.
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
   the check's exemption list in the same change. The list only shrinks.
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
