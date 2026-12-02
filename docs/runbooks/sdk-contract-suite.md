@@ -5,11 +5,12 @@ probe runs the Agent SDK version that `bun.lock` pins, sends the model one query
 behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
-[`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the suite and posts the result
-as the `sdk-contract` check. Two tests of the `test:model-api` lane need an imp, so a person runs
-them by hand on the same pull request, as [Where a by-hand run goes](#where-a-by-hand-run-goes)
-says. Merge the pull request only after the check and those two tests pass at its head commit, as
-the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
+[`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs every probe of the
+`test:model-api` lane except 2, and posts the result as the `sdk-contract` check. Those 2 tests need
+an imp, so a person runs them by hand on the same pull request, as
+[Where a by-hand run goes](#where-a-by-hand-run-goes) says. Merge the pull request only after the
+check and those two tests pass at its head commit, as the Agent SDK bump rule in
+[AGENTS.md](../../AGENTS.md) requires.
 
 ## The sdk-contract job
 
@@ -19,8 +20,9 @@ runs the probes of the `test:model-api` lane only when the diff of the root `pac
 probes. A pull request from a fork gets no secrets, so the job passes for it without running the
 probes, and a person runs the whole lane by hand.
 
-The job runs every `evals/sdk-contract/*.model-api.test.ts` file except 2 tests of the lane, which
-need an imp broker:
+The job runs every `evals/sdk-contract/*.model-api.test.ts` file except the first of these 2 tests
+of the lane, which need an imp broker. The second lies outside that folder, so the job never lists
+it:
 
 - The `model-grant` probe, in `evals/sdk-contract/model-grant.model-api.test.ts`, drops every
   `ANTHROPIC_*` variable and sends only the grant's placeholder credential. Only an imp broker
@@ -82,16 +84,18 @@ lane or folder without it.
    bun install
    ```
 
-3. Run the probes, with a placeholder credential:
+3. Run the 2 tests that CI leaves out, with a placeholder credential:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
-     bun run test:model-api
+     bun run test:model-api evals/sdk-contract/model-grant.model-api.test.ts \
+     guests/conversation/src/memory-index/run-pinned-change-turns.model-api.test.ts
    ```
 
-   The lane runs the SDK contract probes and the pinned-memory model test in `guests/conversation`.
-   Every test in the lane must pass. The GPT-Live test has its own command, `test:gpt-live`. Expect
-   `0 fail`, and no `skip` line. The suite takes about 8 minutes on an agent's imp.
+   To run the whole lane instead, which also covers what the `sdk-contract` job runs, leave out the
+   two file names. Every test that you run must pass. The GPT-Live test has its own command,
+   `test:gpt-live`. Expect `0 fail`, and no `skip` line. The suite takes about 8 minutes on an
+   agent's imp.
 
 4. Post a comment on the pull request. Give the head commit's SHA and the command. Add the summary
    lines of the output, from the `pass` count to the `Ran` line:
