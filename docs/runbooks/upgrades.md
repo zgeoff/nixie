@@ -2,8 +2,9 @@
 
 To upgrade or roll back by one release, merge one pull request in your deployment repo that moves
 the pinned images: nixie, web, and backup when the deployment runs a backup job. Then deploy, on
-Compose, on Kubernetes with the reference manifests, or on Kubernetes with the Pulumi component. See
-[Upgrades](../design/platform/deployment/upgrades.md) for the design.
+Compose, on Kubernetes with the reference manifests, or on Kubernetes with the Pulumi component.
+[The database](../architecture/core/database.md#migrations) covers what a release does to the
+database on start.
 
 ## Before an upgrade
 

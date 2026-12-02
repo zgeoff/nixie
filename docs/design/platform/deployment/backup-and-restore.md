@@ -185,7 +185,7 @@ period.
 ## Restoring on a new host
 
 A restore needs 3 things the lost host does not take: the restic repos, the deployment repo and your
-recovery key. On a host that meets [the host's needs](deployment.md#the-host):
+recovery key. On a host set up as the [Compose recipe](../../../guides/compose.md) says:
 
 1. Clone the deployment repo, and put the recovery key where the Compose file expects the host key.
 2. Fetch the newest database snapshot and the key store snapshot that belongs with it, in one

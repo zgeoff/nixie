@@ -8,6 +8,13 @@ URL in `config.yaml`. nixie decrypts its sops secrets file in its own process at
 decrypted secret reaches the container's configuration or its disk.
 [The server](../architecture/deployment/server.md) covers the process and its secrets.
 
+## The host
+
+- Run it on Linux on x86-64, because each release builds its images for `linux/amd64` only.
+- Give impd a host with `/dev/kvm`, because each sandbox is a virtual machine.
+- Encrypt the disk that holds the `data` volume. The event log encrypts each record's free text, but
+  keeps the structured fields of each record in plain text.
+
 ## Use it
 
 1. Copy `deploy/compose/` into your deployment repo.

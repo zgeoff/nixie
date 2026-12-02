@@ -187,10 +187,10 @@ files and the weights, read from a mounted folder with remote downloads off.
   `Failed to persist telemetry device ID; using an in-memory identifier` and carries on.
 
 The weights pin as the
-[pinned binaries](../../docs/design/platform/deployment/release-pipeline.md#pinned-binaries) do. The
-image build downloads each file at a fixed Hugging Face revision and checks it against a recorded
-SHA-256 with `sha256sum -c`. Hugging Face lists each large file's SHA-256, and the local `sha256sum`
-of `onnx/model_quantized.onnx_data` matched it: `e77ea96a…` at `mdbr-leaf-ir` revision
+[pinned binaries](https://github.com/zgeoff/nixie/blob/1f637bbe1620a1c7f7a0b8c379ca4b9bc34e2cc8/docs/design/platform/deployment/release-pipeline.md#pinned-binaries)
+do. The image build downloads each file at a fixed Hugging Face revision and checks it against a
+recorded SHA-256 with `sha256sum -c`. Hugging Face lists each large file's SHA-256, and the local
+`sha256sum` of `onnx/model_quantized.onnx_data` matched it: `e77ea96a…` at `mdbr-leaf-ir` revision
 `4262131b32c3182bd06e67e92ae69d7bd66e0c5c`. At start, nixie loads the folder with remote downloads
 off.
 

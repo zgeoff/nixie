@@ -20,9 +20,7 @@ release safe:
 
 [The server](server.md) covers how nixie reads the sandbox manifest that the pipeline writes into
 the nixie image, and [the database](../core/database.md#migrations) covers migrations and the oldest
-reader. [Releasing](../../runbooks/releasing.md) holds the steps the pipeline leaves to you. The
-[release pipeline design](../../design/platform/deployment/release-pipeline.md) covers the images,
-checks and verification that later slices add.
+reader. [Releasing](../../runbooks/releasing.md) holds the steps the pipeline leaves to you.
 
 ## Images and versions
 
@@ -36,6 +34,9 @@ manifest, so the server knows the release it runs without reading a tag.
 
 Each image gets the tag `<version>` without the `v`, such as `nixie:0.4.0`, and no image gets
 `latest`, because every consumer pins a digest and a moving tag would invite an unpinned pull.
+Renovate updates each Dockerfile's base image digest and the third-party action pins in the
+workflows by pull request, through the shared config that `renovate.json` extends. Repo-sync updates
+the pins of the shared workflows.
 
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never
@@ -219,7 +220,8 @@ impd, Renovate and the attestation subject.
 The workflow pushes with its own token, granted package write and no broader scope, so each package
 links to the repository and its page shows the source. GHCR creates each package private on its
 first push. The sandbox packages must then be set public once in their package settings, because
-impd pulls without credentials, and the check-pulls stage fails the release until they are.
+impd pulls without credentials, and the check-pulls stage fails the release until they are. The
+nixie, web and backup packages stay private until you set them public.
 
 The Images workflow rehearses the image stages against a registry that lives only for the job. It
 runs on each push to main, and on each pull request that changes a file the images or the stages
@@ -332,8 +334,11 @@ The rollback check proves that the release before starts on data the pull reques
 starts the build on a fresh data directory, with the scripted model of the end-to-end suite, and
 waits until the build reports its database part ready. It stops the build with `SIGTERM` and needs a
 clean exit. It then starts the release before, the newest `v*` tag merged into `HEAD` other than a
-tag on `HEAD` itself, on the same data directory and config, with no step between. The check fails
-when that release does not start.
+tag on `HEAD` itself, on the same data directory and config. Two more cases seed memory items or
+budget records between the two starts. In each case the check fails when that release does not
+start. A release that refuses a schema past the build's oldest reader counts as a declared break,
+and the check passes it. The check runs in the end-to-end lane, so pull-request CI runs it on every
+pull request and on every push to `main`.
 
 The config schema check lists each change between two copies of `config.schema.json` that can refuse
 a `config.yaml` the older copy accepts: a removed or newly required key, a narrower type, bound or

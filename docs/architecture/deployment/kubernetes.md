@@ -105,7 +105,8 @@ nixie reads the change at its next start.
 ## Images
 
 Each manifest pins its image by the release's version tag and the image's digest, so the cluster
-runs exactly the digest the release published while the tag shows a reader which release it is. An
-upgrade changes the nixie, web and backup digests in one pull request in the deployment repo, as
-[upgrades](../../design/platform/deployment/upgrades.md) describes. The
-[upgrade runbook](../../runbooks/upgrades.md) gives the steps.
+runs exactly the digest the release published while the tag shows a reader which release it is. The
+reference manifests pin nixie and web, and run no backup. An upgrade changes their digests in one
+pull request in the deployment repo, and the [upgrade runbook](../../runbooks/upgrades.md) gives the
+steps. Only the [Pulumi component](#the-pulumi-component) and the
+[Compose recipe](../../guides/compose.md) run the backup job.
