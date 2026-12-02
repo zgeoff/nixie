@@ -1,12 +1,19 @@
 import { mkdtemp } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { query } from '@anthropic-ai/claude-agent-sdk';
-import { runCheckQuery } from '@heynixie/conversation';
 import type { CheckerCall, CheckerReport, CheckerSample } from '@heynixie/memory/evals';
 import { buildCheckerEvalInput, loadCheckerCorpus } from '@heynixie/memory/evals';
 import { renderPrompt } from '@heynixie/prompts';
 import { makeChecker } from '@heynixie/sessions/checker';
+import type { CheckReply, CheckRequest } from '@heynixie/wire/fetch';
+import { checkReplySchema } from '@heynixie/wire/fetch';
+import {
+  buildGrantEnv,
+  decodeTurnFrame,
+  encodeFrame,
+  makeFrameDecoder,
+  turnFrameLimitBytes,
+} from '@heynixie/wire/guest';
 
 const model = 'claude-sonnet-5-5';
 const effort = 'low';
@@ -20,7 +27,13 @@ interface PlannedCall {
   readonly input: string;
 }
 
-const directory = join(import.meta.dir, '../../modules/memory/evals/memory-checker');
+const directory = import.meta.dir;
+
+const checkEntryPath = join(
+  import.meta.dir,
+  '../../../../guests/conversation/evals/memory-checker/run-logged-in-check.ts',
+);
+
 const name = process.argv[2] ?? 'corpus';
 const ownerName = process.argv[3] === undefined || process.argv[3] === '' ? null : process.argv[3];
 const prompt = renderPrompt('content-checker', { owner: { name: ownerName } }, {});
@@ -86,7 +99,7 @@ async function runCall(call: PlannedCall, guestHome: string): Promise<CheckerCal
   const check = makeChecker({
     model,
     ask: async (request, signal) => {
-      const reply = await runCheckQuery(
+      const reply = await askCheckGuest(
         {
           profile: {
             harness: 'agent-sdk',
@@ -101,10 +114,8 @@ async function runCall(call: PlannedCall, guestHome: string): Promise<CheckerCal
           systemPrompt: request.prompt,
           input: request.input,
         },
-        {
-          env: { HOME: guestHome, ANTHROPIC_API_KEY: 'unused' },
-          runQuery: makeLoggedInQuery(signal),
-        },
+        guestHome,
+        signal,
       );
 
       if (reply.kind === 'failed') {
@@ -132,46 +143,72 @@ async function runCall(call: PlannedCall, guestHome: string): Promise<CheckerCal
   };
 }
 
-function makeLoggedInQuery(signal: AbortSignal): typeof query {
-  return (params) => {
-    const { ANTHROPIC_API_KEY: _placeholder, ...env } = params.options?.env ?? {};
+// Runs one check in a child process that speaks the check guest's frame protocol, and reads the
+// whole reply, cost included.
+async function askCheckGuest(
+  request: CheckRequest,
+  guestHome: string,
+  signal: AbortSignal,
+): Promise<CheckReply> {
+  const child = Bun.spawn({
+    cmd: [process.execPath, checkEntryPath],
+    stdin: 'pipe',
+    stdout: 'pipe',
+    stderr: 'inherit',
 
-    const session = query({
-      ...params,
-      options: {
-        ...params.options,
-        env: {
-          ...env,
-          ...readProxyEnv(),
-          CLAUDE_CONFIG_DIR: process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude'),
-          PATH: process.env['PATH'],
-        },
-      },
-    });
+    // a process group of its own, so an abort kills the CLI that the guest starts as a grandchild
+    detached: true,
+    env: readGuestEnv(guestHome),
+  });
 
-    // The SDK's abort controller lets a query in flight finish and bill its answer, and close ends it.
-    signal.addEventListener(
-      'abort',
-      () => {
-        session.close();
-      },
-      { once: true },
-    );
-
-    // An AbortSignal that aborted before the listener was added never calls it.
-    if (signal.aborted) {
-      session.close();
+  const stopChild = (): void => {
+    if (child.exitCode === null) {
+      process.kill(-child.pid, 'SIGKILL');
     }
-
-    return session;
   };
+
+  signal.addEventListener('abort', stopChild, { once: true });
+
+  if (signal.aborted) {
+    stopChild();
+  }
+
+  const requestBytes = new TextEncoder().encode(JSON.stringify(request));
+
+  child.stdin.write(encodeFrame(requestBytes));
+
+  await child.stdin.end();
+
+  const reply = await readReplyFrame(child.stdout);
+
+  await child.exited;
+
+  return reply;
 }
 
-// A host that reaches the API through an HTTPS proxy needs the proxy and its CA in the query too.
-function readProxyEnv(): Record<string, string> {
+async function readReplyFrame(output: ReadableStream<Uint8Array>): Promise<CheckReply> {
+  const decode = makeFrameDecoder(turnFrameLimitBytes);
+
+  for await (const chunk of output) {
+    const [message] = decode(chunk);
+
+    if (message !== undefined) {
+      return decodeTurnFrame(checkReplySchema, message);
+    }
+  }
+
+  throw new Error('the check guest sent no reply');
+}
+
+// The guest takes its HOME and a placeholder credential like the production guest does, and the
+// local Claude login through CLAUDE_CONFIG_DIR.
+function readGuestEnv(guestHome: string): Record<string, string> {
   const names = [
+    'PATH',
     'HTTPS_PROXY',
     'https_proxy',
+    'HTTP_PROXY',
+    'http_proxy',
     'NO_PROXY',
     'no_proxy',
     'NODE_USE_ENV_PROXY',
@@ -179,13 +216,18 @@ function readProxyEnv(): Record<string, string> {
     'SSL_CERT_FILE',
   ];
 
-  return Object.fromEntries(
-    names.flatMap((key) => {
-      const value = process.env[key];
+  const passed = names.flatMap((key) => {
+    const value = process.env[key];
 
-      return value === undefined ? [] : [[key, value]];
-    }),
-  );
+    return value === undefined ? [] : [[key, value] as const];
+  });
+
+  return {
+    ...Object.fromEntries(passed),
+    ...buildGrantEnv('x-api-key'),
+    HOME: guestHome,
+    CLAUDE_CONFIG_DIR: process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude'),
+  };
 }
 
 function buildSHA256(text: string): string {

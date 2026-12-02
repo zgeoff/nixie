@@ -15,7 +15,6 @@ export const ignoredPaths = [
   '**/*.test.ts',
   '**/*.test.tsx',
   'research/**',
-  'evals/**',
   '{modules,guests,adapters}/*/evals/**',
 
   // The braces also match the deleted files of the removed root e2e workspace, whose verify CLI and

@@ -70,11 +70,7 @@
       "error",
       {
         "zones": {
-          // the memory checker eval swaps the brokered key for the local login
-          "agent-sdk": [
-            "guests/conversation/**",
-            "evals/memory-checker/run-memory-checker-eval.ts"
-          ],
+          "agent-sdk": ["guests/conversation/**"],
           "imp-client": ["adapters/sandbox-imp/**"],
           "atc-client": ["adapters/coding-atc/**"],
           "db": ["libs/db/**"],
@@ -101,7 +97,7 @@
             "name": "agent-sdk",
             "modules": ["@anthropic-ai/claude-agent-sdk"],
             "allow": ["agent-sdk"],
-            "reason": "only guests/conversation, and the memory checker eval that drives the Agent SDK itself, import the Agent SDK"
+            "reason": "only guests/conversation imports the Agent SDK"
           },
           {
             "name": "imp-client",
