@@ -100,8 +100,8 @@ fails a PR that changes a feature with no verdict.
    the commands in its row. Expect: `ok: true`.
 3. Run `bun verify doctor`. Expect: `data.passed: true`. When a check fails, fix its cause, and run
    `doctor` again.
-4. Do the setup that the feature's file asks for above `## Journey`, such as its own `up`. Then run
-   `bun verify journey run <feature>`. It runs the `## Journey` as one bash script, and stops at the
+4. First do any setup that the feature's file gives above `## Journey`. Run
+   `bun verify journey run <feature>`. It runs the journey as one bash script, and stops at the
    first failed command. Expect: `ok: true`. On an `error.code` other than `check-failed`, follow
    its row in [Exit codes](references/exit-codes.md).
 5. Judge the result's `data` in one turn, then act on it:
@@ -117,20 +117,16 @@ fails a PR that changes a feature with no verdict.
    - Otherwise, such as a `read-only` failure or a bug your change did not cause, skip `done`. List
      the feature in your reply with the end state you expected and the `data`, or the refused write,
      you got.
-6. Record the verdict. Finish each edit to a file the feature owns first, so the verdict covers your
-   final code. An edit after `done` makes the verdict `stale`. The gate still passes a stale
-   verdict, and the report marks it verified at an earlier state. Then run `bun verify done`.
-   Expect: `ok: true`. `done` fails with `check-failed` until a journey command succeeds after
-   `doctor`, and when the feature's last `journey run` in this run failed.
+6. Record the verdict. Finish each edit to a file the feature owns first: an edit after `done` makes
+   the verdict `stale`, which the gate still passes. Then run `bun verify done`. Expect: `ok: true`.
+   `done` fails with `check-failed` until a journey command succeeds after `doctor`, and when the
+   feature's last `journey run` in this run failed.
 7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature in your task, in
    the order of the table in [References](#references).
-8. Run `bun verify report --human`. Expect: each changed feature you did not skip in step 5 shows as
-   verified, or as verified at an earlier state. Repeat steps 4 to 6 for each feature with no
-   verdict.
+8. Run `bun verify report --human`. Expect: a verdict, current or stale, on each changed feature you
+   did not skip in step 5. Repeat steps 4 to 6 for each feature with none.
 9. Push the branch, and open its PR: `publish` fails without one. Publish with
    [the publish steps](references/publish.md), even when you skipped a feature. Expect: `ok: true`.
-   After a later edit or rebase, publish again, so the report marks each stale verdict. You need not
-   run the journey again.
 10. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
 
 ## Read the envelope
