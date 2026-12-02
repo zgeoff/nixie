@@ -21,7 +21,7 @@ fails a PR that changes a feature with no verdict.
   and the end state in one turn, then `done`.
 - [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, not the
   message.
-- [Targets](#targets): check a change on a launch target.
+- [Targets](#targets): check a change on `local`, or on `preview` once you push it.
 - [Commands](#commands): read `--help` before you guess a flag.
 - [Edit the skill and the registry](#edit-the-skill-and-the-registry): map each new file that no
   feature's entry imports, and run `lint`.
@@ -139,11 +139,11 @@ When a command fails, do what its row in [Exit codes](references/exit-codes.md) 
 ## Targets
 
 `up` starts a launch target's app and `down` stops it. `attach` connects to an app that runs apart
-from `bun verify`, and `detach` leaves it running. Your edits never reach an attach target, so check
-a change on a launch target.
+from `bun verify`, and `detach` leaves it running. Your edits reach `preview` only once you push
+them, and never reach `prod`.
 
 `use --target <target>` points every later command in this worktree at a target, and `--target` on
-one command points that command alone. With neither, a command runs on the registry's first target.
+one command points that command alone. With neither, a command runs on `local`.
 
 <!-- repo: targets -->
 
