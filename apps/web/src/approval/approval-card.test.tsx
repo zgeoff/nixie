@@ -217,6 +217,7 @@ test('it shows what a code run gets beside the sentence and keeps the approve bu
         runsIn: 'A new code sandbox from the code image, destroyed after the run',
         network: 'None',
         credentials: 'None',
+        skillsAccess: 'read-only',
         skills: ['charts'],
         files: [{ path: 'data/orders.csv', source: 'note' }],
       },
@@ -225,7 +226,7 @@ test('it shows what a code run gets beside the sentence and keeps the approve bu
 
   const block = screen.getByRole('group', { name: 'Code run' });
 
-  expect(within(block).getByText('Skills, read-only: charts')).toBeDefined();
+  expect(within(block).getByText('Skills (read-only): charts')).toBeDefined();
   expect(within(block).getByText('data/orders.csv (note)')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Run code.run' })).toBeDefined();
 });

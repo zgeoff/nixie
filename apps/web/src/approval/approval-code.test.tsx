@@ -1,57 +1,72 @@
 import { expect, test } from 'bun:test';
-import { renderToString } from 'react-dom/server';
+import { render, screen } from '@testing-library/react';
 import { ApprovalCode } from './approval-code';
 
 function setupTest() {
   return {
-    // server markup puts a marker between 2 adjacent text nodes, which the page never shows
-    render: (
+    show: (
       skills: string[],
       files: { path: string; source: 'file' | 'note' | 'image' | 'page' }[],
     ) =>
-      renderToString(
+      render(
         <ApprovalCode
           code={{
             runsIn: 'A new sandbox, gone after the run',
-            network: 'None',
-            credentials: 'None',
+            network: 'none',
+            credentials: 'none',
+            skillsAccess: 'read-only',
             skills,
             files,
           }}
         />,
-      ).replaceAll('<!-- -->', ''),
+      ),
   };
 }
 
 test('it shows where the code runs, its network and its credentials', () => {
   const ctx = setupTest();
-  const markup = ctx.render([], []);
 
-  expect(markup).toContain('Runs in: A new sandbox, gone after the run');
-  expect(markup).toContain('Network: None');
-  expect(markup).toContain('Credentials: None');
+  ctx.show([], []);
+
+  expect(
+    [
+      screen.getByText('Runs in: A new sandbox, gone after the run'),
+      screen.getByText('Network: none'),
+      screen.getByText('Credentials: none'),
+    ].map((line) => line.textContent),
+  ).toStrictEqual([
+    'Runs in: A new sandbox, gone after the run',
+    'Network: none',
+    'Credentials: none',
+  ]);
 });
 
-test('it lists each skill by name as read-only and each input file by path and source', () => {
+test('it lists each skill by name with how it is read', () => {
   const ctx = setupTest();
 
-  const markup = ctx.render(
-    ['charts', 'tables'],
-    [
-      { path: 'data/orders.csv', source: 'note' },
-      { path: 'logo.png', source: 'image' },
-    ],
-  );
+  ctx.show(['charts', 'tables'], []);
 
-  expect(markup).toContain('Skills, read-only: charts, tables');
-  expect(markup).toContain('data/orders.csv (note)');
-  expect(markup).toContain('logo.png (image)');
+  expect(screen.getByText('Skills (read-only): charts, tables')).toBeDefined();
+});
+
+test.each([
+  ['file', 'data/orders.csv (file)'],
+  ['note', 'data/orders.csv (note)'],
+  ['image', 'data/orders.csv (image)'],
+  ['page', 'data/orders.csv (page)'],
+] as const)('it lists an input file from a %s by its path and source', (source, text) => {
+  const ctx = setupTest();
+
+  ctx.show([], [{ path: 'data/orders.csv', source }]);
+
+  expect(screen.getByRole('list', { name: 'Input files' }).textContent).toBe(text);
 });
 
 test('it says so when the run reads no skill and gets no file', () => {
   const ctx = setupTest();
-  const markup = ctx.render([], []);
 
-  expect(markup).toContain('Skills, read-only: None');
-  expect(markup).toContain('Input files: None');
+  ctx.show([], []);
+
+  expect(screen.getByText('Skills (read-only): None')).toBeDefined();
+  expect(screen.getByText('Input files: None')).toBeDefined();
 });

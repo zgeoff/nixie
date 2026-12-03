@@ -6,6 +6,7 @@ export interface ApprovalCodeProps {
     readonly runsIn: string;
     readonly network: string;
     readonly credentials: string;
+    readonly skillsAccess: string;
     readonly skills: readonly string[];
     readonly files: readonly {
       readonly path: string;
@@ -26,7 +27,7 @@ const block = css({
 const gap = css({ color: 'textMuted', fontSize: 'sm' });
 
 // Where a code run runs and what it gets, in the words the server sends: the sandbox, the network,
-// the credentials, the skills it reads and the input files it is given. It shows no file content.
+// the credentials, how it reads the skills and the input files it is given. It shows no file content.
 export function ApprovalCode(props: ApprovalCodeProps): ReactNode {
   const code = props.code;
 
@@ -36,7 +37,7 @@ export function ApprovalCode(props: ApprovalCodeProps): ReactNode {
       <p className={gap}>Network: {code.network}</p>
       <p className={gap}>Credentials: {code.credentials}</p>
       <p className={gap}>
-        Skills, read-only: {code.skills.length === 0 ? 'None' : code.skills.join(', ')}
+        Skills ({code.skillsAccess}): {code.skills.length === 0 ? 'None' : code.skills.join(', ')}
       </p>
       <p className={gap}>Input files:{code.files.length === 0 ? ' None' : ''}</p>
       {code.files.length === 0 ? null : (

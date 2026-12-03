@@ -6,7 +6,6 @@ import type { LogRecord } from '@heynixie/contract';
 import { waitForCondition } from '@heynixie/testing';
 import invariant from 'tiny-invariant';
 import { createTestClient } from '../test-utils/create-test-client';
-import { seedPendingProposal } from '../test-utils/seed-pending-proposal';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
@@ -396,57 +395,51 @@ test('it wires the GPT-Live adapter when the voice credential is set, so a start
   expect(refused).rejects.toMatchObject({ code: 'VOICE_PRICE_MISSING' });
 });
 
-test('it leaves a waiting proposal pending and queues no action when the user says yes on a call', async () => {
-  const speech = buildFakeSpeechLayer();
-  const seeded = Promise.withResolvers<string>();
+test('it leaves the proposal of the call thread pending and queues no action when the user says yes on a call', async () => {
+  const ctx = await setupTest();
 
-  const nixie = await startInProcessNixie({
-    extraConfig: ['voice:', '  provider: gpt-live', '  credential: deployment:speech'],
-    extraSecrets: ['connector_credentials:', '  speech: speech-key-a'],
-    speech,
-    beforeStart: async (files) => {
-      const root = join(dirname(files.dataDir), 'definitions');
-
-      await mkdir(join(root, 'voice'));
-      await writeFile(join(root, 'nixie.yaml'), 'format: 5\n');
-      await writeFile(join(root, 'voice', 'voice.yaml'), 'price_per_minute: 0.05\n');
-
-      const seed = await seedPendingProposal(files);
-
-      seeded.resolve(seed.proposalShortID);
+  ctx.nixie.guest.addKindReplies(
+    'worker',
+    {
+      toolUse: {
+        name: 'computer.run',
+        input: { command: 'touch plan.txt' },
+      },
     },
-  });
-
-  const api = await createTestClient(nixie);
-
-  nixie.guest.addKindReplies('worker', { text: 'Noted.' });
-
-  const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
-
-  await api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
-
-  speech.emit('fake-session-1', { kind: 'heard', text: 'yes', startedAtMs: 0, endedAtMs: 400 });
-  speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h1', request: 'yes' });
-
-  await waitForCondition(() => speech.calls.some((call) => call.method === 'answer'));
-
-  const shortID = await seeded.promise;
-  const listed = await api.client.approvals.listItems();
-
-  nixie.signalStop();
-
-  const stopped = await nixie.waitForExit();
-
-  const kinds = stopped.records.map((record) => record.kind);
-
-  const approvedActions = stopped.records.filter(
-    (record) => record.kind === 'action.queued' && record.payload['isApproved'] === true,
+    { text: 'That needs your approval.' },
+    { text: 'Noted.' },
   );
 
-  expect(listed.items.map((item) => [item.proposal.shortID, item.proposal.state])).toStrictEqual([
-    [shortID, 'pending'],
+  const started = await ctx.api.client.calls.start({ clientActionID: crypto.randomUUID() });
+
+  await ctx.api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+
+  ctx.speech.emit('fake-session-1', {
+    kind: 'hand_off',
+    handOffID: 'h1',
+    request: 'make a plan file',
+  });
+
+  await waitForCondition(() => ctx.readAnswers().length === 1);
+
+  ctx.speech.emit('fake-session-1', { kind: 'heard', text: 'yes', startedAtMs: 0, endedAtMs: 400 });
+  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h2', request: 'yes' });
+
+  await waitForCondition(() => ctx.readAnswers().length === 2);
+
+  const listed = await ctx.api.client.approvals.listItems();
+
+  ctx.nixie.signalStop();
+
+  const stopped = await ctx.nixie.waitForExit();
+
+  expect(listed.items.map((item) => [item.proposal.thread, item.proposal.state])).toStrictEqual([
+    [started.thread, 'pending'],
   ]);
 
-  expect(approvedActions).toStrictEqual([]);
-  expect(kinds).not.toContain('proposals.settled');
+  expect(
+    stopped.records.filter(
+      (record) => record.kind === 'action.queued' && record.thread === started.thread,
+    ),
+  ).toStrictEqual([]);
 });

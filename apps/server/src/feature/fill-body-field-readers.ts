@@ -11,7 +11,6 @@ import { buildMailFileReader } from '../mail/build-mail-file-reader';
 interface BodyFieldReadersConfig {
   readonly google?: unknown;
   readonly devices?: unknown;
-  readonly code?: unknown;
   readonly mail?: unknown;
 
   // the reply rule that a mail send shows when it sets none
@@ -19,7 +18,8 @@ interface BodyFieldReadersConfig {
 }
 
 // Fills the list of readers that add fields to an action's card with the readers of the features
-// that are on, and empties it when none is. It runs before any part starts.
+// that are on, and the reader of a code run, which stays on so that a stored code.run proposal keeps
+// its block when the code section leaves the config. It runs before any part starts.
 export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
   const readers: readonly BodyFieldReader[] = [
     ...(config.google === undefined
@@ -29,12 +29,7 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
             readGoogleBodyFields(buildGoogleToolkit(), ...args),
         ]),
     ...(config.devices === undefined ? [] : [readPackageBodyFields]),
-    ...(config.code === undefined
-      ? []
-      : [
-          (_log: unknown, request: BodyFieldsRequest) =>
-            Promise.resolve(buildCodeRunBodyFields(request)),
-        ]),
+    (_log: unknown, request: BodyFieldsRequest) => Promise.resolve(buildCodeRunBodyFields(request)),
     ...(config.mail === undefined || config.wake_rules === undefined
       ? []
       : [buildMailBodyFieldReader(config.wake_rules.reply_expiry)]),

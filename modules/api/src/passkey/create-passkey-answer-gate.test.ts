@@ -215,7 +215,7 @@ test('#approvals.answerProposal approves an always-ask row on a passkey assertio
   ]);
 });
 
-test('#approvals.answerProposal approves an always-ask row from a new session on the passkey that another session registered', async () => {
+test('#approvals.answerProposal approves an always-ask row from a second enrolled session on the passkey that the first session registered', async () => {
   const ctx = await setupTest();
   const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });
   const tablet = await createDeviceSession(ctx.api.context, 'tablet');

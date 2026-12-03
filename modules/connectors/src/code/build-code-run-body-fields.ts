@@ -1,37 +1,38 @@
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 import { P, match } from 'ts-pattern';
-import { parseCodeRunInput } from './code-run-input';
+import { codeRunGrants } from './code-run-grants';
+import { parseCodeRunShape } from './code-run-input';
 import { codeRunToolName } from './code-run-tool-name';
 
-// What a code run gets, as the code tool declares it: a fresh sandbox from the code image that nixie
-// destroys after the call, no network, and no credential.
-const codeRunSetting = {
-  runsIn: 'A new code sandbox from the code image, destroyed after the run',
-  network: 'None',
-  credentials: 'None',
-} as const;
+// The inputs that the card's own block replaces: the program may hold a secret, and the files are
+// shown by path and source in the block.
+const hiddenFields = ['program', 'files', 'skills'];
 
 // The card fields of a code run: where it runs, its network, and its grants, which are the skills it
-// reads and the input files it gets. They come from the call's own input, and hold no program text
-// and no file content.
+// reads and the input files it gets. They come from the call's own input and the tool's grants, and
+// hold no program text and no file content. A call whose shape is wrong still hides its inputs.
 export function buildCodeRunBodyFields(request: BodyFieldsRequest): BodyFields {
   if (request.tool !== codeRunToolName) {
     return { status: 'none' };
   }
 
-  const parsed = parseCodeRunInput(request.input);
+  const shape = parseCodeRunShape(request.input);
 
-  if (parsed.kind === 'refused') {
-    return { status: 'none' };
+  if (shape === null) {
+    return { status: 'fields', fields: {}, hiddenFields };
   }
 
   return {
     status: 'fields',
     fields: {},
+    hiddenFields,
     code: {
-      ...codeRunSetting,
-      skills: [...parsed.input.skills],
-      files: parsed.input.files.map((file) => ({
+      runsIn: codeRunGrants.runsIn,
+      network: codeRunGrants.network,
+      credentials: codeRunGrants.credentials,
+      skillsAccess: codeRunGrants.skills,
+      skills: [...(shape.skills ?? [])],
+      files: (shape.files ?? []).map((file) => ({
         path: file.path,
         source: match(file)
           .with({ file: P.string }, () => 'file' as const)

@@ -39109,6 +39109,9 @@
                                   "credentials": {
                                     "type": "string"
                                   },
+                                  "skillsAccess": {
+                                    "type": "string"
+                                  },
                                   "skills": {
                                     "type": "array",
                                     "items": {
@@ -39144,6 +39147,7 @@
                                   "runsIn",
                                   "network",
                                   "credentials",
+                                  "skillsAccess",
                                   "skills",
                                   "files"
                                 ]
@@ -40206,6 +40210,9 @@
                                       "credentials": {
                                         "type": "string"
                                       },
+                                      "skillsAccess": {
+                                        "type": "string"
+                                      },
                                       "skills": {
                                         "type": "array",
                                         "items": {
@@ -40241,6 +40248,7 @@
                                       "runsIn",
                                       "network",
                                       "credentials",
+                                      "skillsAccess",
                                       "skills",
                                       "files"
                                     ]

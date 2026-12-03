@@ -69,6 +69,9 @@ const proposalCodeSchema = z.object({
   network: z.string(),
   credentials: z.string(),
 
+  // how the run reads its skills
+  skillsAccess: z.string(),
+
   // the skills the run reads, by name, read-only
   skills: z.array(z.string()),
 

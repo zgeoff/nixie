@@ -192,6 +192,7 @@ export interface ProposalBody {
     readonly runsIn: string;
     readonly network: string;
     readonly credentials: string;
+    readonly skillsAccess: string;
     readonly skills: string[];
     readonly files: {
       readonly path: string;
