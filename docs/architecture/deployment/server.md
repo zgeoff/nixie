@@ -66,10 +66,11 @@ as it was. A start that stops after the pause commits and before the marker goes
 already recorded, writes nothing, and removes the marker. Nothing takes a step on the restored data
 until a resume ([the pause after a restore](../core/pause.md#the-pause-after-a-restore)).
 
-The server adds each image in the manifest to impd after the restart sweep. The conversation imp and
-the sandbox runner start after the images, and the task runners after both, because a step that
-creates a sandbox on an image impd lacks would fail. A tool part, such as the worker or the code
-tool, starts earlier, because it creates a sandbox only when a call runs.
+The server adds to impd each image in the manifest that an enabled part needs, after the restart
+sweep. The conversation imp and the sandbox runner start after the images, and the task runners
+after both, because a step that creates a sandbox on an image impd lacks would fail. A tool part,
+such as the worker or the code tool, starts earlier, because it creates a sandbox only when a call
+runs.
 
 The server sends no add for an image that impd holds under its name at the manifest's digest, so a
 token that may add no image still starts a release once impd's administrator has added that
@@ -230,12 +231,13 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   session, and its feature procedures, which supply the calls, devices, MCP and spend procedures and
   the proposal handler of the `mcp` family. When coding is on, the server also fills the API's chain
   sessions as it builds the API's context, which name the coding session that a task in an approval
-  chain binds, and the coding record topics are registered only then. The mail record topics are
-  registered only when mail is on, and the spend record topics only when the `spendStop` section is
-  there. A topic marks each record that commits, and a feature that is off commits none of its
-  records, while its projections still fold the records it wrote before. Core names no inbox kind of
-  calls or devices: the root fills in which of their records are in the inbox and which wake a task.
-  A list is global to the process, so reset each list that a test sets when the test ends.
+  chain binds. When the writer opens, the server registers the coding record topics only when coding
+  is on, the mail record topics only when mail is on, and the spend record topics only when the
+  `spendStop` section is there. The writer marks each record that commits with the registered topics
+  it changes, and a feature that is off commits none of its records, while its projections still
+  fold the records it wrote before. Core names no inbox kind of calls or devices: the root fills in
+  which of their records are in the inbox and which wake a task. A list is global to the process, so
+  reset each list that a test sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
@@ -320,16 +322,18 @@ API, the web UI and the health endpoint keep answering while the conversation re
 
 ## Logs
 
-nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes, and a
-failure line adds the error's name and message, such as a start step's retry with impd's answer. The
-one exception is a task's step error, which logs the error's name alone, as the end of this section
-says. Message text, tool arguments and tool results never reach a log line, because a line that
-copied them would keep them after their key is gone ([erasable fields](../core/erasable-fields.md)).
-The logger passes each event to LogTape. nixie's formatter writes the time, the event name and any
-level other than info ahead of the fields, and drops any field named time, event or level, so a
-field never overwrites them. The formatter writes only fields that hold one value, so an object or a
-list never reaches a line. Each line goes to stdout before the logging call returns, so it lands in
-order with what a command prints, and none waits in a buffer when the process exits.
+nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes. Most
+failure lines add the error's name and message, such as a start step's retry with impd's answer. A
+task's step error logs the error's name with the host's or the model API's own detail in place of
+the message, as the end of this section says. Message text, tool arguments and tool results never
+reach a log line, because a line that copied them would keep them after their key is gone
+([erasable fields](../core/erasable-fields.md)). The logger passes each event to LogTape. nixie's
+formatter writes the time, the event name and any level other than info ahead of the fields, and
+drops any field named time, event or level, so a field never overwrites them. The formatter writes
+only fields that hold one value, so an object or a list never reaches a line. The logger writes each
+line to stdout before the logging call returns, so it lands in order with what a command prints. The
+process does not wait for stdout to drain when it exits, so a line that a slow reader has not taken
+yet can be lost.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log
@@ -351,7 +355,8 @@ retry time and the error's name, so the log shows a failure that a retry hid. Th
 stays on the task's thread, because it may quote a provider's reply or the model's input. A sandbox
 host error adds the call that failed, the host's code and the host's own message, such as impd
 refusing a wake because its memory budget is full, because that text names the failure and never
-quotes the turn's work.
+quotes the turn's work. A model API error adds its kind and the detail of the API's error, which can
+carry the error text that the API or the SDK returned.
 
 ## Stopping
 

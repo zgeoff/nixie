@@ -83,12 +83,11 @@ an account that a connection already reaches, because the model would get 2 choi
 meaning.
 
 A connector whose provider names no account, such as Kagi with an API key, reports a null account
-name, and the label defaults to the connector's ID, such as `kagi`. The Google connector reads the
-address from the ID token of the token response, so it knows the account even when you untick every
-tool scope
-([Google connections](../../../architecture/connectors/google-connections.md#what-a-tool-gets-from-a-connection)).
-When another connection of the connector holds the default label, nixie adds the lowest free number
-from 2, such as `kagi 2`. **Why:** the connector's ID tells you and the model which service the
+name, and the label defaults to the connector's ID, such as `kagi`. The Google connector knows the
+account from the ID token of the token response, even when you untick every tool scope, as
+[the consent](../../../architecture/connectors/google-connections.md#the-consent) explains. When
+another connection of the connector holds the default label, nixie adds the lowest free number from
+2, such as `kagi 2`. **Why:** the connector's ID tells you and the model which service the
 connection reaches, and the number keeps the default label unique without asking you for one before
 the connection works.
 

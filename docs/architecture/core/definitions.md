@@ -96,8 +96,8 @@ these files, and the seed lists as unapplied each file from a format later than 
   [overrides](../connectors/mcp-proxy-declarations.md#override-files) of one MCP server's tools. The
   seed applies these files only when the config has an `mcp` section, and it refuses the repo over
   an override file with a fault, or one that is not UTF-8 text, because a dropped override leaves
-  its tool under the declaration its annotations make. With no `mcp` section, the files in the
-  folder stay unapplied, and a manifest can still keep a prompt part under `mcp/`.
+  its tool under the declaration its annotations make. With no `mcp` section, the seed still reads
+  the folder, as the next paragraph says.
 - Format 7: `places.yaml`, a list of `place`, `trust` (`blocked`, `known`, `read` or `act`) and an
   optional `name`. A `place` is a site or a mail domain, with a leading `*.` for its subdomains. The
   seed adds each listed place to the [directory](../policy/places.md), removes one that it added and
@@ -115,8 +115,9 @@ as unapplied. The seed refuses the repo over an unapplied YAML or JSON file that
 except a file under `tasks/` from format 4 on and a file in the folder of a section, such as
 `voice/`. A section that the deployment holds judges its own files, as the voice section does, and
 the seed lists the folder of a section that the deployment leaves out without reading it. The seed
-reads the `mcp/` folder even when the deployment leaves out the `mcp` section, so a prompt part
-there loads, and the override files there stay unapplied.
+reads the `mcp/` folder even when the deployment leaves out the `mcp` section. A prompt part that
+the manifest names there loads, and every other file there is listed as unapplied. A file there that
+is not UTF-8 text, or a YAML or JSON file that does not parse, still refuses the repo.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
@@ -161,9 +162,10 @@ and a lock entry stores it in its `contentHash` field. The user computes it by h
 with the snippet in [vendoring a skill](../../guides/vendoring-a-skill.md). A skill with a lock
 entry is vendored, and any other skill is the user's own. Each skill version lives under its skill
 hash with its frontmatter and its files, and the version stays after a later seed changes the skill,
-so a task pinned to it keeps reading it. A new or changed skill applies with the seed, with no
-confirmation, because a skill widens nothing. The seed's record lists the skills it added, changed
-and removed against the definitions it replaced, as the skill notice.
+so a task pinned to it keeps reading it. A new or changed skill in the definitions source applies
+with the seed, with no confirmation, because a skill widens nothing. A skill that nixie writes
+applies under a rule or an approval, as the next section says. The seed's record lists the skills it
+added, changed and removed against the definitions it replaced, as the skill notice.
 
 The seed stores the conversation's skill list from the manifest's `skills` field, and the list holds
 every skill when the field is unset. A listed name with no skill folder fails the snapshot, because
@@ -762,10 +764,11 @@ snapshot hash. The conversation's skill list enters too. Each task definition en
 definition hash and its origin, sorted by ID, whether or not it is enabled, and a runtime task adds
 its change ID. The policy enters as the rules sorted by ID, the tool declarations sorted by name
 with each tool's effects sorted and without duplicates, the places and the consent settings. The
-prompt overrides and the budgets enter when any are set. Each section the deployment holds enters
-its own form, so an edit to an MCP override or a voice file changes the snapshot hash. Every object
-serialises as canonical JSON, with sorted keys and no whitespace, so the same definitions always
-give the same bytes.
+prompt overrides and the budgets enter when any are set. Each section that the deployment holds and
+that parsed to a value enters its canonical form, so an edit that changes an MCP override or a voice
+setting changes the snapshot hash, and a comment-only edit does not. Every object serialises as
+canonical JSON, with sorted keys and no whitespace, so the same definitions always give the same
+bytes.
 
 The policy holds the rules in code, the rules in force and every tool declaration in the build's
 registry. A rule enters with its revision, as [rules in force](../policy/rules.md#rules-in-force)
@@ -816,4 +819,4 @@ one.
 
 A seed's rules reach running tasks at once, because every tool call reads the rules in force at the
 call. A task keeps the skill versions it pinned until a reload moves it on, and a job run's start
-adds each newly listed skill at the version in force, as [the pin](./skills.md#the-pin) describes.
+can add a newly listed skill, as [the pin](./skills.md#the-pin) describes.
