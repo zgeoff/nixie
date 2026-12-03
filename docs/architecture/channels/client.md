@@ -134,9 +134,9 @@ speech layer and its state. A change of route never ends the call, and a page lo
   proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
   so leaving the screen and coming back keeps the cards. Only the device that carries the call has
   the call's thread, so the card shows on its call screen and on no other device's. The card stays
-  on the approval digest. When a card needs the passkey, the session's
-  [passkey window](../policy/passkeys.md#the-window) is closed and the user has a passkey, the
-  browser's passkey prompt shows over the call screen.
+  on the approval digest. The browser's passkey prompt shows over the call screen when a card needs
+  the passkey, the session's [passkey window](../policy/passkeys.md#the-window) is closed, and the
+  user has a passkey.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives
@@ -159,8 +159,8 @@ the device view's tabs included. A browser limits an HTTP/1.1 origin to 6 connec
 fill the slots and queue each later request. Serve nixie over HTTP/2.
 
 - **A topic invalidates its reads.** A `changed` event invalidates the reads under its topic's
-  query-key root. While the stream works, set no poll on a read that a topic covers. Two reads break
-  this rule: `spend.counts` polls on a fixed interval, and the task list reads again at its
+  query-key root. While the stream works, set no poll on a read that a topic covers. The exceptions
+  are `spend.counts`, which polls on a fixed interval, and the task list, which reads again at its
   `changesAt`. See [Live updates](./live-updates.md#topics) for the topic roots and their reads.
 - **A read in flight gives way to a new one.** An invalidation cancels a read of that topic that is
   in flight and reads again, so the page never keeps an answer from before the change.
@@ -177,7 +177,7 @@ fill the slots and queue each later request. Serve nixie over HTTP/2.
   s while it stays visible, and a tab in the background never calls it. A device page never calls
   it.
 - **A task due on a schedule.** The dashboard and the task page read `tasks.list` again at its
-  `changesAt`, as [Live updates](./live-updates.md#topics) sets.
+  `changesAt`, as [Live updates](./live-updates.md#topics) describes.
 
 A live stream can die without the browser seeing it close, as when a phone sleeps or a proxy loses
 its upstream, so the client watches for that. The API writes a keepalive into a quiet stream, and

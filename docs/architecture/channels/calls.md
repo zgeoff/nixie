@@ -184,10 +184,9 @@ on this module:
 - A device that cannot bring a call back within its own reconnect limit, counted from the first
   loss, shows it as `dropped` and hangs it up on the server. The server records the end as `you`
   only when that hang-up ends the call, and a call that already ended keeps its own reason.
-- A turn that makes a proposal never waits for the answer. It ends on the `needs_approval` line,
-  unless it hit its turn limit, which ends it on the `couldnt_finish` line. The user answers on the
-  card, which the [client](./client.md#the-call) shows on the call screen, and a spoken answer
-  approves nothing.
+- A turn that makes a proposal never waits for the answer. It ends on the `needs_approval` line, or
+  on the `couldnt_finish` line when it hit its turn limit. The user answers on the card, which the
+  [client](./client.md#the-call) shows on the call screen, and a spoken answer approves nothing.
 
 ## Records
 

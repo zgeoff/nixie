@@ -41,8 +41,8 @@ bounds:
   its form when you first ask for one. A lift can never create another lift.
 - **Creating or widening a lift at run time always asks,** in the lifting risk class, with the
   [passkey check](../../../architecture/policy/passkeys.md). A lift in the definitions repo needs no
-  ask, because you wrote the repo, and takes effect unless a change at run time holds its rule ID,
-  as [rules](../../../architecture/policy/rules.md) sets. Lowering its cap or removing it narrows.
+  ask, because you wrote the repo. It takes effect unless a change at run time holds its rule ID, as
+  [rules](../../../architecture/policy/rules.md) sets. Lowering its cap or removing it narrows.
 - **The record names who proposed it:** you, or nixie from a task.
 
 A lifted call still passes the destination limits: a lift's destinations name the merchants it
