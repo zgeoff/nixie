@@ -172,10 +172,10 @@ async function setupTest() {
     callDefineFromPinnedRun: async (connections: readonly string[]) => {
       usable.now = { 'time.now': ['k3x9m2p7qa', 'p8d2v6n4rc'] };
 
-      const registry = buildToolRegistry([
-        tool,
-        buildMockToolDefinition({ name: 'time.now', execution: 'direct' }),
-      ]);
+      const registry = buildToolRegistry(
+        [tool, buildMockToolDefinition({ name: 'time.now', execution: 'direct' })],
+        null,
+      );
 
       const endpoint = await startToolEndpoint({
         logger: () => {},
