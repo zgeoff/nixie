@@ -22,8 +22,9 @@ export function buildNotebookUnlinkTool(readStore: () => NotebookToolStore): Too
   return {
     name: 'notebook.unlink',
     description:
-      'Removes the link of one type from a note to a target. The result says unlinked: false ' +
-      'when no such link existed. Unlinking changes no version of any note.',
+      'Removes the link of one type from a note to a target, and returns unlinked false when ' +
+      'there was no such link. Use it when a link no longer holds, or to clear a dangling ' +
+      'link that notebook.check lists. It changes no version of any note.',
     input: {
       type: 'object',
       properties: { from: noteIDInput, to: linkTargetInput, type: linkTypeInput },

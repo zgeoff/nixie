@@ -15,10 +15,17 @@ export function buildNotebookForgetTool(readStore: () => NotebookToolStore): Too
   return {
     name: 'notebook.forget',
     description:
-      "Forgets one of your notes for good: every version and every link from the note is erased, and a link to it from another note reads as gone. A forget can't be undone, and it needs no approval, because the notebook is yours. Pass the note's short ID as id. The result gives the short ID and the title of the note you forgot, with the status forgetting: the note is hidden at once, and its erasure finishes in the background after your turn. A note that is forgotten or unknown is refused.",
+      'Forgets one of your notes for good, with every version and every link from it, and ' +
+      'returns its ID and title. Use it for a note you no longer need, or to free room in a ' +
+      'full notebook. To keep a note out of the way, use notebook.retire. The note is hidden ' +
+      'at once, its erasure finishes after your turn, and it cannot be undone. A link to it ' +
+      "from another note reads as gone. It needs no one's review, because the notebook is " +
+      'yours.',
     input: {
       type: 'object',
-      properties: { id: noteIDInput },
+      properties: {
+        id: { ...noteIDInput, description: 'The ID of the note to forget, such as k3v9q2m7xa.' },
+      },
       required: ['id'],
       additionalProperties: false,
     },

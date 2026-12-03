@@ -21,34 +21,54 @@ export function buildNotebookFindTool(readStore: () => NotebookToolStore): ToolD
   return {
     name: 'notebook.find',
     description:
-      'Finds notes, up to 20 a call. With a query, it ranks notes by words (any query word, as ' +
-      'memory recall matches) and by meaning, merged, and each note shows the text around its ' +
-      'best match and a score for each; by narrows it to words or meaning. tags narrows to notes ' +
-      'that hold every one. Without a query it lists notes by last edit, newest first, or oldest ' +
-      'first with order: oldest, which finds the old notes you may want to tidy, with no match ' +
-      'or score. Notes written or edited just now encode for a few seconds; until then ' +
-      'isMeaningPartial is true and those notes match by words only. Retired notes are left out ' +
-      'unless includeRetired is true. Pass after with the next ' +
-      'cursor for the next call.',
+      'Finds notes in your notebook, 20 a page, and returns each with its ID, title, tags and ' +
+      'version. With a query, it ranks notes by their words and their meaning, and shows the ' +
+      'text around the best match. Without one, it lists notes by their last edit. Use it to ' +
+      'find a note before you read or edit it, and before you write one that may exist. A ' +
+      'note written or edited a few seconds ago matches by words only until isMeaningPartial ' +
+      'turns false. When next is not null, more notes are left.',
     input: {
       type: 'object',
       properties: {
-        query: { type: 'string', minLength: 1, maxLength: 500 },
-        tags: tagsInput,
-        by: { type: 'string', enum: ['words', 'meaning', 'both'], description: "default 'both'" },
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 500,
+          description:
+            'What to look for, in words or in your own description, such as "flat deposit". ' +
+            'A note matches on any of the words. Leave it out to list notes by their last edit.',
+        },
+        tags: {
+          ...tagsInput,
+          description:
+            'Tags a note must all hold, in any case, such as ["research"]. Leave it out for ' +
+            'notes with any tags.',
+        },
+        by: {
+          type: 'string',
+          enum: ['words', 'meaning', 'both'],
+          description:
+            'How a query matches: words, the words it holds; meaning, what it is about; or ' +
+            'both. Leave it out for both.',
+        },
         order: {
           type: 'string',
           enum: ['newest', 'oldest'],
-          description: "by last edit, only without query; default 'newest'",
+          description:
+            'The order of a list without a query, by last edit. oldest finds old notes to ' +
+            'tidy. Leave it out for newest, and always with a query.',
         },
         after: {
           type: 'string',
           pattern: '^[0-9A-Za-z.]{1,40}$',
-          description: 'the next cursor of the last result',
+          description:
+            "The page before's next value, to read the page after it, with the same other " +
+            'fields. Leave it out for the first page.',
         },
         includeRetired: {
           type: 'boolean',
-          description: 'also list retired notes, each marked isRetired',
+          description:
+            'true lists retired notes too, each marked isRetired. Leave it out to leave them out.',
         },
       },
       additionalProperties: false,

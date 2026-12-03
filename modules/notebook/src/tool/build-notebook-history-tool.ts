@@ -11,9 +11,10 @@ export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): To
   return {
     name: 'notebook.read_history',
     description:
-      'Lists the versions of a note, newest first, 50 a call: each with its time, who wrote it, ' +
-      'the model that wrote it and its length. Pass after with the next cursor for the next call. ' +
-      'Read a version with notebook.read and its version.',
+      'Lists the versions of a note, newest first, 50 a page, each with its time, who wrote ' +
+      'it, the model that wrote it and its length in characters. Use it to see how a note ' +
+      'changed, or to find the version to read with notebook.read. When next is not null, ' +
+      'older versions are left.',
     input: {
       type: 'object',
       properties: {
@@ -21,7 +22,9 @@ export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): To
         after: {
           type: 'string',
           pattern: '^[0-9]{1,9}$',
-          description: 'the next cursor of the last result',
+          description:
+            "The page before's next value, such as 51, to list the versions older than it. " +
+            'Leave it out for the newest page.',
         },
       },
       required: ['note'],

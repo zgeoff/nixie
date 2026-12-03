@@ -6,8 +6,7 @@ import { makeInputRecorder } from '../../utils/make-input-recorder';
 import { buildMomentCaller } from '../build-moment-caller';
 import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
-
-const eventIDPattern = '^[0-9]{1,15}$';
+import { momentInputSchema } from './moment-input-schema';
 
 const keepArguments = z.object({
   firstEventID: z.string(),
@@ -22,18 +21,18 @@ export function buildMomentKeepTool(
   return {
     name: 'moment.keep',
     description:
-      'Keeps a stretch of your own thread whole as a moment, so you or a later model can return ' +
-      'to it in its own words: where a rule was set, or a hard case was decided. Pass the ' +
-      'eventIDs of its first and last events, as log.read shows them, and a short title. ' +
-      'Write no reflection now: read the moment again with moment.read on a later turn, then ' +
-      'add your reflection with moment.edit. The result counts the moments kept over the last 7 ' +
-      'days across every task; the count never stops a keep, so keep a moment when it matters.',
+      'Keeps a stretch of this conversation whole as a moment, so you or a later model can ' +
+      'read it again in its own words, and returns its momentID. Use it where a rule was set ' +
+      'or a hard case was decided, so the reason behind a fact survives. Write no reflection ' +
+      'now: on a later turn, read the moment again with moment.read, then add your reading ' +
+      'with moment.edit. The result counts the moments kept in the last 7 days across every ' +
+      'task, and the count never stops a keep.',
     input: {
       type: 'object',
       properties: {
-        firstEventID: { type: 'string', pattern: eventIDPattern },
-        lastEventID: { type: 'string', pattern: eventIDPattern },
-        title: { type: 'string', minLength: 1, maxLength: 120 },
+        firstEventID: momentInputSchema.firstEventID,
+        lastEventID: momentInputSchema.lastEventID,
+        title: momentInputSchema.title,
       },
       required: ['firstEventID', 'lastEventID', 'title'],
       additionalProperties: false,

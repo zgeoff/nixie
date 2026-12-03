@@ -7,8 +7,7 @@ import type { MomentChange } from '../../utils/moment-context';
 import { buildMomentCaller } from '../build-moment-caller';
 import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
-
-const eventIDPattern = '^[0-9]{1,15}$';
+import { momentInputSchema } from './moment-input-schema';
 
 const editArguments = z.object({
   momentID: z.string(),
@@ -24,22 +23,47 @@ export function buildMomentEditTool(moments: Pick<MomentStore, 'edit'>): ToolDef
   return {
     name: 'moment.edit',
     description:
-      'Changes one thing about a moment at the version you read with moment.read or moment.find: ' +
-      'its title; its edges, as firstEventID and lastEventID within its own thread; or your ' +
-      'reflection. A reflection is your reading of the moment, written after you read its span ' +
-      'again, and nixie labels it with your model and the date. Pass reflection alone to add ' +
-      'one, or with the reflectionID of one of your own to rewrite it. You cannot edit a ' +
-      "reflection another model wrote, and only the owner writes the moment's note.",
+      'Changes one thing about a moment, and returns its new version: its title, its first ' +
+      'and last records, or your reflection. A reflection is your reading of the moment, ' +
+      'written after you read its stretch again, and nixie labels it with your model and the ' +
+      'date. Use it to add a reflection to a moment you kept, or to fix its title or edges. ' +
+      'You can rewrite only a reflection your model wrote, so add your own beside one ' +
+      "another model wrote. Only {{ owner.name }} writes the moment's note.",
     input: {
       type: 'object',
       properties: {
-        momentID: { type: 'string' },
-        version: { type: 'integer', minimum: 1 },
-        title: { type: 'string', minLength: 1, maxLength: 120 },
-        firstEventID: { type: 'string', pattern: eventIDPattern },
-        lastEventID: { type: 'string', pattern: eventIDPattern },
-        reflection: { type: 'string', minLength: 1, maxLength: 4000 },
-        reflectionID: { type: 'string' },
+        momentID: momentInputSchema.momentID,
+        version: momentInputSchema.version,
+        title: {
+          ...momentInputSchema.title,
+          description: 'A new title, up to 120 characters. Pass it as the one change.',
+        },
+        firstEventID: {
+          ...momentInputSchema.firstEventID,
+          description:
+            'The eventID of the new first record, in the conversation of the moment, such as ' +
+            '4182. Pass it with lastEventID as the one change.',
+        },
+        lastEventID: {
+          ...momentInputSchema.lastEventID,
+          description:
+            'The eventID of the new last record, no earlier than the first, such as 4190. Pass ' +
+            'it with firstEventID.',
+        },
+        reflection: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 4000,
+          description:
+            'Your reading of the moment, up to 4,000 characters, such as why the decision ' +
+            'went the way it did. Pass it as the one change.',
+        },
+        reflectionID: {
+          type: 'string',
+          description:
+            'The ID of a reflection of yours to rewrite, as moment.read shows it, such as ' +
+            'r4k8v2m6xa. Pass it with reflection. Leave it out to add a new reflection.',
+        },
       },
       required: ['momentID', 'version'],
       additionalProperties: false,

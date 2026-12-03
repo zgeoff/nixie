@@ -17,21 +17,35 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
   return {
     name: 'notebook.read',
     description:
-      'Reads a note: its title, tags, body, and the links to and from it. A long body comes in ' +
-      'parts that each fit one result, cut at a paragraph break; part 1 alone holds the links and ' +
-      'the backlinks, at most 25 of each, and linkCount and backlinkCount give the totals, which ' +
-      'notebook.walk reaches. Pass part for another part, or find, plain text, for the part where ' +
-      'it first appears and up to 10 matches. Pass version for an older version. readAt is when ' +
-      'you read the note before this read. On a private note, ownerOpenedAt is when the owner last ' +
-      'opened it in the web client, or null. isRetired and retiredAt say whether and when you ' +
-      'retired the note.',
+      'Opens a note from your notebook, where you keep thinking that is too long or too ' +
+      'unsettled for memory. It returns the title, tags, body and version, with the links to ' +
+      'and from the note. Use it before you edit a note, because notebook.edit needs the ' +
+      'version you read. A long body comes in parts, cut at a paragraph break, and only part ' +
+      '1 holds the links, at most 25 each way, with their totals. To follow more links, use ' +
+      'notebook.walk. readAt is when you last read the note, or null the first time. On a ' +
+      'private note, ownerOpenedAt is when {{ owner.name }} last opened it, or null.',
     input: {
       type: 'object',
       properties: {
         note: noteIDInput,
-        version: { type: 'integer', minimum: 1, description: 'default: the current version' },
-        part: { type: 'integer', minimum: 1, description: 'from 1; never with find' },
-        find: { type: 'string', minLength: 1, description: 'plain text; never with part' },
+        version: {
+          type: 'integer',
+          minimum: 1,
+          description: 'An older version to read, such as 2. Leave it out for the current version.',
+        },
+        part: {
+          type: 'integer',
+          minimum: 1,
+          description:
+            'The part to read, from 1. Leave it out for part 1. Pass part or find, not both.',
+        },
+        find: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Text to look for, in any case, such as "deposit". The result holds the part of its ' +
+            'first match, with up to 10 matches. Pass part or find, not both.',
+        },
       },
       required: ['note'],
       additionalProperties: false,

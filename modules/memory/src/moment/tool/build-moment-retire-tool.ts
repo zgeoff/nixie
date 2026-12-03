@@ -4,6 +4,7 @@ import { buildHiddenUUIDs } from '../../utils/build-hidden-uuids';
 import { buildMomentCaller } from '../build-moment-caller';
 import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
+import { momentInputSchema } from './moment-input-schema';
 
 const retireArguments = z.object({
   momentID: z.string(),
@@ -15,15 +16,21 @@ export function buildMomentRetireTool(moments: Pick<MomentStore, 'retire'>): Too
   return {
     name: 'moment.retire',
     description:
-      'Retires a moment that no longer matters, at the version you read, so moment.find and ' +
-      'memory.recall leave it out. A retired moment keeps its span and its text. Pass ' +
-      'restore: true to undo a retirement. Only the owner destroys a moment, from the client.',
+      'Retires a moment that no longer matters, so moment.find and memory.recall leave it ' +
+      'out, and returns its new version and state. Use it for a moment whose decision no ' +
+      'longer holds. A retired moment keeps its stretch and its text, and moment.read still ' +
+      "opens it. Only {{ owner.name }} can delete a moment, from nixie's app.",
     input: {
       type: 'object',
       properties: {
-        momentID: { type: 'string' },
-        version: { type: 'integer', minimum: 1 },
-        restore: { type: 'boolean' },
+        momentID: momentInputSchema.momentID,
+        version: momentInputSchema.version,
+        restore: {
+          type: 'boolean',
+          description:
+            'true brings a retired moment back. Leave it out to retire. Retiring a retired ' +
+            'moment, or restoring an active one, is refused.',
+        },
       },
       required: ['momentID', 'version'],
       additionalProperties: false,

@@ -9,10 +9,17 @@ import { refuseNote } from './refuse-note';
 const retireArguments = z.object({ note: z.string() });
 
 const retireDescription =
-  "Retires a note you are done with but want to keep. notebook.find leaves a retired note out unless you pass includeRetired, and the notebook page in the web client hides it until retired notes are shown. A retired note keeps every version and link, and you can still read, edit, link, walk and forget it. Retiring frees no room in the notebook: to free room, forget a note. Pass the note's ID as note. The result gives the note's ID, title, isRetired and retiredAt. Retiring a retired note changes nothing.";
+  'Retires a note you are done with but want to keep, so notebook.find and the notebook ' +
+  "page in nixie's app leave it out unless asked for retired notes. Use it for a note that " +
+  'no longer needs your attention, such as finished research. A retired note keeps every ' +
+  'version and link, and you can still read, edit, link and forget it. Retiring frees no ' +
+  'room in the notebook, so to free room, use notebook.forget. Retiring a retired note ' +
+  'changes nothing.';
 
 const unretireDescription =
-  "Brings a retired note back, so notebook.find lists it again without includeRetired, and so does the notebook page in the web client. Pass the note's ID as note. The result gives the note's ID, title, isRetired and retiredAt. Unretiring a note that is not retired changes nothing.";
+  'Brings a retired note back, so notebook.find and the notebook page list it again. Use ' +
+  'it when a retired note matters again, such as research you pick back up. Unretiring a ' +
+  'note that is not retired changes nothing.';
 
 export function buildNotebookRetireTool(
   readStore: () => NotebookToolStore,

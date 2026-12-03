@@ -26,18 +26,19 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
   return {
     name: 'notebook.link',
     description:
-      'Links a note to a note, a memory item, a moment or an event of your own thread. The type ' +
-      'says how: supersedes (this note replaces that one: note or memory), disputes (this note ' +
-      'argues with that; both stand: note or memory), part-of (this note belongs to that one: ' +
-      'note), cites (this note rests on that: note, memory, moment or event), or related (anything ' +
-      'else; it needs a reason). A memory item shows how many notes dispute or supersede it, so ' +
-      'link a note that argues with an item to it. A note holds at most one link of each type to ' +
-      'each target; a second link with the same type replaces the reason. A note ID written in a ' +
-      'body is only text: only this tool makes a link. An event is the eventID that log.read shows.',
+      'Links a note to another note, a memory item, a moment or an event of this ' +
+      'conversation. Use it to record what a note rests on, replaces or argues with. When a ' +
+      'note argues with a memory item, link it with disputes or supersedes, because ' +
+      'memory.recall shows how many notes dispute or supersede each item. A note ID written in a body is only ' +
+      'text, and only this tool makes a link. A note holds one link of each type to each ' +
+      'target, and a second link of the same type replaces the reason.',
     input: {
       type: 'object',
       properties: {
-        from: { ...noteIDInput, description: "a note's ID" },
+        from: {
+          ...noteIDInput,
+          description: 'The ID of the note the link starts from, such as k3v9q2m7xa.',
+        },
         to: linkTargetInput,
         type: linkTypeInput,
         reason: {
@@ -45,7 +46,9 @@ export function buildNotebookLinkTool(readStore: () => NotebookToolStore): ToolD
           minLength: 1,
           maxLength: 200,
           pattern: oneLinePattern,
-          description: 'one line, 1 to 200 characters; needed for related',
+          description:
+            'Why the note relates, one line of up to 200 characters, such as "same landlord". ' +
+            'A related link needs one. Leave it out for no reason.',
         },
       },
       required: ['from', 'to', 'type'],
