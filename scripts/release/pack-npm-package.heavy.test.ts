@@ -67,8 +67,8 @@ function setupTest(packageDir: string, name: string) {
     join(workPath, packageDir, 'node_modules'),
   );
 
-  const packageJsonPath = join(workPath, packageDir, 'package.json');
-  const packageJson = readFileSync(packageJsonPath, 'utf8');
+  const packageJSONPath = join(workPath, packageDir, 'package.json');
+  const packageJSON = readFileSync(packageJSONPath, 'utf8');
 
   const runPack = async (env: Readonly<Record<string, string>>) => {
     const result =
@@ -87,7 +87,7 @@ function setupTest(packageDir: string, name: string) {
       stdout: result.stdout.toString(),
       stderr: result.stderr.toString(),
       packed: readdirSync(join(stubPath, 'packed')),
-      packageJson: readFileSync(packageJsonPath, 'utf8'),
+      packageJSON: readFileSync(packageJSONPath, 'utf8'),
     };
   };
 
@@ -95,7 +95,7 @@ function setupTest(packageDir: string, name: string) {
   const readPacked = (tarball: string, file: string) =>
     $`tar -xzOf ${join(stubPath, 'packed', tarball)} ${file}`.text();
 
-  return { name, packageJson, workPath, backupDigest, runPack, readPacked };
+  return { name, packageJSON, workPath, backupDigest, runPack, readPacked };
 }
 
 test.each([
@@ -113,7 +113,7 @@ test.each([
       stdout: '',
       stderr: '',
       packed: [tarball],
-      packageJson: ctx.packageJson,
+      packageJSON: ctx.packageJSON,
     });
 
     const packed = await ctx.readPacked(tarball, 'package/package.json');
@@ -146,6 +146,6 @@ test('it fails the Kubernetes component when the release names no backup image',
       "::error::@heynixie/pulumi-k8s needs BACKUP_IMAGE to name the release's backup image as <repository>@sha256:<digest>\n",
     stderr: '',
     packed: [],
-    packageJson: ctx.packageJson,
+    packageJSON: ctx.packageJSON,
   });
 });

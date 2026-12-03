@@ -1,4 +1,4 @@
-// The branch release-please opens its one release pull request from, as release.yml runs it.
+// The branch release-please opens its one release pull request from, as the release job of main.yml runs it.
 const releaseBranch = 'release-please--branches--main';
 
 // The REST login of the Renovate app's bot account, as a pull_request event names it.

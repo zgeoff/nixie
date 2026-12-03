@@ -286,11 +286,12 @@ one only when a required string tag, such as a model profile's `harness`, keeps 
 counts any other `oneOf` change as breaking.
 
 The config schema check compares with the copy on the pull request's base, so each pull request
-answers only for the change it adds. It reads the title from the run's event, and `pr.yml` does not
-run on a title edit, so after you add the `!`, rerun the failed `pr` job, or push a commit. A rerun
-alone keeps the old title. The release job compares with the copy the last release tag holds, adds
-the list to the GitHub release, and carries it in `release.json`, so a break that merged with its
-marker never blocks the release.
+answers only for the change it adds. It reads the title from the run's event, the shared `pr.yml`
+does not run on a title edit, and a rerun keeps the event of the first run. After you add the `!` to
+a title, push a commit to clear the failed check. The job has no token to read the current title, so
+this gap stays until the shared workflow grants one. The release job compares with the copy the last
+release tag holds, adds the list to the GitHub release, and carries it in `release.json`, so a break
+that merged with its marker never blocks the release.
 
 The release notes also run the migration check against the release before. It installs the last
 release's own tree and has it report its migration names and the schema they build. It then runs the

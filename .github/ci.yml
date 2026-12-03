@@ -1,5 +1,7 @@
 # The repo's CI settings: the package scripts every pull request and every main run must pass, and
-# when each slow test of main.yml runs.
+# when each slow test of main.yml runs. The scripts step gets twice the 3 minute test budget plus
+# about 90 seconds for the checks around the tests, which the old static job took at the median.
+timeout-minutes: 8
 scripts:
   - deadcode
   - format:check

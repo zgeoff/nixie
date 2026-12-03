@@ -88,11 +88,13 @@ publishes, such as `@heynixie/contract`.
    environment name `release`.
 3. Publish within 2 days, because npm needs a new trusted publisher to make its first successful
    publish in that window. Merge the release pull request, as in [Cut a release](#cut-a-release).
-   When a Main run since the package joined the release already skipped it, rerun that run's failed
-   jobs, found with `gh run view <run_id> --repo <owner>/nixie --json jobs`:
+   When a Main run since the package joined the release already skipped it, that run has no failed
+   job, so rerun its `publish` job by its ID, which `gh run view` gives:
 
    ```bash
-   gh run rerun <run_id> --repo <owner>/nixie --failed
+   gh run view <run_id> --repo <owner>/nixie --json jobs \
+     --jq '.jobs[] | select(.name == "publish") | .databaseId'
+   gh run rerun --job <job_id> --repo <owner>/nixie
    ```
 
    Expect the `publish` log to end with `+ <package_name>@<version>`, and

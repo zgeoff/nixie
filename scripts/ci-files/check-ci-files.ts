@@ -3,20 +3,20 @@ import {
   sandboxImageRecords,
 } from '../../modules/sandbox/src/sandbox/sandbox-image-keys.ts';
 
-export interface CiFiles {
+export interface CIFiles {
   readonly ci: string;
   readonly pr: string;
   readonly main: string;
-  readonly packageJson: string;
+  readonly packageJSON: string;
 }
 
 // Lists each way that ci.yml, pr.yml, main.yml, package.json and the unit tests disagree.
-export function checkCiFiles(
-  files: CiFiles,
+export function checkCIFiles(
+  files: CIFiles,
   unitTestReasons: ReadonlyMap<string, readonly string[]>,
 ): readonly string[] {
   const mainJobs = parseJobs(files.main);
-  const slowTests = Object.keys(pickRecord(parseYaml(files.ci), 'slow-tests'));
+  const slowTests = Object.keys(pickRecord(parseYAML(files.ci), 'slow-tests'));
   const slowJobs = Object.keys(mainJobs).filter((name) => isSlowJob(mainJobs, name));
 
   return [
@@ -40,7 +40,7 @@ interface Job {
 }
 
 function parseJobs(text: string): Readonly<Record<string, Job>> {
-  const jobs = pickRecord(parseYaml(text), 'jobs');
+  const jobs = pickRecord(parseYAML(text), 'jobs');
 
   return Object.fromEntries(Object.entries(jobs).map(([name, value]) => toNamedJob(name, value)));
 }
@@ -59,7 +59,7 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parseYaml(text: string): unknown {
+function parseYAML(text: string): unknown {
   return Bun.YAML.parse(text);
 }
 
@@ -119,10 +119,10 @@ function pickJob(jobs: Readonly<Record<string, Job>>, name: string): Job {
   return job;
 }
 
-function checkScripts(files: CiFiles): readonly string[] {
-  const packageJson: unknown = JSON.parse(files.packageJson);
-  const scripts = pickRecord(packageJson, 'scripts');
-  const listed = pickList(parseYaml(files.ci), 'scripts');
+function checkScripts(files: CIFiles): readonly string[] {
+  const packageJSON: unknown = JSON.parse(files.packageJSON);
+  const scripts = pickRecord(packageJSON, 'scripts');
+  const listed = pickList(parseYAML(files.ci), 'scripts');
 
   return listed
     .filter((script) => !(script in scripts))

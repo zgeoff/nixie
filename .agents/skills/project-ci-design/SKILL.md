@@ -1,9 +1,9 @@
 ---
 name: project-ci-design
 description:
-  "nixie's test budget and required checks, and how to keep the required Compose recipe check true
-  to the files it reads. Load it beside ci-design before you add or change a workflow, a job or a
-  step in nixie."
+  "nixie's test budget and required checks, and how to keep the slow-test paths of the
+  compose-recipe job true to the files the recipe reads. Load it beside ci-design before you add or
+  change a workflow, a job or a step in nixie."
 metadata:
   kind: rule-set
 ---
