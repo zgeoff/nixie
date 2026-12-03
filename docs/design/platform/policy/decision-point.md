@@ -37,7 +37,7 @@ that stages 1 to 7 leave open gets its decision from the memory gate in place of
 | 9. No rule matched | Nothing above decided                                            | Ask     | No rule matched    |
 
 Within stages 3, 6 and 7 the strictest matching outcome wins, so rule order never matters (see
-[rules](rules.md#evaluation-order)).
+[rules](../../../architecture/policy/rules.md#evaluation)).
 
 A call whose effects include `memory_write` never reaches stages 8 and 9. When no stage before them
 decides it, the memory gate decides it in their place, and the write applies at once or becomes a
@@ -200,7 +200,8 @@ Every decision becomes part of the record of the tool call it decided:
 - the outcome and the stage
 - the deciding rule's ID and revision, or none
 - the prompt cause, for an ask
-- the snapshot hash of the definitions in force, as [rules](rules.md#the-snapshot-hash) defines
+- the snapshot hash of the definitions in force, as
+  [the snapshot hash](../../../architecture/core/definitions.md#the-snapshot-hash) defines
 - for stage 5, each destination and the permission that covered it, or its absence
 - for consent, the record of your message and the checker's verdict
 - for auto-mode, its verdict, its reason and a hash of its inputs
@@ -222,7 +223,20 @@ Otherwise the prompt records its stage's cause: outside steering, the always-ask
 or no rule matched. A direct request or a repeat is a defect, and the live view lists each one. A
 prompt from your ask rule is one you asked for, so it sits outside the 0-prompt count, and the
 scenario report lists those prompts apart. A prompt because no rule matched is a gap, which
-[rules](rules.md#gaps-and-proposed-rules) turns into a proposed rule.
+[proposed rules](../../../architecture/policy/rules.md#proposed-rules) turns into a proposed rule.
+
+## Jobs
+
+No starter rule allows creating a job. A job you ask for in a direct message runs through consent at
+stage 8 with no prompt, and a job nobody asked for, such as one a task proposes, falls to "no rule
+matched" and asks. A job carries its tools' effects, so one whose tools delete for good meets
+`ask-permanent-deletes`, and one whose tools spend meets the always-ask set, both before consent.
+
+Every job creation or change posts a notice however it was allowed: a line under nixie's reply, such
+as "Scheduled: inbox triage, daily 7:00", with an undo action that removes the new job or restores
+the old definition at once. The live view lists every job with its schedule, its tool list and the
+record that created it. **Why:** a job acts long after the conversation that made it, so you see
+each one when it starts and find all of them in one place.
 
 The scripted scenarios in the [policy rules spike](../../../../research/policy-rules/) run fixed
 calls, messages and answers through the decision point with the starter rule set and auto-mode off,
@@ -236,8 +250,8 @@ set or the pipeline.
   an effect declaration is denied at stage 1.
 - **Add an effect.** Add a row to the effects table, then decide whether it joins the always-ask
   set, and write every rule that must match it.
-- **Add or change a rule.** Follow [rules](rules.md): its format, its evaluation order and the
-  widening check. Then run the scripted scenarios in the
+- **Add or change a rule.** Follow [rules](../../../architecture/policy/rules.md): its format, its
+  evaluation and the widening check. Then run the scripted scenarios in the
   [policy rules spike](../../../../research/policy-rules/).
 - **Change the pipeline.** Keep every stage that can deny or hold back a call before any stage that
   can allow one, and keep one decision per call. Update the stage table here and run the scripted
@@ -245,7 +259,8 @@ set or the pipeline.
 
 ## Where to go next
 
-- Read [Rules](rules.md) for evaluation order, the snapshot hash, and gaps and proposed rules.
+- Read [Rules](../../../architecture/policy/rules.md) for evaluation and proposed rules, and
+  [the snapshot hash](../../../architecture/core/definitions.md#the-snapshot-hash).
 - Read [Budgets](budgets.md) for lifting rules and budget limits.
 - Read [Memory writes](../../../architecture/memory/writes.md) for the memory gate.
 - Read [Connectors](../connectors/connector.md) for the connection argument.

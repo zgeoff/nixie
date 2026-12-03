@@ -102,9 +102,10 @@ These parts of the Gmail tools are not built yet:
 - The text the model read sits in the call's `tool_result` record under that record's own key, so
   forgetting the record removes it.
 - Every send, a draft's send included, passes the decision point. The starter rule
-  `allow-sends-within-limits` ([rules](../platform/policy/rules.md)) allows a send, and the send
-  runs at once only when each destination has a permission at stage 5 or your consent. Every other
-  send waits on its card.
+  `allow-sends-within-limits`
+  ([the starter rules](../../architecture/policy/rules.md#the-starter-rules)) allows a send, and the
+  send runs at once only when each destination has a permission at stage 5 or your consent. Every
+  other send waits on its card.
 
 ## Decisions
 

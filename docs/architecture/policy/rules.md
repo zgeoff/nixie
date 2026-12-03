@@ -6,9 +6,8 @@ with code that never calls a model, so the user reads exactly what a rule does a
 decision gets the same answer. The policy module owns the rule format and these pure functions, and
 [rules in force](#rules-in-force) covers how a seed puts them in force. A seed is the step that puts
 a snapshot of the definitions in force, usually one it has just read from the repo, as
-[seeding](../core/definitions.md#seeding) describes. The
-[rules design](../../design/platform/policy/rules.md) holds the parts not built yet, and
-[the decision point](decision-point.md) covers the stages that decide a call.
+[seeding](../core/definitions.md#seeding) describes. [The decision point](decision-point.md) covers
+the stages that decide a call.
 
 An allow rule can allow any call, with 3 exceptions. A call that widens the policy or raises a
 budget always asks, so no rule can give the assistant more room than the user approved. A seed
@@ -23,8 +22,15 @@ its deny stage first.
 
 A rules file maps each rule ID to its rule, and each ID belongs to one rule across every file under
 `rules/`. An ID is lowercase letters and digits in words joined by hyphens, such as
-`allow-mail-to-team`, because a slug survives a rename of the file and reads well in a record. Every
-field but the outcome is optional, and a field that is missing matches every call:
+`allow-mail-to-team`, because a slug survives a rename of the file and reads well in a record. A
+rule that nixie adds while it runs takes an ID from how it was made:
+
+- Always allow on an approval card gives the tool name as a slug with the action proposal's short
+  ID, such as `mail-send-q4n8v2hw6t`.
+- An approved [proposed rule](#proposed-rules) takes `proposed-<short ID>`.
+- A [mandate](#mandates) rule takes `<mandate ID>-<number>`.
+
+Every field but the outcome is optional, and a field that is missing matches every call:
 
 | Field          | Holds                                                                                                     |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
@@ -196,7 +202,42 @@ and the revision that decided it. A log reset keeps the rule store, and the seed
 restores the rules of the snapshot in force, as [seeding](../core/definitions.md#seeding) describes.
 
 The [snapshot hash](../core/definitions.md#the-snapshot-hash) covers each rule in force with its
-revision, its origin and its runtime change.
+revision, its origin and its runtime change. The `rule_fires` projection keeps when each rule last
+decided a call, from the decision records, and `nixie rules list` shows it. That time stays out of
+the snapshot hash, because it changes with no edit to the rule.
+
+## The starter rules
+
+The Compose recipe ships the starter rules in
+[`starter.yaml`](../../../deploy/compose/definitions/rules/starter.yaml) of its definitions
+scaffold. Copy them into your own definitions repo and edit them there, and the first seed applies
+every one. nixie builds no rule into its code, because a rule is data the user owns. The set allows
+freely inside the always-ask set and the [destination limits](decision-point.md), which hold
+whatever the rules say:
+
+| Rule                          | Outcome | Matches                                                                         |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------- |
+| `allow-reads`                 | Allow   | Effects `read` and `fetch`                                                      |
+| `allow-notes`                 | Allow   | Effect `note`                                                                   |
+| `allow-service-writes`        | Allow   | Effect `write`                                                                  |
+| `allow-sends-within-limits`   | Allow   | Effect `send`, still bound by the destination limits                            |
+| `allow-sandboxed-code`        | Allow   | Effect `code_run`                                                               |
+| `allow-take-back`             | Allow   | Effect `computer_take_back`                                                     |
+| `allow-shell-<command>`       | Allow   | `computer.run` with effect `computer_run`, when `command` matches `<command> *` |
+| `allow-narrowing`             | Allow   | Effects `policy_narrow` and `budget_lower`                                      |
+| `ask-permanent-deletes`       | Ask     | Effect `delete`                                                                 |
+| `ask-exports`                 | Ask     | Effect `export`                                                                 |
+| `ask-stranger-with-memory`    | Ask     | `task.start/sandbox` with `persona: none` and `memory: read`                    |
+| `ask-coding-sessions`         | Ask     | `coding.start`                                                                  |
+| `allow-coding-spawns`         | Allow   | `coding.spawn`                                                                  |
+| `allow-coding-input`          | Allow   | `coding.steer` and `coding.message` to `atc:*`                                  |
+| `allow-stop-started-sessions` | Allow   | `coding.stop` with `origin: started`, to `atc:*`                                |
+
+The `allow-shell-<command>` rules are 11, one each for `cat`, `df`, `du`, `grep`, `head`, `ls`,
+`pwd`, `stat`, `tail`, `wc` and `which`, the shell commands that only read, as
+[reads and acts](../connectors/computer.md#reads-and-acts) describes. A call with an effect that no
+starter rule names gets no verdict, so it asks. No starter rule names `memory_write`, so every
+memory write runs the full [content gate](../memory/writes.md#the-content-gate).
 
 ## Proposed rules
 
