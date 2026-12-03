@@ -27,7 +27,15 @@ const codingTaskSchema = z.strictObject({
   repo: z.strictObject({ url: z.string().min(1), ref: z.string().min(1) }),
 });
 
-const sentMailSchema = z.strictObject({ to: z.string(), messageID: z.string() });
+const sentMailSchema = z.strictObject({
+  to: z.string(),
+  messageID: z.string(),
+  subject: z.string(),
+
+  // the plain text part of the mail
+  text: z.string(),
+  hasHTML: z.boolean(),
+});
 
 const calendarWriteSchema = z.strictObject({
   method: z.string(),
@@ -151,7 +159,15 @@ export const controlRoutes = {
 
       // the model searches the connected Google account's mail with this query, opens the first
       // mail the search lists, and replies to it with this text, before its own reply
-      gmailReply: z.strictObject({ query: z.string().min(1), text: z.string().min(1) }).optional(),
+      gmailReply: z
+        .strictObject({
+          query: z.string().min(1),
+          text: z.string().min(1),
+
+          // an HTML version of the reply, which its card shows in a frame
+          html: z.string().min(1).optional(),
+        })
+        .optional(),
 
       // the model lists the connected Google account's events between `start` and `end` and then
       // invites `guest` to a new event with that title and times, before its own reply

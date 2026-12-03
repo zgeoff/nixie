@@ -42,7 +42,7 @@ must be the only held call. Before you run it again, even after a failed pass, r
    to it, and then answers.
 
    ```bash
-   bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet."}' --expect-data '{"replies":4}'
+   bun verify action script-reply --text 'The reply waits for your approval.' --gmail-reply '{"query":"numbers","text":"Thanks, I will look at the sheet.","html":"<p>Thanks, I will look at the sheet.</p>"}' --expect-data '{"replies":4}'
    ```
 
 3. Send the message:
@@ -72,12 +72,12 @@ must be the only held call. Before you run it again, even after a failed pass, r
    bun verify judge 'One collapsed item sits under Routine, in the group Conversation.'
    ```
 
-6. Expand the item, check its card, and approve it. The card shows the fields `from`
-   `verify@example.test`, `to` `reports@example.org (no permission)`, `subject` "Re: Q3 numbers" and
-   `text`, the text of the reply. It also shows the fields `message`, `connection`, `inReplyTo` and
-   `replyWake`. The approve button reads "Send reply", beside "Trust this place to read", "Trust
-   this place to act", "Always allow", "Defer" and "Decline", because the one recipient is one
-   place.
+6. Expand the item and check its card. The card shows the fields `from` `verify@example.test`, `to`
+   `reports@example.org (no permission)`, `subject` "Re: Q3 numbers" and `text`, the text of the
+   reply. It also shows the fields `message`, `connection`, `inReplyTo` and `replyWake`. The approve
+   button reads "Send reply", beside "Trust this place to read", "Trust this place to act", "Always
+   allow", "Defer" and "Decline", because the one recipient is one place. The card also shows the
+   HTML version of the reply in a frame, and an "Edit" button.
 
    ```bash
    SNAPSHOT=$(bun verify browser snapshot --until-text 'Re: Q3 numbers' --get snapshot)
@@ -93,23 +93,35 @@ must be the only held call. Before you run it again, even after a failed pass, r
    grep -Pzq 'term \[ref=\w+\]: connection\n\s+- definition \[ref=\w+\]: \w+\n' <<<"$SNAPSHOT"
    grep -Pzq 'term \[ref=\w+\]: inReplyTo\n\s+- definition \[ref=\w+\]: [^\n]+\n' <<<"$SNAPSHOT"
    grep -Pzq 'term \[ref=\w+\]: replyWake\n\s+- definition \[ref=\w+\]: [^\n]+\n' <<<"$SNAPSHOT"
+   grep -Pzq 'iframe \[ref=\w+\]:\n\s+- paragraph \[ref=\w+\]: Thanks, I will look at the sheet\.\n' <<<"$SNAPSHOT"
+   ```
+
+7. Edit the text of the reply, and approve it. The frame with the HTML version leaves the card, and
+   the card says that the HTML version is dropped.
+
+   ```bash
+   bun verify browser click --role button --name 'Edit'
+   bun verify browser type --role textbox --name 'Text' --value 'Thanks, I read the sheet and it is fine.'
+   SNAPSHOT=$(bun verify browser snapshot --until-text 'The HTML version of this mail is dropped' --get snapshot)
+   ! grep -q 'iframe' <<<"$SNAPSHOT"
    bun verify browser click --role button --name 'Send reply'
    ```
 
-7. Check that the mail went out once. `gmail sent` fails with `check-failed` for a double send, for
+8. Check that the mail went out once. `gmail sent` fails with `check-failed` for a double send, for
    no send, and for a mail to any other address.
 
    ```bash
    bun verify proposals --tool gmail.reply --waiting none --wait-ms 10000
    bun verify db query "select state from proposals where family = 'action'" --expect-data '{"rows":[{"state":"approved"}]}'
    bun verify db query "select json_extract(payload, '$.status') as status from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'gmail.reply'" --expect-data '{"rows":[{"status":"done"}]}'
-   bun verify gmail sent --count 1 --to reports@example.org
+   bun verify gmail sent --count 1 --to reports@example.org --subject 'Re: Q3 numbers' --text 'Thanks, I read the sheet and it is fine.' --html without
    ```
 
 ## End state
 
 - Step 4: the model searched, read and replied. The reply was held, with no action.
-- Step 6: the card shows the whole text of the reply and its recipient, the `Reply-To` address of
-  the mail.
-- Step 7: the reply is approved and its action is done, and the fake Gmail holds one sent mail, to
-  `reports@example.org`.
+- Step 6: the card shows the whole text of the reply, its HTML version in a frame, and its
+  recipient, the `Reply-To` address of the mail.
+- Step 7: the card dropped the frame once the text changed.
+- Step 8: the reply is approved and its action is done, and the fake Gmail holds one sent mail, to
+  `reports@example.org`, with the edited text, the subject of the thread and no HTML part.

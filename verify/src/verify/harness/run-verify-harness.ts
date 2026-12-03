@@ -31,6 +31,7 @@ import { collectGuestAddresses } from './collect-guest-addresses';
 import { jobSkillDefinitions } from './job-skill-definitions';
 import { localMemoryConfig } from './local-memory-config';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input';
+import { readSentText } from './read-sent-text';
 import type { CallState } from './run-call-step';
 import { runCallStep } from './run-call-step';
 import { runComputerSession } from './run-computer-session';
@@ -466,6 +467,9 @@ export async function runVerifyHarness(): Promise<void> {
       sent: google.gmail.sent.map((mail) => ({
         to: mail.headers.find(([name]) => name.toLowerCase() === 'to')?.[1] ?? '',
         messageID: mail.headers.find(([name]) => name.toLowerCase() === 'message-id')?.[1] ?? '',
+        subject: mail.headers.find(([name]) => name.toLowerCase() === 'subject')?.[1] ?? '',
+        text: readSentText(mail.root),
+        hasHTML: mail.root.mimeType !== 'text/plain',
       })),
     }),
   });

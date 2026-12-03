@@ -481,7 +481,11 @@ function buildGmailReplyReplies(
     {
       toolUse: {
         name: 'mcp__nixie__gmail_reply',
-        input: (body: ScriptedBody) => ({ message: readSearchedMailID(body), text: gmail.text }),
+        input: (body: ScriptedBody) => ({
+          message: readSearchedMailID(body),
+          text: gmail.text,
+          ...(gmail.html === undefined ? {} : { html: gmail.html }),
+        }),
       },
     },
   ];
