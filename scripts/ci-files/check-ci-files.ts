@@ -222,18 +222,18 @@ function checkImageSteps(jobs: Readonly<Record<string, Job>>): readonly string[]
 
 // The unit tests that start a server but stay on the pull request, because they caught real
 // failures. Keep them only while the pull request job fits 5 minutes.
-export const keptUnitTests: readonly string[] = [
+const keptUnitTests: ReadonlySet<string> = new Set([
   'apps/server/src/utils/run-server-reset.test.ts',
   'modules/api/src/image/create-images-procedures.test.ts',
   'modules/api/src/live/collect-module-record-topic-maps.test.ts',
   'modules/devices/src/api/create-device-procedures.test.ts',
-];
+]);
 
 function checkUnitTests(
   unitTestReasons: ReadonlyMap<string, readonly string[]>,
 ): readonly string[] {
   return [...unitTestReasons]
-    .filter(([path, reasons]) => reasons.length > 0 && !keptUnitTests.includes(path))
+    .filter(([path, reasons]) => reasons.length > 0 && !keptUnitTests.has(path))
     .map(
       ([path, reasons]) =>
         `${path} is a unit test that ${reasons.join(', ')}; rename it to .heavy.test.ts`,
