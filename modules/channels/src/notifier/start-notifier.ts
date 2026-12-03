@@ -242,7 +242,7 @@ interface Delivery {
 }
 
 // Sends a notice to every subscription. Each attempt, a retry included, reads what waits and
-// whether a call is live just before it sends, so a call that went live stops the send. Returns the
+// then whether a call is live, just before it sends, so a call that went live stops the send. Returns the
 // notice then on the user's screen, or the old one when no subscription took a notice.
 async function deliver(
   options: NotifierOptions,
@@ -256,14 +256,15 @@ async function deliver(
   let isHeld = false;
 
   for (let attempt = 1; targets.length > 0 && attempt <= maxSendTries; attempt += 1) {
+    const state = await options.readState();
+
+    // read after the last await, so a call that went live during the reads still stops the send
     const isCallLive = await options.readIsCallLive();
 
     if (isCallLive) {
       isHeld = delivered === null;
       break;
     }
-
-    const state = await options.readState();
 
     const notice = buildNotice({
       level,
