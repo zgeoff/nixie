@@ -212,8 +212,8 @@ The Compose recipe ships the starter rules in
 [`starter.yaml`](../../../deploy/compose/definitions/rules/starter.yaml) of its definitions
 scaffold. The user copies them into their own definitions repo and edits them there, and the first
 seed applies every one. nixie builds no rule into its code, because a rule is data the user owns.
-The set allows freely inside the always-ask set and the [destination limits](decision-point.md),
-which hold whatever the rules say:
+The rules allow most calls, because the
+[always-ask set and the destination limits](decision-point.md) still hold whatever a rule says:
 
 | Rule                          | Outcome | Matches                                                                         |
 | ----------------------------- | ------- | ------------------------------------------------------------------------------- |
