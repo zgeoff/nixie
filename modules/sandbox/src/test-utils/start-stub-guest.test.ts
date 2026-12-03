@@ -113,3 +113,14 @@ test('it exits on a frame it cannot decode while output waits for a reader, and 
   expect(exited).toMatchObject({ code: 0, signal: null });
   expect(ctx.purges).toStrictEqual([]);
 });
+
+test('it stops with its exit after a frame it cannot decode, with no reader of its output', async () => {
+  const ctx = setupTest();
+
+  await ctx.stream.send(encodeHostFrame(harnessCapabilities['agent-sdk'], buildMockTurnFrame()));
+  await ctx.stream.send(new TextEncoder().encode('{"op":"close","tab":"t1"}'));
+
+  const settled = await ctx.stream.stop();
+
+  expect(settled).toMatchObject({ code: 0, signal: null });
+});

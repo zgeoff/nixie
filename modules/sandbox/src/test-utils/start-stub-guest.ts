@@ -154,6 +154,10 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
     },
     exit: exit.promise,
     stop: async () => {
+      if (ended.isEnded) {
+        return exit.promise;
+      }
+
       stopping.abort(new Error('the host stopped the guest'));
 
       await stopGuest({ code: null, signal: 'SIGTERM', stderr: noStderr });
