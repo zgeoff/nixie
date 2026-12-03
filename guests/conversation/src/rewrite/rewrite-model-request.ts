@@ -52,7 +52,12 @@ export function rewriteModelRequest(
 
   return {
     ok: true,
-    body: JSON.stringify({ ...parsed.data, system: blocks.slice(start), ...providerOrder }),
+    body: JSON.stringify({
+      ...parsed.data,
+      system: blocks.slice(start),
+      ...stripDeferral(parsed.data['tools']),
+      ...providerOrder,
+    }),
   };
 }
 
@@ -77,4 +82,25 @@ function findTailStart(texts: readonly string[], prompt: string): number | null 
   }
 
   return null;
+}
+
+// The CLI marks a tool as deferred even with tool search off, and adds a placeholder tool for the
+// deferral. An upstream outside Claude refuses both, so every tool goes out in full.
+const placeholderToolName = 'DeferredToolPlaceholder';
+const toolsSchema = z.array(z.looseObject({}));
+
+function stripDeferral(tools: unknown): { readonly tools?: unknown } {
+  const parsed = toolsSchema.safeParse(tools);
+
+  if (!parsed.success) {
+    return {};
+  }
+
+  return {
+    tools: parsed.data
+      .filter((tool) => tool['name'] !== placeholderToolName)
+      .map((tool) =>
+        Object.fromEntries(Object.entries(tool).filter(([key]) => key !== 'defer_loading')),
+      ),
+  };
 }

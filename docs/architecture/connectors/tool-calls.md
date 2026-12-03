@@ -59,12 +59,14 @@ fetch, search, reminder-setting, task-messaging and turn-ending tools that most 
 `call.hang_up`, so a call ends with no search first. `modules/tools` keeps the list in one place. A
 tool that a connected MCP server exposes stays deferred, even when its name matches one on the list.
 
-On every profile, Claude or not, the guest gives the CLI the `ToolSearch` tool, which turns on tool
-search. The CLI then leaves each marked tool out of the request's `tools`, and names it in a note to
-the model. The model loads a tool by searching for it, and the tool joins the request in full from
-the next call on. The model calls it through the endpoint as before, so the scope check and the
-decision point see the same call. A turn with no tool server gets no `ToolSearch`, so it has no tool
-to load.
+On a Claude profile the guest gives the CLI the `ToolSearch` tool, which turns on tool search. The
+CLI then leaves each marked tool out of the request's `tools`, and names it in a note to the model.
+The model loads a tool by searching for it, and the tool joins the request in full from the next
+call on. The model calls it through the endpoint as before, so the scope check and the decision
+point see the same call. A profile outside Claude, and a turn with no tool server, get no
+`ToolSearch`. The CLI still marks a tool as deferred on a profile outside Claude, so the
+[request rewriter](../core/conversation-turns.md#the-request-rewriter) strips the deferral fields
+from the request, and every tool loads in full.
 
 Each deferred tool also carries `_meta['anthropic/searchHint']`, the line of its group in the
 prompt, which the CLI ranks a search by and never shows to the model. A tool that sits in no group

@@ -183,3 +183,55 @@ test("it refuses a request whose system blocks end in no tail that equals nixie'
       "nixie refused a model request to glm-test-1: no tail of its 3 system blocks equals nixie's system prompt, so nixie cannot show that the CLI's blocks are gone",
   });
 });
+
+test.each(['messages', 'count_tokens'] as const)(
+  'it drops the deferral placeholder and every defer_loading field and keeps the rest of a %s request',
+  (endpoint) => {
+    const noteRead = {
+      name: 'mcp__nixie__note_read',
+      description: 'Reads a note by its name.',
+      input_schema: { type: 'object', properties: { name: { type: 'string' } } },
+    };
+
+    const noteArchive = {
+      name: 'mcp__nixie__note_archive',
+      description: 'Moves a note into the archive.',
+      input_schema: { type: 'object', properties: { name: { type: 'string' } } },
+      cache_control: { type: 'ephemeral' },
+    };
+
+    const kept = { type: 'text', text: 'You are nixie.' };
+
+    const body = JSON.stringify({
+      model: 'glm-test-1',
+      system: [kept],
+      tools: [
+        { ...noteRead, defer_loading: false },
+        {
+          name: 'DeferredToolPlaceholder',
+          description: 'Stands in for deferred tools.',
+          input_schema: { type: 'object' },
+          defer_loading: true,
+        },
+        { ...noteArchive, defer_loading: true },
+      ],
+      messages: [],
+    });
+
+    const result = rewriteModelRequest(endpoint, body, {
+      model: 'glm-test-1',
+      systemPrompt: 'You are nixie.',
+      providerPin: null,
+    });
+
+    expect(result).toStrictEqual({
+      ok: true,
+      body: JSON.stringify({
+        model: 'glm-test-1',
+        system: [kept],
+        tools: [noteRead, noteArchive],
+        messages: [],
+      }),
+    });
+  },
+);

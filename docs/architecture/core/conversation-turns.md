@@ -62,12 +62,12 @@ only nixie's MCP server, so the loop cannot read a file, run a command or rememb
 the event log. The strict MCP option keeps every other MCP server out of the loop. The one built-in
 tool a query holds is `ToolSearch`, which loads a
 [deferred tool](../connectors/tool-calls.md#deferred-tools), and only on a turn that has a tool
-server, on a Claude profile and on a profile outside Claude alike. A summary query holds no built-in
-tool. The options turn off the CLI's prompt dispatch too, so a message that starts with `/`, such as
-`/clear`, reaches the model as text and never runs a built-in command or a bundled skill. The
-checker's query sets the same switches. The turn frame holds the system prompt, and the guest sets
-it as a custom prompt with the SDK's snapshot off, so a resumed session runs on the prompt the host
-rendered for this turn.
+server and a Claude profile. A profile outside Claude and a summary query hold no built-in tool. The
+options turn off the CLI's prompt dispatch too, so a message that starts with `/`, such as `/clear`,
+reaches the model as text and never runs a built-in command or a bundled skill. The checker's query
+sets the same switches. The turn frame holds the system prompt, and the guest sets it as a custom
+prompt with the SDK's snapshot off, so a resumed session runs on the prompt the host rendered for
+this turn.
 
 The turn frame holds the profile's base URL, model, effort, auth header and context cap, and the
 guest sets them in the query's environment. The guest holds a placeholder in place of the
@@ -96,6 +96,9 @@ CLI.
   block goes on as it came, with its cache marker. With a provider pin, the request also gains a
   provider order, with fallbacks off.
 - A `POST` of a token count loses the blocks the same way and gains no provider order.
+- A `POST` of either kind also loses the `DeferredToolPlaceholder` tool and the `defer_loading`
+  field of every other tool. The CLI sends them even with tool search off, and an upstream outside
+  Claude refuses them, so every tool loads in full.
 - A `GET` of the model list goes on as it came.
 - The rewriter refuses every other request, and every request whose system prompt is not a list of
   text blocks or holds no tail equal to nixie's prompt. It holds no list of the CLI's wordings.

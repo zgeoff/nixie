@@ -39,7 +39,7 @@ export function buildQueryOptions(
 
   return {
     ...(cliPath === undefined ? {} : { pathToClaudeCodeExecutable: cliPath }),
-    tools: pickBuiltinTools(context.toolServer),
+    tools: pickBuiltinTools(turn, context.toolServer),
     allowedTools: context.toolServer === null ? [] : [`mcp__${toolServerName}`],
     ...pickMaxTurns(turn, context.toolServer),
     includePartialMessages: true,
@@ -75,8 +75,13 @@ export function buildQueryOptions(
   };
 }
 
-function pickBuiltinTools(toolServer: McpServerConfig | null): string[] {
-  return toolServer === null ? [] : [toolSearchToolName];
+// A profile outside Claude keeps tool search off: its upstream may not know the deferral fields
+// that the CLI adds to a request, so each tool loads in full.
+function pickBuiltinTools(
+  turn: TurnFrame | SummarizeFrame,
+  toolServer: McpServerConfig | null,
+): string[] {
+  return toolServer !== null && turn.profile.requestRewrite === null ? [toolSearchToolName] : [];
 }
 
 function pickMaxTurns(
