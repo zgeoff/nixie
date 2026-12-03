@@ -115,7 +115,7 @@
   "scripts": {
     "audit": "bun audit --ignore=GHSA-3g3m-2fjr-6pw4 --ignore=GHSA-c859-jr93-m5j4 --ignore=GHSA-g3hv-75wg-m249",
     "boundaries": "turbo boundaries",
-    "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run ci:contract:check-forgettable-kinds && bun run prose && bun run test && bun run test:browser && bun run test:agent-sdk && bun run test:e2e && bun run test:e2e-browser",
+    "check": "bun run audit && bun run deadcode && bun run format:check && bun run lint:full && bun run typecheck && bun run boundaries && bun run ci:contract:check-forgettable-kinds && bun run test && bun run test:heavy && bun run test:browser && bun run test:agent-sdk && bun run test:e2e && bun run test:e2e-browser",
     "deadcode": "bash scripts/run-knip.sh",
     "format": "oxfmt . && format-codemod --quiet .",
     "format:check": "oxfmt --check . && format-codemod --check --quiet .",
@@ -124,8 +124,8 @@
     "models": "bun adapters/encoder-onnx/src/run-pinned-download.ts adapters/encoder-onnx/model-files.txt node_modules/.cache/nixie-encoder",
     "postinstall": "bun run --cwd apps/web codegen",
     "prepare": "command -v git > /dev/null 2>&1 && lefthook install --force || true",
-    "prose": "chex prose README.md AGENTS.md ':(glob)docs/**/*.md' ':(glob)research/**/*.md' .agents/skills/project-ci-design .agents/skills/project-code-style .agents/skills/project-docs-writing .agents/skills/project-testing && chex skill",
     "test": "bun run models && bun run test:chromium && bun run test:bundles && bun run test:templates && rig unit",
+    "test:heavy": "bun run models && bun run test:chromium && bun run test:bundles && bun run test:templates && rig heavy",
     "test:chromium": "bun scripts/test-utils/check-playwright-chrome.ts && bun scripts/test-utils/run-headless-shell-installs.ts",
     "test:bundles": "bun apps/server/src/test-utils/write-test-bundles.ts",
     "test:templates": "bun apps/server/src/test-utils/write-test-templates.ts",

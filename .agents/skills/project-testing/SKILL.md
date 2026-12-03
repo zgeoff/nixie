@@ -78,17 +78,38 @@ rerun a test file, pass its path to the command from this table, such as
 
 | Files                                                                                                               | Command                                                                                                                              | In CI                                 |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                               | in `pr.yml`                           |
-| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                             | in `pr.yml`                           |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                   | in `pr.yml`                           |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                           | in `e2e-browser.yml`                  |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                | in `pr.yml`                           |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                | in `images.yml`                       |
+| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                               | in `main.yml`, as `test-browser`      |
+| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                             | in `main.yml`, as `test-agent-sdk`    |
+| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                   | in `main.yml`, as `test-e2e`          |
+| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                           | in `main.yml`, as `e2e-browser`       |
+| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                | in `main.yml`, as `test-e2e`          |
+| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                | in `main.yml`, as `images`            |
 | `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                   | no                                    |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                | in `shell-namespaces.yml`             |
+| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                | in `main.yml`, as `shell-namespaces`  |
 | `*.model-api.test.ts`                                                                                               | `bun run test:model-api` in an imp, with the flags in the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) | in `sdk-contract.yml`, on an SDK bump |
 | `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                      | no                                    |
+| `*.heavy.test.ts`                                                                                                   | `bun run test:heavy <file>`                                                                                                          | in `main.yml`, as `test-heavy`        |
 | every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                | in `pr.yml`                           |
+
+### Where a unit test goes
+
+A unit test file that starts a server, spawns a process, runs Docker or drives a browser carries the
+`.heavy` suffix, as `start-stub-model.heavy.test.ts`, and runs in the `heavy` lane under
+`test-heavy` in `main.yml`. Every other unit test keeps the plain `.test.ts` name and runs in
+`pr.yml`.
+
+- Count a file as heavy when it calls `Bun.serve`, `createServer` or `listen`, spawns a process with
+  `Bun.spawn`, `child_process` or Bun's `$`, runs a `docker` command, drives a browser with
+  Playwright or `Bun.WebView`, or calls a helper that does one of those. The helper's name is its
+  file's name in camel case, so `start-stub-model.ts` gives `startStubModel`.
+- Name a new helper that starts a server, spawns a process, runs Docker or drives a browser in a
+  file of a `test-utils/` or `mocks/` folder, so the files that call it count as heavy.
+- Keep `create-device-procedures`, `create-images-procedures`, `collect-module-record-topic-maps`
+  and `run-server-reset` on the plain name, because they caught real failures. Keep them only while
+  the PR job fits 5 minutes.
+- When you change a file to start a server, rename it with `git mv`. The test in
+  [`check-ci-files.test.ts`](../../../scripts/ci-files/check-ci-files.test.ts) fails until you do.
+  Rename the file back when it no longer does.
 
 ### The tests for your change
 

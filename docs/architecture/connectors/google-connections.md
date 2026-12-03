@@ -305,7 +305,7 @@ notice and Forget with its status.
 ## Tests
 
 The suites run against a fake Google from `@heynixie/connections/test-utils`. The suite in
-`apps/server/src/part/start-google-tools-part.test.ts` runs the web return route, the API, the
+`apps/server/src/part/start-google-tools-part.heavy.test.ts` runs the web return route, the API, the
 connections module and the fake Google together.
 
 The verify journey `google-connections` runs the same flow in a local test build. The harness serves

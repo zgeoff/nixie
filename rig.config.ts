@@ -7,6 +7,10 @@ export default defineRig({
   ignore: ['docs/design/**', 'research/**'],
   lanes: {
     browser: { memory: '8G' },
+
+    // unit tests that start a server, spawn a process, run Docker or drive a browser; the Main run
+    // runs them, and a pull request runs the other unit tests
+    heavy: { suffix: '.heavy', limit: '5s' },
     imp: { limit: '14s' },
 
     // the shell guest's commands run in their own user namespace, which needs a runner that allows it
