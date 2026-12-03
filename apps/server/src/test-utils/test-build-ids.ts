@@ -21,7 +21,7 @@ const faultPointTexts: Readonly<Record<FaultPointID, string>> = {
   'consume.commit.before': 'consume.commit.before',
   'policy.recheck.after': 'policy.recheck.after',
   'defer.commit.after': 'defer.commit.after',
-  'proposal.lapse.before': 'proposal.lapse.before',
+  'lapse.commit.before': 'lapse.commit.before',
   'inbox.write.after': 'inbox.write.after',
   'task_list.read.after': 'task_list.read.after',
   'turn.reply.after': 'turn.reply.after',

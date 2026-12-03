@@ -6,10 +6,18 @@ import { buildApplyRun } from '../propose/build-apply-run';
 import { buildDiscardedOutcome } from '../propose/build-discarded-outcome';
 import { readDueProposals } from './read-due-proposals';
 
+interface LapseOptions {
+  // a wait inside the transaction that lapses a row, before it commits, which the test build arms
+  readonly beforeLapseCommit?: (proposalID: string) => Promise<void>;
+}
+
 // One sweep lapses every family's open rows that passed their lapse, through each family's discard,
 // or with nothing to undo for a family with no handler. A row whose lapse throws stays open for the
 // next sweep, and a family that owns its transaction lapses one row at a time in its own.
-export async function runProposalLapses(deps: ProposalCoreDeps): Promise<number> {
+export async function runProposalLapses(
+  deps: ProposalCoreDeps,
+  options: LapseOptions = {},
+): Promise<number> {
   const due = await withWriteTransaction(deps.log.writer, (tx) =>
     readDueProposals(tx, deps.clock.now()),
   );
@@ -19,7 +27,7 @@ export async function runProposalLapses(deps: ProposalCoreDeps): Promise<number>
   for (const row of due) {
     const handler = deps.handlers.get(row.family);
 
-    const lapsed = await lapseRow(deps, row.id).catch((error: unknown) => {
+    const lapsed = await lapseRow(deps, row.id, options).catch((error: unknown) => {
       if (handler?.ownsTransaction === true) {
         return false;
       }
@@ -45,7 +53,11 @@ class NoLongerDueError extends Error {
 
 // The row is read again inside the transaction that closes it, so an answer or a defer that
 // committed after the sweep's first read keeps the row from lapsing.
-async function lapseRow(deps: ProposalCoreDeps, proposalID: string): Promise<boolean> {
+async function lapseRow(
+  deps: ProposalCoreDeps,
+  proposalID: string,
+  options: LapseOptions,
+): Promise<boolean> {
   const loaded = await withWriteTransaction(deps.log.writer, (tx) =>
     readDueRow(deps, tx, proposalID),
   );
@@ -99,6 +111,10 @@ async function lapseRow(deps: ProposalCoreDeps, proposalID: string): Promise<boo
     }
 
     await run.settle(tx, discarded);
+
+    if (NIXIE_TEST_BUILD) {
+      await options.beforeLapseCommit?.(fresh.id);
+    }
 
     return true;
   });

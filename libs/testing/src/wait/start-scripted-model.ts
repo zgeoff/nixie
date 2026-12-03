@@ -107,16 +107,12 @@ export interface ScriptedModel {
   readonly url: string;
   readonly requests: readonly ScriptedModelRequest[];
 
-  // the requests whose caller hung up before the reply, such as a step that its task's control aborted
-  readonly abandonedRequests: readonly ScriptedModelRequest[];
-
   readonly addReplies: (...replies: readonly ScriptedReply[]) => void;
   readonly stop: () => Promise<void>;
 }
 
 export function startScriptedModel(): ScriptedModel {
   const requests: ScriptedModelRequest[] = [];
-  const abandonedRequests: ScriptedModelRequest[] = [];
   const script: ScriptedReply[] = [];
 
   const answerRequest = async (request: Request) => {
@@ -125,10 +121,6 @@ export function startScriptedModel(): ScriptedModel {
     requests.push(recorded);
 
     const response = renderResponse(request.method, recorded, script);
-
-    request.signal.addEventListener('abort', () => abandonedRequests.push(recorded), {
-      once: true,
-    });
 
     await response.gate;
 
@@ -144,7 +136,6 @@ export function startScriptedModel(): ScriptedModel {
   return {
     url: `http://127.0.0.1:${server.port}`,
     requests,
-    abandonedRequests,
     addReplies: (...replies) => {
       script.push(...replies);
     },

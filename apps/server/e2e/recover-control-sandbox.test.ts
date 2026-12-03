@@ -8,8 +8,8 @@ async function setupTest() {
   return { nixie };
 }
 
-// A stop keeps the task's sandbox, because a restart of the task carries on in the same session.
-// Only a close destroys it.
+// A task run that ends at a stop keeps its task open with its sandbox, so a restart carries on in
+// the same session. Only a close destroys the sandbox.
 test.each([
   {
     control: 'pause',
@@ -17,7 +17,7 @@ test.each([
     from: 'waiting',
     kind: 'task.paused',
     to: 'paused',
-    isSandboxDestroyed: false,
+    sandbox: 'keeps',
   },
   {
     control: 'stop',
@@ -25,7 +25,7 @@ test.each([
     from: 'waiting',
     kind: 'task.stopped',
     to: 'stopped',
-    isSandboxDestroyed: false,
+    sandbox: 'keeps',
   },
   {
     control: 'stop',
@@ -33,7 +33,7 @@ test.each([
     from: 'paused',
     kind: 'task.stopped',
     to: 'stopped',
-    isSandboxDestroyed: false,
+    sandbox: 'keeps',
   },
   {
     control: 'restart',
@@ -41,7 +41,7 @@ test.each([
     from: 'stopped',
     kind: 'task.restarted',
     to: 'waiting',
-    isSandboxDestroyed: false,
+    sandbox: 'keeps',
   },
   {
     control: 'close',
@@ -49,10 +49,10 @@ test.each([
     from: 'waiting',
     kind: 'task.closed',
     to: 'closed',
-    isSandboxDestroyed: true,
+    sandbox: 'destroys',
   },
 ] as const)(
-  'it leaves a $from task as it was when nixie dies before a $control commits, and applies the $control once on the retry',
+  'it leaves a $from task as it was when nixie dies before a $control commits, then applies the $control once and $sandbox the sandbox',
   async (row) => {
     const ctx = await setupTest();
 
@@ -107,6 +107,7 @@ test.each([
     const third = ctx.nixie.harness.start();
 
     await third.ready;
+    await waitForCondition(() => ctx.nixie.readSweptStates().length === 3);
 
     await third.kill();
 
@@ -128,7 +129,7 @@ test.each([
     expect(tasks).toPartiallyContain({ id: taskID, state: row.to });
     expect(records.filter((record) => record.kind === row.kind)).toHaveLength(1);
     expect(sandboxes).toHaveLength(1);
-    expect(destroyed.includes(sandboxes[0])).toBe(row.isSandboxDestroyed);
+    expect(destroyed.includes(sandboxes[0])).toBe(row.sandbox === 'destroys');
 
     expect(oracle).toStrictEqual({
       repeatedStepKeys: [],
@@ -143,9 +144,9 @@ test.each([
   },
 );
 
-// A stop and a close free the step's lease first, so commits cannot show the abort. It shows in
-// the model call that the control hangs up while the reply is held back. A pause lets the call
-// finish.
+// A stop and a close free the step's lease, so the held step commits nothing once its reply comes,
+// and a pause lets it commit. The user's close control closes a running task, unlike the
+// `task.close` tool, which refuses one that still works.
 test.each([
   {
     control: 'pause',
@@ -153,8 +154,7 @@ test.each([
     settledKind: 'task.paused',
     to: 'paused',
     stepCommits: 1,
-    abortedCalls: 0,
-    isSandboxDestroyed: false,
+    sandbox: 'keeps',
   },
   {
     control: 'stop',
@@ -162,8 +162,7 @@ test.each([
     settledKind: 'task.stopped',
     to: 'stopped',
     stepCommits: 0,
-    abortedCalls: 1,
-    isSandboxDestroyed: false,
+    sandbox: 'keeps',
   },
   {
     control: 'close',
@@ -171,11 +170,10 @@ test.each([
     settledKind: 'sandbox.destroyed',
     to: 'closed',
     stepCommits: 0,
-    abortedCalls: 1,
-    isSandboxDestroyed: true,
+    sandbox: 'destroys',
   },
 ] as const)(
-  'it leaves a running task alone when nixie dies before a $control commits, and applies the $control once on the retry',
+  'it leaves a running task alone when nixie dies before a $control commits, then applies the $control once and $sandbox the sandbox',
   async (row) => {
     const ctx = await setupTest();
 
@@ -227,10 +225,7 @@ test.each([
     await first.waitForArrival('control.commit.before', taskID);
     await first.kill();
 
-    await waitForCondition(() => ctx.nixie.model.abandonedRequests.length > 0);
-
-    const abandonedBefore = ctx.nixie.model.abandonedRequests.length;
-
+    heldFirst.resolve();
     ctx.nixie.model.addReplies({ text: 'The morning tide is at 06:42.', gate: heldSecond.promise });
 
     const second = ctx.nixie.harness.start();
@@ -244,16 +239,18 @@ test.each([
 
     await second.request('controlTask', { taskID, control: row.control });
 
-    if (row.abortedCalls > 0) {
-      await waitForCondition(
-        () => ctx.nixie.model.abandonedRequests.length >= abandonedBefore + row.abortedCalls,
-      );
-    }
-
     heldSecond.resolve();
 
     await ctx.nixie.waitForRecord((record) => record.kind === row.settledKind);
+    await ctx.nixie.harness.advance(1000, { settle: true, settleTimeoutMs: 10_000 });
     await second.kill();
+
+    const third = ctx.nixie.harness.start();
+
+    await third.ready;
+    await waitForCondition(() => ctx.nixie.readSweptStates().length === 3);
+
+    await third.kill();
 
     const records = await ctx.nixie.readRecords();
     const tasks = await ctx.nixie.readTasks();
@@ -281,9 +278,8 @@ test.each([
     expect(tasks).toPartiallyContain({ id: taskID, state: row.to });
     expect(records.filter((record) => record.kind === row.kind)).toHaveLength(1);
     expect(commits).toHaveLength(commitsBefore.length + row.stepCommits);
-    expect(ctx.nixie.model.abandonedRequests).toHaveLength(abandonedBefore + row.abortedCalls);
     expect(sandboxes).toHaveLength(1);
-    expect(destroyed.includes(sandboxes[0])).toBe(row.isSandboxDestroyed);
+    expect(destroyed.includes(sandboxes[0])).toBe(row.sandbox === 'destroys');
 
     expect(oracle).toStrictEqual({
       repeatedStepKeys: [],

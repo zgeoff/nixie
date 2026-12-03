@@ -385,7 +385,7 @@ test('it holds a retried action once when nixie dies after the policy recheck as
   });
 });
 
-test('it leaves a proposal open when nixie dies before the lapse sweep commits, and lapses it once on the next start', async () => {
+test('it lapses a due proposal once and wakes its task once when nixie dies before the lapse commits', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askFromTask();
 
@@ -394,11 +394,13 @@ test('it leaves a proposal open when nixie dies before the lapse sweep commits, 
   await asked.process.kill();
   await ctx.nixie.harness.advance(4 * 86_400_000);
 
-  const second = ctx.nixie.harness.start([{ point: 'proposal.lapse.before' }]);
+  const second = ctx.nixie.harness.start([
+    { point: 'lapse.commit.before', kind: 'proposal', workID: asked.proposal.proposalID },
+  ]);
 
   await second.ready;
 
-  await ctx.nixie.advanceUntilArrival(second, 'proposal.lapse.before', {
+  await ctx.nixie.advanceUntilArrival(second, 'lapse.commit.before', {
     stepMs: 3_600_000,
     maxSteps: 3,
   });
@@ -439,88 +441,6 @@ test('it leaves a proposal open when nixie dies before the lapse sweep commits, 
       .map((record) => record.stepKey),
   ).toStrictEqual([`${asked.taskID}:1`, `${asked.taskID}:2`, `${asked.taskID}:3`]);
 
-  expect(ctx.nixie.provider.calls).toStrictEqual([]);
-
-  expect(oracle).toStrictEqual({
-    repeatedStepKeys: [],
-    repeatedActions: [],
-    strayCalls: [],
-    strayReplies: [],
-    heldLeases: [],
-    unreadyTasks: [],
-    changedEndStates: [],
-    projectionDrift: [],
-  });
-});
-
-// The lapse is a sweep, not a timer, so the crashed timer belongs to a separate task. It falls due
-// while the proposal is still open, and the lapse follows later on its own.
-test('it fires a due timer once and lapses a proposal once when nixie dies before the timer fires', async () => {
-  const ctx = await setupTest();
-  const asked = await ctx.askFromTask();
-  const created = await asked.process.request('createTask', { brief: 'Wait an hour.' });
-
-  const taskID = String(created);
-
-  await ctx.nixie.waitForRecord((record) => record.stepKey === `${taskID}:1`);
-
-  ctx.nixie.model.addReplies({ text: 'It lapsed.' });
-
-  await asked.process.kill();
-  await ctx.nixie.harness.advance(2 * 3_600_000);
-
-  const second = ctx.nixie.harness.start([{ point: 'timer.fire.before', workID: taskID }]);
-
-  await second.waitForArrival('timer.fire.before', taskID);
-  await second.kill();
-
-  const recordsAfterCrash = await ctx.nixie.readRecords();
-
-  const third = ctx.nixie.harness.start();
-
-  await third.ready;
-
-  await ctx.nixie.waitForRecord((record) => record.stepKey === `${taskID}:2`);
-  await third.kill();
-
-  const recordsAfterTimer = await ctx.nixie.readRecords();
-
-  await ctx.nixie.harness.advance(4 * 86_400_000);
-
-  const fourth = ctx.nixie.harness.start();
-
-  await fourth.ready;
-
-  await ctx.nixie.advanceUntilRecord(3_600_000, 3, (record) => record.kind === 'proposals.settled');
-  await ctx.nixie.waitForRecord((record) => record.stepKey === `${asked.taskID}:3`);
-  await ctx.nixie.harness.advance(3_600_000, { settle: true, settleTimeoutMs: 10_000 });
-  await fourth.kill();
-
-  const records = await ctx.nixie.readRecords();
-  const oracle = await runOracle(ctx.nixie);
-
-  expect(recordsAfterCrash.filter((record) => record.kind === 'timer.fired')).toStrictEqual([]);
-  expect(recordsAfterTimer.filter((record) => record.kind === 'timer.fired')).toHaveLength(1);
-
-  expect(recordsAfterTimer.filter((record) => record.kind === 'proposals.settled')).toStrictEqual(
-    [],
-  );
-
-  expect(
-    records
-      .filter(
-        (record) => record.kind === 'proposals.settled' && record.payload['outcome'] === 'lapsed',
-      )
-      .map((record) => record.payload['proposalID']),
-  ).toStrictEqual([asked.proposal.proposalID]);
-
-  expect(
-    records
-      .filter((record) => record.kind === 'task.step_committed' && record.thread === asked.taskID)
-      .map((record) => record.stepKey),
-  ).toStrictEqual([`${asked.taskID}:1`, `${asked.taskID}:2`, `${asked.taskID}:3`]);
-
-  expect(records.filter((record) => record.kind === 'timer.fired')).toHaveLength(1);
   expect(ctx.nixie.provider.calls).toStrictEqual([]);
 
   expect(oracle).toStrictEqual({

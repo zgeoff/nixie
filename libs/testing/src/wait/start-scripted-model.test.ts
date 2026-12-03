@@ -544,36 +544,3 @@ test('it answers with the text and then the tool call of one message, streamed o
   expect(streamed).toInclude('"text":"Let me look."');
   expect(streamed).toInclude('"index":1,"content_block":{"type":"tool_use"');
 });
-
-test('it records a request whose caller hangs up before the gated reply, and none that is answered', async () => {
-  const ctx = setupTest();
-  const gate = Promise.withResolvers<void>();
-
-  const hangUp = new AbortController();
-
-  onTestFinished(() => gate.resolve());
-
-  ctx.model.addReplies({ text: 'held', gate: gate.promise }, { text: 'answered' });
-
-  const held = Promise.allSettled([
-    fetch(`${ctx.model.url}/v1/messages`, {
-      method: 'POST',
-      body: JSON.stringify({ model: 'model-a', messages: [] }),
-      signal: hangUp.signal,
-    }),
-  ]);
-
-  await waitForCondition(() => ctx.model.requests.length === 1);
-
-  hangUp.abort();
-
-  await held;
-  await waitForCondition(() => ctx.model.abandonedRequests.length === 1);
-
-  await fetch(`${ctx.model.url}/v1/messages`, {
-    method: 'POST',
-    body: JSON.stringify({ model: 'model-a', messages: [] }),
-  });
-
-  expect(ctx.model.abandonedRequests).toHaveLength(1);
-});

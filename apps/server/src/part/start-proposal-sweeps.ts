@@ -16,16 +16,17 @@ const returnPollMs = 30_000;
 // One sweep closes every kind's rows past their lapse, and one timer brings back each deferred row
 // whose return time passed. Both read the shared rows, so a restart loses nothing.
 export function startProposalSweeps(options: ProposalSweepOptions): Pick<Sweep, 'stop'> {
+  const lapseOptions = NIXIE_TEST_BUILD
+    ? {
+        beforeLapseCommit: (proposalID: string) =>
+          waitAtFaultPoint('lapse.commit.before', { kind: 'proposal', id: proposalID }),
+      }
+    : {};
+
   const lapses = startSweep({
     clock: options.clock,
     intervalMs: lapseSweepMs,
-    run: async () => {
-      if (NIXIE_TEST_BUILD) {
-        await waitAtFaultPoint('proposal.lapse.before', { kind: 'proposal', id: null });
-      }
-
-      return runProposalLapses(options.deps);
-    },
+    run: () => runProposalLapses(options.deps, lapseOptions),
     onError: options.onError,
   });
 
