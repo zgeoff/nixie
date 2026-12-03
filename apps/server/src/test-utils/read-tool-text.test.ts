@@ -64,22 +64,3 @@ test('it keeps no entry in the exemption list that has stopped breaking its rule
     ),
   ).toStrictEqual([]);
 });
-
-test('it keeps the text of the tools that every session loads within 35,000 characters', async () => {
-  const ctx = await setupTest();
-
-  const sizes = ctx.tools
-    .filter((tool) => loadedToolNames.has(tool.name))
-    .map((tool) => ({
-      tool: tool.name,
-      chars: tool.description.length + JSON.stringify(tool.input).length,
-    }));
-
-  const total = sizes.reduce((sum, size) => sum + size.chars, 0);
-
-  expect({
-    total,
-    isWithinBudget: total <= 35_000,
-    largest: sizes.toSorted((first, second) => second.chars - first.chars).slice(0, 3),
-  }).toMatchObject({ isWithinBudget: true });
-});

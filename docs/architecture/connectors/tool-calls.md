@@ -112,8 +112,7 @@ backslash before `{{` keeps the braces. Tools that a source supplies, such as th
 server, pass through as written, and a `{{` in their text neither fills nor throws. A path the
 registry holds no value for stops the server at startup. A test starts nixie with every feature on
 and checks the text of each tool: every input field, in a `$defs` entry too, has a description that
-is not blank, no text says "the owner" or "the user", and the tools that every session loads stay
-within a character budget. An exemption list in
+is not blank, and no text says "the owner" or "the user". An exemption list in
 [`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts) holds each
 tool, field and rule that fails today, and an entry leaves it when its text passes.
 

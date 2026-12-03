@@ -62,6 +62,11 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   the message.
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
   the check's exemption list in the same change. The list only shrinks.
+- Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
+  `call.hang_up` ends a call. The model reads the full text of each loaded tool on every turn, and
+  finds a deferred one by searching for it. To load a tool, add it to `loadedToolNames` in
+  [`is-tool-deferred.ts`](../../../modules/tools/src/deferral/is-tool-deferred.ts), and ask the user
+  first.
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 
