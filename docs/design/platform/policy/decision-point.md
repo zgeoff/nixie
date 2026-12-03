@@ -126,13 +126,14 @@ stage 5 runs for every call with a destination. A destination has standing permi
 - the reply target, for that one reply or response alone: the sender of a message, or the organizer
   of a calendar event, that nixie read through a connector, which the tool resolves from the message
   or event ID, never from text the model wrote
-- a contact you marked as known in the client
+- a place that [the places directory](../../../architecture/policy/places.md) holds at a level that
+  allows it
 - in the allowed destinations of the job that runs the call
 - matched by the destinations of an allow rule that matches the call
 
-Marking a contact as known widens the limits, so it is a checked action that only you take. nixie
-can propose it, and the proposal is always-ask. A web fetch declares no destination in the first
-build.
+Trusting a place widens the limits: see
+[trusting a place from a card](../../../architecture/policy/places.md#trusting-a-place-from-a-card).
+A web fetch declares no destination in the first build.
 
 ### Consent
 

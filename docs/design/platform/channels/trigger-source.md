@@ -76,11 +76,10 @@ It writes `trigger.fired` or `trigger.skipped` for each other event. A fire wake
 task, or lands on the conversation's thread for `target: conversation`. A skip records the source's
 reason, or `still_running` or `task_held` from the task. It stores the cursor only when the cursor
 changes. **Why:** a sync token covers a set of changes, so it commits only with every event it
-covers. The match of a polled event to a definition or a wait arrives with
-[the Gmail and Calendar polls](https://linear.app/zgeoff/issue/GEO-1827). Every task run of a
-definition starts untrusted in the first build.
-[The architecture doc](../../../architecture/core/triggers.md#one-deliver-call) holds the full
-table.
+covers. The match of a polled calendar change to a definition or a wait arrives with
+[the calendar polls](../../queue/calendar-polls.md). Every task run of a definition starts untrusted
+in the first build. [The architecture doc](../../../architecture/core/triggers.md#one-deliver-call)
+holds the full table.
 
 ## Schedules
 
@@ -125,8 +124,9 @@ record the possible gap.
 
 ## Webhooks and streams
 
-nixie takes no push from any service: no webhook and no held connection. A 5-minute poll covers mail
-and calendar with no inbound route.
+nixie takes no push from any service: no webhook and no held connection. A 5-minute poll covers
+calendars with no inbound route, and the
+[Gmail poll](../../../architecture/connectors/gmail-tools.md) covers mail the same way.
 
 The connector supplies each poll's call and runs it under its read effect, the credential store
 gives the connector its token, and the definitions source supplies schedules and task definition

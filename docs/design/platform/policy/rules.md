@@ -45,8 +45,8 @@ The checks are `eq` against one value, `in` against a list, and `matches` agains
 compare in Unicode NFC on both sides. A pattern uses `*` as its only wildcard and matches the whole
 string, so `*@example.com` matches every address at that domain. **Why:** one kind of wildcard keeps
 the widening check decidable in plain code, and you read the pattern at a glance; a regular
-expression would give the check a problem it cannot solve in general. A saved contact name in the
-consent check matches as literal text between word boundaries.
+expression would give the check a problem it cannot solve in general. The consent check matches a
+typed name as [the places directory](../../../architecture/policy/places.md#the-directory) says.
 
 A rule with a CEL condition matches only when its fixed fields match and the condition is true. The
 condition is valid only when the fixed checks cannot express the rule, and the policy module checks

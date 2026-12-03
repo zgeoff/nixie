@@ -156,9 +156,10 @@ rebuilds live sessions and deletes compaction summaries, as
 messages and the replies that quote a moment stay under their own record keys, and the destroy
 preview shows that scope.
 
-You can forget any record inside a span, and a record inside a span that becomes unreadable shows as
-a gap in the moment. A record inside a kept span never expires, as
-[expiry](../../../architecture/core/event-log.md#expiry) covers.
+See [forgetting a record](../../../architecture/channels/api.md#forgetting-a-record) for which
+records you can forget. [The moment tools](../../../architecture/memory/moments.md#the-tools) show a
+forgotten record as a gap, and a record in a kept span never
+[expires](../../../architecture/core/event-log.md#expiry).
 
 ## Storage, backup and export
 

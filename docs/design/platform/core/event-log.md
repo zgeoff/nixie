@@ -149,10 +149,6 @@ at one. For how expiry works, read [the event log](../../../architecture/core/ev
 **Why:** tool results and working notes are the bulk of the log, and nobody rereads them after a
 year. Your messages and the model's text stay because retrieval over past conversation reads them.
 
-A record inside the span of a kept moment never expires, whatever its kind. **Why:** a span over an
-autonomous task is mostly tool results, so the expiry age would empty the moment. You can still
-forget a record inside the span, which deletes the record's key, and the moment shows a gap there.
-
 An expired payload reads as expired in the live view and in an export, next to its envelope. The SDK
 transcript is a live cache, not part of the log, as
 [forgetting and the live session](../../../architecture/memory/context.md#forgetting-and-the-live-session)

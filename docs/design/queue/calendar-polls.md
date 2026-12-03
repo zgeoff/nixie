@@ -1,26 +1,27 @@
 # Calendar polls
 
 - **Status:** draft
-- **Work items:** [the calendar polls](https://linear.app/zgeoff/issue/GEO-1827). They build on
+- **Work items:** [the calendar polls](https://linear.app/zgeoff/issue/GEO-2945). They build on
   [the schedule source and the trigger core](https://linear.app/zgeoff/issue/GEO-1835).
 - **Mail:** the [mailbox](../../architecture/core/mailbox.md) and the
   [Gmail tools](../../architecture/connectors/gmail-tools.md) cover mail, so this design covers the
   calendar alone.
 
-Every 5 minutes, nixie asks Google Calendar what changed for each Google connection. Each changed
-calendar event becomes one record. That record wakes each task that waits for it, and starts a task
-run of each [task definition](../../architecture/core/definitions.md#task-definitions) whose `poll`
-trigger matches it. The record, the wakes, the task runs it starts and the service's cursor commit
-in one write transaction of the [trigger core](../../architecture/core/triggers.md). A restart
-therefore misses no change, and a poll that asks for the same changes again repeats none. A task
-waits on one calendar event through a tool, and the wait also sees a change that arrived before it
-opened.
+Every 5 minutes, nixie asks Google Calendar what changed for each Google connection that may be
+polled. Each newly delivered change becomes one record. That record meets each open wait on its
+event, and fires each [task definition](../../architecture/core/definitions.md#task-definitions)
+whose `poll` trigger matches it, unless the fire skips. The records, the met waits, the fires and
+the service's cursor commit in one write transaction of the
+[trigger core](../../architecture/core/triggers.md). A batch that fails to commit leaves the cursor
+where it was, so the next poll asks for the same changes again, and the dedupe keys repeat none. A
+task waits on one calendar event through a tool, and the wait also sees a change that arrived before
+it opened.
 
 This design uses the terms below. The linked docs define each one in full.
 
 | Term             | Meaning                                                                                                                                                              |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| poll             | one call of Calendar for one connection                                                                                                                              |
+| poll             | one pass over every page of Calendar's changes for one connection                                                                                                    |
 | polled event     | one change to one calendar event                                                                                                                                     |
 | event wait       | a task's wait on one calendar event, opened by `events.wait`                                                                                                         |
 | open wait        | an event wait, or a [message wait](../../architecture/core/task-messages.md), that nothing has answered or released yet                                              |
@@ -279,11 +280,9 @@ task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, conn
 - Every 5 minutes, the source polls each connection that `listConnections` returns, one connection
   at a time. It polls a connection only when its status is `active`, `failing` or `expiring` and it
   holds every scope of the spec.
-- A change reaches the task that waits for it within 6 minutes, while its source reports `running`:
-  up to 5 minutes until the next poll, and up to 1 minute for the poll and its commit.
-- The poll calls `events.list` on `primary` with `syncToken`, `showDeleted: true` and 2500 events a
-  page, over every page, and stores the `nextSyncToken` of the last page. Every list it makes, the
-  first one included, uses those same parameters.
+- The poll calls `events.list` on `primary` with `showDeleted: true` and 2500 events a page, over
+  every page, and stores the `nextSyncToken` of the last page. An incremental poll passes the stored
+  `syncToken`. The first list and the full list after a 410 pass no token.
 - One poll of one connection is one `deliver` call. The call holds every event the poll found, and
   the whole source cursor with that connection's new entry. A sync token covers every change before
   it, so the cursor commits only with all of them.
@@ -304,10 +303,10 @@ task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, conn
 
 - The first poll of a connection calls `begin`, which takes the sync token from Calendar's full
   list, and delivers no event. Changes from before the connection therefore never wake a task.
-- When Calendar answers 410, the poll resyncs. It lists the calendar in full with the same
-  parameters, for the new token, and keeps each event whose `updated` is no earlier than 10 minutes
-  before `lastGoodPoll`. It drops each cancelled event with no `updated`, because a full list also
-  returns old cancellations, and nothing dates them.
+- When Calendar answers 410, the poll resyncs. It lists the calendar in full with no token, for the
+  new token, and keeps each event whose `updated` is no earlier than 10 minutes before
+  `lastGoodPoll`. It drops each cancelled event with no `updated`, because a full list also returns
+  old cancellations, and nothing dates them.
 - A resync delivers its events in one batch with its new cursor, and the core writes one
   `trigger.resynced`. The core uses the dedupe keys to drop each event of the gap that nixie already
   delivered.
@@ -397,7 +396,9 @@ each poll event, in batch order. Step 4 runs once, after the last event.
 - A polled event that met no wait and fired nothing sits on no task's thread, and has no forget. No
   model read its text.
 - The release a rollback returns to answers `RECORD_NOT_FOUND` for a forget of either kind.
-- The payloads, the projections and the cursors hold only Google's IDs, times and statuses.
+- A payload holds the title, the organizer and the attendees only in its erasable fields. Its plain
+  fields hold Google's IDs, the `etag`, times and statuses. The projections hold IDs, flags and
+  times, and a cursor holds the sync token, which Google keeps opaque.
 - `trigger_polled` grows by one row per polled event. `trigger_keys` grows by one row per polled
   event, and one per poll fire or skip.
 
@@ -437,7 +438,6 @@ This design extends [the trigger core](../../architecture/core/triggers.md) in t
 It replaces these parts of
 [the trigger source design](../platform/channels/trigger-source.md#polls):
 
-- In place of one source per connection, one source per service holds a cursor per connection.
 - In place of a record of the possible gap, a resync delivers the gap's events from the time of the
   last good poll.
 - In place of job filters in `deliver`, the core matches the `poll` filters of definitions and the
@@ -491,11 +491,9 @@ while paused, and its task run opens after the resume.
 
 ## Open questions
 
-These sit in [the polls issue](https://linear.app/zgeoff/issue/GEO-1827) for the owner:
+These sit in [the calendar polls issue](https://linear.app/zgeoff/issue/GEO-2945) for the owner:
 
 - **The names: `events.wait`, the record kinds, and the `poll` and `calendar` keys.** Until the
   owner settles them, the names here hold.
 - **Does nixie tell you in the conversation when a poll resyncs?** Until the owner settles it, nixie
   tells you nothing there: the records and the log hold it.
-- **May the conversation wait on a calendar event itself?** Until the owner settles it, the
-  conversation starts a task that waits.
