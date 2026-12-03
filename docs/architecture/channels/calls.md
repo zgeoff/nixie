@@ -186,8 +186,8 @@ on this module:
   the sweep ended it first.
 - A proposal that the call's turn makes shows as a card on the call screen of the carrying device
   only, because only that device holds the call's thread. The card stays on the approval digest, and
-  nixie sends no push for it, as
-  [the approvals design](../../design/platform/channels/approvals.md#during-a-voice-call) describes.
+  no [notice](./notices.md#when-a-notice-goes-out) goes out while the call is live. Only the card's
+  answer approves the proposal: a spoken "yes" approves nothing, and nixie never asks for one.
 
 ## Records
 

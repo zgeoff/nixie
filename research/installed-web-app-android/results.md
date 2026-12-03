@@ -84,9 +84,9 @@ hash of each answer
 A service worker can send that header and the cookie, so a notification's Approve button passes the
 same check as the card, if the push carries the proposal ID and the action hash.
 
-[Approvals in the client](../../docs/design/platform/channels/approvals.md) gives an always-ask
-approval a passkey check. WebAuthn runs in a page, so the button for an always-ask item opens its
-card instead of approving.
+[Approvals in the client](https://github.com/zgeoff/nixie/blob/f83f4c402/docs/design/platform/channels/approvals.md)
+gives an always-ask approval a passkey check. WebAuthn runs in a page, so the button for an
+always-ask item opens its card instead of approving.
 
 ### Reading
 
@@ -167,8 +167,8 @@ Neither store binds the session to the phone's hardware. A script in the page ca
 `HttpOnly` cookie, while the Expo app's own code reads its token; a script injected into either app
 can call the API with the session. `requireAuthentication` adds a biometric check that the cookie
 lacks, and the passkey check in
-[approvals in the client](../../docs/design/platform/channels/approvals.md) covers that need for
-always-ask items. The session design needs no change for the installed app.
+[approvals in the client](https://github.com/zgeoff/nixie/blob/f83f4c402/docs/design/platform/channels/approvals.md)
+covers that need for always-ask items. The session design needs no change for the installed app.
 
 ## Paste spans
 

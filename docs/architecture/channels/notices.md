@@ -80,6 +80,10 @@ the window gathered.
 - A quiet window replaces the notice on screen, and only a new item starts one when none is on
   screen. A quiet window that would start a notice waits while a client shows nixie, and checks
   again each `batch_seconds`.
+- Any window that would send waits while a voice call is live, quiet replacements and records that
+  break through quiet hours included, and checks again each `batch_seconds`. The call's own device
+  shows each card on its call screen, so the notifier sends once the call ends, if an item still
+  waits.
 - A record that breaks through quiet hours, and arrives while the notifier reads what waits, makes
   it plan again at once.
 - nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless

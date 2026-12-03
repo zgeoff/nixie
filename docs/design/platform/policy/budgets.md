@@ -40,7 +40,7 @@ bounds:
   occurrences per period, such as "nixie may add 2 allow rules a week for read-only tools", and gets
   its form when you first ask for one. A lift can never create another lift.
 - **Creating or widening a lift always asks,** in the lifting risk class, with the
-  [passkey check](../channels/approvals.md#cards) once it ships. Lowering its cap or removing it
+  [passkey check](../../../architecture/policy/passkeys.md). Lowering its cap or removing it
   narrows.
 - **The record names who proposed it:** you, or nixie from a task.
 
