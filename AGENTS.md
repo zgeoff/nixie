@@ -113,15 +113,14 @@ The `zgeoff/import-zones` lint rule refuses each of these imports outside the pa
   configurable defaults for tuning values without asking.
 - **Repo-sync PRs.** A sync PR that repo-sync opens merges without asking, once CI is green.
 - **Agent SDK bump PRs.** Never merge a PR that changes the `@anthropic-ai/claude-agent-sdk` version
-  until an agent in an [imp](docs/glossary.md) has run the whole `test:model-api` lane by hand at
-  the PR's head commit, seen it pass, and posted its output as a comment, following the
-  [SDK contract suite runbook](docs/runbooks/sdk-contract-suite.md). A failed `sdk-contract` check
-  at that commit also blocks the merge, unless OpenRouter caused the failure. The job in
+  until 2 things have passed at the PR's head commit: the `sdk-contract` check, after its job ran
+  the `test:model-api` lane, and a by-hand run of the whole lane in an [imp](docs/glossary.md),
+  whose output an agent posts as a comment, following the
+  [SDK contract suite runbook](docs/runbooks/sdk-contract-suite.md). The job in
   `.github/workflows/sdk-contract.yml` runs the lane through OpenRouter on such a PR, and the 2
   tests that need an imp broker skip there. On a fork's PR, which gets no secret, the job passes
-  with a warning and runs nothing, so its green check proves nothing. Never add the check to the
-  required checks, so a failure that OpenRouter causes never blocks a merge. Renovate labels such a
-  PR `agent-sdk` and never merges it.
+  with a warning and runs nothing, so only the by-hand run counts. The check is optional: never add
+  it to the required checks. Renovate labels such a PR `agent-sdk` and never merges it.
 - **Plans.** Put a plan for work about to be built in its Linear issue or its PR, never in `docs/`.
   Keep planned work, open choices and later stages in the nixie project in Linear.
 

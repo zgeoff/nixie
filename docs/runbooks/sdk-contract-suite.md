@@ -8,20 +8,22 @@ On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, 
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and
 posts the result as the `sdk-contract` check. The 2 tests of the lane that need an imp broker skip
 there, so run the whole lane by hand in an imp on the same pull request, as
-[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after that by-hand
-run passes at its head commit, and the check has not failed there for a reason other than
-OpenRouter, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
+[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after the check,
+which ran the lane, and that by-hand run both pass at its head commit, as the Agent SDK bump rule in
+[AGENTS.md](../../AGENTS.md) requires.
 
 ## The sdk-contract job
 
 The job runs when a pull request opens, reopens or gets a push. It runs the lane only when the diff
 of the root `package.json` or `bun.lock` changes a line that names the SDK package. Otherwise the
-job passes without running the lane.
+job passes without running the lane. On an SDK bump from a branch of this repository, the job fails
+when the `OPENROUTER_API_KEY` secret is missing, because without a credential every test of the lane
+skips.
 
 A pull request from a fork gets no secrets, so the job never runs the lane for it. On a fork's SDK
 bump, the job still passes, but it prints a warning on the check and in the job summary. Treat that
-pass as no result: run the whole lane by hand, as [Run the suite by hand](#run-the-suite-by-hand)
-says.
+pass as no result: only the by-hand run counts. Run the whole lane by hand, as
+[Run the suite by hand](#run-the-suite-by-hand) says.
 
 The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so these 2 tests skip:
 
@@ -47,13 +49,11 @@ Set up the job once:
    presets page says.
 3. In the preset's provider routing, set the provider order to `anthropic` and turn fallbacks off. A
    provider order alone still lets OpenRouter fall back to another provider.
-4. Leave the check out of the required checks and the `main` ruleset, so a failure that OpenRouter
-   causes never blocks a merge. The Agent SDK bump rule holds each bump until a by-hand run passes.
+4. Leave the check out of the required checks and the `main` ruleset.
 
 OpenRouter's docs say only that a request that names a deleted preset fails, and give no error for a
 slug that never existed. When every probe in a job fails at its first model call, check that the
-`sdk-contract` preset exists before you read the probes. When the preset's routing leaves no
-provider that can serve the model, OpenRouter answers with HTTP 404.
+`sdk-contract` preset exists before you read the probes.
 
 A failing job names the probes that failed in its log. Act on each as
 [Act on a failing probe](#act-on-a-failing-probe) says.
@@ -78,9 +78,9 @@ reaches the probes either, because each probe starts the CLI with an empty confi
 ## Run the suite by hand
 
 `NIXIE_SDK_CONTRACT=1` turns the probes on. Without it every probe skips, so a plain `bun test`
-never calls the model. With it and neither credential variable set, every probe fails. Each command
-below sets `RIG_ALLOW_WIDE_RUN=1`, because outside CI rig and the test preload refuse to run a whole
-lane or folder without it.
+never calls the model. With it and neither credential variable set, every probe skips too, so a run
+that ends with every test skipped proves nothing. Each command below sets `RIG_ALLOW_WIDE_RUN=1`,
+because outside CI rig and the test preload refuse to run a whole lane or folder without it.
 
 1. Check out the pull request's head commit:
 
