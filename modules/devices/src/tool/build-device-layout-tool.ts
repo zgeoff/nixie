@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import type { ParsedLayout } from '../layout/parse-layout';
 import { parseLayout } from '../layout/parse-layout';
+import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { pickLayoutRefusal } from './pick-layout-refusal';
@@ -13,43 +14,53 @@ import { writeLayout } from './write-layout';
 const layoutInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
+    device: deviceInput,
     columns: {
       type: 'array',
       items: { type: 'string' },
-      description: `the width of each column as a whole number of fr from 1 to 12, such as ['1fr', '2fr']; 1 to ${String(layoutLimits.columns)} columns`,
+      description: `The width of each column, 1 to ${String(layoutLimits.columns)} columns, each a share from 1fr to 12fr, such as ["1fr", "2fr"]. Needed unless clear is true.`,
     },
     rows: {
       type: 'array',
       items: { type: 'string' },
-      description: `the height of each row, in the same form; 1 to ${String(layoutLimits.rows)} rows`,
+      description: `The height of each row, 1 to ${String(layoutLimits.rows)} rows, in the same form as columns, such as ["1fr", "1fr"]. Needed unless clear is true.`,
     },
     regions: {
       type: 'array',
       items: {
         type: 'object',
+        description: 'One named region of the grid.',
         properties: {
           name: {
             type: 'string',
-            description: '1 to 32 characters of a-z, 0-9 and hyphens, such as pond or bin-day',
+            description:
+              'The name of the region, 1 to 32 characters of a-z, 0-9 and hyphens, such as ' +
+              'bin-day. A region that keeps its name keeps its content.',
           },
-          column: { type: 'integer', description: 'the first column, counted from 1' },
-          row: { type: 'integer', description: 'the first row, counted from 1' },
-          columnSpan: { type: 'integer', description: 'how many columns it covers; 1 by default' },
-          rowSpan: { type: 'integer', description: 'how many rows it covers; 1 by default' },
+          column: { type: 'integer', description: 'The first column it covers, from 1.' },
+          row: { type: 'integer', description: 'The first row it covers, from 1.' },
+          columnSpan: {
+            type: 'integer',
+            description: 'How many columns it covers, such as 2. Leave it out for 1.',
+          },
+          rowSpan: {
+            type: 'integer',
+            description: 'How many rows it covers, such as 2. Leave it out for 1.',
+          },
           background: {
             type: 'string',
-            description: `the colour behind the region's content: ${regionBackgroundNames.join(', ')} or #rrggbb; none by default`,
+            description: `The colour behind its content: ${regionBackgroundNames.join(', ')}, or #rrggbb, such as #1a2b3c. Leave it out for none.`,
           },
         },
         required: ['name', 'column', 'row'],
         additionalProperties: false,
       },
-      description: `up to ${String(layoutLimits.regions)} named regions, none overlapping and all inside the grid`,
+      description: `Up to ${String(layoutLimits.regions)} regions, inside the grid and with none overlapping. Leave it out for a grid with no regions.`,
     },
     clear: {
       type: 'boolean',
-      description: 'true removes the layout, and takes no columns, rows or regions',
+      description:
+        'true to remove the layout, with no columns, rows or regions. Leave it out to set one.',
     },
   },
   required: ['device'],
@@ -88,12 +99,13 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
   return {
     name: 'device.layout',
     description:
-      "Sets a device's layout: a grid of columns and rows with named regions, each of which " +
-      'device.region fills with its own content. A new layout keeps the content of each region ' +
-      'whose name it keeps and clears the rest, so the screen shows its idle scene until a region ' +
-      'has content. The layout never times out. A show ' +
-      'covers the layout while it lasts, and the regions keep their own times. `clear: true` ' +
-      'removes the layout. The screen must be on and the device online.',
+      "Sets a device's layout, a grid of columns and rows with named regions, and returns " +
+      'the region names. Use it to split a screen into parts that you fill one at a time ' +
+      'with device.region, such as a clock beside a to-do list. A new layout keeps the ' +
+      'content of each region whose name it keeps, and blanks the rest. The screen shows ' +
+      'its idle scene until a region has content, and a show from device.show covers the ' +
+      'layout while it lasts. The layout stays until you change or clear it. It refuses a ' +
+      'device that is offline or has its screen off.',
     input: layoutInput,
     output: layoutOutput,
     declaration: {

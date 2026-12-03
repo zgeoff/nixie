@@ -1,3 +1,5 @@
+import { deviceInput } from './device-input';
+
 const nameLimit = 64;
 
 // The input shapes that the saved-layout tools share.
@@ -7,9 +9,9 @@ export const savedLayoutInput = {
     type: 'string',
     minLength: 1,
     maxLength: nameLimit,
-    description: `the name of the saved layout, 1 to ${String(nameLimit)} characters, such as evening`,
+    description: `The name of the saved layout, 1 to ${String(nameLimit)} characters, such as evening. Names belong to one device.`,
   },
-  device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
+  device: deviceInput,
   refusalProperties: {
     refused: { type: 'string', description: 'the code of the refusal' },
     message: { type: 'string' },

@@ -29,3 +29,4 @@ export type { WakeTiming, WakeTimingRequest } from '../../wake/pick-wake-timing'
 export { pickWakeTiming } from '../../wake/pick-wake-timing';
 export type { WakeTargetResolution } from '../../wake/resolve-wake-target';
 export { resolveWakeTarget } from '../../wake/resolve-wake-target';
+export { wakeRuleInput } from '../../wake/wake-rule-input';

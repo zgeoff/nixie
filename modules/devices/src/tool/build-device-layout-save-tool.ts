@@ -16,10 +16,11 @@ export function buildDeviceLayoutSaveTool(options: DeviceToolOptions): ToolDefin
   return {
     name: 'device.layout_save',
     description:
-      "Saves a device's layout under a name: its grid and what every region shows now. " +
-      'device.layout_restore puts it back later. A save under a name that is taken replaces ' +
-      'that layout. The layouts of one device have names of their own, apart from the layouts of ' +
-      'another device. The device must hold a layout.',
+      "Saves a device's layout under a name, with its grid and what each region shows now, " +
+      'so device.layout_restore can put it back later. Use it before you change a layout ' +
+      '{{ owner.name }} likes, or to keep a set of screens to switch between, such as ' +
+      'morning and evening. A save under a name the device already uses replaces that ' +
+      'layout. It refuses a device that holds no layout.',
     input: {
       type: 'object',
       properties: { device: savedLayoutInput.device, name: savedLayoutInput.name },

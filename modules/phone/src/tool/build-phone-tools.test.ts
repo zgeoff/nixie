@@ -305,9 +305,12 @@ test('it tells the model that its own number goes to a sign-up, and how the code
   );
 
   expect(list?.description).toContain(
-    'when a sign-up asks for a phone number, give it that number',
+    'When a sign-up asks for a phone number, give it that number',
   );
 
-  expect(list?.description).toContain('type its code into the page');
-  expect(list?.description).toContain('When the site refuses the number, call computer.handover');
+  expect(list?.description).toContain('type the code from the text that wakes you');
+
+  expect(list?.description).toContain(
+    'When the site refuses the number, ask {{ owner.name }} to take over with computer.handover',
+  );
 });

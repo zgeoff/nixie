@@ -15,8 +15,9 @@ export function buildHangUpTool(
   return {
     name: hangUpToolName,
     description:
-      'Ends the call after this turn. The user hears what you write in this turn first, so say ' +
-      'goodbye in it. Use it when the user says they are done, or asks you to hang up.',
+      'Ends the call after this turn, once {{ owner.name }} has heard what you say in it, so ' +
+      'say goodbye in the same turn. Use it when {{ owner.name }} says they are done, or ' +
+      'asks you to hang up. If {{ owner.name }} speaks over that turn, the call stays open.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',
@@ -45,7 +46,7 @@ export function buildHangUpTool(
 
       return {
         status: 'ok',
-        result: { note: 'The call ends once the user hears this turn.' },
+        result: { note: 'The call ends once this turn has been heard.' },
       };
     },
   };

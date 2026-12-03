@@ -223,7 +223,7 @@ test('it gives the call thread the hang-up, which ends the call as nixie after t
       .map((call) => (call.method === 'answer' ? call.text : call.method)),
   }).toStrictEqual({
     hangUp: expect.objectContaining({
-      structuredContent: { note: 'The call ends once the user hears this turn.' },
+      structuredContent: { note: 'The call ends once this turn has been heard.' },
     }),
     speech: ['Goodbye.', 'close'],
   });

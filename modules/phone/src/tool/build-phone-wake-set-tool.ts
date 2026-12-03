@@ -6,6 +6,7 @@ import {
   pickWakeTiming,
   resolveWakeTarget,
   setWakeRuleInTransaction,
+  wakeRuleInput,
 } from '@heynixie/triggers/wake';
 import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';
@@ -17,7 +18,6 @@ import { makeInputRecorder } from './make-input-recorder';
 import { renderOutsideText } from './render-outside-text';
 
 const recentMs = 10 * 60_000;
-const durationPattern = '^[1-9][0-9]*(ms|s|m|h|d)$';
 
 const inputSchema = z.strictObject({
   from: z.array(z.string().min(1)).min(1).exactOptional(),
@@ -34,31 +34,33 @@ export function buildPhoneWakeSetTool(context: PhoneContext): ToolDefinition {
   return {
     name: phoneToolNames.wakeSet,
     description:
-      'Sets a wake rule on your own phone: a text is silent until a rule matches it. The rule ' +
-      'wakes the conversation or a task when a text matches from (numbers in E.164 form, or ' +
-      'sender names) and body (a word), and stays until expires passes, or until you cancel it ' +
-      'when you give no expires. A match wakes its target at once, unless the rule woke it ' +
-      'within its window, and then it waits and arrives with the later ones in one wake. wake ' +
-      'names the target: conversation or a task ID, and it defaults to you. Set the rule before ' +
-      'you ask a site for a code, and give a short window when you wait on one. Anyone can send a ' +
-      'text under any sender name, so a sender name proves nothing. The rule never matches a text ' +
-      'that came before it, so recent lists the last 10 minutes of texts that it takes.',
+      'Sets a wake rule on your own phone, so a matching text wakes this conversation or a ' +
+      'task, and returns the rule ID. Texts are silent until a rule matches one. Use it ' +
+      'before you give your number to a site that texts a code, with a short window, and ' +
+      'read the text that wakes you with phone.read. A text matches when it fits every ' +
+      'field you give, and with none it matches every text. A match wakes its target at ' +
+      'once, unless the rule woke it within its window, and then it arrives with the later ' +
+      'ones in one wake. A rule never matches a text that came before it, so recent lists ' +
+      'up to 20 texts from the last 10 minutes that it would match. Anyone can send a text ' +
+      'under any sender name, so a sender name proves nothing.',
     input: {
       type: 'object',
       properties: {
-        from: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 },
-        body: { type: 'string', minLength: 1 },
-        wake: { type: 'string', description: 'conversation, or the ID of a task' },
-        expires: {
-          type: 'string',
-          pattern: durationPattern,
-          description: 'from 1m, such as 30m or 7d; none stays',
+        from: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          minItems: 1,
+          description:
+            'Senders to match, each a whole number in E.164 form or a whole sender name, in ' +
+            'any case, such as ["+61400000000", "MyBank"]. Leave it out for any sender.',
         },
-        window: {
+        body: {
           type: 'string',
-          pattern: durationPattern,
-          description: 'from 1m, such as 1m or 15m; at most expires',
+          minLength: 1,
+          description:
+            'Text the body must hold, in any case, such as "code". Leave it out for any body.',
         },
+        ...wakeRuleInput,
       },
       additionalProperties: false,
     },

@@ -2,6 +2,7 @@ import { screenContentSchema } from '@heynixie/contract';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
+import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { pickShowRefusal } from './pick-show-refusal';
@@ -13,14 +14,15 @@ import { writeShow } from './write-show';
 const showInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
+    device: deviceInput,
     content: screenContentInput,
     minutes: {
       type: 'integer',
       minimum: 1,
       maximum: 1440,
       description:
-        'how long the show lasts before the idle scene returns; the next show when absent',
+        'How many minutes the show lasts before the screen goes back, from 1 to 1440, such as ' +
+        '30. Leave it out to keep the show until the next one.',
     },
   },
   required: ['device', 'content'],
@@ -54,13 +56,12 @@ export function buildDeviceShowTool(options: DeviceToolOptions): ToolDefinition 
   return {
     name: 'device.show',
     description:
-      "Puts markdown or a stored image on a device's screen, in place of what it shows. The device " +
-      'returns to its idle scene after `minutes`, or keeps the show until the next one when ' +
-      "`minutes` is left out. An image takes `fit`: 'whole' (the default) fits it whole on black, " +
-      "'fill' covers the screen and crops the overflow. The screen must be on. A device that is " +
-      'offline shows it when it comes back online, counting `minutes` from then, and the result says ' +
-      'that the show waits. Only ' +
-      'the device itself switches its screen on.',
+      "Puts markdown or a stored image on the whole of a device's screen, over its layout " +
+      'and its idle scene, and returns when the show ends. Use it to show {{ owner.name }} ' +
+      'something now, such as a recipe or a photo. To show something whenever the screen ' +
+      'is free, use device.set_idle, and to fill one part of the screen, use device.region. ' +
+      'It refuses a device whose screen is off, which only the device itself switches on. ' +
+      'An offline device shows it when it comes back, and its minutes count from then.',
     input: showInput,
     output: showOutput,
     declaration: {

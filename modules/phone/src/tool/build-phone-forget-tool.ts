@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { phoneDeclarations } from '../connector/phone-declarations';
 import { phoneToolNames } from '../connector/phone-tool-names';
 import type { TextForgetter } from '../types';
+import { textInput } from './text-input';
 
 const inputSchema = z.strictObject({ text: z.string() });
 
@@ -12,14 +13,14 @@ export function buildPhoneForgetTool(forgetter: TextForgetter): ToolDefinition {
   return {
     name: phoneToolNames.forget,
     description:
-      'Forgets one text that your own phone received, for good: its sender and body, and every ' +
-      "wake that showed it, are erased from your records and sessions. A forget can't be undone, " +
-      'and it needs no approval, because the texts are yours. The text stays at the phone ' +
-      "provider. Pass the text's ID from phone.list or a wake. The text is hidden at once, and its " +
-      'erasure finishes in the background after your turn.',
+      'Erases one text that your own phone received, for good: its sender, its body and ' +
+      'every wake that showed it, from your records and sessions. Use it when ' +
+      '{{ owner.name }} asks you to forget a text, or for a code you no longer need. It ' +
+      'cannot be undone. The text stays at the phone provider. It hides at once, and the ' +
+      'erasing finishes after your turn.',
     input: {
       type: 'object',
-      properties: { text: { type: 'string', description: 'a text ID from phone.list' } },
+      properties: { text: textInput },
       required: ['text'],
       additionalProperties: false,
     },

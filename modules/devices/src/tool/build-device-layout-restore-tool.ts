@@ -18,11 +18,12 @@ export function buildDeviceLayoutRestoreTool(options: DeviceToolOptions): ToolDe
   return {
     name: 'device.layout_restore',
     description:
-      'Puts a saved layout back on a device in one call: its grid and what every region showed ' +
-      'when it was saved. It replaces the layout the device holds. A region whose content the ' +
-      'owner forgot since comes back blank, and `emptied` names it. A region whose minutes ran ' +
-      'out since the save is blank, as it would be on the device. device.list_layouts lists the ' +
-      'saved names. The screen must be on and the device online.',
+      'Puts a saved layout back on a device in one call, with its grid and what each region ' +
+      'showed when it was saved, in place of the layout the device holds. Use it to switch ' +
+      'to a layout that device.layout_save kept, and find the names with ' +
+      'device.list_layouts. A region whose content was forgotten, or whose minutes ran out, ' +
+      'since the save comes back blank, and emptied names it. It refuses a device that is ' +
+      'offline or has its screen off.',
     input: {
       type: 'object',
       properties: { device: savedLayoutInput.device, name: savedLayoutInput.name },

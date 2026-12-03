@@ -13,8 +13,9 @@ export function buildDeviceLayoutsTool(options: DeviceToolOptions): ToolDefiniti
   return {
     name: 'device.list_layouts',
     description:
-      'Lists the layouts saved for a device, by name, each with the time it was saved. ' +
-      'device.layout_restore puts one back.',
+      'Lists the layouts saved for one device, by name, each with the time it was saved. ' +
+      'Use it to find the name to pass to device.layout_restore or device.layout_remove. ' +
+      'It leaves out the layout the device holds now, which device.list shows.',
     input: {
       type: 'object',
       properties: { device: savedLayoutInput.device },

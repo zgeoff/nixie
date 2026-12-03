@@ -17,8 +17,9 @@ export function buildDeviceLayoutRemoveTool(options: DeviceToolOptions): ToolDef
   return {
     name: 'device.layout_remove',
     description:
-      'Deletes a saved layout of a device. The layout the device holds now stays as it is. An ' +
-      'unknown name is refused, and the refusal lists the saved names.',
+      'Deletes a saved layout of a device for good. Use it when {{ owner.name }} no longer ' +
+      'wants a layout that device.layout_save kept. The layout the device holds now stays ' +
+      'as it is. An unknown name is refused, and the refusal lists the saved names.',
     input: {
       type: 'object',
       properties: { device: savedLayoutInput.device, name: savedLayoutInput.name },

@@ -15,11 +15,19 @@ export function buildPhoneWakeCancelTool(context: PhoneContext): ToolDefinition 
   return {
     name: phoneToolNames.wakeCancel,
     description:
-      'Cancels a wake rule of your own phone, whoever set it. Texts that the rule already held ' +
-      'still arrive in one later wake, and no later text matches it.',
+      'Cancels a wake rule of your own phone, whoever set it, so no later text matches it. ' +
+      'Use it once you have the text you waited for, such as a sign-up code. Texts the rule ' +
+      'already held still arrive in one later wake.',
     input: {
       type: 'object',
-      properties: { rule: { type: 'string', description: 'a rule ID from phone.wake_list' } },
+      properties: {
+        rule: {
+          type: 'string',
+          description:
+            'The ID of the rule, as phone.wake_list or phone.wake_set shows it, such as ' +
+            'w3k8p2m6qa.',
+        },
+      },
       required: ['rule'],
       additionalProperties: false,
     },
