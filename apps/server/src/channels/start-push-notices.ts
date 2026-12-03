@@ -1,5 +1,4 @@
-import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
-import { readRunningCall } from '@heynixie/calls';
+import { buildProposalCoreDeps } from '@heynixie/api';
 import type { NoticeRecord } from '@heynixie/channels';
 import { createPushSubscriptions, startNotifier } from '@heynixie/channels';
 import {
@@ -13,8 +12,9 @@ import { buildWebPushSender } from '@heynixie/push-webpush';
 import { resolveTestHostAddresses } from '../server/resolve-test-host-addresses';
 import type { ServerParts } from '../types';
 import type { PushSection } from './channels-section-schema';
-import { countNoticeApprovals } from './count-notice-approvals';
 import { makePushFetch } from './make-push-fetch';
+import { probeCallLive } from './probe-call-live';
+import { readNoticeApprovalCount } from './read-notice-approval-count';
 import { readNoticeState } from './read-notice-state';
 
 export interface PushNoticesOptions {
@@ -75,19 +75,12 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
     readState: () =>
       readNoticeState({
         log: context.log,
-        readApprovalCount: async () => {
-          const listed = await readApprovalItems(context, deps, options.proposalParts.readMemory);
-
-          return countNoticeApprovals(listed);
-        },
+        readApprovalCount: () =>
+          readNoticeApprovalCount(context, deps, options.proposalParts.readMemory),
         isSpendOn: parts.spendContext !== null,
       }),
     isPresent: (withinMs) => context.clients.presence.isPresent(withinMs),
-    readIsCallLive: async () => {
-      const call = await readRunningCall(context.log.writer.db);
-
-      return call?.state === 'live';
-    },
+    readIsCallLive: () => probeCallLive(context.log.writer.db),
     readQuietEndMs: async (nowMs) => {
       const quietHours = parts.config.quiet_hours;
 

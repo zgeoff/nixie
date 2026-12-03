@@ -544,3 +544,121 @@ test('it sends no notice while a call is live, then sends it when the call ends'
 
   expect(whileLive).toBe(0);
 });
+
+test('it sends no notice when a call goes live after the notifier plans the send, then sends it when the call ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+
+  ctx.world.onRead = () => {
+    ctx.world.isCallLive = true;
+
+    return Promise.resolve();
+  };
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  const whileLive = ctx.sent.length;
+
+  ctx.world.isCallLive = false;
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect(whileLive).toBe(0);
+});
+
+test('it sends no retry when a call goes live during the wait', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.answerWith('https://push.example.test/a', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 1;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  ctx.world.isCallLive = true;
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(0);
+  });
+
+  expect(ctx.sent).toHaveLength(1);
+});
+
+test('it counts again in a retry, so a proposal deferred during the wait is left out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.answerWith('https://push.example.test/a', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 2;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  ctx.world.count = 1;
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(2);
+  });
+
+  expect(ctx.sent.map((entry) => entry.notice.count)).toStrictEqual([2, 1]);
+});
+
+test('it sends no loud retry once nothing waits any more', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.answerWith('https://push.example.test/a', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 1;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  ctx.world.count = 0;
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(0);
+  });
+
+  expect(ctx.sent).toHaveLength(1);
+});

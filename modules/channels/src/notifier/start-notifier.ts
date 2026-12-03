@@ -3,7 +3,14 @@ import type { Logger } from '@heynixie/logger';
 import { toErrorFields } from '@heynixie/logger';
 import { buildNotice } from '../notice/build-notice';
 import type { PushSubscriptions } from '../subscription/create-push-subscriptions';
-import type { PushNotice, PushResult, PushSender, PushTarget, StoredPushTarget } from '../types';
+import type {
+  NoticeLevel,
+  PushNotice,
+  PushResult,
+  PushSender,
+  PushTarget,
+  StoredPushTarget,
+} from '../types';
 import type { LiveNotice, Window } from './pick-plan';
 import { mergeWindow, pickPlan } from './pick-plan';
 import type { NoticeRecord } from './pick-trigger';
@@ -133,29 +140,23 @@ async function settle(
     const plan = pickPlan(facts);
 
     if (plan.kind === 'wait') {
-      // triggers that came in during the read join the window that waits
-      const arrived = findPendingWindow(state);
-
-      state.pending = arrived === null ? window : mergeWindow(window, arrived);
-
-      // no wait was open to wake while the read ran, so a trigger that breaks through during it
-      // plans again now, where the wait would sleep through it
-      if (arrived?.breaksThrough !== true) {
-        await waitUntil(options, state, signal, plan.untilMs);
-      }
+      await holdWindow(options, state, signal, { window, untilMs: plan.untilMs });
 
       continue;
     }
 
     if (plan.kind === 'send') {
-      const notice = buildNotice({
-        level: plan.level,
-        count: facts.count,
-        isStopStanding: facts.isStopStanding,
-        clientURL: options.clientURL,
-      });
+      const delivery = await deliver(options, signal, plan.level, state.live);
 
-      state.live = await deliver(options, signal, notice, state.live);
+      state.live = delivery.live;
+
+      if (delivery.isHeld) {
+        const untilMs = options.clock.now() + options.batchMs;
+
+        await holdWindow(options, state, signal, { window, untilMs });
+
+        continue;
+      }
     }
 
     if (state.pending !== null) {
@@ -180,6 +181,31 @@ async function readFacts(options: NotifierOptions, window: Window, live: LiveNot
     nowMs,
     recheckMs: options.batchMs,
   };
+}
+
+interface Hold {
+  readonly window: Window;
+  readonly untilMs: number;
+}
+
+// Keeps the window for the next plan and waits until the time, or until a trigger that breaks
+// through arrives.
+async function holdWindow(
+  options: NotifierOptions,
+  state: NotifierState,
+  signal: AbortSignal,
+  hold: Hold,
+): Promise<void> {
+  // triggers that came in during the read join the window that waits
+  const arrived = findPendingWindow(state);
+
+  state.pending = arrived === null ? hold.window : mergeWindow(hold.window, arrived);
+
+  // no wait was open to wake while the read ran, so a trigger that breaks through during it
+  // plans again now, where the wait would sleep through it
+  if (arrived?.breaksThrough !== true) {
+    await waitUntil(options, state, signal, hold.untilMs);
+  }
 }
 
 // The window that the follower opened during an await, which the compiler cannot see change.
@@ -207,24 +233,57 @@ async function waitUntil(
 
 const maxSendTries = 3;
 
-// Sends the notice to every subscription and returns the notice that is then on the user's screen,
-// or the old one when no subscription took the notice.
+interface Delivery {
+  // the notice that is on the user's screen after the delivery
+  readonly live: LiveNotice | null;
+
+  // a call went live before any subscription took a notice, so the window must plan again
+  readonly isHeld: boolean;
+}
+
+// Sends a notice to every subscription. Each attempt, a retry included, reads what waits and
+// whether a call is live just before it sends, so a call that went live stops the send. Returns the
+// notice then on the user's screen, or the old one when no subscription took a notice.
 async function deliver(
   options: NotifierOptions,
   signal: AbortSignal,
-  notice: PushNotice,
+  level: NoticeLevel,
   live: LiveNotice | null,
-): Promise<LiveNotice | null> {
+): Promise<Delivery> {
   let targets = await options.subscriptions.read();
 
-  let isDelivered = false;
+  let delivered: PushNotice | null = null;
+  let isHeld = false;
 
   for (let attempt = 1; targets.length > 0 && attempt <= maxSendTries; attempt += 1) {
+    const isCallLive = await options.readIsCallLive();
+
+    if (isCallLive) {
+      isHeld = delivered === null;
+      break;
+    }
+
+    const state = await options.readState();
+
+    const notice = buildNotice({
+      level,
+      count: state.count,
+      isStopStanding: state.isStopStanding,
+      clientURL: options.clientURL,
+    });
+
+    // a loud notice sends only while an item or the stop still stands
+    if (level === 'loud' && notice.sentence === 'nothing') {
+      break;
+    }
+
     const results = await Promise.all(
       targets.map(async (target) => ({ target, result: await sendOne(options, target, notice) })),
     );
 
-    isDelivered ||= results.some((outcome) => outcome.result.status === 'sent');
+    if (results.some((outcome) => outcome.result.status === 'sent')) {
+      delivered = notice;
+    }
 
     await removeGone(options, results);
 
@@ -247,11 +306,17 @@ async function deliver(
     targets = await readStoredTargets(options, targets);
   }
 
-  if (!isDelivered) {
-    return live;
+  if (delivered === null) {
+    return { live, isHeld };
   }
 
-  return notice.sentence === 'nothing' ? null : { count: notice.count, sentence: notice.sentence };
+  return {
+    live:
+      delivered.sentence === 'nothing'
+        ? null
+        : { count: delivered.count, sentence: delivered.sentence },
+    isHeld: false,
+  };
 }
 
 async function sendOne(
