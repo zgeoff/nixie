@@ -23,6 +23,8 @@ metadata:
   in process or as a child process, or write a crash suite that arms fault points.
 - [Agent SDK probes](./references/agent-sdk-probes.md): read it before you write a check of an SDK
   behaviour nixie relies on.
+- [Lanes that need a real system](./references/real-system-lanes.md): read it before you run or
+  write an imp, model API or GPT-Live test.
 
 ## Facts
 
@@ -108,23 +110,6 @@ rerun a test file, pass its path to the command from this table, such as
   them, a unit test skips or runs past its limit.
 - For one file under `e2e/`, follow
   [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
-
-### Lanes that need a real system
-
-- Run the `*.imp.test.ts` suites by hand, with the
-  [imp isolation runbook](../../../docs/runbooks/imp-isolation-tests.md). Each needs a real impd,
-  the daemon that runs each sandbox in a VM called an [imp](../../../docs/glossary.md), on a host
-  with `/dev/kvm`. The suites skip until the runbook's variables are set. A suite that skips has not
-  passed.
-- Keep a `*.imp.test.ts` suite for what only a real impd shows, such as an imp that reaches the
-  model host through the broker. Test every other case of the imp adapter in the unit tests, on
-  `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
-- Run the model API tests by hand only inside an imp, with `NIXIE_SDK_CONTRACT_BROKER=1`. The imp's
-  broker supplies the model credential, and the flag turns on the 3 tests that the `sdk-contract`
-  job skips. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes. To gate a new
-  test, read [Agent SDK probes](./references/agent-sdk-probes.md).
-- Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.
-  Without `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
 
 ### The userns lane
 

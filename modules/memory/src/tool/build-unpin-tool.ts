@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { ModelWriteStore } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';
 import { readItemIDs } from '../utils/item/read-item-ids';
+import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { runWriteCall } from '../write/run-write-call';
 
@@ -26,13 +27,13 @@ export function buildUnpinTool(memory: ModelWriteStore & ItemIDStore): ToolDefin
   return {
     name: 'memory.unpin',
     description:
-      'Takes a memory item out of the pinned core by its itemID. The unpin applies at once and ' +
-      'leaves a notice. It needs no review and no allow rule, because the item stays in memory ' +
-      'and memory.recall still finds it; a rule on the tool name memory.unpin can still ask or ' +
-      'deny it. The owner can pin it again.',
+      'Takes a memory item out of your core, so it stops opening every session. The item stays ' +
+      'in memory, and memory.recall still finds it. Use it when a pinned fact no longer needs to ' +
+      'be in every conversation. The unpin applies at once with no review, because nothing is ' +
+      'lost.',
     input: {
       type: 'object',
-      properties: { itemID: { type: 'string' } },
+      properties: { itemID: itemInputSchema.itemID },
       required: ['itemID'],
       additionalProperties: false,
     },

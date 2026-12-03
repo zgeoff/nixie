@@ -22,55 +22,10 @@ import type { MemoryUsage } from '../usage/types';
 import { buildHiddenUUIDs } from '../utils/build-hidden-uuids';
 import { readItemIDs } from '../utils/item/read-item-ids';
 import { makeInputRecorder } from '../utils/make-input-recorder';
+import { itemIDMaxLength, recallInputSchema } from './recall-input-schema';
 import { recallLimits } from './recall-limits';
 import { recallOutputSchema } from './recall-output-schema';
 import { runTopicCall } from './run-topic-call';
-
-// Long enough for a UUID.
-const itemIDMaxLength = 64;
-
-const recallInput = {
-  type: 'object',
-  properties: {
-    query: { type: 'string', description: 'words to search for in memory items' },
-    itemIDs: {
-      type: 'array',
-      items: { type: 'string', maxLength: itemIDMaxLength },
-      maxItems: 100,
-      description: 'the IDs of the items to read',
-    },
-    includeRetired: { type: 'boolean', description: 'also return retired items' },
-    includeHistory: { type: 'boolean', description: 'also return every version of each item' },
-    after: {
-      type: 'string',
-      pattern: '^[0-9]+$',
-      description: 'the next cursor from the page before',
-    },
-    limit: { type: 'integer', minimum: 1, maximum: 100 },
-    topic: {
-      type: 'string',
-      minLength: 1,
-      maxLength: 40,
-      description:
-        'a topic of the memory index, such as home or people/friends: lists the gist of every ' +
-        'item under it, ignoring case',
-    },
-    topics: {
-      type: 'boolean',
-      enum: [true],
-      description: 'list every topic of the memory index with its subject and item count',
-    },
-    subjects: {
-      type: 'array',
-      items: { type: 'string', enum: ['owner', 'self', 'shared'] },
-      minItems: 1,
-      maxItems: 3,
-      uniqueItems: true,
-      description: 'return only the items of these subjects',
-    },
-  },
-  additionalProperties: false,
-};
 
 export interface RecallLineOptions {
   readonly ownerName: string;
@@ -91,25 +46,14 @@ export function buildRecallTool(
   return {
     name: 'memory.recall',
     description:
-      'Returns stored memory items word for word, each with a line that says its ID, version, ' +
-      'date, who noted it, what backs it and who confirmed it, the quote it came from and the ' +
-      'model that wrote it. Pass a query to search, itemIDs ' +
-      'to read items by ID, or none of these to list every active item a page at a time. Pass ' +
-      'topic to list the gist of every unpinned item under a topic of the memory index, a ' +
-      'sub-topic such as people/friends included, or topics to list the topics with their item ' +
-      'counts. Pass at most one of query, itemIDs, topic and topics in a call. Pass subjects to ' +
-      'narrow the recall to some subjects. A page is capped in size: leftOut says how many ' +
-      'entries it left out. For a list, a topic or topics, next continues from the first entry ' +
-      'left out. For itemIDs or a query, recall the IDs in leftOut.itemIDs to read them. An ' +
-      'empty items, lines or topics list means the search found nothing. Answer ' +
-      'questions about memory from these items, never from a summary. Use it when you ' +
-      'half-remember something said, or when a detail from before would change your answer. ' +
-      'An item linked to a moment lists its momentID and title: read the moment with ' +
-      'moment.read when the reason behind the fact matters. A version made from a photo the ' +
-      'owner attached names that image: open it with log.read_image when seeing it would ' +
-      'change your answer. Each item shows its usage: how often searches and pushes surfaced it ' +
-      'and when you last recalled it by ID.',
-    input: recallInput,
+      'Recalls what you know about a topic, your self-notes included, and returns each memory ' +
+      'item word for word with its ID, version and date. Let it inform your answer and how you ' +
+      'act. Use it when you half-remember something {{ owner.name }} said, or when a detail from ' +
+      'before would change your answer. For your own longer thinking, use notebook.find. Answer ' +
+      "from the items' own words, because a gist or an earlier summary leaves details out. When " +
+      'the reason behind a fact matters, read the moment its item links to with moment.read. ' +
+      'When an item comes from a photo in this conversation, open it with log.read_image.',
+    input: recallInputSchema,
     output: recallOutputSchema,
     declaration: {
       effects: ['read'],

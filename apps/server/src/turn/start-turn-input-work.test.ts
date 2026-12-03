@@ -118,7 +118,7 @@ test('it runs an approved memory export once, under the approval, and the next t
   expect(records.filter((record) => record.kind === 'action.attempt_started')).toHaveLength(1);
   expect(records.filter((record) => record.kind === 'tool_result')).toHaveLength(2);
   expect(turn).toContain('Approved');
-  expect(turn).toContain('The owner exports memory from the memory view, which saves the file.');
+  expect(turn).toContain('Memory exports only from the memory view, which saves the file.');
 });
 
 test('it refuses a second answer to the approval, and runs nothing more', async () => {

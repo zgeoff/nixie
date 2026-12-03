@@ -10,6 +10,7 @@ import type { ItemIDStore } from '../types';
 import { readItemIDs } from '../utils/item/read-item-ids';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { memoryWriteOutput } from '../utils/memory-write-output';
+import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
@@ -25,21 +26,25 @@ export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefi
   return {
     name: 'memory.retire',
     description:
-      `Retires a memory item that stopped being true, such as an old address, by its itemID and ` +
-      `the version you read with memory.recall. A self-note of yours retires at once and needs ` +
-      `no intentQuote. For any other item, pass intentQuote: the exact words from one of the ` +
-      `owner's own recent messages that ask to drop the item or say it stopped being true. That ` +
-      `retirement applies at once only when those typed words back it; otherwise it waits for ` +
-      `the owner's review, unless an allow rule that covers the retirement applies it at once and ` +
-      `leaves a notice. A retired item keeps its history and can be restored by the owner. ${
-        changeOfMindGuidance
-      }`,
+      'Retires a memory item that stopped being true, such as an old address. The item keeps ' +
+      'its history, and {{ owner.name }} can restore it. When the fact still holds in a new ' +
+      "form, use memory.edit. Back the retirement with {{ owner.name }}'s exact words in " +
+      "intentQuote. Without them, it waits for {{ owner.name }}'s review unless an allow rule " +
+      `covers it, and a self-note of yours retires at once with no quote. ${changeOfMindGuidance}`,
     input: {
       type: 'object',
       properties: {
-        itemID: { type: 'string' },
-        version: { type: 'integer', minimum: 1 },
-        intentQuote: { type: 'string', minLength: 1, maxLength: 2000 },
+        itemID: itemInputSchema.itemID,
+        version: itemInputSchema.version,
+        intentQuote: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 2000,
+          description:
+            'The exact words that {{ owner.name }} typed in a recent message to drop the item or ' +
+            'say it stopped being true. Pasted or quoted text never counts. Leave it out for a ' +
+            'self-note.',
+        },
       },
       required: ['itemID', 'version'],
       additionalProperties: false,
