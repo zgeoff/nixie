@@ -1,6 +1,7 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
+import { isOutsidePins } from '../call/pick-pinned-contexts';
 import type { GoogleDeps } from '../types';
 import { collectOtherAddresses } from './collect-other-addresses';
 
@@ -21,6 +22,12 @@ export function makeResolveCreateInput(
 
     const connection = resolved.input['connection'];
     const connectionName = typeof connection === 'string' ? connection : '';
+
+    // A connection outside the pins keeps its guests as given, so no account is read before the
+    // decision point denies the call.
+    if (isOutsidePins(connectionName, context.pinned)) {
+      return resolved;
+    }
 
     const [live] = await deps.access.readLiveContexts(connectionName);
 

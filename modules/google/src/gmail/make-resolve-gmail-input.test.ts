@@ -16,8 +16,14 @@ async function setupTest() {
     hasRefreshToken: true,
   });
 
+  const reads: (string | undefined)[] = [];
+
   const access = {
-    readLiveContexts: (wanted?: string) => ctx.connections.readLiveContexts(wanted),
+    readLiveContexts: (wanted?: string) => {
+      reads.push(wanted);
+
+      return ctx.connections.readLiveContexts(wanted);
+    },
     readPolledConnections: () => Promise.resolve([]),
     probeLive: () => Promise.resolve(true),
   };
@@ -26,6 +32,7 @@ async function setupTest() {
 
   return {
     ...ctx,
+    reads,
     resolve: (input: Record<string, string | string[]>, pinned?: readonly string[]) =>
       resolve(input, {
         ...(pinned === undefined ? {} : { pinned }),
@@ -187,10 +194,10 @@ test('it resolves a connection argument outside the pins, which the decision poi
     work?.connection ?? '',
   ]);
 
-  expect(outcome).toStrictEqual({
-    status: 'ok',
-    input: { query: 'x', connection: home?.connection ?? '' },
-  });
+  expect([outcome, ctx.reads]).toStrictEqual([
+    { status: 'ok', input: { query: 'x', connection: home?.connection ?? '' } },
+    [],
+  ]);
 });
 
 test('it refuses an ID with no connection prefix', async () => {

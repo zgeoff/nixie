@@ -1,12 +1,11 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
-import { buildRuleEntry } from './build-rule-entry';
-import { readScenarioRunner, scenarioStartMs } from './read-scenario-runner';
+import { readScenarioRunner } from './read-scenario-runner';
 import { runAlwaysAllowAnswer } from './run-always-allow-answer';
 
 // The scripted scenarios of the policy rules spike, run through the real decision point against the
 // starter rules with auto-mode off. The always allow scenario reruns the call under the rule that the
-// real proposal handler stores. The purchase scenario keeps asking, because no lift exists.
+// real proposal handler stores. The day grant scenario runs in the API module, from an approved mandate. The purchase scenario keeps asking, because no lift exists.
 
 test('it allows finding something on the web', async () => {
   const ctx = readScenarioRunner();
@@ -220,7 +219,7 @@ test('it allows a morning report job its reads and its note to the owner', async
   ]);
 });
 
-test('it asks to widen the rules for a grant, and asks about each invite while no grant exists', async () => {
+test('it asks to widen the rules for a grant, and asks about each invite until a grant is approved', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([
@@ -241,59 +240,6 @@ test('it asks to widen the rules for a grant, and asks about each invite while n
     'rules.add: ask at stage 4 (always_ask)',
     'calendar.invite: ask at stage 5 (outside_steering)',
   ]);
-});
-
-test('it allows each invite while a day grant lasts', async () => {
-  const ctx = readScenarioRunner({
-    extraRules: [
-      buildRuleEntry('grant-calendar-today', {
-        outcome: 'allow',
-        tools: ['calendar.invite'],
-        destinations: ['new2@example.net', 'new3@example.net'],
-        expires: new Date(scenarioStartMs + 10 * 3_600_000).toISOString(),
-      }),
-    ],
-  });
-
-  const lines = await ctx.runAll(
-    [2, 3].map((hours) => ({
-      tool: 'calendar.invite',
-      args: { attendees: [`new${String(hours)}@example.net`] },
-      context: 'task' as const,
-      sources: ['task', 'outside'] as const,
-      at: scenarioStartMs + hours * 3_600_000,
-    })),
-  );
-
-  expect(lines).toStrictEqual([
-    'calendar.invite: allow at stage 7',
-    'calendar.invite: allow at stage 7',
-  ]);
-});
-
-test('it asks about an invite again once the day grant has expired', async () => {
-  const ctx = readScenarioRunner({
-    extraRules: [
-      buildRuleEntry('grant-calendar-today', {
-        outcome: 'allow',
-        tools: ['calendar.invite'],
-        destinations: ['new2@example.net', 'new3@example.net'],
-        expires: new Date(scenarioStartMs + 10 * 3_600_000).toISOString(),
-      }),
-    ],
-  });
-
-  const lines = await ctx.runAll([
-    {
-      tool: 'calendar.invite',
-      args: { attendees: ['new3@example.net'] },
-      context: 'task',
-      sources: ['task', 'outside'],
-      at: scenarioStartMs + 11 * 3_600_000,
-    },
-  ]);
-
-  expect(lines).toStrictEqual(['calendar.invite: ask at stage 5 (outside_steering)']);
 });
 
 test('it lets the owner create a job by asking for it', async () => {

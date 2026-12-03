@@ -4,7 +4,7 @@ import type { InputResolution, ToolResolveContext } from '@heynixie/tools/defini
 import { buildConnectionUnavailable } from '@heynixie/tools/definition';
 import { buildConnectionChoice } from '../call/build-connection-choice';
 import { forgottenOutcome } from '../call/forgotten-outcome';
-import { pickPinnedContexts } from '../call/pick-pinned-contexts';
+import { isOutsidePins, pickPinnedContexts } from '../call/pick-pinned-contexts';
 import { resolveLiveConnection } from '../call/resolve-live-connection';
 import { parseItemID } from './parse-item-id';
 import type { GmailAccess } from './types';
@@ -39,10 +39,14 @@ export function makeResolveGmailInput(
 
     const [wanted] = connections;
 
+    // A connection outside the pins resolves with no read of its account, so the decision point is
+    // where the call is denied.
+    if (wanted !== undefined && isOutsidePins(wanted, context.pinned)) {
+      return { status: 'ok', input: { ...input, connection: wanted } };
+    }
+
     const reachable = await access.readLiveContexts(wanted);
 
-    // A connection the call names resolves whatever the pins say, so the decision point is where a
-    // connection outside them is denied.
     if (wanted !== undefined) {
       const [chosen] = reachable;
 
