@@ -97,15 +97,17 @@ rerun a test file, pass its path to the command from this table, such as
   `git fetch origin main` and push again.
 - To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
   or the lane's command from the table for a lane file. For a file under `e2e/`, use the command in
-  the e2e reference linked below. rig refuses a folder, and runs only files that git tracks, so
-  `git add` a new test file first.
+  the e2e reference linked below, because rig refuses the lane's own command outside CI. Name each
+  file, because rig refuses a folder. rig runs only files that git tracks, so `git add` a new test
+  file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
   preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
   suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.
-- When a related run takes longer than a minute or two, stop it and report it as friction.
+- Expect a related run to take seconds to a minute or two. When one runs longer, stop it and report
+  it as friction. Don't wait for it.
 - `bun run test:related` and `bun run test <file>` first fetch the memory encoder's model files,
-  install the headless browser, and build the test bundles and the migrated-data template, without
-  which a unit test skips or runs too long.
+  install the headless browser, and build the test bundles and the migrated-data template. Without
+  them, a unit test skips or runs past its limit.
 - For one file under `e2e/`, follow
   [The e2e, bundle, e2e browser and restic lanes](./references/e2e-and-restic-lanes.md).
 
