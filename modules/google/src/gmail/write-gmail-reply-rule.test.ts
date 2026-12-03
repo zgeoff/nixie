@@ -174,6 +174,7 @@ test('it leaves the outcome open when the rule cannot be written, and the check 
     {
       kind: 'found',
       result: {
+        edited: null,
         message: expect.any(String),
         thread: expect.any(String),
         replyRule: rule?.shortID ?? '',

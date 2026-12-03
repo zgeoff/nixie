@@ -38749,6 +38749,20 @@
                                 },
                                 "additionalProperties": {}
                               },
+                              "html": {
+                                "type": "string"
+                              },
+                              "mailEdit": {
+                                "type": "object",
+                                "properties": {
+                                  "subject": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "subject"
+                                ]
+                              },
                               "memory": {
                                 "type": "object",
                                 "properties": {
@@ -39850,6 +39864,20 @@
                                     },
                                     "additionalProperties": {}
                                   },
+                                  "html": {
+                                    "type": "string"
+                                  },
+                                  "mailEdit": {
+                                    "type": "object",
+                                    "properties": {
+                                      "subject": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "subject"
+                                    ]
+                                  },
                                   "memory": {
                                     "type": "object",
                                     "properties": {
@@ -40841,6 +40869,17 @@
                       },
                       "ignoreCloseMatch": {
                         "type": "boolean"
+                      }
+                    }
+                  },
+                  "mail": {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
                       }
                     }
                   },
@@ -41926,6 +41965,17 @@
                             },
                             "ignoreCloseMatch": {
                               "type": "boolean"
+                            }
+                          }
+                        },
+                        "mail": {
+                          "type": "object",
+                          "properties": {
+                            "subject": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
                             }
                           }
                         }

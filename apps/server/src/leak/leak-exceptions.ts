@@ -6,7 +6,14 @@ import type { LeakExceptions } from '../types';
 export const leakExceptions: LeakExceptions = {
   owned: {
     google: ['modules/tools/src/deferral/tool-groups.ts', 'modules/api/src/connection'],
-    mail: ['modules/tools/src/deferral/tool-groups.ts'],
+    mail: [
+      'modules/tools/src/deferral/tool-groups.ts',
+      'libs/contract/src/contract/approval-contract.ts',
+      'modules/api/src/approval/build-hashed-input.ts',
+      'modules/policy/src/action/make-action-proposal-handler.ts',
+      'modules/proposals/src/answer/check-answer.ts',
+      'modules/proposals/src/answer/proposal-kind-handler.ts',
+    ],
     phone: ['modules/tools/src/deferral/tool-groups.ts'],
     coding: ['modules/tools/src/deferral/tool-groups.ts'],
     voice: [

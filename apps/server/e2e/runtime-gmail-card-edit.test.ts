@@ -251,6 +251,8 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
 
   const result = await ctx.readSentResult();
 
+  // the turn that reads the result commits its step before the process stops
+  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:2');
   await second.kill();
 
   const records = await ctx.nixie.readRecords();
