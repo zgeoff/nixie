@@ -1,6 +1,6 @@
-// Production code that starts a server and that no helper file wraps, so the helper scan cannot
-// find it.
-export const seedStarterNames = ['startToolEndpoint'] as const;
+// Code that starts a server and that no helper file of the repo wraps, so the helper scan cannot
+// find it: a function of production code, and one that a package outside the repo exports.
+export const seedStarterNames = ['startToolEndpoint', 'startTestImpd'] as const;
 
 const serverPattern =
   /\bBun\.serve\b|\bserve\(|\bcreateServer\(|\bnew WebSocketServer\b|\bBun\.listen\b|\.listen\(\s*(?:\{|\d)/u;

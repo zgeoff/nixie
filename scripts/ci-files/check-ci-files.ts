@@ -152,7 +152,6 @@ function checkSlowTests(
 }
 
 const releaseJobName = 'release';
-const pushCondition = "github.event_name == 'push'";
 const gateNames = ['pick-tests', 'checks'] as const;
 
 function checkReleaseJobs(
@@ -164,7 +163,7 @@ function checkReleaseJobs(
   );
 
   const problems = releaseJobs
-    .filter((name) => !pickJob(jobs, name).condition.includes(pushCondition))
+    .filter((name) => !isPushOnly(pickJob(jobs, name).condition))
     .map((name) => `the release job ${name} does not run only on a push`);
 
   const needed = collectNeeded(jobs, releaseJobName);
@@ -192,6 +191,45 @@ function collectNeeded(jobs: Readonly<Record<string, Job>>, name: string): Reado
   }
 
   return seen;
+}
+
+// True when the push test is a whole term of the condition's `&&` chain, and no `||` joins the
+// chain's terms, so no other event can start the job.
+const pushCondition = "github.event_name == 'push'";
+
+function isPushOnly(condition: string): boolean {
+  const terms = splitTerms(condition.replaceAll(/^\s*\$\{\{|\}\}\s*$/gu, ''));
+
+  return terms !== undefined && terms.includes(pushCondition);
+}
+
+// Splits an expression at its `&&` outside any parenthesis, and gives undefined when a `||` sits
+// outside one too.
+function splitTerms(expression: string): readonly string[] | undefined {
+  const terms: string[] = [];
+  let depth = 0;
+  let start = 0;
+
+  for (let index = 0; index < expression.length; index += 1) {
+    const char = expression.charAt(index);
+    const pair = expression.slice(index, index + 2);
+
+    if (char === '(') {
+      depth += 1;
+    } else if (char === ')') {
+      depth -= 1;
+    } else if (depth === 0 && pair === '||') {
+      return undefined;
+    } else if (depth === 0 && pair === '&&') {
+      terms.push(expression.slice(start, index).trim());
+
+      start = index + 2;
+    }
+  }
+
+  terms.push(expression.slice(start).trim());
+
+  return terms;
 }
 
 function checkImageSteps(jobs: Readonly<Record<string, Job>>): readonly string[] {

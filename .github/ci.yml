@@ -9,7 +9,6 @@ scripts:
   - typecheck
   - boundaries
   - test
-  - ci:config-schema:run-config-schema-check
   - ci:definitions:check-task-yaml-format
 slow-tests:
   test-heavy:
@@ -95,6 +94,7 @@ slow-tests:
       - apps/**
       - deploy/compose/**
       - deploy/kubernetes/**
+      - deploy/pulumi-k8s/package.json
       - guests/**
       - libs/**
       - modules/**
@@ -109,6 +109,7 @@ slow-tests:
       - tsconfig*.json
       - adapters/**
       - apps/**
+      - deploy/pulumi-k8s/package.json
       - guests/**
       - libs/**
       - modules/**

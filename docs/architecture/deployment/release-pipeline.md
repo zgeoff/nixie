@@ -36,8 +36,8 @@ the pins of the shared workflows.
 
 release-please runs with a GitHub App installation token rather than the workflow's own token. A
 pull request that the workflow token opens runs no workflow, so the release pull request would never
-run the checks that `main` requires. The App's ID is the repository variable `RELEASE_APP_ID`, and
-its private key is the secret `RELEASE_APP_PRIVATE_KEY`.
+run the checks that `main` requires. The App's client ID is the repository variable
+`RELEASE_APP_CLIENT_ID`, and its private key is the secret `RELEASE_APP_PRIVATE_KEY`.
 
 ### Writing an image
 
@@ -85,9 +85,9 @@ Four jobs release, and each runs only on a push, after every test job passed or 
 ```mermaid
 flowchart LR
   tests[checks and slow tests] --> release[release-please]
-  release --> images[release-images]
-  images --> pack[pack]
-  pack --> publish[publish]
+  release --> pack[pack]
+  pack --> images[release-images]
+  images --> publish[publish]
 ```
 
 1. **Store the images.** The `images` job builds the nine images, each by digest, in the order the
@@ -111,12 +111,15 @@ flowchart LR
    `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
    `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, so a reader
    that finds it finds every image under its version tag.
-4. **`pack` and `publish`.** `pack` packs the [Pulumi component](kubernetes.md#the-pulumi-component)
-   and the API contract at the release's version, in a job with no credentials. `publish` runs in
+4. **`pack` and `publish`.** `pack` runs on every passed push run and comes before `release-images`,
+   so a packaging failure stops the release before any image gets its version tag. It reads the
+   version in the tested commit's release manifest and packs the
+   [Pulumi component](kubernetes.md#the-pulumi-component) and the API contract at that version, in a
+   job with no credentials, only when npm lacks the version of a package it holds. `publish` runs in
    the `release` environment, checks each tarball's sha256, and publishes the tarballs to npm with
-   provenance. It installs nothing. It skips a version that npm holds already, and a package that
-   npm does not hold yet. `pack` writes the backup image's tag and digest into the component as its
-   backup job's default.
+   provenance. It installs nothing, runs on an exact Node version, and skips a version that npm
+   holds already, and a package that npm does not hold yet. `pack` writes the backup image's tag and
+   digest into the component as its backup job's default.
 
 The nixie image needs the sandbox digests, so the sandbox images go first. A failed nixie build
 stops the run before the release jobs start, so no web image exists that calls an API no image
@@ -246,9 +249,8 @@ The pack script checks each tarball before the publish job can see it: it holds 
 version and no `catalog:` or `workspace:` version, no TypeScript source, and no import of a module
 the package does not declare. Every relative import in a declaration file carries a `.js` extension,
 so Node's strictest module resolution finds it. For the Kubernetes component, the script also checks
-that the build carries the backup image it was given. The `release` run packs the tarballs only in
-the run that tagged the release, so a later push cannot retry a pack that failed. Rerun the failed
-jobs of the release run instead.
+that the build carries the backup image it was given. Every passed push run asks npm for the release
+manifest's version, so the next push retries a pack or a publish that failed.
 
 ## Attestations
 
@@ -261,37 +263,35 @@ Nothing verifies an attestation at deploy yet.
 
 ## Breaking changes
 
-The shared `breaking-change` workflow compares each pull request with the last release, the newest
-`v*` tag. It prints the API contract with no descriptions, summaries or examples, and the migrations
-by name, once in the pull request's tree and once in a checkout of that tag. The pull request fails
-when the two outputs differ and its title lacks `!` before the colon. The squash merge makes the
-title the commit header, and release-please lists the commit under the changelog's breaking changes.
-The config schema check keeps the title of its first run, so a title edit does not clear it; see
+The shared `breaking-change` workflow compares each pull request with its base. It prints the API
+contract with no descriptions, summaries or examples, and the checksum of each migration, once in
+the pull request's tree and once in a checkout of the base. The pull request fails when the two
+outputs differ and its title lacks `!` before the colon, so an edit of an existing migration counts
+as a change, and each pull request answers only for its own change. The squash merge makes the title
+the commit header, and release-please lists the commit under the changelog's breaking changes. The
+workflow runs again when a title is edited, as does the `config-schema` job beside it; see
 [Clear a failed config schema check](../../runbooks/releasing.md#clear-a-failed-config-schema-check).
 
 The contract's output is the committed `libs/contract/openapi.json`, which the contract's own test
 keeps equal to the contract, so every release tag holds the document of its own contract. Every
 change to a tool's wording passes, and every other change to the contract or the migrations needs
-the marker. Until the next release, every pull request that follows a change to the contract needs
-it too, because the last release's document differs from the tree's.
+the marker.
 
-The pull request's checks also run the config schema check, which lists each change between two
-copies of `config.schema.json` that can refuse a `config.yaml` the older copy accepts: a removed or
-newly required key, a narrower type, bound or value list, or a new pattern. A change it cannot prove
-harmless counts as breaking, so the list can hold a false alarm but never misses a break. A changed
-pattern counts as breaking unless it keeps the older pattern's literal prefix, opens the one
-character class after that prefix to `.`, and leaves a `*` repeat as `*`, and that class can never
-match a line terminator. Any change to a schema that uses `$ref` counts as breaking, because the
-check compares each subschema only where it sits. The check compares the choices of a `oneOf` one by
-one only when a required string tag, such as a model profile's `harness`, keeps them apart. It
-counts any other `oneOf` change as breaking.
+The `config-schema` job of the same workflow runs the config schema check, which lists each change
+between two copies of `config.schema.json` that can refuse a `config.yaml` the older copy accepts: a
+removed or newly required key, a narrower type, bound or value list, or a new pattern. A change it
+cannot prove harmless counts as breaking, so the list can hold a false alarm but never misses a
+break. A changed pattern counts as breaking unless it keeps the older pattern's literal prefix,
+opens the one character class after that prefix to `.`, and leaves a `*` repeat as `*`, and that
+class can never match a line terminator. Any change to a schema that uses `$ref` counts as breaking,
+because the check compares each subschema only where it sits. The check compares the choices of a
+`oneOf` one by one only when a required string tag, such as a model profile's `harness`, keeps them
+apart. It counts any other `oneOf` change as breaking.
 
 The config schema check compares with the copy on the pull request's base, so each pull request
-answers only for the change it adds. It reads the title from the run's event, the shared `pr.yml`
-does not run on a title edit, and a rerun keeps the event of the first run. After you add the `!` to
-a title, push a commit to clear the failed check, as the runbook says. The job has no token to read
-the current title, so this gap stays until the shared workflow grants one. The release job compares
-with the copy the last release tag holds, adds the list to the GitHub release, and carries it in
+answers only for the change it adds. It reads the title from the run's event, and the workflow runs
+on a title edit, so adding the `!` to a title clears the failed check. The release job compares with
+the copy the last release tag holds, adds the list to the GitHub release, and carries it in
 `release.json`, so a break that merged with its marker never blocks the release.
 
 The release notes also run the migration check against the release before. It installs the last

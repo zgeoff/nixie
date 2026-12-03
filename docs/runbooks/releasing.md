@@ -14,10 +14,11 @@ open a release pull request.
 1. Create a GitHub App with repository permissions Contents read and write and Pull requests read
    and write, and no webhook.
 2. Install it on the nixie repository only.
-3. Store its ID as a repository variable and a private key as a repository secret:
+3. Store its client ID as a repository variable, which a workflow cannot read from a secret when it
+   passes the value to the shared job, and a private key as a repository secret:
 
    ```bash
-   gh variable set RELEASE_APP_ID --repo <owner>/nixie --body <app_id>
+   gh variable set RELEASE_APP_CLIENT_ID --repo <owner>/nixie --body <client_id>
    gh secret set RELEASE_APP_PRIVATE_KEY --repo <owner>/nixie < <private_key_file>
    ```
 
@@ -47,19 +48,9 @@ the run that waits. The run that holds the merge commit is the one that tags the
 
 ## Clear a failed config schema check
 
-When the config schema check fails on a breaking change and you then add `!` before the colon in the
-pull request's title, the check stays red: `pr.yml` does not run on a title edit, and a rerun reads
-the title from the first run's event.
-
-1. Edit the pull request's title to add the `!`.
-2. Push a commit to the branch, an empty one if nothing else changes:
-
-   ```bash
-   git commit --allow-empty -m "chore: rerun the checks"
-   git push
-   ```
-
-3. Expect the new run's `pr / checks` to pass.
+When the config schema check fails on a breaking change, add `!` before the colon in the pull
+request's title. The `config-schema` job of `breaking-change.yml` runs again on the edit and reads
+the new title, so the check turns green with no new commit.
 
 ## Make a new sandbox image public
 
@@ -104,14 +95,8 @@ publishes, such as `@heynixie/contract`.
    environment name `release`.
 3. Publish within 2 days, because npm needs a new trusted publisher to make its first successful
    publish in that window. Merge the release pull request, as in [Cut a release](#cut-a-release).
-   When a Main run since the package joined the release already skipped it, that run has no failed
-   job, so rerun its `publish` job by its ID, which `gh run view` gives:
-
-   ```bash
-   gh run view <run_id> --repo <owner>/nixie --json jobs \
-     --jq '.jobs[] | select(.name == "publish") | .databaseId'
-   gh run rerun --job <job_id> --repo <owner>/nixie
-   ```
+   When a Main run since the package joined the release already skipped it, the next push to `main`
+   publishes it. To publish sooner, dispatch the run: `gh workflow run main.yml --ref main`.
 
    Expect the `publish` log to end with `+ <package_name>@<version>`, and
    `npm view <package_name> version` to print that version.
@@ -141,8 +126,9 @@ before a rollback to it.
 ## Repair a failed release
 
 - **A job failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
-  from the job that failed, and a partly tagged release finishes with the same digests. A failed
-  `pack` is retried the same way, because only the run that tagged the release packs.
+  from the job that failed, and a partly tagged release finishes with the same digests. A failed A
+  failed `pack` or `publish` is also retried by the next push to `main`, because each passed push
+  run packs and publishes a version that npm lacks.
 - **The run is gone, or the tag stage tagged some images and its run can no longer re-run.** Finish
   the tags from the digests in the release notes, in the order the tag stage uses, from a checkout
   of the repo. When the notes are lost, each image's digest is the one its `sha-<commit>` tag names,

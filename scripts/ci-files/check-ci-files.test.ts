@@ -54,6 +54,30 @@ test('it names a release job that does not run only on a push', () => {
   expect(problems).toContain('the release job release does not run only on a push');
 });
 
+test.each([
+  [
+    'a parenthesised or',
+    "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && ",
+  ],
+  ['a bare or', "github.event_name == 'push' || github.event_name == 'workflow_dispatch' || "],
+] as const)(
+  'it names a release job whose condition also allows a dispatch, with %s',
+  (_name, term) => {
+    const ctx = setupTest();
+
+    const main = ctx.files.main.replace(
+      /(?<before>\n  release:\n[\s\S]*?if: >-\n\s+\$\{\{ !cancelled\(\) && )github\.event_name == 'push' && /u,
+      `$<before>${term}`,
+    );
+
+    expect(main).not.toBe(ctx.files.main);
+
+    expect(checkCIFiles({ ...ctx.files, main }, ctx.noReasons)).toContain(
+      'the release job release does not run only on a push',
+    );
+  },
+);
+
 test('it names the test job that the release job does not wait for', () => {
   const ctx = setupTest();
   const main = ctx.files.main.replace('        shell-namespaces,\n      ]', '      ]');

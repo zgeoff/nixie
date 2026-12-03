@@ -4,7 +4,8 @@ export interface PullRequestFacts {
 }
 
 // Reads the base branch and the title from the JSON of a pull_request event. A rerun of a job
-// gets the event of the first run, so a title edited since then needs a new push to take effect.
+// gets the event of the first run, so a title edited since then needs a new run, which the
+// `edited` event starts.
 export function parsePullRequestEvent(text: string): PullRequestFacts {
   const event: unknown = JSON.parse(text);
   const pullRequest = isRecord(event) ? event['pull_request'] : undefined;

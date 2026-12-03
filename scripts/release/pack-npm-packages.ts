@@ -4,9 +4,8 @@ import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
 import { parseStepCommand } from '../lib/parse-step-command.ts';
 import { writeStepValues } from '../lib/write-step-values.ts';
+import { npmPackageFolders } from './npm-package-folders.ts';
 
-// The packages that a release publishes: the Kubernetes component and the API contract.
-const packageFolders = ['deploy/pulumi-k8s', 'libs/contract'] as const;
 const tarballFolder = 'dist/npm-packages';
 
 // Packs each package at the release's version, in a job that holds no credential, and gives the
@@ -26,7 +25,7 @@ async function runCLI(): Promise<void> {
   const outputPath = resolve(tarballFolder);
   const packed: { name: string; file: string; sha256: string }[] = [];
 
-  for (const folder of packageFolders) {
+  for (const folder of npmPackageFolders) {
     const before = new Set(readTarballs(outputPath));
 
     await $`bash scripts/release/pack-npm-package.sh ${folder} ${version} ${outputPath}`;

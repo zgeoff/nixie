@@ -10,6 +10,7 @@ function setupTest() {
     spawn: ['Bun', 'spawn'].join('.'),
     stubModel: `${start}StubModel`,
     toolEndpoint: `${start}ToolEndpoint`,
+    testImpd: `${start}TestImpd`,
   };
 }
 
@@ -39,8 +40,9 @@ test('it names a helper that calls a starter, however deep', () => {
   expect(names).toContain('startInner');
 });
 
-test('it keeps the production starters that no helper file wraps', () => {
+test('it keeps the starters that no helper file of the repo wraps', () => {
   const ctx = setupTest();
 
   expect(collectStarterNames([])).toContain(ctx.toolEndpoint);
+  expect(collectStarterNames([])).toContain(ctx.testImpd);
 });
