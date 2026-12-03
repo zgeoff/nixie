@@ -167,7 +167,7 @@ async function setupTest() {
       proposalID: item.proposal.proposalID,
       actionHash: item.proposal.actionHash,
       choice: 'defer',
-      deferUntil: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      deferUntil: new Date(clock.now() + 2 * 60 * 60 * 1000),
       clientActionID: crypto.randomUUID(),
     });
   };

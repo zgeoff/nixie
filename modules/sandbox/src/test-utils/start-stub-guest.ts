@@ -70,22 +70,37 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
     })();
   };
 
-  const stopGuest = async (ended: StreamExit) => {
+  const ended = { isEnded: false };
+
+  const stopGuest = async (exited: StreamExit) => {
+    ended.isEnded = true;
+
     await sending.done;
 
     await writer.close().catch(() => {});
 
-    exit.resolve(ended);
+    exit.resolve(exited);
   };
 
-  // A guest that gets a frame it cannot decode exits, as the real guest does, so the host does not
-  // wait out its exit.
-  const readHostFrame = (bytes: Uint8Array): HostFrame => {
+  // A guest that gets a frame it cannot decode answers with a failed frame and exits 0, as the real
+  // guest does, and then reads no more frames. The exit does not wait for a reader of the output.
+  const failOnFrame = (error: unknown) => {
+    emit([{ type: 'failed', reason: 'error', detail: String(error) }]);
+
+    ended.isEnded = true;
+
+    stopping.abort(new Error('the stub guest got a frame it could not decode'));
+    exit.resolve({ code: 0, signal: null, stderr: noStderr });
+    void closeAfter(sending.done, writer);
+  };
+
+  const readHostFrame = (bytes: Uint8Array): HostFrame | null => {
     try {
       return decodeTurnFrame(hostFrameSchema, bytes);
     } catch (error) {
-      void stopGuest({ code: 1, signal: null, stderr: noStderr });
-      throw error;
+      failOnFrame(error);
+
+      return null;
     }
   };
 
@@ -111,7 +126,15 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
   return {
     messages: output.readable,
     send: (bytes) => {
+      if (ended.isEnded) {
+        return Promise.resolve();
+      }
+
       const frame = readHostFrame(bytes);
+
+      if (frame === null) {
+        return Promise.resolve();
+      }
 
       hooks.onFrame?.(frame);
 
@@ -202,6 +225,15 @@ async function writeFrames(
   for (const frame of frames) {
     await writer.write(encodeTurnFrame(frame)).catch(() => {});
   }
+}
+
+async function closeAfter(
+  sending: Promise<void>,
+  writer: WritableStreamDefaultWriter<Uint8Array<ArrayBuffer>>,
+): Promise<void> {
+  await sending;
+
+  await writer.close().catch(() => {});
 }
 
 async function tryRunFirstFrame(
