@@ -5,15 +5,16 @@ description:
   preview, and records the verdict that a feature works. Load it before you check a change in the
   running app, put the verdicts in a PR, or check prod after a release."
 metadata:
-  wringer-template: 'sha256:de6a62b5994b'
+  wringer-template: 'sha256:75f69700f77f'
   wringer-command: bun verify
 ---
 
 # Verify nixie
 
-Use `bun verify` to start the app, use each feature your change touches as a user would, and record
-a verdict. Put the report in the PR with `bun verify publish`. Leave `bun verify gate` to CI, which
-fails a PR that changes a feature with no verdict.
+Use `bun verify` to start the app, use each feature your change touches the way a user would, and
+record a verdict that it works. Put the report in the PR with `bun verify publish`, and hand back
+the PR link and each feature you could not verify. Leave `bun verify gate` to CI, which fails a PR
+that changes a feature with no verdict in its description.
 
 ## Key rules
 
@@ -21,19 +22,21 @@ fails a PR that changes a feature with no verdict.
   and the end state in one turn, then `done`.
 - [Read the envelope](#read-the-envelope): branch on the exit code and `error.code`, never on the
   message.
-- [Targets](#targets): check a change on `local`, or on `preview` once you push it.
+- [Targets](#targets): check a change on a launch target.
 - [Commands](#commands): read `--help` before you guess a flag.
-- [Edit the skill and the registry](#edit-the-skill-and-the-registry): map each new file that no
-  feature's entry imports, and run `lint`.
+- [Edit the skill and the registry](#edit-the-skill-and-the-registry): map each new file, and run
+  `lint`.
 
 ## References
 
 - [Exit codes](references/exit-codes.md): when a command fails, what to do for its exit code and
   `error.code`.
 - [Edit the skill](references/edit-the-skill.md): before you edit this skill or a feature file.
-- [Publish the report](references/publish.md): at step 9 of Check a change.
+- [Publish the report](references/publish.md): at step 10 of Check a change.
 - [Preview setup](references/preview-setup.md) and [the prod check](references/prod-check.md):
   before you attach to `preview` or `prod`.
+
+Read a feature's file before you run its journey.
 
 <!-- wringer:features -->
 
@@ -94,56 +97,57 @@ fails a PR that changes a feature with no verdict.
 ## Check a change
 
 1. Run `bun verify report`. In `data.report.features`, a feature shows `changed: true` when a file
-   that its `entries` import, or that matches its `extra`, differs from the default branch,
-   committed or not.
-2. Pick the target in your task, or the first launch target in the [Targets](#targets) table. Run
-   the commands in its row. Expect: `ok: true`.
+   that its `entries` import, or that matches its `extra` or `paths`, in the
+   [registry](#edit-the-skill-and-the-registry) differs from the default branch, committed or not.
+2. Pick the target your task names, or the first launch target in the [Targets](#targets) table. Run
+   the commands in its row. Expect from `up` or `attach`: `ok: true`, and the app's endpoints in
+   `data.endpoints`. The run lasts until `down` or `detach`.
 3. Run `bun verify doctor`. Expect: `data.passed: true`. When a check fails, fix its cause, and run
    `doctor` again.
-4. First do any setup that the feature's file gives above `## Journey`. Run
-   `bun verify journey run <feature>`. It runs the journey as one bash script, and stops at the
-   first failed command. Expect: `ok: true`. On an `error.code` other than `check-failed`, follow
-   its row in [Exit codes](references/exit-codes.md).
+4. Run `bun verify journey run <feature>` for a feature in [References](#references). It runs the
+   `bash` blocks of the feature's `## Journey` as one bash script, and stops at the first command
+   that fails. Expect: `ok: true`. On an `error.code` other than `check-failed`, do what its row in
+   [Exit codes](references/exit-codes.md) says.
 5. Judge the result's `data` in one turn, then act on it:
    - Open the `evidence` of each `data.judge` item, and decide whether its `text` holds. Compare
      `data.final` and the app with `data.endState`.
-   - After a `check-failed`, read `data.stop`: the failed command's `line` and `shell`, its `error`
-     and `data`, and its step's prose in `expect`.
+   - After a `check-failed`, read `data.stop`: the failed command (`line`, `shell`), its result
+     (`error`, `data`), and its step's prose (`expect`).
    - When the journey passed, each judge item holds and the end state matches, go on to step 6.
    - When your change broke the feature, fix the app's code. Then run `bun verify up --restart`,
      `bun verify doctor` and `journey run` again.
-   - When your change should alter the journey or the end state, fix the feature's file, run
+   - When your change means to change the journey or the end state, fix the feature's file, run
      `bun verify lint`, and run `journey run` again.
    - Otherwise, such as a `read-only` failure or a bug your change did not cause, skip `done`. List
-     the feature in your reply with the end state you expected and the `data`, or the refused write,
-     you got.
-6. Record the verdict. Finish each edit to a file the feature owns first: an edit after `done` makes
-   the verdict `stale`, which the gate still passes. Then run `bun verify done`. Expect: `ok: true`.
-   `done` fails with `check-failed` until a journey command succeeds after `doctor`, and when the
-   feature's last `journey run` in this run failed.
-7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature in your task, in
-   the order of the table in [References](#references).
-8. Run `bun verify report --human`. Expect: a verdict, current or stale, on each changed feature you
-   did not skip in step 5. Repeat steps 4 to 6 for each feature with none.
-9. Push the branch, and open its PR: `publish` fails without one. Publish with
-   [the publish steps](references/publish.md), even when you skipped a feature. Expect: `ok: true`.
-10. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`.
+     the feature in your reply with the end state you expected and the `data` you got.
+6. Record the verdict:
+   - Finish each edit to a file the feature owns first. An edit after `done` makes the verdict
+     `stale`, which the gate still passes and the report marks as verified at an earlier state.
+   - Once the end state matches in step 5, run `bun verify done`. Expect: `ok: true`.
+   - `done` fails with `check-failed` until a journey command succeeds after `doctor`, and when the
+     feature's last `journey run` in this run failed.
+7. Repeat steps 4 to 6 for each feature with `changed: true`, and for each feature your task names,
+   in the order of the table in [References](#references). When the [Targets](#targets) section says
+   to run a feature's journey last, do so.
+8. Run `bun verify report --human`. Expect: each changed feature you did not skip in step 5 shows as
+   verified, or as verified at an earlier state. Repeat steps 4 to 6 for each feature with none.
+9. End the run: `bun verify down` after `up`, or `bun verify detach` after `attach`. `down` stops
+   the app before you push, so it does not hold memory during the push's git hook. `publish` does
+   not need the app.
+10. Push the branch, and open a PR for it when none is open: `publish` fails without one. Publish
+    with [the publish steps](references/publish.md), even when you skipped a feature.
 
 ## Read the envelope
 
-Each command prints one JSON envelope as its last line, after any event lines. Read `ok`, then
-`data`, or `error.code` and `error.hint`. `evidence` lists the files the command kept, and
-`truncatedPath` holds `data` too large to print. `--brief` prints one line, without `error.hint`.
-When a command fails, follow its row in [Exit codes](references/exit-codes.md).
+Each command prints one JSON envelope as its last line. Read `ok`, then `data` on success, or
+`error.code` and `error.hint` on failure.
+[Edit the skill](references/edit-the-skill.md#read-the-envelope) lists the other fields and
+`--brief`. When a command fails, follow its row in [Exit codes](references/exit-codes.md).
 
 ## Targets
 
-`up` starts a launch target's app and `down` stops it. `attach` connects to an app that runs apart
-from `bun verify`, and `detach` leaves it running. Push your edits to get them onto `preview`. They
-never reach `prod`.
-
-`use --target <target>` points every later command in this worktree at a target, and `--target` on
-one command points that command alone. With neither, a command runs on `local`.
+Push your edits to get them onto `preview`. They never reach `prod`. `use --target <target>` points
+every later command at a target; [Edit the skill](references/edit-the-skill.md#targets) says how.
 
 <!-- repo: targets -->
 
@@ -157,8 +161,8 @@ one command points that command alone. With neither, a command runs on `local`.
 
 ## Commands
 
-`bun verify --help` lists the commands, each marked `[read]` or `[write]`. A read-only target
-refuses each `[write]` command but `publish`. `<command> --help` or `<group> --help` lists the rest.
+Run `bun verify --help` for the list, with each command marked `[read]` or `[write]`. A read-only
+target refuses each `[write]` command except `publish`.
 
 - Write a negative number with `=`, as in `--offset=-5`.
 - Pass an object as JSON text, as in `--filter '{"shelf":"top"}'`.
@@ -183,13 +187,10 @@ Put code that every turn runs in its core paths.
 
 <!-- /repo -->
 
-Map each new file that no feature's entry imports: add it to a feature's `extra`, to `.shared()`, or
-to `.ignore()` for a file the running app never reads, such as a test. The gate fails on a changed
-file that nothing maps. `bun verify features --feature <name>` lists a feature's files.
-
-When a change to a feature breaks its journey, fix the journey in the same PR. Before you edit this
-skill or a feature file, read [Edit the skill](references/edit-the-skill.md). After you change this
-skill, a feature file or the registry, run `bun verify lint`, and fix each failure it reports.
+Map each new file in the registry, as
+[Edit the skill](references/edit-the-skill.md#edit-the-skill-and-the-registry) says. Read it before
+you edit this skill or a feature file. Run `bun verify lint` after each change to the skill, a
+feature file or the registry.
 
 **Reply:** the PR link that `bun verify publish` returned in `data.pr.url`, and each feature you
 could not verify, with the command that failed and its `error.code`, or the end state you expected
