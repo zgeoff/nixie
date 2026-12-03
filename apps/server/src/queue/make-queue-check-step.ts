@@ -11,12 +11,13 @@ export interface QueueCheckStepOptions {
   readonly makeDecide: DecisionPointFactory;
 
   readonly tool: ToolDefinition;
+  readonly textValues: ReadonlyMap<string, string>;
 }
 
 const noModel = { model: 'none', profile: 'none' };
 
 export function makeQueueCheckStep(options: QueueCheckStepOptions): RunStep {
-  const registry = buildToolRegistry([options.tool]);
+  const registry = buildToolRegistry([options.tool], options.textValues);
   const decide = options.makeDecide((name) => findToolDeclaration(registry, name));
 
   return async (input) => {

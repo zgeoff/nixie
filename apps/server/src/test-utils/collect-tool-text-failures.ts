@@ -1,0 +1,182 @@
+import type { JSONObject, JSONValue } from '@heynixie/log/records';
+
+export type ToolTextRule = 'field-description' | 'owner-word';
+
+export interface ToolText {
+  readonly name: string;
+  readonly description: string;
+  readonly input: JSONObject;
+}
+
+export interface ToolTextFailure {
+  readonly tool: string;
+  readonly rule: ToolTextRule;
+
+  // where in the tool the text sits: `description`, or `input.<field>.<field>` for a field
+  readonly path: string;
+
+  // says what to fix
+  readonly message: string;
+}
+
+// Finds each place where a tool's text breaks a rule: an input field with no description or a blank
+// one, and the words "the owner" or "the user", which the registry's text variables replace. It
+// walks every schema keyword, so a field that a `$ref` points to is checked where it is defined.
+export function collectToolTextFailures(tools: readonly ToolText[]): readonly ToolTextFailure[] {
+  return tools.flatMap((tool) => [
+    ...collectOwnerWordFailures(tool.name, 'description', tool.description),
+    ...(isBlank(tool.description)
+      ? [buildBlankFailure(tool.name, 'description', `the tool ${tool.name}`)]
+      : []),
+    ...collectSchemaFailures(tool.name, tool.input, 'input'),
+  ]);
+}
+
+const ownerWords = /\b(?:the owner|the user)\b/iu;
+
+function collectOwnerWordFailures(
+  tool: string,
+  path: string,
+  text: string,
+): readonly ToolTextFailure[] {
+  const word = ownerWords.exec(text)?.[0];
+
+  return word === undefined
+    ? []
+    : [
+        {
+          tool,
+          rule: 'owner-word',
+          path,
+          message: `the tool ${tool} writes "${word}" in ${path}; write {{ owner.name }}, or {{ owner.nameAtSentenceStart }} at a sentence start`,
+        },
+      ];
+}
+
+function isBlank(text: string): boolean {
+  return text.trim() === '';
+}
+
+function buildBlankFailure(tool: string, path: string, subject: string): ToolTextFailure {
+  return {
+    tool,
+    rule: 'field-description',
+    path,
+    message: `the tool ${tool} has a blank description for ${subject}; describe what it takes`,
+  };
+}
+
+const dataKeywords: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'examples']);
+
+const schemaMapKeywords: ReadonlySet<string> = new Set([
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'patternProperties',
+]);
+
+function collectSchemaFailures(
+  tool: string,
+  node: JSONValue,
+  path: string,
+): readonly ToolTextFailure[] {
+  if (isList(node)) {
+    return node.flatMap((item) => collectSchemaFailures(tool, item, path));
+  }
+
+  if (typeof node !== 'object' || node === null) {
+    return [];
+  }
+
+  return Object.entries(node).flatMap(([key, child]) => {
+    if (key === 'description') {
+      return typeof child === 'string'
+        ? collectOwnerWordFailures(tool, `${path}.${key}`, child)
+        : [];
+    }
+
+    if (dataKeywords.has(key)) {
+      return [];
+    }
+
+    if (key === 'properties') {
+      return collectPropertyFailures(tool, child, path);
+    }
+
+    if (schemaMapKeywords.has(key)) {
+      return collectSchemaMapFailures(tool, child, `${path}.${key}`);
+    }
+
+    return collectSchemaFailures(tool, child, path);
+  });
+}
+
+function isList(node: JSONValue): node is readonly JSONValue[] {
+  return Array.isArray(node);
+}
+
+function collectPropertyFailures(
+  tool: string,
+  properties: JSONValue,
+  path: string,
+): readonly ToolTextFailure[] {
+  if (typeof properties !== 'object' || properties === null || isList(properties)) {
+    return [];
+  }
+
+  const failures: ToolTextFailure[] = [];
+
+  for (const [name, field] of Object.entries(properties)) {
+    failures.push(
+      ...collectMissingDescription(tool, field, `${path}.${name}`),
+      ...collectSchemaFailures(tool, field, `${path}.${name}`),
+    );
+  }
+
+  return failures;
+}
+
+function collectMissingDescription(
+  tool: string,
+  field: JSONValue,
+  path: string,
+): readonly ToolTextFailure[] {
+  if (typeof field !== 'object' || field === null || isList(field)) {
+    return [];
+  }
+
+  const fixed = field['enum'];
+  const description = field['description'];
+
+  if (
+    (typeof description === 'string' && !isBlank(description)) ||
+    (Array.isArray(fixed) && fixed.length === 1)
+  ) {
+    return [];
+  }
+
+  return typeof description === 'string'
+    ? [buildBlankFailure(tool, path, `the field ${path}`)]
+    : [
+        {
+          tool,
+          rule: 'field-description',
+          path,
+          message: `the tool ${tool} has no description for the field ${path}; describe what the field takes`,
+        },
+      ];
+}
+
+function collectSchemaMapFailures(
+  tool: string,
+  map: JSONValue,
+  path: string,
+): readonly ToolTextFailure[] {
+  if (typeof map !== 'object' || map === null || isList(map)) {
+    return [];
+  }
+
+  return Object.entries(map).flatMap(([name, schema]) =>
+    collectSchemaFailures(tool, schema, `${path}.${name}`),
+  );
+}

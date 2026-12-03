@@ -8,3 +8,5 @@ export { useChatChannels } from './use-chat-channels';
 export { buildRuleEntry } from './build-rule-entry';
 export type { ContactSeed, ContactSeedContext } from './seed-contact-marked';
 export { seedContactMarked, seedContactUnmarked } from './seed-contact-marked';
+export { readScenarioRunner, scenarioStartMs } from './read-scenario-runner';
+export type { ScenarioStep } from './read-scenario-runner';

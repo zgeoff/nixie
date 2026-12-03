@@ -172,7 +172,7 @@ async function runConversation(): Promise<readonly SessionResult[]> {
 
 // the production checker prompt on the eval corpus's first 12 pairs, one fresh query each
 async function runChecker(): Promise<readonly SessionResult[]> {
-  const corpus = await loadCheckerCorpus(join(dir, '../../evals/memory-checker/corpus.json'));
+  const corpus = await loadCheckerCorpus(join(dir, '../../modules/memory/evals/memory-checker/corpus.json'));
   const prompt = renderPrompt('content-checker', { owner: { name: fixtures.ownerName } }, {});
   const pairs = corpus.samples
     .flatMap((sample) => sample.pairs.map((pair) => ({ sample, pair })))

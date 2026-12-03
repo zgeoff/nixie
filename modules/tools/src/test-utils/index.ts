@@ -13,3 +13,4 @@ export type { TestToolCall } from './send-test-tool-call';
 export { sendTestToolCall } from './send-test-tool-call';
 export type { TestToolRoute } from './with-test-tool-client';
 export { withTestToolClient } from './with-test-tool-client';
+export { testToolTextValues } from './test-tool-text-values';

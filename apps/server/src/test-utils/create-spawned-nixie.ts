@@ -37,13 +37,12 @@ import {
 import { z } from 'zod';
 import type { NixieOperationArgs } from '../part/build-nixie-operation-schemas';
 import { getSandboxRootDir } from '../part/get-sandbox-root-dir';
-import type { GoogleAPISite } from '../test/types';
 import { buildAdvanceHelpers } from './build-advance-helpers';
 import { readDataFiles } from './read-data-files';
 import { readTestBundle } from './read-test-bundle';
 import { readTestRecords } from './read-test-records';
 import { runHostCommand } from './run-host-command';
-import type { AdvanceSteps, MatchRecord, SweptState, TestRecord } from './types';
+import type { AdvanceSteps, GoogleAPISite, MatchRecord, SweptState, TestRecord } from './types';
 import { waitForMatch } from './wait-for-match';
 import { waitForQueueCheck } from './wait-for-queue-check';
 import type { BootFileExtras, BootFiles } from './write-boot-files';

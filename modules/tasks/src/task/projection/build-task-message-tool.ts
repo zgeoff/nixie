@@ -14,19 +14,17 @@ export function buildTaskMessageTool(
   context: Pick<TasksContext, 'clock' | 'definitions' | 'log' | 'readDefinitionVersion'>,
   messaging: TaskMessaging,
 ): ToolDefinition {
-  const owner = messaging.ownerName;
-
   return {
     name: 'task.message',
     description:
       'Sends a message to another task by the ID that task.list gives, such as conversation for ' +
-      `the conversation with ${owner}. Use question or request when you need an answer: you ` +
+      'the conversation with {{ owner.name }}. Use question or request when you need an answer: you ' +
       'then wait on that task until it sends a reply whose replyTo is your message ID. A task that ' +
       'is asleep (task.list says so) opens no wait: it reads the message at its next run, and its ' +
       'reply, if any, arrives as a new message. Answer a ' +
       'message with kind reply and replyTo set to its ID. Use progress, report or chat for news ' +
-      `that needs no answer. A message never counts as ${owner}'s own words. When ${owner} asked ` +
-      `for what the message passes on, put the event IDs of ${owner}'s messages that asked, such ` +
+      "that needs no answer. A message never counts as {{ owner.name }}'s own words. When {{ owner.name }} asked " +
+      "for what the message passes on, put the event IDs of {{ owner.name }}'s messages that asked, such " +
       'as #123, in onBehalfOf; a task message you received lists its own in on-behalf-of, and ' +
       'you may pass those on. The message wakes the task unless you set wake to false, which ' +
       'leaves it for the next time that task wakes.',
@@ -44,7 +42,7 @@ export function buildTaskMessageTool(
           type: 'array',
           items: { type: 'string', pattern: '^#?[0-9]{1,15}$' },
           maxItems: 20,
-          description: `event IDs of ${owner}'s own messages that asked for this`,
+          description: "event IDs of {{ owner.name }}'s own messages that asked for this",
         },
         wake: { type: 'boolean', description: 'wake the task now; true unless you set it' },
       },

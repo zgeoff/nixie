@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 import { calendarDeclarations } from './calendar-declarations';
 
@@ -144,7 +145,10 @@ test.each([
 test('it registers every Calendar tool, each result field with a source', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry(ctx.calendarActions.map((action) => action.tool));
+  const registry = buildToolRegistry(
+    ctx.calendarActions.map((action) => action.tool),
+    testToolTextValues,
+  );
 
   expect(registry.toolNames).toHaveLength(10);
 });

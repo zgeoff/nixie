@@ -4,6 +4,7 @@ import { runActionProposalAnswer, runMandateProposalAnswer } from '@heynixie/api
 import type { CallsContext } from '@heynixie/calls';
 import { connectCall, startCall } from '@heynixie/calls';
 import { readDevicePackages } from '@heynixie/devices';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import type { MemoryMailHost } from '@heynixie/mail/memory-host';
 import { runMcpProposalAnswer } from '@heynixie/mcp';
 import type { NotebookStore } from '@heynixie/notebook';
@@ -16,6 +17,7 @@ import {
   writePlaceAdded,
   writePlaceChanged,
 } from '@heynixie/policy/place';
+import { proposalsReturnedCodec } from '@heynixie/proposals';
 import { writeInboxRecords } from '@heynixie/tasks/inbox';
 import type { TasksContext } from '@heynixie/tasks/task';
 import { createTask, writeTaskControl } from '@heynixie/tasks/task';
@@ -221,6 +223,25 @@ export function registerHarnessOperations(
   link.registerOperation('readRegisteredTools', schemas.readRegisteredTools, () => [
     ...parts.readToolNames(),
   ]);
+
+  link.registerOperation('returnProposal', schemas.returnProposal, async (request) => {
+    await withWriteTransaction(context.log.writer, (tx) =>
+      writeRecordsInTransaction(tx, context.log, [
+        {
+          kind: proposalsReturnedCodec.kind,
+          definitions: context.definitions(),
+          thread: request.thread,
+          payload: proposalsReturnedCodec.encode({
+            proposalID: request.proposalID,
+            shortID: request.shortID,
+            generation: request.generation,
+          }),
+        },
+      ]),
+    );
+
+    return null;
+  });
 
   link.registerOperation('releaseWriterLock', schemas.releaseWriterLock, () => {
     removeLockDescriptor(context.log.writer.dataDir);

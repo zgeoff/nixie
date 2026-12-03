@@ -11,6 +11,8 @@ import {
   buildTypedMessage,
 } from '../test-utils/build-test-decision-point';
 import type { Effect } from '../types';
+import { replayDecision } from './replay-decision';
+import { toStoredDecision } from './to-stored-decision';
 
 test('it denies an unknown tool at the registry stage', async () => {
   const ctx = buildTestDecisionPoint({ declaration: null });
@@ -649,7 +651,7 @@ test('it grants a destination the task permission from the definition that runs 
   const decided = await ctx.decide(
     buildPolicyCall({
       destinations: [{ value: 'sam@example.org', replyTarget: false }],
-      definitionID: 'weekly',
+      definitionHash: 'weekly-hash',
     }),
   );
 
@@ -669,6 +671,107 @@ test('it grants no task permission to a call with no definition', async () => {
   );
 
   expect(decided.decision.stage).toBe(5);
+});
+
+test('it grants no task permission when the definition version lists other destinations', async () => {
+  const ctx = buildTestDecisionPoint({
+    taskDestinations: ['sam@example.org'],
+    rules: [buildRuleEntry('allow-sends', { outcome: 'allow', effects: ['send'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      destinations: [{ value: 'kim@example.org', replyTarget: false }],
+      definitionHash: 'weekly-hash',
+    }),
+  );
+
+  expect(decided.decision.stage).toBe(5);
+});
+
+test('it passes stage 2 for a connection the caller list allows the tool', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
+    rules: [buildRuleEntry('allow-reads', { outcome: 'allow', effects: ['read'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      args: { connection: 'work' },
+      connections: { allowed: ['work', 'home'] },
+    }),
+  );
+
+  expect(decided.decision.outcome).toBe('allow');
+});
+
+test('it denies at stage 2 a connection the caller list does not allow the tool', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
+    rules: [buildRuleEntry('allow-reads', { outcome: 'allow', effects: ['read'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      args: { connection: 'other' },
+      connections: { allowed: ['work', 'home'] },
+    }),
+  );
+
+  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['deny', 2]);
+});
+
+test('it allows a connection for a tool whose list entry pins none', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
+    rules: [buildRuleEntry('allow-reads', { outcome: 'allow', effects: ['read'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({ args: { connection: 'other' }, connections: {} }),
+  );
+
+  expect(decided.decision.outcome).toBe('allow');
+});
+
+test('it denies at stage 2 a call that defines a job pinned wider than the caller list', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['schedule'], destinations: [] }),
+    rules: [buildRuleEntry('allow-schedule', { outcome: 'allow', effects: ['schedule'] })],
+  });
+
+  const decided = await ctx.decide(
+    buildPolicyCall({
+      connections: { widened: [{ tool: 'gmail.search', connections: ['other'] }] },
+    }),
+  );
+
+  expect([decided.decision.outcome, decided.decision.stage]).toStrictEqual(['deny', 2]);
+});
+
+test('it replays a stage 2 connection denial from the stored inputs', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['read'], destinations: [] }),
+    rules: [buildRuleEntry('allow-reads', { outcome: 'allow', effects: ['read'] })],
+  });
+
+  const call = buildPolicyCall({
+    args: { connection: 'other' },
+    connections: { allowed: ['work'] },
+  });
+
+  const decided = await ctx.decide(call);
+
+  const replayed = await replayDecision(ctx.replay, {
+    tool: call.tool,
+    input: { connection: 'other' },
+    destinations: [],
+    decision: toStoredDecision(decided.decision, call),
+    snapshot: call.snapshot,
+    at: call.at,
+  });
+
+  expect(replayed?.decision.stage).toBe(2);
 });
 
 test('it grants a known place permission to its destination, whatever the address case', async () => {
@@ -744,7 +847,7 @@ test('it asks about test.send and allows actions.log in the release bundle, whic
       'const decide = makeDecisionPoint({',
       '  findDeclaration: () => declaration,',
       '  readInputs: async () => ({ rules: [], places: [], tools: new Map() }),',
-      '  findTaskDestinations: () => [],',
+      '  readTaskDestinations: async () => [],',
       '  readConsent: async () => null,',
       '});',
       'const base = { context: "task", definitionID: null, args: {}, destinations: [], sources: [], at: 1, turnMessageSequence: null, onBehalfOf: [], snapshot: "s" };',

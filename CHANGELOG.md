@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.141.0](https://github.com/zgeoff/nixie/compare/v0.140.0...v0.141.0) (2026-12-03)
+
+
+### Features
+
+* **policy:** give job runs their destinations and connection pins ([#1747](https://github.com/zgeoff/nixie/issues/1747)) ([c509396](https://github.com/zgeoff/nixie/commit/c509396faae6952071ad1bd4248532e62e91b644))
+
+## [0.140.0](https://github.com/zgeoff/nixie/compare/v0.139.0...v0.140.0) (2026-12-02)
+
+
+### Features
+
+* **calls:** say a proposal needs approval instead of failing the call ([#1731](https://github.com/zgeoff/nixie/issues/1731)) ([9dd6456](https://github.com/zgeoff/nixie/commit/9dd6456209a9c2b92118abe2bb25ed1056e55e76))
+* **pulumi-k8s:** let a caller make every kit resource wait ([#1736](https://github.com/zgeoff/nixie/issues/1736)) ([4752115](https://github.com/zgeoff/nixie/commit/4752115bd6f2f91160fff6738f8d0bf5c64061b6))
+* **tools:** keep call.hang_up loaded in every session ([#1728](https://github.com/zgeoff/nixie/issues/1728)) ([88dd129](https://github.com/zgeoff/nixie/commit/88dd12931d2d54abc8d0d885d62f72c231c4b330))
+
+
+### Bug Fixes
+
+* **computer:** start the guest again after a sleep or a stop ([#1730](https://github.com/zgeoff/nixie/issues/1730)) ([db34b30](https://github.com/zgeoff/nixie/commit/db34b306192987d2bf96160b04825dd44dfb387e))
+
 ## [0.139.0](https://github.com/zgeoff/nixie/compare/v0.138.0...v0.139.0) (2026-12-02)
 
 

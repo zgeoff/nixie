@@ -3,6 +3,7 @@ import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { buildCodeRunTool } from '../code/build-code-run-tool';
 import { buildStubSandboxAdapter } from './build-stub-sandbox-adapter';
@@ -58,7 +59,7 @@ export async function seedCodeRunFiles(
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     {
-      registry: buildToolRegistry([tool]),
+      registry: buildToolRegistry([tool], testToolTextValues),
       decide: buildAllowingDecisionPoint(),
       log,
       definitions: () => ({ snapshotHash: 'sha256:test' }),

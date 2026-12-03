@@ -32,6 +32,7 @@ import type {
   RuleOutcome,
   StageProgress,
 } from '../types';
+import { findConnectionDenial } from './find-connection-denial';
 import { getFixedRules } from './get-fixed-rules';
 import { isRuleMatch, matchRule } from './is-rule-match';
 import { isToolNamed } from './is-tool-named';
@@ -45,7 +46,9 @@ export interface DecisionPointOptions {
   // the declarations in code, which a snapshot's declaration overrides
   readonly findDeclaration: (tool: string) => EffectDeclaration | null;
   readonly readInputs: (snapshot: string) => Promise<PolicyInputs>;
-  readonly findTaskDestinations: (definitionID: string) => readonly string[];
+
+  // the destination patterns of the job definition version that a task run started on
+  readonly readTaskDestinations: (definitionHash: string) => Promise<readonly string[]>;
   readonly readConsent: (call: PolicyCall, facts: ConsentFacts) => Promise<ConsentCheck | null>;
 }
 
@@ -77,6 +80,12 @@ export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint 
 
     if (!call.toolList.includes(call.tool) && !call.toolList.includes(listed)) {
       return buildStageDenial(call, 2, `The tool ${call.tool} is not on this run's tool list.`);
+    }
+
+    const unlisted = findConnectionDenial(call);
+
+    if (unlisted !== null) {
+      return buildStageDenial(call, 2, unlisted);
     }
 
     return runRuleStages({ options, call, inputs, declaration, progress });
@@ -174,7 +183,9 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const permissions = pickDestinationPermissions(found, {
     isReadingCall: isReadingCall(declaration.effects),
     taskDestinations:
-      call.definitionID === null ? [] : run.options.findTaskDestinations(call.definitionID),
+      call.definitionHash === undefined || call.definitionHash === null
+        ? []
+        : await run.options.readTaskDestinations(call.definitionHash),
     allowRules: allowing,
   });
 

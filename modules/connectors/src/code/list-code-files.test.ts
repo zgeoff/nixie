@@ -4,6 +4,7 @@ import { removeRecordKey } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import type { CodeRunFilesSeed } from '../test-utils/seed-code-run-files';
@@ -28,7 +29,7 @@ async function setupTest() {
         model: { model: 'model-a', profile: 'chat-direct' },
       },
       {
-        registry: buildToolRegistry([buildFileSendTool({ log })]),
+        registry: buildToolRegistry([buildFileSendTool({ log })], testToolTextValues),
         decide: buildAllowingDecisionPoint(),
         log,
         definitions: () => ({ snapshotHash: 'sha256:test' }),

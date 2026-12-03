@@ -1,8 +1,8 @@
 # The Agent SDK contract suite
 
-Each probe in [`evals/sdk-contract/`](../../../evals/sdk-contract/) runs the Agent SDK version that
-`bun.lock` pins against the model, and checks one behaviour that nixie's guests or designs rely on,
-so an SDK bump that changes one of them fails the suite. The probes run Haiku 5.5 by default, with
+The suite holds one probe for each behaviour of the Agent SDK that nixie's guests or designs rely
+on. It runs each probe against the model, on the SDK version that `bun.lock` pins, so an SDK bump
+that changes one of those behaviours fails the suite. The probes run Haiku 5.5 by default, with
 options that mirror the guest's. `NIXIE_SDK_CONTRACT_MODEL` names another model, and
 `NIXIE_SDK_CONTRACT_BASE_URL` another base URL. With a model set, the suite also sets the CLI's
 small-model variables to it, as the guest does. The probes run in a config directory of their own,
@@ -10,11 +10,12 @@ and read the stream, the hooks and the session transcript rather than the model'
 SDK exposes the answer.
 
 Each probe is a function in the conversation guest's
-[sdk-contract](../../../guests/conversation/src/sdk-contract/) folder. This suite runs it against
-the model, and the guest's Agent SDK tests run it against a stub model on every pull request. Only
-this suite runs `model-grant`, because only the real broker replaces the placeholder credential, and
-the `mod-policy` case where a hook wedges the hooks worker, because the case waits for the CLI's
-watchdog to fire.
+[sdk-contract](../../../guests/conversation/src/sdk-contract/) folder. The test files in
+[`guests/conversation/evals/sdk-contract/`](../../../guests/conversation/evals/sdk-contract/) run
+each one against the model, and the guest's Agent SDK tests run it against a stub model on every
+pull request. Only this suite runs `model-grant`, because only the real broker replaces the
+placeholder credential, and the `mod-policy` case where a hook wedges the hooks worker, because the
+case waits for the CLI's watchdog to fire.
 
 ## The probes
 
@@ -73,13 +74,16 @@ watchdog to fire.
 - `report-fields`: a report call whose `fields` argument is an object reaches an HTTP tool as the
   model wrote it. A task's [report](started-tasks.md#reports) with a `reportShape` relies on it.
 - `start-tools`: the tool list that the SDK reports at init holds both the task start tool and the
-  [coding](coding-tasks.md) start tool from the conversation's own tool list. Init lists every tool
-  the run can reach, deferred tools included, so the probe passes whether or not the conversation
-  defers a start tool.
+  [coding](coding-tasks.md) start tool. The probe serves the tools from `start-tools.snapshot.json`,
+  which a server test keeps equal to the conversation's own tool list: when a start tool's name,
+  description or input schema changes, that test fails and prints the command that rewrites the
+  snapshot. Init lists every tool the run can reach, deferred tools included, so the probe passes
+  whether or not the conversation defers a start tool.
 - `model-grant`: a turn whose only credential is the placeholder `nixie-broker-placeholder`, in
   either auth header's variable, gets its answer through the broker, because the broker replaces the
-  header on each request it carries. The Agent SDK harness's `buildGrant` sets that placeholder.
-  [Model profiles](model-profiles.md) give each model loop that grant.
+  header on each request it carries. The Agent SDK harness's `buildGrant` sets that placeholder,
+  through `buildGrantEnv` in `libs/wire`. [Model profiles](model-profiles.md) give each model loop
+  that grant.
 
 ## Run it
 

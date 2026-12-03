@@ -20,6 +20,7 @@ import {
 } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createServerCoding } from '../coding/create-server-coding';
@@ -127,7 +128,7 @@ function setupTest() {
         runner: 'watcher',
       });
 
-      const registry = buildToolRegistry([tool, watcherTool]);
+      const registry = buildToolRegistry([tool, watcherTool], testToolTextValues);
 
       return {
         tool,

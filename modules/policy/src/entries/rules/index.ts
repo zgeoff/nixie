@@ -26,6 +26,7 @@ export type {
 } from '../../effect/parse-effect-overrides';
 
 export { parseEffectOverrides } from '../../effect/parse-effect-overrides';
+export { findConnectionDenial } from '../../rule/find-connection-denial';
 export { parseRule } from '../../rule/parse-rule';
 
 export type {
@@ -58,6 +59,7 @@ export type {
   EffectOverride,
   MemoryWriteFacts,
   NamingRule,
+  ConnectionScope,
   PolicyCall,
   PolicyDecision,
   PolicyInputs,

@@ -3,12 +3,14 @@ import invariant from 'tiny-invariant';
 import { buildToolRegistry } from '../build-tool-registry';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
 import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
+import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import { probePreparedAsApproved } from './probe-prepared-as-approved';
 
 test('it accepts a tool that has no prepare step', async () => {
-  const registered = buildToolRegistry([buildMockToolDefinition({ name: 'image_draw' })]).findTool(
-    'image_draw',
-  );
+  const registered = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'image_draw' })],
+    testToolTextValues,
+  ).findTool('image_draw');
 
   invariant(registered, 'the tool is registered');
 
@@ -23,12 +25,15 @@ test('it accepts a tool that has no prepare step', async () => {
 });
 
 test('it accepts destinations equal to the approved ones', async () => {
-  const registered = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'image_draw',
-      prepare: () => Promise.resolve({ destinations: ['openai'] }),
-    }),
-  ]).findTool('image_draw');
+  const registered = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'image_draw',
+        prepare: () => Promise.resolve({ destinations: ['openai'] }),
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('image_draw');
 
   invariant(registered, 'the tool is registered');
 
@@ -43,12 +48,15 @@ test('it accepts destinations equal to the approved ones', async () => {
 });
 
 test('it refuses a destination that differs from the approved one', async () => {
-  const registered = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'image_draw',
-      prepare: () => Promise.resolve({ destinations: ['gemini'] }),
-    }),
-  ]).findTool('image_draw');
+  const registered = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'image_draw',
+        prepare: () => Promise.resolve({ destinations: ['gemini'] }),
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('image_draw');
 
   invariant(registered, 'the tool is registered');
 
@@ -63,12 +71,15 @@ test('it refuses a destination that differs from the approved one', async () => 
 });
 
 test('it refuses a destination that was not approved', async () => {
-  const registered = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'image_draw',
-      prepare: () => Promise.resolve({ destinations: ['openai', 'gemini'] }),
-    }),
-  ]).findTool('image_draw');
+  const registered = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'image_draw',
+        prepare: () => Promise.resolve({ destinations: ['openai', 'gemini'] }),
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('image_draw');
 
   invariant(registered, 'the tool is registered');
 
@@ -83,12 +94,15 @@ test('it refuses a destination that was not approved', async () => {
 });
 
 test('it leaves a prepare step that now ends the call to the tool, which refuses', async () => {
-  const registered = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'image_draw',
-      prepare: () => Promise.resolve({ result: {}, refusalCode: 'IMAGE_FORGOTTEN' }),
-    }),
-  ]).findTool('image_draw');
+  const registered = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'image_draw',
+        prepare: () => Promise.resolve({ result: {}, refusalCode: 'IMAGE_FORGOTTEN' }),
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('image_draw');
 
   invariant(registered, 'the tool is registered');
 
@@ -106,16 +120,19 @@ test('it hands the prepare step the run it reads the destination for', async () 
   const context = buildMockToolContext({ run: { thread: 'task-9' } });
   const seen: string[] = [];
 
-  const registered = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'image_draw',
-      prepare: (_input, given) => {
-        seen.push(given.run.thread);
+  const registered = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'image_draw',
+        prepare: (_input, given) => {
+          seen.push(given.run.thread);
 
-        return Promise.resolve({ destinations: ['openai'] });
-      },
-    }),
-  ]).findTool('image_draw');
+          return Promise.resolve({ destinations: ['openai'] });
+        },
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('image_draw');
 
   invariant(registered, 'the tool is registered');
 

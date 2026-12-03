@@ -116,7 +116,7 @@ deny-old-names:
 
           return { rules: read.rules, places: [], tools: read.tools };
         },
-        findTaskDestinations: () => [],
+        readTaskDestinations: () => Promise.resolve([]),
         readConsent: () => Promise.resolve(null),
       });
 

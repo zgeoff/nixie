@@ -14,9 +14,10 @@ import {
   buildTestRunSettings,
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { makeQueueCheckStep } from '../queue/make-queue-check-step';
-import { buildActions } from '../test/build-actions';
+import { buildActions } from './build-actions';
 import { createTestStep } from './create-test-step';
 import { runTestAttempt } from './run-test-attempt';
 
@@ -64,6 +65,7 @@ async function setupTest() {
         queue: actions.queue,
         makeDecide: (findDeclaration) => readStarterDecisionPoint(findDeclaration),
         tool: actions.logConnector.tool,
+        textValues: testToolTextValues,
       }),
     ),
   };

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
 test.each([
@@ -49,7 +50,10 @@ test('it keeps every file name and the text of a file untrusted', async () => {
 test('it registers every Drive tool, each result field with a source', async () => {
   const ctx = await startGmailTools();
 
-  const registry = buildToolRegistry(ctx.driveActions.map((action) => action.tool));
+  const registry = buildToolRegistry(
+    ctx.driveActions.map((action) => action.tool),
+    testToolTextValues,
+  );
 
   expect(registry.toolNames).toHaveLength(4);
 });

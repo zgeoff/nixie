@@ -12,6 +12,7 @@ export function buildStepPolicyFrame(
   frame: SessionFrame,
   records: readonly LogRecord[],
   sources: readonly RuleSource[],
+  run: { readonly definitionID: string | null; readonly definitionHash: string | null } | null,
 ): StepPolicyFrame {
   const arrivedMails = collectArrivedMails(records);
 
@@ -30,7 +31,8 @@ export function buildStepPolicyFrame(
 
   return {
     context: 'task',
-    definitionID: null,
+    definitionID: run?.definitionID ?? null,
+    definitionHash: run?.definitionHash ?? null,
     turnMessageSequence: null,
     onBehalfOf: collectLinkedMessages(records),
     sources,

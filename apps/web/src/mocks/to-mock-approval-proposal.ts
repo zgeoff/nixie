@@ -27,6 +27,7 @@ export function toMockApprovalBody(row: StoredRow) {
   return {
     approveLabel: row.approveLabel,
     fields: { ...row.fields },
+    ...(row.code === undefined ? {} : { code: structuredClone(row.code) }),
     ...(row.images === undefined ? {} : { images: [...row.images] }),
     ...(row.screen === undefined ? {} : { screen: { ...row.screen } }),
     ...(row.memory === undefined ? {} : { memory: structuredClone(row.memory) }),

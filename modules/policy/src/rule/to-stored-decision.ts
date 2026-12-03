@@ -1,5 +1,5 @@
-import type { Decision } from '@heynixie/log/records';
-import type { DecisionDetail, PolicyCall } from '../types';
+import type { Decision, DecisionInputs } from '@heynixie/log/records';
+import type { ConnectionScope, DecisionDetail, PolicyCall } from '../types';
 
 // The log keeps the first release's shape for `rule` and adds optional keys, so the release before
 // still parses every record. The snapshot is the envelope's own hash, and the destinations sit in
@@ -44,10 +44,28 @@ export function toStoredDecision(detail: DecisionDetail, call: PolicyCall): Deci
       toolList: [...call.toolList],
       context: call.context,
       definitionID: call.definitionID,
+      ...(call.definitionHash === undefined ? {} : { definitionHash: call.definitionHash }),
+      ...(call.connections === undefined
+        ? {}
+        : { connections: toStoredConnections(call.connections) }),
       sources: [...call.sources],
       turnMessageSequence: call.turnMessageSequence,
       onBehalfOf: [...call.onBehalfOf],
       ...(call.effects === undefined ? {} : { effects: [...call.effects] }),
     },
+  };
+}
+
+function toStoredConnections(scope: ConnectionScope): NonNullable<DecisionInputs['connections']> {
+  return {
+    ...(scope.allowed === undefined ? {} : { allowed: [...scope.allowed] }),
+    ...(scope.widened === undefined
+      ? {}
+      : {
+          widened: scope.widened.map((entry) => ({
+            tool: entry.tool,
+            connections: [...entry.connections],
+          })),
+        }),
   };
 }

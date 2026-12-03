@@ -1,7 +1,11 @@
 import type { Decision, JSONObject } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
 import type { CallDestination, NamingRule, PolicyDecision } from '@heynixie/policy/rules';
-import { makeFaultSafeDecisionPoint, toStoredDecision } from '@heynixie/policy/rules';
+import {
+  findConnectionDenial,
+  makeFaultSafeDecisionPoint,
+  toStoredDecision,
+} from '@heynixie/policy/rules';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import invariant from 'tiny-invariant';
 import { isDefinitionMoved } from './call-record/is-definition-moved';
@@ -24,6 +28,7 @@ import type { PaidState } from './paid/try-prepare-paid-call';
 import { tryPreparePaidCall } from './paid/try-prepare-paid-call';
 import type { PaidGate } from './paid/types';
 import { buildConditionNotice } from './policy-call/build-condition-notice';
+import { buildConnectionScope } from './policy-call/build-connection-scope';
 import { buildBudgetCause, buildHoldCause } from './policy-call/build-hold-cause';
 import { buildMemoryVerdict, isMemoryRuleAsk } from './policy-call/build-memory-verdict';
 import { buildToolPolicyCall } from './policy-call/build-tool-policy-call';
@@ -127,25 +132,34 @@ export async function runToolCall(
   const registered = variant?.status === 'picked' ? variant.registered : found;
   const policyTool = variant?.status === 'picked' ? variant.policyTool : call.tool;
 
-  const resolution =
-    registered !== null && isListed
-      ? await resolveCallDestinations(registered, call.input, run)
-      : { status: 'ok' as const, destinations: [] };
+  const connections = buildConnectionScope(run, {
+    tool: policyTool,
+    input: call.input,
+    isJobDefiner: registered?.definition.definesJob === true,
+  });
+
+  // A call outside the connections of its run's list skips the tool's own reads, so nothing reaches
+  // a connection the run may not use before the decision point denies the call at stage 2.
+  const isReadable =
+    registered !== null &&
+    isListed &&
+    findConnectionDenial({ tool: policyTool, args: call.input, connections }) === null;
+
+  const resolution = isReadable
+    ? await resolveCallDestinations(registered, call.input, run)
+    : { status: 'ok' as const, destinations: [] };
 
   if (resolution.status === 'error') {
     return writeInvalidCall(recorder, resolution.message);
   }
 
-  const refusal =
-    registered !== null && isListed
-      ? await registered.definition.clear?.(call.input, { run })
-      : null;
+  const refusal = isReadable ? await registered.definition.clear?.(call.input, { run }) : null;
 
   if (refusal !== null && refusal !== undefined) {
     return writeRefusedCall(recorder, refusal);
   }
 
-  const prepare = registered !== null && isListed ? registered.definition.prepare : undefined;
+  const prepare = isReadable ? registered.definition.prepare : undefined;
 
   const prepared =
     prepare === undefined ? null : await catchFetchRefusal(() => prepare(call.input, { run }));
@@ -171,21 +185,16 @@ export async function runToolCall(
 
   const effects = prepared?.effects;
 
-  const deadline =
-    registered !== null && isListed
-      ? await resolveCallDeadline(registered, call.input, run)
-      : { status: 'ok' as const, deadlineAt: null };
+  const deadline = isReadable
+    ? await resolveCallDeadline(registered, call.input, run)
+    : { status: 'ok' as const, deadlineAt: null };
 
   if (deadline.status === 'error') {
     return writeInvalidCall(recorder, deadline.message);
   }
 
   const deadlineAt = deadline.deadlineAt;
-
-  const facts =
-    registered !== null && isListed
-      ? await resolveCallPolicyFacts(registered, call.input, run)
-      : null;
+  const facts = isReadable ? await resolveCallPolicyFacts(registered, call.input, run) : null;
 
   if (facts?.status === 'error') {
     return writeInvalidCall(recorder, facts.message);
@@ -203,6 +212,7 @@ export async function runToolCall(
     destinations,
     definitions,
     at: options.log.writer.clock.now(),
+    ...(connections === undefined ? {} : { connections }),
     ...(effects === undefined ? {} : { effects }),
     ...(facts === null ? {} : { sources: facts.sources }),
   });

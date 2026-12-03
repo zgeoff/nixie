@@ -18,6 +18,21 @@ const approvalStateSchema = z.enum([
 const fieldsSchema = z.record(z.string(), z.string());
 const choicesSchema = z.array(approvalChoiceSchema);
 const imagesSchema = z.array(z.string());
+
+const codeFileSchema = z.object({
+  path: z.string(),
+  source: z.enum(['file', 'note', 'image', 'page']),
+});
+
+const codeSchema = z.object({
+  runsIn: z.string(),
+  network: z.string(),
+  credentials: z.string(),
+  skillsAccess: z.string(),
+  skills: z.array(z.string()),
+  files: z.array(codeFileSchema),
+});
+
 const screenSchema = z.object({ x: z.int(), y: z.int(), picture: z.string() });
 
 type ApprovalChoice = z.infer<typeof approvalChoiceSchema>;
@@ -74,6 +89,7 @@ export const approvalRows = new Collection({
     deadlineAt: z.date().nullable().default(null),
     deferGeneration: z.int().nonnegative().default(0),
     deferUntil: z.date().nullable().default(null),
+    code: codeSchema.optional(),
     fields: fieldsSchema.default(() => ({})),
     isBodyGone: z.boolean().default(false),
     kind: z.enum(['action', 'memory_write', 'internal_change']).default('action'),

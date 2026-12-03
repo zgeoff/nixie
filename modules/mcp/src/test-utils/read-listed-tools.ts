@@ -7,7 +7,11 @@ import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { ToolSource } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
-import { buildStubActionQueue, withTestToolClient } from '@heynixie/tools/test-utils';
+import {
+  buildStubActionQueue,
+  testToolTextValues,
+  withTestToolClient,
+} from '@heynixie/tools/test-utils';
 import type { StandInMcp } from './start-stand-in-mcp';
 
 export interface ListedTool {
@@ -27,7 +31,7 @@ export async function readListedTools(
 
   onTestFinished(() => rm(socketDir, { recursive: true, force: true }));
 
-  const registry = buildToolRegistry([], [source]);
+  const registry = buildToolRegistry([], testToolTextValues, [source]);
   const queue = buildStubActionQueue();
 
   const endpoint = await startToolEndpoint({

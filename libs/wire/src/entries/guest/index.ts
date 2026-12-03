@@ -26,3 +26,7 @@ export { makeFrameDecoder } from '../../frame/make-frame-decoder';
 export type { SessionPoint } from '../../utils/session-point';
 export { sessionPointSchema } from '../../utils/session-point';
 export { turnFrameLimitBytes } from '../../turn/turn-frame-limit-bytes';
+export { brokerPlaceholder } from '../../host/broker-placeholder';
+export { buildGrantEnv } from '../../host/build-grant-env';
+export type { AuthHeader } from '../../host/credential-variables';
+export { credentialVariables } from '../../host/credential-variables';

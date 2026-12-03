@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import { buildMockToolDefinition, withTestToolClient } from '@heynixie/tools/test-utils';
+import {
+  buildMockToolDefinition,
+  testToolTextValues,
+  withTestToolClient,
+} from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { seedTaskVersions } from '../test-utils/seed-task-versions';
 import { startTestDefinitions } from '../test-utils/start-test-definitions';
@@ -33,6 +37,7 @@ async function setupTest() {
             },
           }),
         ),
+        testToolTextValues,
       );
 
       const endpoint = await startToolEndpoint({

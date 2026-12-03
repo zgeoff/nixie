@@ -2,14 +2,15 @@ import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '../build-tool-registry';
 import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
 import { buildMockVariantToolDefinition } from '../test-utils/build-mock-variant-tool-definition';
+import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import { pickPolicyToolName } from './pick-policy-tool-name';
 
 function setupTest() {
   return {
-    registry: buildToolRegistry([
-      buildMockVariantToolDefinition(),
-      buildMockToolDefinition({ name: 'notes_read' }),
-    ]),
+    registry: buildToolRegistry(
+      [buildMockVariantToolDefinition(), buildMockToolDefinition({ name: 'notes_read' })],
+      testToolTextValues,
+    ),
   };
 }
 
@@ -25,9 +26,10 @@ test.each([
 });
 
 test('it names a call by its tool when the picked variant is not declared', () => {
-  const registry = buildToolRegistry([
-    buildMockVariantToolDefinition({ variants: { pick: () => 'ghost', declarations: {} } }),
-  ]);
+  const registry = buildToolRegistry(
+    [buildMockVariantToolDefinition({ variants: { pick: () => 'ghost', declarations: {} } })],
+    testToolTextValues,
+  );
 
   expect(pickPolicyToolName(registry, 'jobs_start', {})).toBe('jobs_start');
 });

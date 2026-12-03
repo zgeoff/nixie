@@ -102,7 +102,12 @@ export async function runLiveTurn(
       readImageRoom: makeImageRoomReader(opening.images),
       ...makeImageRoomHolder(opening.images),
       endSilently: silence.end,
-      policy: buildStepPolicyFrame(run.frame, opening.batch.records, sources),
+      policy: buildStepPolicyFrame(
+        run.frame,
+        opening.batch.records,
+        sources,
+        input.run?.opened ?? null,
+      ),
       step: buildStepHold(run, input, plan.signal),
     },
     taskRun,

@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { startTestCoding } from '../test-utils';
 import { buildCodingActionTools } from './build-coding-action-tools';
 
 test('it builds tools that the tool registry takes, each with a result whose fields have a source', async () => {
   const ctx = await startTestCoding();
 
-  const registry = buildToolRegistry([...ctx.tools.values()]);
+  const registry = buildToolRegistry([...ctx.tools.values()], testToolTextValues);
 
   expect(
     ['coding.list_sessions', 'coding.steer', 'coding.message', 'coding.read', 'coding.watch'].map(

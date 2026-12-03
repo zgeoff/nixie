@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { buildContractEnv } from '../sdk-contract/build-contract-env';
+import { isContractRunEnabled } from '../sdk-contract/is-contract-run-enabled';
 import { pinnedChangeAnswers, runPinnedChangeTurns } from './run-pinned-change-turns';
 
 // The model API lane runs only by hand, and Bun 1.4.2's skipIf takes a boolean.
-const isModelRun = process.env['NIXIE_SDK_CONTRACT'] === '1';
+const isModelRun = isContractRunEnabled(process.env);
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-model-pinned-change-'));

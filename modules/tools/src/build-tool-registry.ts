@@ -2,17 +2,22 @@ import type { EffectDeclaration } from '@heynixie/policy/rules';
 import { hasQueuedEffect } from '@heynixie/policy/rules';
 import { isPriceMicros } from './paid/is-price-micros';
 import { buildSchemaParser } from './schema/build-schema-parser';
+import { fillToolText } from './text/fill-tool-text';
 import type { RegisteredTool, ToolDefinition, ToolRegistry, ToolSource } from './types';
 
-// The registry of nixie's own tools and of each source's tools. nixie's own tool wins a name clash,
-// and a source's names are read again each time the registry's names are.
+// The registry of nixie's own tools and of each source's tools. nixie's own tool wins a name clash.
+// It fills the `{{ }}` variables of each own tool's text once, with `textValues`; null leaves text
+// from outside, such as a proxied tool's, as written.
 export function buildToolRegistry(
   definitions: readonly ToolDefinition[],
+  textValues: ReadonlyMap<string, string> | null,
   sources: readonly ToolSource[] = [],
 ): ToolRegistry {
   const tools = new Map<string, RegisteredTool>();
 
-  for (const definition of definitions) {
+  for (const written of definitions) {
+    const definition = textValues === null ? written : fillToolText(written, textValues);
+
     if (tools.has(definition.name)) {
       throw new Error(`the tool ${definition.name} is defined twice`);
     }

@@ -47,6 +47,7 @@ import {
   buildMockToolContext,
   buildMockToolDefinition,
   sendTestToolCall,
+  testToolTextValues,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
@@ -301,7 +302,7 @@ async function setupTest() {
         countTokens: (text) => text.length,
       }),
     startToolEndpoint: async (extraTools: readonly ToolDefinition[] = []) => {
-      const registry = buildToolRegistry([...mockTools, ...extraTools]);
+      const registry = buildToolRegistry([...mockTools, ...extraTools], testToolTextValues);
 
       const endpoint = await startToolEndpoint({
         logger: () => {},
@@ -431,7 +432,8 @@ test('it starts the task run of a fire untrusted, holds it to its version tools 
   expect(session.policy).toStrictEqual({
     arrivedMails: [],
     context: 'task',
-    definitionID: null,
+    definitionHash: 'hash-1',
+    definitionID: 'water-the-tomatoes',
     onBehalfOf: [],
     sources: [],
     turnMessageSequence: null,

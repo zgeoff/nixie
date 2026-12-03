@@ -4,7 +4,7 @@ import { buildExpiryErasable, expiryErasableDescriptor, runExpiry } from '@heyni
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { verifySessionToken } from '../session/verify-session-token';
 import { createDeviceSession } from '../test-utils/create-device-session';
@@ -40,7 +40,7 @@ async function setupTest() {
           model: { model: 'test-model', profile: 'standard' },
         },
         {
-          registry: buildToolRegistry([lookup]),
+          registry: buildToolRegistry([lookup], testToolTextValues),
           decide: buildAllowingDecisionPoint(),
           log: api.context.log,
           definitions: () => ({ snapshotHash: 'sha256:test' }),

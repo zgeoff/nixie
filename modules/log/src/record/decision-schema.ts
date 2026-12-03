@@ -27,6 +27,12 @@ const contextSchema = z
   .refine((name) => decisionContexts.has(name), { message: 'no such decision context' });
 
 const sourceSchema = z.enum(['owner', 'own_data', 'task', 'outside']);
+const widenedPinSchema = z.object({ tool: z.string(), connections: z.string().array() });
+
+const connectionScopeSchema = z.object({
+  allowed: z.string().array().exactOptional(),
+  widened: widenedPinSchema.array().exactOptional(),
+});
 
 export const decisionSchema = z.object({
   outcome: z.enum(['allow', 'ask', 'deny', 'gate']),
@@ -72,6 +78,8 @@ export const decisionSchema = z.object({
       toolList: z.string().array(),
       context: contextSchema,
       definitionID: z.string().nullable(),
+      definitionHash: z.string().nullable().exactOptional(),
+      connections: connectionScopeSchema.exactOptional(),
       sources: sourceSchema.array(),
       turnMessageSequence: z.number().nullable(),
       onBehalfOf: z.number().array(),

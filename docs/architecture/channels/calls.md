@@ -87,13 +87,13 @@ Other rules of the adapter:
   sessions.
 
 The adapter's tests run against a fake GPT-Live as a loopback HTTPS and WebSocket site. The GPT-Live
-test in `evals/gpt-live/` opens 2 real sessions. In one, it says one line and one short answer, and
-checks that `session.started` gives the expiry as a number. In the other, it sends an answer of
-about 2,400 characters, which goes as 7 commentaries, and checks that GPT-Live speaks each sentence
-in order. CI holds no model credential, so a person runs it by hand with `NIXIE_GPT_LIVE=1` and
-`OPENAI_API_KEY` set, through
-`bun run test:gpt-live evals/gpt-live/say-and-answer.gpt-live.test.ts`. The test starts a headless
-browser, so run `bun run test:chromium` first on a fresh checkout.
+test in `adapters/speech-gpt-live/evals/gpt-live/` opens 2 real sessions. In one, it says one line
+and one short answer, and checks that `session.started` gives the expiry as a number. In the other,
+it sends an answer of about 2,400 characters, which goes as 7 commentaries, and checks that GPT-Live
+speaks each sentence in order. CI holds no model credential, so a person runs it by hand with
+`NIXIE_GPT_LIVE=1` and `OPENAI_API_KEY` set, through
+`bun run test:gpt-live adapters/speech-gpt-live/evals/gpt-live/say-and-answer.gpt-live.test.ts`. The
+test starts a headless browser, so run `bun run test:chromium` first on a fresh checkout.
 
 ## The call's states
 

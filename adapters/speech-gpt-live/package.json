@@ -21,6 +21,8 @@
   "devDependencies": {
     "@heynixie/egress": "workspace:*",
     "@heynixie/testing": "workspace:*",
-    "@zgeoff/testing": "catalog:"
+    "@zgeoff/testing": "catalog:",
+    "playwright-core": "catalog:",
+    "tiny-invariant": "catalog:"
   }
 }

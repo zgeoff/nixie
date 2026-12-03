@@ -4,7 +4,8 @@ import type { InputResolution, ToolResolveContext } from '@heynixie/tools/defini
 import { buildConnectionUnavailable } from '@heynixie/tools/definition';
 import { buildConnectionChoice } from '../call/build-connection-choice';
 import { forgottenOutcome } from '../call/forgotten-outcome';
-import { pickPinnedContexts } from '../call/pick-pinned-contexts';
+import { isOutsidePins } from '../call/is-outside-pins';
+import { readPinnedContexts } from '../call/read-pinned-contexts';
 import { resolveLiveConnection } from '../call/resolve-live-connection';
 import { parseItemID } from './parse-item-id';
 import type { GmailAccess } from './types';
@@ -39,22 +40,19 @@ export function makeResolveGmailInput(
 
     const [wanted] = connections;
 
-    if (wanted !== undefined && context.pinned !== undefined && !context.pinned.includes(wanted)) {
-      return {
-        status: 'error',
-        message: `NOT_PINNED: this task may use only these connections: ${context.pinned.join(', ')}`,
-      };
+    // A connection outside the pins resolves with no read of its account, so the decision point is
+    // where the call is denied.
+    if (wanted !== undefined && isOutsidePins(wanted, context.pinned)) {
+      return { status: 'ok', input: { ...input, connection: wanted } };
     }
 
-    const reachable = await access.readLiveContexts(wanted);
-
-    const live = pickPinnedContexts(reachable, context.pinned);
-
     if (wanted !== undefined) {
-      const [chosen] = live;
+      const [chosen] = await access.readLiveContexts(wanted);
 
       return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
+
+    const live = await readPinnedContexts(access, context.pinned);
 
     const [only] = live;
 

@@ -9,7 +9,7 @@ import { waitForCondition } from '@heynixie/testing';
 import type { ToolOutcome } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
 import { startTestSessionHost } from './start-test-session-host';
@@ -86,9 +86,10 @@ test("it sends a tool call of the stub guest's turn to the run endpoint of the s
     Promise.resolve<ToolOutcome>({ status: 'ok', result: { text: 'Buy oat milk.' } }),
   );
 
-  const registry = buildToolRegistry([
-    buildMockToolDefinition({ name: 'notes_read', run: runTool }),
-  ]);
+  const registry = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'notes_read', run: runTool })],
+    testToolTextValues,
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},
@@ -139,10 +140,13 @@ test("it sends a tool call of the stub guest's turn to the run endpoint of the s
 test('it reads the names of the tools a turn of the stub guest is offered', async () => {
   const host = await startTestSessionHost();
 
-  const registry = buildToolRegistry([
-    buildMockToolDefinition({ name: 'notes_read' }),
-    buildMockToolDefinition({ name: 'notes_search' }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({ name: 'notes_read' }),
+      buildMockToolDefinition({ name: 'notes_search' }),
+    ],
+    testToolTextValues,
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},

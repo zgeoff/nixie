@@ -19,7 +19,11 @@ import { waitForCondition } from '@heynixie/testing';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ConnectionChoice } from '@heynixie/tools/run';
-import { buildMockToolDefinition, withTestToolClient } from '@heynixie/tools/test-utils';
+import {
+  buildMockToolDefinition,
+  testToolTextValues,
+  withTestToolClient,
+} from '@heynixie/tools/test-utils';
 import { triggersProjections } from '@heynixie/triggers/source';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
@@ -119,22 +123,25 @@ function setupTest() {
       gmail.site.addConnection(work.short_id, { isPolled: false });
       gmail.site.addConnection(home.short_id, { isPolled: false });
 
-      const registry = buildToolRegistry([
-        ...['task.list', 'task.message', 'task.report'].map((name) =>
-          buildMockToolDefinition({
-            name,
-            execution: 'direct',
-            declaration: {
-              effects: ['read'],
-              destinations: [],
-              amount: null,
-              content: [],
-              results: { text: 'owner_data' },
-            },
-          }),
-        ),
-        gmail.findAction('gmail.search').tool,
-      ]);
+      const registry = buildToolRegistry(
+        [
+          ...['task.list', 'task.message', 'task.report'].map((name) =>
+            buildMockToolDefinition({
+              name,
+              execution: 'direct',
+              declaration: {
+                effects: ['read'],
+                destinations: [],
+                amount: null,
+                content: [],
+                results: { text: 'owner_data' },
+              },
+            }),
+          ),
+          gmail.findAction('gmail.search').tool,
+        ],
+        testToolTextValues,
+      );
 
       // the live connections as the server reads them, from the connections module
       const readLiveConnections = async (): Promise<ConnectionChoice[]> => {
@@ -863,7 +870,7 @@ test("it refuses a whole read of the conversation's entry to a task with no log 
   expect(read?.result).not.toInclude('lantern walk');
 });
 
-test('it fails a call of a job run to a connection outside the pins its saved definition handed the run', async () => {
+test('it denies at stage 2 a call of a job run to a connection outside the pins its saved definition handed the run', async () => {
   const base = setupTest();
 
   const ctx = await base.startJobPins();
@@ -888,7 +895,7 @@ test('it fails a call of a job run to a connection outside the pins its saved de
   const [outside, inside] = calls;
 
   expect([outside.isError, JSON.stringify(outside.content), inside.isError === true]).toStrictEqual(
-    [true, expect.stringContaining('NOT_PINNED'), false],
+    [true, expect.stringContaining('is not on this run'), false],
   );
 });
 

@@ -1,5 +1,6 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
+import { isOutsidePins } from '../call/is-outside-pins';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import type { GoogleDeps } from '../types';
 import { collectOtherAddresses } from './collect-other-addresses';
@@ -8,7 +9,7 @@ import { collectOtherAddresses } from './collect-other-addresses';
 // queue and the policy both see them: lowercase, once each, without the connection's own account.
 // Guests that name only that account refuse, because the event would have no guest.
 export function makeResolveCreateInput(
-  deps: GoogleDeps,
+  deps: Pick<GoogleDeps, 'access'>,
 ): (input: JSONObject, context: ToolResolveContext) => Promise<InputResolution> {
   const resolveConnection = makeResolveGoogleInput(deps.access, []);
 
@@ -21,6 +22,12 @@ export function makeResolveCreateInput(
 
     const connection = resolved.input['connection'];
     const connectionName = typeof connection === 'string' ? connection : '';
+
+    // A connection outside the pins keeps its guests as given, so no account is read before the
+    // decision point denies the call.
+    if (isOutsidePins(connectionName, context.pinned)) {
+      return resolved;
+    }
 
     const [live] = await deps.access.readLiveContexts(connectionName);
 

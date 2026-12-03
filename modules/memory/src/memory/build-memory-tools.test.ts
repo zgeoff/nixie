@@ -12,6 +12,7 @@ import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ToolCallOptions } from '@heynixie/tools/run';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { defaultGateLimits } from '../gate/default-gate-limits';
@@ -38,6 +39,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
       ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
+    testToolTextValues,
   );
 
   const toolCallOptions = {
@@ -901,6 +903,7 @@ test('it returns a full proposal cap to the model as an error', async () => {
       ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
+    testToolTextValues,
   ).findTool('memory.remember');
 
   const call = {

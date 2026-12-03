@@ -14,8 +14,12 @@ test('it marks a step that opens with a page event as holding content from outsi
   });
 
   expect(
-    buildStepPolicyFrame({ kind: 'conversation' }, [pageEvent], collectRecordSources([pageEvent]))
-      .sources,
+    buildStepPolicyFrame(
+      { kind: 'conversation' },
+      [pageEvent],
+      collectRecordSources([pageEvent]),
+      null,
+    ).sources,
   ).toStrictEqual(['outside']);
 });
 
@@ -49,6 +53,7 @@ test('#buildStepPolicyFrame names the mail whose arrival woke the step, and mark
     { kind: 'conversation' },
     [woke],
     collectRecordSources([woke]),
+    null,
   );
 
   expect([frame.arrivedMails, frame.sources]).toStrictEqual([
@@ -64,7 +69,28 @@ test('#buildStepPolicyFrame names no mail for a step that no mail woke', () => {
     { kind: 'conversation' },
     [message],
     collectRecordSources([message]),
+    null,
   );
 
   expect(frame.arrivedMails).toStrictEqual([]);
+});
+
+test('#buildStepPolicyFrame names the job and the version that its task run started on', () => {
+  const frame = buildStepPolicyFrame(
+    { kind: 'task', startedBy: 'conversation', report: 'wake' },
+    [],
+    [],
+    { definitionID: 'weekly', definitionHash: 'hash-1' },
+  );
+
+  expect([frame.definitionID, frame.definitionHash]).toStrictEqual(['weekly', 'hash-1']);
+});
+
+test('#buildStepPolicyFrame names no job for a conversation step', () => {
+  const frame = buildStepPolicyFrame({ kind: 'conversation' }, [], [], {
+    definitionID: 'weekly',
+    definitionHash: 'hash-1',
+  });
+
+  expect([frame.definitionID, frame.definitionHash]).toStrictEqual([null, undefined]);
 });

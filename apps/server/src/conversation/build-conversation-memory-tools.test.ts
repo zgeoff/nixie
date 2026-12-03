@@ -14,6 +14,7 @@ import type { EffectDeclaration, Rule } from '@heynixie/policy/rules';
 import { readStarterDecisionPoint, readStarterRules } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 
 interface SetupConfig {
@@ -37,6 +38,7 @@ async function setupTest(config: SetupConfig = {}) {
       ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
+    testToolTextValues,
   );
 
   const extraRules = (config.rules ?? []).map((rule) => ({ id: rule.id, revision: 3, rule }));

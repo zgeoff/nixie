@@ -25,6 +25,7 @@ import { buildTestRunSettings, buildTestTaskRunners } from '@heynixie/tasks/test
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { refreshDefinitions } from '../definition/refresh-definitions';
@@ -79,7 +80,10 @@ function setupTest() {
         refreshDefinitions: () => refreshDefinitions(parts, context.inForce),
       };
 
-      const registry = buildToolRegistry(buildConversationSkillTools(skillContext, null));
+      const registry = buildToolRegistry(
+        buildConversationSkillTools(skillContext, null),
+        testToolTextValues,
+      );
 
       return {
         root,
@@ -122,6 +126,7 @@ function setupTest() {
             refreshDefinitions: () => readDefinitionsInForce(rules.log.writer.db),
             readSkillList: () => [],
           }),
+          testToolTextValues,
         );
 
         const decide = makeDecide(
@@ -172,7 +177,7 @@ function setupTest() {
       const bridge = buildActionQueue(rules.context, { ownerName: 'the owner' });
 
       const callMailSend = (claim: StartedClaim, to: string) => {
-        const registry = buildToolRegistry([sendMail]);
+        const registry = buildToolRegistry([sendMail], testToolTextValues);
 
         const decide = makeDecisionPoint({
           findDeclaration: (tool) => registry.findTool(tool)?.definition.declaration ?? null,
@@ -181,7 +186,7 @@ function setupTest() {
 
             return { rules: read.rules, places: [], tools: read.tools };
           },
-          findTaskDestinations: () => [],
+          readTaskDestinations: () => Promise.resolve([]),
           readConsent: () => Promise.resolve(null),
         });
 
@@ -229,7 +234,7 @@ function setupTest() {
 
                 return { rules: read.rules, places: [], tools: read.tools };
               },
-              findTaskDestinations: () => [],
+              readTaskDestinations: () => Promise.resolve([]),
               readConsent: () => Promise.resolve(null),
             }),
           ),

@@ -23,7 +23,7 @@ import { waitForCondition } from '@heynixie/testing';
 import type { ActionOutcome, ActionQueue, ToolSession } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildActionAttempt } from '../test-utils/build-action-attempt';
@@ -71,7 +71,10 @@ async function setupTest(options: StandInMcpOptions = {}) {
   await standIn.approveServer();
   await standIn.signIn(standIn.mcp);
 
-  const registry = buildToolRegistry([buildMcpServersTool(() => standIn.mcp)], [standIn.mcp.tools]);
+  const registry = buildToolRegistry([buildMcpServersTool(() => standIn.mcp)], testToolTextValues, [
+    standIn.mcp.tools,
+  ]);
+
   const queue = buildStubActionQueue();
 
   const startRunner = async () => {

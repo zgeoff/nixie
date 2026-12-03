@@ -21,6 +21,25 @@ flowchart LR
   P --- T
 ```
 
+## What a crash covers
+
+A crash is a `SIGKILL` of the nixie process: no handler runs, and every transaction that has not
+committed rolls back. The tests leave SQLite's own atomic commit untested. They kill nixie at its
+own fault points, some of them inside an open nixie transaction, and check that each commit group of
+[tasks](./tasks.md) and [actions](./actions.md) applied whole or not at all. Other failures reduce
+to a crash or have tests of their own:
+
+- A host reboot kills nixie the same way, and takes the sandboxes with it when they run on that
+  host. The next start's [restart sweep](./leases-and-restart-sweep.md) destroys each remaining
+  sandbox that no kept owner holds.
+- A graceful stop on `SIGTERM`, such as a pod eviction's, gives the steps in flight a grace to
+  commit. Read [the graceful stop](#the-graceful-stop) for its tests.
+- A second process meets the [writer lock](./database.md#the-single-writer). The second writer and
+  stale writer epoch suites start child processes on one data directory and prove the lock and the
+  epoch check in CI.
+- A restart of the imp host or a dead sandbox fails the tool call or the worker that used it, and
+  the caller gets the failure. The action queue keeps any rerun from repeating an action.
+
 ## The test build
 
 The child process runs a test build of nixie: the same modules a release composes, with the test
@@ -78,10 +97,12 @@ parts:
   counts as settled, because only the test moves it on. Work that waits on a reply the test holds
   back, such as a gated provider call, never settles, and the advance reports that it did not
   settle.
-- **The fault points.** The test arms a fault point at start, or later over the channel. An arm can
-  name the kind of work, its ID, and how many times it holds. A runner that reaches an armed point
-  reports its arrival and waits. Other runners carry on. The test then releases the runner or kills
-  the process.
+- **The fault points.** The test arms a fault point at start, or later over the channel. When it
+  arms a point, it can name the kind of work, its ID, and how many times the point holds. A runner
+  that reaches an armed point reports its arrival and waits. Other runners carry on. The test then
+  releases the runner or kills the process. Find the fault point IDs of the core in
+  [`test-build-ids.ts`](../../../apps/server/src/test-utils/test-build-ids.ts), and the points that
+  other parts add, such as the credential refresh's, in the sections below.
 - **Operations.** The test build registers operations that the test calls by name, such as sending a
   message to a thread or creating a task. The stale-writer test uses one that closes the process's
   writer-lock descriptor without stopping it, as a bug would. Another writes a note and starts its
@@ -220,34 +241,68 @@ conversation runner's unit tests cover that rerun, and no crash test does.
 
 ## Fault points of control, approvals and policy rechecks
 
-Five more points sit behind the test-build flag. Arm each with the kind and ID in the table.
+Six more points sit behind the test-build flag. Arm each with the kind and ID in the table.
 
-| Fault point             | Kind and ID              | Reached                                                                                                                                    |
-| ----------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `control.commit.before` | `task`, the task         | inside the transaction of a task control, through the harness or the task API, after its record and effects are written, before it commits |
-| `proposal.commit.after` | `task`, the thread       | after the transaction that writes a tool call and its new ask commits, held through an option of the tool endpoint                         |
-| `consume.commit.before` | `proposal`, the proposal | inside an approval's transaction, after it queues or releases the action, before it commits                                                |
-| `defer.commit.after`    | `proposal`, the proposal | after the transaction of a defer commits                                                                                                   |
-| `policy.recheck.after`  | `action`, the action     | after the transaction that writes what an attempt's policy check left, a failed action or a held one with its ask                          |
+| Fault point             | Kind and ID              | Reached                                                                                                                                                                           |
+| ----------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `control.commit.before` | `task`, the task         | inside the transaction of a task control, through the harness or the task API, after its record and effects are written, before it commits                                        |
+| `proposal.commit.after` | `task`, the thread       | after the transaction that writes a tool call and its new ask commits, held through an option of the tool endpoint                                                                |
+| `consume.commit.before` | `proposal`, the proposal | inside an approval's transaction, after it queues or releases the action, before it commits                                                                                       |
+| `defer.commit.after`    | `proposal`, the proposal | after the transaction of a defer commits                                                                                                                                          |
+| `policy.recheck.after`  | `action`, the action     | after the transaction that writes what an attempt's policy check left, a failed action or a held one with its ask                                                                 |
+| `lapse.commit.before`   | `proposal`, the proposal | inside the transaction of the hourly [lapse sweep](../policy/rules.md), after the lapse is written, before it commits; only for a proposal whose handler runs in that transaction |
 
-The two `before` points sit inside an open write transaction, so a kill there rolls the whole group
+The 3 `before` points sit inside an open write transaction, so a kill there rolls the whole group
 back. `recover-task-control.test.ts` holds `control.commit.before` for both paths, and
-`recover-approval.test.ts` holds the other 4 points. Each case kills nixie, starts it again, and
+`recover-approval.test.ts` holds the other 5 points. Each case kills nixie, starts it again, and
 checks these beside the oracle:
 
 - After `proposal.commit.after`, the rerun of the step makes the same call and writes no second ask.
 - After `consume.commit.before`, the proposal is still pending and queues no action. A second answer
-  queues it once.
+  queues the action once.
 - After `defer.commit.after`, the proposal is still deferred with defer generation 1, and it returns
-  once, with that generation.
+  once, with that generation. A return record of an older generation leaves the proposal deferred.
 - After `policy.recheck.after`, the action is held once, behind one proposal, and the provider sees
   no call beyond the first attempt.
+- After `lapse.commit.before`, the proposal is still pending. The lapse sweep's next run after the
+  restart lapses it once, with one lapse record, and wakes its task once.
+
+`recover-control-sandbox.test.ts` also holds `control.commit.before` on a task whose step holds a
+sandbox. It covers a waiting task's pause, stop and close, a paused task's stop, a stopped task's
+restart, and a running task's pause, stop and close. Once the control commits after a restart, the
+test checks the task's sandbox:
+
+- A pause, a stop or a restart keeps the sandbox, because the task stays open
+  ([the mark and closing](./started-tasks.md#the-mark-and-closing)).
+- A close destroys it, even a running task's. The user's
+  [close control](./tasks.md#pause-stop-and-close) closes a running task, and the `task.close` tool
+  refuses one ([the mark and closing](./started-tasks.md#the-mark-and-closing)).
 
 ## Coverage
 
-The [crash tests design](../../design/platform/core/crash-tests.md#slice-1-tests) lists the slice 1
-tests and their variants. Each test is one `recover-*.test.ts` file in `apps/server/e2e/`. Two
-variants have a case of their own:
+Each recovery scenario is one `recover-*.test.ts` file in `apps/server/e2e/`, and the graceful stop
+has `stop-graceful.test.ts` there. Read each test's name for what a crash there must leave. Beside
+the forgets, the credential refresh and the live reply that earlier sections cover, the suites cover
+these areas:
+
+- Leases, at `claim.after` and `renew.after`, with 2 runners in one process and with a kill.
+- Timers, triggers and wake-ups, with a timer that fell due while nixie was down, a trigger batch
+  killed at `trigger.batch.before` or `trigger.batch.after`, and a message, a timer fire and an
+  action outcome at `inbox.write.after`.
+- Actions, with a crash mid-turn at `queue.commit.after`, `attempt.record.after`,
+  `attempt.result.before` and `step.commit.before`, the retry schedule across a restart, a keyed
+  send retried under its first key, and a checked send for each check answer: found, not found and
+  inconclusive. After a crash mid-turn, the rerun's first model request holds the committed turns
+  and none of the interrupted call.
+- Task controls, approvals, lapses, defers and policy rechecks, at the points in the previous
+  section.
+- Catch-up after downtime, with a scheduled task that skips its next slot while its catch-up task
+  run is still open, and a backup job that stages one catch-up set, which only one job run ships
+  under the staging lock.
+- The single writer, with a second writer, a frozen first writer, the restore command and a stale
+  writer epoch.
+
+Look for these variants in a suite named for another scenario:
 
 - `recover-schedule-fire.test.ts` kills nixie at `trigger.batch.after` for the second fire of a task
   that waits between runs, and checks that the restart runs the task once for it.

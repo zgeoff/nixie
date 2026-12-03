@@ -66,7 +66,8 @@
         "src/main.ts",
         "src/check.ts",
         "src/write-guest-bundles.ts",
-        "src/test-utils/read-guest-bundles.ts"
+        "src/test-utils/read-guest-bundles.ts",
+        "evals/memory-checker/run-logged-in-check.ts"
       ]
     },
     // the test build runs these in place of main.ts, so no import reaches them
@@ -76,7 +77,7 @@
     // reaches them
     "guests/codex": { "entry": ["src/main.ts", "src/write-guest-bundle.ts"] },
     // an eval run is a script a contributor runs by its path
-    "evals": { "entry": ["*/run-*-eval.ts"] },
+    "modules/memory": { "entry": ["evals/*/run-*-eval.ts"] },
     // TanStack Router loads each route file by its path, and Vite loads the PostCSS config by its
     // name, so no import reaches them
     // the browser loads the service worker by its own URL, so no import reaches it

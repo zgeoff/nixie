@@ -15,6 +15,7 @@ import { makeDecisionPoint } from '@heynixie/policy/rules';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { toolCalledCodec } from '@heynixie/tools/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { makeAttemptCheck } from '../action/make-attempt-check';
 
@@ -47,13 +48,13 @@ async function setupTest() {
     log: api.context.log,
     clock: api.clock,
     definitions: api.context.definitions,
-    registry: buildToolRegistry([postNote]),
+    registry: buildToolRegistry([postNote], testToolTextValues),
     findRunnerDeclaration: (tool) => codingActionDeclarations.get(tool) ?? null,
     decisions: (findDeclaration, overrides) =>
       makeDecisionPoint({
         findDeclaration,
         readInputs: () => Promise.resolve({ rules: [], places: [], tools: new Map() }),
-        findTaskDestinations: () => [],
+        readTaskDestinations: () => Promise.resolve([]),
         readConsent: overrides?.readConsent ?? (() => Promise.resolve(null)),
       }),
   });

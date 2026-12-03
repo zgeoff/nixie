@@ -8,6 +8,7 @@ import {
   buildMockToolCall,
   buildMockToolContext,
   buildStubActionQueue,
+  testToolTextValues,
 } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -1111,13 +1112,16 @@ test('it refuses a start with self notes through the public tool path, with the 
   const ctx = await setupTest();
   const claim = await createTestConversationClaim(ctx.context, 'Tidy my self-notes weekly.');
 
-  const registry = buildToolRegistry([
-    buildTaskStartTool(
-      ctx.context,
-      { hopLimit: 20, ownerName: 'the owner' },
-      buildMockTaskStartBounds(),
-    ),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildTaskStartTool(
+        ctx.context,
+        { hopLimit: 20, ownerName: 'the owner' },
+        buildMockTaskStartBounds(),
+      ),
+    ],
+    testToolTextValues,
+  );
 
   const result = await runToolCall(
     {
