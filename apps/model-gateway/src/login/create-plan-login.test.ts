@@ -61,6 +61,14 @@ async function setupTest() {
       now: () => current,
       sleep: (delayMs, signal) =>
         new Promise((resolve) => {
+          // a stop during a refresh aborts before the loop sleeps, and an aborted signal never
+          // fires its abort event again
+          if (signal.aborted) {
+            resolve();
+
+            return;
+          }
+
           sleeps.push({
             delayMs,
             wake: () => {
