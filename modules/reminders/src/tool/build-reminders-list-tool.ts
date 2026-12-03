@@ -10,7 +10,7 @@ const listArguments = z.strictObject({ cursor: z.string().optional() });
 
 export function buildRemindersListTool(context: RemindersContext): ToolDefinition {
   return {
-    name: 'reminders.list',
+    name: 'reminder.list',
     description:
       'Lists the reminders that wait, and the one-time reminders that fired in the last 24 hours, ' +
       'the newest set first: each ID, name, note, trigger in words, state, next fire and last 3 ' +
@@ -67,7 +67,7 @@ export function buildRemindersListTool(context: RemindersContext): ToolDefinitio
         return {
           status: 'error',
           message:
-            'that cursor is not one reminders.list gave; call reminders.list again with no cursor',
+            'that cursor is not one reminder.list gave; call reminder.list again with no cursor',
         };
       }
 

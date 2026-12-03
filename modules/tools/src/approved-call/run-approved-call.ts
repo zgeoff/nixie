@@ -184,7 +184,7 @@ async function readApprovedCall(
   const erasable = approvedCalledSchema.parse(record.erasable.fields);
 
   const hash = buildActionHash({
-    tool: payload.tool,
+    tool: payload.hashedTool ?? payload.tool,
     input: request.input,
     destinations: erasable.destinations.map((destination) => destination.value),
     deadlineAt: payload.deadlineAt ?? null,

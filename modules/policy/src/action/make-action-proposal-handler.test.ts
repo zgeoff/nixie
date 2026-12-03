@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import { nixieSchema } from '@heynixie/db/migration';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { buildMockSharedProposal } from '@heynixie/proposals/test-utils';
+import invariant from 'tiny-invariant';
 import { buildActionHash } from './build-action-hash';
 import { buildActionProposalInput } from './build-action-proposal-input';
 import type { HeldActionFacts } from './make-action-proposal-handler';
@@ -81,6 +83,49 @@ async function setupTest() {
             choice: 'approve',
             identityID: 'identity-1',
           },
+        ),
+      );
+    },
+    approveAfterRename: async () => {
+      const input = { name: 'weather' };
+
+      // the call hashed its tool by the name of the release before
+      const actionHash = buildActionHash({ tool: 'device.addPackage', input, destinations: [] });
+
+      const proposed = buildActionProposalInput({
+        definitions: { snapshotHash: 'snapshot-1' },
+        thread: 'conversation',
+        callSequence: 1,
+        tool: 'device.addPackage',
+        actionHash,
+        effects: ['coding_start'],
+        cause: 'ask_rule',
+        input,
+        destinations: [],
+      });
+
+      const [written] = await writeRecords(started.log, [proposed.record]);
+
+      const migration = nixieSchema.migrations.find(
+        (candidate) => candidate.name === 'store tool names in one style',
+      );
+
+      invariant(migration);
+
+      await withWriteTransaction(started.writer, (tx) => migration.up(tx));
+
+      const row = buildMockSharedProposal({
+        id: proposed.proposalID,
+        thread: 'conversation',
+        createdSequence: written?.sequence ?? 0,
+        actionHash,
+      });
+
+      return withWriteTransaction(started.writer, (tx) =>
+        handler.approve(
+          { tx, guard: () => Promise.resolve(), settle: () => Promise.resolve() },
+          row,
+          { proposalID: row.id, actionHash, choice: 'approve', identityID: 'identity-1' },
         ),
       );
     },
@@ -267,6 +312,16 @@ test('it queues the approval of a variant call under the tool that the call name
   expect({ status: outcome.status, queued: ctx.queuedTools }).toStrictEqual({
     status: 'done',
     queued: ['task.start'],
+  });
+});
+
+test('it queues the approval of an ask that the migration moved to the new tool name, under the new name', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.approveAfterRename();
+
+  expect({ status: outcome.status, queued: ctx.queuedTools }).toStrictEqual({
+    status: 'done',
+    queued: ['device.add_package'],
   });
 });
 

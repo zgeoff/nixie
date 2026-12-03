@@ -28,7 +28,7 @@ test('it lists a skill proposal, rejects it with your reason, and the next turn 
   ctx.guest.addReplies(
     {
       toolUse: {
-        name: 'skill_write',
+        name: 'skill.write',
         input: {
           name: 'tide-tables',
           files: [
@@ -130,10 +130,10 @@ test('it lists a new version beside the version in force with no untyped token, 
   await writeFile(join(definitions, 'skills', 'tide-tables', 'SKILL.md'), inForceText);
 
   ctx.guest.addReplies(
-    { toolUse: { name: 'skill_reload_all', input: {} } },
+    { toolUse: { name: 'skill.reload_all', input: {} } },
     {
       toolUse: {
-        name: 'skill_write',
+        name: 'skill.write',
         input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text: proposedText }] },
       },
     },
@@ -233,7 +233,7 @@ test('it approves your edited files in place of the proposal, and puts them in f
   ctx.guest.addReplies(
     {
       toolUse: {
-        name: 'skill_write',
+        name: 'skill.write',
         input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text: proposedText }] },
       },
     },
@@ -302,15 +302,15 @@ test("it resolves a conflict by keeping nixie's version, which stays in force wi
   await writeFile(join(definitions, 'skills', 'tide-tables', 'SKILL.md'), inForceText);
 
   ctx.guest.addReplies(
-    { toolUse: { name: 'skill_reload_all', input: {} } },
+    { toolUse: { name: 'skill.reload_all', input: {} } },
     {
       toolUse: {
-        name: 'skill_write',
+        name: 'skill.write',
         input: { name: 'tide-tables', files: [{ path: 'SKILL.md', text: proposedText }] },
       },
     },
     { text: 'Proposed.' },
-    { toolUse: { name: 'skill_reload_all', input: {} } },
+    { toolUse: { name: 'skill.reload_all', input: {} } },
     { text: 'Reloaded.' },
   );
 
@@ -401,10 +401,10 @@ test("it resolves a skill nixie wrote by keeping the definitions' version, which
   await writeFile(join(definitions, 'skills', 'tide-tables', 'SKILL.md'), inForceText);
 
   ctx.guest.addReplies(
-    { toolUse: { name: 'skill_reload_all', input: {} } },
+    { toolUse: { name: 'skill.reload_all', input: {} } },
     {
       toolUse: {
-        name: 'skill_write',
+        name: 'skill.write',
         input: {
           name: 'tide-tables',
           files: [{ path: 'SKILL.md', text: `${inForceText}By port.\n` }],

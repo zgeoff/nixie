@@ -2,7 +2,12 @@
 // directory subpaths, which it ships with no exports map
 import type { types } from '@pulumi/kubernetes';
 import { apps, batch, core } from '@pulumi/kubernetes';
-import type { ComponentResourceOptions, CustomResourceOptions, Input } from '@pulumi/pulumi';
+import type {
+  ComponentResourceOptions,
+  CustomResourceOptions,
+  Input,
+  Resource,
+} from '@pulumi/pulumi';
 import { ComponentResource, interpolate, rootStackResource, secret } from '@pulumi/pulumi';
 import { buildBackupJobPodSpec } from './build-backup-job-pod-spec';
 import { buildBackupPodSpec } from './build-backup-pod-spec';
@@ -38,14 +43,19 @@ export function createNixie(
   args: NixieArgs,
   opts: ComponentResourceOptions = {},
 ): Nixie {
-  const component = new ComponentResource('heynixie:k8s:Nixie', name, {}, opts);
+  const component = new ComponentResource(
+    'heynixie:k8s:Nixie',
+    name,
+    {},
+    withDependsOn(opts, args.dependsOn),
+  );
 
   // each child keeps the name and the URN it has as a resource of the stack itself, so a stack
   // that declared these resources one by one moves onto the component with no replacement
-  const childOptions: CustomResourceOptions = {
-    parent: component,
-    aliases: [{ parent: rootStackResource }],
-  };
+  const childOptions: CustomResourceOptions = withDependsOn(
+    { parent: component, aliases: [{ parent: rootStackResource }] },
+    args.dependsOn,
+  );
 
   const api = new core.v1.Service(
     'nixie',
@@ -90,7 +100,7 @@ export function createNixie(
   // after nixie, so a first deploy starts the API before the client that calls it
   createWebDeployment(args, api, {
     ...childOptions,
-    dependsOn: [statefulSet],
+    dependsOn: mergeDependsOn([statefulSet], childOptions.dependsOn),
     customTimeouts: rolloutTimeouts,
   });
 
@@ -99,6 +109,47 @@ export function createNixie(
   }
 
   return { component, api, web, statefulSet };
+}
+
+function withDependsOn<Options extends CustomResourceOptions | ComponentResourceOptions>(
+  opts: Options,
+  caller: CustomResourceOptions['dependsOn'],
+): Options {
+  if (caller === undefined) {
+    return opts;
+  }
+
+  return { ...opts, dependsOn: mergeDependsOn(opts.dependsOn ?? [], caller) };
+}
+
+function mergeDependsOn(
+  own: NonNullable<CustomResourceOptions['dependsOn']>,
+  caller: CustomResourceOptions['dependsOn'],
+): NonNullable<CustomResourceOptions['dependsOn']> {
+  if (caller === undefined) {
+    return own;
+  }
+
+  return [...toEntries(own), ...toEntries(caller)];
+}
+
+function toEntries(dependsOn: NonNullable<CustomResourceOptions['dependsOn']>): Input<Resource>[] {
+  if (Array.isArray(dependsOn)) {
+    return dependsOn;
+  }
+
+  // an Output or a Promise of a list is one entry here, and Pulumi flattens it
+  if (isEntry(dependsOn)) {
+    return [dependsOn];
+  }
+
+  throw new Error('dependsOn is neither a list nor an entry');
+}
+
+function isEntry(
+  dependsOn: NonNullable<CustomResourceOptions['dependsOn']>,
+): dependsOn is Input<Resource> {
+  return !Array.isArray(dependsOn);
 }
 
 // The ConfigMap and the Secrets take no fixed name: Pulumi replaces each on a change, so the
@@ -165,7 +216,7 @@ function createWebDeployment(
       metadata: { name: 'nixie-web', namespace: args.namespace },
       spec: buildNixieWebSpec({
         image: args.web.image,
-        apiURL: interpolate`http://${api.metadata.name}.${args.namespace}.svc.cluster.local:${nixieAPIPort}`,
+        apiURL: interpolate`http://${api.metadata.name}:${nixieAPIPort}`,
       }),
     },
     opts,
@@ -238,6 +289,8 @@ function createBackupJob(
           },
         };
 
+  const ownDependencies = script === null ? [env, statefulSet] : [env, script, statefulSet];
+
   return new batch.v1.CronJob(
     'nixie-backup',
     {
@@ -250,6 +303,6 @@ function createBackupJob(
         jobTemplate: { spec: jobSpec },
       },
     },
-    { ...opts, dependsOn: script === null ? [env, statefulSet] : [env, script, statefulSet] },
+    { ...opts, dependsOn: mergeDependsOn(ownDependencies, opts.dependsOn) },
   );
 }

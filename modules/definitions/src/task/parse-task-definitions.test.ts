@@ -71,7 +71,7 @@ test('it accepts a definition and fills the defaults of the keys it leaves out',
           name: 'Check the rain gauge',
           brief: 'Read the gauge and note the total.',
           memory: 'read',
-          tools: ['tasks.list', 'task.message', 'task.report', 'memory.recall'],
+          tools: ['task.list', 'task.message', 'task.report', 'memory.recall'],
           report: 'wake',
           trigger: {
             schedule: { every: 'week', on: 'fri', at: '08:00', zone: 'owner', catchUp: 'once' },
@@ -477,7 +477,7 @@ test('it drops a tool that nothing registers, with a warning, and keeps the rest
   ]);
 
   expect(parsed.definitions[0]?.form['tools']).toStrictEqual([
-    'tasks.list',
+    'task.list',
     'task.message',
     'task.report',
     'time.now',
@@ -494,7 +494,7 @@ test('it accepts a registered tool that the conversation cannot hand to a task',
   expect(parsed.faults).toStrictEqual([]);
 
   expect(parsed.definitions[0]?.form['tools']).toStrictEqual([
-    'tasks.list',
+    'task.list',
     'task.message',
     'task.report',
     'files.write',
@@ -509,6 +509,18 @@ test('it accepts a cap on a tool that the definition lists', () => {
   });
 
   expect(parsed.faults).toStrictEqual([]);
+  expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({ 'web.fetch': 3 });
+});
+
+test('it accepts a cap that names a listed tool by its old name, and stores it under the new name', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - web_fetch\nmaxCalls:\n  web_fetch: 3\n`,
+  });
+
+  expect(parsed.faults).toStrictEqual([]);
+  expect(parsed.definitions[0]?.form['tools']).toContain('web.fetch');
   expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({ 'web.fetch': 3 });
 });
 
@@ -665,7 +677,7 @@ test('it seeds the memory consolidation example with its schedule, read memory a
     trigger: { schedule: { repeat: { frequency: 'weekly', byDay: ['sun'], at: ['03:00'] } } },
     memory: 'read',
     tools: [
-      'tasks.list',
+      'task.list',
       'task.message',
       'task.report',
       'memory.recall',
@@ -695,7 +707,7 @@ test('it seeds the moment reflection example with its daily schedule, read memor
     memory: 'read',
     log: 'conversation',
     tools: [
-      'tasks.list',
+      'task.list',
       'task.message',
       'task.report',
       'moment.find',
@@ -727,7 +739,7 @@ test('it seeds the note-taking example with its daily schedule, conversation log
     memory: 'read',
     log: 'conversation',
     tools: [
-      'tasks.list',
+      'task.list',
       'task.message',
       'task.report',
       'log.read',
@@ -808,7 +820,7 @@ test.each([
   expect(parsed.faults).toStrictEqual([]);
 
   expect(parsed.definitions[0]?.form['tools']).toStrictEqual([
-    'tasks.list',
+    'task.list',
     'task.message',
     'task.report',
     entry,
@@ -824,5 +836,48 @@ test('it drops a server entry whose server the config lacks, with a warning', ()
 
   expect(parsed.warnings).toStrictEqual([
     { kind: 'tool_dropped', definition: 'rain-gauge', tool: 'tracker.*' },
+  ]);
+});
+
+test('it warns once for an old name that a file lists twice', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - tasks.list\n  - tasks.list\n`,
+  });
+
+  expect(parsed.warnings).toStrictEqual([
+    {
+      kind: 'tool_renamed',
+      definition: 'rain-gauge',
+      path: 'tasks/rain-gauge/task.yaml',
+      from: 'tasks.list',
+      to: 'task.list',
+    },
+  ]);
+});
+
+test('it holds a tool that a file lists by its old name, and warns with the name to write', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - tasks.list\n  - time.now\n`,
+  });
+
+  expect(parsed.warnings).toStrictEqual([
+    {
+      kind: 'tool_renamed',
+      definition: 'rain-gauge',
+      path: 'tasks/rain-gauge/task.yaml',
+      from: 'tasks.list',
+      to: 'task.list',
+    },
+  ]);
+
+  expect(parsed.definitions[0]?.form['tools']).toStrictEqual([
+    'task.list',
+    'task.message',
+    'task.report',
+    'time.now',
   ]);
 });

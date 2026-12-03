@@ -126,8 +126,8 @@ A runner can also act when its task ends, through an end hook that runs after a 
 failure commits. The hook writes its records and queues its actions in one transaction of its own,
 so a crash between the task's end and the hook's commit leaves the task ended with the hook's work
 undone. The coding runner releases its session there, and its sweep finishes a release that a crash
-cut short. The runner can add fields of its own to each of its tasks in the `tasks.list` result,
-such as a coding task's session state.
+cut short. The runner can add fields of its own to each of its tasks in the `task.list` result, such
+as a coding task's session state.
 
 A step that throws records its error and frees the lease, and the task waits a retry delay before
 its next claim. The error's message is free text, so the record keeps it in its
@@ -273,27 +273,27 @@ reaches the step at once.
   [interrupted work](./started-tasks.md#interrupted-work) describes. A step that runs no model has
   no turn to end, and commits when it would have.
 
-`tasks.list` gives the first line of each task's brief, and pages through the tasks in a byte budget
+`task.list` gives the first line of each task's brief, and pages through the tasks in a byte budget
 with a cursor. Its `taskID` input gives one task's whole brief. The
 [started tasks](./started-tasks.md#the-listed-state) doc describes the tool.
 
-`tasks.runs` lists the task runs that have ended, newest first, from the `task_runs` rows that the
-`/tasks/ended` page reads, and needs no approval. It covers the task runs of started tasks and of
-definitions, including a definition whose target is the conversation. Each entry gives the task, its
-name, a source (`started`, `schedule` or `one-off`), the start and end times, an outcome and the
+`task.list_runs` lists the task runs that have ended, newest first, from the `task_runs` rows that
+the `/tasks/ended` page reads, and needs no approval. It covers the task runs of started tasks and
+of definitions, including a definition whose target is the conversation. Each entry gives the task,
+its name, a source (`started`, `schedule` or `one-off`), the start and end times, an outcome and the
 first line of the report, clipped to 200 characters. An entry whose report request marked the report
 as outside content, such as a coding session's final reply, carries `reportSource: 'outside'`,
 because the tool's reply holds no other mark of the source.
 
-The outcome of a `tasks.runs` entry groups the stored end cause: `done` for `reported`, `no_report`
-and `no_work`, `closed` for `closed` and `stopped`, and `failed` for `failed`, `limit` and any cause
-no release knows. The ID of a task run is its report ID, the short ID that the delivered report
-message carries, because the model never sees the UUID. A task that left the definitions list keeps
-its name from the version its newest ended task run pinned. The filters are `definition`, `outcome`
-and `since`. `cursor` pages in the order the task runs ended, and each page fills to the byte budget
-of a recall page. Its `run` input gives one task run with the whole report, its fields, the stored
-cause, the reason a failed task run failed, and its steps and turns. Only the conversation holds the
-tool: a started task and a worker never hold it.
+The outcome of a `task.list_runs` entry groups the stored end cause: `done` for `reported`,
+`no_report` and `no_work`, `closed` for `closed` and `stopped`, and `failed` for `failed`, `limit`
+and any cause no release knows. The ID of a task run is its report ID, the short ID that the
+delivered report message carries, because the model never sees the UUID. A task that left the
+definitions list keeps its name from the version its newest ended task run pinned. The filters are
+`definition`, `outcome` and `since`. `cursor` pages in the order the task runs ended, and each page
+fills to the byte budget of a recall page. Its `run` input gives one task run with the whole report,
+its fields, the stored cause, the reason a failed task run failed, and its steps and turns. Only the
+conversation holds the tool: a started task and a worker never hold it.
 
 While a task is paused or closed, nixie claims none of its [actions](./actions.md) that have not
 started an attempt, so a pause keeps the queued actions with the task. A stop

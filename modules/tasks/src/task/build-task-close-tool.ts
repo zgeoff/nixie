@@ -20,7 +20,7 @@ export function buildTaskCloseTool(
     name: 'task.close',
     description:
       'Closes a task you started that has finished or that you no longer need, by the ID that ' +
-      'tasks.list gives. A closed task keeps its records and stays listed, but it takes no ' +
+      'task.list gives. A closed task keeps its records and stays listed, but it takes no ' +
       'messages and cannot resume. It refuses a task that is still working, and any task you ' +
       'did not start. Closing a closed task changes nothing.',
     input: {
@@ -85,7 +85,7 @@ function renderRefusal(taskID: string, refusal: TaskCloseRefusal): string {
   return match(refusal)
     .with(
       { reason: 'unknown_task' },
-      () => `no task you can close has the ID ${taskID}; tasks.list gives the IDs`,
+      () => `no task you can close has the ID ${taskID}; task.list gives the IDs`,
     )
     .with(
       { reason: 'own_task' },

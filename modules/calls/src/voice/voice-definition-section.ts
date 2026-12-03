@@ -30,6 +30,7 @@ export const voiceDefinitionSection: DefinitionSection = {
         holding: voice.lines.holding,
         reconnect: voice.lines.reconnect,
         couldntFinish: voice.lines.couldntFinish,
+        needsApproval: voice.lines.needsApproval,
         budget: voice.lines.budget,
       },
     };

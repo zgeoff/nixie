@@ -19,7 +19,7 @@ export interface SkillToolsContext {
   // seeds the definitions in force after a rule applies a write, and wakes the export
   readonly runInForceSeed: () => Promise<void>;
 
-  // what skill_write looks up in memory after it applies; without it, the result carries no
+  // what skill.write looks up in memory after it applies; without it, the result carries no
   // `related`
   readonly relatedMemory?: RelatedMemoryLookup;
 

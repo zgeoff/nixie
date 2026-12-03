@@ -25,11 +25,11 @@ The conversation, each job run and each worker run has a skill list beside its t
   list, and the same holds for every other started task.
 - **A worker run.** The names its call passes in `skills`. Each name must be on the caller's list,
   so a worker never holds more than its caller, and the call fails with an error that names the
-  skills outside the list. A worker holds `skill_read` for its skills and no other skill tool: it
+  skills outside the list. A worker holds `skill.read` for its skills and no other skill tool: it
   shares its caller's thread and so its pin, and a reload from the worker would move the caller's
   pin.
 
-A skill off the list stays out of the catalog, and `skill_read`, both reload tools and the code
+A skill off the list stays out of the catalog, and `skill.read`, both reload tools and the code
 tool's `skills` argument refuse it. The tools take their list from one reader in the server,
 `readRunSkillList`, so a tool and a catalog never disagree.
 
@@ -45,8 +45,8 @@ Before the first seed, a task has no skills and records no pin.
 A job's task keeps one pin across its job runs, on the task's thread, and each job run sees the
 pinned skills that are on its list. When a definition version starts its endpoint, each skill on its
 list that the pin lacks joins the pin at the version in force, and a skill that left the list drops
-out of the job run. A skill the pin already holds keeps its version until `skill_reload` or
-`skill_reload_all` moves it. A worker run reads the pin of the thread it shares with its caller.
+out of the job run. A skill the pin already holds keeps its version until `skill.reload` or
+`skill.reload_all` moves it. A worker run reads the pin of the thread it shares with its caller.
 
 The conversation is one long task, so its pin holds until a reload tool moves it on, as
 [the skill tools](#the-skill-tools) describes. Each conversation [step](./tasks.md#steps) reads the
@@ -76,29 +76,29 @@ The catalog changes only when the pin moves or when a restart changes its cap, s
 
 ## The skill tools
 
-The conversation's tool endpoint serves four skill tools: `skill_read`, `skill_reload`,
-`skill_reload_all` and `skill_write`. It serves a fifth, `skill_vendor`, when the deployment exports
+The conversation's tool endpoint serves four skill tools: `skill.read`, `skill.reload`,
+`skill.reload_all` and `skill.write`. It serves a fifth, `skill.vendor`, when the deployment exports
 to a definitions repo, as [the export](./definitions.md#the-export-to-the-definitions-repo)
-describes. `skill_read`, `skill_reload` and `skill_reload_all` act only on a skill that the calling
+describes. `skill.read`, `skill.reload` and `skill.reload_all` act only on a skill that the calling
 caller's list and pin hold.
 
-A job run whose definition lists skills also holds `skill_read`, `skill_reload`, `skill_reload_all`
+A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
 and the code tool, which mounts a listed skill under `/skills/<name>/`. A definition that lists none
-gives its job runs none of them. A job run never holds `skill_write` or `skill_vendor`, which stay
-with the conversation. A worker holds `skill_read` alone, and only when its call names a skill.
+gives its job runs none of them. A job run never holds `skill.write` or `skill.vendor`, which stay
+with the conversation. A worker holds `skill.read` alone, and only when its call names a skill.
 
 The Effect column gives the effect each tool declares, which rules match on, as
 [effects and declarations](../policy/decision-point.md#effects-and-declarations) describes.
 
 | Tool               | Effect  | Returns                                                      |
 | ------------------ | ------- | ------------------------------------------------------------ |
-| `skill_read`       | `read`  | The pinned version's instructions and file list, or one file |
-| `skill_reload`     | `note`  | The named skill's old and new version                        |
-| `skill_reload_all` | `note`  | The old and new version of each skill on the list or the pin |
-| `skill_write`      | `note`  | Applied, or the proposal's short ID, pending approval        |
-| `skill_vendor`     | `fetch` | The URL of the pull request that adds a published skill      |
+| `skill.read`       | `read`  | The pinned version's instructions and file list, or one file |
+| `skill.reload`     | `note`  | The named skill's old and new version                        |
+| `skill.reload_all` | `note`  | The old and new version of each skill on the list or the pin |
+| `skill.write`      | `note`  | Applied, or the proposal's short ID, pending approval        |
+| `skill.vendor`     | `fetch` | The URL of the pull request that adds a published skill      |
 
-`skill_read` serves the pinned version. Without a path, it returns the instructions without their
+`skill.read` serves the pinned version. Without a path, it returns the instructions without their
 frontmatter and the paths of the skill's other files. With a path, it returns that one file, and it
 refuses a path that leaves the skill's folder. Every field it returns from a skill's text is
 untrusted, because a vendored skill is someone else's text.
@@ -136,7 +136,7 @@ as written, and `disableBundledSkills` removes the bundled skills from the sessi
 
 ## Skills that nixie writes
 
-`skill_write` takes a skill's name and its complete set of files, for a new skill or a new version
+`skill.write` takes a skill's name and its complete set of files, for a new skill or a new version
 of one. The tool checks the folder against:
 
 - [the checks the seed runs](./definitions.md#skills);
@@ -145,7 +145,7 @@ of one. The tool checks the folder against:
 
 A skill that fails a folder check returns every problem as an error.
 
-`skill_write` also reads the skill's base: the version in force that the write would replace, or
+`skill.write` also reads the skill's base: the version in force that the write would replace, or
 none for a new skill. It never checks the places that the files name. Writing a skill reaches no
 one, and a skill that names a place the user never trusted takes effect like any other. The first
 call that the skill leads to, to that place, meets [the decision point](../policy/decision-point.md)
@@ -189,18 +189,18 @@ the row:
   [erasable fields](./erasable-fields.md).
 - **Lapse.** A proposal with no answer lapses after `approvals.lapse_days.skill` days, 14 by
   default. One sweep lapses the open rows of every family.
-- **Withdrawal.** A `skill_write` of a skill name that has an open proposal from the same task
+- **Withdrawal.** A `skill.write` of a skill name that has an open proposal from the same task
   withdraws that proposal, and the result names the short ID it replaced.
 
 In the next turn of the conversation, and in the inbox of a task, the model reads each settlement:
 the reason for a rejection, the short ID that a replacement took over, and for an approval an
-instruction to call `skill_reload`, because the conversation's pin holds the versions it started
+instruction to call `skill.reload`, because the conversation's pin holds the versions it started
 with. The model has no tool that lists its pending proposals; the settlement tells it what happened
 to each.
 
 ### Writes under a rule
 
-A write applies at once when an allow rule of the user's that matched the call lists `skill_write`
+A write applies at once when an allow rule of the user's that matched the call lists `skill.write`
 by its exact name in its [`tools` field](../policy/rules.md#the-rule-format). The server never
 applies a write under a tool pattern, such as `skill_*` or `*`, so a write applies only when the
 user named the tool. An edit that adds the name to an allow rule is a widening, which waits for the
@@ -211,7 +211,7 @@ rule ID.
 
 A write that passes the folder checks becomes a proposal, and never applies, in each of these cases:
 
-- The matched allow rules leave `skill_write` unnamed, such as when only the `allow-notes` rule of
+- The matched allow rules leave `skill.write` unnamed, such as when only the `allow-notes` rule of
   the [starter rules](../../../deploy/compose/definitions/rules/starter.yaml) matches the `note`
   effect.
 - Another write changed the skill after the tool read the base and before the write applies, so
@@ -232,7 +232,7 @@ the rule's ID. nixie never reverts a written skill, so the notice offers no undo
 
 ## Vendored skills
 
-`skill_vendor` copies a published skill from a public GitHub repository into the user's definitions
+`skill.vendor` copies a published skill from a public GitHub repository into the user's definitions
 repo as a pull request, and the user's merge is the review: a task reads the skill only after the
 merge and the next seed. The model passes the repository URL, the path of the skill's folder and a
 full commit SHA in the call. The tool refuses a branch, a tag or a short SHA before it fetches

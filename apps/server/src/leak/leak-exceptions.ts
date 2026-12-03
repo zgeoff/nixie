@@ -68,7 +68,6 @@ export const leakExceptions: LeakExceptions = {
       'modules/api/src/record/create-conversation-procedures.ts',
     ],
     search: [
-      'modules/tools/src/deferral/is-tool-deferred.ts',
       'modules/connectors/src/search',
       'modules/connectors/src/entries/search',
       'modules/connectors/src/types.ts',
@@ -181,6 +180,13 @@ export const leakExceptions: LeakExceptions = {
       removedBy: 'never',
       reason:
         'the phone kind of a place key, a phone number of any channel and not the phone feature',
+    },
+    {
+      where: 'modules/tools/src/tool-name/renamed-tool-names.ts',
+      names: ['listen', 'search'],
+      removedBy: 'never',
+      reason:
+        'the old names of renamed tools, which stored rules and definitions may still hold, and no feature code',
     },
     {
       where: 'libs/contract/src/contract/memory-view-contract.ts',

@@ -565,7 +565,7 @@ test('it tells the model each server with its sign-in, health and tool counts, a
 
   await ctx.mcp.list('tracker');
 
-  const result = await ctx.callTool('mcp.servers', {});
+  const result = await ctx.callTool('mcp.list_servers', {});
 
   expect(result.structuredContent).toStrictEqual({
     servers: [
@@ -698,7 +698,7 @@ test('it tells a call and the model that the grant ended, when the refresh was r
   ctx.site.refuseRefresh(true);
 
   const result = await ctx.callTool('tracker.item_get', { id: 'item-1' });
-  const servers = await ctx.callTool('mcp.servers', {});
+  const servers = await ctx.callTool('mcp.list_servers', {});
 
   expect([result, servers.structuredContent]).toStrictEqual([
     { content: [{ type: 'text', text: 'tracker needs you to sign in again' }], isError: true },

@@ -4,8 +4,8 @@ A model loop reaches nixie's tools through a tool endpoint that serves the Model
 (MCP), under [0003](../../decisions/0003-sdk-placement.md). The endpoint serves one tool run: the
 conversation, one task or one worker run, which it knows by its run ID. The model loop runs inside a
 sandbox, and the tools run on the host, so the endpoint is the one place where what the model asks
-for meets what nixie lets happen. Every call passes the tool run's tool list, the tool's input
-schema and the [decision point](../policy/decision-point.md) before it runs, and nixie records the
+for meets what nixie lets happen. A call runs only after it passes the tool run's tool list, the
+tool's input schema and the [decision point](../policy/decision-point.md), and nixie records the
 call, its decision and its result in the [event log](../core/event-log.md). `modules/tools` owns the
 endpoint and the tool registry. [Sandboxes](./sandboxes.md) covers the route a guest's connection
 takes to reach the endpoint, and [actions](../core/actions.md) covers what happens to a call that
@@ -17,10 +17,11 @@ Each tool run gets an endpoint of its own: a Unix socket of its own and a bearer
 connection arrives on decides its tool run, and the token is a second check. The sandbox adapter
 relays every guest connection to the socket of the tool run that owns the sandbox, so a guest never
 picks its tool run, whatever it claims. A request with any other token, another tool run's included,
-gets a 401. Stopping an endpoint revokes its token, closes every open stream and removes the socket,
-and an endpoint started again for the same run ID gets a fresh token. A task's endpoint can serve
-several of its task runs, so a task run that pins another version of its definition gets a new
-endpoint, as [the task of a definition](../core/definitions.md#the-task-of-a-definition) describes.
+gets a 401, except a live step token of the same tool run, which the next paragraph describes.
+Stopping an endpoint revokes its token, closes every open stream and removes the socket, and an
+endpoint started again for the same run ID gets a fresh token. A task's endpoint can serve several
+of its task runs, so a task run that pins another version of its definition gets a new endpoint, as
+[the task of a definition](../core/definitions.md#the-task-of-a-definition) describes.
 
 Each turn of the conversation is a task step, and a runner works on a step only while it holds the
 step's lease, as [steps](../core/tasks.md#steps) and
@@ -52,11 +53,11 @@ session.
 ## Deferred tools
 
 Every tool a request carries costs tokens on every call, so the endpoint lists most tools as
-deferred. The `tools/list` of a run marks each tool outside a fixed list of 18 with
-`_meta['anthropic/alwaysLoad']: false`. The 18 are the memory, notebook, log, skill, time, web
+deferred. The `tools/list` of a run marks each tool outside a fixed list of 19 with
+`_meta['anthropic/alwaysLoad']: false`. The 19 are the memory, notebook, log, skill, time, web
 fetch, search, reminder-setting, task-messaging and turn-ending tools that most turns need, and
-`modules/tools` keeps the list in one place. A tool that a connected MCP server exposes is never on
-the list.
+`call.hang_up`, so a call ends with no search first. `modules/tools` keeps the list in one place. A
+tool that a connected MCP server exposes stays deferred, even when its name matches one on the list.
 
 On a Claude profile the guest gives the CLI the `ToolSearch` tool, which turns on tool search. The
 CLI then leaves each marked tool out of the request's `tools`, and names it in a note to the model.
@@ -112,6 +113,16 @@ starts, the endpoint maps each name to the registered name, and lists each tool 
 sees each tool under its SDK name, as for any other tool. A name that no registered tool has, as its
 own name or its SDK name, stays out of the tool list, and the endpoint logs the warning
 `tools.run_tool_unknown` with the run ID and the name.
+
+Name each tool `<service>.<action>`, with the service in the singular and the action in snake_case,
+such as `memory.recall` and `calendar.create_event`. A test fails a tool whose name breaks that
+form. To rename a tool, add its old and new names to `renamedToolNames` in `modules/tools`. A tool
+list, a connection's pin or a queued action that holds the old name, or its old SDK name, then
+reaches the renamed tool. A rule, a task definition or an effects override in the definitions repo
+keeps working with the old name: the parse step puts the new name in its place, and logs the warning
+`definitions.tool_renamed` with the file, the old name and the name to write. The parse step never
+rewrites a condition that compares `tool` to an old name. It logs `definitions.tool_renamed` with
+the rule's ID, so the user can fix the condition.
 
 ## The call steps
 
@@ -181,7 +192,7 @@ covers.
 ## A failed direct call
 
 A direct tool that sets `reachesProvider` calls a provider. The Google tools that read, the search
-tool, `web_fetch` and `image.draw` set it. A call of such a tool fails in one of 4 places: the
+tool, `web.fetch` and `image.draw` set it. A call of such a tool fails in one of 4 places: the
 connection is gone, the fetcher refuses the request, the provider sends no answer, or the provider
 answers with an error. The tool reports the failure as a connector error code in the `failure` field
 of its error outcome, and the endpoint decides whether to try again and what the model reads.

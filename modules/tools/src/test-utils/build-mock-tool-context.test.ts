@@ -17,7 +17,7 @@ test('it builds the context of a run on the conversation thread with no tools', 
 test('it builds the context of a run with the fields it is given', () => {
   expect(
     buildMockToolContext({
-      run: { runID: 'run-1', thread: 'task-1', tools: ['prompt_read'] },
+      run: { runID: 'run-1', thread: 'task-1', tools: ['prompt.read'] },
       callSequence: 12,
     }),
   ).toStrictEqual({
@@ -25,7 +25,7 @@ test('it builds the context of a run with the fields it is given', () => {
       runID: 'run-1',
       thread: 'task-1',
       logThread: 'conversation',
-      tools: ['prompt_read'],
+      tools: ['prompt.read'],
       model: { model: 'test-model', profile: 'standard' },
     },
     callSequence: 12,

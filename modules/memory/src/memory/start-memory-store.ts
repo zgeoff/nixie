@@ -46,7 +46,7 @@ export async function startMemoryStore(context: MemoryContext): Promise<StartedM
       parts.moments,
       context.erasure?.register({
         ...momentErasableDescriptor,
-        ...buildMomentErasable(context, parts.moments),
+        ...buildMomentErasable(context, parts.moments, context.logIndex),
       }) ?? null,
     ),
     waitForSemanticIndex: async () => {

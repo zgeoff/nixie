@@ -35,8 +35,7 @@ from the server as extra armed triggers, so a seed leaves the reminders armed.
 
 ## Tools
 
-The conversation holds 6 tools. A task's tool list may hold `reminders.list` and none of the other
-5:
+The conversation holds 6 tools. A task's tool list may hold `reminder.list` and none of the other 5:
 
 - **`reminder.set`** takes a name, a note and a trigger. An `at` with no offset reads in the user's
   zone.
@@ -46,7 +45,7 @@ The conversation holds 6 tools. A task's tool list may hold `reminders.list` and
 - **`reminder.snooze`** takes a short ID and `until`, and holds the next fire of a recurring
   reminder until that time. `until` must lie after that fire and before the fire after it.
 - **`reminder.skip`** takes a short ID and drops the next fire of a recurring reminder.
-- **`reminders.list`** lists the reminders that wait and the one-time reminders that fired in the
+- **`reminder.list`** lists the reminders that wait and the one-time reminders that fired in the
   last day, newest set first, in pages that stop at the output limit of a recall page, with a cursor
   for the next. A task that holds it reads the same reminders as the conversation, and a task
   definition may name it. A task definition or a `task.start` that names any other reminder tool is

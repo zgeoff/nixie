@@ -16,6 +16,8 @@ import { runSeed } from '../rule/run-seed';
 import { checkSkillFiles } from '../skill/check-skill-files';
 import { readSnapshotPolicy } from '../snapshot/read-snapshot-policy';
 import { buildTestTaskSeed } from '../test-utils/build-test-task-seed';
+import { buildTestToolDeclaration } from '../test-utils/build-test-tool-declaration';
+import { seedLegacyToolNamesSeedRecord } from '../test-utils/seed-legacy-tool-names-seed-record';
 import { useStubSection } from '../test-utils/use-stub-section';
 import { writeWrittenSkill } from '../written/write-written-skill';
 import { writeWrittenSkillState } from '../written/write-written-skill-state';
@@ -583,4 +585,40 @@ test('it lists each account that is you in the snapshot as a place at self, and 
       { placeID: 'account-c', trust: 'self' },
     ],
   });
+});
+
+test('it seeds again, with nothing to change, from a seed record that holds an override and a budget under the old tool names', async () => {
+  const ctx = await setupTest();
+
+  await writeFile(join(ctx.root, 'nixie.yaml'), 'format: 5\n');
+  await writeFile(join(ctx.root, 'persona.md'), '# Persona\n');
+  await mkdir(join(ctx.root, 'effects'));
+  await mkdir(join(ctx.root, 'budgets'));
+  await writeFile(join(ctx.root, 'effects', 'web.yaml'), 'web.fetch:\n  remove: [send]\n');
+
+  await writeFile(
+    join(ctx.root, 'budgets', 'search.yaml'),
+    'web.search-day:\n  counts: tool:web.search\n  limit: 8\n  period: day\n',
+  );
+
+  const policy = { rules: [], tools: [buildTestToolDeclaration('web.fetch')] };
+
+  const first = await runSeed({
+    tasks: buildTestTaskSeed(),
+    log: ctx.log,
+    source: ctx.source,
+    buildPolicy: () => policy,
+  });
+
+  invariant(first.inForce);
+
+  await seedLegacyToolNamesSeedRecord(ctx.log, {
+    sequence: first.inForce.recordSequence,
+    effects: { 'web.fetch': 'web_fetch' },
+    budget: { id: 'search-day', counts: 'tool:search' },
+  });
+
+  const again = await runInForceSeed({ log: ctx.log, buildPolicy: () => policy });
+
+  expect(again.status).toBe('unchanged');
 });

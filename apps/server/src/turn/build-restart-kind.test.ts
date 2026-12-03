@@ -150,7 +150,7 @@ test('it names every change on the one line, tools removed included', async () =
 
   await writeStartRecord(
     ctx.context,
-    { tools: ['web_fetch', 'event_log_read'], personaVersion: 'sha256:persona-2' },
+    { tools: ['web.fetch', 'event_log_read'], personaVersion: 'sha256:persona-2' },
     '0.12.0',
   );
 
@@ -163,7 +163,7 @@ test('it names every change on the one line, tools removed included', async () =
   ).toStrictEqual([
     [
       'nixie restarted on version 0.12.0 (was 0.11.0).',
-      '  Changed for you: new tools: event_log_read, web_fetch; removed tools: memory_search; persona updated.',
+      '  Changed for you: new tools: event_log_read, web.fetch; removed tools: memory_search; persona updated.',
     ].join('\n'),
   ]);
 });

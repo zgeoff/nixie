@@ -38,14 +38,14 @@ export function buildTasksRunsTool(
   messaging: Pick<TaskMessaging, 'directory'>,
 ): ToolDefinition {
   return {
-    name: 'tasks.runs',
+    name: 'task.list_runs',
     description:
       'Lists the task runs that have ended, newest first: for each one its run ID, the task ID ' +
       'and name, its source (started for a task you started, schedule or one-off for a task of a ' +
       'definition), when it started and ended in UTC, its outcome and its report. The outcome is ' +
       'done when the run reported or had no work, closed when it was closed or stopped, and ' +
       'failed when it failed or reached a limit. Use it to check that a one-off or a scheduled ' +
-      'task ran. Pass definition (an ID that tasks.definitions gives) to list the runs of one ' +
+      'task ran. Pass definition (an ID that task.list_definitions gives) to list the runs of one ' +
       'definition, outcome to list one outcome, and since (an ISO 8601 date-time with an offset ' +
       'or Z) to list the runs that ended at or after it. A listed report is only its first ' +
       'line, clipped to 200 characters, and isReportClipped says when text was left out. Pass ' +
@@ -148,7 +148,8 @@ export function buildTasksRunsTool(
       if (input.cursor !== undefined && before === null) {
         return {
           status: 'error',
-          message: 'that cursor is not one tasks.runs gave; call tasks.runs again with no cursor',
+          message:
+            'that cursor is not one task.list_runs gave; call task.list_runs again with no cursor',
         };
       }
 
@@ -186,7 +187,7 @@ async function readOneRun(
   if (run === null || run.ended === null) {
     return {
       status: 'error' as const,
-      message: `no ended task run has the ID ${reportID}; call tasks.runs with no run to see the IDs`,
+      message: `no ended task run has the ID ${reportID}; call task.list_runs with no run to see the IDs`,
     };
   }
 

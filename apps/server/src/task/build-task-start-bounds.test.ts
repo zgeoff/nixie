@@ -68,13 +68,13 @@ test('it names each conversation tool by its name', () => {
     buildMockModelsConfig(),
     [],
     [
-      buildMockToolDefinition({ name: 'skill_read' }),
-      buildMockToolDefinition({ name: 'skill_reload' }),
+      buildMockToolDefinition({ name: 'skill.read' }),
+      buildMockToolDefinition({ name: 'skill.reload' }),
     ],
     { start: 'wake', definition: 'next_turn' },
   );
 
-  expect(bounds.conversationTools).toStrictEqual(['skill_read', 'skill_reload']);
+  expect(bounds.conversationTools).toStrictEqual(['skill.read', 'skill.reload']);
 });
 
 test('it never offers a task the tool that proposes a mandate', () => {
@@ -83,7 +83,7 @@ test('it never offers a task the tool that proposes a mandate', () => {
     [],
     [
       buildMockToolDefinition({ name: 'skills.list' }),
-      buildMockToolDefinition({ name: 'rules.propose_mandate' }),
+      buildMockToolDefinition({ name: 'rule.propose_mandate' }),
     ],
     { start: 'wake', definition: 'next_turn' },
   );

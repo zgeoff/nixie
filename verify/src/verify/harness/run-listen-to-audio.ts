@@ -15,7 +15,7 @@ export function runListenToAudio(model: ReplyQueue, listen: ListenInput): number
   model.addReplies(
     {
       toolUse: {
-        name: 'mcp__nixie__listen',
+        name: 'mcp__nixie__audio_listen',
         input: (body) => ({
           audio: { eventID: findDroppedAudioEventID(body) ?? '', number: 1 },
           question: listen.question,

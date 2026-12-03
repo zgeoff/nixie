@@ -2,7 +2,7 @@ import { buildGeminiAudio } from '@heynixie/audio-gemini';
 import invariant from 'tiny-invariant';
 import type { ConversationListen } from '../conversation/types';
 import type { ListenSettings } from '../server/create-listen-settings';
-import { buildStubAudioListener } from '../test/build-stub-audio-listener';
+import { buildStubAudioListener } from '../test-utils/build-stub-audio-listener';
 
 interface ListenPartOptions {
   readonly listenSettings: ListenSettings | null;

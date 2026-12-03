@@ -88,7 +88,7 @@ test('it joins a running session by its short ID, binds it, and sends it nothing
     state: 'idle',
   });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   const shortID = listed.outcome.status === 'ok' ? JSON.stringify(listed.outcome.result) : '';
   const session = /"id":"(?<id>[^"]+)"/u.exec(shortID)?.groups?.['id'] ?? '';
@@ -141,7 +141,7 @@ test('it refuses a second join of a session that an open coding task binds', asy
     state: 'idle',
   });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   const session = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'] ?? '';
   const join = { brief: 'Watch for a question.', session };
@@ -168,7 +168,7 @@ test.each([
     state: 'idle',
   });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   const session = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'] ?? '';
 
@@ -195,7 +195,7 @@ test('it refuses to join a short ID that names no session', async () => {
 
   expect(joined.outcome).toStrictEqual({
     status: 'error',
-    message: 'No session has the ID cs4k. Call coding.sessions for the IDs.',
+    message: 'No session has the ID cs4k. Call coding.list_sessions for the IDs.',
   });
 });
 
@@ -236,7 +236,7 @@ test('it ends the task as done with a report when the system refuses the spawn',
   });
 });
 
-test('it lists the session of each coding task for tasks.list, and no meters', async () => {
+test('it lists the session of each coding task for task.list, and no meters', async () => {
   const ctx = await setupTest();
   const claim = await ctx.claimConversation();
 
@@ -262,7 +262,7 @@ test('it lists the session of each coding task for tasks.list, and no meters', a
   });
 });
 
-test('it shows a task that coding.start started in tasks.list under the runner atc', async () => {
+test('it shows a task that coding.start started in task.list under the runner atc', async () => {
   const ctx = await setupTest();
   const claim = await ctx.claimConversation();
 
@@ -273,7 +273,7 @@ test('it shows a task that coding.start started in tasks.list under the runner a
   });
 
   const outcome = await buildTasksListTool(ctx.context, { directory: [] }).run(
-    buildMockToolCall({ tool: 'tasks.list', input: { runner: 'atc' } }),
+    buildMockToolCall({ tool: 'task.list', input: { runner: 'atc' } }),
     buildMockToolContext({ run: { thread: 'conversation' } }),
   );
 

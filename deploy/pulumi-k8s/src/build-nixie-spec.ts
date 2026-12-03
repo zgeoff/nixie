@@ -3,6 +3,19 @@ import type { Input } from '@pulumi/pulumi';
 
 export const nixieLabels = { app: 'nixie' };
 
+// A pod that mounts nixie's ReadWriteOnce data volume must run on nixie's node, or it stays pending
+// on a cluster of more than one node.
+export const nixieNodeAffinity: types.input.core.v1.Affinity = {
+  podAffinity: {
+    requiredDuringSchedulingIgnoredDuringExecution: [
+      {
+        labelSelector: { matchLabels: nixieLabels },
+        topologyKey: 'kubernetes.io/hostname',
+      },
+    ],
+  },
+};
+
 export interface NixieSpecInputs {
   readonly image: Input<string>;
   readonly serviceName: Input<string>;
@@ -31,6 +44,9 @@ export function buildNixieSpec(inputs: NixieSpecInputs): types.input.apps.v1.Sta
     template: {
       metadata: { labels: nixieLabels },
       spec: {
+        // nixie never calls the Kubernetes API
+        automountServiceAccountToken: false,
+
         // nixie's step grace, so a stop lets its steps in flight commit
         terminationGracePeriodSeconds: 60,
 
@@ -142,6 +158,7 @@ function buildNixieContainer(image: Input<string>): types.input.core.v1.Containe
 
 export const definitionsDeployKeyKey = 'ssh';
 export const definitionsKnownHostsKey = 'known_hosts';
+const gitSyncPort = 8081;
 
 const gitSyncImage =
   'registry.k8s.io/git-sync/git-sync:v4.7.1@sha256:c5e1976da735bf0b53979f079a07475d77174c51863cd084e928ff6074480717';
@@ -168,7 +185,14 @@ function buildGitSyncContainer(
         name: 'GITSYNC_SSH_KNOWN_HOSTS_FILE',
         value: `/etc/git-secret/${definitionsKnownHostsKey}`,
       },
+
+      // a failed fetch retries in place, where the default would crash-loop the container
+      { name: 'GITSYNC_MAX_FAILURES', value: '-1' },
+      { name: 'GITSYNC_HTTP_BIND', value: `:${gitSyncPort}` },
+      { name: 'GITSYNC_HTTP_METRICS', value: 'true' },
     ],
+    ports: [{ name: 'git-sync', containerPort: gitSyncPort }],
+    readinessProbe: { httpGet: { path: '/', port: 'git-sync' }, periodSeconds: 10 },
     volumeMounts: [
       { name: 'definitions', mountPath: definitionsRoot },
       { name: 'definitions-key', mountPath: '/etc/git-secret', readOnly: true },

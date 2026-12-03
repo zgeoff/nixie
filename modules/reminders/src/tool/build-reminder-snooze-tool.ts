@@ -17,7 +17,7 @@ export function buildReminderSnoozeTool(context: RemindersContext): ToolDefiniti
     name: 'reminder.snooze',
     description:
       'Holds the next fire of a recurring reminder until a time, so it fires then and not at its ' +
-      'slot. Pass its ID from reminders.list and `until`, an ISO 8601 date and time, read in the ' +
+      'slot. Pass its ID from reminder.list and `until`, an ISO 8601 date and time, read in the ' +
       "owner's zone when it holds no offset. `until` must lie after the fire and before the fire " +
       'after it. It writes no new version: the reminder, its schedule and its history stay as ' +
       'they are. Returns the next 3 fires. A one-time reminder, a reminder that already fired ' +

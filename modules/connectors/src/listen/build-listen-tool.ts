@@ -106,7 +106,7 @@ export interface ListenToolOptions {
 
 export function buildListenTool(options: ListenToolOptions): ToolDefinition {
   return {
-    name: 'listen',
+    name: 'audio.listen',
     description:
       `Listens to an audio file that ${options.ownerName} dropped into the chat, a song or a voice ` +
       'memo, and answers your question about what it sounds like or says. Name the file by the ' +

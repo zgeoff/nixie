@@ -79,7 +79,7 @@ function setupTest() {
         return {
           name: last.name,
           result:
-            last.name === 'proposals.withdraw'
+            last.name === 'proposal.withdraw'
               ? z.object({ structuredContent: z.unknown() }).parse(JSON.parse(last.result))
                   .structuredContent
               : parseFencedResult(answer),
@@ -208,7 +208,7 @@ test('it withdraws an open proposal of the caller by its short ID, and the list 
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.withdraw', input: { proposalID: proposed.shortID } } },
+    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
     { text: 'Withdrawn.' },
   );
 
@@ -217,7 +217,7 @@ test('it withdraws an open proposal of the caller by its short ID, and the list 
   const withdrawn = ctx.readLastResult();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.pending', input: {} } },
+    { toolUse: { name: 'proposal.list_pending', input: {} } },
     { text: 'Nothing waits.' },
   );
 
@@ -236,9 +236,9 @@ test('it says a proposal is closed when the caller withdraws it a second time', 
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.withdraw', input: { proposalID: proposed.shortID } } },
+    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
     { text: 'Withdrawn.' },
-    { toolUse: { name: 'proposals.withdraw', input: { proposalID: proposed.shortID } } },
+    { toolUse: { name: 'proposal.withdraw', input: { proposalID: proposed.shortID } } },
     { text: 'Closed already.' },
   );
 

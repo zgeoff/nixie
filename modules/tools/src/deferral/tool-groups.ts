@@ -2,7 +2,7 @@ import type { ToolGroup } from './types';
 
 const forgettingGroup: ToolGroup = {
   id: 'forgetting',
-  names: ['forget.', 'log.forget', 'notebook.forget', 'phone.forget'],
+  names: ['forget.', 'notebook.forget', 'phone.forget'],
   buildText: () =>
     'erase a message, a note or a text for good, and finish an erase that got stuck.',
 };
@@ -29,7 +29,7 @@ const leading: readonly ToolGroup[] = [
   },
   {
     id: 'devices',
-    names: ['device.', 'devices.'],
+    names: ['device.'],
     buildText: (ownerName) => `${ownerName}'s screens, to show things on.`,
   },
   {
@@ -44,14 +44,14 @@ const leading: readonly ToolGroup[] = [
 const trailing: readonly ToolGroup[] = [
   {
     id: 'permissions',
-    names: ['places.', 'proposals.', 'rules.', 'contacts.'],
+    names: ['place.', 'proposal.', 'rule.', 'contact.'],
     buildText: (ownerName) =>
       `ask ${ownerName} to let you do more, such as trust a website or allow a kind of action for a while.`,
   },
   forgettingGroup,
   {
     id: 'your prompts',
-    names: ['prompt_read', 'prompt_write'],
+    names: ['prompt.'],
     buildText: () => 'read the instructions nixie gives you.',
   },
 ];
@@ -66,12 +66,12 @@ const placed: readonly ToolGroup[] = [
   },
   {
     id: 'reminders',
-    names: ['reminder.', 'reminders.'],
+    names: ['reminder.'],
     buildText: () => 'set and change reminders for anything owed by a time.',
   },
   {
     id: 'skills',
-    names: ['skill_write', 'skill_reload', 'skill_reload_all', 'skill_vendor'],
+    names: ['skill.write', 'skill.reload', 'skill.reload_all', 'skill.vendor'],
     buildText: () => 'write a procedure into a skill for a job.',
   },
   {
@@ -87,7 +87,7 @@ const placed: readonly ToolGroup[] = [
   },
   {
     id: 'tasks',
-    names: ['task.', 'tasks.', 'worker.'],
+    names: ['task.', 'worker.'],
     buildText: () => 'start a task for work that should run on its own, and manage your tasks.',
   },
 ];

@@ -10,7 +10,7 @@ export interface PaidBudgetSpend {
   // the paid tool whose built-in budget is charged
   readonly tool: string;
 
-  // the budget that takes the charge, such as search-day
+  // the budget that takes the charge, such as web.search-day
   readonly budgetID: string;
   readonly amountMicros: number;
 }

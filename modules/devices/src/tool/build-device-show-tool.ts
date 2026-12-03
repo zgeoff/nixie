@@ -13,7 +13,7 @@ import { writeShow } from './write-show';
 const showInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
     content: screenContentInput,
     minutes: {
       type: 'integer',

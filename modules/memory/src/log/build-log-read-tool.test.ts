@@ -3,14 +3,17 @@ import { writeRecords } from '@heynixie/log/records';
 import { removeTestRecordKey } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
+import type { KyselyPlugin } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { startTestMemory } from '../test-utils';
+import { startTestMemory, waitForLogIndex } from '../test-utils';
 import { buildMockToolContext } from '../test-utils/build-mock-tool-context';
+import { buildStubSemanticSearch } from '../test-utils/build-stub-semantic-search';
 import { writeOwnerMessageRecord } from '../test-utils/write-owner-message-record';
 import { writeReplyRecord } from '../test-utils/write-reply-record';
 import type { LogReadScanLimits } from './build-log-read-tool';
 import { buildLogReadTool } from './build-log-read-tool';
+import { startLogIndex } from './start-log-index';
 
 async function setupTest(scanLimits?: LogReadScanLimits) {
   const memory = await startTestMemory();
@@ -30,14 +33,57 @@ async function setupTest(scanLimits?: LogReadScanLimits) {
       })),
     );
 
-  const tool = buildLogReadTool(memory.log, () => Promise.resolve(new Map()), scanLimits);
+  const writeFillerOwnerMessages = (count: number) =>
+    writeRecords(
+      memory.log,
+      Array.from({ length: count }, (_, index) => ({
+        kind: 'owner_message' as const,
+        definitions: { snapshotHash: 'sha256:test' },
+        thread: 'conversation',
+        erasable: { text: `Nothing to see in message ${index}`, spans: [] },
+      })),
+    );
+
+  const tool = buildLogReadTool(memory.log, () => Promise.resolve(new Map()), null, scanLimits);
   const registered = buildToolRegistry([tool]).findTool('log.read');
 
   invariant(registered, 'the registry holds log.read');
 
+  const startBuildingTool = async () => {
+    const index = await startLogIndex({
+      log: memory.log,
+      semanticSearch: buildStubSemanticSearch([
+        ['loaf', 'bakery', 'bread'],
+        ['engine', 'garage', 'car'],
+      ]),
+    });
+
+    memory.defer(() => index.stop());
+
+    return {
+      index,
+      tool: buildLogReadTool(memory.log, () => Promise.resolve(new Map()), index, scanLimits),
+    };
+  };
+
+  const startIndexedTool = async () => {
+    const building = await startBuildingTool();
+
+    await waitForLogIndex(building.index, 'meaning');
+
+    return building.tool;
+  };
+
+  const writeOwner = (text: string) =>
+    writeOwnerMessageRecord(memory.log, { thread: 'conversation', text, spans: [] });
+
   return {
     log: memory.log,
+    startIndexedTool,
+    startBuildingTool,
+    writeOwner,
     writeFillerReplies,
+    writeFillerOwnerMessages,
     tool,
     parseInput: registered.parseInput,
   };
@@ -1087,4 +1133,462 @@ test('it keeps a page of long tool results under the byte limit and pages on wit
   expect(sizes).toSatisfyAll((size: number) => size <= recallPageLimitBytes);
   expect(eventIDs).toHaveLength(50);
   expect(new Set(eventIDs).size).toBe(50);
+});
+
+test('it finds a match far past both scan ceilings once the index is built', async () => {
+  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 10 });
+
+  await ctx.writeFillerReplies(200);
+
+  const deep = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'The ferry leaves from pier nine',
+    spans: [],
+  });
+
+  const scan = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { query: 'ferry pier' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  const building = await ctx.startBuildingTool();
+
+  await waitForLogIndex(building.index, 'words');
+
+  const indexed = await building.tool.run(
+    { callID: 'call-2', tool: 'log.read', input: { query: 'ferry pier' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(scan).toMatchObject({ status: 'ok', record: { eventIDs: [] } });
+  expect(indexed).toMatchObject({ status: 'ok', record: { eventIDs: [String(deep)], next: null } });
+});
+
+test('it scans while the index is still building, and finds the match once it is built', async () => {
+  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
+
+  await ctx.writeFillerReplies(30);
+
+  const deep = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'The ferry leaves from pier nine',
+    spans: [],
+  });
+
+  const building = await ctx.startBuildingTool();
+
+  const during = await building.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { query: 'ferry pier' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  await waitForLogIndex(building.index, 'words');
+
+  const after = await building.tool.run(
+    { callID: 'call-2', tool: 'log.read', input: { query: 'ferry pier' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(during).toMatchObject({
+    status: 'ok',
+    result: { entries: [], note: expect.stringContaining('Stopped early') },
+  });
+
+  expect(after).toMatchObject({ status: 'ok', record: { eventIDs: [String(deep)], next: null } });
+});
+
+test('it says meaning search is still being built while the index builds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOwner('The loaf came out golden');
+
+  const building = await ctx.startBuildingTool();
+
+  const during = await building.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { about: 'bakery' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(during).toMatchObject({
+    status: 'error',
+    message: expect.stringContaining('still being built'),
+  });
+});
+
+test('it pages a word search from the newest match with the cursor of the page', async () => {
+  const ctx = await setupTest();
+
+  const first = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Tea at four',
+    spans: [],
+  });
+
+  const second = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Tea at five',
+    spans: [],
+  });
+
+  const third = await writeOwnerMessageRecord(ctx.log, {
+    thread: 'conversation',
+    text: 'Tea at six',
+    spans: [],
+  });
+
+  const tool = await ctx.startIndexedTool();
+
+  const pageOne = await tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { query: 'tea', limit: 2 }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  const pageTwo = await tool.run(
+    {
+      callID: 'call-2',
+      tool: 'log.read',
+      input: { query: 'tea', limit: 2, after: `w${String(second)}` },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(pageOne).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(third), String(second)], next: `w${String(second)}` },
+  });
+
+  expect(pageTwo).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(first)], next: null },
+  });
+});
+
+test('it keeps from, to and include on a word search', async () => {
+  const ctx = await setupTest();
+
+  setSystemTime(new Date(Date.UTC(2026, 9, 11, 9)));
+
+  await ctx.writeOwner('Tea on the eleventh');
+
+  await writeReplyRecord(ctx.log, 'Tea was brewing on the eleventh');
+
+  setSystemTime(new Date(Date.UTC(2026, 9, 12, 9)));
+
+  await ctx.writeOwner('Tea on the twelfth');
+
+  const reply = await writeReplyRecord(ctx.log, 'Tea is brewing on the twelfth');
+
+  setSystemTime(new Date(Date.UTC(2026, 9, 13, 9)));
+
+  await ctx.writeOwner('Tea on the thirteenth');
+
+  await writeReplyRecord(ctx.log, 'Tea will brew on the thirteenth');
+
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'tea', from: '2026-10-12', to: '2026-10-13', include: ['assistant'] },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({ status: 'ok', record: { eventIDs: [String(reply)] } });
+});
+
+test('it ranks the messages that match about, best first, with a cursor that survives a forget', async () => {
+  const ctx = await setupTest();
+  const older = await ctx.writeOwner('The loaf of the old days');
+
+  await ctx.writeOwner('The engine needs a belt');
+
+  const mixed = await ctx.writeOwner('The loaf waits in the garage');
+  const newer = await ctx.writeOwner('The loaf of the new days');
+  const tool = await ctx.startIndexedTool();
+
+  const pageOne = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { about: 'a trip to the bakery', limit: 1 },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  const cursor = z.object({ result: z.object({ next: z.string() }) }).parse(pageOne).result.next;
+
+  await removeTestRecordKey(ctx.log, older);
+
+  const pageTwo = await tool.run(
+    {
+      callID: 'call-2',
+      tool: 'log.read',
+      input: { about: 'a trip to the bakery', limit: 2, after: cursor },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect({ one: pageOne, two: pageTwo }).toMatchObject({
+    one: { status: 'ok', record: { eventIDs: [String(newer)] } },
+    two: { status: 'ok', record: { eventIDs: [String(mixed)], next: null } },
+  });
+});
+
+test('it answers about with an error when the tool has no index', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { about: 'bakery' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'meaning search is not available here: pass query with words the entry holds',
+  });
+});
+
+test('it refuses a call with both about and query', async () => {
+  const ctx = await setupTest();
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { about: 'bakery', query: 'loaf' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toStrictEqual({
+    status: 'error',
+    message: 'pass either about or query, not both',
+  });
+});
+
+test('it scans a query when include names tool results', async () => {
+  const ctx = await setupTest();
+
+  const [result] = await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'The locker code is 2291.' } },
+    },
+  ]);
+
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'locker', include: ['tools'] },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(result?.sequence)] },
+  });
+});
+
+test('it refuses a search cursor on a read of one whole entry', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.writeOwner('The loaf of the old days');
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { record: String(sequence), after: 'm1_1' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({ status: 'error' });
+});
+
+test('it refuses the cursor of a word search while the index is not ready to continue it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOwner('Tea at four');
+
+  const outcome = await ctx.tool.run(
+    { callID: 'call-1', tool: 'log.read', input: { query: 'tea', after: 'w1' }, toolUseID: null },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({ status: 'error' });
+});
+
+test('it answers the owner matches from the index when include holds tools beside owner', async () => {
+  const ctx = await setupTest({ scanLimit: 5, emptySearchScanLimit: 20 });
+
+  await ctx.writeFillerOwnerMessages(30);
+
+  const match = await ctx.writeOwner('The ferry leaves from pier nine');
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry pier', include: ['owner', 'tools'] },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(match)], next: 't0' },
+  });
+});
+
+test('it scans only the tool results after the owner matches, with the cursor of the tail', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeOwner('The ferry leaves from pier nine');
+
+  const [toolRecord] = await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'ferry timetable for pier ten' } },
+    },
+  ]);
+
+  invariant(toolRecord, 'the log wrote the tool result');
+
+  const tool = await ctx.startIndexedTool();
+
+  const tail = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry pier', include: ['owner', 'tools'], after: 't0' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(tail).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(toolRecord.sequence)], next: null },
+  });
+});
+
+test('it scans the tool results at once when no owner message holds the words', async () => {
+  const ctx = await setupTest();
+
+  const [toolRecord] = await writeRecords(ctx.log, [
+    {
+      kind: 'tool_result' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      erasable: { result: { page: 'ferry timetable for pier ten' } },
+    },
+  ]);
+
+  invariant(toolRecord, 'the log wrote the tool result');
+
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry pier', include: ['owner', 'tools'] },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    record: { eventIDs: [String(toolRecord.sequence)] },
+  });
+});
+
+test('it refuses the cursor of a tail when the read has no owner or assistant type to answer first', async () => {
+  const ctx = await setupTest();
+  const tool = await ctx.startIndexedTool();
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'ferry', include: ['tools'], after: 't0' },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  expect(outcome).toMatchObject({ status: 'error' });
+});
+
+test('it decrypts only the records that a full page shows', async () => {
+  const ctx = await setupTest();
+
+  const unwrappedKeyIDs = new Set<string>();
+
+  const countKeysPlugin: KyselyPlugin = {
+    transformQuery: (args) => args.node,
+    transformResult: (args) => {
+      for (const row of args.result.rows) {
+        if (typeof row === 'object' && row !== null && 'wrapped' in row) {
+          unwrappedKeyIDs.add(String(row['key_id']));
+        }
+      }
+
+      return Promise.resolve(args.result);
+    },
+  };
+
+  const countedLog = {
+    ...ctx.log,
+    writer: { ...ctx.log.writer, keys: ctx.log.writer.keys.withPlugin(countKeysPlugin) },
+  };
+
+  for (let count = 0; count < 20; count += 1) {
+    await ctx.writeOwner(`Harbor note ${String(count)} ${'x'.repeat(5000)}`);
+  }
+
+  const building = await ctx.startBuildingTool();
+
+  await waitForLogIndex(building.index, 'meaning');
+
+  const tool = buildLogReadTool(countedLog, () => Promise.resolve(new Map()), building.index);
+
+  const outcome = await tool.run(
+    {
+      callID: 'call-1',
+      tool: 'log.read',
+      input: { query: 'harbor', limit: 20 },
+      toolUseID: null,
+    },
+    buildMockToolContext(),
+  );
+
+  invariant(outcome.status === 'ok', 'the read is accepted');
+
+  const shown = z.object({ entries: z.array(z.unknown()) }).parse(outcome.result).entries.length;
+
+  expect(shown).toBeLessThan(20);
+  expect(unwrappedKeyIDs.size).toBe(shown);
 });

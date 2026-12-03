@@ -3,7 +3,7 @@ import { readRecords } from '@heynixie/log/records';
 import { readRecordForgetPreview } from '@heynixie/memory';
 import type { BodyFields, BodyFieldsRequest } from '@heynixie/policy/action';
 
-export const forgetToolName = 'log.forget';
+export const forgetToolName = 'forget.message';
 
 // The card of a record's removal shows what goes: the record's kind and text, and how many moments
 // and memory items go with it. The text is read when the card is read, and no record keeps a copy.

@@ -25,7 +25,7 @@ async function setupTest() {
 test('it refuses a device that does not exist', async () => {
   const ctx = await setupTest();
 
-  const outcome = await ctx.call('device.sendToPage', {
+  const outcome = await ctx.call('device.send_to_page', {
     device: 'zz9plural1',
     region: 'pond',
     data: { ripples: 3 },
@@ -37,7 +37,7 @@ test('it refuses a device that does not exist', async () => {
 test('it refuses a region that the layout does not name', async () => {
   const ctx = await setupTest();
 
-  const outcome = await ctx.call('device.sendToPage', {
+  const outcome = await ctx.call('device.send_to_page', {
     device: ctx.device.deviceID,
     region: 'garden',
     data: { ripples: 3 },
@@ -55,7 +55,7 @@ test('it refuses a region that shows no page', async () => {
     content: { kind: 'markdown', markdown: 'Ripples' },
   });
 
-  const outcome = await ctx.call('device.sendToPage', {
+  const outcome = await ctx.call('device.send_to_page', {
     device: ctx.device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -69,7 +69,7 @@ test('it hands a message to the open stream of the device', async () => {
 
   await ctx.fillPage();
 
-  const outcome = await ctx.call('device.sendToPage', {
+  const outcome = await ctx.call('device.send_to_page', {
     device: ctx.device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -89,7 +89,7 @@ test('it refuses an offline device and keeps a retained message for its next str
   await ctx.fillPage();
   await ctx.closeStream(ctx.device.deviceID, ctx.stream);
 
-  const outcome = await ctx.call('device.sendToPage', {
+  const outcome = await ctx.call('device.send_to_page', {
     device: ctx.device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -115,7 +115,7 @@ test('it keeps no message that was not retained', async () => {
   await ctx.fillPage();
   await ctx.closeStream(ctx.device.deviceID, ctx.stream);
 
-  await ctx.call('device.sendToPage', {
+  await ctx.call('device.send_to_page', {
     device: ctx.device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -136,7 +136,7 @@ test('it fails a message past 16 KiB', async () => {
 
   await ctx.fillPage();
 
-  const outcome = await ctx.call('device.sendToPage', {
+  const outcome = await ctx.call('device.send_to_page', {
     device: ctx.device.deviceID,
     region: 'pond',
     data: 'x'.repeat(16 * 1024),

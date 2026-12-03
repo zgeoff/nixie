@@ -55,7 +55,7 @@ test('it destroys the code sandboxes of every code call on the thread, and no ot
 
   await ctx.writeCall('task-1', 'call-1', 'code.run');
   await ctx.writeCall('task-1', 'call-2', 'code.run');
-  await ctx.writeCall('task-1', 'call-4', 'web_fetch');
+  await ctx.writeCall('task-1', 'call-4', 'web.fetch');
   await ctx.writeCall('task-2', 'call-3', 'code.run');
   await ctx.cleanup.destroyForThread('task-1');
 

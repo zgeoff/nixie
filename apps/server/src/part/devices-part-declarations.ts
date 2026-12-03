@@ -41,7 +41,7 @@ export const devicesPartDeclarations: readonly AnyPartDeclaration<ServerPartValu
     },
   },
   {
-    // A device that goes online or offline wakes the model when the list that devices.watch set
+    // A device that goes online or offline wakes the model when the list that device.watch set
     // names the change.
     name: 'device_wakes',
     feature: 'devices',

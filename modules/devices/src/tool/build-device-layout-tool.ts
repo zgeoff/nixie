@@ -13,7 +13,7 @@ import { writeLayout } from './write-layout';
 const layoutInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
     columns: {
       type: 'array',
       items: { type: 'string' },

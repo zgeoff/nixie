@@ -2,7 +2,7 @@ import type { LogRecord as ContractRecord } from '@heynixie/contract';
 import type { LogRecord } from '@heynixie/log/records';
 import { placesNarrowedCodec } from '@heynixie/policy/place';
 
-// The notice of a places.narrow call, with the place's key or short ID from the lookup. A removal
+// The notice of a place.narrow call, with the place's key or short ID from the lookup. A removal
 // holds no level.
 export function toPlaceNarrowed(
   record: LogRecord,

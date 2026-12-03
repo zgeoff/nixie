@@ -74,7 +74,11 @@ async function setupTest() {
     return {
       ...listen,
       readSpentMicros: async () => {
-        const ledger = await readBudgetLedger(listen.log.writer.db, listen.budgets, 'listen-day');
+        const ledger = await readBudgetLedger(
+          listen.log.writer.db,
+          listen.budgets,
+          'audio.listen-day',
+        );
 
         return ledger?.spentMicros;
       },

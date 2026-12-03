@@ -10,15 +10,21 @@ export interface StubSemanticSearch extends SemanticSearch {
 export function buildStubSemanticSearch(
   topics: readonly (readonly string[])[],
   queryFailure?: Error,
+  documentFailure?: Error,
 ): StubSemanticSearch {
   const stub = buildStubEncoder(topics);
 
   return {
     encoder: {
-      encode: (texts, kind) =>
-        queryFailure !== undefined && kind === 'query'
-          ? Promise.reject(queryFailure)
-          : stub.encode(texts, kind),
+      encode: (texts, kind) => {
+        if (queryFailure !== undefined && kind === 'query') {
+          return Promise.reject(queryFailure);
+        }
+
+        return documentFailure !== undefined && kind === 'document'
+          ? Promise.reject(documentFailure)
+          : stub.encode(texts, kind);
+      },
     },
     onError: mock<(error: unknown) => void>(),
   };

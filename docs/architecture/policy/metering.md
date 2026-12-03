@@ -60,7 +60,7 @@ Each count converts to whole micros, and never rounds a positive amount to nothi
 
 The `spend_ledger` table holds the money counts that nixie writes, one row per counter, unit, period
 kind and period start. A row's `ledger_key` joins the four, such as
-`budget:search-day|micros:USD|day|2026-10-16`. The row's `amount` is an integer. Projections of
+`budget:web.search-day|micros:USD|day|2026-10-16`. The row's `amount` is an integer. Projections of
 records write every row. A budget's rows come from the `budget.charged` and `budget.credited`
 records on no thread, and the rows of a task run and a worker run come from the records in the next
 paragraphs. A rebuild from the records reproduces every row.
@@ -182,7 +182,7 @@ the model never reads a rate or a dollar figure.
 | Spend        | The gateway's count                                 | The ledger                                                                         |
 | ------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | a model call | the day and the month of its route and its provider | a task run's calls: `task_run`; a worker run's: `worker_run`; a conversation's: no |
-| a search     | no                                                  | `budget:search-day`, `budget:search-month`                                         |
+| a search     | no                                                  | `budget:web.search-day`, `budget:web.search-month`                                 |
 | a picture    | no                                                  | `budget:image.draw-day`, `budget:image.draw-month`                                 |
 
 A model reply charges the gateway's count of its route and of its provider when it arrives. A task

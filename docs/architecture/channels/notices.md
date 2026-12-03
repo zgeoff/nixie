@@ -91,17 +91,19 @@ The notifier remembers the notice on screen, and a restart forgets it.
 
 The `push-webpush` adapter answers each send with a status. A 404 or a 410 means the subscription is
 gone, and the notifier removes the row that holds the same endpoint and keys, so an answer about an
-old subscription never deletes the one that replaced it. A 429, a 5xx or no answer is a retry, after
-the wait the push service names or a default wait, and the notifier tries again up to 3 times in
-all, sending only to the subscriptions that are still stored. Every other answer is a failure, which
-the notifier logs by status alone.
+old subscription never deletes the one that replaced it. A 429 or a 5xx is a retry, after the wait
+the push service names or a default wait, and the notifier tries again up to 3 times in all, sending
+only to the subscriptions that are still stored. Every other answer is a failure, and so is a post
+that gets no answer or that the proxy refuses. The notifier logs a failure by status alone.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes
-from the browser, so the adapter posts only to a host that the composition root's check finds to
-resolve to public addresses alone, and answers `failed` for any other. The private key never appears
-in a record, a log line, an error or a notice: the adapter turns every error into a status and
-returns nothing else.
+from the browser, so that `fetch` sends every post through a proxy that resolves the host once and
+connects only to an address it checks as public. The `fetch` passes Bun's `respectNoProxy: false`.
+Without it, Bun skips even an explicit proxy for a host that `NO_PROXY` or `no_proxy` lists, so a
+broad list would let a post reach a private address. The private key never appears in a record, a
+log line, an error or a notice: the adapter turns every error into a status and returns nothing
+else.
 
 ## Settings
 

@@ -9,7 +9,7 @@ const readArguments = z.object({ name: z.string(), path: z.string().optional() }
 
 export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
   return {
-    name: 'skill_read',
+    name: 'skill.read',
     description:
       'Reads one of your skills at the version this task runs with. Without a path it returns the ' +
       "skill's instructions and the list of its other files; with a path it returns that file. " +

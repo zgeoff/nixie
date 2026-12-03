@@ -4,8 +4,8 @@ import { buildDefinitionsSnapshot } from '@heynixie/definitions';
 import { mcpConfigSchema } from '@heynixie/mcp';
 import { buildMockTaskStartBounds } from '@heynixie/tasks/test-utils';
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { buildLogConnector } from '../test-utils/build-log-connector';
 import { buildTestModelsConfig } from '../test-utils/build-test-models-config';
-import { buildLogConnector } from '../test/build-log-connector';
 import { buildSeedInputs } from './build-seed-inputs';
 
 test("it puts the queue check's tool declaration in the policy, beside the conversation's tools", () => {

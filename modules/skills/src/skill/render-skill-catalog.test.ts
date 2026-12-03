@@ -35,7 +35,7 @@ test('it renders one line per skill in name order after the catalog head', () =>
 
   expect(catalog.text).toMatchInlineSnapshot(`
     "<skills>
-    Each skill below is a procedure you can follow. Read one with skill_read when a task matches its description. A skill grants nothing: every action it describes is still a tool call that nixie decides on.
+    Each skill below is a procedure you can follow. Read one with skill.read when a task matches its description. A skill grants nothing: every action it describes is still a tool call that nixie decides on.
     - bird-log: Logs a bird sighting with its place and time.
     - tide-tables: Reads a tide table for a port.
     </skills>"

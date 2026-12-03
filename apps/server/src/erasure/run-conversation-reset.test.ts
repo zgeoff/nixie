@@ -4,8 +4,17 @@ import { readLinkTarget } from '@heynixie/connectors/web';
 import type { ErasureFaultPoint } from '@heynixie/log/erasure';
 import { readRecords, withWriteTransaction, writeRecords } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
+import { startLogIndex } from '@heynixie/memory';
+import {
+  buildStubEncoder,
+  readLogIndexRows,
+  readLogIndexVectors,
+  waitForLogIndex,
+} from '@heynixie/memory/test-utils';
 import { buildMockSandboxSpec } from '@heynixie/sandbox/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { buildSeeder } from '../test-utils/build-seeder';
 import { runTestSeed } from '../test-utils/run-test-seed';
 import { startTestConversationReset } from '../test-utils/start-test-conversation-reset';
@@ -484,4 +493,48 @@ test('it removes no key when a code sandbox will not go', async () => {
 
   expect(outcome).toMatchObject({ status: 'rejected' });
   expect(toolCall?.record.erasable.status).toBe('readable');
+});
+
+test('it takes every message of the conversation out of the log index and leaves other threads', async () => {
+  const ctx = await setupTest();
+
+  await runTestSeed(ctx.context.log, ctx.dataDir);
+
+  const [conversation, other] = await writeRecords(
+    ctx.context.log,
+    ['conversation', 'task-other'].map((thread) => ({
+      kind: 'owner_message' as const,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread,
+      erasable: { text: 'The lantern festival starts at dusk', spans: [] },
+    })),
+  );
+
+  invariant(conversation && other);
+
+  const index = await startLogIndex({
+    log: ctx.context.log,
+    semanticSearch: { encoder: buildStubEncoder([['lantern']]), onError: () => {} },
+  });
+
+  ctx.defer(() => index.stop());
+
+  await waitForLogIndex(index, 'meaning');
+
+  await waitFor(async () => {
+    const rows = await readLogIndexRows(index);
+    const vectors = await readLogIndexVectors(index);
+
+    expect({ rows, vectors }).toStrictEqual({
+      rows: [conversation.sequence, other.sequence],
+      vectors: [conversation.sequence, other.sequence],
+    });
+  });
+
+  await ctx.start({ logIndex: index }).run();
+
+  const rows = await readLogIndexRows(index);
+  const vectors = await readLogIndexVectors(index);
+
+  expect({ rows, vectors }).toStrictEqual({ rows: [other.sequence], vectors: [other.sequence] });
 });

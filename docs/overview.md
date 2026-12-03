@@ -157,7 +157,7 @@ Your definitions seed the database from a definitions source, and a seed applies
 and effect change in them at once ([0016](decisions/0016-trust-the-definitions-repo.md)). Kubernetes
 and Docker Compose are both supported from the first build, with Compose as the recipe for local use
 and any single host ([the definitions](architecture/core/definitions.md),
-[the deployment design](design/platform/deployment/deployment.md)).
+[the Compose recipe](guides/compose.md), [Kubernetes](architecture/deployment/kubernetes.md)).
 
 Restic snapshots the data and key stores. Litestream replicates the database to S3-compatible
 storage through an rclone crypt gateway on the host, so the provider holds only ciphertext, and the

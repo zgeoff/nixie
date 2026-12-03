@@ -3,6 +3,7 @@ import type { CodeSandboxLister } from '@heynixie/connectors/code';
 import { removeWebFetchThread } from '@heynixie/connectors/web';
 import type { Erasable } from '@heynixie/log/erasure';
 import { writeRecords } from '@heynixie/log/records';
+import type { LogIndexErasure } from '@heynixie/memory';
 import { modelSessionInvalidatedCodec } from '@heynixie/models';
 import type { StaleSandboxesOptions } from '@heynixie/sandbox';
 import { conversationTaskID } from '@heynixie/tasks/task';
@@ -20,6 +21,9 @@ export interface ConversationErasableOptions {
 
   // closes the API and stops every task, so nothing writes to the conversation
   readonly stopWork: () => Promise<void>;
+
+  // the log index, which a reset empties of the conversation's messages
+  readonly logIndex: LogIndexErasure;
 
   // empties the web fetch pause of every host, because a host name can show what a conversation read
   readonly clearFetchPauses: () => void;
@@ -57,12 +61,15 @@ export function buildConversationErasable(
       invariant(invalidated, 'the log wrote no model.session_invalidated record');
     },
     start: (tx) => startConversationErasure(tx, context),
-    hide: () => Promise.resolve(),
+    hide: () => options.logIndex.removeThread(conversationTaskID),
     readChildren: () => Promise.resolve([]),
     toRequest: () => ({ mode: 'conversations' }),
     writeFinished: (tx, finished) => writeConversationReset(tx, context, finished),
     cleanIndexes: async () => {
       options.clearFetchPauses();
+
+      await options.logIndex.removeThread(conversationTaskID);
+      await options.logIndex.removeShredded();
 
       await removeWebFetchThread(context.log, conversationTaskID);
     },

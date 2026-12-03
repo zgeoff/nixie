@@ -20,7 +20,7 @@ async function setupTest() {
     ...devices,
     stop,
     readShowing: async () => {
-      const listed = await devices.call('devices.list', {});
+      const listed = await devices.call('device.list', {});
 
       return listed.status === 'ok' ? listed.result : null;
     },

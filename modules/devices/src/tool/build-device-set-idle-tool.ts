@@ -14,7 +14,7 @@ const maxBlocks = 8;
 const setIdleInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
     scene: {
       type: 'array',
       maxItems: maxBlocks,
@@ -43,7 +43,7 @@ const setIdleOutput = {
 
 export function buildDeviceSetIdleTool(options: DeviceToolOptions): ToolDefinition {
   return {
-    name: 'device.setIdle',
+    name: 'device.set_idle',
     description:
       'Sets the scene that a device shows when no show is on, such as a day plan or a clock-free ' +
       'summary. It replaces the scene before it. The scene reaches the device at once while it ' +

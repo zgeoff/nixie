@@ -9,7 +9,7 @@ export const savedLayoutInput = {
     maxLength: nameLimit,
     description: `the name of the saved layout, 1 to ${String(nameLimit)} characters, such as evening`,
   },
-  device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+  device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
   refusalProperties: {
     refused: { type: 'string', description: 'the code of the refusal' },
     message: { type: 'string' },

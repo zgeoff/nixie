@@ -16,7 +16,7 @@ const sendArguments = z.object({
 
 export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefinition {
   return {
-    name: 'device.sendToPage',
+    name: 'device.send_to_page',
     description:
       'Sends a message into the page that a region of a device shows, so the page changes with no ' +
       'reload. The page reads it with nixie.onMessage. `data` is any JSON, at most 16 KiB. With ' +
@@ -28,7 +28,7 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
     input: {
       type: 'object',
       properties: {
-        device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+        device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
         region: {
           type: 'string',
           minLength: 1,

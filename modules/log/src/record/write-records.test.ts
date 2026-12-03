@@ -36,7 +36,7 @@ test('it writes every envelope field and returns each record with its sequence',
       },
       promptCause: 'no_rule',
       approval: { proposalID: 'prop-1', approvalID: 'appr-1', actionHash: 'sha256:cc33' },
-      payload: { tool: 'web_fetch', attempt: 1 },
+      payload: { tool: 'web.fetch', attempt: 1 },
     },
   ]);
 
@@ -57,7 +57,7 @@ test('it writes every envelope field and returns each record with its sequence',
     },
     promptCause: 'no_rule',
     approval: { proposalID: 'prop-1', approvalID: 'appr-1', actionHash: 'sha256:cc33' },
-    payload: { tool: 'web_fetch', attempt: 1 },
+    payload: { tool: 'web.fetch', attempt: 1 },
     erasable: { status: 'none' },
   });
 });

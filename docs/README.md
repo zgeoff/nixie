@@ -288,15 +288,10 @@ rests on.
 
 ### Deployment
 
-- [Deployment design index](design/platform/deployment/README.md) — the 4 deployment docs
-- [Deployment](design/platform/deployment/deployment.md) — the first build, the host, the images,
-  secrets, seeding the definitions, health, and Kubernetes
+- [Deployment design index](design/platform/deployment/README.md) — the deployment design that is
+  still open
 - [Backup and restore](design/platform/deployment/backup-and-restore.md) — the backup job, Restic
   snapshots, the key repo and forget, the offsite replica, and restoring on a new host
-- [Release pipeline](design/platform/deployment/release-pipeline.md) — the worker, code and backup
-  images, pinned binary updates, the rollback test, Renovate and attestation verification
-- [Upgrades](design/platform/deployment/upgrades.md) — the pin and the bot, delivery to the host, a
-  release on the host, migrations, and rollback
 
 ## Decisions
 

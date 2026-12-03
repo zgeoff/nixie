@@ -27,7 +27,7 @@ export function buildRoleTools(set: ToolSet): readonly ListedTool[] {
     conversation: () => [
       webFetch,
       buildTimeTool({ ...options, findTimeZone: () => Promise.resolve(null) }),
-      buildLogReadTool(unused, () => Promise.resolve(new Map())),
+      buildLogReadTool(unused, () => Promise.resolve(new Map()), null),
       ...buildMemoryTools(unused, options),
     ],
     worker: () => [webFetch],

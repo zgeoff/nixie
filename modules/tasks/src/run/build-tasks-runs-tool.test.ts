@@ -51,7 +51,7 @@ async function setupTest() {
     } as const,
     readListed: async (input: JSONObject) => {
       const outcome = await tool.run(
-        buildMockToolCall({ tool: 'tasks.runs', input }),
+        buildMockToolCall({ tool: 'task.list_runs', input }),
         buildMockToolContext({ run: { thread: 'conversation' } }),
       );
 
@@ -64,7 +64,7 @@ async function setupTest() {
     },
     callRuns: (input: JSONObject) =>
       tool.run(
-        buildMockToolCall({ tool: 'tasks.runs', input }),
+        buildMockToolCall({ tool: 'task.list_runs', input }),
         buildMockToolContext({ run: { thread: 'conversation' } }),
       ),
 
@@ -397,7 +397,7 @@ test('it returns a tool error for a cursor it did not give', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'that cursor is not one tasks.runs gave; call tasks.runs again with no cursor',
+    message: 'that cursor is not one task.list_runs gave; call task.list_runs again with no cursor',
   });
 });
 
@@ -660,7 +660,8 @@ test('it returns a tool error for a run ID that no ended run has', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'no ended task run has the ID nosuchrun; call tasks.runs with no run to see the IDs',
+    message:
+      'no ended task run has the ID nosuchrun; call task.list_runs with no run to see the IDs',
   });
 });
 

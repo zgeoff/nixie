@@ -1,10 +1,13 @@
 import type { BudgetFileEntry } from '@heynixie/policy/budget';
 import { parseBudgetFiles } from '@heynixie/policy/budget';
+import type { ToolRenameWarning } from '../types';
 import { DefinitionsParseError } from '../utils/definitions-parse-error';
+import { renameBudgetTools } from './rename-budget-tools';
 
 export interface BudgetDefinitions {
   readonly budgets: readonly BudgetFileEntry[];
   readonly paths: ReadonlySet<string>;
+  readonly toolRenames: readonly ToolRenameWarning[];
 }
 
 const budgetFilePattern = /^budgets\/.+\.ya?ml$/u;
@@ -24,5 +27,7 @@ export function parseBudgetDefinitions(
     throw new DefinitionsParseError(parsed.problems);
   }
 
-  return { budgets: parsed.budgets, paths: new Set(files.keys()) };
+  const renamed = renameBudgetTools(parsed.budgets);
+
+  return { budgets: renamed.budgets, paths: new Set(files.keys()), toolRenames: renamed.warnings };
 }

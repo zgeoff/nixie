@@ -1,4 +1,5 @@
 import type { Trigger } from '@heynixie/contract';
+import { match } from 'ts-pattern';
 import { parseTaskFolder } from '../task/parse-task-folder';
 import type {
   CheckTaskStart,
@@ -66,7 +67,7 @@ export function buildDefineVersion(
 
   const reasons = [
     ...outcome.faults.flatMap((fault) => formatFault(fault)),
-    ...outcome.warnings.map((warning) => formatWarning(warning)),
+    ...outcome.warnings.flatMap((warning) => formatWarning(warning)),
   ];
 
   if (reasons.length > 0 || outcome.definition === null) {
@@ -115,10 +116,13 @@ function formatFault(fault: SeedFault): readonly string[] {
   return fault.reasons.length === 0 ? [fault.fault] : fault.reasons;
 }
 
-function formatWarning(warning: TaskDefinitionWarning): string {
-  return warning.kind === 'field_unknown'
-    ? `the field ${warning.field} is unknown`
-    : `the tool ${warning.tool} is unknown`;
+// A tool that a release renamed is still held, so it refuses nothing.
+function formatWarning(warning: TaskDefinitionWarning): readonly string[] {
+  return match(warning)
+    .with({ kind: 'field_unknown' }, (found) => [`the field ${found.field} is unknown`])
+    .with({ kind: 'tool_dropped' }, (found) => [`the tool ${found.tool} is unknown`])
+    .with({ kind: 'tool_renamed' }, () => [])
+    .exhaustive();
 }
 
 function toStoredDefinition(definition: TaskDefinition): StoredTaskDefinition {

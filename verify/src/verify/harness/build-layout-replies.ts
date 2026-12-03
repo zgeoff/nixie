@@ -27,7 +27,7 @@ export type LayoutStep =
 // The calls of each step of the device-layout journey. Each call names the device by the ID that
 // the list result gave the model.
 export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
-  const listing: LayoutReply = { toolUse: { name: 'mcp__nixie__devices_list', input: {} } };
+  const listing: LayoutReply = { toolUse: { name: 'mcp__nixie__device_list', input: {} } };
 
   if (step === 'preview') {
     return [
@@ -55,7 +55,7 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
     return [
       {
         toolUse: {
-          name: 'mcp__nixie__device_addPackage',
+          name: 'mcp__nixie__device_add_package',
           input: { name: 'ripple-count', version: '1.0.0' },
         },
       },
@@ -79,7 +79,7 @@ export function buildLayoutReplies(step: LayoutStep): readonly LayoutReply[] {
       listing,
       {
         toolUse: {
-          name: 'mcp__nixie__device_sendToPage',
+          name: 'mcp__nixie__device_send_to_page',
           input: (body: ScriptedBody) => ({
             device: getDeviceID(body, { kind: 'screen' }),
             region: 'pond',

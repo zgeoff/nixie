@@ -12,7 +12,7 @@ test('it lists each rule and each tool declaration in plain JSON', () => {
     ],
     [
       {
-        name: 'web_fetch',
+        name: 'web.fetch',
         description: 'Fetches one page.',
         input: { type: 'object' },
         output: { type: 'object' },
@@ -41,7 +41,7 @@ test('it lists each rule and each tool declaration in plain JSON', () => {
     ],
     tools: [
       {
-        name: 'web_fetch',
+        name: 'web.fetch',
         effects: ['fetch'],
         destinations: [],
         amount: null,

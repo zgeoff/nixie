@@ -121,8 +121,9 @@ const baseEnv = Object.fromEntries(inheritedEntries.map(([name, value]) => [name
 const terminalBaseEnv = { ...baseEnv, HOME: home, USER: terminalAccount.name };
 const bridgeURL = `http://127.0.0.1:${String(bridgePort)}`;
 
-await startDesktop(
-  buildDesktopProcesses({
+await startDesktop({
+  locations: { display, vncSocketPath, tmpFolder: '/tmp' },
+  processes: buildDesktopProcesses({
     terminal: account,
     terminalShellArgv: buildUnshareArgv(
       { bridgeScript, proxySocketPath },
@@ -132,8 +133,8 @@ await startDesktop(
     terminalEnv: { ...buildProxyEnv(terminalBaseEnv, bridgeURL), TERM: 'xterm-256color' },
     filesFolder,
   }),
-  stopForDisplay,
-);
+  onDisplayExit: stopForDisplay,
+});
 
 process.on('SIGTERM', handleStop);
 process.on('SIGINT', handleStop);

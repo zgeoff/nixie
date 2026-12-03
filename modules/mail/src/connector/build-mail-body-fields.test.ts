@@ -18,7 +18,7 @@ test.each([
 
 test('#buildMailBodyFields adds nothing to the card of another tool', () => {
   const fields = buildMailBodyFields(
-    { tool: 'web_fetch', thread: null, input: {}, callSequence: 1 },
+    { tool: 'web.fetch', thread: null, input: {}, callSequence: 1 },
     604_800_000,
     [],
   );

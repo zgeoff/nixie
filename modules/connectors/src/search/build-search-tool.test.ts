@@ -48,14 +48,14 @@ test('it returns each hit with a link ID and a date only on a dated hit, and kee
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -110,14 +110,14 @@ test('it numbers a hit after the links the session already holds, and gives a kn
   );
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'ferry' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'ferry' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -160,14 +160,14 @@ test('it gives two hits with one URL the same link ID', async () => {
   );
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'ferry fares' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'ferry fares' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -207,14 +207,14 @@ test('it keys the link IDs of a call under the run token by the run', async () =
   );
 
   await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'task',
         logThread: 'task',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -255,14 +255,14 @@ test('it refuses a search whose session a forget ended, and stores no link', asy
   );
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -306,14 +306,14 @@ test.each([
   );
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -345,14 +345,14 @@ test('it asks the provider for 10 hits from any site at any time when the call s
   );
 
   await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -387,7 +387,7 @@ test('it passes the limit, the sites and the freshness the call sets to the prov
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'search',
+      tool: 'web.search',
       input: {
         query: 'ferry timetable',
         limit: 25,
@@ -402,7 +402,7 @@ test('it passes the limit, the sites and the freshness the call sets to the prov
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -428,14 +428,14 @@ test('it charges a search at the configured price, records that price as its cos
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -620,14 +620,14 @@ test("it returns the provider's failure as an error the model reads", async () =
   );
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tides' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tides' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -738,7 +738,7 @@ test('it is a tool the registry accepts, whose output schema holds a dated hit',
     },
   );
 
-  const registered = buildToolRegistry([tool]).findTool('search');
+  const registered = buildToolRegistry([tool]).findTool('web.search');
 
   expect(
     registered?.parseOutput({
@@ -780,7 +780,7 @@ test('it makes the endpoint retry a search, and hands the provider the signal of
   );
 
   await tool.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'tide times' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'tide times' }, toolUseID: null },
     {
       callSequence: 1,
       signal: stop.signal,
@@ -788,7 +788,7 @@ test('it makes the endpoint retry a search, and hands the provider the signal of
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['search'],
+        tools: ['web.search'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },

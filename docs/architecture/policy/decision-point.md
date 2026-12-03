@@ -153,8 +153,8 @@ Answer an ask with `nixie proposals approve <shortID>` or `nixie proposals rejec
 the page for actions. A task that asked hears the answer as `action.outcome`. Approving queues the
 call once, and the call runs as [actions](../core/actions.md#approved-actions) describes. A proposal
 lapses after a fixed time without an answer. For the row and the answer path, read
-[Approvals](approvals.md). `contacts.mark_known` is a tool that declares `policy_widen`, so it
-always asks, and approving it marks the place as known.
+[Approvals](approvals.md). `contact.mark_known` is a tool that declares `policy_widen`, so it always
+asks, and approving it marks the place as known.
 
 The cause line names the rule that decided the ask, and the call's effects or destination:
 
@@ -203,8 +203,8 @@ amount or free text, and the source of content of each field of the tool's resul
 [tool endpoint](../connectors/tool-calls.md#records) records with every result.
 
 The `delete` effect covers a removal for good: a file or an account at an outside service, or a
-record of nixie's own that [`log.forget`](../channels/api.md#the-logforget-tool) erases. A tool that
-declares it runs queued, as an action.
+record of nixie's own that [`forget.message`](../channels/api.md#the-forgetmessage-tool) erases. A
+tool that declares it runs queued, as an action.
 
 A definitions repository can change a tool's effects with a file in `effects/`, from format 4 on:
 

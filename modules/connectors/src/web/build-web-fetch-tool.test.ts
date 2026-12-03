@@ -92,14 +92,14 @@ test('it returns the page the fetch sandbox reads at the URL as the typed result
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { url: 'https://site.test/' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { url: 'https://site.test/' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -158,7 +158,7 @@ test("it writes each link in the page's text as an ID the session numbers from 1
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -168,7 +168,7 @@ test("it writes each link in the page's text as an ID the session numbers from 1
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -246,7 +246,7 @@ test('it gives a URL one ID across the pages of one session', async () => {
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -254,7 +254,7 @@ test('it gives a URL one ID across the pages of one session', async () => {
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -264,7 +264,7 @@ test('it gives a URL one ID across the pages of one session', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-2',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/about' },
       toolUseID: null,
     },
@@ -327,7 +327,7 @@ test('it shows the host and path, with no query string, only for a link that lea
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://www.ferries.test/timetable' },
       toolUseID: null,
     },
@@ -337,7 +337,7 @@ test('it shows the host and path, with no query string, only for a link that lea
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -417,7 +417,7 @@ test('it fetches the page a link ID names, and returns the URL the fetch ended a
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -425,7 +425,7 @@ test('it fetches the page a link ID names, and returns the URL the fetch ended a
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -433,7 +433,7 @@ test('it fetches the page a link ID names, and returns the URL the fetch ended a
   );
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { link: 'L1' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -520,18 +520,18 @@ test("it fetches the URL of a search hit by the hit's link ID", async () => {
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['search', 'web_fetch'],
+    tools: ['web.search', 'web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
 
   await search.run(
-    { callID: 'call-1', tool: 'search', input: { query: 'sourdough' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.search', input: { query: 'sourdough' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
   await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { link: 'L1' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -585,7 +585,7 @@ test.each([
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -593,7 +593,7 @@ test.each([
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -601,7 +601,7 @@ test.each([
   );
 
   await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { link }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { link }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -648,7 +648,7 @@ test('it reads the whole tag of a link to an IPv6 host, as a page showed it, as 
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -656,7 +656,7 @@ test('it reads the whole tag of a link to an IPv6 host, as a page showed it, as 
   const page = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -668,7 +668,7 @@ test('it reads the whole tag of a link to an IPv6 host, as a page showed it, as 
   await tool.run(
     {
       callID: 'call-2',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { link: page.result['text'].slice('Bread'.length) },
       toolUseID: null,
     },
@@ -717,7 +717,7 @@ test('it refuses the ID of a link an earlier session numbered, and fetches nothi
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -727,7 +727,7 @@ test('it refuses the ID of a link an earlier session numbered, and fetches nothi
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -735,14 +735,14 @@ test('it refuses the ID of a link an earlier session numbered, and fetches nothi
   );
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { link: 'L1' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-b', invalidatedThrough: 0 },
       },
@@ -797,7 +797,7 @@ test('it refuses a page whose session a forget ended while it was fetched, and s
   const running = tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -807,7 +807,7 @@ test('it refuses a page whose session a forget ended while it was fetched, and s
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -904,7 +904,7 @@ test("it numbers a new session's links from 1 again", async () => {
   }).run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/about' },
       toolUseID: null,
     },
@@ -914,7 +914,7 @@ test("it numbers a new session's links from 1 again", async () => {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -924,7 +924,7 @@ test("it numbers a new session's links from 1 again", async () => {
   const outcome = await tool.run(
     {
       callID: 'call-2',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -934,7 +934,7 @@ test("it numbers a new session's links from 1 again", async () => {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-b', invalidatedThrough: 0 },
       },
@@ -996,14 +996,14 @@ test('it keys the links of a call under the run token by the run', async () => {
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
   };
 
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -1011,7 +1011,7 @@ test('it keys the links of a call under the run token by the run', async () => {
   );
 
   await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { link: 'L1' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -1047,14 +1047,14 @@ test.each([
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -1093,7 +1093,7 @@ test('it refuses a link that does not read as a link ID', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { link: 'https://bakery.test/' },
       toolUseID: null,
     },
@@ -1103,7 +1103,7 @@ test('it refuses a link that does not read as a link ID', async () => {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -1162,7 +1162,7 @@ test('it cuts the link text of a long page full of links from about 42,000 chara
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://almanac.test/harbours' },
       toolUseID: null,
     },
@@ -1172,7 +1172,7 @@ test('it cuts the link text of a long page full of links from about 42,000 chara
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -1240,19 +1240,19 @@ test('it returns the reason the bot protection blocked a page in a result the sc
       secretTypedURLCovers: 'redirects',
       clock: ctx.clock,
     }),
-  ]).findTool('web_fetch');
+  ]).findTool('web.fetch');
 
   invariant(registered);
 
   const outcome = await registered.definition.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { url: 'https://site.test/' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { url: 'https://site.test/' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -1308,19 +1308,19 @@ test('it returns a page result that the registry checks against the output schem
       secretTypedURLCovers: 'redirects',
       clock: ctx.clock,
     }),
-  ]).findTool('web_fetch');
+  ]).findTool('web.fetch');
 
   invariant(registered);
 
   const outcome = await registered.definition.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { url: 'https://site.test/' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { url: 'https://site.test/' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -1358,7 +1358,7 @@ test.each([
       secretTypedURLCovers: 'redirects',
       clock: ctx.clock,
     }),
-  ]).findTool('web_fetch');
+  ]).findTool('web.fetch');
 
   invariant(registered);
 
@@ -1400,7 +1400,7 @@ test('it returns a binary page with no text', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://example.com/a.png' },
       toolUseID: null,
     },
@@ -1410,7 +1410,7 @@ test('it returns a binary page with no text', async () => {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -1467,14 +1467,14 @@ test.each([
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { url: 'http://example.com/' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { url: 'http://example.com/' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -1675,7 +1675,7 @@ test('it reads part 2 of a page longer than one part by its page ID, with no new
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -1683,7 +1683,7 @@ test('it reads part 2 of a page longer than one part by its page ID, with no new
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/ferries' },
       toolUseID: null,
     },
@@ -1695,12 +1695,12 @@ test('it reads part 2 of a page longer than one part by its page ID, with no new
   const page = first.result['page'];
 
   const second = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { page, part: 2 }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { page, part: 2 }, toolUseID: null },
     { callSequence: 1, run },
   );
 
   const third = await tool.run(
-    { callID: 'call-3', tool: 'web_fetch', input: { page, part: 2 }, toolUseID: null },
+    { callID: 'call-3', tool: 'web.fetch', input: { page, part: 2 }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -1766,7 +1766,7 @@ test('it fits every part, once its links read as tags, in the text limit, and ne
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -1774,7 +1774,7 @@ test('it fits every part, once its links read as tags, in the text limit, and ne
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/piers' },
       toolUseID: null,
     },
@@ -1794,7 +1794,7 @@ test('it fits every part, once its links read as tags, in the text limit, and ne
       tool.run(
         {
           callID: `call-${index + 2}`,
-          tool: 'web_fetch',
+          tool: 'web.fetch',
           input: { page, part: index + 1 },
           toolUseID: null,
         },
@@ -1867,7 +1867,7 @@ test('it fetches the page again for a url with a part, and returns that part', a
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/ferries', part: 3 },
       toolUseID: null,
     },
@@ -1877,7 +1877,7 @@ test('it fetches the page again for a url with a part, and returns that part', a
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -1941,7 +1941,7 @@ test('it refuses a part past the end of a page, and names its count of parts', a
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -1949,7 +1949,7 @@ test('it refuses a part past the end of a page, and names its count of parts', a
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/ferries' },
       toolUseID: null,
     },
@@ -1961,7 +1961,7 @@ test('it refuses a part past the end of a page, and names its count of parts', a
   const page = first.result['page'];
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { page, part: 3 }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { page, part: 3 }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -2009,7 +2009,7 @@ test('it returns the part that holds the first match of find, with every match, 
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -2017,7 +2017,7 @@ test('it returns the part that holds the first match of find, with every match, 
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/ferries' },
       toolUseID: null,
     },
@@ -2029,7 +2029,7 @@ test('it returns the part that holds the first match of find, with every match, 
   const page = first.result['page'];
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { page, find: 'island' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { page, find: 'island' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -2094,7 +2094,7 @@ test('it says a find with no match found none, with the count of parts', async (
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -2102,7 +2102,7 @@ test('it says a find with no match found none, with the count of parts', async (
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/piers' },
       toolUseID: null,
     },
@@ -2114,7 +2114,7 @@ test('it says a find with no match found none, with the count of parts', async (
   const page = first.result['page'];
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { page, find: 'Grok' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { page, find: 'Grok' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -2148,7 +2148,7 @@ test('it refuses a page ID no session stored, and fetches nothing', async () => 
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { page: 'qx7f2m9kpa', part: 1 },
       toolUseID: null,
     },
@@ -2158,7 +2158,7 @@ test('it refuses a page ID no session stored, and fetches nothing', async () => 
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -2212,7 +2212,7 @@ test('it refuses the page ID of an earlier session, and never returns another pa
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/ferries' },
       toolUseID: null,
     },
@@ -2222,7 +2222,7 @@ test('it refuses the page ID of an earlier session, and never returns another pa
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -2234,14 +2234,14 @@ test('it refuses the page ID of an earlier session, and never returns another pa
   const page = first.result['page'];
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { page, part: 1 }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { page, part: 1 }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-b', invalidatedThrough: 0 },
       },
@@ -2310,7 +2310,7 @@ test("it refuses a page ID the store limit removed, once the session's newer pag
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -2318,7 +2318,7 @@ test("it refuses a page ID the store limit removed, once the session's newer pag
   const oldest = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/a' },
       toolUseID: null,
     },
@@ -2328,7 +2328,7 @@ test("it refuses a page ID the store limit removed, once the session's newer pag
   const newest = await tool.run(
     {
       callID: 'call-2',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/b' },
       toolUseID: null,
     },
@@ -2345,7 +2345,7 @@ test("it refuses a page ID the store limit removed, once the session's newer pag
   const oldestRead = await tool.run(
     {
       callID: 'call-3',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { page: oldest.result['page'], part: 1 },
       toolUseID: null,
     },
@@ -2355,7 +2355,7 @@ test("it refuses a page ID the store limit removed, once the session's newer pag
   const newestRead = await tool.run(
     {
       callID: 'call-4',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { page: newest.result['page'], part: 1 },
       toolUseID: null,
     },
@@ -2394,14 +2394,14 @@ test('it refuses a page ID given as a link, and names the kind it expected', asy
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { link: 'qx7f2m9kpa' }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { link: 'qx7f2m9kpa' }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -2443,14 +2443,14 @@ test.each([
     });
 
     const outcome = await tool.run(
-      { callID: 'call-1', tool: 'web_fetch', input, toolUseID: null },
+      { callID: 'call-1', tool: 'web.fetch', input, toolUseID: null },
       {
         callSequence: 1,
         run: {
           runID: 'conversation',
           thread: 'conversation',
           logThread: 'conversation',
-          tools: ['web_fetch'],
+          tools: ['web.fetch'],
           model: { model: 'model-a', profile: 'chat-direct' },
           session: { key: 'session-a', invalidatedThrough: 0 },
         },
@@ -2482,14 +2482,14 @@ test('it refuses a link ID given as a page, and names the kind it expected', asy
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input: { page: 'L12', part: 2 }, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input: { page: 'L12', part: 2 }, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'conversation',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -2540,7 +2540,7 @@ test('it refuses the page ID of a thread a forget cleared', async () => {
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -2548,7 +2548,7 @@ test('it refuses the page ID of a thread a forget cleared', async () => {
   const first = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://harbour.test/ferries' },
       toolUseID: null,
     },
@@ -2562,7 +2562,7 @@ test('it refuses the page ID of a thread a forget cleared', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-2',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { page: first.result['page'], part: 1 },
       toolUseID: null,
     },
@@ -2621,7 +2621,7 @@ test('it returns a PNG under the image limit as image content with its media typ
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/harbour.png' },
       toolUseID: null,
     },
@@ -2631,7 +2631,7 @@ test('it returns a PNG under the image limit as image content with its media typ
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
       },
@@ -2694,7 +2694,7 @@ test('it returns a result with no image, marked truncated, for an image the fetc
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/coast.png' },
       toolUseID: null,
     },
@@ -2704,7 +2704,7 @@ test('it returns a result with no image, marked truncated, for an image the fetc
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
       },
@@ -2763,7 +2763,7 @@ test('it returns an image past the long edge downscaled to fit it', async () => 
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/estuary.png' },
       toolUseID: null,
     },
@@ -2773,7 +2773,7 @@ test('it returns an image past the long edge downscaled to fit it', async () => 
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
       },
@@ -2836,7 +2836,7 @@ test('it counts the image it returns against the session image budget', async ()
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/harbour.png' },
       toolUseID: null,
     },
@@ -2846,7 +2846,7 @@ test('it counts the image it returns against the session image budget', async ()
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages },
       },
@@ -2893,7 +2893,7 @@ test('it returns an error, with no image, once the session holds as many images 
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/harbour.png' },
       toolUseID: null,
     },
@@ -2903,7 +2903,7 @@ test('it returns an error, with no image, once the session holds as many images 
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => false },
       },
@@ -2953,7 +2953,7 @@ test('it returns an error, with no image, for an image fetched under the run tok
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/harbour.png' },
       toolUseID: null,
     },
@@ -2963,7 +2963,7 @@ test('it returns an error, with no image, for an image fetched under the run tok
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -3011,7 +3011,7 @@ test('it returns an error for an image body that is no image the model can see',
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://tide-charts.test/missing.png' },
       toolUseID: null,
     },
@@ -3021,7 +3021,7 @@ test('it returns an error for an image body that is no image the model can see',
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0, reserveImages: () => true },
       },
@@ -3102,7 +3102,7 @@ test('it fetches the rewritten URL for a link ID whose target a rule matches', a
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -3110,7 +3110,7 @@ test('it fetches the rewritten URL for a link ID whose target a rule matches', a
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -3118,7 +3118,7 @@ test('it fetches the rewritten URL for a link ID whose target a rule matches', a
   );
 
   const outcome = await tool.run(
-    { callID: 'call-2', tool: 'web_fetch', input: { link: 'L1' }, toolUseID: null },
+    { callID: 'call-2', tool: 'web.fetch', input: { link: 'L1' }, toolUseID: null },
     { callSequence: 1, run },
   );
 
@@ -3168,14 +3168,14 @@ test('it returns the stored page for a link call inside the cache time, and fetc
     runID: 'run-1',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
 
   const callTool = (input: Record<string, string | number | boolean>) =>
     tool.run(
-      { callID: 'call', tool: 'web_fetch', input, toolUseID: null },
+      { callID: 'call', tool: 'web.fetch', input, toolUseID: null },
       { callSequence: 1, run },
     );
 
@@ -3216,14 +3216,14 @@ test.each([
   });
 
   const outcome = await tool.run(
-    { callID: 'call-1', tool: 'web_fetch', input, toolUseID: null },
+    { callID: 'call-1', tool: 'web.fetch', input, toolUseID: null },
     {
       callSequence: 1,
       run: {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
         session: { key: 'session-a', invalidatedThrough: 0 },
       },
@@ -3262,7 +3262,7 @@ test('it refuses a fresh that is no boolean, and fetches nothing', async () => {
   const outcome = await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://site.test/', fresh: 'yes' },
       toolUseID: null,
     },
@@ -3272,7 +3272,7 @@ test('it refuses a fresh that is no boolean, and fetches nothing', async () => {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'model-a', profile: 'chat-direct' },
       },
     },
@@ -3291,7 +3291,7 @@ test('it resolves the host of a URL as the destination of the call', async () =>
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -3331,7 +3331,7 @@ test('it resolves the host of a link that the session showed as the destination 
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };
@@ -3339,7 +3339,7 @@ test('it resolves the host of a link that the session showed as the destination 
   await tool.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://bakery.test/news' },
       toolUseID: null,
     },
@@ -3363,7 +3363,7 @@ test('it resolves no destination for a stored page, and none for a URL that is n
     runID: 'conversation',
     thread: 'conversation',
     logThread: 'conversation',
-    tools: ['web_fetch'],
+    tools: ['web.fetch'],
     model: { model: 'model-a', profile: 'chat-direct' },
     session: { key: 'session-a', invalidatedThrough: 0 },
   };

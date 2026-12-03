@@ -51,7 +51,7 @@ async function setupTest() {
 
       // joins the one session the fake holds
       joinedTask: async (): Promise<string> => {
-        const listed = await ctx.callTool(claim, 'coding.sessions', {});
+        const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
         const shortID = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'];
 

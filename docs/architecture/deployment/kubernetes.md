@@ -57,10 +57,13 @@ hold k3s's default pod and service ranges and a documentation address for the no
 ## The web server and the ingress
 
 The web server runs as a Deployment, because it holds no state, no secrets and no database, so more
-than one replica can serve. It reaches nixie's API by nixie's Service. One ingress serves both on
-one host name: a path rule sends `/rpc` to nixie and the default rule sends every other path to the
-web server, so the browser's session cookie reaches both on one origin. The ingress terminates HTTPS
-with the certificate in a TLS Secret that the deployment provides.
+than one replica can serve. It reaches nixie's API by the Service's short name,
+`http://<service>:<port>`, never the full `<service>.<namespace>.svc.cluster.local` name, so it
+works under a custom cluster domain. The short name resolves only inside the Service's own
+namespace, so the web server runs in nixie's namespace. One ingress serves both on one host name: a
+path rule sends `/rpc` to nixie and the default rule sends every other path to the web server, so
+the browser's session cookie reaches both on one origin. The ingress terminates HTTPS with the
+certificate in a TLS Secret that the deployment provides.
 
 ## The Pulumi component
 
@@ -73,33 +76,47 @@ secrets file and its age key, and the Secret of the definitions deploy key. It r
 server's Deployment and Service beside them, and the web Deployment rolls out after the StatefulSet,
 so a first deploy starts the API before the client that calls it. Its pod differs from the
 manifests' pod in one way: a git-sync container beside nixie keeps the definitions checked out from
-a repo on GitHub, which the deployment names with its ref and its read-only deploy key.
+a repo on GitHub, which the deployment names with its ref and its read-only deploy key. The git-sync
+container retries a failed fetch in place instead of crash-looping, serves its metrics on the
+`git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that port stops
+answering 503.
 
 A deployment that sets a backup gets a CronJob that runs the backup job in the release's
 `nixie-backup` image, pinned by its tag and digest, with the backup repositories and their passwords
 from a Secret of a fixed name. The job's container mounts only the staging folder of nixie's data
 volume. An init container that holds no secret mounts the whole volume and creates that folder
 first, because the kubelet creates a missing subpath owned by root. The job runs as nixie's user, so
-a restore leaves files nixie can open. The Secret holds no deployment key, and nixie's pod mounts
-none of the backup Secret. A deployment may name its own image, or a backup script that replaces the
-job and that runs from a ConfigMap of a fixed name, because a restore Job outside the component
-mounts both by name.
+a restore leaves files nixie can open. The job's pod has a required pod affinity to nixie's pod on
+the `kubernetes.io/hostname` key, so on a cluster of several nodes it runs on the node that holds
+the `ReadWriteOnce` volume. Without it the pod stays pending, and the CronJob's `Forbid` concurrency
+policy then blocks every later run. The Secret holds no deployment key, and nixie's pod mounts none
+of the backup Secret. A deployment may name its own image, or a backup script that replaces the job
+and that runs from a ConfigMap of a fixed name, because a restore Job outside the component mounts
+both by name.
 
-The deployment passes the namespace, the images, the configuration text, the encrypted secrets file,
-the age key, the volume's storage class and the backup's schedule. The namespace, its network
-policies, the image pull Secret and the ingress stay in the deployment's own program, because each
-depends on the cluster, the registry or the host name.
+Pass the component the namespace, the images, the configuration text, the encrypted secrets file,
+the age key, the volume's storage class and the backup's schedule. Its `src/types.ts` has the type
+of each. Keep the namespace, its network policies, the image pull Secret and the ingress in the
+deployment's own program, because each depends on the cluster, the registry or the host name.
 
-Each resource the component registers keeps a fixed Pulumi name, and an alias to the stack as its
-parent. A stack that registered the same resources at its top level therefore moves onto the
-component with no replacement, and the StatefulSet keeps its volume. The ConfigMap and the Secrets
-take a name that Pulumi generates, so a change to one replaces it and rolls the StatefulSet, and
-nixie reads the change at its next start.
+Pass something nixie needs first, such as a storage class that the deployment creates, in
+`dependsOn`, which takes the same value as Pulumi's own `dependsOn` option. Every resource the
+component registers waits for it, as well as for the waits the component sets itself: the web client
+waits for nixie, and the backup job waits for its Secret, for nixie and, when you set a script, for
+its ConfigMap. With no `dependsOn`, each resource waits only for the component's own.
+
+Each resource the component registers keeps a fixed Pulumi resource name, the name in its URN, and
+an alias to the stack as its parent. A stack that registered the same resources at its top level
+therefore moves onto the component with no replacement, and the StatefulSet keeps its volume. The
+ConfigMap and the Secrets other than the backup Secret take a Kubernetes name that Pulumi generates,
+so a change to one replaces it and rolls the StatefulSet, and nixie reads the change at its next
+start.
 
 ## Images
 
 Each manifest pins its image by the release's version tag and the image's digest, so the cluster
-runs exactly the digest the release published while the tag shows a reader which release it is. An
-upgrade changes the nixie, web and backup digests in one pull request in the deployment repo, as
-[upgrades](../../design/platform/deployment/upgrades.md) describes. The
-[upgrade runbook](../../runbooks/upgrades.md) gives the steps.
+runs exactly the digest the release published while the tag shows a reader which release it is. The
+reference manifests pin nixie and web, and run no backup. An upgrade changes their digests in one
+pull request in the deployment repo, and the [upgrade runbook](../../runbooks/upgrades.md) gives the
+steps. Only the [Pulumi component](#the-pulumi-component) and the
+[Compose recipe](../../guides/compose.md) run the backup job.

@@ -9,7 +9,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { memoryRuleArguments } from './memory-rule-arguments';
 
-export const mandateToolName = 'rules.propose_mandate';
+export const mandateToolName = 'rule.propose_mandate';
 const jsonSchema = z.toJSONSchema(mandateInputSchema, { io: 'input', target: 'draft-2020-12' });
 const inputSchema = z.record(z.string(), z.json()).parse(structuredClone(jsonSchema));
 

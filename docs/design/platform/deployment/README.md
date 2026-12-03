@@ -1,14 +1,11 @@
 # Deployment design
 
-Deployment covers how nixie runs on a host: the images, secrets, configuration and health, the
-backups beside it, and how a release reaches it. [Deployment](deployment.md) sets out the split
-between the nixie repo, the definitions repo and the deployment repo.
+The architecture docs in [`docs/architecture/deployment/`](../../../architecture/deployment/)
+describe how nixie runs on a host: the server and its image, the configuration, Kubernetes, the
+release pipeline, and the backup job with its Restic snapshots. This folder holds the backup and
+restore design, whose open parts are the offsite replica, the key publication on every key change,
+the generation barrier that refuses a stale staged copy of the key store, and a push notice on a
+failed backup or restore check.
 
-- [Deployment](deployment.md) — the first build, the host, the images, secrets, seeding the
-  definitions, health, and Kubernetes
 - [Backup and restore](backup-and-restore.md) — the backup job, Restic snapshots, the key repo and
   forget, the offsite replica, and restoring on a new host
-- [Release pipeline](release-pipeline.md) — the worker, code and backup images, pinned binary
-  updates, the rollback test, Renovate and attestation verification
-- [Upgrades](upgrades.md) — the pin and the bot, delivery to the host, a release on the host,
-  migrations, and rollback

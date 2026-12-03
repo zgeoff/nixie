@@ -20,8 +20,8 @@ import { addPhoneConnectors } from '../phone/add-phone-connectors';
 import { startPhonePart } from '../phone/start-phone-part';
 import { readPlaceContext } from '../place/read-place-context';
 import { runInForceSeedAndWake } from '../seed/run-in-force-seed-and-wake';
-import { buildActions } from '../test/build-actions';
-import { makeProposalHold } from '../test/make-proposal-hold';
+import { buildActions } from '../test-utils/build-actions';
+import { makeProposalHold } from '../test-utils/make-proposal-hold';
 import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
 import { buildDeviceFetch } from './build-device-fetch';
@@ -213,7 +213,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     name: 'tool_endpoint',
-    needs: ['inputs', 'context', 'web_fetch', 'worker', 'actions', 'decisions'],
+    needs: ['inputs', 'context', 'web_fetch', 'worker', 'actions', 'decisions', 'log_index'],
     uses: [
       'render',
       'calls',
@@ -289,6 +289,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             : {}),
           queue: parts.get('actions').queue,
           makeDecide: parts.get('decisions'),
+          logIndex: parts.get('log_index'),
           readStore: () => parts.find('memory'),
           readNotebook: () => parts.find('notebook'),
           toolSources: [makeLazyToolSource(() => parts.find('mcp')?.tools ?? null)],

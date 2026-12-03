@@ -100,7 +100,7 @@ test('#followDevice sends the idle scene when a show ends, and never an older sh
 
   await events.next();
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [{ kind: 'markdown', text: '# Saturday' }],
   });
@@ -156,7 +156,7 @@ test('#followDevice sends an idle scene that the assistant sets while the screen
 
   await events.next();
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [{ kind: 'markdown', text: '# Saturday' }],
   });
@@ -175,12 +175,12 @@ test('#followDevice shows the last scene the assistant set on an idle screen aft
   const ctx = await setupTest();
   const device = await ctx.seed.screenOnDevice();
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [{ kind: 'markdown', text: 'first' }],
   });
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [{ kind: 'markdown', text: '# Saturday' }],
   });
@@ -215,7 +215,7 @@ test('#followDevice sends the idle event when the record of the show is forgotte
   const shown = await ctx.readDevice(device.identityID);
 
   await ctx.removeKey(shown?.shownSequence ?? 0);
-  await ctx.call('devices.list', {});
+  await ctx.call('device.list', {});
 
   const third = await events.next();
 
@@ -240,7 +240,7 @@ test('#followDevice sends the idle event when the image of the show is forgotten
 
   await events.next();
   await ctx.removeKey(image.sequence);
-  await ctx.call('devices.list', {});
+  await ctx.call('device.list', {});
 
   const third = await events.next();
 
@@ -258,7 +258,7 @@ test('#followDevice drops a forgotten image from the idle scene and sends the sc
 
   await events.next();
 
-  await ctx.call('device.setIdle', {
+  await ctx.call('device.set_idle', {
     device: device.deviceID,
     scene: [
       { kind: 'markdown', text: '# Saturday' },
@@ -268,7 +268,7 @@ test('#followDevice drops a forgotten image from the idle scene and sends the sc
 
   await events.next();
   await ctx.removeKey(image.sequence);
-  await ctx.call('devices.list', {});
+  await ctx.call('device.list', {});
 
   const third = await events.next();
 
@@ -647,7 +647,7 @@ test('#followDevice sends the layout again with the region blank when its conten
   const layout = await ctx.readLayout(device.deviceID);
 
   await ctx.removeKey(layout?.regions[1]?.shown?.sequence ?? 0);
-  await ctx.call('devices.list', {});
+  await ctx.call('device.list', {});
 
   const fourth = await events.next();
 
@@ -771,7 +771,7 @@ test('#followDevice sends a message into a page after the layout that holds the 
 
   const waiting = events.next();
 
-  await ctx.call('device.sendToPage', {
+  await ctx.call('device.send_to_page', {
     device: device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -807,7 +807,7 @@ test('#followDevice sends a retained message again when the device reconnects', 
     content: { kind: 'html', html: '<p>secret-markup</p>' },
   });
 
-  await ctx.call('device.sendToPage', {
+  await ctx.call('device.send_to_page', {
     device: device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -849,7 +849,7 @@ test('#followDevice sends no retained message to a page that new content replace
     content: { kind: 'html', html: '<p>secret-markup</p>' },
   });
 
-  await ctx.call('device.sendToPage', {
+  await ctx.call('device.send_to_page', {
     device: device.deviceID,
     region: 'pond',
     data: { ripples: 3 },
@@ -893,7 +893,7 @@ test('#followDevice sends a message that arrives while the first events are read
   const events = ctx.follow(device.deviceID);
   const first = events.next();
 
-  await ctx.call('device.sendToPage', {
+  await ctx.call('device.send_to_page', {
     device: device.deviceID,
     region: 'pond',
     data: { ripples: 3 },

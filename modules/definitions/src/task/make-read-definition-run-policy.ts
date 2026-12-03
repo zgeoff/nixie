@@ -1,5 +1,6 @@
 import { reportShapeSchema } from '@heynixie/tasks/runs';
 import type { ReadDefinitionRunPolicy, TaskLimits } from '@heynixie/tasks/task';
+import { toRenamedCallCaps } from '@heynixie/tools/names';
 import { z } from 'zod';
 import type { DefinitionsTables } from '../types';
 
@@ -40,7 +41,7 @@ export function makeReadDefinitionRunPolicy(defaultLimits: TaskLimits): ReadDefi
       limits: {
         turns: form.limits?.turns ?? defaultLimits.turns,
         dollars: form.limits?.dollars ?? defaultLimits.dollars,
-        calls: form.maxCalls ?? {},
+        calls: toRenamedCallCaps(form.maxCalls ?? {}),
       },
     };
   };

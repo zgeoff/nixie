@@ -47,7 +47,7 @@ export function buildTestConversationTools(reply: PageReply): TestConversationTo
             defaultZone: 'UTC',
           }),
           logReaders: [
-            buildLogReadTool(context.log, () => readTaskNames(context)),
+            buildLogReadTool(context.log, () => readTaskNames(context), null),
             buildLogReadImageTool(context.log),
           ],
           skills: [],

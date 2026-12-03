@@ -10,13 +10,13 @@ allows it. The [credential store](./credentials.md) holds the tokens, and
 [tool calls](./tool-calls.md) covers the endpoint that serves the registered tools.
 
 MCP is on only when the config has an `mcp` section, even one that lists no server. With no `mcp`
-section nixie starts no proxy and offers the model no `mcp.servers` tool. Each `mcp.*` procedure
-answers `FEATURE_OFF`, `nixie mcp allow` and `nixie mcp notices` refuse because the config sets no
-`mcp` section, the web client hides Settings → MCP servers, and the definitions' `mcp/` folder stays
-unapplied. A deployment that lists servers already has the section, so it keeps MCP on. The server
-fills the core lists that the proxy adds to: the `mcp` folder of the definitions, the `tool_changed`
-inbox kind, and the `mcp` family of proposals. The mcp module holds the procedures too, and the API
-module mounts them through its feature procedures.
+section nixie starts no proxy and offers the model no `mcp.list_servers` tool. Each `mcp.*`
+procedure answers `FEATURE_OFF`, `nixie mcp allow` and `nixie mcp notices` refuse because the config
+sets no `mcp` section, the web client hides Settings → MCP servers, and the definitions' `mcp/`
+folder stays unapplied. A deployment that lists servers already has the section, so it keeps MCP on.
+The server fills the core lists that the proxy adds to: the `mcp` folder of the definitions, the
+`tool_changed` inbox kind, and the `mcp` family of proposals. The mcp module holds the procedures
+too, and the API module mounts them through its feature procedures.
 
 ```mermaid
 flowchart LR
@@ -145,7 +145,7 @@ name, with each character other than a letter, a digit, `_` or `-` turned into `
 model cannot read its name. The server's tool name must use only letters, digits, `_` and `-`, and
 the model's name for the tool must fit 64 characters and differ from the model name of every other
 tool. The config load checks each server ID against a list of the first segments of nixie's own
-tools, such as `web` for `web_fetch`, and refuses a match. The conversation endpoint checks the
+tools, such as `web` for `web.fetch`, and refuses a match. The conversation endpoint checks the
 registry itself at its start, which catches a tool that a release adds and the list lacks.
 
 ## The registry
@@ -291,7 +291,7 @@ the server was unhealthy, and stops listing the server until the user signs in.
 
 ## The model's view
 
-The `mcp.servers` tool lists every server that is not removed, with its state, its sign-in, its
+The `mcp.list_servers` tool lists every server that is not removed, with its state, its sign-in, its
 health, the count of its tools that are exposed, stopped and hidden, and each tool with its state
 and the reason it is hidden. A tool's name and its hidden reason come from the server, so each
 reaches the model inside `tool-result` markers, as untrusted text. The conversation holds the tool

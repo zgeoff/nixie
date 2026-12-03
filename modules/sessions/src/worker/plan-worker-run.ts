@@ -9,7 +9,7 @@ import { workerRunToolName } from './worker-run-tool-name';
 
 // The one skill tool a worker holds. A worker never reloads, because its thread is its caller's,
 // and a reload there would move the caller's pin.
-const workerSkillToolName = 'skill_read';
+const workerSkillToolName = 'skill.read';
 
 // A worker starts, messages, closes and lists no task, reports for none and starts no worker. The
 // definitions list and the tools that change reminders belong to the conversation alone.
@@ -18,9 +18,9 @@ const neverHeldTools: ReadonlySet<string> = new Set([
   'coding.start',
   'task.message',
   'task.close',
-  'tasks.list',
-  'tasks.definitions',
-  'tasks.runs',
+  'task.list',
+  'task.list_definitions',
+  'task.list_runs',
   'reminder.set',
   'reminder.update',
   'reminder.cancel',
@@ -104,7 +104,7 @@ export function planWorkerRun(facts: WorkerRunFacts): WorkerRunPlan {
     );
   }
 
-  // The call may list skill_read itself, which a worker with skills holds in any case.
+  // The call may list skill.read itself, which a worker with skills holds in any case.
   const never = tools.filter(
     (tool) =>
       !(tool === workerSkillToolName && skills.length > 0) &&

@@ -173,7 +173,7 @@ fill the slots and queue each later request. Serve nixie over HTTP/2.
 - **A tab sends a beat.** A visible tab calls `sessions.shown` when it becomes visible and every 60
   s while it stays visible, and a tab in the background never calls it. A device page never calls
   it.
-- **A task due on a schedule.** The task list reads again at the `changesAt` time that `tasks.list`
+- **A task due on a schedule.** The task list reads again at the `changesAt` time that `task.list`
   answers.
 
 A live stream can die without the browser seeing it close, as when a phone sleeps or a proxy loses
@@ -691,7 +691,7 @@ Deferred group is collapsed.
 The dashboard at `/tasks` lists every open task in up to four groups: the conversation, the working
 tasks, the held tasks and the coding sessions. The conversation is the task with the ID
 `conversation`, and it stays in its own group in every state, a pause of nixie included. The other
-tasks group by their listed state, the state that the API's `tasks.list` gives in `listedState`.
+tasks group by their listed state, the state that the API's `task.list` gives in `listedState`.
 Working holds `ready`, `running`, `waiting`, `idle`, `asleep` and `finished`, and Held holds
 `paused`, `stopped` and `failed`. A `done` or `closed` task leaves those two groups. The coding
 sessions group below keeps a `done` task. A task from a server that gives no listed state groups and
@@ -718,7 +718,7 @@ started. The page also adds these lines, in the browser's time zone:
 A task whose session nixie started also shows a session line, on the dashboard and on the task's
 page: "Coding session, outside nixie: started by nixie", the session's state and the time of its
 last event. The state reads Running, Waiting for you, Idle, Ended or Out of reach, from the
-`session` that `tasks.list` and `tasks.read` give, as [the API](./api.md#reading-tasks) describes.
+`session` that `task.list` and `tasks.read` give, as [the API](./api.md#reading-tasks) describes.
 The time reads "No event yet" before the first event and shows once the page hydrates, because it
 uses the browser's time zone. While the task is paused, a second line says the session keeps
 running, because a pause holds only the task. The session line needs no stream of its own: each
@@ -732,15 +732,15 @@ takes one value. The route keeps them as the search parameters `definition` and 
 or a shared link keeps them, and it drops a state that is not one of the 11 listed states. The
 definition filter lists each definition that has a task, by its name, from `definitions.listTasks`.
 It shows only while a listed task has a `definitionID` or a filter is set, so a server that gives no
-`definitionID` shows no definition filter. The filters go into the `tasks.list` input, so the server
+`definitionID` shows no definition filter. The filters go into the `task.list` input, so the server
 filters before its cap. With a filter set, the dashboard shows only the groups that hold a match,
 and a Clear filters button. With no match, it shows the empty-group text.
 
 The dashboard reads the task list again on each `changed` event of the `tasks` topic, and when the
 page comes to the front. A task that wakes on a schedule changes with no write, so no topic
-announces it. `tasks.list` answers with the time of the next change in `changesAt`, and the
-dashboard reads the list again then. While the live stream works, this is the one timed read of a
-read that a topic covers.
+announces it. `task.list` answers with the time of the next change in `changesAt`, and the dashboard
+reads the list again then. While the live stream works, this is the one timed read of a read that a
+topic covers.
 
 Each task shows the controls that its runner offers and its state allows, as
 [controlling a task](./api.md#controlling-a-task) describes. Each control is a checked action, so a

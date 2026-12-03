@@ -138,7 +138,7 @@ export const recordSchema = z.object({
   // once a forget of an address, phone number or handle took the place's key
   placeActed: z.object({ place: z.string(), tool: z.string() }).optional(),
 
-  // set on the notice of a places.narrow call, with the place's key, or its ID once a forget took
+  // set on the notice of a place.narrow call, with the place's key, or its ID once a forget took
   // the key, and the level it was lowered to; absent for a removal
   placeNarrowed: z
     .object({ place: z.string(), trust: z.string().optional(), isRemoved: z.boolean() })

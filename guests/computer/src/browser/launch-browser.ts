@@ -1,7 +1,8 @@
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Request } from 'playwright-core';
 import { chromium } from 'playwright-core';
+import { removeBrowserSingletons } from './remove-browser-singletons';
 import { viewport } from './shoot-tab';
 import type { BrowserState, ScanGate } from './types';
 
@@ -28,7 +29,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
   const marker = join(launch.home, '.nixie-disk-used');
 
   await mkdir(profile, { recursive: true });
-  await clearBrowserLock(profile);
+  await removeBrowserSingletons(profile);
 
   const isUsed = await stat(marker)
     .then(() => true)
@@ -94,13 +95,6 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
   });
 
   return state;
-}
-
-// The disk outlives a sandbox, and the lock names the old host, so Chromium would never start. Only
-// one browser uses this disk. Chromium makes its cookie and socket links again on its own, so the
-// lock is the one that blocks it. The lock is a symlink that often dangles, so rm removes the link.
-async function clearBrowserLock(profile: string): Promise<void> {
-  await rm(join(profile, 'SingletonLock'), { force: true });
 }
 
 function readStringEnv(): Record<string, string> {

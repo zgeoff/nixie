@@ -113,7 +113,7 @@ async function setupTest() {
     // guest offers the model what the endpoint lists.
     readRunTools: async (tools: readonly string[]) => {
       const registry = buildToolRegistry(
-        ['tasks.list', 'task.message', 'task.report', 'time.now'].map((name) =>
+        ['task.list', 'task.message', 'task.report', 'time.now'].map((name) =>
           buildMockToolDefinition({
             name,
             execution: 'direct',
@@ -442,10 +442,10 @@ test('it denies a define that sets self notes under a deny rule on schedule', as
 });
 
 test.each([
-  ['the tools it lists as nixie names them', ['tasks.list', 'time.now']],
+  ['the tools it lists as nixie names them', ['task.list', 'time.now']],
   [
     'the tools it lists as the tool list shows them',
-    ['mcp__nixie__tasks_list', 'mcp__nixie__time_now'],
+    ['mcp__nixie__task_list', 'mcp__nixie__time_now'],
   ],
   ['the base tools beside the one tool it lists', ['mcp__nixie__time_now']],
 ])('it offers the scheduled task run of a definition from chat %s', async (_form, tools) => {
@@ -489,7 +489,7 @@ test.each([
 
   const offered = await ctx.readRunTools(version.tools);
 
-  expect(offered).toStrictEqual(['tasks.list', 'task.message', 'task.report', 'time.now']);
+  expect(offered).toStrictEqual(['task.list', 'task.message', 'task.report', 'time.now']);
 });
 
 test('it refuses a schedule that mixes fields with the field and a fix', async () => {
@@ -672,7 +672,7 @@ test('it pins a tool to no account of a definition that was approved when none w
 test('it leaves the input of a call that lists no connector tool as it is', async () => {
   const ctx = await setupTest();
 
-  const input = buildTestDefineInput({ tools: ['tasks.list'] });
+  const input = buildTestDefineInput({ tools: ['task.list'] });
 
   const resolved = await ctx.resolve(input);
 
@@ -730,7 +730,7 @@ test('it refuses to save an approved call whose connections the host never resol
 test('it replaces the named connections of a call that lists no connector tool with an empty pin map', async () => {
   const ctx = await setupTest();
 
-  const input = { ...buildTestDefineInput({ tools: ['tasks.list'] }), connections: ['k3x9m2p7qa'] };
+  const input = { ...buildTestDefineInput({ tools: ['task.list'] }), connections: ['k3x9m2p7qa'] };
 
   const resolved = await ctx.resolve(input);
 

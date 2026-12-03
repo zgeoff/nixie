@@ -5,9 +5,9 @@ import { store } from '../../apps/web/src/mocks/store.ts';
 import { webOrigin } from '../../apps/web/src/mocks/web-origin.ts';
 import { createSpikeClient } from './create-spike-client.ts';
 import { runSpike } from './run-spike.ts';
-import { makeAnswerQueue } from './test-utils/make-answer-queue.ts';
-import type { MockChange } from './test-utils/seed-mock-change.ts';
-import { seedMockChange } from './test-utils/seed-mock-change.ts';
+import { makeAnswerQueue } from './src/test-utils/make-answer-queue.ts';
+import type { MockChange } from './src/test-utils/seed-mock-change.ts';
+import { seedMockChange } from './src/test-utils/seed-mock-change.ts';
 
 // The web client's mock of nixie's API answers the real client from its store, which each test
 // seeds. The runner sleeps between reads of a thread, so each sleep writes the next change from the

@@ -32,6 +32,7 @@ test('it reads the format version and the persona, and lists every other file un
     rules: [],
     budgets: [],
     ruleWarnings: [],
+    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -206,6 +207,7 @@ test('it ignores the prompts map under format 2 and lists its part files as unap
     rules: [],
     budgets: [],
     ruleWarnings: [],
+    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -280,6 +282,7 @@ test('it reads each skill under format 2, and lists none of its files as unappli
     rules: [],
     budgets: [],
     ruleWarnings: [],
+    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -436,6 +439,7 @@ test('it reads a part override from its file and a template inline under format 
     budgets: [],
     retiredPromptKeys: [],
     ruleWarnings: [],
+    toolRenames: [],
     tasks: [],
     taskWarnings: [],
     sections: {},
@@ -645,8 +649,8 @@ test.each([
   ],
   [
     'a lift of a budget that counts a tool',
-    'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: search-day }\n',
-    'rules/x.yaml: allow-x.lift.budget: the budget search-day counts tool:search, and a lift needs a budget that counts spend',
+    'allow-x:\n  outcome: allow\n  lift: { perAction: 20, budget: web.search-day }\n',
+    'rules/x.yaml: allow-x.lift.budget: the budget web.search-day counts tool:web.search, and a lift needs a budget that counts spend',
   ],
   [
     'a lift with no budget',
@@ -659,7 +663,9 @@ test.each([
     ['persona.md', new TextEncoder().encode('# Persona\n')],
     [
       'budgets/tools.yaml',
-      new TextEncoder().encode('search-day:\n  counts: tool:search\n  limit: 5\n  period: day\n'),
+      new TextEncoder().encode(
+        'web.search-day:\n  counts: tool:web.search\n  limit: 5\n  period: day\n',
+      ),
     ],
     ['rules/x.yaml', new TextEncoder().encode(rule)],
   ]);
@@ -917,4 +923,144 @@ test('it refuses a file under a section that is not UTF-8 text when the section 
       buildTestTaskSeed(),
     ),
   ).toThrowWithMessage(Error, 'extras/extras.yaml: the file is not UTF-8 text');
+});
+
+function setupTest() {
+  return {
+    parse: (extra: Record<string, string>) => {
+      const files = new Map(
+        Object.entries({ 'nixie.yaml': 'format: 7\n', 'persona.md': '# Persona\n', ...extra }).map(
+          ([path, text]) => [path, new TextEncoder().encode(text)],
+        ),
+      );
+
+      return parseDefinitions(
+        { contentHash: 'c', files, revision: 'r', repository: null, skipped: [] },
+        buildTestTaskSeed(),
+      );
+    },
+  };
+}
+
+test('it reads a rule that lists tools by their old names as the rule with the new names, and warns once for each old name', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'rules/web.yaml':
+      'allow-web:\n  outcome: allow\n  tools: [web_fetch, search, web.fetch, tasks.list/sandbox]\n',
+  });
+
+  expect(parsed.rules).toMatchObject([
+    { rule: { id: 'allow-web', tools: ['task.list/sandbox', 'web.fetch', 'web.search'] } },
+  ]);
+
+  expect(parsed.toolRenames).toStrictEqual([
+    { kind: 'tool_renamed', path: 'rules/web.yaml', from: 'search', to: 'web.search' },
+    {
+      kind: 'tool_renamed',
+      path: 'rules/web.yaml',
+      from: 'tasks.list/sandbox',
+      to: 'task.list/sandbox',
+    },
+    { kind: 'tool_renamed', path: 'rules/web.yaml', from: 'web_fetch', to: 'web.fetch' },
+  ]);
+});
+
+test('it gives a rule with old tool names the form, and so the hash, of the same rule with the new names', () => {
+  const ctx = setupTest();
+
+  const old = ctx.parse({
+    'rules/web.yaml': 'allow-web:\n  outcome: allow\n  tools: [web_fetch, search]\n',
+  });
+
+  const current = ctx.parse({
+    'rules/web.yaml': 'allow-web:\n  outcome: allow\n  tools: [web.search, web.fetch]\n',
+  });
+
+  expect(old.rules.map((entry) => entry.rule)).toStrictEqual(
+    current.rules.map((entry) => entry.rule),
+  );
+
+  expect(current.toolRenames).toStrictEqual([]);
+});
+
+test('it warns that a condition names a tool by its old name, and leaves the condition as written', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'rules/web.yaml':
+      'ask-web:\n  outcome: ask\n  note: Ask before a fetch.\n  cel: \'tool == "web_fetch"\'\n',
+  });
+
+  expect(parsed.rules).toMatchObject([{ rule: { cel: 'tool == "web_fetch"' } }]);
+
+  expect(parsed.toolRenames).toStrictEqual([
+    {
+      kind: 'condition_names_renamed_tool',
+      path: 'rules/web.yaml',
+      ruleID: 'ask-web',
+      from: 'web_fetch',
+      to: 'web.fetch',
+    },
+  ]);
+});
+
+test('it reads an effects override of a tool by its old name as the override of the new name, with a warning', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'effects/web.yaml': 'tasks.list:\n  add: [write]\ntime.now:\n  add: [write]\n',
+  });
+
+  expect([...parsed.effects.keys()]).toStrictEqual(['task.list', 'time.now']);
+
+  expect(parsed.toolRenames).toStrictEqual([
+    { kind: 'tool_renamed', path: 'effects/web.yaml', from: 'tasks.list', to: 'task.list' },
+  ]);
+});
+
+test('it names the file that holds an old-name override in its warning, even when an earlier file names the tool in a comment', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'effects/a.yaml': '# tasks.list is overridden in b.yaml\ntime.now:\n  add: [write]\n',
+    'effects/b.yaml': 'tasks.list:\n  add: [write]\n',
+  });
+
+  expect(parsed.toolRenames).toStrictEqual([
+    { kind: 'tool_renamed', path: 'effects/b.yaml', from: 'tasks.list', to: 'task.list' },
+  ]);
+});
+
+test('it reads a budget file that counts an old tool as the budget of the renamed tool, with a warning', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'budgets/search.yaml':
+      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nmy-cap:\n  counts: tool:listen\n  limit: 2\n  period: day\n',
+  });
+
+  expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
+    ['my-cap', 'tool:audio.listen'],
+    ['web.search-day', 'tool:web.search'],
+  ]);
+
+  expect(parsed.toolRenames).toStrictEqual([
+    { kind: 'tool_renamed', path: 'budgets/search.yaml', from: 'listen', to: 'audio.listen' },
+    { kind: 'tool_renamed', path: 'budgets/search.yaml', from: 'search', to: 'web.search' },
+  ]);
+});
+
+test('it keeps both budgets when a renamed budget would take the ID of one that holds it', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'budgets/search.yaml':
+      'search-day:\n  counts: tool:search\n  limit: 8\n  period: day\nweb.search-day:\n  counts: spend\n  limit: 3\n  period: day\n',
+  });
+
+  expect(parsed.budgets.map((budget) => [budget.id, budget.counts])).toStrictEqual([
+    ['search-day', 'tool:web.search'],
+    ['web.search-day', 'spend'],
+  ]);
 });

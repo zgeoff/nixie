@@ -71,7 +71,7 @@ test('it folds the records of a step into one line between the messages', async 
 
   await store.records.create({
     kind: 'tool_called',
-    toolCall: { callID: 'call-1', input: { url: 'https://weather.test/' }, tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', input: { url: 'https://weather.test/' }, tool: 'web.fetch' },
   });
 
   await store.records.create({
@@ -108,7 +108,7 @@ test('it labels a fetch by link ID with the page the fetch returned', async () =
 
   await store.records.create({
     kind: 'tool_called',
-    toolCall: { callID: 'call-1', input: { link: 'L7' }, tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', input: { link: 'L7' }, tool: 'web.fetch' },
   });
 
   await store.records.create({

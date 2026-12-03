@@ -387,7 +387,7 @@ test('it keeps an enrolled device through a reset and clears what it showed', as
     readCallSession: () => Promise.resolve(null),
   });
 
-  await call('device.setIdle', {
+  await call('device.set_idle', {
     device: device.deviceID,
     scene: [{ kind: 'markdown', text: '# Saturday' }],
   });

@@ -1,4 +1,6 @@
 import type { ErasureRegistry } from '@heynixie/log/erasure';
+import type { LogIndexErasure } from '@heynixie/memory';
+import { noLogIndex } from '@heynixie/memory/test-utils';
 import { imageErasableDescriptor } from '../erasable/image-erasable-descriptor';
 import { recordErasableDescriptor } from '../erasable/record-erasable-descriptor';
 import { buildImageErasable } from '../image/erasure/build-image-erasable';
@@ -9,9 +11,13 @@ import type { APIContext, RecordForgets } from '../types';
 export function registerTestRecordForgets(
   context: APIContext,
   runner: ErasureRegistry,
+  logIndex: LogIndexErasure = noLogIndex,
 ): RecordForgets {
   return {
-    record: runner.register({ ...recordErasableDescriptor, ...buildRecordErasable(context) }),
+    record: runner.register({
+      ...recordErasableDescriptor,
+      ...buildRecordErasable(context, logIndex),
+    }),
     image: runner.register({ ...imageErasableDescriptor, ...buildImageErasable(context) }),
   };
 }

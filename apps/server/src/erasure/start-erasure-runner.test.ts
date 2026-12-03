@@ -31,6 +31,7 @@ import {
   buildMemorySeeder,
   buildMockProvenance,
   createMemoryItem,
+  noLogIndex,
   startTestMemoryStore,
   writeOwnerMessageRecord,
 } from '@heynixie/memory/test-utils';
@@ -266,6 +267,7 @@ function setupTest() {
         memory: { finishEvidencePurges: finishPurges },
         phone: { bindForget: mock(() => {}) },
         api_gate: { close: mock(() => Promise.resolve()) },
+        log_index: noLogIndex,
       };
 
       const reader: PartReader<ErasureRunnerValues> = {

@@ -8,7 +8,7 @@ const reloadArguments = z.object({ name: z.string() });
 
 export function buildSkillReloadTool(context: SkillToolsContext): ToolDefinition {
   return {
-    name: 'skill_reload',
+    name: 'skill.reload',
     description:
       'Moves one of your skills to its newest version from the definitions, for the rest of this ' +
       'task, and returns its old and new version. Use it when the owner says they changed the ' +

@@ -33,7 +33,7 @@ test("it reads the span's records of the moment's thread in order, with a forgot
   await store.records.create({
     sequence: 4,
     kind: 'tool_called',
-    toolCall: { callID: 'call-1', tool: 'web_fetch' },
+    toolCall: { callID: 'call-1', tool: 'web.fetch' },
   });
 
   await store.records.create({ sequence: 5, kind: 'model.reply', message: { text: 'Try oil.' } });
@@ -52,7 +52,7 @@ test("it reads the span's records of the moment's thread in order, with a forgot
     ]),
   ).toStrictEqual([
     [2, true, false, null, null],
-    [4, false, false, null, 'web_fetch'],
+    [4, false, false, null, 'web.fetch'],
     [5, false, false, 'Try oil.', null],
     [6, true, true, null, null],
   ]);

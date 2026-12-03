@@ -4,7 +4,7 @@ export const notebookToolNames = [
   'notebook.write',
   'notebook.edit',
   'notebook.read',
-  'notebook.history',
+  'notebook.read_history',
   'notebook.find',
   'notebook.check',
   'notebook.link',

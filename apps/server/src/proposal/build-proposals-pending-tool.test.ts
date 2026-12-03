@@ -46,7 +46,7 @@ async function setupTest() {
     return {
       name: last.name,
       result:
-        last.name === 'proposals.withdraw'
+        last.name === 'proposal.withdraw'
           ? z.object({ structuredContent: z.unknown() }).parse(JSON.parse(last.result))
               .structuredContent
           : parseFencedResult(answer),
@@ -61,14 +61,14 @@ test('it lists a memory proposal of the conversation with its change, gist, topi
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.pending', input: { by: 'me', text: true } } },
+    { toolUse: { name: 'proposal.list_pending', input: { by: 'me', text: true } } },
     { text: 'One waits.' },
   );
 
   await sendClientMessage(ctx.api.client, { text: 'What waits?' }, 'One waits.');
 
   expect(ctx.readLastResult()).toMatchObject({
-    name: 'proposals.pending',
+    name: 'proposal.list_pending',
     result: {
       proposals: [
         {
@@ -92,7 +92,7 @@ test("it lists none of the conversation's proposals under tasks when it started 
   await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.pending', input: { by: 'tasks' } } },
+    { toolUse: { name: 'proposal.list_pending', input: { by: 'tasks' } } },
     { text: 'None.' },
   );
 
@@ -140,7 +140,7 @@ test('it lists a proposal of the conversation under tasks once a task it started
 
   ctx.nixie.guest.addKindReplies(
     'conversation',
-    { toolUse: { name: 'proposals.pending', input: { by: 'tasks' } } },
+    { toolUse: { name: 'proposal.list_pending', input: { by: 'tasks' } } },
     { text: 'One waits.' },
   );
 
@@ -156,7 +156,7 @@ test('it lists a card as not seen yet until the user had it on screen, then as s
   const proposed = await ctx.propose('Keeps two cats');
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.pending', input: { by: 'me' } } },
+    { toolUse: { name: 'proposal.list_pending', input: { by: 'me' } } },
     { text: 'One waits.' },
   );
 
@@ -167,7 +167,7 @@ test('it lists a card as not seen yet until the user had it on screen, then as s
   await ctx.api.client.approvals.markSeen({ proposalID: proposed.proposalID });
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'proposals.pending', input: { by: 'me' } } },
+    { toolUse: { name: 'proposal.list_pending', input: { by: 'me' } } },
     { text: 'Still one.' },
   );
 

@@ -10,7 +10,7 @@ import { refuseDevice } from './refuse-device';
 const watchInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from devices.list' },
+    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
     wake: {
       type: 'array',
       items: { type: 'string', enum: ['online', 'offline'] },
@@ -39,11 +39,11 @@ const watchOutput = {
 
 export function buildDeviceWatchTool(options: DeviceToolOptions): ToolDefinition {
   return {
-    name: 'devices.watch',
+    name: 'device.watch',
     description:
       'Sets which changes of a device wake you: online, offline, both, or none. A device that ' +
       'comes online or goes offline wakes you only when its list names that change. Every device ' +
-      'starts with an empty list, and devices.list shows each list. A device counts as offline ' +
+      'starts with an empty list, and device.list shows each list. A device counts as offline ' +
       'once it has had no connection for 60 seconds.',
     input: watchInput,
     output: watchOutput,

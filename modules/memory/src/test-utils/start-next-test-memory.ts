@@ -5,6 +5,7 @@ export async function startNextTestMemory(
   memory: TestMemory,
   options: TestMemoryOptions = {},
 ): Promise<TestMemory> {
+  await memory.logIndex?.stop();
   await memory.writer.stop();
 
   const started = await startTestStore(memory, options);

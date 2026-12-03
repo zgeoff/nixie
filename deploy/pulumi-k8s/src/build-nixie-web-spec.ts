@@ -18,6 +18,8 @@ export function buildNixieWebSpec(inputs: NixieWebSpecInputs): types.input.apps.
     template: {
       metadata: { labels: nixieWebLabels },
       spec: {
+        // the web server never calls the Kubernetes API
+        automountServiceAccountToken: false,
         securityContext: {
           runAsNonRoot: true,
           seccompProfile: { type: 'RuntimeDefault' },

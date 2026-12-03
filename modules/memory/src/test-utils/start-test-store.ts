@@ -8,6 +8,7 @@ import { buildExpiryErasable } from '../expiry/build-expiry-erasable';
 import { expiryErasableDescriptor } from '../expiry/expiry-erasable-descriptor';
 import { defaultGateLimits } from '../gate/default-gate-limits';
 import { defaultIndexSettings } from '../index-block/default-index-settings';
+import { startLogIndex } from '../log/start-log-index';
 import { startMemoryStore } from '../memory/start-memory-store';
 import { memoryProjections } from '../moment/projection/memory-projections';
 import { defaultOwnerPronouns } from '../owner/default-owner-pronouns';
@@ -23,7 +24,7 @@ export async function startTestStore(
 ): Promise<
   Pick<
     TestMemory,
-    'writer' | 'log' | 'store' | 'runner' | 'expiry' | 'destroyMoment' | 'effectCalls'
+    'writer' | 'log' | 'store' | 'runner' | 'expiry' | 'destroyMoment' | 'effectCalls' | 'logIndex'
   >
 > {
   const writer = await startTestWriter({
@@ -63,10 +64,25 @@ export async function startTestStore(
 
   const expiry = runner.register({ ...expiryErasableDescriptor, ...buildExpiryErasable({ log }) });
 
+  const logIndex =
+    options.hasLogIndex === true
+      ? await startLogIndex({
+          log,
+          ...(options.semanticSearch === undefined
+            ? {}
+            : { semanticSearch: options.semanticSearch }),
+        })
+      : null;
+
+  if (logIndex !== null) {
+    wiring.defer(logIndex.stop);
+  }
+
   const store = await startMemoryStore({
     log,
     definitions,
     erasure: runner,
+    ...(logIndex === null ? {} : { logIndex }),
     ...(options.semanticSearch === undefined ? {} : { semanticSearch: options.semanticSearch }),
     ...(options.turn === undefined ? {} : { turn: options.turn }),
     ...(options.index === undefined
@@ -106,5 +122,5 @@ export async function startTestStore(
     return begun;
   };
 
-  return { writer, log, store, runner, expiry, destroyMoment, effectCalls: fake.calls };
+  return { writer, log, store, runner, expiry, destroyMoment, effectCalls: fake.calls, logIndex };
 }

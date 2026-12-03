@@ -41,7 +41,7 @@ test('it queues the mandate call with its condition and note before the reply', 
   ).toStrictEqual([
     {
       toolUse: {
-        name: 'mcp__nixie__rules_propose_mandate',
+        name: 'mcp__nixie__rule_propose_mandate',
         input: {
           title: 'Memory today',
           rules: [

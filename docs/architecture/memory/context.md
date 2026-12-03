@@ -8,9 +8,8 @@ edit or a forget reaches the conversation on its next turn, or its next session 
 forget also cleans up every session copy that could still hold the item, and the next turn runs on a
 session rebuilt from the event log. The turn these parts fit into is in
 [conversation turns](../core/conversation-turns.md), and what a new session opens with is in
-[session opening](../core/session-opening.md). `log.read` finds words in a bounded scan of past
-messages ([reading the log](#reading-the-log)). Word search across the whole log and search by
-meaning are planned under [GEO-2893](https://linear.app/zgeoff/issue/GEO-2893).
+[session opening](../core/session-opening.md). With `log.read`, the model finds past messages by
+their words or their meaning across the whole log ([reading the log](#reading-the-log)).
 
 ## The pinned core
 
@@ -81,8 +80,8 @@ folded, so the store never folds it. A topic with no sub-topic, or a sub-topic, 
 `index_open_topic_items` items starts folded, and so does a topic whose every sub-topic starts
 folded.
 
-A folded row shows the 3 newest items unless `memory.fold` set the topic's order to oldest, which
-shows the 3 oldest, labelled `oldest:` in place of `newest:`
+A folded row shows the 3 newest items unless `memory.set_fold` set the topic's order to oldest,
+which shows the 3 oldest, labelled `oldest:` in place of `newest:`
 ([the folded order](./store.md#the-folded-order)).
 
 When every foldable topic is folded and the count is still over, the store drops topics into a
@@ -151,10 +150,10 @@ the `memory.recalled` records written before the call, so a recall never counts 
 - The date after the counts shows only for an item saved before the log's first usage record, so the
   reader knows the counts miss part of its life.
 
-`memory.usage({ days })` lists the active items that no search or push surfaced in the last `days`
-days, with the never-surfaced items first and then the longest unsurfaced. It leaves out pinned
-items, because the session's opening holds them and no push places them. Each entry holds the item's
-short ID, topic, gist, the day the item was first saved as `created`, its usage line, and
+`memory.list_unused({ days })` lists the active items that no search or push surfaced in the last
+`days` days, with the never-surfaced items first and then the longest unsurfaced. It leaves out
+pinned items, because the session's opening holds them and no push places them. Each entry holds the
+item's short ID, topic, gist, the day the item was first saved as `created`, its usage line, and
 `neverFiredTriggers`: the trigger phrases of an item that no push ever placed, which are the ones to
 reword. A page that outgrows the recall page limit ends with a `next` cursor that the model passes
 back as `cursor`. The tool writes no `memory.recalled` record, so listing usage never changes it.
@@ -254,7 +253,7 @@ so the model reads each block as context for them.
 
 ## Related memory on a call
 
-`reminder.set`, `task.start`, `task.define` and `skill_write` each look memory up after the call
+`reminder.set`, `task.start`, `task.define` and `skill.write` each look memory up after the call
 applies. The lookup searches memory with the call's text arguments: the name and the note of a
 reminder, the name and the brief of a task, the name and the files of a skill. It uses the same
 encoder and the same floors as [per-turn retrieval](#per-turn-retrieval), `trigger_min_score` and
@@ -267,7 +266,7 @@ The call has applied before the lookup runs, and the lookup never holds, refuses
 that fails, or that runs past its deadline, leaves the result without `related` and logs the failure
 with the call's ID. The lookup writes no `memory.recalled` record, so it counts for no item's usage.
 A call that a refusal or an error ends looks nothing up. Neither does a `task.start` whose started
-task holds no memory, nor a `skill_write` that waits as a proposal for review.
+task holds no memory, nor a `skill.write` that waits as a proposal for review.
 
 The model reads `related`, but the log record of the tool result never holds it. A forget of an item
 erases the item's keys, and a copy of its text in a result would outlive it. A call that runs after
@@ -284,18 +283,25 @@ module imports another module's internals.
 
 The conversation's model reads its own thread of the [event log](../core/event-log.md) with the
 `log.read` tool, so it can look back past what its session holds and propose memories from older
-messages. A read returns one page of entries, oldest first, each with its event ID, which is the
-record's sequence. The model picks the types of entry with `include`, a list of 1 to 4 names:
-`owner` for the user's messages, `assistant` for the replies, `tools` for tool results and action
-outcomes, and `tasks` for task messages. A read without `include` reads `owner` and `assistant`
-only, so a search skips the words of fetched pages and API responses. A tool result also carries the
-event ID of the call it answers, as `callEventID`, because the model sees a call's ID nowhere else.
-The model narrows a read by a time range or by words that every entry must hold, and pages on with
-the cursor the read returns. A page never exceeds the tool output limit: when its entries would, the
-read returns the first ones that fit, with a cursor after the last of them, so a `limit` of 50 over
-long tool results returns fewer entries.
+messages. A read returns one page of entries, each with its event ID, which is the record's
+sequence. A read with no search runs oldest first. The model picks the types of entry with
+`include`, a list of 1 to 4 names: `owner` for the user's messages, `assistant` for the replies,
+`tools` for tool results and action outcomes, and `tasks` for task messages. A read without
+`include` reads `owner` and `assistant` only, so a search skips the words of fetched pages and API
+responses. A tool result also carries the event ID of the call it answers, as `callEventID`, because
+the model sees a call's ID nowhere else. The model narrows a read by a time range or by words that
+every entry must hold, and pages on with the cursor the read returns. A page never exceeds the tool
+output limit: when its entries would, the read returns the first ones that fit, with a cursor after
+the last of them, so a `limit` of 50 over long tool results returns fewer entries.
 
-Each read returns a bounded number of entries. It decrypts 500 records a page, and when a page holds
+A search of the user's messages and the replies runs on the [log index](#the-log-index) and covers
+the whole log. Every other read runs the scan below: a read without a search, a query of words that
+the index drops, and any search while the index is still building after a start. A word search whose
+`include` names `tools` or `tasks` beside `owner` or `assistant` answers the owner and assistant
+matches from the index first, newest first, and then scans only the tool results and task messages.
+The last indexed page returns the cursor `t0`, and `t` with a number continues that scan.
+
+Each scan returns a bounded number of entries. It decrypts 500 records a page, and when a page holds
 no entry it reads the next 500, up to 5,000 records in one call, so most searches find their match
 in one call. The read skips each record of a type missing from `include` before it decrypts it, so
 the 5,000 records count only the included types. A search of the conversation then reaches past any
@@ -305,6 +311,55 @@ page of the usual size, and an empty page costs little. A search that still find
 records the read covered, and a line that the read stopped early and a match may still exist. The
 model passes the cursor as `after` to go on, or narrows the range with `from` and `to`. Only a
 `null` cursor means the thread holds nothing more.
+
+### The log index
+
+Two indexes cover the text of the user's messages and the assistant's replies that a read of `owner`
+and `assistant` shows. The word index is an FTS5 table in an in-memory SQLite database that the log
+writer's connection attaches, so its changes run through the writer's write transactions. It uses
+the porter tokenizer. Every word of a message is indexed, function words too, so a search for
+`book before dawn` never finds `book after dawn`. The meaning index holds the on-device encoder's
+vectors in memory, one per chunk of a message, and ranks by dot product, as the vector index of the
+[memory store](./store.md#the-indexes) does. Neither index is stored on a disk, in a table of a
+database file, or in a backup. FTS5 keeps the words of a deleted row until its segments merge, so an
+index on disk would keep a forgotten message's words after its key went, which
+[erasable fields](../core/erasable-fields.md) forbids.
+
+One feed reads every readable message in order, and then each new commit, so the start build and the
+live updates are the same code and a rebuild from the log gives the rows of the live index. Before
+it adds a message, the feed reads what the log already hides: the targets of each unfinished record
+forget and conversation reset, and every reply that a void took back. After a restart, the index
+never shows a message whose forget began but whose key is still live, nor a reply between the batch
+that holds it and the batch that holds its void. At start the feed builds the word index in the
+background, which never delays the server's start, and logs `log_index.built` with the duration and
+the message count. The meaning index follows: it encodes the messages in batches and logs its own
+`log_index.built`. When the encoder fails on a message, the meaning index counts as failed until the
+next start, and `about` says that the search failed, so the index never reports ready beside a
+message it could not encode. Until a half is built, `log.read` answers with the scan, and a read
+with `about` refuses with a line that says the index is still building. A deployment without an
+encoder has the word index only, and `about` says that meaning search is not available. Only a
+readable message is indexed: a forgotten or expired one never gets a row.
+
+A `query` read finds every message that holds every word, newest first, with no scan limit. The
+words match as stems, so `walk` finds `walking`. A read with `about` takes a description in place of
+words and ranks the messages by their best chunk, best first, and the newest first among equal
+scores, so a rebuilt index ranks as the live one does. A read takes `query` or `about`, never both,
+and both honour `from`, `to`, `include`, `limit` and `after`. An `about` read refuses an `include`
+that names `tools` or `tasks`, because the meaning index holds only `owner` and `assistant` entries.
+The cursor of a word search is `w` and a sequence, and the cursor of a meaning search is `m`, the
+score and the sequence of the last entry, so a page after a forget still starts after that entry. A
+cursor of one kind sent to another kind of read is refused. The read decrypts only the records it
+returns, and it drops a record that no longer shows. A reply that was voided leaves the index when
+the feed reads its void.
+
+Each forget path cleans the index in the same erasure. A record forget and a conversation reset
+remove their rows when they hide the target, and each forget that deletes keys, a moment's destroy
+included, then removes every row whose key is gone from the key store. That second step also covers
+a message that the feed read before a forget began. The index adds a row only after it checks the
+key in the same queued step as the insert, so a sweep never runs between the check and the insert. A
+forget also marks its records, or the last sequence of its thread, as hidden when it removes the
+rows, and the feed never adds a hidden record, because the key of a record in a forget that has
+begun still reads until the forget removes it.
 
 A read without `record` clips each entry's text at 2,000 characters and marks the entry `isCut`. A
 read with `record`, the event ID of one entry of any type, returns that entry whole, in pages under

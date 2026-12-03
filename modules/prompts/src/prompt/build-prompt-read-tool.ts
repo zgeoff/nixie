@@ -13,7 +13,7 @@ export interface PromptReadContext {
 
 export function buildPromptReadTool(context: PromptReadContext): ToolDefinition {
   return {
-    name: 'prompt_read',
+    name: 'prompt.read',
     description:
       "Reads one of nixie's built-in prompts: each part's built-in text, the default template " +
       'that arranges the parts, the {{ path }} values each part and the template may read, and ' +

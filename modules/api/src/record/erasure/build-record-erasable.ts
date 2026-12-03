@@ -1,5 +1,6 @@
 import { readImportedImageKeyIDs, readRecordImageUUIDs } from '@heynixie/connectors/image';
 import type { Erasable } from '@heynixie/log/erasure';
+import type { LogIndexErasure } from '@heynixie/memory';
 import { readPlaceIDOfForget } from '@heynixie/policy/place';
 import type { APIContext } from '../../types';
 import { buildTransactionContext } from '../../utils/build-transaction-context';
@@ -20,10 +21,13 @@ export interface RecordErasureRequest {
 // The record's runner methods. A forget captures the key of the record, of its place's records, of
 // the start calls that hold its brief, and of what a screen click or an image offer shows. Its
 // children are the images whose bytes it holds.
-export function buildRecordErasable(context: APIContext): Erasable<RecordErasureRequest> {
+export function buildRecordErasable(
+  context: APIContext,
+  logIndex: LogIndexErasure,
+): Erasable<RecordErasureRequest> {
   return {
     start: (tx, request) => startRecordErasure(tx, context, request),
-    hide: () => Promise.resolve(),
+    hide: (target) => logIndex.removeRecords([Number(target.targetID)]),
     readChildren: async (tx, target) => {
       const images = await readRecordImageUUIDs(tx, Number(target.targetID));
 
@@ -42,7 +46,10 @@ export function buildRecordErasable(context: APIContext): Erasable<RecordErasure
       return [...new Set([...placeKeyIDs, ...importedKeyIDs])];
     },
     toRequest: (target) => ({ sequence: Number(target.targetID), thread: null }),
-    cleanIndexes: () => Promise.resolve(),
+    cleanIndexes: async (target) => {
+      await logIndex.removeRecords([Number(target.targetID)]);
+      await logIndex.removeShredded();
+    },
     readLegacyOpen: () => readLegacyOpenRecordForgets(context),
   };
 }

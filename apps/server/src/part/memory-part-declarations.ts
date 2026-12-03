@@ -13,10 +13,18 @@ import type { ServerPartValues } from './server-part-values';
 import { startChecker } from './start-checker';
 import { startConnectionsPart } from './start-connections-part';
 import { startHeldCredentialsPart } from './start-held-credentials-part';
+import { startLogIndexPart } from './start-log-index-part';
 import { startMcpPart } from './start-mcp-part';
 import { startNotebookPart } from './start-notebook-part';
 
 export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>[] = [
+  {
+    // The word and meaning indexes of the log, which log.read searches and every forget cleans.
+    name: 'log_index',
+    needs: ['inputs', 'context'],
+    start: (reader) =>
+      startLogIndexPart(reader.get('inputs').options, reader.get('context').apiContext.log),
+  },
   {
     name: 'checker',
     needs: ['server_parts', 'conversation_imp'],
@@ -24,7 +32,7 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   },
   {
     name: 'erasure',
-    needs: ['server_parts', 'conversation_imp', 'sandbox_runner', 'api_gate'],
+    needs: ['server_parts', 'conversation_imp', 'sandbox_runner', 'api_gate', 'log_index'],
     uses: ['memory', 'phone'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
@@ -80,9 +88,14 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   },
   {
     name: 'memory',
-    needs: ['server_parts', 'checker', 'erasure'],
+    needs: ['server_parts', 'checker', 'erasure', 'log_index'],
     start: makeRetriedStart('memory', (parts, reader) =>
-      startMemory(parts, reader.get('checker').check, reader.get('erasure')),
+      startMemory(
+        parts,
+        reader.get('checker').check,
+        reader.get('erasure'),
+        reader.get('log_index'),
+      ),
     ),
   },
   {

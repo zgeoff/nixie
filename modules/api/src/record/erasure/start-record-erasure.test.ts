@@ -3,7 +3,16 @@ import { readImageEntry } from '@heynixie/connectors/image';
 import { encodeTestImage, seedImage } from '@heynixie/connectors/test-utils';
 import type { ErasureFaultPoint } from '@heynixie/log/erasure';
 import { readRecords, writeRecords } from '@heynixie/log/records';
+import type { LogIndex } from '@heynixie/memory';
+import { startLogIndex } from '@heynixie/memory';
+import {
+  buildStubEncoder,
+  readLogIndexRows,
+  readLogIndexVectors,
+  waitForLogIndex,
+} from '@heynixie/memory/test-utils';
 import { createConversationTask } from '@heynixie/tasks/task';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { seedTaskStartCall, seedUnansweredStartCall } from '../../test-utils/seed-task-start-call';
 import { startTestAPI } from '../../test-utils/start-test-api';
@@ -11,12 +20,32 @@ import type { CleanupRecordSessions } from '../../types';
 import { runRecordForget } from '../run-record-forget';
 
 async function setupTest() {
-  const api = await startTestAPI();
+  const semanticSearch = { encoder: buildStubEncoder([['shed', 'key']]), onError: () => {} };
+
+  const api = await startTestAPI(undefined, { hasLogIndex: true, semanticSearch });
 
   await createConversationTask(api.context);
 
+  invariant(api.logIndex, 'the test API started a log index');
+
+  const index = api.logIndex;
+
   return {
     ...api,
+    index,
+    readIndexed: async (target: LogIndex = index) => ({
+      rows: await readLogIndexRows(target),
+      vectors: await readLogIndexVectors(target),
+    }),
+    startRestartedIndex: async () => {
+      const restarted = await startLogIndex({ log: api.context.log, semanticSearch });
+
+      api.defer(() => restarted.stop());
+
+      await waitForLogIndex(restarted, 'meaning');
+
+      return restarted;
+    },
     writeOwnerMessage: async (text: string) => {
       const [record] = await writeRecords(api.context.log, [
         {
@@ -251,4 +280,69 @@ test('it leaves the unanswered start call of a task with another name readable w
   const otherStatus = await ctx.readStatus(other.sequence);
 
   expect(otherStatus).toBe('readable');
+});
+
+test('it takes the forgotten record out of the log index', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.writeOwnerMessage('The shed key sits under the blue pot.');
+
+  await waitFor(async () => {
+    const found = await ctx.readIndexed();
+
+    expect(found).toStrictEqual({ rows: [sequence], vectors: [sequence] });
+  });
+
+  await runRecordForget(ctx.context, { thread: 'conversation', sequence });
+
+  const indexed = await ctx.readIndexed();
+
+  expect(indexed).toStrictEqual({ rows: [], vectors: [] });
+});
+
+test.each<ErasureFaultPoint>(['erasure.keys_removed', 'erasure.cleaned'])(
+  'it builds an index with no forgotten row at a restart after a crash at %s',
+  async (point) => {
+    const ctx = await setupTest();
+    const sequence = await ctx.writeOwnerMessage('The shed key sits under the blue pot.');
+
+    await waitFor(async () => {
+      const found = await ctx.readIndexed();
+
+      expect(found).toStrictEqual({ rows: [sequence], vectors: [sequence] });
+    });
+
+    ctx.effects.crashAt(point);
+
+    await Promise.allSettled([runRecordForget(ctx.context, { thread: 'conversation', sequence })]);
+
+    const restarted = await ctx.startRestartedIndex();
+    const indexed = await ctx.readIndexed(restarted);
+
+    expect(indexed).toStrictEqual({ rows: [], vectors: [] });
+  },
+);
+
+test('it leaves no row in the live index or a rebuilt one after the catch-up of a crash before the keys went', async () => {
+  const ctx = await setupTest();
+  const sequence = await ctx.writeOwnerMessage('The shed key sits under the blue pot.');
+
+  await waitFor(async () => {
+    const found = await ctx.readIndexed();
+
+    expect(found).toStrictEqual({ rows: [sequence], vectors: [sequence] });
+  });
+
+  ctx.effects.crashAt('erasure.begun');
+
+  await Promise.allSettled([runRecordForget(ctx.context, { thread: 'conversation', sequence })]);
+  await ctx.runner.finishOpen();
+
+  const restarted = await ctx.startRestartedIndex();
+  const live = await ctx.readIndexed();
+  const rebuilt = await ctx.readIndexed(restarted);
+
+  expect({ live, rebuilt }).toStrictEqual({
+    live: { rows: [], vectors: [] },
+    rebuilt: { rows: [], vectors: [] },
+  });
 });

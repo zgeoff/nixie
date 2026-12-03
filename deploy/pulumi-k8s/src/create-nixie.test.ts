@@ -1,8 +1,15 @@
 import { expect, mock, onTestFinished, test } from 'bun:test';
+import { core } from '@pulumi/kubernetes';
 import type { ResourceTransformation } from '@pulumi/pulumi';
 import { rootStackResource, runtime } from '@pulumi/pulumi';
+import invariant from 'tiny-invariant';
 import { createNixie } from './create-nixie';
+import { buildChildURN } from './test-utils/build-child-urn';
 import { buildStubResourceMocks } from './test-utils/build-stub-resource-mocks';
+import { buildTestNixieArgs } from './test-utils/build-test-nixie-args';
+import { nixieRegistrationKeys } from './test-utils/constants';
+import { readURN } from './test-utils/read-urn';
+import { recordDependencies } from './test-utils/record-dependencies';
 
 async function setupTest() {
   const stub = buildStubResourceMocks();
@@ -59,6 +66,7 @@ test("it registers nixie's StatefulSet on the Service, the ConfigMap and the Sec
       template: {
         metadata: { labels: { app: 'nixie' } },
         spec: {
+          automountServiceAccountToken: false,
           terminationGracePeriodSeconds: 60,
           securityContext: {
             fsGroup: 10_001,
@@ -145,7 +153,12 @@ test("it registers nixie's StatefulSet on the Service, the ConfigMap and the Sec
                 { name: 'GITSYNC_SSH_KEY_FILE', value: '/etc/git-secret/ssh' },
                 { name: 'GITSYNC_SSH_KNOWN_HOSTS', value: 'true' },
                 { name: 'GITSYNC_SSH_KNOWN_HOSTS_FILE', value: '/etc/git-secret/known_hosts' },
+                { name: 'GITSYNC_MAX_FAILURES', value: '-1' },
+                { name: 'GITSYNC_HTTP_BIND', value: ':8081' },
+                { name: 'GITSYNC_HTTP_METRICS', value: 'true' },
               ],
+              ports: [{ name: 'git-sync', containerPort: 8081 }],
+              readinessProbe: { httpGet: { path: '/', port: 'git-sync' }, periodSeconds: 10 },
               volumeMounts: [
                 { name: 'definitions', mountPath: '/etc/nixie/definitions' },
                 { name: 'definitions-key', mountPath: '/etc/git-secret', readOnly: true },
@@ -519,6 +532,7 @@ test("it registers the web client's Deployment, which calls nixie's API by its S
       template: {
         metadata: { labels: { app: 'nixie-web' } },
         spec: {
+          automountServiceAccountToken: false,
           securityContext: { runAsNonRoot: true, seccompProfile: { type: 'RuntimeDefault' } },
           volumes: [{ name: 'tmp', emptyDir: {} }],
           containers: [
@@ -528,7 +542,7 @@ test("it registers the web client's Deployment, which calls nixie's API by its S
                 'ghcr.io/example/nixie-web:1.2.3@sha256:2222222222222222222222222222222222222222222222222222222222222222',
               ports: [{ name: 'http', containerPort: 3000 }],
               env: [
-                { name: 'NIXIE_API_URL', value: 'http://nixie.assistant.svc.cluster.local:8080' },
+                { name: 'NIXIE_API_URL', value: 'http://nixie:8080' },
                 { name: 'PORT', value: '3000' },
               ],
               livenessProbe: {
@@ -649,6 +663,16 @@ test("it registers the backup CronJob on nixie's data volume, with the deploymen
                 seccompProfile: { type: 'RuntimeDefault' },
               },
               automountServiceAccountToken: false,
+              affinity: {
+                podAffinity: {
+                  requiredDuringSchedulingIgnoredDuringExecution: [
+                    {
+                      labelSelector: { matchLabels: { app: 'nixie' } },
+                      topologyKey: 'kubernetes.io/hostname',
+                    },
+                  ],
+                },
+              },
               imagePullSecrets: [{ name: 'registry-pull' }],
               containers: [
                 {
@@ -749,6 +773,16 @@ test("it runs the image's own job on the staging folder alone, every 5 minutes i
                 seccompProfile: { type: 'RuntimeDefault' },
               },
               automountServiceAccountToken: false,
+              affinity: {
+                podAffinity: {
+                  requiredDuringSchedulingIgnoredDuringExecution: [
+                    {
+                      labelSelector: { matchLabels: { app: 'nixie' } },
+                      topologyKey: 'kubernetes.io/hostname',
+                    },
+                  ],
+                },
+              },
               imagePullSecrets: [{ name: 'registry-pull' }],
               initContainers: [
                 {
@@ -1011,4 +1045,139 @@ test("it waits 30 minutes for the StatefulSet's rollout", async () => {
       .filter(([args]) => args.type === 'kubernetes:apps/v1:StatefulSet')
       .map(([args]) => args.opts.customTimeouts),
   ).toStrictEqual([{ create: '30m', update: '30m' }]);
+});
+
+test('it makes every resource, the component too, wait for the dependsOn it is given', async () => {
+  const ctx = await setupTest();
+
+  const prerequisite = new core.v1.ConfigMap('prerequisite');
+
+  const prerequisiteURN = await readURN(prerequisite);
+
+  const recorded = recordDependencies();
+
+  createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: prerequisite });
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  expect(recorded.all()).toHaveLength(11);
+  expect(recorded.all()).toSatisfyAll((urns: string[]) => urns.includes(prerequisiteURN));
+});
+
+test("it keeps a resource's own dependencies beside the ones it is given", async () => {
+  const ctx = await setupTest();
+
+  const recorded = recordDependencies();
+
+  const first = new core.v1.ConfigMap('first');
+  const second = new core.v1.ConfigMap('second');
+
+  createNixie('nixie', { ...buildTestNixieArgs(), dependsOn: [first, second] });
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  const callerURNs = [await readURN(first), await readURN(second)];
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  expect(recorded.of('kubernetes:apps/v1:Deployment', 'nixie-web')).toIncludeAllMembers([
+    statefulSetURN,
+    ...callerURNs,
+  ]);
+
+  expect(recorded.of('kubernetes:batch/v1:CronJob', 'nixie-backup')).toIncludeAllMembers([
+    buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+    buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+    statefulSetURN,
+    ...callerURNs,
+  ]);
+});
+
+test("it keeps a resource's own dependencies when the dependsOn it is given is unknown", async () => {
+  const ctx = await setupTest();
+
+  // in a preview, a resource that the engine has not created yet has no ID
+  await runtime.setMocks(
+    {
+      ...ctx.stub.mocks,
+      newResource: async (args) => {
+        const result = await ctx.stub.mocks.newResource(args);
+
+        return args.name === 'prerequisite' ? { ...result, id: undefined } : result;
+      },
+    },
+    'assistant',
+    'test',
+    true,
+  );
+
+  const recorded = recordDependencies();
+
+  const prerequisite = new core.v1.ConfigMap('prerequisite');
+
+  createNixie('nixie', {
+    ...buildTestNixieArgs(),
+    dependsOn: prerequisite.id.apply(() => prerequisite),
+  });
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  expect(recorded.of('kubernetes:apps/v1:Deployment', 'nixie-web')).toIncludeAllMembers([
+    statefulSetURN,
+    await readURN(prerequisite),
+  ]);
+
+  expect(recorded.of('kubernetes:batch/v1:CronJob', 'nixie-backup')).toIncludeAllMembers([
+    buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+    buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+    statefulSetURN,
+    await readURN(prerequisite),
+  ]);
+});
+
+test('it leaves every resource with the dependencies it had when none is given', async () => {
+  const ctx = await setupTest();
+
+  const recorded = recordDependencies();
+
+  createNixie('nixie', buildTestNixieArgs());
+
+  await Promise.all(nixieRegistrationKeys.map((key) => ctx.stub.whenRegistered(key)));
+
+  const statefulSetURN = buildChildURN('kubernetes:apps/v1:StatefulSet', 'nixie');
+
+  const expected: Record<string, string[]> = {
+    'kubernetes:apps/v1:StatefulSet::nixie': [
+      buildChildURN('kubernetes:core/v1:Service', 'nixie'),
+      buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-config'),
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-secrets'),
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-definitions-key'),
+    ],
+    'kubernetes:apps/v1:Deployment::nixie-web': [
+      statefulSetURN,
+      buildChildURN('kubernetes:core/v1:Service', 'nixie'),
+    ],
+    'kubernetes:batch/v1:CronJob::nixie-backup': [
+      buildChildURN('kubernetes:core/v1:Secret', 'nixie-backup'),
+      buildChildURN('kubernetes:core/v1:ConfigMap', 'nixie-backup-script'),
+      statefulSetURN,
+    ],
+  };
+
+  expect(recorded.all()).toHaveLength(11);
+
+  expect(
+    Object.fromEntries(
+      nixieRegistrationKeys.map((key) => {
+        const [type, name] = key.split('::');
+
+        invariant(type !== undefined && name !== undefined, 'a key is <type>::<name>');
+
+        return [key, recorded.of(type, name)];
+      }),
+    ),
+  ).toStrictEqual(
+    Object.fromEntries(nixieRegistrationKeys.map((key) => [key, expected[key] ?? []])),
+  );
 });

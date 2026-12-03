@@ -7,7 +7,7 @@ import { z } from 'zod';
 const storedNames = z.array(z.string());
 
 // One marker line for each audio file an owner message holds, so the model can name the file in
-// the listen tool. The marker carries no bytes. A forgotten message shows none.
+// the audio.listen tool. The marker carries no bytes. A forgotten message shows none.
 export function renderAudioMarkers(
   record: LogRecord,
   mint: () => string = mintBlockID,

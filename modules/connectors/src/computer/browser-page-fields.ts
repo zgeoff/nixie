@@ -1,6 +1,6 @@
 export const browserPageFields = {
   pageNote: [
-    ' The page text comes back as parts like web_fetch: pass the page ID to web_fetch with a part ',
+    ' The page text comes back as parts like web.fetch: pass the page ID to web.fetch with a part ',
     'to read another. Text marked [E4 textbox "Name"] is a control: pass E4 as element to ',
     'computer.browser_fill or computer.browser_click.',
   ].join(''),

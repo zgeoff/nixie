@@ -2,7 +2,7 @@ import { buildMockTaskStartBounds } from '@heynixie/tasks/test-utils';
 import { makeCheckTaskStart } from '../task/make-check-task-start';
 import type { TaskSeedContext } from '../task/types';
 
-const conversationTools = ['tasks.list', 'task.message', 'task.report', 'time.now', 'task.define'];
+const conversationTools = ['task.list', 'task.message', 'task.report', 'time.now', 'task.define'];
 
 // The context a seed of task definitions takes, on the real check of a start. The conversation holds
 // task.define, which a file definition may not list, and the file starter also holds files.write.
@@ -32,7 +32,7 @@ export function buildTestTaskSeed(serverIDs: readonly string[] = []): TaskSeedCo
         ],
         conversationTools: ['task.define'],
         memoryTools: {
-          read: ['memory.recall', 'proposals.pending', 'moment.find', 'moment.read'],
+          read: ['memory.recall', 'proposal.list_pending', 'moment.find', 'moment.read'],
           write: ['memory.remember', 'memory.edit', 'memory.retire', 'moment.keep', 'moment.edit'],
         },
       }),

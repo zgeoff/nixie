@@ -32,7 +32,7 @@ async function setupTest() {
       joinedSession: async (): Promise<string> => {
         ctx.adapter.addSession({ id: 'cloud.3f9a1c2e.7c1d0e55', name: 'billing', state: 'idle' });
 
-        const listed = await ctx.callTool(claim, 'coding.sessions', {});
+        const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
         const shortID = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed.outcome))?.groups?.['id'];
 

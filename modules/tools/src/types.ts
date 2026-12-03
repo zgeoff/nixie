@@ -348,6 +348,9 @@ export interface ToolRegistry {
   readonly serverIDs: readonly string[];
   readonly findTool: (name: string) => RegisteredTool | null;
 
+  // whether the tool is nixie's own, and not a source's
+  readonly isOwnTool: (name: string) => boolean;
+
   // Lets each source ready the named tools before a task run's first step reads its tool list. It
   // never rejects.
   readonly prepareTaskRun: (tools: readonly string[]) => Promise<void>;

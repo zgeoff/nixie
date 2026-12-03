@@ -430,7 +430,7 @@ test('it keeps the chat of a full session that holds a device row', async () => 
   expect(sent).toStrictEqual({ duplicate: false, sequence: expect.toBeNumber() });
 });
 
-test('it updates the size that devices.list reads when a full session resizes', async () => {
+test('it updates the size that device.list reads when a full session resizes', async () => {
   const ctx = await setupTest();
   const session = await ctx.enrol('full', 'phone');
 
@@ -450,7 +450,7 @@ test('it updates the size that devices.list reads when a full session resizes', 
   await events.next();
   await session.client.devices.resize({ width: 1024, height: 768, pixelRatio: 2 });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   stopped.abort();
 
@@ -495,7 +495,7 @@ test('it resizes only the open streams of the session that resizes when 2 device
   await sessionEvents.next();
   await session.client.devices.resize({ width: 1024, height: 768 });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   stopped.abort();
 
@@ -625,7 +625,7 @@ test('it lets a full session with a device row follow, switch its screen on and 
   ]);
 });
 
-test('it updates the size that devices.list reads when a session resizes', async () => {
+test('it updates the size that device.list reads when a session resizes', async () => {
   const ctx = await setupTest();
   const device = await ctx.enrol('device', 'desk panel');
 
@@ -640,7 +640,7 @@ test('it updates the size that devices.list reads when a session resizes', async
   await events.next();
   await device.client.devices.resize({ width: 1024, height: 768 });
 
-  const listed = await ctx.call('devices.list', {});
+  const listed = await ctx.call('device.list', {});
 
   stopped.abort();
 

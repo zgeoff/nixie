@@ -3,6 +3,7 @@ import { createECDH, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
+import { updateEnv } from '@zgeoff/testing';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { createTestClient } from '../test-utils/create-test-client';
@@ -168,42 +169,48 @@ test('it offers the public key to a client that asks for it', async () => {
   expect(key).toStrictEqual({ publicKey: ctx.vapidPublicKey });
 });
 
-test('it connects to no subscription whose host is a private address', async () => {
-  const ctx = await setupTest();
+test.each([{ noProxy: undefined }, { noProxy: '127.0.0.1' }, { noProxy: '*' }])(
+  'it connects to no subscription whose host is a private address, and still sends to a public one, with NO_PROXY set to $noProxy',
+  async (row) => {
+    const ctx = await setupTest();
 
-  const connections: number[] = [];
+    updateEnv('NO_PROXY', row.noProxy);
+    updateEnv('no_proxy', row.noProxy);
 
-  const inside = createServer((socket) => {
-    connections.push(1);
-    socket.destroy();
-  });
+    const connections: number[] = [];
 
-  await new Promise<void>((resolve) => {
-    inside.listen(0, '127.0.0.1', resolve);
-  });
+    const inside = createServer((socket) => {
+      connections.push(1);
+      socket.destroy();
+    });
 
-  onTestFinished(() => {
-    inside.close();
-  });
+    await new Promise<void>((resolve) => {
+      inside.listen(0, '127.0.0.1', resolve);
+    });
 
-  const address = inside.address();
+    onTestFinished(() => {
+      inside.close();
+    });
 
-  invariant(address !== null && typeof address === 'object', 'the server listens on a port');
+    const address = inside.address();
 
-  const other = createECDH('prime256v1');
+    invariant(address !== null && typeof address === 'object', 'the server listens on a port');
 
-  other.generateKeys();
+    const other = createECDH('prime256v1');
 
-  await ctx.api.client.push.subscribe({
-    endpoint: `https://127.0.0.1:${String(address.port)}/send/inside`,
-    keys: {
-      p256dh: other.getPublicKey().toString('base64url'),
-      auth: randomBytes(16).toString('base64url'),
-    },
-  });
+    other.generateKeys();
 
-  await ctx.askToRemember();
-  await ctx.askToRememberAgain();
+    await ctx.api.client.push.subscribe({
+      endpoint: `https://127.0.0.1:${String(address.port)}/send/inside`,
+      keys: {
+        p256dh: other.getPublicKey().toString('base64url'),
+        auth: randomBytes(16).toString('base64url'),
+      },
+    });
 
-  expect([connections.length, ctx.requests.length]).toStrictEqual([0, 2]);
-});
+    await ctx.askToRemember();
+    await ctx.askToRememberAgain();
+
+    expect([connections.length, ctx.requests.length]).toStrictEqual([0, 2]);
+  },
+);

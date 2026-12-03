@@ -75,12 +75,12 @@ test('it reloads the skill its input names, with a result the output schema acce
     }),
   ]);
 
-  const tool = registry.findTool('skill_reload');
+  const tool = registry.findTool('skill.reload');
 
   invariant(tool);
 
   const outcome = await tool.definition.run(
-    { callID: 'call-1', tool: 'skill_reload', input: { name: 'bird-log' }, toolUseID: null },
+    { callID: 'call-1', tool: 'skill.reload', input: { name: 'bird-log' }, toolUseID: null },
     {
       callSequence: 1,
       run: {

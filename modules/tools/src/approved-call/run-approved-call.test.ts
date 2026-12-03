@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import type { BudgetsContext } from '@heynixie/budgets';
 import { buildBuiltInBudgets, readBudgetLedger } from '@heynixie/budgets';
+import { nixieSchema } from '@heynixie/db/migration';
 import type { JSONObject } from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import { readRecords, withWriteTransaction } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
 import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
+import invariant from 'tiny-invariant';
 import { buildToolRegistry } from '../build-tool-registry';
 import type { ToolCallOptions } from '../call-record/tool-call-options';
 import { findToolDeclaration } from '../policy-call/find-tool-declaration';
@@ -23,7 +25,9 @@ interface ApprovalOverrides {
 }
 
 // A direct tool that asks, so its call is stored and waits for the owner.
-async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
+async function setupTest(outcome?: ToolOutcome, paid?: PaidTool, toolName = 'notes_wipe') {
+  // the name that the registry gives the tool, which a migration moves after the call
+  const names = { current: toolName };
   const pin = { current: 'pin-a' };
 
   // the definitions snapshot in force, and the one that supplied the tool's declaration
@@ -36,13 +40,13 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
     runID: 'run-1',
     thread: 'task-1',
     logThread: 'task-1',
-    tools: ['notes_wipe'],
+    tools: [toolName],
     model: { model: 'model-a', profile: 'chat-direct' },
     stepRunID: 'task-1@1',
   };
 
   const actionHash = buildActionHash({
-    tool: 'notes_wipe',
+    tool: toolName,
     input: { query: 'old' },
     destinations: [],
     deadlineAt: null,
@@ -53,7 +57,7 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
   const contexts: ToolContext[] = [];
 
   const tool: ToolDefinition = buildMockToolDefinition({
-    name: 'notes_wipe',
+    name: toolName,
     ...(paid === undefined ? {} : { paid }),
     declaration: { effects: ['export'], results: { text: 'untrusted' } },
     prepare: () => {
@@ -73,10 +77,15 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
     [],
     [
       {
-        toolNames: () => ['notes_wipe'],
+        toolNames: () => [names.current],
         findTool: (name) =>
           buildToolRegistry([
-            { ...tool, pinHash: pin.current, definitionsHash: snapshot.declaredBy },
+            {
+              ...tool,
+              name: names.current,
+              pinHash: pin.current,
+              definitionsHash: snapshot.declaredBy,
+            },
           ]).findTool(name),
       },
     ],
@@ -87,7 +96,7 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
     clock: testLog.log.writer.clock,
     zone: 'UTC',
     definitions: () => ({ snapshotHash: 'sha256:test' }),
-    builtIn: () => buildBuiltInBudgets(['notes_wipe']),
+    builtIn: () => buildBuiltInBudgets([toolName]),
   };
 
   const options: ToolCallOptions = {
@@ -101,7 +110,7 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
   };
 
   await runToolCall(
-    { tool: 'notes_wipe', input: { query: 'old' }, toolUseID: 'toolu_1' },
+    { tool: toolName, input: { query: 'old' }, toolUseID: 'toolu_1' },
     run,
     options,
   );
@@ -120,16 +129,27 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool) {
       return entries.map((entry) => entry.record);
     },
     run,
+    moveTool: async (current: string) => {
+      const migration = nixieSchema.migrations.find(
+        (candidate) => candidate.name === 'store tool names in one style',
+      );
+
+      invariant(migration);
+
+      names.current = current;
+
+      await withWriteTransaction(testLog.log.writer, (tx) => migration.up(tx));
+    },
     approve: (overrides: ApprovalOverrides) =>
       runApprovedCall(
         {
           actionID: 'proposal-1',
-          tool: overrides.tool ?? 'notes_wipe',
+          tool: overrides.tool ?? names.current,
           input: overrides.input ?? { query: 'old' },
           callSequence: 1,
           actionHash,
         },
-        run,
+        { ...run, tools: [names.current] },
         options,
       ),
   };
@@ -141,6 +161,16 @@ test('it runs the approved call once, with the step run and the sequence of the 
   await ctx.approve({});
 
   expect(ctx.contexts).toStrictEqual([{ run: ctx.run, callSequence: 1 }]);
+});
+
+test('it runs the approved call of a tool that a migration renamed after the call, under the hash the call was made with', async () => {
+  const ctx = await setupTest(undefined, undefined, 'tasks.list');
+
+  await ctx.moveTool('task.list');
+
+  const approved = await ctx.approve({});
+
+  expect(approved).toMatchObject({ status: 'done', result: { text: 'wiped' } });
 });
 
 test('it writes the result as the call answers under the approval, naming the action', async () => {

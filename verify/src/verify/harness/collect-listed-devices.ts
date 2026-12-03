@@ -12,7 +12,7 @@ const listedDeviceSchema = z.looseObject({
 
 export type ListedDevice = z.output<typeof listedDeviceSchema>;
 
-// Every device of every devices.list result in the request, in the order the messages hold them.
+// Every device of every device.list result in the request, in the order the messages hold them.
 // A result reaches the model as JSON text inside a message or a tool result block, so each string
 // is parsed as JSON where it can be.
 export function collectListedDevices(body: ScriptedBody): ListedDevice[] {

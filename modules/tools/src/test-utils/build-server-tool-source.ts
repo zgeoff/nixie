@@ -9,7 +9,7 @@ export interface ServerToolSource {
   readonly expose: (names: readonly string[]) => void;
 }
 
-// A source of the servers boxxy and boxxy2 that serves no tool until a test exposes its name. Each
+// A source of the servers boxxy, boxxy2 and call that serves no tool until a test exposes its name. Each
 // name it can serve is one of `registered`.
 export function buildServerToolSource(registered: readonly string[]): ServerToolSource {
   const state: { exposed: readonly string[] } = { exposed: [] };
@@ -18,7 +18,7 @@ export function buildServerToolSource(registered: readonly string[]): ServerTool
   return {
     source: {
       toolNames: () => state.exposed,
-      serverIDs: () => ['boxxy', 'boxxy2'],
+      serverIDs: () => ['boxxy', 'boxxy2', 'call'],
       findTool: (name) => (state.exposed.includes(name) ? served.findTool(name) : null),
     },
     expose: (names) => {

@@ -7,13 +7,13 @@ import { notReadyMessage } from './chat-tool-options';
 // Held by the conversation alone.
 export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinition {
   return {
-    name: 'tasks.definitions',
+    name: 'task.list_definitions',
     description:
       'Lists every task definition: its ID, name, trigger in words, next fire and ' +
       'tools, whether it is in force, and whether it comes from the definitions repo or from ' +
       'a change made here. Use it to see which tasks you have and when they fire, and before ' +
       'you change one with task.define or remove one with task.undefine. To check what a task ' +
-      'did, use tasks.runs. A definition that the user stopped, paused or held at a limit shows ' +
+      'did, use task.list_runs. A definition that the user stopped, paused or held at a limit shows ' +
       'that hold in held, and no next fire until the user acts on it. A definition out of force ' +
       'says why in outOfForce: disabled, spent for a one-shot that fired or was skipped, ' +
       'removed, or unreadable for a version whose body is lost. A removed one gives in ' +

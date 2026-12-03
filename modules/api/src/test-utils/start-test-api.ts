@@ -19,7 +19,8 @@ import { logProjections, registerRecordTopics } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
-import { memoryProjections } from '@heynixie/memory';
+import type { LogIndex, SemanticSearch } from '@heynixie/memory';
+import { memoryProjections, startLogIndex } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
 import { placesProjection } from '@heynixie/policy/place';
 import type { TaskRunnerDefinition } from '@heynixie/tasks/runner';
@@ -65,6 +66,12 @@ type FoundPrompts = NonNullable<ReturnType<NonNullable<ProposalParts['findPrompt
 
 interface TestAPI {
   readonly dataDir: string;
+
+  // the log index that the record forget cleans, or null without hasLogIndex
+  readonly logIndex: LogIndex | null;
+
+  // runs the cleanup before the writer stops
+  readonly defer: (cleanup: () => Promise<void>) => void;
 
   readonly setMemory: (store: ViewMemoryStore) => void;
 
@@ -121,6 +128,12 @@ interface TestAPI {
 }
 
 interface TestAPIOptions {
+  // starts a log index, which a record forget cleans and the result hands back
+  readonly hasLogIndex?: boolean;
+
+  // the encoder of that log index, which gives it a meaning half
+  readonly semanticSearch?: SemanticSearch;
+
   // makes the gateway the meter of each task run that opens
   readonly isGatewayMetered?: boolean;
 
@@ -246,7 +259,21 @@ export async function startTestAPI(
     },
   });
 
-  forgets.handles = registerTestRecordForgets(context, runner);
+  const logIndex =
+    options.hasLogIndex === true
+      ? await startLogIndex({
+          log: context.log,
+          ...(options.semanticSearch === undefined
+            ? {}
+            : { semanticSearch: options.semanticSearch }),
+        })
+      : null;
+
+  if (logIndex !== null) {
+    stack.defer(logIndex.stop);
+  }
+
+  forgets.handles = registerTestRecordForgets(context, runner, logIndex ?? undefined);
 
   const served = startTestApp(context);
 
@@ -254,6 +281,10 @@ export async function startTestAPI(
 
   return {
     dataDir,
+    logIndex,
+    defer: (cleanup) => {
+      stack.defer(cleanup);
+    },
     runner,
     effects,
     setSandboxDestroy: (destroy) => {

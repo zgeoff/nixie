@@ -41,7 +41,7 @@ export function buildCodingRunner(context: CodingContext, adapter: CodingAdapter
   return { definition, runStep: makeCodingStep(context, adapter) };
 }
 
-// The `session` field that tasks.list shows for each listed coding task that binds a session.
+// The `session` field that task.list shows for each listed coding task that binds a session.
 async function readSessionFields(
   context: Pick<TasksContext, 'log'>,
   taskIDs: readonly string[],

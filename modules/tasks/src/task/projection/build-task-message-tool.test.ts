@@ -229,7 +229,7 @@ test("it refuses on-behalf-of IDs that are not the owner's messages, naming them
   });
 });
 
-test('it refuses a message to a task the caller cannot message, pointing at tasks.list', async () => {
+test('it refuses a message to a task the caller cannot message, pointing at task.list', async () => {
   const ctx = await setupTest();
 
   await createSystemTask(ctx.context, 'planner');
@@ -264,7 +264,7 @@ test('it refuses a message to a task the caller cannot message, pointing at task
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'no task you can message has the ID gardener; tasks.list gives the IDs',
+    message: 'no task you can message has the ID gardener; task.list gives the IDs',
   });
 });
 

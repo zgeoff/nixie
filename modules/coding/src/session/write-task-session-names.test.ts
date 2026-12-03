@@ -41,7 +41,7 @@ test('#writeTaskSessionNames gives the short ID that a listing gave a joined ses
     state: 'idle',
   });
 
-  const listed = await ctx.callTool(claim, 'coding.sessions', {});
+  const listed = await ctx.callTool(claim, 'coding.list_sessions', {});
 
   const text = listed.outcome.status === 'ok' ? JSON.stringify(listed.outcome.result) : '';
   const session = /"id":"(?<id>[^"]+)"/u.exec(text)?.groups?.['id'] ?? '';

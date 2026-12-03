@@ -10,23 +10,28 @@ test.each([
   'notebook.write',
   'notebook.edit',
   'log.read',
-  'skill_read',
+  'skill.read',
   'time.now',
-  'web_fetch',
-  'search',
+  'web.fetch',
+  'web.search',
   'reminder.set',
-  'reminders.list',
+  'reminder.list',
   'task.message',
-  'tasks.list',
+  'task.list',
   'task.report',
   'turn.end_silently',
+  'call.hang_up',
 ])('it keeps %s loaded', (name) => {
-  expect(isToolDeferred(name)).toBe(false);
+  expect(isToolDeferred(name, { isOwnTool: () => true })).toBe(false);
 });
 
-test.each(['memory.pin', 'computer.run', 'task.start', 'tracker.item_get', 'reminder.update'])(
+test.each(['memory.pin', 'computer.run', 'task.start', 'reminder.update'])(
   'it defers %s',
   (name) => {
-    expect(isToolDeferred(name)).toBe(true);
+    expect(isToolDeferred(name, { isOwnTool: () => true })).toBe(true);
   },
 );
+
+test('it defers a server tool that shares the name of a loaded tool of its own', () => {
+  expect(isToolDeferred('call.hang_up', { isOwnTool: () => false })).toBe(true);
+});

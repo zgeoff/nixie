@@ -381,7 +381,7 @@ test('it lists and reads a started task whose log holds task run records, a repo
           profile: null,
           persona: 'none',
           memory: 'none',
-          tools: ['tasks.list', 'task.message', 'task.report'],
+          tools: ['task.list', 'task.message', 'task.report'],
           report: 'wake',
           limits: { turns: 25, dollars: 2 },
           reportShape: {
@@ -533,7 +533,7 @@ test('it lists a started task whose log holds a disposable mark, a change of the
           profile: null,
           persona: 'none',
           memory: 'none',
-          tools: ['tasks.list', 'task.message', 'task.report'],
+          tools: ['task.list', 'task.message', 'task.report'],
           report: 'wake',
           limits: { turns: 25, dollars: 2 },
         },

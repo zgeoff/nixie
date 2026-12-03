@@ -137,7 +137,7 @@ function setupTest() {
 
           await writeFile(
             join(definitions, 'rules', 'start.yaml'),
-            'allow-tools:\n  outcome: allow\n  tools: [time.now, log.forget]\n',
+            'allow-tools:\n  outcome: allow\n  tools: [time.now, forget.message]\n',
           );
         },
       });
@@ -1094,7 +1094,7 @@ test("it adds no line to the next turn's events for a message that the assistant
   const ctx = await base.startNoticeNixie();
 
   ctx.nixie.guest.addReplies(
-    { toolUse: { name: 'log.forget', input: { record: String(ctx.message) } } },
+    { toolUse: { name: 'forget.message', input: { record: String(ctx.message) } } },
     { text: 'Removed it.' },
   );
 

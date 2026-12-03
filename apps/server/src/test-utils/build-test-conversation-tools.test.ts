@@ -27,14 +27,14 @@ test('it returns the reply given from every web fetch', async () => {
 
   const webFetch = tools
     .buildTools(ctx.server.context)
-    .definitions.find((definition) => definition.name === 'web_fetch');
+    .definitions.find((definition) => definition.name === 'web.fetch');
 
   invariant(webFetch);
 
   const outcome = await webFetch.run(
     {
       callID: 'call-1',
-      tool: 'web_fetch',
+      tool: 'web.fetch',
       input: { url: 'https://other-site.test/' },
       toolUseID: null,
     },
@@ -44,7 +44,7 @@ test('it returns the reply given from every web fetch', async () => {
         runID: 'run-1',
         thread: 'conversation',
         logThread: 'conversation',
-        tools: ['web_fetch'],
+        tools: ['web.fetch'],
         model: { model: 'claude-test-1', profile: 'chat-direct' },
       },
     },
@@ -74,7 +74,7 @@ test('it lets a web fetch through the decision point', async () => {
 
   const outcome = await tools
     .buildTools(ctx.server.context)
-    .decide(buildPolicyCall({ tool: 'web_fetch', toolList: ['web_fetch'] }));
+    .decide(buildPolicyCall({ tool: 'web.fetch', toolList: ['web.fetch'] }));
 
   expect(outcome).toMatchObject({ decision: { outcome: 'allow' } });
 });

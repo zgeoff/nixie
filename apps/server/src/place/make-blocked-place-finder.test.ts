@@ -61,7 +61,7 @@ async function setupTest() {
       rules: [],
       tools: [
         {
-          name: 'web_fetch',
+          name: 'web.fetch',
           effects: ['fetch'],
           destinations: ['url'],
           amount: null,
@@ -102,8 +102,8 @@ async function setupTest() {
     decideFetch: (url: string) =>
       decide(
         buildPolicyCall({
-          tool: 'web_fetch',
-          toolList: ['web_fetch'],
+          tool: 'web.fetch',
+          toolList: ['web.fetch'],
           args: { url },
           destinations: [{ value: url, replyTarget: false }],
           snapshot: context.apiContext.definitions().snapshotHash,
@@ -154,7 +154,7 @@ async function setupTest() {
             callID: 'call-1',
             runID: 'run-1',
             toolUseID: 'toolu_1',
-            tool: 'web_fetch',
+            tool: 'web.fetch',
             model: 'claude-test-1',
             profile: 'chat-direct',
           }),

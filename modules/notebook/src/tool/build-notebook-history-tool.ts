@@ -9,7 +9,7 @@ const historyArguments = z.object({ note: z.string(), after: z.string().optional
 
 export function buildNotebookHistoryTool(readStore: () => NotebookToolStore): ToolDefinition {
   return {
-    name: 'notebook.history',
+    name: 'notebook.read_history',
     description:
       'Lists the versions of a note, newest first, 50 a call: each with its time, who wrote it, ' +
       'the model that wrote it and its length. Pass after with the next cursor for the next call. ' +

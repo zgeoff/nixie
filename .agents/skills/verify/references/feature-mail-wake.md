@@ -89,7 +89,7 @@ Before you start:
 
    Expect: the model's input holds the link in the text of the opened mail as a numbered tag, such
    as `[L1 · library.example.org/reset]`, and never the URL with its token. `web_fetch_links` has
-   one row, number 1, with the full URL, which `web_fetch` opens by that ID. `wakes` is 1. Both
+   one row, number 1, with the full URL, which `web.fetch` opens by that ID. `wakes` is 1. Both
    `content_source` values are `untrusted`. The first mail is still unread, and the second is read.
 
 ## End state

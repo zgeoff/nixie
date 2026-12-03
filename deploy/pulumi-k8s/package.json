@@ -23,7 +23,8 @@
   },
   "devDependencies": {
     "@pulumi/kubernetes": "catalog:",
-    "@pulumi/pulumi": "catalog:"
+    "@pulumi/pulumi": "catalog:",
+    "tiny-invariant": "catalog:"
   },
   "peerDependencies": {
     "@pulumi/kubernetes": ">=4.34.2 <5",

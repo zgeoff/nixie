@@ -29,7 +29,7 @@ flowchart LR
   dir -->|"trust level"| dp[decision point: stages 3, 5, 7]
   page[places page] --> dir
   card[approval card] -->|"trust these places"| dir
-  propose[places.propose] -->|"asks"| card
+  propose[place.propose] -->|"asks"| card
   dir --> users[vault, wallet, mail, devices read keys]
 ```
 
@@ -47,7 +47,7 @@ flowchart LR
 
 ### What the tools declare
 
-Built: `web_fetch` declares its host, `computer.screen_click` and `computer.screen_type` carry the
+Built: `web.fetch` declares its host, `computer.screen_click` and `computer.screen_type` carry the
 flag that stops an allow with no destination, the hop gate refuses a `blocked` site, and the
 computer's read tools, its click, its desktop picture and its act tools declare their hosts and
 effects, and the act tools read the tab's host at each call, as the
@@ -55,8 +55,8 @@ effects, and the act tools read the tab's host at each call, as the
 number as a `nixie_own` place, and `parsePlace` reads the destination of `phone.send` as a phone
 place. The rest is still to build:
 
-- `search` with `sites`, `computer.browser_download` and a device page's fetches declare their URL's
-  host too, in their own work items.
+- `web.search` with `sites`, `computer.browser_download` and a device page's fetches declare their
+  URL's host too, in their own work items.
 - A `blocked` host denies a read of a tab or of the desktop whoever opened the page, and the refusal
   tells the model that a blocked site is on screen. Today the refusal names the blocked place, and
   does not say the page is on screen.
@@ -71,7 +71,7 @@ not a place.
 
 ### The skill guard moves to first use
 
-Built. nixie writes its own skills freely. `skill_write` checks none of the places a skill names,
+Built. nixie writes its own skills freely. `skill.write` checks none of the places a skill names,
 and applies under its own rules, as
 [the skills doc](../../architecture/core/skills.md#writes-under-a-rule) says. A skill that names a
 place you never trusted takes effect. Its first call to that place meets the decision point like any
@@ -100,7 +100,7 @@ conversion of an Always allow rule that pins only a host. Such a rule keeps work
   subdomains only when its key has `subdomains: true`.
 - Nothing checks the places a skill names when the skill is written. Writing a skill reaches no one,
   and the decision point checks each place the skill's calls reach.
-- The consent check's typed-name match, `nixie places` and `contacts.mark_known` read and write
+- The consent check's typed-name match, `nixie places` and `contact.mark_known` read and write
   entries of the `places` projection. The contract has no known-contact schema and the database has
   no `known_contacts` table. A contact that an older release marked is an entry at `known`.
 - A raise to `act` from the page takes the passkey check, as a wider rule does. So do an unblock and

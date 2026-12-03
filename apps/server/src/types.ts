@@ -1,5 +1,6 @@
 import type { APIContext } from '@heynixie/api';
 import type { SpeechLayer } from '@heynixie/calls';
+import type { Clock } from '@heynixie/clock';
 import type { CodingStartParts } from '@heynixie/coding';
 import type { FeatureID, HostContractClient } from '@heynixie/contract';
 import type { DefinitionsInForce, DefinitionsSource } from '@heynixie/definitions';
@@ -70,7 +71,13 @@ export interface ServerParts {
   readonly onFailure: (error: unknown) => void;
 }
 
-export interface CLIIO {
+// A crash harness brings the clock it advances, so a test passes either a harness or a clock of its
+// own, and the server never runs on 2 clocks.
+export type ServerClock =
+  | { readonly harness?: CrashHarness; readonly clock?: never }
+  | { readonly harness?: never; readonly clock?: Clock };
+
+export type CLIIO = ServerClock & {
   readonly log: Logger;
 
   readonly print: (text: string) => void;
@@ -82,13 +89,11 @@ export interface CLIIO {
 
   readonly createSandboxAdapter?: (options: SandboxAdapterOptions) => SandboxAdapter;
 
-  readonly harness?: CrashHarness;
-
   readonly credentialSite?: TestCredentialSite;
 
   // a speech layer that takes the place of the provider's, which a test build passes
   readonly speech?: SpeechLayer;
-}
+};
 
 export interface CLIFlags {
   readonly config: string;

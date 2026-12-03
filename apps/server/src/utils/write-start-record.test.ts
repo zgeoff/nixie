@@ -92,19 +92,19 @@ test('it records the tools added and removed by name and a changed persona', asy
 
   await writeStartRecord(
     ctx.context,
-    { tools: ['memory_search', 'web_fetch'], personaVersion: 'sha256:persona-1' },
+    { tools: ['memory_search', 'web.fetch'], personaVersion: 'sha256:persona-1' },
     '0.11.0',
   );
 
   await writeStartRecord(
     ctx.context,
-    { tools: ['web_fetch', 'memory_search', 'event_log_read'], personaVersion: 'sha256:persona-1' },
+    { tools: ['web.fetch', 'memory_search', 'event_log_read'], personaVersion: 'sha256:persona-1' },
     '0.12.0',
   );
 
   await writeStartRecord(
     ctx.context,
-    { tools: ['event_log_read', 'web_fetch'], personaVersion: 'sha256:persona-2' },
+    { tools: ['event_log_read', 'web.fetch'], personaVersion: 'sha256:persona-2' },
     '0.13.0',
   );
 
@@ -114,14 +114,14 @@ test('it records the tools added and removed by name and a changed persona', asy
     {
       version: '0.11.0',
       previousVersion: null,
-      given: { tools: ['memory_search', 'web_fetch'], personaVersion: 'sha256:persona-1' },
+      given: { tools: ['memory_search', 'web.fetch'], personaVersion: 'sha256:persona-1' },
       changes: null,
     },
     {
       version: '0.12.0',
       previousVersion: '0.11.0',
       given: {
-        tools: ['event_log_read', 'memory_search', 'web_fetch'],
+        tools: ['event_log_read', 'memory_search', 'web.fetch'],
         personaVersion: 'sha256:persona-1',
       },
       changes: { addedTools: ['event_log_read'], removedTools: [], isPersonaUpdated: false },
@@ -129,7 +129,7 @@ test('it records the tools added and removed by name and a changed persona', asy
     {
       version: '0.13.0',
       previousVersion: '0.12.0',
-      given: { tools: ['event_log_read', 'web_fetch'], personaVersion: 'sha256:persona-2' },
+      given: { tools: ['event_log_read', 'web.fetch'], personaVersion: 'sha256:persona-2' },
       changes: { addedTools: [], removedTools: ['memory_search'], isPersonaUpdated: true },
     },
   ]);

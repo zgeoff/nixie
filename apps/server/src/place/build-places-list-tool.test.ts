@@ -51,7 +51,7 @@ async function setupTest() {
     }),
     list: (input: JSONObject) =>
       tool.run(
-        { callID: 'call-1', tool: 'places.list', input, toolUseID: null },
+        { callID: 'call-1', tool: 'place.list', input, toolUseID: null },
         buildMockToolContext(),
       ),
   };

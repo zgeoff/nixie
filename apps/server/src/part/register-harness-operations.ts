@@ -102,16 +102,16 @@ export function registerHarnessOperations(
     return parts.phone.deliver(incoming).messageID;
   });
 
-  // The owner's approval of each pending device.addPackage call, which a journey cannot give with a
+  // The owner's approval of each pending device.add_package call, which a journey cannot give with a
   // passkey: it answers as the host command does, which needs none, and the action queue then runs
   // the install as it runs any approved call. It returns once each package is stored.
   link.registerOperation('approvePackage', schemas.approvePackage, async () => {
     const pending = await readPendingActionProposals(context.log, context.clock.now());
 
-    const installs = pending.filter((proposal) => proposal.tool === 'device.addPackage');
+    const installs = pending.filter((proposal) => proposal.tool === 'device.add_package');
 
     if (installs.length === 0) {
-      throw new Error('no call of device.addPackage waits for an answer');
+      throw new Error('no call of device.add_package waits for an answer');
     }
 
     const before = await readDevicePackages(context.log.writer.db);

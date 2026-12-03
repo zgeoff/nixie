@@ -43,7 +43,7 @@ export function buildScriptedReplies(
       : [
           {
             toolUse: {
-              name: 'mcp__nixie__rules_propose_mandate',
+              name: 'mcp__nixie__rule_propose_mandate',
               input: {
                 title: reply.ruleCondition.title,
                 rules: [

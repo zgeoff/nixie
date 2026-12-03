@@ -20,7 +20,7 @@ const packageOutput = {
 
 export function buildDeviceAddPackageTool(options: DeviceToolOptions): ToolDefinition {
   return {
-    name: 'device.addPackage',
+    name: 'device.add_package',
     description:
       'Asks the owner to approve one npm package, at an exact version, for the pages of device ' +
       'regions. The card shows the package, its publisher and size, and the registry hash; it ' +

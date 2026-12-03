@@ -11,7 +11,7 @@ test.each([
   {
     title: 'no pins for a call that lists no connector tool and names no connection',
     connections: undefined,
-    tools: ['tasks.list'],
+    tools: ['task.list'],
     expected: { status: 'pinned', pins: {} },
   },
   {

@@ -1,5 +1,6 @@
 import type { Log } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
+import type { EffectOverride } from '@heynixie/policy/rules';
 import { effectNames } from '@heynixie/policy/rules';
 import type { PromptOverrides } from '@heynixie/prompts';
 import type { Transaction } from 'kysely';
@@ -7,6 +8,7 @@ import { z } from 'zod';
 import { buildDefinitionsSnapshot } from '../definition/build-definitions-snapshot';
 import { readDefinitionsInForce } from '../definition/read-definitions-in-force';
 import { readDefinitionsSkills } from '../definition/read-definitions-skills';
+import { renameEffectTools } from '../definition/rename-effect-tools';
 import { readPendingRuleProposals } from '../rule/read-pending-rule-proposals';
 import type { SeedResult } from '../rule/run-seed';
 import { buildTaskSeedRecords } from '../runtime-task/build-task-seed-records';
@@ -202,7 +204,9 @@ type SeedRecordTables = Readonly<{
 async function readSeedLists(
   tx: Transaction<unknown>,
   sequence: number,
-): Promise<z.infer<typeof seedLists>> {
+): Promise<
+  Omit<z.infer<typeof seedLists>, 'effects'> & { effects: ReadonlyMap<string, EffectOverride> }
+> {
   const record = await tx
     .$extendTables<SeedRecordTables>()
     .selectFrom('records')
@@ -210,5 +214,8 @@ async function readSeedLists(
     .where('sequence', '=', sequence)
     .executeTakeFirstOrThrow();
 
-  return seedLists.parse(JSON.parse(record.payload));
+  const lists = seedLists.parse(JSON.parse(record.payload));
+
+  // A seed record from before a release renamed a tool holds its override under the old name.
+  return { ...lists, effects: renameEffectTools(lists.effects, new Map()).effects };
 }

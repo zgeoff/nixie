@@ -49,7 +49,7 @@ the snapshot in force, so a seed changes the prompts without a restart.
 
 ## Reading a prompt from the conversation
 
-The conversation's tool endpoint serves `prompt_read`, which returns one prompt in the shape an
+The conversation's tool endpoint serves `prompt.read`, which returns one prompt in the shape an
 override starts from: each part's built-in text, the default template, the paths that each part and
 the template accept, and the text that the definitions in force put in place of each. A part accepts
 the prompt's own paths and each part before it, and the template accepts every part, the rule the
@@ -59,7 +59,7 @@ built-in text and the user's definitions hold every override.
 ## Overrides that the model proposes
 
 When the definitions export is configured, the conversation's tool endpoint also serves
-`prompt_write`, which proposes an override of one prompt: its entry in the `prompts:` map, the part
+`prompt.write`, which proposes an override of one prompt: its entry in the `prompts:` map, the part
 files the entry reads, and a reason for the user. Without the export, an approved override has no
 way into the definitions, so the model gets no tool to propose one. A proposal goes through the same
 checks as the seed's parse of the `prompts:` map, plus the rules for the files themselves: each sits

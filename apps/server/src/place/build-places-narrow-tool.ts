@@ -11,7 +11,7 @@ const narrowArguments = z.object({
 });
 
 const refusalSentences: Readonly<Record<NarrowRefusal, string>> = {
-  not_found: 'no place has that ID; call places.list to see the IDs',
+  not_found: 'no place has that ID; call place.list to see the IDs',
   not_lower: 'the place is already at that level or lower; narrow only lowers a level',
   blocked_remove: 'a blocked place cannot be removed, because that would make it free to read',
   self_entry: 'one of your own places cannot be narrowed',
@@ -23,14 +23,14 @@ const refusalSentences: Readonly<Record<NarrowRefusal, string>> = {
 // the conversation shows.
 export function buildPlacesNarrowTool(readContext: () => PlaceContext): ToolDefinition {
   return {
-    name: 'places.narrow',
+    name: 'place.narrow',
     description:
       'Lowers the trust level of a place nixie holds, or removes the place, which leaves it at the ' +
       'level of a place nixie has no entry for.',
     input: {
       type: 'object',
       properties: {
-        place: { type: 'string', description: 'the ID of the place, from places.list' },
+        place: { type: 'string', description: 'the ID of the place, from place.list' },
         trust: { type: 'string', enum: ['blocked', 'known', 'read'] },
         remove: { type: 'boolean', enum: [true] },
       },

@@ -8,16 +8,16 @@ test('it writes one charge to a built-in budget that the server starts on', asyn
     hasStarterRules: false,
     beforeStart: (files) =>
       seedPaidBudgetSpend(files, {
-        tool: 'search',
-        budgetID: 'search-day',
+        tool: 'web.search',
+        budgetID: 'web.search-day',
         amountMicros: 5_000_000,
       }),
   });
 
   await nixie.waitForLogEvent('ready');
 
-  const day = await readHostLedger(nixie.configPath, 'search-day');
-  const month = await readHostLedger(nixie.configPath, 'search-month');
+  const day = await readHostLedger(nixie.configPath, 'web.search-day');
+  const month = await readHostLedger(nixie.configPath, 'web.search-month');
 
   expect(day.spentMicros).toBe(5_000_000);
   expect(month.spentMicros).toBe(0);

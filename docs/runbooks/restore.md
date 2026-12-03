@@ -398,7 +398,8 @@ Then remove `<restore_volume>`, because it holds a copy of the key store.
    sops updatekeys <sops_file>
    ```
 
-4. Commit the change in your deployment repo.
+4. Commit the change in your deployment repo. The old host key still decrypts the earlier commits of
+   the secrets file in the repo's history, so treat a leaked old key as a leak of those secrets.
 5. Give nixie the new key, then deploy. On Compose, set `NIXIE_AGE_KEY_FILE=<new_age_key_file>`. On
    Kubernetes, put the key in the `age.key` entry of the `nixie-secrets` Secret with the manifests,
    or in the component's `ageKey` argument with Pulumi.

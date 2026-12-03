@@ -48,7 +48,7 @@ async function setupTest() {
   };
 }
 
-test('#tasks.list lists the session of a task that joined one, with its origin, state and no event yet', async () => {
+test('#task.list lists the session of a task that joined one, with its origin, state and no event yet', async () => {
   const ctx = await setupTest();
 
   await ctx.joinSession();
@@ -63,7 +63,7 @@ test('#tasks.list lists the session of a task that joined one, with its origin, 
   ]);
 });
 
-test('#tasks.list lists the session of a stopped task as released, and the session of a running one as not', async () => {
+test('#task.list lists the session of a stopped task as released, and the session of a running one as not', async () => {
   const ctx = await setupTest();
   const taskID = await ctx.joinSession();
   const before = await ctx.readSessions();
@@ -84,14 +84,14 @@ test('#tasks.list lists the session of a stopped task as released, and the sessi
   ]);
 });
 
-test('#tasks.list lists no session for the conversation, which supervises none', async () => {
+test('#task.list lists no session for the conversation, which supervises none', async () => {
   const ctx = await setupTest();
   const listed = await ctx.client.tasks.list({});
 
   expect(listed.tasks.map((task) => task.session)).toStrictEqual([undefined]);
 });
 
-test('#tasks.list moves the state and the last event time of the session as its events land', async () => {
+test('#task.list moves the state and the last event time of the session as its events land', async () => {
   const ctx = await setupTest();
 
   await ctx.joinSession();
@@ -126,7 +126,7 @@ test('#tasks.list moves the state and the last event time of the session as its 
   ]);
 });
 
-test('#tasks.list shows no task for a session that nixie never started or joined', async () => {
+test('#task.list shows no task for a session that nixie never started or joined', async () => {
   const ctx = await setupTest();
 
   await ctx.joinSession();

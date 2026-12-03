@@ -144,7 +144,7 @@ function collectSpawnOutcome(facts: CodingStepFacts, state: StepState, outcome: 
         kind: 'report',
         summary:
           `${capitalizeFirst(facts.ownerName)} answered that the session started, but nixie cannot find it. ` +
-          'Join it by its ID from coding.sessions.',
+          'Join it by its ID from coding.list_sessions.',
       };
 
       return;
