@@ -4,15 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   buildContractEnv,
-  isContractRunEnabled,
+  isBrokerRunEnabled,
   runContractQuery,
 } from '@heynixie/conversation/sdk-contract';
 import { buildGrantEnv } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 
-// Each probe calls the model on the subscription, so only a contract run enables it. Bun 1.4.2's
-// skipIf takes a boolean and has no in-body skip.
-const isContractRun = isContractRunEnabled(process.env);
+// The probe sends only the grant's placeholder credential, which only an imp broker replaces, so
+// only a contract run behind a broker enables it. Bun 1.4.2's skipIf takes a boolean and has no
+// in-body skip.
+const isBrokerRun = isBrokerRunEnabled(process.env);
 
 async function setupTest(header: 'bearer' | 'x-api-key') {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-contract-grant-'));
@@ -36,7 +37,7 @@ async function setupTest(header: 'bearer' | 'x-api-key') {
   };
 }
 
-test.skipIf(!isContractRun).each(['bearer', 'x-api-key'] as const)(
+test.skipIf(!isBrokerRun).each(['bearer', 'x-api-key'] as const)(
   'it answers a turn whose %s credential is the model grant placeholder',
   async (header) => {
     const ctx = await setupTest(header);

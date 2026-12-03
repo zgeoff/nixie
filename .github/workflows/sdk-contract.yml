@@ -1,0 +1,66 @@
+# Runs the test:model-api lane on a pull request that changes the @anthropic-ai/claude-agent-sdk
+# version, and reports it as the sdk-contract check. The lane runs Claude Haiku through OpenRouter,
+# pinned to the Anthropic provider. The 3 tests in the 2 files that need an imp broker skip, because
+# the job leaves NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. The job fails when
+# the lane passes with no test run. On any other pull request the job passes without running the
+# lane. On a fork's bump it passes with a warning, because a fork gets no secrets. On a bump with no
+# OPENROUTER_API_KEY secret it fails. The check is optional: never add it to the required checks.
+name: SDK contract
+
+# The edited type reruns the job when the pull request moves to another base branch. A title or body edit
+# reruns it too: a skipped job run would replace the check's last result.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# an explicit bash runs each step with pipefail, so a failure inside a pipeline fails the step
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sdk-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the merge commit and its first parent, the base branch's tip
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Read whether the SDK version changed
+        id: sdk
+        env:
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          # whether the secret is set, never its value: the lane's tests skip without a credential
+          HAS_MODEL_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
+        run: bun run --silent ci:sdk-contract:read-sdk-change
+
+      # The preset named in the model pins OpenRouter to the Anthropic provider, because Claude Code
+      # sends no provider setting of its own.
+      - name: Run the contract suite
+        if: ${{ steps.sdk.outputs.run == 'true' }}
+        env:
+          RIG_ALLOW_WIDE_RUN: '1'
+          NIXIE_SDK_CONTRACT: '1'
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+          NIXIE_SDK_CONTRACT_BASE_URL: https://openrouter.ai/api
+          NIXIE_SDK_CONTRACT_MODEL: anthropic/claude-haiku-5.5@preset/sdk-contract
+        run: bun run --silent ci:sdk-contract:run-contract-suite
