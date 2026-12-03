@@ -8,35 +8,54 @@ export function buildSandboxStartInput(bounds: TaskStartBounds): JSONObject {
 
   const model = buildModelChoiceSchema(
     bounds.models,
-    'The model the task runs on; leave it out for the usual one.',
+    'The model the task runs on. Leave it out for the usual one.',
   );
 
   return {
     type: 'object',
     properties: {
-      runner: { type: 'string', const: 'sandbox' },
-      name: { type: 'string', minLength: 1, maxLength: 80 },
-      brief: { type: 'string', minLength: 1, maxLength: 8000 },
+      runner: {
+        type: 'string',
+        const: 'sandbox',
+        description: 'The runner of the task, which has one value here. Leave it out.',
+      },
+      name: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+        description: 'A short name for the task, up to 80 characters, such as "Garden plan".',
+      },
+      brief: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 8000,
+        description:
+          'Everything the task needs to do the work, up to 8,000 characters, because it sees ' +
+          'only its brief and the messages it gets. Put the goal and what to report on the ' +
+          'first line, because task.list shows only that line.',
+      },
       ...(model === null ? {} : { model }),
       persona: {
         type: 'string',
         enum: ['default', 'none'],
-        description: 'default speaks as you; none gives the task no persona',
+        description:
+          'default for a task that speaks as you, or none for a task with no persona. Leave it ' +
+          'out for your own persona.',
       },
       memory: {
         type: 'string',
         enum: ['none', 'read', 'self_notes'],
         description:
-          'read gives the task your pinned memory, recall and the memory read tools; none ' +
-          'gives it none of them; self_notes is the grant of a task definition, so task.start ' +
-          'refuses it and you define the task with task.define instead',
+          'read gives the task your pinned memory, recall and the memory read tools, and none ' +
+          'gives it none of them. self_notes is refused here, so to let a task write self-notes, ' +
+          'use task.define. Leave it out for none.',
       },
       log: {
         type: 'string',
         enum: ['own', 'conversation'],
         description:
           "conversation lets the task read the conversation's log with log.read and " +
-          'log.read_image; own, the default, gives it only its own',
+          'log.read_image, and own gives it only its own log. Leave it out for own.',
       },
       tools: {
         type: 'array',
@@ -44,43 +63,58 @@ export function buildSandboxStartInput(bounds: TaskStartBounds): JSONObject {
         uniqueItems: true,
         maxItems: 50,
         description:
-          'the names of tools you hold that the task may use, as your tool list shows them, such ' +
-          'as mcp__nixie__memory_recall, or as nixie names them, such as memory.recall',
+          'Up to 50 tools you hold that the task may use, by the name in your tool list or ' +
+          'the nixie name, such as ["web.search", "memory.recall"]. The task always gets ' +
+          'task.list, task.message and task.report. Leave it out for those and time.now.',
       },
       report: {
         type: 'string',
         enum: ['wake', 'next_turn', 'none'],
         description:
-          'how the result reaches you: wake wakes you, next_turn waits for your next turn, ' +
-          'none sends no report',
+          'How the report reaches you: wake to wake you, next_turn to wait for your next ' +
+          'turn, or none for no report. Leave it out for wake.',
       },
       reportShape: {
         type: 'object',
         properties: {
           properties: {
             type: 'object',
-            description: `the fields your report must hold, by name, each a schema that takes only ${reportShapeKeywords.join(', ')}`,
+            description: `The fields the report must hold, by name, each a JSON schema that takes only ${reportShapeKeywords.join(', ')}, such as { "price": { "type": "number" } }.`,
           },
-          required: { type: 'array', items: { type: 'string' } },
+          required: {
+            type: 'array',
+            items: { type: 'string' },
+            description:
+              'The names of the fields the report must always hold. Leave it out to make ' +
+              'every field optional.',
+          },
         },
         required: ['properties'],
         additionalProperties: false,
         description:
-          'the fields the task must pass with its report, beside its summary; nixie checks that ' +
-          'they match this shape and never that they are true',
+          'Fields the task must send with its report, beside its summary. nixie checks their ' +
+          'shape, never that they are true. Leave it out for a summary only.',
       },
       disposable: {
         type: 'boolean',
         description:
-          'true unless you set it: a disposable task closes once it reports and takes no more ' +
-          'messages. Set it to false for a task you will message again with more work, and ' +
-          'close that task with task.close when you no longer need it',
+          'false for a task you will message again with more work, which you then close with ' +
+          'task.close when you no longer need it. Leave it out for a task that closes once ' +
+          'it reports.',
       },
       limits: {
         type: 'object',
         properties: {
-          turns: { type: 'integer', minimum: 1 },
-          dollars: { type: 'number', exclusiveMinimum: 0 },
+          turns: {
+            type: 'integer',
+            minimum: 1,
+            description: 'The most turns the task may take, such as 20.',
+          },
+          dollars: {
+            type: 'number',
+            exclusiveMinimum: 0,
+            description: 'The most the task may spend on its model, in dollars, such as 2.5.',
+          },
         },
         additionalProperties: false,
         description: formatLimits(limits),
@@ -103,12 +137,12 @@ function formatLimits(limits: TaskStartBounds['limits']): string {
   ].filter((part) => part !== null);
 
   return [
-    "the task's turns and model cost in dollars",
+    'The most turns and model spend the task may use.',
     defaults.length === 0
-      ? 'no limit on either unless you set one'
-      : `${defaults.join(' and ')} unless you set them, and no limit on a meter with no default`,
-    maxes.length === 0 ? null : `at most ${maxes.join(' and ')}`,
+      ? 'Leave it out for no limit on either.'
+      : `Leave it out for ${defaults.join(' and ')}, with no limit on one that has no default.`,
+    maxes.length === 0 ? null : `You can set at most ${maxes.join(' and ')}.`,
   ]
     .filter((part) => part !== null)
-    .join('; ');
+    .join(' ');
 }

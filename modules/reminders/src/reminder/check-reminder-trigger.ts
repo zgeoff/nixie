@@ -1,9 +1,8 @@
-import type { Trigger } from '@heynixie/contract';
+import type { Trigger, toolTriggerSchema } from '@heynixie/contract';
 import { triggerSchema } from '@heynixie/contract';
 import { buildOffsetAt, checkSchedule } from '@heynixie/triggers/schedule';
 import type { ScheduleRefusal } from '@heynixie/triggers/schedule';
 import type { z } from 'zod';
-import type { reminderTriggerSchema } from '../tool/reminder-trigger-schema';
 
 export type TriggerCheck =
   | { readonly status: 'ok'; readonly trigger: Trigger }
@@ -28,7 +27,7 @@ export interface TriggerFacts {
 // Pure. Reads an `at` without an offset in the owner's zone, and refuses a time already past. A
 // schedule goes through the schedule check.
 export function checkReminderTrigger(
-  given: z.input<typeof reminderTriggerSchema>,
+  given: z.input<typeof toolTriggerSchema>,
   facts: TriggerFacts,
 ): TriggerCheck {
   if ('schedule' in given) {
@@ -59,7 +58,7 @@ export function checkReminderTrigger(
 }
 
 function checkScheduleTrigger(
-  given: Extract<z.input<typeof reminderTriggerSchema>, { schedule: unknown }>,
+  given: Extract<z.input<typeof toolTriggerSchema>, { schedule: unknown }>,
   facts: TriggerFacts,
 ): TriggerCheck {
   const parsed = triggerSchema.safeParse(given);

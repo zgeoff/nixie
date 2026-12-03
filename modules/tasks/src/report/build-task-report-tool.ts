@@ -26,15 +26,28 @@ export function buildTaskReportTool(
   return {
     name: taskReportToolName,
     description:
-      'Ends your run with a report to the task that started you. Pass a summary of what you did ' +
-      'and found, and, when the run declares report fields, pass fields that match the schema it ' +
-      'gives you. nixie checks only that the fields match the schema, never that they are true. A ' +
-      'run sends one report, and nixie ends the run once your turn is over.',
+      'Ends your task run with a report, which goes to whoever started the task, or as your ' +
+      "task's definition says. Use it once the work your brief asks for is done, or cannot " +
+      'be done. A run sends one report, and it ends once your turn is over. nixie checks ' +
+      'only that the fields match the shape your brief declares, never that they are true. ' +
+      'To send news and keep working, use task.message.',
     input: {
       type: 'object',
       properties: {
-        summary: { type: 'string', minLength: 1, maxLength: 8000 },
-        fields: { type: 'object' },
+        summary: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 8000,
+          description:
+            'What you did and found, up to 8,000 characters, with the answer on the first ' +
+            'line, because lists show only that line.',
+        },
+        fields: {
+          type: 'object',
+          description:
+            'The report fields your task declares, in its shape, up to 16,000 characters, such ' +
+            'as { "price": 42 }. Leave it out when the task declares none.',
+        },
       },
       required: ['summary'],
       additionalProperties: false,

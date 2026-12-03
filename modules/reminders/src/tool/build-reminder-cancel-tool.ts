@@ -8,15 +8,17 @@ import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildUnknownSentence } from './build-unknown-sentence';
 import { pickInactiveSentence } from './pick-inactive-sentence';
 import { refuseReminder } from './refuse-reminder';
+import { reminderCancelInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
-import { reminderCancelInputSchema } from './reminder-trigger-schema';
 
 export function buildReminderCancelTool(context: RemindersContext): ToolDefinition {
   return {
     name: 'reminder.cancel',
     description:
-      'Cancels a reminder that is still waiting, so it never fires. Pass its ID from ' +
-      'reminder.list. A reminder that already fired or was cancelled is refused with `refused`.',
+      'Cancels a reminder that is still waiting, so it never fires again. Use it when ' +
+      '{{ owner.name }} no longer wants it. To drop only the next fire of a repeating ' +
+      'reminder, use reminder.skip. A reminder that already fired or was cancelled comes ' +
+      'back as refused.',
     input: buildReminderInputSchema(reminderCancelInputSchema),
     output: {
       type: 'object',

@@ -9,25 +9,23 @@ import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildReminderResult } from './build-reminder-result';
 import { readReminderDescription } from './read-reminder-description';
 import { refuseReminder } from './refuse-reminder';
+import { reminderSetInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
-import { reminderSetInputSchema } from './reminder-trigger-schema';
 
 export function buildReminderSetTool(context: RemindersContext): ToolDefinition {
   return {
     name: 'reminder.set',
     description:
-      'Sets a reminder for the owner: a name, a note, and a trigger, either a schedule or one time ' +
-      'with `at`. When it fires, the note reaches this conversation as "Reminder: <note>" with ' +
-      "its name. An `at` without an offset is read in the owner's zone. A schedule is a `repeat` " +
-      'with a frequency, such as {"frequency":"weekly","byDay":["mon"],"at":["09:00"]}, and ' +
-      'optional `hours` that limit when it fires, such as hourly from 09:00 to 17:00 on weekdays: ' +
-      '{"repeat":{"frequency":"hourly","byDay":["mon","tue","wed","thu","fri"]},' +
-      '"hours":{"from":"09:00","until":"17:00"}}. ' +
-      `A recurring reminder fires at most every ${context.minGapMinutes} minutes. Returns the ` +
-      "reminder's ID, the schedule in words with its zone, and the next 3 fires in local time. A " +
-      'refusal comes back as `refused` with a code, the field and a sentence that says what to change. ' +
-      'When memory holds active items close to the reminder, `related` lists them with their IDs ' +
-      'and text: the reminder is set either way, so check them against it.',
+      'Sets a reminder for {{ owner.name }}, at one time or on a repeating schedule, and ' +
+      'returns its ID, its trigger in words and its next 3 fires. When it fires, its note ' +
+      'comes to this conversation as "Reminder: <note>", for you to pass on. Use it when ' +
+      '{{ owner.name }} asks to be reminded, or for anything owed by a time. For work a task ' +
+      'should do on a schedule, use task.define. A repeating reminder fires at most every ' +
+      `${context.minGapMinutes} minutes, such as hourly from 09:00 to 17:00 on weekdays: ` +
+      '{"schedule":{"repeat":{"frequency":"hourly","byDay":["mon","tue","wed","thu","fri"]},' +
+      '"hours":{"from":"09:00","until":"17:00"}}}. A refusal comes back as refused, with a ' +
+      'code, the field and what to change. related lists memory close to the reminder, which ' +
+      'is set either way, so check them against it.',
     input: buildReminderInputSchema(reminderSetInputSchema),
     output: {
       type: 'object',

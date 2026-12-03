@@ -8,17 +8,17 @@ import { buildReminderInputSchema } from './build-reminder-input-schema';
 import { buildReminderResult } from './build-reminder-result';
 import { isDeferralTarget, readDeferralTarget } from './read-deferral-target';
 import { readReminderDescription } from './read-reminder-description';
+import { reminderSkipInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
-import { reminderSkipInputSchema } from './reminder-trigger-schema';
 
 export function buildReminderSkipTool(context: RemindersContext): ToolDefinition {
   return {
     name: 'reminder.skip',
     description:
-      'Drops the next fire of a recurring reminder, and the ones after it still come. Pass its ID ' +
-      'from reminder.list. It writes no new version: the reminder, its schedule and its history ' +
-      'stay as they are. Returns the fire it dropped and the next 3 fires. A one-time reminder, a ' +
-      'reminder that already fired and a cancelled one are refused with `refused`.',
+      'Drops the next fire of a repeating reminder, and returns the fire it dropped and the ' +
+      'next 3 fires. The ones after it still come. Use it when {{ owner.name }} wants to ' +
+      'skip one time, such as a class on a holiday. A one-time reminder, and one that ' +
+      'already fired or was cancelled, comes back as refused.',
     input: buildReminderInputSchema(reminderSkipInputSchema),
     output: {
       type: 'object',

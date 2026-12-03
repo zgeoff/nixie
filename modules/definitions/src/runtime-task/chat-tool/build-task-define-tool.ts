@@ -29,15 +29,16 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
   return {
     name: 'task.define',
     description:
-      'Creates or replaces a task definition from a name, a brief and a trigger: a ' +
-      'schedule, or one time with `at`. A schedule is a `repeat` with a frequency, such as ' +
-      '{"frequency":"weekly","byDay":["mon"],"at":["09:00"]}, and optional `hours` that limit ' +
-      "when it fires, such as hourly from 09:00 to 17:00. When the call needs the owner's approval, it waits as a " +
-      'card, and you hear the result in your inbox; otherwise it takes effect at once, and the ' +
-      'owner sees a notice with an undo. When memory holds active items close to the definition, ' +
-      '`related` lists them with their IDs and text: the call applies either way. Pass definitionID to replace a definition, with every field you want kept: ' +
-      'a field you leave out goes back to its default. An `at` without an offset is read in the ' +
-      "owner's zone. A refusal comes back as `refused` with a code and what you need to retry.",
+      'Creates or replaces a task definition, which runs a task from its brief on a ' +
+      'repeating schedule or at one time, and returns its ID, its trigger in words and its ' +
+      'next fire. Use it for work that recurs, such as a weekly summary, or for a task that ' +
+      'writes self-notes. For work to start now, use task.start, and for a note to ' +
+      "{{ owner.name }} at a time, use reminder.set. It waits for {{ owner.name }}'s review " +
+      'unless {{ owner.name }} asked for it or an allow rule covers it, and self-notes always ' +
+      'wait. Once it applies, {{ owner.name }} sees a notice with an undo. A replace keeps ' +
+      'only the fields you pass, so pass every field you want kept. Fires must be at least ' +
+      '5 minutes apart. A refusal comes back as refused, with a code and what to change. ' +
+      'related lists memory close to the definition, and the call applies either way.',
     input: inputSchema,
     output: {
       type: 'object',

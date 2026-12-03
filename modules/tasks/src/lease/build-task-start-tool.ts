@@ -20,16 +20,14 @@ export function buildTaskStartTool(
   const tool = buildRunnerStartTool(context, messaging, bounds, {
     name: 'task.start',
     description:
-      'Starts a new task for work that needs its own context, can wait, or lasts beyond this ' +
-      'turn. ' +
-      'Give it a short name, such as "Garden plan", and a brief ' +
-      'that holds everything the task needs to do the work, because the task sees only its ' +
-      'brief and the messages it receives. When a task may already cover the work, check ' +
-      'task.list, and pass the work to that task with task.message instead. The task speaks as you ' +
-      'unless you set persona to none, and reads your memory only when you set memory to read. ' +
-      'It always holds task.list and task.message, and time.now unless you list its tools, ' +
-      'which must be tools you hold yourself. A memory read tool also needs memory set to read. ' +
-      "Set log to conversation to let the task read the conversation's log.",
+      'Starts a new task that works on its own from a brief, and returns its ID. Its report ' +
+      'comes back to you as a task message. Use it for work that needs its own context, can ' +
+      'wait, or lasts beyond this turn, such as research. When you need the answer in this ' +
+      'turn, use worker.run, and when a task may already cover the work, check task.list ' +
+      'and send the work to it with task.message. To run a task on a schedule, or let it ' +
+      'write self-notes, use task.define. The task speaks as you, and reads your memory only ' +
+      'with memory set to read. It gets only tools you hold, and a memory read tool also ' +
+      'needs memory set to read.',
     runner,
     relatedMemory,
   });

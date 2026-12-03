@@ -23,11 +23,12 @@ export function buildCodingStartTool(
   return buildRunnerStartTool(context.tasks, start.messaging, start.bounds, {
     name: codingToolNames.start,
     description:
-      'Starts a coding task: a coding agent works on a repository in its own session, or you ' +
-      'join a session that already runs, which you find with coding.list_sessions. Give it a short ' +
-      'name and a brief. For a new session, the brief is all the coding agent gets, so put ' +
-      'everything it needs in it. A joined session gets nothing from the brief. Read the ' +
-      'session with coding.read, and steer it with coding.steer.',
+      'Starts a coding task, in which a coding agent works on a repository in its own ' +
+      'session, or joins a session that already runs, and returns the task ID. Use it when ' +
+      '{{ owner.name }} wants code written or changed in a repository. Give repo for a new ' +
+      'session, or session to join one that coding.list_sessions found. Each start waits ' +
+      "for {{ owner.name }}'s review. Follow the session with coding.read, steer it with " +
+      'coding.steer, and the events in wake come to you as it works.',
     runner: adapter.id,
     relatedMemory: start.relatedMemory,
   });

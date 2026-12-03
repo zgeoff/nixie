@@ -5,8 +5,9 @@ import { codingDeclarations } from '../connector/coding-declarations';
 import { codingToolNames } from '../connector/coding-tool-names';
 import { codingWakeSetCodec } from '../record/coding-wake-set-codec';
 import { wakeEventSchema } from '../record/wake-event-schema';
-import { wakeEvents } from '../start/wake-events';
+import { wakeEvents, wakeEventsNote } from '../start/wake-events';
 import type { CodingAdapter, CodingContext } from '../types';
+import { codingTaskInput } from './coding-task-input';
 import { readToolBinding } from './read-tool-binding';
 
 const inputSchema = z.strictObject({ task: z.string(), wake: z.array(wakeEventSchema) });
@@ -19,15 +20,19 @@ export function buildCodingWatchTool(
 ): ToolDefinition {
   return {
     name: codingToolNames.watch,
-    description: 'Chooses which events of a coding task wake you.',
+    description:
+      'Sets which events of a coding task wake you, from its next event on, in place of the ' +
+      'set before. Use it to hear less from a session that runs well, or more from one you ' +
+      'need to follow. An event outside the set still reaches the task, and wakes nothing. ' +
+      'The session ending always wakes you.',
     input: {
       type: 'object',
       properties: {
-        task: { type: 'string', description: 'the ID of a coding task with a session' },
+        task: codingTaskInput,
         wake: {
           type: 'array',
           items: { type: 'string', enum: [...wakeEvents] },
-          description: 'the whole set of events that wake you',
+          description: `The whole set of events that wake you, such as ["waiting", "blocked"], or [] for only the ones that always do: ${wakeEventsNote}`,
           uniqueItems: true,
         },
       },
