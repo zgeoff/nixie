@@ -30,8 +30,8 @@ own fault points, some of them inside an open nixie transaction, and check that 
 to a crash or have tests of their own:
 
 - A host reboot kills nixie the same way, and takes the sandboxes with it when they run on that
-  host. The next start's [restart sweep](./leases-and-restart-sweep.md) destroys each sandbox that
-  is left and that no kept owner holds.
+  host. The next start's [restart sweep](./leases-and-restart-sweep.md) destroys each remaining
+  sandbox that no kept owner holds.
 - A graceful stop on `SIGTERM`, such as a pod eviction's, gives the steps in flight a grace to
   commit. Read [the graceful stop](#the-graceful-stop) for its tests.
 - A second process meets the [writer lock](./database.md#the-single-writer). The second writer and
@@ -274,9 +274,9 @@ test checks the task's sandbox:
 
 - A pause, a stop or a restart keeps the sandbox, because the task stays open
   ([the mark and closing](./started-tasks.md#the-mark-and-closing)).
-- A close destroys it, a running task's included. The user's
+- A close destroys it, even a running task's. The user's
   [close control](./tasks.md#pause-stop-and-close) closes a running task, and the `task.close` tool
-  refuses one, as [the mark and closing](./started-tasks.md#the-mark-and-closing) lists.
+  refuses one ([the mark and closing](./started-tasks.md#the-mark-and-closing)).
 
 ## Coverage
 
