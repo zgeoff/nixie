@@ -1,4 +1,5 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
+import { connectionInput } from '../call/connection-input';
 import { gmailDeclarations } from './gmail-declarations';
 import { gmailToolNames } from './gmail-tool-names';
 import { makeResolveGmailWakeInput } from './make-resolve-gmail-wake-input';
@@ -13,32 +14,59 @@ export function buildGmailWakeSetTool(deps: GmailDeps): ToolDefinition {
   return {
     name: gmailToolNames.wakeSet,
     description:
-      'Sets a wake rule on a connected Google account: Gmail mail is silent until a rule matches ' +
-      'it. The rule wakes the conversation or a task when a mail matches from (addresses, or ' +
-      '@domain), subject (a word) or thread (a Gmail thread ID), and stays until expires passes, ' +
-      'or until you cancel it when you give no expires. A match wakes its target at once, unless ' +
-      'the rule woke it within its window, and then it waits and arrives with the later ones in ' +
-      'one wake. wake names the target: conversation or a task ID, and it defaults to you. The ' +
-      'call is queued: the rule starts when it is approved and runs, and it never matches a mail ' +
-      'that came before, so search for those with gmail.search.',
+      'Sets a wake rule on a connected Google account, so a matching mail wakes this ' +
+      'conversation or a task, and returns the rule ID. Gmail mail is silent until a rule ' +
+      'matches it. Use it when you are waiting for a mail, such as a booking confirmation. ' +
+      'A mail matches when it fits every field you give, and with none it matches every ' +
+      'mail. A match wakes its target at once, unless the rule woke it within its window, ' +
+      'and then it arrives with the later ones in one wake. A rule never matches mail that ' +
+      'came before it ran, so look for that with gmail.search. It waits for ' +
+      "{{ owner.name }}'s review unless an allow rule covers it.",
     input: {
       type: 'object',
       properties: {
-        from: { type: 'array', items: { type: 'string', pattern: addressPattern }, minItems: 1 },
-        subject: { type: 'string', minLength: 1 },
-        thread: { type: 'string', description: 'a thread ID from gmail.search or gmail.read' },
-        wake: { type: 'string', description: 'conversation, or the ID of a task' },
+        from: {
+          type: 'array',
+          items: { type: 'string', pattern: addressPattern },
+          minItems: 1,
+          description:
+            'Senders to match, as addresses or as @domain for every address of one domain, ' +
+            'such as ["sam@example.org", "@airline.example"]. Leave it out for any sender.',
+        },
+        subject: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Text the subject must hold, in any case, such as "booking". Leave it out for any ' +
+            'subject.',
+        },
+        thread: {
+          type: 'string',
+          description:
+            'A thread ID to match, as gmail.search or gmail.read shows it. Leave it out for ' +
+            'any thread.',
+        },
+        wake: {
+          type: 'string',
+          description:
+            'What to wake: conversation, or the ID of a task that has not ended, such as ' +
+            't6m2k9p4xa. Leave it out to wake whatever made the call.',
+        },
         expires: {
           type: 'string',
           pattern: durationPattern,
-          description: 'from 1m, such as 30m or 7d; none stays',
+          description:
+            'How long the rule lasts, from 1m, such as 30m or 7d. Leave it out for a rule ' +
+            'that lasts until you cancel it.',
         },
         window: {
           type: 'string',
           pattern: durationPattern,
-          description: 'from 1m, such as 1m or 15m; at most expires',
+          description:
+            'The least time between 2 wakes, from 1m and no longer than expires, such as ' +
+            '15m. Leave it out for the length the deployment sets.',
         },
-        connection: { type: 'string' },
+        connection: connectionInput,
       },
       additionalProperties: false,
     },

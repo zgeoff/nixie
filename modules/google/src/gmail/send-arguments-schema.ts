@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { connectionInput } from '../call/connection-input';
 import { pickReplyExpiry } from './pick-reply-expiry';
 
 // An address that a send writes into a header: printable ASCII only, with an ASCII host.
@@ -70,33 +71,65 @@ const bodyProperties = {
     type: 'string',
     pattern: replyWakePattern,
     description:
-      'how long a reply to this mail wakes you: a duration from 1m, such as 2d, or off for none; ' +
-      'the default is set by the deployment',
+      'How long a reply in this thread wakes you, from 1m to 3650d, such as 2d, or off for ' +
+      'none. Leave it out for the length the deployment sets.',
   },
-  text: { type: 'string', minLength: 1, maxLength: maxBodyChars },
+  text: {
+    type: 'string',
+    minLength: 1,
+    maxLength: maxBodyChars,
+    description: 'The plain text of the mail, up to 100,000 characters.',
+  },
   html: {
     type: ['string', 'null'],
     maxLength: maxBodyChars,
-    description: 'an HTML body beside the text',
+    description:
+      'An HTML version of the same mail, sent beside the text, such as "<p>Hi Sam</p>". Leave ' +
+      'it out to send plain text only.',
   },
   files: {
     type: 'array',
     items: { type: 'string' },
     maxItems: maxFiles,
     description:
-      "file IDs of the assistant's own files on this thread to attach, up to 10 and 25 MiB in all, " +
-      'such as a drawing or a file a code run made',
+      'IDs of files to attach, up to 10 and 25 MiB in all, from the files list of a code.run ' +
+      'or computer.export_file result in this conversation, such as ["k3v9q2m7xa"]. Leave it ' +
+      'out to attach none.',
   },
-  connection: { type: 'string', description: 'the connection to send from, when 2 or more exist' },
+  connection: {
+    ...connectionInput,
+    description:
+      'The ID of the Google account to send from, such as g4h7k2m9qa. Leave it out when only ' +
+      'one account is connected.',
+  },
 } as const;
 
 const { replyWake: _replyWake, ...draftBodyProperties } = bodyProperties;
 
 const newMailProperties = {
-  to: { ...addressesSchema, minItems: 1 },
-  cc: addressesSchema,
-  bcc: addressesSchema,
-  subject: { type: 'string', minLength: 1, maxLength: 998 },
+  to: {
+    ...addressesSchema,
+    minItems: 1,
+    description:
+      'The addresses to send to, such as ["sam@example.org"]. Write each as a bare address, ' +
+      'with no name, and up to 20 addresses in to, cc and bcc together.',
+  },
+  cc: {
+    ...addressesSchema,
+    description: 'The addresses to copy, as bare addresses. Leave it out to copy no one.',
+  },
+  bcc: {
+    ...addressesSchema,
+    description:
+      'The addresses to copy without the others seeing them, as bare addresses. Leave it out ' +
+      'for none.',
+  },
+  subject: {
+    type: 'string',
+    minLength: 1,
+    maxLength: 998,
+    description: 'The subject line, such as "Saturday plans".',
+  },
 } as const;
 
 export const newMailInputSchema = {
@@ -117,8 +150,18 @@ export const draftInputSchema = {
 export const replyInputSchema = {
   type: 'object',
   properties: {
-    message: { type: 'string', description: 'the ID of the message you answer' },
-    replyAll: { type: 'boolean', description: 'true also answers the other recipients' },
+    message: {
+      type: 'string',
+      description:
+        'The ID of the message to answer, as gmail.search or gmail.read shows it, such as ' +
+        'g4h7k2m9qa.18c2f9e7a1b3d4c5.',
+    },
+    replyAll: {
+      type: 'boolean',
+      description:
+        "true also answers the message's other To and Cc addresses. Leave it out to answer " +
+        'only its sender, or its Reply-To.',
+    },
     ...bodyProperties,
   },
   required: ['message', 'text'],
@@ -128,8 +171,13 @@ export const replyInputSchema = {
 export const sendDraftInputSchema = {
   type: 'object',
   properties: {
-    draft: { type: 'string', description: 'the ID of a draft from gmail.draft' },
-    connection: { type: 'string' },
+    draft: {
+      type: 'string',
+      description:
+        'The ID of the draft, as the result of gmail.draft gives it, such as ' +
+        'g4h7k2m9qa.r-5823190462.',
+    },
+    connection: connectionInput,
   },
   required: ['draft'],
   additionalProperties: false,

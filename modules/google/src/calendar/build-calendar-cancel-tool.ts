@@ -1,6 +1,7 @@
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
+import { connectionInput } from '../call/connection-input';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import { buildCardAttachment } from '../gmail/gmail-card';
@@ -9,6 +10,7 @@ import type { GoogleDeps } from '../types';
 import { buildEventCard } from './build-event-card';
 import { calendarArgumentsSchema } from './calendar-arguments-schema';
 import { calendarDeclarations } from './calendar-declarations';
+import { eventInput } from './calendar-input';
 import { calendarToolNames } from './calendar-tool-names';
 import { collectEventDestinations } from './collect-event-destinations';
 import { parseEventRef } from './parse-event-ref';
@@ -24,14 +26,22 @@ export function buildCalendarCancelTool(deps: GoogleDeps, withGuests: boolean): 
   return {
     name,
     description: withGuests
-      ? 'Cancels an event that you organize on a connected Google account, and emails each guest ' +
-        "the cancellation. The call is queued under your rules, and returns the action's ID."
-      : 'Cancels an event with no guests that you organize on a connected Google account, and ' +
-        'emails no one. For an event with guests, use calendar.cancel_event_with_guests. The call ' +
-        "is queued, and returns the action's ID.",
+      ? 'Cancels an event with guests that the connected Google account organizes, and ' +
+        'Google emails each guest the cancellation. Use it when {{ owner.name }} calls off a ' +
+        'meeting they set up. For an event with no guests, use calendar.cancel_event. To ' +
+        'decline an event that someone else organizes, use calendar.respond. It waits for ' +
+        "{{ owner.name }}'s review unless an allow rule covers each guest. The result holds " +
+        "the event ID when it finishes within a few seconds, and the action's ID otherwise."
+      : 'Cancels an event with no guests that the connected Google account organizes, and ' +
+        'emails no one. Use it to remove an entry from ' +
+        "{{ owner.name }}'s calendar. For an event with guests, use " +
+        'calendar.cancel_event_with_guests, and to decline an event that someone else ' +
+        "organizes, use calendar.respond. It waits for {{ owner.name }}'s review unless an " +
+        'allow rule covers it. The result holds the event ID when it finishes within a few ' +
+        "seconds, and the action's ID otherwise.",
     input: {
       type: 'object',
-      properties: { event: { type: 'string' }, connection: { type: 'string' } },
+      properties: { event: eventInput, connection: connectionInput },
       required: ['event'],
       additionalProperties: false,
     },

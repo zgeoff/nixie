@@ -50,7 +50,7 @@ export function makeResolveGmailWakeInput(
         status: 'error',
         message:
           'NOT_POLLED: this account is not granted Gmail access, or needs a new consent, so no ' +
-          'rule on it could fire. Ask the owner to reconnect it.',
+          'rule on it could fire until the account is connected again.',
       };
     }
 

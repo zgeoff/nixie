@@ -1,6 +1,7 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { formatDurationText, readWakeRules } from '@heynixie/triggers/wake';
+import { connectionInput } from '../call/connection-input';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { buildGmailMailbox } from './build-gmail-mailbox';
 import { gmailDeclarations } from './gmail-declarations';
@@ -14,11 +15,14 @@ export function buildGmailWakeListTool(deps: GmailDeps): ToolDefinition {
   return {
     name: gmailToolNames.wakeList,
     description:
-      'Lists every wake rule of a connected Google account that has not ended: its ID, what it ' +
-      'matches, whom it wakes, when it expires, its window, and whether you set it or a send did.',
+      'Lists the wake rules of one connected Google account that have not ended, each with ' +
+      'its ID, what it matches, what it wakes, when it expires and its window. origin is ' +
+      'tool for a rule gmail.wake_set made, and reply for one a send or a reply made. Use it ' +
+      'to see why mail wakes you, or before you set a rule that may exist. To end a rule, ' +
+      'pass its ID to gmail.wake_cancel.',
     input: {
       type: 'object',
-      properties: { connection: { type: 'string' } },
+      properties: { connection: connectionInput },
       additionalProperties: false,
     },
     output: {

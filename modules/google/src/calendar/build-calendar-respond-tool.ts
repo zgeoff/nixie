@@ -1,6 +1,7 @@
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
+import { connectionInput } from '../call/connection-input';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import { buildCardAttachment } from '../gmail/gmail-card';
@@ -9,6 +10,7 @@ import type { GoogleDeps } from '../types';
 import { buildEventCard } from './build-event-card';
 import { calendarArgumentsSchema } from './calendar-arguments-schema';
 import { calendarDeclarations } from './calendar-declarations';
+import { eventInput } from './calendar-input';
 import { calendarToolNames } from './calendar-tool-names';
 import { parseEventRef } from './parse-event-ref';
 import { readCalendarEvent } from './read-calendar-event';
@@ -20,15 +22,23 @@ export function buildCalendarRespondTool(deps: GoogleDeps): ToolDefinition {
   return {
     name: calendarToolNames.respond,
     description:
-      'Answers an invitation to an event as a connected Google account: accepted, declined or ' +
-      'tentative. Google emails the organizer. The call is queued under your rules, and returns the ' +
-      "action's ID.",
+      'Answers an invitation to an event that someone else organizes, as a connected Google ' +
+      'account, and Google emails the organizer the answer. Use it when {{ owner.name }} ' +
+      'accepts or declines an invitation. It refuses an event the account is not invited ' +
+      "to. It waits for {{ owner.name }}'s review unless an allow rule covers the " +
+      'organizer, and an answer to the person who invited usually counts as one you may ' +
+      'send. The result holds the event ID when it finishes within a few seconds, and the ' +
+      "action's ID otherwise.",
     input: {
       type: 'object',
       properties: {
-        event: { type: 'string' },
-        response: { type: 'string', enum: ['accepted', 'declined', 'tentative'] },
-        connection: { type: 'string' },
+        event: eventInput,
+        response: {
+          type: 'string',
+          enum: ['accepted', 'declined', 'tentative'],
+          description: 'The answer: accepted to go, declined not to go, or tentative for a maybe.',
+        },
+        connection: connectionInput,
       },
       required: ['event', 'response'],
       additionalProperties: false,

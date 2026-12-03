@@ -1,6 +1,7 @@
 import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
+import { connectionInput } from '../call/connection-input';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
 import { buildCardAttachment } from '../gmail/gmail-card';
@@ -9,6 +10,7 @@ import type { GoogleDeps } from '../types';
 import { buildEventCard } from './build-event-card';
 import { calendarArgumentsSchema } from './calendar-arguments-schema';
 import { calendarDeclarations } from './calendar-declarations';
+import { endNote, eventInput, startNote } from './calendar-input';
 import { calendarToolNames } from './calendar-tool-names';
 import { collectEventDestinations } from './collect-event-destinations';
 import { collectOtherAddresses } from './collect-other-addresses';
@@ -17,12 +19,7 @@ import { parseEventRef } from './parse-event-ref';
 import { pickEventRefusal } from './pick-event-refusal';
 import { readCalendarEvent } from './read-calendar-event';
 
-const timeProperty = {
-  type: ['string', 'null'],
-  description:
-    'RFC 3339 time with an offset, or a date for an all-day event; null leaves it as it is. ' +
-    'start and end change together',
-} as const;
+const togetherNote = 'Give start and end together, or leave both out to keep the times.';
 
 const guestList = {
   type: 'array',
@@ -39,23 +36,57 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
   return {
     name,
     description: withGuests
-      ? 'Changes an event that you organize on a connected Google account, and emails each guest ' +
-        'the change. A field left out or null stays as it is. addGuests and removeGuests change ' +
-        "the guest list. The call is queued under your rules, and returns the action's ID."
-      : 'Changes an event with no guests that you organize on a connected Google account, and ' +
-        'emails no one. A field left out or null stays as it is. For an event with guests, use ' +
-        "calendar.change_event_with_guests. The call is queued, and returns the action's ID.",
+      ? 'Changes an event with guests that the connected Google account organizes, and ' +
+        'Google emails each guest the change, a removed guest included. Use it to move an ' +
+        'event, rename it, or add and remove guests. Read the event first with ' +
+        'calendar.read_event. A field you leave out keeps its value, and you cannot clear a ' +
+        "location or a description. It waits for {{ owner.name }}'s review unless an allow " +
+        'rule covers each guest. The result holds the event ID and its link when it finishes ' +
+        "within a few seconds, and the action's ID otherwise."
+      : 'Changes an event with no guests that the connected Google account organizes, and ' +
+        'emails no one. Use it to move an event or rename it. For an event with guests, or to ' +
+        'add one, use calendar.change_event_with_guests. A field you leave out keeps its ' +
+        'value, and you cannot clear a location or a description. It waits for ' +
+        "{{ owner.name }}'s review unless an allow rule covers it. The result holds the event " +
+        "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
     input: {
       type: 'object',
       properties: {
-        event: { type: 'string' },
-        title: { type: ['string', 'null'], maxLength: 1000 },
-        start: timeProperty,
-        end: timeProperty,
-        location: { type: ['string', 'null'], maxLength: 1000 },
-        description: { type: ['string', 'null'], maxLength: 20_000 },
-        ...(withGuests ? { addGuests: guestList, removeGuests: guestList } : {}),
-        connection: { type: 'string' },
+        event: eventInput,
+        title: {
+          type: ['string', 'null'],
+          maxLength: 1000,
+          description: 'The new title, such as "Dentist". Leave it out to keep the title.',
+        },
+        start: { type: ['string', 'null'], description: `${startNote} ${togetherNote}` },
+        end: { type: ['string', 'null'], description: `${endNote} ${togetherNote}` },
+        location: {
+          type: ['string', 'null'],
+          maxLength: 1000,
+          description: 'The new location, such as "12 High St". Leave it out to keep it.',
+        },
+        description: {
+          type: ['string', 'null'],
+          maxLength: 20_000,
+          description: 'The new notes, up to 20,000 characters. Leave it out to keep them.',
+        },
+        ...(withGuests
+          ? {
+              addGuests: {
+                ...guestList,
+                description:
+                  'Email addresses to invite, up to 100, such as ["sam@example.org"]. Leave ' +
+                  'it out to invite no one new.',
+              },
+              removeGuests: {
+                ...guestList,
+                description:
+                  'Email addresses to take off the guest list, up to 100. Leave it out to ' +
+                  'remove no one.',
+              },
+            }
+          : {}),
+        connection: connectionInput,
       },
       required: ['event'],
       additionalProperties: false,
