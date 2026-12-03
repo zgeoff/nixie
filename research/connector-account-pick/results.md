@@ -23,7 +23,8 @@ Run from this directory. `run.ts` starts `claude -p` once per run, so the Claude
 in, or have `CLAUDE_CODE_OAUTH_TOKEN` set.
 
 `run.ts` appends one JSON line per run and skips runs the output already holds. Git ignores
-`results/` and `runs/`, so the run behind the answer below stays local. `report.ts` counts a run
+`results/` and `runs/`, so the run behind the answer below stays local. A rerun writes where `--out`
+points, and the table below is the report of the run that gave the answer. `report.ts` counts a run
 whose CLI call failed apart and leaves it out of every score, and that run holds no failed run.
 [build-run-score.ts](build-run-score.ts) scores each run over every call it made, and `bun test`
 runs its tests. A `connection` value that is not a string counts as not allowed, even an array that
