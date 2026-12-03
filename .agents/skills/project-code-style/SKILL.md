@@ -79,8 +79,8 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   ```text
   Marks a book on {{ owner.name }}'s shelf as lent, and returns how many books are still at home.
   Use it when {{ owner.name }} says they lent a book to someone. To mark a book as back, use
-  shelf.return. The change waits for {{ owner.name }}'s review unless an allow rule covers it. Only a
-  book that is at home can be lent.
+  shelf.return. The change waits for {{ owner.name }}'s review unless an allow rule covers it. A book
+  the shelf already shows as lent can't be marked again.
   ```
 
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
