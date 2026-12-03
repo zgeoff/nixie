@@ -174,7 +174,7 @@ test('it shows a job run whose definition lists the covering skill that skill on
     { text: 'Done.' },
   );
 
-  await ctx.nixie.harness.advance(300_000, { settle: true });
+  await ctx.nixie.harness.advance(300_000);
 
   const fired = await ctx.nixie.waitForRecord((record) => record.kind === 'trigger.fired');
 
