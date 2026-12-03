@@ -70,6 +70,7 @@ test('it reads each seeded skill version by its content hash, with its frontmatt
         license: null,
         compatibility: null,
         allowedTools: null,
+        coveredTools: [],
         metadata: {},
       },
       files: new Map([['SKILL.md', skill]]),
@@ -116,4 +117,22 @@ test('it reads no versions for no hashes', async () => {
   const versions = await loadSkillVersions(ctx.writer.db, []);
 
   expect(versions).toStrictEqual(new Map());
+});
+
+test('it reads the covered tools of a version stored before skills could cover tools from its SKILL.md', async () => {
+  const ctx = await setupTest();
+
+  await sql`insert into skill_versions (skill_hash, name, frontmatter, files) values (
+    ${'a'.repeat(64)},
+    'tide-tables',
+    '{"name":"tide-tables","description":"Reads a tide table.","license":null,"compatibility":null,"allowedTools":null,"metadata":{}}',
+    ${JSON.stringify({
+      'SKILL.md':
+        '---\nname: tide-tables\ndescription: Reads a tide table.\ncovered-tools:\n  - web.fetch\n---\n# Tides\n',
+    })}
+  )`.execute(ctx.writer.db);
+
+  const versions = await loadSkillVersions(ctx.writer.db, ['a'.repeat(64)]);
+
+  expect(versions.get('a'.repeat(64))?.frontmatter.coveredTools).toStrictEqual(['web.fetch']);
 });

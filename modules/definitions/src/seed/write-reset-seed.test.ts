@@ -248,6 +248,7 @@ test("it keeps a skill's frontmatter fields through a reset", async () => {
       license: null,
       compatibility: 'Needs Python 3.',
       allowedTools: null,
+      coveredTools: [],
       metadata: { team: 'harbour', version: '1.2' },
     },
   ]);

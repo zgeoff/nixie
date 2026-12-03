@@ -56,3 +56,5 @@ export type {
 export type { ConnectionUnavailable } from '../../failure/types';
 export { buildConnectionUnavailable } from '../../failure/build-connection-unavailable';
 export { ToolResultRefusedError } from '../../types';
+export { makeSkillSightings } from '../../skill-gate/make-skill-sightings';
+export type { CoveringSkill, SkillSighting, SkillSightings } from '../../skill-gate/types';

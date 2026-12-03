@@ -3,7 +3,8 @@ import type { RuleSource } from '@heynixie/policy/rules';
 import { buildStepRunID } from '@heynixie/tasks/runner';
 import type { StepInput } from '@heynixie/tasks/task';
 import { LeaseLostError, conversationTaskID } from '@heynixie/tasks/task';
-import type { ToolSession } from '@heynixie/tools/definition';
+import type { SkillSighting, SkillSightings, ToolSession } from '@heynixie/tools/definition';
+import { makeSkillSightings } from '@heynixie/tools/definition';
 import type { InboxMessage, SessionPoint } from '@heynixie/wire/guest';
 import invariant from 'tiny-invariant';
 import { renderHeldMessages } from '../held/render-held-messages';
@@ -52,6 +53,9 @@ export interface LiveTurnPlan {
 
   readonly images: ImageTally;
 
+  // the skills the session's context has seen before the turn
+  readonly skillsSeen: readonly SkillSighting[];
+
   // the session the turn runs on, which the turn's step token hands each tool call
   readonly session: ToolSession;
 
@@ -94,10 +98,14 @@ export async function runLiveTurn(
 
   takeSources(sources, plan.openingSources);
 
+  // each attempt starts from what the last committed turn saw, the boundary its session resumes at
+  const skillSightings = makeSkillSightings(plan.skillsSeen);
+
   const stepToken = run.endpoint.startStep(
     buildStepRunID(input),
     {
       ...plan.session,
+      skillSightings,
       reserveImages: makeImageReserver(opening.images),
       readImageRoom: makeImageRoomReader(opening.images),
       ...makeImageRoomHolder(opening.images),
@@ -118,6 +126,7 @@ export async function runLiveTurn(
       silence,
       live,
       sources,
+      skillSightings,
       ...(gaps === undefined ? {} : { gaps }),
     });
   } catch (error) {
@@ -141,6 +150,7 @@ interface TokenTurnPlan extends LiveTurnPlan {
 
   // the sources that the step's policy frame holds
   readonly sources: RuleSource[];
+  readonly skillSightings: SkillSightings;
   readonly gaps?: GapReader;
 }
 
@@ -242,6 +252,7 @@ async function runTokenTurn(
       signal: plan.signal,
       ...(capabilities.has('interrupt') ? { interrupt: input.interrupt } : {}),
       readRecallMark: () => readTurnRecalledThrough(run.context, input),
+      readSkillsSeen: plan.skillSightings.list,
       ...(run.onModelCall === undefined ? {} : { onCall: run.onModelCall }),
       onAssistant: (frame, read) =>
         writeAssistantReply(run, input, plan.live, { frame, read, sent }),
@@ -255,6 +266,7 @@ async function runTokenTurn(
       notedThrough: note?.throughSequence ?? null,
       waitTelling: buildWaitTelling(waits, turnInput),
       images: opening.images.spent,
+      skillsSeen: turn.skillsSeen ?? plan.skillsSeen,
       isSilent: plan.silence.isSilent(),
       runID: buildStepRunID(input),
     };

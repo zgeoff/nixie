@@ -42,6 +42,7 @@ function setupTest(
     },
     run: context.run,
     callerSkills: [],
+    coveringSkills: [],
     isRunning: true,
     bounds: {
       memoryTools: { read: ['memory.recall'], write: ['memory.remember'] },
@@ -373,5 +374,67 @@ test('it refuses a skill when the caller holds no tool that reads one', () => {
   expect(planned).toStrictEqual({
     status: 'refused',
     sentence: expect.toInclude('skill.read'),
+  });
+});
+
+test("it gives a worker the caller's skill that covers a tool the call names, though the call names no skill", () => {
+  const base = setupTest();
+
+  const planned = planWorkerRun({
+    ...base,
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
+    callerSkills: ['bird-log', 'tide-tables'],
+    coveringSkills: ['tide-tables'],
+  });
+
+  expect(planned).toMatchObject({
+    status: 'planned',
+    plan: { skills: ['tide-tables'], tools: ['notes_read', 'skill.read'] },
+  });
+});
+
+test('it gives a worker a covering skill and no skill.read when the caller lacks skill.read', () => {
+  const base = setupTest();
+
+  const planned = planWorkerRun({
+    ...base,
+    callerSkills: ['tide-tables'],
+    coveringSkills: ['tide-tables'],
+  });
+
+  expect(planned).toMatchObject({
+    status: 'planned',
+    plan: { skills: ['tide-tables'], tools: ['notes_read'] },
+  });
+});
+
+test("it gives a worker no covering skill that is off the caller's list", () => {
+  const base = setupTest();
+
+  const planned = planWorkerRun({
+    ...base,
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
+    callerSkills: ['bird-log'],
+    coveringSkills: ['tide-tables'],
+  });
+
+  expect(planned).toMatchObject({ status: 'planned', plan: { skills: [], tools: ['notes_read'] } });
+});
+
+test('it lets a call list skill.read for a worker whose only skill covers a tool the call names', () => {
+  const base = setupTest();
+
+  const planned = planWorkerRun({
+    ...base,
+    run: { ...base.run, tools: [...base.run.tools, 'skill.read'] },
+    bounds: { ...base.bounds, conversationTools: ['forget.message', 'skill.read'] },
+    callerSkills: ['tide-tables'],
+    coveringSkills: ['tide-tables'],
+    call: { ...base.call, tools: ['notes_read', 'skill.read'] },
+  });
+
+  expect(planned).toMatchObject({
+    status: 'planned',
+    plan: { skills: ['tide-tables'], tools: ['notes_read', 'skill.read'] },
   });
 });

@@ -4,6 +4,7 @@ import { bindHarness } from '@heynixie/models';
 import { buildMockCodexProfile, buildMockModelProfile } from '@heynixie/models/test-utils';
 import { buildMockSandboxSpec, buildStubSandboxes } from '@heynixie/sandbox/test-utils';
 import { waitForCondition } from '@heynixie/testing';
+import { makeSkillSightings } from '@heynixie/tools/definition';
 import { harnessCapabilities } from '@heynixie/wire/guest';
 import { buildMockTurnFrame } from '@heynixie/wire/test-utils';
 import invariant from 'tiny-invariant';
@@ -808,4 +809,41 @@ test('it refuses a live message that cuts a call on a harness without live-cut',
   });
 
   expect(turn).rejects.toThrow('The harness lacks live-cut');
+});
+
+test('it reports the skills the context had seen at the last result, and none seen after it', async () => {
+  const ctx = setupTest();
+
+  const sandbox = await ctx.stub.adapter.create(buildMockSandboxSpec({ kind: 'conversation' }));
+
+  const sightings = makeSkillSightings([{ name: 'clock-reading', skillHash: 'sha256:c' }]);
+
+  ctx.stub.setGuestScript(() => [
+    { type: 'assistant', messageID: crypto.randomUUID(), text: 'Reading.', toolUses: [] },
+    ctx.ended,
+    { type: 'assistant', messageID: crypto.randomUUID(), text: 'And more.', toolUses: [] },
+  ]);
+
+  const turn = await runGuestTurn({
+    harness: ctx.harness,
+    sandbox,
+    command: { argv: ['guest'], env: {} },
+    turn: buildMockTurnFrame(),
+    messages: [],
+    signal: new AbortController().signal,
+    readSkillsSeen: sightings.list,
+    onAssistant: (frame) => {
+      sightings.add({
+        name: frame.text === 'Reading.' ? 'memory-items' : 'notes',
+        skillHash: 'sha256:x',
+      });
+
+      return Promise.resolve(null);
+    },
+  });
+
+  expect(turn.skillsSeen).toStrictEqual([
+    { name: 'clock-reading', skillHash: 'sha256:c' },
+    { name: 'memory-items', skillHash: 'sha256:x' },
+  ]);
 });

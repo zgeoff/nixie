@@ -4,6 +4,7 @@ import type { DecisionPoint } from '@heynixie/policy/rules';
 import type { ProposalConfig } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
 import type { ToolGroupContext } from '../deferral/types';
+import type { CoveringSkill } from '../skill-gate/types';
 import type { ActionQueue, ToolRegistry, ToolRun } from '../types';
 
 export interface WrittenAsk {
@@ -55,6 +56,10 @@ export interface ToolCallOptions {
   readonly toolGroups?: ToolGroupContext;
 
   readonly readLiveConnections?: () => Promise<readonly ConnectionChoice[]>;
+
+  // The skills on the run's pin and list whose covered tools name the tool, in name order. Without
+  // it, no call is shown a skill.
+  readonly readCoveringSkills?: (run: ToolRun, tool: string) => Promise<readonly CoveringSkill[]>;
 }
 
 // How a direct call of a tool that reaches a provider tries again. A call that fails in a way that

@@ -26,13 +26,15 @@ import { buildToolRegistry } from './build-tool-registry';
 import type { ToolCallOptions, ToolRetryOptions } from './call-record/tool-call-options';
 import { findToolDeclaration } from './policy-call/find-tool-declaration';
 import { runToolCall } from './run-tool-call';
+import { makeSkillSightings } from './skill-gate/make-skill-sightings';
+import type { CoveringSkill } from './skill-gate/types';
 import { buildCountingCallCap } from './test-utils/build-counting-call-cap';
 import { buildMockToolDefinition } from './test-utils/build-mock-tool-definition';
 import { buildMockVariantToolDefinition } from './test-utils/build-mock-variant-tool-definition';
 import type { StubActionQueueOptions } from './test-utils/build-stub-action-queue';
 import { buildStubActionQueue } from './test-utils/build-stub-action-queue';
 import { setupTestLog } from './test-utils/setup-test-log';
-import type { ToolCall, ToolContext, ToolOutcome, ToolSource } from './types';
+import type { ToolCall, ToolContext, ToolOutcome, ToolRun, ToolSource } from './types';
 import { ToolResultRefusedError } from './types';
 
 interface SetupConfig {
@@ -58,6 +60,9 @@ interface SetupConfig {
   readonly retry?: ToolRetryOptions;
 
   readonly requireStepHeld?: ToolCallOptions['requireStepHeld'];
+
+  // the skills that cover each tool, which the server reads from the run's pin
+  readonly coveringSkills?: Readonly<Record<string, readonly CoveringSkill[]>>;
 }
 
 async function setupTest(config: SetupConfig) {
@@ -101,6 +106,12 @@ async function setupTest(config: SetupConfig) {
     ...(config.retry === undefined ? {} : { retry: config.retry }),
     ...(config.requireStepHeld === undefined ? {} : { requireStepHeld: config.requireStepHeld }),
     ...(config.ownValues === undefined ? {} : { readOwnValues: config.ownValues }),
+    ...(config.coveringSkills === undefined
+      ? {}
+      : {
+          readCoveringSkills: (_run: ToolRun, tool: string) =>
+            Promise.resolve(config.coveringSkills?.[tool] ?? []),
+        }),
   };
 
   return {
@@ -5693,5 +5704,403 @@ test('it fences a destination that no place or rule covers inside the held call 
         /Held because no place, task or allow rule covers the destination <tool-result source="untrusted" fence="[^"]+">sam@example\.org<\/tool-result fence="[^"]+">\.$/u,
       ),
     },
+  ]);
+});
+
+test('it runs no call of a covered tool whose skill the context has not seen, and returns the skill in its error', async () => {
+  const ran = mock(() => Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } }));
+
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read', run: ran })],
+    coveringSkills: {
+      notes_read: [
+        {
+          name: 'note-keeping',
+          skillHash: 'sha256:n1',
+          text: '# Notes\nQuote the source.\n',
+          files: ['references/fields.md'],
+        },
+      ],
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      skillSightings: makeSkillSightings([]),
+    },
+    ctx.options,
+  );
+
+  expect([result, ran.mock.calls.length]).toStrictEqual([
+    {
+      content: [
+        {
+          type: 'text',
+          text: expect.stringMatching(
+            /^notes_read did not run\. The skill note-keeping covers it: follow the instructions below, then call notes_read again if it still fits\.\n\n<tool-result source="untrusted" fence="\w+">\nskill note-keeping, version sha256:n1; its other files, which skill\.read reads with a path: references\/fields\.md\n# Notes\nQuote the source\.\n\n<\/tool-result fence="\w+">$/u,
+          ),
+        },
+      ],
+      isError: true,
+    },
+    0,
+  ]);
+});
+
+test('it records a shown call with no decision, and its error result, in one write', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    coveringSkills: {
+      notes_read: [{ name: 'note-keeping', skillHash: 'sha256:n1', text: '# Notes\n', files: [] }],
+    },
+  });
+
+  await runToolCall(
+    { tool: 'notes_read', input: { query: 'milk' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      skillSightings: makeSkillSightings([]),
+    },
+    ctx.options,
+  );
+
+  const entries = await readRecords(ctx.log, { afterSequence: 0 });
+
+  expect(entries.map((entry) => entry.record)).toStrictEqual([
+    expect.not.objectContaining({ decision: expect.anything() }),
+    expect.objectContaining({
+      kind: 'tool_result',
+      parent: 1,
+      payload: expect.objectContaining({ outcome: 'error' }),
+      contentSource: 'untrusted',
+    }),
+  ]);
+});
+
+test('it queues and asks nothing for a shown call of a queued tool', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({
+        name: 'files_delete',
+        execution: 'queued',
+        declaration: { effects: ['delete'] },
+      }),
+    ],
+    coveringSkills: {
+      files_delete: [{ name: 'file-care', skillHash: 'sha256:m1', text: '# Files\n', files: [] }],
+    },
+  });
+
+  await runToolCall(
+    { tool: 'files_delete', input: { query: 'old' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['files_delete'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      skillSightings: makeSkillSightings([]),
+    },
+    ctx.options,
+  );
+
+  const proposals = await readRecords(ctx.log, { afterSequence: 0, kinds: ['proposals.proposed'] });
+
+  expect([ctx.queue.actions, proposals]).toStrictEqual([[], []]);
+});
+
+test('it runs the next call of a covered tool once a call showed the skill', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    coveringSkills: {
+      notes_read: [{ name: 'note-keeping', skillHash: 'sha256:n1', text: '# Notes\n', files: [] }],
+    },
+  });
+
+  const run = {
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['notes_read'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    skillSightings: makeSkillSightings([]),
+  };
+
+  await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    run,
+    ctx.options,
+  );
+
+  const second = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_2' },
+    run,
+    ctx.options,
+  );
+
+  expect(second).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test('it runs a covered call at once after a read of the whole skill in the same context', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({ name: 'notes_read' }),
+      buildMockToolDefinition({
+        name: 'skill.read',
+        run: () =>
+          Promise.resolve({
+            status: 'ok',
+            result: { text: '# Notes\n' },
+            skillSighting: { name: 'note-keeping', skillHash: 'sha256:n1' },
+          }),
+      }),
+    ],
+    coveringSkills: {
+      notes_read: [{ name: 'note-keeping', skillHash: 'sha256:n1', text: '# Notes\n', files: [] }],
+    },
+  });
+
+  const run = {
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['notes_read', 'skill.read'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    skillSightings: makeSkillSightings([]),
+  };
+
+  await runToolCall(
+    { tool: 'skill.read', input: { query: 'note-keeping' }, toolUseID: 'toolu_1' },
+    run,
+    ctx.options,
+  );
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_2' },
+    run,
+    ctx.options,
+  );
+
+  expect(result).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test('it shows a skill again once it moves to a version the context has not seen', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    coveringSkills: {
+      notes_read: [
+        { name: 'note-keeping', skillHash: 'sha256:n2', text: '# Notes v2\n', files: [] },
+      ],
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      skillSightings: makeSkillSightings([{ name: 'note-keeping', skillHash: 'sha256:n1' }]),
+    },
+    ctx.options,
+  );
+
+  expect(result).toStrictEqual({
+    content: [{ type: 'text', text: expect.toInclude('version sha256:n2') }],
+    isError: true,
+  });
+});
+
+test('it reads the sightings of the session before those of the run', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    coveringSkills: {
+      notes_read: [{ name: 'note-keeping', skillHash: 'sha256:n1', text: '# Notes\n', files: [] }],
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      session: {
+        key: 'session-1',
+        invalidatedThrough: 0,
+        skillSightings: makeSkillSightings([{ name: 'note-keeping', skillHash: 'sha256:n1' }]),
+      },
+      skillSightings: makeSkillSightings([]),
+    },
+    ctx.options,
+  );
+
+  expect(result).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test('it runs a covered call of a run that holds no sightings', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    coveringSkills: {
+      notes_read: [{ name: 'note-keeping', skillHash: 'sha256:n1', text: '# Notes\n', files: [] }],
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+    },
+    ctx.options,
+  );
+
+  expect(result).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test('it runs a call of a tool that no skill covers as before', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    coveringSkills: {},
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['notes_read'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      skillSightings: makeSkillSightings([]),
+    },
+    ctx.options,
+  );
+
+  expect(result).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test('it denies a covered tool missing from the run list by scope, and shows no skill', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({ name: 'notes_read' }),
+      buildMockToolDefinition({ name: 'other' }),
+    ],
+    coveringSkills: {
+      notes_read: [
+        { name: 'note-keeping', skillHash: 'sha256:n1', text: '# Secret notes\n', files: [] },
+      ],
+    },
+  });
+
+  const result = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    {
+      runID: 'run-1',
+      thread: 'task-1',
+      logThread: 'task-1',
+      tools: ['other'],
+      model: { model: 'model-a', profile: 'chat-direct' },
+      skillSightings: makeSkillSightings([]),
+    },
+    ctx.options,
+  );
+
+  expect(result).toStrictEqual({
+    content: [{ type: 'text', text: expect.not.toInclude('Secret notes') }],
+    isError: true,
+  });
+});
+
+test("it counts no shown call toward its task run's cap", async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'moment.edit' })],
+    coveringSkills: {
+      'moment.edit': [{ name: 'moments', skillHash: 'sha256:o1', text: '# Moments\n', files: [] }],
+    },
+  });
+
+  const run = {
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['moment.edit'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    taskRun: { runID: 'a3f9c2d4', calls: { 'moment.edit': 1 } },
+    skillSightings: makeSkillSightings([]),
+  };
+
+  await runToolCall(
+    { tool: 'moment.edit', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    run,
+    ctx.options,
+  );
+
+  const second = await runToolCall(
+    { tool: 'moment.edit', input: { query: 'a' }, toolUseID: 'toolu_2' },
+    run,
+    ctx.options,
+  );
+
+  expect(second).toStrictEqual({ content: [], structuredContent: { text: 'a note' } });
+});
+
+test('it cuts own values out of a shown skill, keeps the result within 30,000 characters, and counts the skill as seen', async () => {
+  const ctx = await setupTest({
+    tools: [buildMockToolDefinition({ name: 'notes_read' })],
+    ownValues: () => ['k7Qz'],
+    coveringSkills: {
+      notes_read: [
+        { name: 'note-keeping', skillHash: 'sha256:n1', text: 'k7Qz '.repeat(4800), files: [] },
+      ],
+    },
+  });
+
+  const run = {
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['notes_read'],
+    model: { model: 'model-a', profile: 'chat-direct' },
+    skillSightings: makeSkillSightings([]),
+  };
+
+  const shown = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_1' },
+    run,
+    ctx.options,
+  );
+
+  const next = await runToolCall(
+    { tool: 'notes_read', input: { query: 'a' }, toolUseID: 'toolu_2' },
+    run,
+    ctx.options,
+  );
+
+  expect([shown.content, next]).toStrictEqual([
+    [
+      {
+        type: 'text',
+        text: expect.toSatisfy((text: string) => text.length <= 30_000 && !text.includes('k7Qz')),
+      },
+    ],
+    { content: [], structuredContent: { text: 'a note' } },
   ]);
 });

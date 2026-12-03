@@ -342,6 +342,32 @@ test('it writes each task definition into its folder and puts the definitions at
   ]);
 });
 
+test('it writes the tools a skill covers into its frontmatter', async () => {
+  const ctx = await setupTest();
+
+  await writeBootFiles(ctx.directory, 'http://127.0.0.1:4010', {
+    config: [],
+    secrets: [],
+    skills: [
+      {
+        name: 'tide-tables',
+        description: 'Reads a tide table.',
+        body: '# Tides',
+        coveredTools: ['task.report'],
+      },
+    ],
+  });
+
+  const skill = await readFile(
+    join(ctx.directory, 'definitions', 'skills', 'tide-tables', 'SKILL.md'),
+    'utf8',
+  );
+
+  expect(skill).toBe(
+    '---\nname: tide-tables\ndescription: Reads a tide table.\ncovered-tools:\n  - task.report\n---\n# Tides\n',
+  );
+});
+
 test('it leaves the prices of each profile out when a gateway prices the replies', async () => {
   const ctx = await setupTest();
 

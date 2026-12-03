@@ -59,7 +59,7 @@ import type {
   ToolSource,
 } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
-import type { ToolGroupContext, ToolGroupLine } from '@heynixie/tools/groups';
+import type { ToolGroupLine } from '@heynixie/tools/groups';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import type { ConnectionChoice, WrittenAsk } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
@@ -75,6 +75,7 @@ import { buildPlacesProposeTool } from '../place/build-places-propose-tool';
 import { buildMandateTool } from '../rule/build-mandate-tool';
 import { buildRulesListTool } from '../rule/build-rules-list-tool';
 import { makeReadZone } from '../server/make-read-zone';
+import { makeCoveringSkillsReader } from '../skill/make-covering-skills-reader';
 import { buildTaskStartBounds } from '../task/build-task-start-bounds';
 import type { BuildCodingStart, ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
@@ -83,6 +84,7 @@ import { buildConversationMemoryTools } from './build-conversation-memory-tools'
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
 import { buildLogReaders } from './build-log-readers';
+import { buildToolGroupContext } from './build-tool-group-context';
 import { collectConversationToolNames } from './collect-conversation-tool-names';
 import type { DeviceFetchingOptions } from './make-device-fetching';
 import { makeDeviceFetching } from './make-device-fetching';
@@ -493,14 +495,7 @@ export async function startConversationEndpoint(
 
   registryHolder.current = registry;
 
-  const toolGroups: ToolGroupContext = {
-    ownerName: options.config.owner.name,
-    serverDescriptions: Object.fromEntries(
-      Object.entries(options.config.mcp?.servers ?? {}).flatMap(([serverID, server]) =>
-        server.description === undefined ? [] : [[serverID, server.description]],
-      ),
-    ),
-  };
+  const toolGroups = buildToolGroupContext(options.config);
 
   const endpoint = await startToolEndpoint({
     toolGroups,
@@ -514,6 +509,7 @@ export async function startConversationEndpoint(
     readOwnValues: tools.readOwnValues,
     readHeldBackTools: tools.readHeldBackTools,
     readLiveConnections: tools.readLiveConnections,
+    readCoveringSkills: makeCoveringSkillsReader(promptContext).readCoveringSkills,
     proposalConfig: buildProposalConfig(options.config),
     requireStepHeld: (tx, run) => requireStepHeld(tx, run, options.context.clock.now()),
     retry: options.config.tools.retry,

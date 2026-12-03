@@ -71,6 +71,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   failure and overflow, the summary record and forgetting
 - [Skills](architecture/core/skills.md) — skill lists, the pin a task keeps, and the catalog in the
   system prompt with its cap
+- [Covered tools](architecture/core/covered-tools.md) — the `covered-tools` key of a skill, the gate
+  that shows a skill before a call of a tool it covers, and when a skill counts as seen
 - [Prompts](architecture/core/prompts.md) — the built-in prompts, their parts and templates,
   overrides from the definitions, the operator log line for a dropped safety part, and the checker
   hashes in the policy

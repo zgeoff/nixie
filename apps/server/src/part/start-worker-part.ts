@@ -8,6 +8,7 @@ import { buildTurnStop } from '@heynixie/spend';
 import type { ToolEndpoint } from '@heynixie/tools/definition';
 import { toImageNames } from '../sandbox/to-image-names';
 import type { ServerPartsOptions } from '../server/start-server';
+import { makeCoveringSkillsReader } from '../skill/make-covering-skills-reader';
 import { readRunSkillList } from '../skill/read-run-skill-list';
 import { readSkillCatalog } from '../skill/read-skill-catalog';
 
@@ -52,6 +53,10 @@ export async function startWorkerPart(inputs: WorkerPartInputs): Promise<WorkerT
     ...(inputs.spend === undefined ? {} : { spend: buildTurnStop(inputs.spend) }),
     skills: {
       readList: (run) => readRunSkillList(run, inputs.readInForce()),
+      readCovering: makeCoveringSkillsReader({
+        log: inputs.log,
+        readInForce: inputs.readInForce,
+      }).readCoveringSkillNames,
       readCatalog: (query) =>
         readSkillCatalog(
           { log: inputs.log, readInForce: inputs.readInForce, skills: config.skills },

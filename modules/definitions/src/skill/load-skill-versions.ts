@@ -1,7 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables, SkillVersion } from '../types';
-import { storedSkillFilesSchema } from './stored-skill-files-schema';
-import { storedSkillFrontmatterSchema } from './stored-skill-frontmatter-schema';
+import { parseStoredSkillVersion } from './parse-stored-skill-version';
 
 export async function loadSkillVersions(
   db: Kysely<unknown>,
@@ -18,15 +17,5 @@ export async function loadSkillVersions(
     .where('skill_hash', 'in', [...new Set(skillHashes)])
     .execute();
 
-  return new Map(
-    rows.map((row) => [
-      row.skill_hash,
-      {
-        name: row.name,
-        skillHash: row.skill_hash,
-        frontmatter: storedSkillFrontmatterSchema.parse(JSON.parse(row.frontmatter)),
-        files: storedSkillFilesSchema.parse(JSON.parse(row.files)),
-      },
-    ]),
-  );
+  return new Map(rows.map((row) => [row.skill_hash, parseStoredSkillVersion(row)]));
 }

@@ -2,6 +2,7 @@ import type { WorkerRunLimits } from '@heynixie/models';
 import { buildModelChoiceSchema } from '@heynixie/tasks/runner';
 import type { TaskStartBounds } from '@heynixie/tasks/task';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
+import { findHeldToolName } from '@heynixie/tools/names';
 import { z } from 'zod';
 import type { WorkerRunFacts } from './plan-worker-run';
 import { planWorkerRun } from './plan-worker-run';
@@ -36,7 +37,7 @@ export function buildWorkerRunTool(options: WorkerRunToolOptions): ToolDefinitio
     description:
       'Runs a worker: one model call loop in a sandbox of its own, for one question, and returns its ' +
       'answer. The worker holds only the tools you name from the tools you hold, and none that ' +
-      'start tasks, send messages or touch memory. It reads only the skills you name from your own. It has no history, so put everything it needs in ' +
+      'start tasks, send messages or touch memory. It reads only the skills you name from your own, and is shown your skill for a tool it holds before its first call of that tool. It has no history, so put everything it needs in ' +
       'the question. The call waits for the answer, and it stops at its limits of minutes, turns, ' +
       'tokens and dollars. Its spend counts toward this task. It can run on a model you choose. ' +
       'Use a worker when you need the answer in this turn, and a task when the work can run on while you keep talking.',
@@ -91,6 +92,20 @@ export function buildWorkerRunTool(options: WorkerRunToolOptions): ToolDefinitio
     run: async (call, tool): Promise<ToolOutcome> => {
       const input = inputSchema.parse(call.input);
 
+      // the tools the call names that the caller holds, by nixie's own names
+      const heldTools = (input.tools ?? []).flatMap((name) => {
+        const held = findHeldToolName(name, tool.run.tools);
+
+        return held === null ? [] : [held];
+      });
+
+      const readCovering = options.deps.skills?.readCovering;
+
+      const coveringSkills =
+        heldTools.length === 0 || readCovering === undefined
+          ? []
+          : await readCovering(tool.run, heldTools);
+
       const planned = planWorkerRun({
         call: {
           callID: call.callID,
@@ -102,6 +117,7 @@ export function buildWorkerRunTool(options: WorkerRunToolOptions): ToolDefinitio
         },
         run: tool.run,
         callerSkills: options.deps.skills?.readList(tool.run) ?? [],
+        coveringSkills,
         isRunning: options.isRunning(),
         bounds: options.bounds,
         limits: options.limits,

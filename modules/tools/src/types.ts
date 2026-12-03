@@ -11,6 +11,7 @@ import type {
 import type { SandboxRef, ToolTarget } from '@heynixie/sandbox';
 import type { ApprovedCallRequest, ApprovedRun } from './approved-call/run-approved-call';
 import type { ConnectorFailure } from './failure/types';
+import type { SkillSighting, SkillSightings } from './skill-gate/types';
 
 export type { ConnectorErrorCode, ConnectorFailure } from './failure/types';
 
@@ -114,6 +115,9 @@ export interface DirectResult extends TypedResult {
   // What the server records and the model never reads. Only the tool puts a value here. A tool
   // never puts text here that a forget of another record must erase.
   readonly hidden?: JSONObject;
+
+  // the skill whose whole body the result returns, which the model's context has then seen
+  readonly skillSighting?: SkillSighting;
 }
 
 // Thrown by a result's writeBeside to refuse the write: the record rolls back, and the call's
@@ -411,6 +415,9 @@ export interface ToolRun {
 
   // the conversation session the step's turn runs on; absent for a call under the run's own token
   readonly session?: ToolSession;
+
+  // what a worker run's one model loop has seen; a run with a session reads the session's
+  readonly skillSightings?: SkillSightings;
 }
 
 // A conversation session as a tool call sees it: its random key, which a store that lasts a session
@@ -447,6 +454,9 @@ export interface ToolSession {
   // what a call that starts more model work needs from the turn that makes it; a worker's own step
   // token never gives it
   readonly step?: ToolStepHold;
+
+  // the skills the turn attempt's context has seen; a run without any is never shown a skill
+  readonly skillSightings?: SkillSightings;
 }
 
 export interface ImageRoom {

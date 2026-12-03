@@ -7,6 +7,7 @@ import {
   modelTurnEndedCodec,
 } from '@heynixie/models';
 import type { TasksContext } from '@heynixie/tasks/task';
+import type { SkillSighting } from '@heynixie/tools/definition';
 import type { ImageTally, MemoryRef } from '../types';
 import { sessionImageBudget } from './session-image-budget';
 
@@ -38,6 +39,9 @@ export interface SessionMarks {
 
   // whether an interrupt cut the newest turn before the model's own end_turn, so its work is not done
   readonly isTurnCut: boolean;
+
+  // the skills the newest turn's session had seen; none before any turn
+  readonly skillsSeen: readonly SkillSighting[];
 }
 
 export async function readSessionMarks(
@@ -92,6 +96,7 @@ export async function readSessionMarks(
     compactionFailures: countFailures(failed.at(0), Math.max(openedThrough, summarizedThrough)),
     images: toImages(ended),
     isTurnCut: ended?.isInterrupted === true,
+    skillsSeen: ended?.skillsSeen ?? [],
   };
 }
 

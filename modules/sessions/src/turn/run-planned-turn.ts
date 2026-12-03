@@ -1,5 +1,6 @@
 import { ownerMessageCodec } from '@heynixie/tasks/inbox';
 import type { StepInput, TaskBrief } from '@heynixie/tasks/task';
+import type { SkillSighting } from '@heynixie/tools/definition';
 import type { SessionPoint } from '@heynixie/wire/guest';
 import { renderSystemMessage } from '@heynixie/wire/text';
 import { formatMessageTime } from '../message/format-message-time';
@@ -44,6 +45,9 @@ export interface SessionTurn {
 
   readonly images: ImageTally;
 
+  // the skills the session's context has seen before the turn
+  readonly skillsSeen: readonly SkillSighting[];
+
   // the wait notices in the inbox that an earlier turn's opening told
   readonly toldWaitNotices: ReadonlySet<number>;
 
@@ -83,6 +87,7 @@ export async function runPlannedTurn(
     times,
     view: { messaging: turn.run.messaging, wake: turn.input.wake },
     images: turn.images,
+    skillsSeen: turn.skillsSeen,
     session: { key: turn.sessionKey, invalidatedThrough: turn.invalidatedThrough },
     toldWaitNotices: turn.toldWaitNotices,
     openingSources: opening?.sources ?? [],

@@ -1,4 +1,5 @@
 import type { SkillFrontmatter } from '../types';
+import { maxCoveringBodyCharacters } from './max-covering-body-characters';
 import { skillFrontmatterSchema } from './skill-frontmatter-schema';
 
 export interface SkillDocument {
@@ -30,6 +31,15 @@ export function parseSkillFrontmatter(text: string): SkillDocument | readonly st
     );
   }
 
+  const body = text.slice(match[0].length);
+  const coveredTools = parsed.data['covered-tools'];
+
+  if (coveredTools !== undefined && body.length > maxCoveringBodyCharacters) {
+    return [
+      `covered-tools: a skill that covers tools keeps its body within ${maxCoveringBodyCharacters.toLocaleString('en-US')} characters, and this body holds ${body.length.toLocaleString('en-US')}`,
+    ];
+  }
+
   return {
     frontmatter: {
       name: parsed.data.name,
@@ -38,8 +48,9 @@ export function parseSkillFrontmatter(text: string): SkillDocument | readonly st
       compatibility: parsed.data.compatibility ?? null,
       allowedTools: parsed.data['allowed-tools'] ?? null,
       metadata: parsed.data.metadata ?? {},
+      coveredTools: coveredTools ?? [],
     },
-    body: text.slice(match[0].length),
+    body,
   };
 }
 

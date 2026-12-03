@@ -23,11 +23,13 @@ The conversation, each job run and each worker run has a skill list beside its t
 - **A job run.** The `skills` key of its [definition](./definitions.md#task-definitions), from the
   version that the job run pinned. A definition with no `skills` key gives its job runs an empty
   list, and the same holds for every other started task.
-- **A worker run.** The names its call passes in `skills`. Each name must be on the caller's list,
-  so a worker never holds more than its caller, and the call fails with an error that names the
-  skills outside the list. A worker holds `skill.read` for its skills and no other skill tool: it
-  shares its caller's thread and so its pin, and a reload from the worker would move the caller's
-  pin.
+- **A worker run.** The names its call passes in `skills`, and each skill on the caller's list whose
+  pinned version [covers](#covered-tools) a tool the call names. Each name the call passes must be
+  on the caller's list, so a worker never holds more than its caller. A call that passes another
+  name fails with an error that names the skills outside the list. A worker with skills holds
+  `skill.read` when its caller does, and no other skill tool, because it shares its caller's thread
+  and pin, and a reload from the worker would move the caller's pin. A worker whose caller lacks
+  `skill.read` still holds its covering skills, which reach it through the gate alone.
 
 A skill off the list stays out of the catalog, and `skill.read`, both reload tools and the code
 tool's `skills` argument refuse it. The tools take their list from one reader in the server,
@@ -59,8 +61,8 @@ pin.
 The conversation's system prompt holds the catalog right after the persona. A job run's
 [task prompt](../../guides/overriding-a-prompt.md) holds it after the frame, and a worker's system
 prompt holds it after the worker's instructions. The catalog opens with a short head on how to use a
-skill, then gives one line per listed skill with its name and description, in name order. A run with
-no skills gets no catalog.
+skill, then gives one line per listed skill with its name and description, in name order. A job run
+or a worker run with no skills gets no catalog, and neither does a worker without `skill.read`.
 
 The catalog has a cap in tokens. The harness of the [model profile](./model-profiles.md#harnesses)
 reports the context window, and the cap is a share of that window, which the `skills` section of the
@@ -85,7 +87,8 @@ caller's list and pin hold.
 A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
 and the code tool, which mounts a listed skill under `/skills/<name>/`. A definition that lists none
 gives its job runs none of them. A job run never holds `skill.write` or `skill.vendor`, which stay
-with the conversation. A worker holds `skill.read` alone, and only when its call names a skill.
+with the conversation. A worker holds `skill.read` alone, and only when its list holds a skill and
+its caller holds `skill.read`.
 
 The Effect column gives the effect each tool declares, which rules match on, as
 [effects and declarations](../policy/decision-point.md#effects-and-declarations) describes.
@@ -115,6 +118,14 @@ list joins it.
 The next turn's catalog renders the new pin. The server names each skill the reload changed in that
 turn's [events block](./conversation-turns.md#the-events-block), and tells the model to read the
 skill again, because a body the model read before the reload stays in its context.
+
+## Covered tools
+
+A skill's `covered-tools` frontmatter key lists the tools it covers. A call of a covered tool in a
+context that has not seen the skill does not run, and its error result holds the skill's
+instructions. Once the model has read them, its next call of the tool runs. A `skill.read` of the
+skill's whole body counts as seeing it. [Covered tools](./covered-tools.md) covers the gate and when
+a skill counts as seen.
 
 ## No skill from the SDK
 
@@ -265,6 +276,7 @@ The pull request body holds a review report that the tool builds from the files:
   it appears
 - each line that installs a package or reaches the network, such as `pip install` or `curl`
 - the skill's `allowed-tools` and `compatibility` fields, which nixie never grants
+- each tool the skill's `covered-tools` names, or that the key is not set
 - the commit's signature, when the publisher signed it, as GitHub verified it or with the reason it
   failed
 - the paths the copy left out

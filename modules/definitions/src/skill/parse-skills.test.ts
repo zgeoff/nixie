@@ -96,3 +96,34 @@ test('it names every problem of every skill in one refusal', () => {
 test('it reads no skills from definitions with no skill folder', () => {
   expect(parseSkills({ files: new Map() }, new Map())).toStrictEqual([]);
 });
+
+test('it refuses a seeded skill whose covered-tools is not a list', () => {
+  const texts = new Map([
+    [
+      'skills/memory-items/SKILL.md',
+      '---\nname: memory-items\ndescription: How to write a memory item.\ncovered-tools: memory.remember\n---\n',
+    ],
+  ]);
+
+  const files = new Map([...texts].map(([path, text]) => [path, new TextEncoder().encode(text)]));
+
+  expect(() => parseSkills({ files }, texts)).toThrowWithMessage(
+    Error,
+    'skills/memory-items/SKILL.md: covered-tools: Invalid input: expected array, received string',
+  );
+});
+
+test('it seeds a skill with the tools its covered-tools lists', () => {
+  const texts = new Map([
+    [
+      'skills/memory-items/SKILL.md',
+      '---\nname: memory-items\ndescription: How to write a memory item.\ncovered-tools:\n  - memory.remember\n---\n',
+    ],
+  ]);
+
+  const files = new Map([...texts].map(([path, text]) => [path, new TextEncoder().encode(text)]));
+
+  expect(parseSkills({ files }, texts)).toMatchObject([
+    { name: 'memory-items', frontmatter: { coveredTools: ['memory.remember'] } },
+  ]);
+});

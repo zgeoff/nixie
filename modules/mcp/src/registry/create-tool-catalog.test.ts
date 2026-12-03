@@ -127,6 +127,7 @@ async function setupTest() {
         readTools: () => host.endpoint,
         skills: {
           readList: (run) => run.skills ?? [],
+          readCovering: () => Promise.resolve([]),
           readCatalog: () => Promise.resolve('<skills></skills>'),
         },
       });
