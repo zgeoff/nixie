@@ -672,13 +672,13 @@ sentence of a rule change or a mandate, a mandate's rule fields, the rule that A
 and the mandates page. An action's sentence and a memory proposal's text stay plain, because they
 can hold the user's own words.
 
-A card shows the action as a sentence with its fields, why it asked, its task and when it lapses.
-Its class sets its frame: a routine card has a plain border and no label, an always-ask card has a
-heavy border and the label "Always asks", and a lifting card has an inverted frame and the label
-"Lifts the always-ask set". A rule proposal and a mandate are always-ask cards. A `code.run` card
-adds where the code runs, its network, its credentials, the skills it reads and the input files it
-gets by path and source, from the `code` block of the proposal's body. It never shows the program or
-a file's contents.
+A card shows the action as a sentence with its fields, why it asked, its task and when it lapses. A
+routine card has a plain border and no label. An always-ask card has a heavy border and the label
+"Always asks", and a lifting card has an inverted frame and the label "Lifts the always-ask set". A
+rule proposal and a mandate are always-ask cards. A `code.run` card also shows where the code runs,
+its network, its credentials, the skills it reads, and each input file it gets, by path and source.
+It reads them from the `code` block of the proposal's body, and never shows the program or a file's
+contents.
 
 The card shows the approve label on its Approve button, and offers only the choices the host lists.
 A lifting row shows the rule's bounds before Approve takes effect. Always allow shows the rule it
@@ -696,8 +696,8 @@ The approvals page lists the groups of `listItems` and keeps a row that leaves t
 collapsed line with its state. "Approve selected" and "Approve all routine" send `answerProposals`
 for routine action rows against the hash the page first showed, in calls of at most 100 answers, and
 each row settles alone. A row whose hash moved since the page showed it comes back refused, and the
-page asks the user to open it and check it. Memory, always-ask, lifting and deferred rows never join
-a batch. The Deferred group is collapsed.
+page asks the user to open that row and check it again. Memory, always-ask, lifting and deferred
+rows never join a batch. The Deferred group is collapsed.
 
 ## The task dashboard
 

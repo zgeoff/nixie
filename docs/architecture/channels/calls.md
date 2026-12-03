@@ -183,11 +183,12 @@ on this module:
   that the server ended first shows its own reason.
 - A device that cannot bring a call back within its own reconnect limit, counted from the first
   loss, shows it as `dropped` and hangs it up on the server, which records the end as `you` unless
-  the sweep ended it first or the unpaid minutes ended it as `budget`.
+  the sweep ended it first, or it ended as `budget` because a minute did not fit the budget.
 - A proposal that the call's turn makes shows as a card on the call screen of the carrying device
   only, because only that device holds the call's thread. The card stays on the approval digest, and
-  no [notice](./notices.md#when-a-notice-goes-out) goes out while the call is live. Only the card's
-  answer approves the proposal: a spoken "yes" approves nothing, and nixie never asks for one.
+  no [notice](./notices.md#when-a-notice-goes-out) goes out while the call is live. The user
+  approves the proposal only on the card: a spoken "yes" approves nothing, and nixie never asks for
+  one.
 
 ## Records
 
