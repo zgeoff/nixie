@@ -135,9 +135,8 @@ speech layer and its state. A change of route never ends the call, and a page lo
   so leaving the screen and coming back keeps the cards. Only the device that carries the call has
   the call's thread, so the card shows on its call screen and on no other device's. The card stays
   on the approval digest, and the [notifier](./notices.md#when-a-notice-goes-out) holds notices
-  while the call is live. A card that needs the passkey, with the session's
-  [passkey window](../policy/passkeys.md#the-window) closed, shows the browser's passkey prompt over
-  the call screen.
+  while the call is live. While the session's [passkey window](../policy/passkeys.md#the-window) is
+  closed, a card that needs the passkey shows the browser's passkey prompt over the call screen.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives
@@ -672,14 +671,15 @@ sentence of a rule change or a mandate, a mandate's rule fields, the rule that A
 and the mandates page. An action's sentence and a memory proposal's text stay plain, because they
 can hold the user's own words.
 
-A card shows the action as a sentence with its fields and why nixie asked. It adds the task when the
-proposal has one, and when it lapses while it is open. A routine card has a plain border and no
-label. An always-ask card has a heavy border and the label "Always asks", and a lifting card has an
-inverted frame and the label "Lifts the always-ask set". A rule proposal or a mandate is a lifting
-card when one of its rules allows with a lift or an always-ask effect, and an always-ask card
-otherwise. A `code.run` card also shows where the code runs, its network, its credentials, the
-skills it reads, and each input file it gets, by path and source. The card reads them from the
-`code` block of the proposal's body, and never shows the program or a file's contents.
+A card shows the action as a sentence with its fields and why nixie asked. It also shows the
+proposal's task when the proposal has one, and, while the proposal is open, when it lapses. A
+routine card has a plain border and no label. An always-ask card has a heavy border and the label
+"Always asks", and a lifting card has an inverted frame and the label "Lifts the always-ask set". A
+rule proposal or a mandate is a lifting card when one of its rules allows with a lift or an
+always-ask effect, and an always-ask card otherwise. A `code.run` card also shows where the code
+runs, its network, its credentials, the skills it reads, and each input file it gets, by path and
+source. The card reads them from the `code` block of the proposal's body, and never shows the
+program or a file's contents.
 
 The card shows the approve label on its Approve button, and offers only the choices the host lists.
 A lifting row shows the rule's bounds before Approve takes effect. Always allow shows the rule it
@@ -697,9 +697,9 @@ The approvals page lists the groups of `listItems` and keeps a row that leaves t
 collapsed line with its state. "Approve selected" and "Approve all routine" send `answerProposals`
 for pending routine action rows, in calls of at most 100 answers, and each row settles alone. Each
 answer carries the action hash from the page's latest read of the list. The host refuses an answer
-whose hash no longer matches, and the page lists it under "Answers that changed nothing" and asks
-the user to open it and check it. Memory, always-ask, lifting and deferred rows never join a batch.
-The Deferred group is collapsed.
+whose hash no longer matches, and the page lists that row under "Answers that changed nothing" and
+asks the user to open it and check it. Memory, always-ask, lifting and deferred rows never join a
+batch. The Deferred group is collapsed.
 
 ## The task dashboard
 
