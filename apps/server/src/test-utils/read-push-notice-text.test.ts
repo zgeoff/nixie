@@ -58,7 +58,7 @@ function setupTest() {
 }
 
 test('#readPushNoticeText reads the text of a notice that the sender encrypted', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
   await ctx.send();
 
