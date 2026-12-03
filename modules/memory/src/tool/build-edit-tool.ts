@@ -1,4 +1,3 @@
-import { untilConventions } from '@heynixie/prompts';
 import type { ToolCall, ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -19,54 +18,76 @@ import { runWriteCall } from '../write/run-write-call';
 import { changeOfMindGuidance } from './change-of-mind-guidance';
 
 const editDescription =
-  `Rewrites an existing memory item as a new version, by its itemID and the version you read ` +
-  `with memory.recall. The new text replaces the whole item, and the old version stays in ` +
-  `the item's history. Pass quote: the exact words from one of the owner's own messages that ` +
-  `state the new text, and that message's eventID: the number after # in its stamp, or a ` +
-  `log.read entry's eventID. The edit applies at once only when those typed words back ` +
-  `it; otherwise it waits for the owner's review as a proposal, and the result says why. An ` +
-  `allow rule that covers the edit applies it at once, whatever the quote, and leaves a notice. ` +
-  `The item keeps its subject unless you pass subject: owner for a fact about the owner, shared ` +
-  `for something between the owner and you, self for a note about yourself. Pass it to fix an ` +
-  `item filed under the wrong subject. A subject change changes whose fact the item is, so it ` +
-  `waits for the owner's review as a proposal, whatever the quote, unless an allow rule covers ` +
-  `it; a move into or out of self takes the rule that the new subject needs. To split an item ` +
-  `that holds two subjects, edit it down to one fact and store the other with memory.remember. ` +
-  `The item keeps its end time unless you pass until: a new end time, which the quote must ` +
-  `back, or null when the fact no longer ends, such as after "actually I'm staying on". ${untilConventions} ` +
-  `Pass gist, topic or triggers to change how the item is listed and what brings it up: a label ` +
-  `you leave out keeps its value, and triggers replaces the whole list, so [] clears it. Leave ` +
-  `text out for an edit of labels only: it takes none of quote, eventID, until and subject, and ` +
-  `it waits for the owner's review as a proposal unless an allow rule covers it. ` +
-  `A write to a self-note needs an allow rule that checks subject is self. ${changeOfMindGuidance} ${labelInputSchema.description}`;
+  'Rewrites a memory item as a new version, and keeps the old version in its history. Use it ' +
+  'when a fact changed, was wrong, or sits under the wrong subject or labels. To add a fact, use ' +
+  'memory.remember; to drop one, use memory.retire. Back new text with ' +
+  "{{ owner.name }}'s exact words, in quote and eventID. Without them, or for a move to another " +
+  "subject, the edit waits for {{ owner.name }}'s review unless an allow rule covers it. To " +
+  `split an item that holds 2 facts, edit it down to one and remember the other. ${changeOfMindGuidance}`;
 
 const editInput = {
   type: 'object',
   properties: {
-    itemID: { type: 'string' },
-    version: { type: 'integer', minimum: 1 },
+    itemID: {
+      type: 'string',
+      description: 'The ID of the item, as memory.recall shows it, such as k3v9q2m7xa.',
+    },
+    version: {
+      type: 'integer',
+      minimum: 1,
+      description:
+        'The version you read with memory.recall, such as 3. The edit fails when the item ' +
+        'changed after you read it.',
+    },
     text: {
       type: 'string',
       minLength: 1,
       description:
-        'at most 6,000 characters for a self-note and 2,000 for any other subject, the subject ' +
-        'being the one you pass or else the one the item has',
+        'The whole new text, which replaces the old. At most 6,000 characters for a self-note ' +
+        'and 2,000 for anything else. Leave it out to change only labels, and then pass no ' +
+        'quote, eventID, until or subject.',
     },
-    gist: labelInputSchema.gist,
-    topic: labelInputSchema.topic,
-    triggers: labelInputSchema.triggers,
-    quote: { type: 'string', minLength: 1, maxLength: 2000 },
+    gist: {
+      ...labelInputSchema.gist,
+      description: `${labelInputSchema.gist.description} Leave it out to keep it.`,
+    },
+    topic: {
+      ...labelInputSchema.itemTopic,
+      description: `${labelInputSchema.itemTopic.description} Leave it out to keep it.`,
+    },
+    triggers: {
+      ...labelInputSchema.triggers,
+      description:
+        `${labelInputSchema.triggers.description} The list replaces the old one, so [] clears ` +
+        'it. Leave it out to keep the old list.',
+    },
+    quote: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 2000,
+      description:
+        "The exact words from one of {{ owner.name }}'s own messages that state the new text.",
+    },
     eventID: {
       type: 'string',
       pattern: '^#?[1-9][0-9]{0,14}$',
       description:
-        'the eventID of the message the quote comes from, as its stamp or log.read shows it',
+        "The eventID of the quoted message: the number after # in its stamp, or a log.read entry's " +
+        'eventID, such as 4182.',
     },
-    until: { ...untilInputSchema, type: ['string', 'null'] },
+    until: {
+      ...untilInputSchema,
+      type: ['string', 'null'],
+      description:
+        `${untilInputSchema.description} Pass null when the fact no longer ends, such as after ` +
+        '"actually I\'m staying on". Leave it out to keep the item\'s end time.',
+    },
     subject: {
       type: 'string',
       enum: ['owner', 'self', 'shared'],
-      description: 'the subject to move the item to; leave it out to keep its subject',
+      description:
+        'The subject to move the item to, when it sits under the wrong one. Leave it out to keep ' +
+        'its subject.',
     },
   },
   required: ['itemID', 'version'],

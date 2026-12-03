@@ -18,30 +18,24 @@ import type { RetopicSource } from '../retopic/types';
 import { isWriteRefusal } from '../utils/error/is-write-refusal';
 import { TopicMoveError } from '../utils/error/topic-move-error';
 import { makeInputRecorder } from '../utils/make-input-recorder';
+import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { pickWriteSources } from '../write/pick-write-sources';
 
 const maxItems = 200;
 
 const retopicDescription =
-  'Moves a whole topic, or a list of items, to another topic and subject in one call, with the ' +
-  'effect of a label-only memory.edit on each item: the item keeps its text, its gist and its ' +
-  'triggers, and only its topic, and its subject when it differs, change. Pass from to move every ' +
-  'item that has that topic under that subject, with the sub-topics under it following the new ' +
-  'name, or pass items, a list of itemIDs, to give each of them the topic in to. Pass exactly one ' +
-  'of the two. It refuses a move of nothing, an itemID that names no item, and a move onto the ' +
-  'topic and subject the items already have. The same rules cover it as cover memory.edit, and ' +
-  'without a rule that allows it, the call waits for the owner to approve it.';
+  'Moves a whole topic, or a list of items, to another topic and subject in one call. Each item ' +
+  'keeps its text, gist and triggers, as in a label-only memory.edit. Use it to tidy the memory ' +
+  "index, and to change one item's labels, use memory.edit. Pass from or items, never both. It " +
+  "waits for {{ owner.name }}'s review unless an allow rule covers it, and it refuses a move of " +
+  'nothing, or one onto the topic the items already have.';
 
 const side = {
   type: 'object',
   properties: {
     topic: labelInputSchema.topic,
-    subject: {
-      type: 'string',
-      enum: ['owner', 'self', 'shared'],
-      description: 'owner for facts about the owner, shared, or self for notes about yourself',
-    },
+    subject: itemInputSchema.subject,
   },
   required: ['topic', 'subject'],
   additionalProperties: false,
@@ -50,14 +44,19 @@ const side = {
 const retopicInput = {
   type: 'object',
   properties: {
-    from: { ...side, description: 'the topic and subject to move every item of' },
+    from: {
+      ...side,
+      description:
+        'The topic and subject to move every item of. The sub-topics under it move with it.',
+    },
     items: {
       type: 'array',
       items: { type: 'string', minLength: 1 },
       maxItems,
-      description: 'the itemIDs to move',
+      description:
+        'The IDs of the items to move, as memory.recall shows them, such as k3v9q2m7xa, up to 200.',
     },
-    to: { ...side, description: 'the topic and subject the items move to' },
+    to: { ...side, description: 'The topic and subject the items move to.' },
   },
   required: ['to'],
   additionalProperties: false,

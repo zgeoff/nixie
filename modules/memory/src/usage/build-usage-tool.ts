@@ -21,12 +21,14 @@ const usageInput = {
       type: 'integer',
       minimum: 1,
       maximum: maxDays,
-      description: 'list the items that no search or push surfaced in this many days',
+      description: 'How many days with no search or push, such as 30, up to 3650.',
     },
     cursor: {
       type: 'string',
       pattern: String.raw`^(never|[0-9]+)\.[0-9]+$`,
-      description: 'the next cursor from the page before',
+      description:
+        'The next value from the page before, to read the page after it. Leave it out for the ' +
+        'first page.',
     },
   },
   required: ['days'],
@@ -90,12 +92,11 @@ export function buildUsageTool(
   return {
     name: 'memory.list_unused',
     description:
-      'Lists the active items that no search or push surfaced in the last days days, leaving out ' +
-      'pinned items, with the ' +
-      'never-surfaced first and then the longest unsurfaced. Each item shows its ID, topic, gist, ' +
-      'created day and usage, and the trigger phrases that never fired. Use it to find items to retire or ' +
-      'reword. A page is capped in size: next continues after the last entry shown, and passes ' +
-      'back as cursor.',
+      'Lists the active items that no search or push surfaced in the last given days, ' +
+      'never-surfaced first. Pinned items are left out. Each item shows its ID, topic, gist, ' +
+      'created day, usage, and the trigger phrases that never fired. Use it to find items to ' +
+      'retire with memory.retire or reword with memory.edit. Each page is capped, and next ' +
+      'continues the list.',
     input: usageInput,
     output: usageOutput,
     declaration: {

@@ -4,9 +4,9 @@ export function buildExportTool(): ToolDefinition {
   return {
     name: 'memory.export',
     description:
-      'Exports every memory item with its history to one JSON file. Only the owner exports, from ' +
-      'the memory view, which saves the file where the owner picks; tell the owner that when ' +
-      'they ask for an export.',
+      'Tells you how {{ owner.name }} exports memory: from the memory view, which saves every ' +
+      'item with its history to one JSON file. Only {{ owner.name }} can export. Use it when ' +
+      '{{ owner.name }} asks for an export, and pass on where to find it.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: { type: 'object', properties: {}, additionalProperties: false },
     declaration: {
@@ -20,7 +20,7 @@ export function buildExportTool(): ToolDefinition {
     run: () =>
       Promise.resolve({
         status: 'error',
-        message: 'The owner exports memory from the memory view, which saves the file.',
+        message: 'Memory exports only from the memory view, which saves the file.',
       }),
   };
 }

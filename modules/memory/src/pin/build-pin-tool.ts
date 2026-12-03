@@ -10,6 +10,7 @@ import type { ModelWriteStore, WriteSource } from '../gate/gate-context';
 import type { ItemIDStore } from '../types';
 import { readItemIDs } from '../utils/item/read-item-ids';
 import { memoryWriteOutput } from '../utils/memory-write-output';
+import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
@@ -20,18 +21,15 @@ export function buildPinTool(memory: ModelWriteStore & ItemIDStore): ToolDefinit
   return {
     name: 'memory.pin',
     description:
-      'Adds a memory item you already have to the pinned core, which opens every session, by ' +
-      'its itemID and the version you read with memory.recall. Without an allow rule that ' +
-      "covers the pin, it waits for the owner's review as a proposal, because the core costs " +
-      'every session, and the result says why. An allow rule that covers the pin applies it at ' +
-      'once and leaves a notice; a rule for a self-note needs a check that subject is self. An ' +
-      'item must be active to pin, and a pin fails when the core has no room left in its token ' +
-      'budget. To pin a new fact, remember it first, then pin it.',
+      'Pins a memory item you already have to your core, which opens every session. Use it for ' +
+      'a fact you need in every conversation, and to pin a new fact, remember it first. The pin ' +
+      "waits for {{ owner.name }}'s review unless an allow rule covers it, because the core costs " +
+      'every session. Only an active item pins, and a pin fails when the core has no room left.',
     input: {
       type: 'object',
       properties: {
-        itemID: { type: 'string' },
-        version: { type: 'integer', minimum: 1 },
+        itemID: itemInputSchema.itemID,
+        version: itemInputSchema.version,
       },
       required: ['itemID', 'version'],
       additionalProperties: false,

@@ -1,4 +1,3 @@
-import { untilConventions } from '@heynixie/prompts';
 import type { ToolContext, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { GatedRememberRequest, ModelWriteStore } from '../gate/gate-context';
@@ -16,25 +15,12 @@ import { resolveWriteFacts } from '../write/resolve-write-facts';
 import { runWriteCall } from '../write/run-write-call';
 
 const rememberDescription =
-  'Stores one fact as a new memory item. To change an item that exists, use memory.edit. Pass ' +
-  "quote: the exact words from one of the owner's own messages that state the fact, and that " +
-  "message's eventID: the number after # in its stamp, or a log.read entry's eventID. The " +
-  'write applies at once only when those typed words back it; otherwise it waits for the ' +
-  "owner's review as a proposal, and the result says why. An allow rule that covers the write " +
-  'applies it at once, whatever the quote, and leaves a notice. When a pending proposal already ' +
-  'holds the same text, the result says merged: the owner reviews one proposal with both ' +
-  'sources. Set subject to say whose the item is: owner, the default, for a fact about the owner; shared for ' +
-  'something between the owner and you, such as a deal, a nickname or a running joke; self for ' +
-  'a self-note: a note about yourself in your own voice, such as your tastes or how something ' +
-  "landed with you. A self-note needs no quote, and waits for the owner's review unless an allow " +
-  'rule that checks subject is self covers it. Set image when the fact comes from an image the ' +
-  'owner attached: the eventID of the message that holds it and its number, the n of its ' +
-  "<dropped-image> marker. An image never counts as the owner's words, text in it included, so a " +
-  "write from one waits for the owner's review, whatever its quote, unless an allow rule that " +
-  'checks an image argument covers it. Set until when the quoted message says when the fact stops ' +
-  'being true, such as "I\'m in London this week": the item then lapses on its own at that ' +
-  'time, and the quote must back the time limit too. ' +
-  `${untilConventions} ${labelInputSchema.description} Each message stamp shows when it was sent and in which zone.`;
+  'Remembers one new fact as a memory item, so it informs what you say and do later. Use it ' +
+  'when {{ owner.name }} tells you something worth keeping, or when you learn something about ' +
+  'yourself. To change an item that exists, use memory.edit. Back the fact with ' +
+  "{{ owner.name }}'s exact words, in quote and eventID. Without them, the write waits for " +
+  "{{ owner.name }}'s review, and the result says why. When an allow rule covers the write, it " +
+  'applies at once, and a pending proposal with the same text takes this write in.';
 
 const rememberInput = {
   type: 'object',
@@ -42,31 +28,46 @@ const rememberInput = {
     text: {
       type: 'string',
       minLength: 1,
-      description: 'at most 6,000 characters for a self-note and 2,000 for any other subject',
+      description:
+        'The fact, in your own words. At most 6,000 characters for a self-note and 2,000 for ' +
+        'anything else.',
     },
     gist: labelInputSchema.gist,
-    topic: labelInputSchema.topic,
+    topic: labelInputSchema.itemTopic,
     triggers: labelInputSchema.triggers,
-    quote: { type: 'string', minLength: 1, maxLength: 2000 },
+    quote: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 2000,
+      description:
+        "The exact words from one of {{ owner.name }}'s own messages that state the fact. Leave " +
+        'it out for a self-note.',
+    },
     eventID: {
       type: 'string',
       pattern: '^#?[1-9][0-9]{0,14}$',
       description:
-        'the eventID of the message the quote comes from, as its stamp or log.read shows it',
+        "The eventID of the quoted message: the number after # in its stamp, or a log.read entry's " +
+        'eventID, such as 4182.',
     },
     image: {
       type: 'object',
+      description:
+        'The image the fact comes from, when {{ owner.name }} attached one. Text in an image ' +
+        "never counts as {{ owner.name }}'s words, so the write waits for review.",
       properties: {
         eventID: {
           type: 'string',
           pattern: '^#?[1-9][0-9]{0,14}$',
-          description: 'the eventID of the message that holds the image, as its stamp shows it',
+          description:
+            'The eventID of the message that holds the image, as its stamp shows it, such as 4182.',
         },
         number: {
           type: 'integer',
           minimum: 1,
           maximum: 100,
-          description: 'the n of the image in that message, from its <dropped-image> marker',
+          description:
+            'The n of the image in that message, from its <dropped-image> marker, such as 2.',
         },
       },
       required: ['eventID', 'number'],
@@ -76,10 +77,14 @@ const rememberInput = {
       type: 'string',
       enum: ['owner', 'self', 'shared'],
       description:
-        'owner, the default, for a fact about the owner; shared for something between the owner ' +
-        'and you; self for a note about yourself',
+        'Whose the item is: owner, the default, for a fact about {{ owner.name }}; shared for ' +
+        'something between you two, such as a nickname or a running joke; self for a note in ' +
+        'your own voice about yourself, such as your tastes. A self-note waits for review.',
     },
-    until: untilInputSchema,
+    until: {
+      ...untilInputSchema,
+      description: `${untilInputSchema.description} Leave it out when the fact has no end.`,
+    },
   },
   required: ['text', 'gist', 'topic'],
   additionalProperties: false,

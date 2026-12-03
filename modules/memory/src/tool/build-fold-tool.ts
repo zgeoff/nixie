@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { ModelWriteStore } from '../gate/gate-context';
 import { labelInputSchema } from '../label/label-input-schema';
 import { isWriteRefusal } from '../utils/error/is-write-refusal';
+import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 
 const foldInput = {
@@ -16,13 +17,14 @@ const foldInput = {
     topic: {
       ...labelInputSchema.topic,
       description:
-        'the topic to set, without any sub-topic: the part before the first slash, such as people',
+        'The topic to set, without a sub-topic: the part before the first slash, such as people.',
     },
-    subject: { type: 'string', enum: ['owner', 'self', 'shared'] },
+    subject: itemInputSchema.subject,
     order: {
       type: 'string',
       enum: ['newest', 'oldest'],
-      description: 'newest to show the 3 newest items of a folded row, oldest to show the 3 oldest',
+      description:
+        'newest to show the 3 newest items of a folded row, oldest to show the 3 oldest.',
     },
   },
   required: ['topic', 'subject', 'order'],
@@ -45,9 +47,9 @@ export function buildFoldTool(memory: Pick<ModelWriteStore, 'writes'>): ToolDefi
     name: 'memory.set_fold',
     description:
       'Sets which 3 items a folded row of the memory index shows for a topic: the newest, which ' +
-      'is the default, or the oldest. The setting covers the topic and the sub-topics under it ' +
-      'and stays until you set it again. It applies at once and changes no item, so it needs no ' +
-      'review. Use oldest for a topic whose first items are its foundations.',
+      'is the default, or the oldest. Use oldest for a topic whose first items are its ' +
+      'foundations. The setting covers the topic and its sub-topics until you set it again. It ' +
+      'applies at once with no review, because it changes no item.',
     input: foldInput,
     output: foldOutput,
     declaration: {
