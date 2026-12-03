@@ -16,8 +16,19 @@ async function setupTest() {
     hasRefreshToken: true,
   });
 
+  const reads: (string | undefined)[] = [];
+  const opened: string[] = [];
+
   const access = {
-    readLiveContexts: (wanted?: string) => ctx.connections.readLiveContexts(wanted),
+    readLiveContexts: async (wanted?: string) => {
+      reads.push(wanted);
+
+      const found = await ctx.connections.readLiveContexts(wanted);
+
+      opened.push(...found.map((entry) => entry.account));
+
+      return found;
+    },
     readPolledConnections: () => Promise.resolve([]),
     probeLive: () => Promise.resolve(true),
   };
@@ -26,6 +37,8 @@ async function setupTest() {
 
   return {
     ...ctx,
+    reads,
+    opened,
     resolve: (input: Record<string, string | string[]>, pinned?: readonly string[]) =>
       resolve(input, {
         ...(pinned === undefined ? {} : { pinned }),
@@ -175,7 +188,7 @@ test('it names the one pinned connection when 2 are live and the call names none
   });
 });
 
-test('it refuses a connection argument outside the pins', async () => {
+test('it resolves a connection argument outside the pins, which the decision point denies', async () => {
   const ctx = await setupTest();
 
   await ctx.connect('code-work');
@@ -187,10 +200,25 @@ test('it refuses a connection argument outside the pins', async () => {
     work?.connection ?? '',
   ]);
 
-  expect(outcome).toStrictEqual({
-    status: 'error',
-    message: `NOT_PINNED: this task may use only these connections: ${work?.connection}`,
-  });
+  expect([outcome, ctx.reads]).toStrictEqual([
+    { status: 'ok', input: { query: 'x', connection: home?.connection ?? '' } },
+    [],
+  ]);
+});
+
+test('it opens no account outside the pins when the call names no connection', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [work] = await ctx.connections.list();
+  const outcome = await ctx.resolve({ query: 'x' }, [work?.connection ?? '']);
+
+  expect([outcome, ctx.opened]).toStrictEqual([
+    { status: 'ok', input: { query: 'x', connection: work?.connection ?? '' } },
+    ['work@example.test'],
+  ]);
 });
 
 test('it refuses an ID with no connection prefix', async () => {

@@ -6,7 +6,8 @@ import { parseItemID } from '../gmail/parse-item-id';
 import type { GmailAccess } from '../gmail/types';
 import { buildConnectionChoice } from './build-connection-choice';
 import { forgottenOutcome } from './forgotten-outcome';
-import { pickPinnedContexts } from './pick-pinned-contexts';
+import { isOutsidePins } from './is-outside-pins';
+import { readPinnedContexts } from './read-pinned-contexts';
 import { resolveLiveConnection } from './resolve-live-connection';
 
 // Names the connection of a Calendar or Drive call before anything else reads it, as the Gmail tools
@@ -40,22 +41,19 @@ export function makeResolveGoogleInput(
 
     const [wanted] = connections;
 
-    if (wanted !== undefined && context.pinned !== undefined && !context.pinned.includes(wanted)) {
-      return {
-        status: 'error',
-        message: `NOT_PINNED: this task may use only these connections: ${context.pinned.join(', ')}`,
-      };
+    // A connection outside the pins resolves with no read of its account, so the decision point is
+    // where the call is denied.
+    if (wanted !== undefined && isOutsidePins(wanted, context.pinned)) {
+      return { status: 'ok', input: { ...input, connection: wanted } };
     }
 
-    const reachable = await access.readLiveContexts(wanted);
-
-    const live = pickPinnedContexts(reachable, context.pinned);
-
     if (wanted !== undefined) {
-      const [chosen] = live;
+      const [chosen] = await access.readLiveContexts(wanted);
 
       return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
+
+    const live = await readPinnedContexts(access, context.pinned);
 
     const [only] = live;
 

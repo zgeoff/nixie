@@ -42,6 +42,7 @@ export { loadSkillVersions } from './skill/load-skill-versions';
 export { loadSnapshotSkills } from './skill/load-snapshot-skills';
 export { probeWrittenSkillsPending } from './written/probe-written-skills-pending';
 export { makeReadDefinitionRunPolicy } from './task/make-read-definition-run-policy';
+export { readDefinitionDestinations } from './task/read-definition-destinations';
 export { readDefinitionVersion } from './task/read-definition-version';
 export type { ListedDefinition } from './task/read-listed-definitions';
 export { readListedDefinitions } from './task/read-listed-definitions';

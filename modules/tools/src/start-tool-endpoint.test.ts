@@ -232,6 +232,62 @@ test('it lists no tool whose pins all name forgotten connections', async () => {
   ]);
 });
 
+test('it denies at stage 2 a call of a job-defining tool that pins a connection the run may not use for that tool', async () => {
+  const defined: JSONObject[] = [];
+
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({ name: 'stub.read_mail' }),
+      buildMockToolDefinition({
+        name: 'stub.define',
+        definesJob: true,
+        input: { properties: { connections: { type: 'object' } } },
+        declaration: { effects: ['read'] },
+        run: (call) => {
+          defined.push(call.input);
+
+          return Promise.resolve({ status: 'ok', result: { text: 'defined' } });
+        },
+      }),
+    ],
+    liveConnections: ['k3x9m2p7qa', 'p8d2v6n4rc'],
+  });
+
+  const run = await ctx.endpoint.startRun({
+    toolUseMetaKey: null,
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['stub.read_mail', 'stub.define'],
+    connectionPins: { 'stub.read_mail': ['k3x9m2p7qa'] },
+    model: { model: 'model-a', profile: 'chat-direct' },
+  });
+
+  const client = await startRunClient(run);
+
+  const wider = await client.callTool({
+    name: 'stub.define',
+    arguments: { query: 'job', connections: { 'stub.read_mail': ['p8d2v6n4rc'] } },
+  });
+
+  const same = await client.callTool({
+    name: 'stub.define',
+    arguments: { query: 'job', connections: { 'stub.read_mail': ['k3x9m2p7qa'] } },
+  });
+
+  expect([
+    wider.isError,
+    JSON.stringify(wider.content),
+    same.isError === true,
+    defined,
+  ]).toStrictEqual([
+    true,
+    expect.stringContaining('cannot define a job'),
+    false,
+    [{ query: 'job', connections: { 'stub.read_mail': ['k3x9m2p7qa'] } }],
+  ]);
+});
+
 test('it lists a tool pinned to one live connection without the connection argument', async () => {
   const ctx = await setupTest({
     tools: [
@@ -389,29 +445,19 @@ test('it lists a tool without the connection argument once only one of its pinne
   expect(Object.keys(listed.tools[0]?.inputSchema.properties ?? {})).toStrictEqual(['query']);
 });
 
-test('it refuses a call that names a connection outside the pins of its run, even for a live one, and runs nothing for it', async () => {
+test('it denies at stage 2 a call that names a connection outside the pins of its run, even for a live one, and reads and runs nothing for it', async () => {
   const searched: JSONObject[] = [];
+  const prepared: JSONObject[] = [];
 
   const ctx = await setupTest({
     tools: [
       buildMockToolDefinition({
         name: 'stub.read_mail',
         input: { properties: { connection: { type: 'string' } } },
-        resolveInput: (input, context) => {
-          const wanted = input['connection'];
+        prepare: (input) => {
+          prepared.push(input);
 
-          if (
-            typeof wanted === 'string' &&
-            context.pinned !== undefined &&
-            !context.pinned.includes(wanted)
-          ) {
-            return Promise.resolve({
-              status: 'error',
-              message: `NOT_PINNED: this task may use only these connections: ${context.pinned.join(', ')}`,
-            });
-          }
-
-          return Promise.resolve({ status: 'ok', input });
+          return Promise.resolve({ destinations: [] });
         },
         run: (call) => {
           searched.push(call.input);
@@ -450,12 +496,46 @@ test('it refuses a call that names a connection outside the pins of its run, eve
     JSON.stringify(outside.content),
     inside.isError === true,
     searched,
+    prepared,
   ]).toStrictEqual([
     true,
-    expect.stringContaining('NOT_PINNED'),
+    expect.stringContaining('The connection z1z1z1z1z1 is not on this run'),
     false,
     [{ query: 'tide', connection: 'p8d2v6n4rc' }],
+    [{ query: 'tide', connection: 'p8d2v6n4rc' }],
   ]);
+});
+
+test('it leaves a call alone whose connections input belongs to a tool that saves no job', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildMockToolDefinition({ name: 'stub.read_mail' }),
+      buildMockToolDefinition({
+        name: 'stub.settings',
+        input: { properties: { connections: { type: 'object' } } },
+      }),
+    ],
+    liveConnections: ['k3x9m2p7qa', 'p8d2v6n4rc'],
+  });
+
+  const run = await ctx.endpoint.startRun({
+    toolUseMetaKey: null,
+    runID: 'run-1',
+    thread: 'task-1',
+    logThread: 'task-1',
+    tools: ['stub.read_mail', 'stub.settings'],
+    connectionPins: { 'stub.read_mail': ['k3x9m2p7qa'] },
+    model: { model: 'model-a', profile: 'chat-direct' },
+  });
+
+  const client = await startRunClient(run);
+
+  const settled = await client.callTool({
+    name: 'stub.settings',
+    arguments: { query: 'sync', connections: { 'stub.read_mail': ['p8d2v6n4rc'] } },
+  });
+
+  expect(settled.isError === true).toBe(false);
 });
 
 test('it refuses a call to a tool that is held back when the call arrives', async () => {

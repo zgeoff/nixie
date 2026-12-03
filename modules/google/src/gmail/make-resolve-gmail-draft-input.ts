@@ -2,6 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
 import { forgottenOutcome } from '../call/forgotten-outcome';
+import { isOutsidePins } from '../call/is-outside-pins';
 import { buildDraftDigest } from './build-draft-digest';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
 import { parseItemID } from './parse-item-id';
@@ -27,6 +28,12 @@ export function makeResolveGmailDraftInput(
     const draft = resolved.input['draft'];
     const draftText = typeof draft === 'string' ? draft : '';
     const item = parseItemID(draftText);
+
+    // A connection outside the pins keeps the input as given, so no account is read before the
+    // decision point denies the call.
+    if (item !== null && isOutsidePins(item.connection, toolContext.pinned)) {
+      return resolved;
+    }
 
     const context = await readCallContext(deps.access, resolved.input);
 

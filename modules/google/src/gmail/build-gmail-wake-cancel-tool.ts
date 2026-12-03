@@ -3,7 +3,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { findToolPins } from '@heynixie/tools/names';
 import { endWakeRuleInTransaction, readWakeRules } from '@heynixie/triggers/wake';
 import { z } from 'zod';
-import { pickPinnedContexts } from '../call/pick-pinned-contexts';
+import { readPinnedContexts } from '../call/read-pinned-contexts';
 import { buildGmailMailbox } from './build-gmail-mailbox';
 import { gmailDeclarations } from './gmail-declarations';
 import { gmailToolNames } from './gmail-tool-names';
@@ -41,9 +41,10 @@ export function buildGmailWakeCancelTool(deps: GmailDeps): ToolDefinition {
         return { status: 'error', message: z.prettifyError(parsed.error) };
       }
 
-      const reachable = await deps.access.readLiveContexts();
-
-      const live = pickPinnedContexts(reachable, findToolPins(tool.run.connectionPins, call.tool));
+      const live = await readPinnedContexts(
+        deps.access,
+        findToolPins(tool.run.connectionPins, call.tool),
+      );
 
       for (const context of live) {
         const rules = await readWakeRules(deps.log.writer.db, {

@@ -6,7 +6,7 @@ import { makeDecisionPoint } from './make-decision-point';
 
 export type ReplayOptions = Pick<
   DecisionPointOptions,
-  'findDeclaration' | 'findTaskDestinations' | 'readInputs'
+  'findDeclaration' | 'readTaskDestinations' | 'readInputs'
 >;
 
 // What a tool_called record holds: the call's input and destinations, the decision it stored and
@@ -45,6 +45,8 @@ export function replayDecision(
     toolList: inputs.toolList,
     context: inputs.context,
     definitionID: inputs.definitionID,
+    ...(inputs.definitionHash === undefined ? {} : { definitionHash: inputs.definitionHash }),
+    ...(inputs.connections === undefined ? {} : { connections: inputs.connections }),
     args: record.input,
     destinations: record.destinations,
     sources: inputs.sources,

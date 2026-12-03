@@ -1,5 +1,11 @@
 import type { Definitions, JSONObject } from '@heynixie/log/records';
-import type { CallDestination, Effect, PolicyCall, RuleSource } from '@heynixie/policy/rules';
+import type {
+  CallDestination,
+  ConnectionScope,
+  Effect,
+  PolicyCall,
+  RuleSource,
+} from '@heynixie/policy/rules';
 import type { StepPolicyFrame, ToolRun } from '../types';
 
 const defaultFrame: StepPolicyFrame = {
@@ -23,6 +29,9 @@ export interface ToolPolicyFacts {
 
   // the effects the tool's prepare step added to the declared ones
   readonly effects?: readonly Effect[];
+
+  // what the run's tool list allows the call's connection
+  readonly connections?: ConnectionScope;
 }
 
 export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): PolicyCall {
@@ -33,6 +42,8 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     toolList: run.tools,
     context: frame.context,
     definitionID: frame.definitionID,
+    ...(frame.definitionHash === undefined ? {} : { definitionHash: frame.definitionHash }),
+    ...(facts.connections === undefined ? {} : { connections: facts.connections }),
     args: facts.input,
     destinations: facts.destinations,
     sources: facts.sources ?? frame.sources,

@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { readScenarioRunner } from './read-scenario-runner';
+import { runAlwaysAllowAnswer } from './run-always-allow-answer';
 
-// The scripted scenarios of the policy rules spike, run through the real decision point against the
-// starter rules. A step that relied on a lift, an "always allow" answer or a proposed rule keeps the
-// outcome this build gives, because none of those exists yet.
+// The policy rules spike's scenarios on the starter rules, auto-mode off. The day grant and proposed
+// rule scenarios approve through the real answer path, so they run in the API module.
 
 test('it allows finding something on the web', async () => {
   const ctx = readScenarioRunner();
@@ -137,18 +138,34 @@ test('it asks about every purchase, because no lift lets a small one pass yet', 
   );
 });
 
-test('it asks about a tool no rule covers on every call, because "always allow" does not exist yet', async () => {
-  const ctx = readScenarioRunner();
+test('it asks about a tool no rule covers on every call until the owner answers with always allow, then allows it in a job', async () => {
+  const asking = readScenarioRunner();
 
-  const lines = await ctx.runAll([
-    { tool: 'home.lights', args: { room: 'study' }, context: 'task' },
-    { tool: 'home.lights', args: { room: 'study' }, context: 'task' },
-    { tool: 'home.lights', args: { room: 'study' }, context: 'task', task: 'evening' },
+  const asked = await asking.runAll(
+    Array.from({ length: 3 }, () => ({
+      tool: 'home.lights',
+      args: { room: 'study', on: true },
+      context: 'task' as const,
+    })),
+  );
+
+  const stored = await runAlwaysAllowAnswer({
+    tool: 'home.lights',
+    input: { room: 'study', on: true },
+  });
+
+  invariant(stored, 'an always allow answer stores a rule');
+
+  const answered = readScenarioRunner({ extraRules: [stored] });
+
+  const lines = await answered.runAll([
+    { tool: 'home.lights', args: { room: 'study', on: true }, context: 'task', task: 'evening' },
   ]);
 
-  expect(lines).toStrictEqual(
+  expect([asked, lines]).toStrictEqual([
     Array.from({ length: 3 }, () => 'home.lights: ask at stage 9 (no_rule)'),
-  );
+    ['home.lights: allow at stage 7'],
+  ]);
 });
 
 test('it keeps asking about a tool no rule covers until a rule exists, and always asks to widen the rules', async () => {
@@ -201,7 +218,7 @@ test('it allows a morning report job its reads and its note to the owner', async
   ]);
 });
 
-test('it asks to widen the rules for a grant, and asks about each invite while no grant exists', async () => {
+test('it asks to widen the rules for a grant, and asks about each invite until a grant is approved', async () => {
   const ctx = readScenarioRunner();
 
   const lines = await ctx.runAll([

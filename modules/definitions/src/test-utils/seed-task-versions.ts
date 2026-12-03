@@ -11,6 +11,9 @@ export interface TaskVersionSeed {
 
   // stored as given, as the parser stored a list before it mapped SDK names and added the base tools
   readonly tools?: readonly string[];
+
+  // the destination patterns the job gives standing permission
+  readonly destinations?: readonly string[];
 }
 
 // Stores one version of each task definition, as a seed stores the versions it parses, in one write
@@ -23,9 +26,14 @@ export async function seedTaskVersions(
   const definitions = seeds.map((seed) => ({
     id: seed.definitionID,
     hash: buildSHA256(
-      [seed.definitionID, seed.name, seed.brief, seed.memory ?? '', ...(seed.tools ?? [])].join(
-        '\n',
-      ),
+      [
+        seed.definitionID,
+        seed.name,
+        seed.brief,
+        seed.memory ?? '',
+        ...(seed.tools ?? []),
+        ...(seed.destinations ?? []),
+      ].join('\n'),
     ),
     form: {
       name: seed.name,
@@ -35,6 +43,7 @@ export async function seedTaskVersions(
       wakeable: false,
       ...(seed.memory === undefined ? {} : { memory: seed.memory }),
       ...(seed.tools === undefined ? {} : { tools: [...seed.tools] }),
+      ...(seed.destinations === undefined ? {} : { destinations: [...seed.destinations] }),
     },
     files: {},
   }));

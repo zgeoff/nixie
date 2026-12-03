@@ -81,7 +81,7 @@ async function setupTest() {
             places: [],
             tools: new Map(),
           }),
-        findTaskDestinations: () => [],
+        readTaskDestinations: () => Promise.resolve([]),
         readConsent: () => Promise.resolve(null),
       });
 
@@ -162,6 +162,57 @@ async function setupTest() {
         const listed = await client.listTools();
 
         return listed.tools.map((listedTool) => listedTool.name);
+      });
+    },
+
+    // A run whose list pins time.now to one connection calls the real tool, which the endpoint
+    // resolves and decides like any call.
+    callDefineFromPinnedRun: async (connections: readonly string[]) => {
+      usable.now = { 'time.now': ['k3x9m2p7qa', 'p8d2v6n4rc'] };
+
+      const registry = buildToolRegistry([
+        tool,
+        buildMockToolDefinition({ name: 'time.now', execution: 'direct' }),
+      ]);
+
+      const endpoint = await startToolEndpoint({
+        logger: () => {},
+        socketDir: join(ctx.root, '..', 'pinned-run-tools'),
+        registry,
+        decide: readStarterDecisionPoint(
+          (name) => registry.findTool(name)?.definition.declaration ?? null,
+        ),
+        log: ctx.log,
+        definitions: () => ({ snapshotHash: 'sha256:test' }),
+        queue: {
+          enqueue: () => Promise.resolve({ status: 'queued', actionID: 'action-1' }),
+          readOpenRepeat: () => Promise.resolve(null),
+          readOpenAsk: () => Promise.resolve(null),
+          waitForOutcome: () => Promise.resolve(null),
+        },
+      });
+
+      onTestFinished(() => endpoint.stop());
+
+      const run = await endpoint.startRun({
+        runID: 'run-pinned',
+        toolUseMetaKey: null,
+        thread: 'run-pinned',
+        logThread: 'run-pinned',
+        tools: ['task.define', 'time.now'],
+        connectionPins: { 'time.now': ['k3x9m2p7qa'] },
+        model: { model: 'claude-test-errands', profile: 'errands' },
+      });
+
+      const step = run.startStep('step-pinned');
+
+      return withTestToolClient({ target: run.target, token: step.token }, async (client) => {
+        const called = await client.callTool({
+          name: 'task.define',
+          arguments: { ...buildTestDefineInput({ tools: ['time.now'] }), connections },
+        });
+
+        return JSON.stringify(called.content);
       });
     },
     runFireAt: async (instant: string) => {
@@ -725,6 +776,26 @@ test('it refuses to save an approved call whose connections the host never resol
     },
     [],
   ]);
+});
+
+test('it denies at stage 2 a define that pins a tool to a connection that the list of its run does not allow it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed();
+
+  const text = await ctx.callDefineFromPinnedRun(['p8d2v6n4rc']);
+
+  expect(text).toContain('cannot define a job');
+});
+
+test('it lets a define that pins a tool to the connection of its run reach the approval', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed();
+
+  const text = await ctx.callDefineFromPinnedRun(['k3x9m2p7qa']);
+
+  expect(text).toContain('Waiting for approval');
 });
 
 test('it replaces the named connections of a call that lists no connector tool with an empty pin map', async () => {

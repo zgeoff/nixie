@@ -66,6 +66,7 @@ export function buildTaskDefineTool(options: ChatToolOptions): ToolDefinition {
       },
     },
     execution: 'direct',
+    definesJob: true,
     resolveInput: (input) => resolveDefineConnections(options, input),
     prepare: (input) => Promise.resolve(prepareDefine(input)),
     run: async (call) => {

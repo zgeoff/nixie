@@ -54,7 +54,7 @@ function setupTest() {
         makeDecisionPoint({
           findDeclaration: () => forget.tool.declaration,
           readInputs: () => Promise.resolve({ rules, places: [], tools: new Map() }),
-          findTaskDestinations: () => [],
+          readTaskDestinations: () => Promise.resolve([]),
           readConsent: () => Promise.resolve(null),
         });
 

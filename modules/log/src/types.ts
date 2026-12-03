@@ -104,6 +104,18 @@ export interface DecisionInputs {
   readonly toolList: readonly string[];
   readonly context: string;
   readonly definitionID: string | null;
+
+  // the version of the job's definition that the task run started on
+  readonly definitionHash?: string | null;
+
+  // the connections the caller's tool list allowed the call, which stage 2 checks
+  readonly connections?: {
+    readonly allowed?: readonly string[];
+    readonly widened?: readonly {
+      readonly tool: string;
+      readonly connections: readonly string[];
+    }[];
+  };
   readonly sources: readonly ('owner' | 'own_data' | 'task' | 'outside')[];
   readonly turnMessageSequence: number | null;
   readonly onBehalfOf: readonly number[];
