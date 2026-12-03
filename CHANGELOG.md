@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.142.0](https://github.com/zgeoff/nixie/compare/v0.141.0...v0.142.0) (2026-12-03)
+
+
+### Features
+
+* **memory:** rewrite the memory tools' descriptions ([#1752](https://github.com/zgeoff/nixie/issues/1752)) ([f83f4c4](https://github.com/zgeoff/nixie/commit/f83f4c4023693ad02fe6f8148e60b530b80b7fb5))
+* **tools:** fill the owner's name into tool text at registration ([#1732](https://github.com/zgeoff/nixie/issues/1732)) ([2ec05a7](https://github.com/zgeoff/nixie/commit/2ec05a7c3b0382f109da58479a5de46fad4917dd))
+* **tools:** rewrite every remaining tool's description and fields ([#1763](https://github.com/zgeoff/nixie/issues/1763)) ([852946e](https://github.com/zgeoff/nixie/commit/852946ecc52c531f16230790f61f395a73bbee45))
+* **verify:** run each journey as one bash script ([#1720](https://github.com/zgeoff/nixie/issues/1720)) ([32afd56](https://github.com/zgeoff/nixie/commit/32afd56acd3a57319b4b29a3ef16da053aa5f323))
+* **web:** show a code run's sandbox and grants on its approval card ([#1750](https://github.com/zgeoff/nixie/issues/1750)) ([79ae4e7](https://github.com/zgeoff/nixie/commit/79ae4e7146c603dbf82113727d9c81d0ea013903))
+
+
+### Bug Fixes
+
+* **channels:** skip deferred proposals and send no notice during a call ([#1753](https://github.com/zgeoff/nixie/issues/1753)) ([804c046](https://github.com/zgeoff/nixie/commit/804c0462217c760464e6106971ac15d79edd65a6))
+* **conversation:** give outside-claude profiles tool search ([#1759](https://github.com/zgeoff/nixie/issues/1759)) ([1068aeb](https://github.com/zgeoff/nixie/commit/1068aeb80c68f78ace52a0a98dc1a857b4155fec))
+
 ## [0.141.0](https://github.com/zgeoff/nixie/compare/v0.140.0...v0.141.0) (2026-12-03)
 
 
