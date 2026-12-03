@@ -78,6 +78,17 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
     exit.resolve(ended);
   };
 
+  // A guest that gets a frame it cannot decode exits, as the real guest does, so the host does not
+  // wait out its exit.
+  const readHostFrame = (bytes: Uint8Array): HostFrame => {
+    try {
+      return decodeTurnFrame(hostFrameSchema, bytes);
+    } catch (error) {
+      void stopGuest({ code: 1, signal: null, stderr: noStderr });
+      throw error;
+    }
+  };
+
   const runScript = async (first: FirstFrame) => {
     const answer = await tryRunFirstFrame(hooks, first, {
       signal: stopping.signal,
@@ -100,7 +111,7 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
   return {
     messages: output.readable,
     send: (bytes) => {
-      const frame = decodeTurnFrame(hostFrameSchema, bytes);
+      const frame = readHostFrame(bytes);
 
       hooks.onFrame?.(frame);
 

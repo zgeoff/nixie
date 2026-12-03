@@ -4,7 +4,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { buildFakeSpeechLayer } from '@heynixie/calls/test-utils';
-import type { Clock } from '@heynixie/clock';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
 import { updateEnv } from '@zgeoff/testing';
@@ -16,14 +15,10 @@ import { readPushNoticeText } from '../test-utils/read-push-notice-text';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
-interface SetupOptions {
-  // a clock that the test advances, in place of the system clock
-  readonly clock?: Clock;
-
-  readonly batchSeconds?: number;
-}
-
-async function setupTest(options: SetupOptions = {}) {
+async function setupTest() {
+  // no other wait of the server sleeps this long, so the waits of the notifier stand out
+  const batchMs = 7000;
+  const clock = createFakeClock({ startMs: Date.now() });
   const vapid = createECDH('prime256v1');
   const browser = createECDH('prime256v1');
 
@@ -50,7 +45,7 @@ async function setupTest(options: SetupOptions = {}) {
   );
 
   const nixie = await startInProcessNixie({
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    clock,
     speech: buildFakeSpeechLayer(),
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');
@@ -68,7 +63,7 @@ async function setupTest(options: SetupOptions = {}) {
       '    client_url: https://nixie.example.org',
       `    vapid_public_key: ${vapid.getPublicKey().toString('base64url')}`,
       '    vapid_private_key: deployment:vapid_private_key',
-      `    batch_seconds: ${String(options.batchSeconds ?? 1)}`,
+      `    batch_seconds: ${String(batchMs / 1000)}`,
     ],
     extraSecrets: [
       'connector_credentials:',
@@ -104,9 +99,24 @@ async function setupTest(options: SetupOptions = {}) {
     await sendClientMessage(api.client, { text: 'I played squash today.' }, 'Noted.');
   };
 
+  let closedBatches = 0;
+
+  // lets the next batch window of the notifier close, then waits for the notices of that round
+  const waitForNotices = async (count: number) => {
+    closedBatches += 1;
+
+    await waitForCondition(
+      () => clock.delays.filter((delay) => delay === batchMs).length >= closedBatches,
+    );
+
+    clock.advance(batchMs);
+
+    await waitForCondition(() => requests.length >= count);
+  };
+
   const askToRemember = async () => {
     await askToRememberOnly();
-    await waitForCondition(() => requests.length > 0);
+    await waitForNotices(1);
   };
 
   // a second notice starts only after the first round of sends has finished, so every send of the
@@ -123,7 +133,7 @@ async function setupTest(options: SetupOptions = {}) {
     );
 
     await sendClientMessage(api.client, { text: 'I ran on Sunday.' }, 'Noted again.');
-    await waitForCondition(() => requests.length > 1);
+    await waitForNotices(2);
   };
 
   const askToTakeOver = async () => {
@@ -143,7 +153,7 @@ async function setupTest(options: SetupOptions = {}) {
       'I need you to take over.',
     );
 
-    await waitForCondition(() => requests.length > 0);
+    await waitForNotices(1);
   };
 
   const deferFirstProposal = async () => {
@@ -171,6 +181,9 @@ async function setupTest(options: SetupOptions = {}) {
   };
 
   return {
+    clock,
+    batchMs,
+    waitForNotices,
     nixie,
     api,
     askToTakeOver,
@@ -288,27 +301,22 @@ test('it names one thing in a notice once one of two proposals is deferred', asy
   await ctx.askToRemember();
   await ctx.askToRememberAgain();
   await ctx.deferFirstProposal();
-
-  await waitForCondition(() => ctx.requests.length > 2);
+  await ctx.waitForNotices(3);
 
   expect(ctx.readNoticeTexts().at(-1)).toContain('1 thing');
 });
 
 test('it sends no notice while a call is live, and sends it once the call ends', async () => {
-  // no other wait of the server sleeps this long, so the waits of the notifier stand out
-  const batchMs = 7000;
-  const clock = createFakeClock({ startMs: Date.now() });
-
-  const ctx = await setupTest({ clock, batchSeconds: batchMs / 1000 });
+  const ctx = await setupTest();
   const callID = await ctx.startLiveCall();
 
   await ctx.askToRememberOnly();
 
-  const countBatchWaits = () => clock.delays.filter((delay) => delay === batchMs).length;
+  const countBatchWaits = () => ctx.clock.delays.filter((delay) => delay === ctx.batchMs).length;
 
   await waitForCondition(() => countBatchWaits() === 1);
 
-  clock.advance(batchMs);
+  ctx.clock.advance(ctx.batchMs);
 
   // the window closed, found the call live, and waits one more batch
   await waitForCondition(() => countBatchWaits() === 2);
@@ -317,7 +325,7 @@ test('it sends no notice while a call is live, and sends it once the call ends',
 
   await ctx.hangUp(callID);
 
-  clock.advance(batchMs);
+  ctx.clock.advance(ctx.batchMs);
 
   await waitForCondition(() => ctx.requests.length > 0);
 

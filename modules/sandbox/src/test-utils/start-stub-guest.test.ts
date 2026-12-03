@@ -64,3 +64,15 @@ test('it aborts the script guest interrupt signal on an interrupt frame', async 
     { type: 'failed', reason: 'error', detail: 'interrupted' },
   ]);
 });
+
+test('it exits with code 1 when it gets a frame it cannot decode', async () => {
+  const stream = startStubGuest({ onTurn: () => [], onSummary: () => [], onPurge: () => [] });
+
+  const bytes = new TextEncoder().encode('{"type":"unknown"}\n');
+
+  expect(() => stream.send(bytes)).toThrow();
+
+  const exited = await stream.exit;
+
+  expect(exited).toMatchObject({ code: 1, signal: null });
+});
