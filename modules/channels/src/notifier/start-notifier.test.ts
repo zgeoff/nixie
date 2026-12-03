@@ -22,14 +22,21 @@ async function setupTest() {
 
   const answers = new Map<string, PushResult[]>();
 
+  let stateReads = 0;
+
   const world: {
     count: number;
     isStopStanding: boolean;
     isPresent: boolean;
+    isCallLive: boolean;
     quietEndMs: number | null;
 
     // runs once, as the notifier reads the quiet hours, so a record can arrive during the read
     onRead: (() => Promise<void>) | null;
+
+    // runs on each read of what waits, with the number of the read, so a call can go live during
+    // the read that the send itself makes
+    onReadState: ((readNumber: number) => void) | null;
 
     // runs once, as a sender answers, so a device can subscribe again while its send is in flight
     onSend: (() => Promise<void>) | null;
@@ -37,8 +44,10 @@ async function setupTest() {
     count: 0,
     isStopStanding: false,
     isPresent: false,
+    isCallLive: false,
     quietEndMs: null,
     onRead: null,
+    onReadState: null,
     onSend: null,
   };
 
@@ -50,8 +59,14 @@ async function setupTest() {
     batchMs,
     subscriptions: createPushSubscriptions(testLog.writer),
     followRecords: (signal) => feed.follow(signal),
-    readState: () => Promise.resolve({ count: world.count, isStopStanding: world.isStopStanding }),
+    readState: () => {
+      stateReads += 1;
+      world.onReadState?.(stateReads);
+
+      return Promise.resolve({ count: world.count, isStopStanding: world.isStopStanding });
+    },
     isPresent: () => world.isPresent,
+    probeCallLive: () => Promise.resolve(world.isCallLive),
     readQuietEndMs: async () => {
       const onRead = world.onRead;
 
@@ -511,4 +526,186 @@ test('it sends no retry to a subscription that was revoked during the wait', asy
     'https://push.example.test/kept',
     'https://push.example.test/revoked',
   ]);
+});
+
+test('it sends no notice while a call is live, then sends it when the call ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+  ctx.world.isCallLive = true;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  const whileLive = ctx.sent.length;
+
+  ctx.world.isCallLive = false;
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect(whileLive).toBe(0);
+});
+
+test('it sends no notice when a call goes live after the notifier plans the send, then sends it when the call ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+
+  ctx.world.onRead = () => {
+    ctx.world.isCallLive = true;
+
+    return Promise.resolve();
+  };
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  const whileLive = ctx.sent.length;
+
+  ctx.world.isCallLive = false;
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect(whileLive).toBe(0);
+});
+
+test('it sends no notice when a call goes live while the send reads what waits, then sends it when the call ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+
+  // the first read belongs to the plan, and the second to the send
+  ctx.world.onReadState = (readNumber) => {
+    if (readNumber === 2) {
+      ctx.world.isCallLive = true;
+    }
+  };
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  const whileLive = ctx.sent.length;
+
+  ctx.world.isCallLive = false;
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect(whileLive).toBe(0);
+});
+
+test('it sends no retry when a call goes live during the wait', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.answerWith('https://push.example.test/a', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 1;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  ctx.world.isCallLive = true;
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(0);
+  });
+
+  expect(ctx.sent).toHaveLength(1);
+});
+
+test('it counts again in a retry, so a proposal deferred during the wait is left out', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.answerWith('https://push.example.test/a', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 2;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  ctx.world.count = 1;
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(2);
+  });
+
+  expect(ctx.sent.map((entry) => entry.notice.count)).toStrictEqual([2, 1]);
+});
+
+test('it sends no loud retry once nothing waits any more', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.answerWith('https://push.example.test/a', [{ status: 'retry', afterMs: 3000 }]);
+
+  ctx.world.count = 1;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  ctx.world.count = 0;
+
+  ctx.clock.advance(3000);
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(0);
+  });
+
+  expect(ctx.sent).toHaveLength(1);
 });

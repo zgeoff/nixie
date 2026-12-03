@@ -1,16 +1,29 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createECDH, randomBytes } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { dirname, join } from 'node:path';
+import { buildFakeSpeechLayer } from '@heynixie/calls/test-utils';
+import type { Clock } from '@heynixie/clock';
 import { network } from '@heynixie/mock-server';
 import { waitForCondition } from '@heynixie/testing';
 import { updateEnv } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
 import invariant from 'tiny-invariant';
 import { createTestClient } from '../test-utils/create-test-client';
+import { readPushNoticeText } from '../test-utils/read-push-notice-text';
 import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
-async function setupTest() {
+interface SetupOptions {
+  // a clock that the test advances, in place of the system clock
+  readonly clock?: Clock;
+
+  readonly batchSeconds?: number;
+}
+
+async function setupTest(options: SetupOptions = {}) {
   const vapid = createECDH('prime256v1');
   const browser = createECDH('prime256v1');
 
@@ -37,28 +50,47 @@ async function setupTest() {
   );
 
   const nixie = await startInProcessNixie({
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    speech: buildFakeSpeechLayer(),
+    beforeStart: async (files) => {
+      const root = join(dirname(files.dataDir), 'definitions');
+
+      await mkdir(join(root, 'voice'));
+      await writeFile(join(root, 'nixie.yaml'), 'format: 5\n');
+      await writeFile(join(root, 'voice', 'voice.yaml'), 'price_per_minute: 0.05\n');
+    },
     extraConfig: [
+      'voice:',
+      '  provider: gpt-live',
+      '  credential: deployment:speech',
       'channels:',
       '  push:',
       '    client_url: https://nixie.example.org',
       `    vapid_public_key: ${vapid.getPublicKey().toString('base64url')}`,
       '    vapid_private_key: deployment:vapid_private_key',
-      '    batch_seconds: 1',
+      `    batch_seconds: ${String(options.batchSeconds ?? 1)}`,
     ],
-    extraSecrets: ['settings:', `  vapid_private_key: ${privateKey}`],
+    extraSecrets: [
+      'connector_credentials:',
+      '  speech: speech-key-a',
+      'settings:',
+      `  vapid_private_key: ${privateKey}`,
+    ],
   });
 
   const api = await createTestClient(nixie);
+
+  const authSecret = randomBytes(16);
 
   await api.client.push.subscribe({
     endpoint,
     keys: {
       p256dh: browser.getPublicKey().toString('base64url'),
-      auth: randomBytes(16).toString('base64url'),
+      auth: authSecret.toString('base64url'),
     },
   });
 
-  const askToRemember = async () => {
+  const askToRememberOnly = async () => {
     nixie.guest.addReplies(
       {
         toolUse: {
@@ -70,6 +102,10 @@ async function setupTest() {
     );
 
     await sendClientMessage(api.client, { text: 'I played squash today.' }, 'Noted.');
+  };
+
+  const askToRemember = async () => {
+    await askToRememberOnly();
     await waitForCondition(() => requests.length > 0);
   };
 
@@ -110,13 +146,44 @@ async function setupTest() {
     await waitForCondition(() => requests.length > 0);
   };
 
+  const deferFirstProposal = async () => {
+    const listed = await api.client.approvals.listItems();
+
+    const [item] = listed.items;
+
+    invariant(item, 'a proposal waits');
+
+    await api.client.approvals.answerProposal({
+      proposalID: item.proposal.proposalID,
+      actionHash: item.proposal.actionHash,
+      choice: 'defer',
+      deferUntil: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      clientActionID: crypto.randomUUID(),
+    });
+  };
+
+  const startLiveCall = async () => {
+    const started = await api.client.calls.start({ clientActionID: crypto.randomUUID() });
+
+    await api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+
+    return started.callID;
+  };
+
   return {
     nixie,
     api,
     askToTakeOver,
+    startLiveCall,
+    hangUp: (callID: string) =>
+      api.client.calls.hangUp({ callID, clientActionID: crypto.randomUUID() }),
+    deferFirstProposal,
+    readNoticeTexts: () =>
+      requests.map((request) => readPushNoticeText(request.body, browser, authSecret)),
     privateKey,
     requests,
     askToRemember,
+    askToRememberOnly,
     askToRememberAgain,
     vapidPublicKey: vapid.getPublicKey().toString('base64url'),
   };
@@ -214,3 +281,45 @@ test.each([{ noProxy: undefined }, { noProxy: '127.0.0.1' }, { noProxy: '*' }])(
     expect([connections.length, ctx.requests.length]).toStrictEqual([0, 2]);
   },
 );
+
+test('it names one thing in a notice once one of two proposals is deferred', async () => {
+  const ctx = await setupTest();
+
+  await ctx.askToRemember();
+  await ctx.askToRememberAgain();
+  await ctx.deferFirstProposal();
+
+  await waitForCondition(() => ctx.requests.length > 2);
+
+  expect(ctx.readNoticeTexts().at(-1)).toContain('1 thing');
+});
+
+test('it sends no notice while a call is live, and sends it once the call ends', async () => {
+  // no other wait of the server sleeps this long, so the waits of the notifier stand out
+  const batchMs = 7000;
+  const clock = createFakeClock({ startMs: Date.now() });
+
+  const ctx = await setupTest({ clock, batchSeconds: batchMs / 1000 });
+  const callID = await ctx.startLiveCall();
+
+  await ctx.askToRememberOnly();
+
+  const countBatchWaits = () => clock.delays.filter((delay) => delay === batchMs).length;
+
+  await waitForCondition(() => countBatchWaits() === 1);
+
+  clock.advance(batchMs);
+
+  // the window closed, found the call live, and waits one more batch
+  await waitForCondition(() => countBatchWaits() === 2);
+
+  const whileLive = ctx.requests.length;
+
+  await ctx.hangUp(callID);
+
+  clock.advance(batchMs);
+
+  await waitForCondition(() => ctx.requests.length > 0);
+
+  expect([whileLive, ctx.requests.length]).toStrictEqual([0, 1]);
+});
