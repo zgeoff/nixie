@@ -255,8 +255,9 @@ nixie never derives the mark from the model ID. The guest then removes the CLI's
 from each model request, so the model sees only nixie's system prompt
 ([the request rewriter](./conversation-turns.md#the-request-rewriter)). A profile outside Claude may
 also state a `provider_pin`, and the rewriter then adds a provider order that keeps the prompt cache
-on that one upstream provider. The rewriter also strips the deferral fields from the request's
-tools, so every tool loads in full, and the profile gets no tool search.
+on that one upstream provider. The conversation on such a profile gets the same tool search as on a
+Claude profile, and the rewriter drops the placeholder tool that the CLI adds for the deferred
+tools. Its context size comes from each call's final usage.
 
 The schema refuses 3 cases at the config's load:
 

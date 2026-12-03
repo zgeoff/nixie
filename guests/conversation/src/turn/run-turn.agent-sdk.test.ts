@@ -2134,7 +2134,7 @@ test('it sends a loaded tool in full on a Claude profile', async () => {
   });
 });
 
-test('it loads every tool in full and sends no ToolSearch on a profile outside Claude', async () => {
+test('it sends ToolSearch and a loaded tool in full and leaves a deferred tool out on a profile outside Claude', async () => {
   const ctx = await setupTest();
 
   const deferring = startStubDeferringToolServer();
@@ -2156,25 +2156,18 @@ test('it loads every tool in full and sends no ToolSearch on a profile outside C
   );
 
   const tools = ctx.model.requests.find((request) => request.path === '/v1/messages')?.body?.tools;
+  const noteRead = tools?.find((tool) => tool.name === 'mcp__nixie__note_read');
 
-  expect(tools).toStrictEqual([
-    {
-      name: 'mcp__nixie__note_archive',
-      description: 'Moves a note into the archive.',
-      input_schema: expect.objectContaining({
-        type: 'object',
-        properties: { name: { type: 'string' } },
-      }),
-    },
-    {
-      name: 'mcp__nixie__note_read',
-      description: 'Reads a note by its name.',
-      input_schema: expect.objectContaining({
-        type: 'object',
-        properties: { name: { type: 'string' } },
-      }),
-    },
-  ]);
+  expect(tools?.map((tool) => tool.name)).toContain('ToolSearch');
+
+  expect(noteRead).toMatchObject({
+    description: 'Reads a note by its name.',
+    input_schema: { type: 'object', properties: { name: { type: 'string' } } },
+  });
+
+  expect(noteRead).not.toHaveProperty('defer_loading');
+  expect(tools?.map((tool) => tool.name)).not.toContain('mcp__nixie__note_archive');
+  expect(tools?.map((tool) => tool.name)).not.toContain('DeferredToolPlaceholder');
 });
 
 test('it reaches the tool server with a tool that a select search loaded', async () => {

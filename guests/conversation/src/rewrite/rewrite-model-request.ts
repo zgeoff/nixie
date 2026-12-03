@@ -84,8 +84,9 @@ function findTailStart(texts: readonly string[], prompt: string): number | null 
   return null;
 }
 
-// The CLI marks a tool as deferred even with tool search off, and adds a placeholder tool for the
-// deferral. An upstream outside Claude refuses both, so every tool goes out in full.
+// With tool search on, the CLI leaves a deferred tool out of the request and adds a placeholder
+// tool, which an upstream outside Claude refuses. This drops the placeholder, and any
+// defer_loading field a tool still carries.
 const placeholderToolName = 'DeferredToolPlaceholder';
 const toolsSchema = z.array(z.looseObject({}));
 
