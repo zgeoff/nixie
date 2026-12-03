@@ -62,8 +62,9 @@ another in one test process. Every file shares one Chrome and one global object:
 - **When the browser preload fails because Chrome did not start on another host, point Bun at a
   browser or let CI run the lane.** On such a host Bun starts the Chrome it finds on `PATH`, in a
   standard install location, or at `BUN_CHROME_PATH`. With no browser on the host, push the branch
-  and read the `pr / test-browser` check, which runs `bun run test:browser`, and the `e2e-browser`
-  check, which runs `bun run test:e2e-browser`.
+  and run `main.yml` on it with
+  `gh workflow run main.yml --ref <branch> -f tests='test-browser e2e-browser'`. The `test-browser`
+  job runs `bun run test:browser`, and the `e2e-browser` job runs `bun run test:e2e-browser`.
 - **Open every view with `new Bun.WebView({ backend: 'chrome' })`.** `backend: 'chrome'` picks
   Chrome as the view's engine. Pass no other option: Bun ignores the start options, such as the
   viewport size, of every view after the first view, which the browser preload opens. Set the

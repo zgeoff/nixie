@@ -182,8 +182,8 @@ holds the design for a piece of work that is not built yet: `design/platform/` i
   memory
 - [Names in impd](architecture/deployment/impd-names.md) — the names of nixie's imps, sandbox images
   and model secrets, the token's pattern, and why the sandbox images stay public
-- [The release pipeline](architecture/deployment/release-pipeline.md) — versions, the release
-  stages, the sandbox manifest, publishing, attestations and the compatibility checks
+- [The release pipeline](architecture/deployment/release-pipeline.md) — versions, the release jobs,
+  the sandbox manifest, publishing, attestations and the breaking-change checks
 - [Kubernetes](architecture/deployment/kubernetes.md) — the reference manifests, nixie's pod and its
   mounts, impd and the address ranges, and the ingress
 - [Backups](architecture/deployment/backups.md) — snapshot sets, the backup job and its 2 restic

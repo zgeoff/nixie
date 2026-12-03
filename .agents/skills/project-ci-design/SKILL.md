@@ -23,9 +23,8 @@ None.
 
 ## The Compose recipe
 
-- Add a path to the `paths` of the `changes` job in
-  [`compose.yml`](../../../.github/workflows/compose.yml) when the recipe in `deploy/compose/`, or
-  the test build of nixie that the job starts in it, reads a new file. The required `recipe` job
-  always runs, but it skips each of its steps when no listed path changed, so a missing path lets a
-  pull request that breaks the recipe pass the check and merge.
-- Gate each new step of the `recipe` job on `env.RECIPE_CHANGED == 'true'`, as the others are.
+- Add a path to the `compose-recipe` entry of `slow-tests` in [`ci.yml`](../../../.github/ci.yml)
+  when the recipe in `deploy/compose/`, or the test build of nixie that the `compose-recipe` job of
+  `main.yml` starts in it, reads a new file. `pick-tests` skips the job when no listed path changed,
+  so a missing path lets a change that breaks the recipe merge, and the next push that changes a
+  listed path is the first to fail.

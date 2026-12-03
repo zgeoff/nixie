@@ -3,7 +3,7 @@
 # the bundle leaves external. It holds no Claude Code build, no other node_modules and no backup
 # tools, and runs as a non-root user on a read-only root filesystem, with /data its one writable mount.
 # The nixie command on the PATH runs the server's commands.
-# Build it from the repository root, with the release workflow's sandbox manifest at
+# Build it from the repository root, with the images job's sandbox manifest at
 # apps/server/sandbox-manifest.json:
 #   docker build -f apps/server/Dockerfile -t nixie .
 

@@ -23,6 +23,8 @@ metadata:
   in process or as a child process, or write a crash suite that arms fault points.
 - [Agent SDK probes](./references/agent-sdk-probes.md): read it before you write a check of an SDK
   behaviour nixie relies on.
+- [The heavy unit tests](./references/heavy-unit-tests.md): read it before you add a unit test that
+  starts a server, spawns a process, runs Docker or drives a browser, or rename one.
 - [Lanes that need a real system](./references/real-system-lanes.md): read it before you run or
   write an imp, model API or GPT-Live test.
 
@@ -94,22 +96,9 @@ rerun a test file, pass its path to the command from this table, such as
 ### Where a unit test goes
 
 A unit test file that starts a server, spawns a process, runs Docker or drives a browser carries the
-`.heavy` suffix, as `start-stub-model.heavy.test.ts`, and runs in the `heavy` lane under
-`test-heavy` in `main.yml`. Every other unit test keeps the plain `.test.ts` name and runs in
-`pr.yml`.
-
-- Count a file as heavy when it calls `Bun.serve`, `createServer` or `listen`, spawns a process with
-  `Bun.spawn`, `child_process` or Bun's `$`, runs a `docker` command, drives a browser with
-  Playwright or `Bun.WebView`, or calls a helper that does one of those. The helper's name is its
-  file's name in camel case, so `start-stub-model.ts` gives `startStubModel`.
-- Name a new helper that starts a server, spawns a process, runs Docker or drives a browser in a
-  file of a `test-utils/` or `mocks/` folder, so the files that call it count as heavy.
-- Keep `create-device-procedures`, `create-images-procedures`, `collect-module-record-topic-maps`
-  and `run-server-reset` on the plain name, because they caught real failures. Keep them only while
-  the PR job fits 5 minutes.
-- When you change a file to start a server, rename it with `git mv`. The test in
-  [`check-ci-files.test.ts`](../../../scripts/ci-files/check-ci-files.test.ts) fails until you do.
-  Rename the file back when it no longer does.
+`.heavy` suffix and runs in `test-heavy` in `main.yml`. Every other unit test keeps the plain
+`.test.ts` name and runs in `pr.yml`. The [heavy unit tests](./references/heavy-unit-tests.md) say
+how to tell the two apart.
 
 ### The tests for your change
 

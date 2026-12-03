@@ -325,9 +325,11 @@ control or test rule, rather than holding them switched off. The release build f
 contains a fault point ID, the test rule's ID or the test sandbox.
 
 The checks are oxfmt, oxlint with type-aware rules on `@zgeoff/oxlint-config`, typecheck, knip for
-dead code, `turbo boundaries`, the prose check and the tests. lefthook fixes formatting and plain
-lint on the staged files before a commit. Before a push it lints, typechecks and tests what each
-pushed commit changes from main, whatever the working tree holds, and it runs the whole-tree format,
-boundary and prose checks. CI runs the shared Bun pull-request workflow from the tools repo with
-nixie's script list, which adds the dependency audit, the type-aware lint, dead code and the whole
-test suite.
+dead code, `turbo boundaries` and the tests. lefthook fixes formatting and plain lint on the staged
+files before a commit. Before a push it lints, typechecks and tests what each pushed commit changes
+from main, whatever the working tree holds, and it runs the whole-tree format and boundary checks.
+The pull-request workflow `pr.yml` runs the shared checks from the tools repo with the script list
+in `.github/ci.yml`, which adds the type-aware lint, dead code, boundaries and the unit tests. A
+unit test that starts a server, spawns a process, runs Docker or drives a browser carries the
+`.heavy` suffix and runs in `main.yml` after a push. The slower lanes and the image, recipe and
+release jobs run there too.

@@ -108,8 +108,8 @@ The server generates a JSON Schema from the zod schema and commits it as `config
 test fails when the committed file differs. Each release publishes that file
 ([the release contract](release-pipeline.md#the-release-contract)), and a pull request whose change
 to it could refuse a released `config.yaml` fails until its title marks a breaking change
-([compatibility checks](release-pipeline.md#compatibility-checks)). A deployment checks its file
-against the schema before it rolls out.
+([breaking changes](release-pipeline.md#breaking-changes)). A deployment checks its file against the
+schema before it rolls out.
 
 ## Mounting the file
 

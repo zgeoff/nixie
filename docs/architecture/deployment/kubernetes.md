@@ -70,16 +70,16 @@ certificate in a TLS Secret that the deployment provides.
 A deployment that runs Pulumi takes nixie's pod from the Pulumi component in `deploy/pulumi-k8s/`
 instead of a copy of the manifests. Each nixie release publishes the component to npm as
 `@heynixie/pulumi-k8s` at the release's version, so a deployment takes a change to the shape with a
-version bump, as [the release pipeline](release-pipeline.md#the-release-workflow) describes. The
-component registers nixie's StatefulSet, its Service, the configuration ConfigMap, the Secret of the
-secrets file and its age key, and the Secret of the definitions deploy key. It registers the web
-server's Deployment and Service beside them, and the web Deployment rolls out after the StatefulSet,
-so a first deploy starts the API before the client that calls it. Its pod differs from the
-manifests' pod in one way: a git-sync container beside nixie keeps the definitions checked out from
-a repo on GitHub, which the deployment names with its ref and its read-only deploy key. The git-sync
-container retries a failed fetch in place instead of crash-looping, serves its metrics on the
-`git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that port stops
-answering 503.
+version bump, as [the release pipeline](release-pipeline.md#the-main-run-and-the-release-jobs)
+describes. The component registers nixie's StatefulSet, its Service, the configuration ConfigMap,
+the Secret of the secrets file and its age key, and the Secret of the definitions deploy key. It
+registers the web server's Deployment and Service beside them, and the web Deployment rolls out
+after the StatefulSet, so a first deploy starts the API before the client that calls it. Its pod
+differs from the manifests' pod in one way: a git-sync container beside nixie keeps the definitions
+checked out from a repo on GitHub, which the deployment names with its ref and its read-only deploy
+key. The git-sync container retries a failed fetch in place instead of crash-looping, serves its
+metrics on the `git-sync` port, 8081, and turns ready once its first sync succeeds, when `/` on that
+port stops answering 503.
 
 A deployment that sets a backup gets a CronJob that runs the backup job in the release's
 `nixie-backup` image, pinned by its tag and digest, with the backup repositories and their passwords

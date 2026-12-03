@@ -5,51 +5,58 @@ the release pull request that release-please keeps open on `main`. These are the
 you: the release App it runs with, the package visibility that GHCR sets on a first publish, the npm
 package that trusted publishing needs, and the checks and repairs after a run.
 
-## Set up the release App
+## Set up the release App and environment
 
-The release workflow mints its release-please token from a GitHub App, because a pull request that
-the workflow's own token opens runs no checks. Do this once, before the first push to `main` that
-should open a release pull request.
+`main.yml` mints its release-please token from a GitHub App, because a pull request that the
+workflow's own token opens runs no checks. Do this once, before the first push to `main` that should
+open a release pull request.
 
 1. Create a GitHub App with repository permissions Contents read and write and Pull requests read
    and write, and no webhook.
 2. Install it on the nixie repository only.
-3. Store its client ID and a private key as repository secrets:
+3. Store its ID as a repository variable and a private key as a repository secret:
 
    ```bash
-   gh secret set RELEASE_APP_CLIENT_ID --repo <owner>/nixie --body <client_id>
+   gh variable set RELEASE_APP_ID --repo <owner>/nixie --body <app_id>
    gh secret set RELEASE_APP_PRIVATE_KEY --repo <owner>/nixie < <private_key_file>
    ```
 
-Until both secrets exist, the `release-please` job of every Release run on `main` fails at the token
-step, and no release pull request opens.
+4. Create the environment `release` in the repository settings, with a deployment rule that allows
+   only the `main` branch. The `release-images` and `publish` jobs run in it.
+
+Until the variable and the secret exist, the `release` job of every `main.yml` push run fails at the
+token step, and no release pull request opens.
 
 ## Cut a release
 
 1. Merge the release pull request, titled `chore(main): release <version>`. Its checks run like any
-   other pull request's, the compatibility checks included.
-2. Watch the Release run that the merge starts, found by the merge commit:
+   other pull request's.
+2. Watch the Main run that the merge starts, found by the merge commit:
 
    ```bash
-   gh run watch "$(gh run list --repo <owner>/nixie --workflow release.yml --commit <merge_commit> --json databaseId --jq '.[0].databaseId')" --repo <owner>/nixie
+   gh run watch "$(gh run list --repo <owner>/nixie --workflow main.yml --commit <merge_commit> --json databaseId --jq '.[0].databaseId')" --repo <owner>/nixie
    ```
 
-   Expect every job to pass, ending with the 2 `npm-package` jobs. Expect the GitHub release to list
-   the migrations, the config schema result and the 4 image digests, and to hold the assets
-   `release.json`, `config.schema.json` and `definitions-manifest.schema.json`.
+   Expect every job to pass, ending with `pack` and `publish`. Expect the GitHub release to list the
+   migrations, the config schema result and the image digests, and to hold the assets
+   `release.json`, `config.schema.json`, `definitions-manifest.schema.json` and
+   `model-gateway-linux-x64`.
+
+A merge that lands while another run waits for its turn can share that run: a third push replaces
+the run that waits. The run that holds the merge commit is the one that tags the release.
 
 ## Make a new sandbox image public
 
 GHCR creates each package private on its first push, and impd pulls the sandbox images without
 credentials. The first release, and any release that adds a sandbox image, therefore stops at the
-`check-pulls` job with `does not pull with no credentials`. No image carries the version yet, so
+`release-images` job with `does not pull with no credentials`. No image carries the version yet, so
 nothing can pin the release in this state.
 
 1. Open the package settings of each image that the job names, such as
    `https://github.com/users/<owner>/packages/container/nixie-fetch/settings`.
 2. Under "Danger Zone", choose "Change visibility", then "Public", and confirm with the package
    name.
-3. Re-run the failed jobs of the same run, which keeps the digests the earlier stages pushed:
+3. Re-run the failed jobs of the same run, which keeps the digests the `images` job pushed:
 
    ```bash
    gh run rerun <run_id> --repo <owner>/nixie --failed
@@ -61,9 +68,9 @@ private package only with a GHCR credential that can read it.
 ## Set up a new npm package
 
 The release publishes each npm package through trusted publishing, and npm adds a trusted publisher
-only to a package that exists on the registry. Until then, the package's `npm-package` job passes
-with `npm holds no <package_name> yet` and publishes nothing. Do this once for each package the
-release publishes, such as `@heynixie/contract`.
+only to a package that exists on the registry. Until then, the `publish` job passes with
+`npm holds no <package_name> yet` and publishes nothing. Do this once for each package the release
+publishes, such as `@heynixie/contract`.
 
 1. Create the package with a first publish under your own npm login, from an empty folder outside
    the repo. A placeholder `package.json` that holds only the name and version `0.0.0` is enough, so
@@ -77,19 +84,18 @@ release publishes, such as `@heynixie/contract`.
    Expect `+ <package_name>@0.0.0`.
 
 2. On npmjs.com, open the package's settings, and under "Trusted Publisher" choose GitHub Actions,
-   with organization or user `<owner>`, repository `nixie` and workflow filename `release.yml`.
-   Leave the environment name empty, because the release's publish job runs in no environment.
+   with organization or user `<owner>`, repository `nixie` and workflow filename `main.yml` and
+   environment name `release`.
 3. Publish within 2 days, because npm needs a new trusted publisher to make its first successful
    publish in that window. Merge the release pull request, as in [Cut a release](#cut-a-release).
-   When a Release run since the package joined the release already skipped it, re-run that run's
-   `npm-package` job for the package instead, found with
-   `gh run view <run_id> --repo <owner>/nixie --json jobs`:
+   When a Main run since the package joined the release already skipped it, rerun that run's failed
+   jobs, found with `gh run view <run_id> --repo <owner>/nixie --json jobs`:
 
    ```bash
-   gh run rerun <run_id> --repo <owner>/nixie --job <job_id>
+   gh run rerun <run_id> --repo <owner>/nixie --failed
    ```
 
-   Expect the job's log to end with `+ <package_name>@<version>`, and
+   Expect the `publish` log to end with `+ <package_name>@<version>`, and
    `npm view <package_name> version` to print that version.
 
 ## Check an attestation
@@ -99,7 +105,7 @@ from the release notes:
 
 ```bash
 gh attestation verify oci://ghcr.io/<owner>/nixie@<digest> --repo <owner>/nixie \
-  --signer-workflow <owner>/nixie/.github/workflows/release-image.yml
+  --signer-workflow <owner>/nixie/.github/workflows/main.yml
 ```
 
 Expect `Verification succeeded!` and the release commit in the output. A private package needs
@@ -116,26 +122,18 @@ before a rollback to it.
 
 ## Repair a failed release
 
-- **A stage failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
-  from the stage that failed, and a partly tagged release finishes with the same digests.
-- **The run is gone, its digests are lost, or it stopped because release-please tagged another
-  commit.** Start a manual run on the tag, so the attestations name the tag's commit. It rebuilds
-  every image from the tag's commit, and it refuses when any image already carries the version,
-  because a deployment may pin it:
-
-  ```bash
-  gh workflow run release.yml --repo <owner>/nixie --ref v<version>
-  ```
-
-- **The tag stage tagged some images, and its run can no longer re-run.** A manual run refuses this
-  release, because an image carries the version. Finish the tags from the digests in the release
-  notes, in the order the tag stage uses, from a checkout of the repo. The `gh` token needs the
-  `write:packages` scope:
+- **A job failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
+  from the job that failed, and a partly tagged release finishes with the same digests. A failed
+  `pack` is retried the same way, because only the run that tagged the release packs.
+- **The run is gone, or the tag stage tagged some images and its run can no longer re-run.** Finish
+  the tags from the digests in the release notes, in the order the tag stage uses, from a checkout
+  of the repo. When the notes are lost, each image's digest is the one its `sha-<commit>` tag names,
+  for the commit the release tagged. The `gh` token needs the `write:packages` scope:
 
   ```bash
   gh auth token | docker login ghcr.io -u <owner> --password-stdin
   .github/scripts/tag-images.sh <version> <conversation_ref> <fetch_ref> <code_ref> <backup_ref> <web_ref> <nixie_ref>
   ```
 
-  Each ref is a `ghcr.io/<owner>/<image>@sha256:<digest>` line from the release notes. Expect one
-  `tagged` line per image. A tag already on its digest stays as it is.
+  Each ref is a `ghcr.io/<owner>/<image>@sha256:<digest>` line. Expect one `tagged` line per image.
+  A tag already on its digest stays as it is.

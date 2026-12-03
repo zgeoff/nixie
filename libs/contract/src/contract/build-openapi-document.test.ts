@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildOpenAPIDocument } from './build-openapi-document';
 
-// The release compatibility check diffs against openapi.json at the last release tag. Run
+// The breaking-change check diffs against openapi.json at the last release tag. Run
 // `bun run --cwd libs/contract openapi` to rewrite the file.
 test('it matches the committed openapi.json', async () => {
   const committed = await readFile(join(import.meta.dir, '..', '..', 'openapi.json'), 'utf8');

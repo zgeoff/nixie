@@ -97,13 +97,13 @@ nixie's test bundle. `bun run test:e2e-browser` runs them with rig's browser run
 which reads the test bundle that `bun run test:bundles` made, because the browser lane builds no
 program.
 
-- **Leave the journeys to the `e2e-browser` check.** The `test:e2e-browser` script names the journey
-  folder, so outside CI rig refuses it. The script builds nixie's test bundle, then runs the browser
-  lane, which makes its own web build and starts Chrome. A journey never calls `readWebBuild`.
-- **Add a path to the `changes` job of
-  [`e2e-browser.yml`](../../../../.github/workflows/e2e-browser.yml) when a journey reads a file
-  outside the job's paths.** A pull request runs the journeys only when it changes a listed path. A
-  push to main runs them every time.
+- **Leave the journeys to the `e2e-browser` job of `main.yml`.** The `test:e2e-browser` script names
+  the journey folder, so outside CI rig refuses it. The script builds nixie's test bundle, then runs
+  the browser lane, which makes its own web build and starts Chrome. A journey never calls
+  `readWebBuild`.
+- **Add a path to the `e2e-browser` entry of `slow-tests` in [`ci.yml`](../../../../.github/ci.yml)
+  when a journey reads a file outside the entry's paths.** `main.yml` runs the journeys on a push
+  only when it changes a listed path. A pull request does not run them.
 - **Start each journey with
   [`startWebJourney`](../../../../apps/server/src/test-utils/start-web-journey.ts).** It starts
   nixie, the web server and a proxy that serves both on one origin, as a deployment does, and opens
@@ -138,10 +138,10 @@ program.
   the backup job and names its build for `resolveProgram('backup-job')`. In a new suite, copy the
   skip check from
   [`cli-backup-retention.restic.test.ts`](../../../../apps/backup-job/e2e/cli-backup-retention.restic.test.ts).
-- **Read the restic lane's result in the `rehearse` job of
-  [`images.yml`](../../../../.github/workflows/images.yml).** `pr.yml` does not run a restic suite.
-  `images.yml` runs only on a pull request that changes a path in its `changes` job, and runs the
-  lane on the restic that the backup image ships.
+- **Read the restic lane's result in the `images` job of
+  [`main.yml`](../../../../.github/workflows/main.yml).** `pr.yml` does not run a restic suite. The
+  `images` job runs on every push to main and runs the lane on the restic that the backup image
+  ships.
 - **Plan each restic test around 500 ms for each restic command that opens a repository.** restic
   derives each repository key with scrypt, tuned to take that long. Keep each test, with the time
   the backup job takes, under the lane's 40 s limit.

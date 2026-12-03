@@ -1,4 +1,4 @@
-// The images that the Images workflow builds
+// The images that the images job of main.yml builds
 export const imageNames = [
   'conversation',
   'fetch',
