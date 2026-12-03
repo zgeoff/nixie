@@ -32,8 +32,6 @@ that changes a feature with no verdict in its description.
 - [Exit codes](references/exit-codes.md): when a command fails, what to do for its exit code and
   `error.code`.
 - [Edit the skill](references/edit-the-skill.md): before you edit this skill or a feature file.
-- [Command output](references/command-output.md): the envelope's fields, `use`, and how to map a new
-  file.
 - [Publish the report](references/publish.md): at step 10 of Check a change.
 - [Preview setup](references/preview-setup.md) and [the prod check](references/prod-check.md):
   before you attach to `preview` or `prod`.
@@ -142,14 +140,14 @@ Read a feature's file before you run its journey.
 ## Read the envelope
 
 Each command prints one JSON envelope as its last line. Read `ok`, then `data` on success, or
-`error.code` and `error.hint` on failure. [Command output](references/command-output.md) lists the
-other fields and `--brief`. When a command fails, follow its row in
-[Exit codes](references/exit-codes.md).
+`error.code` and `error.hint` on failure.
+[Edit the skill](references/edit-the-skill.md#read-the-envelope) lists the other fields and
+`--brief`. When a command fails, follow its row in [Exit codes](references/exit-codes.md).
 
 ## Targets
 
 Push your edits to get them onto `preview`. They never reach `prod`. `use --target <target>` points
-every later command at a target; [Command output](references/command-output.md) says how.
+every later command at a target; [Edit the skill](references/edit-the-skill.md#targets) says how.
 
 <!-- repo: targets -->
 
@@ -189,9 +187,10 @@ Put code that every turn runs in its core paths.
 
 <!-- /repo -->
 
-Map each new file in the registry, as [Command output](references/command-output.md) says. Before
-you edit this skill or a feature file, read [Edit the skill](references/edit-the-skill.md). Run
-`bun verify lint` after each change to the skill, a feature file or the registry.
+Map each new file in the registry, as
+[Edit the skill](references/edit-the-skill.md#edit-the-skill-and-the-registry) says. Read it before
+you edit this skill or a feature file. Run `bun verify lint` after each change to the skill, a
+feature file or the registry.
 
 **Reply:** the PR link that `bun verify publish` returned in `data.pr.url`, and each feature you
 could not verify, with the command that failed and its `error.code`, or the end state you expected
