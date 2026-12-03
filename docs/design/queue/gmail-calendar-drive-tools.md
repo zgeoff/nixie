@@ -7,8 +7,8 @@
   under "Not built yet".
 
 nixie reads, searches and labels your Gmail, sends mail, and reads and changes your calendar and the
-Drive files you give it, through one Google connection. Every tool read asks Google live, inside the
-model's turn. Apart from the mail that the
+Drive files you give it, through one Google connection. Every tool read of mail, events or files
+asks Google live, inside the model's turn. Apart from the mail that the
 [Gmail poll](../../architecture/connectors/gmail-tools.md#arrivals) stores, the only copies of your
 mail, events or files that a tool keeps are in a call's own records: the text the call returned, and
 the card fields its `prepare` read. A change or a send runs as an

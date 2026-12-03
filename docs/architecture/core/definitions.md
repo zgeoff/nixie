@@ -29,11 +29,12 @@ two releases can give two snapshot hashes.
 A source has a probe and a snapshot. The probe returns a token that changes when the definitions
 change. A poll seeds when the token changed, when the last seed was refused, or when a seed is still
 due, such as for a skill that nixie wrote. The poll probes at the interval you set with
-`probe_interval_ms` in the definitions section, and sooner while it backs off after a failed probe.
-A snapshot holds the files by path relative to the definitions root, a revision, the content hash,
-and the paths the source skipped. The local path source is the one source built, and it lives in the
-module because it reaches nothing outside nixie. A plain directory has no commit, so the path source
-uses the content hash as both its revision and its probe token.
+`probe_interval_ms` in the definitions section. After a failed probe it retries with a backoff that
+never waits longer than that interval. A snapshot holds the files by path relative to the
+definitions root, a revision, the content hash, and the paths the source skipped. The local path
+source is the one source built, and it lives in the module because it reaches nothing outside nixie.
+A plain directory has no commit, so the path source uses the content hash as both its revision and
+its probe token.
 
 A git-sync sidecar checks each commit of the definitions repo out as a linked git worktree, and the
 path source reads that commit from the files git keeps beside the checkout, without running git.

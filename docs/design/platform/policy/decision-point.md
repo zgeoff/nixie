@@ -140,7 +140,8 @@ A web fetch declares no destination in the first build.
 You can consent to a call in your own direct message. Consent needs 2 checks, and both must pass:
 
 1. Code checks that every destination appears word for word in text you typed in the message that
-   started the current turn, or that a name you typed matches exactly one saved contact with that
+   started the current turn, or that a name you typed matches a place in the
+   [places directory](../../../architecture/policy/places.md#the-directory) that covers that
    destination. A pasted span never counts.
 2. The consent checker, a checker model that nixie always runs, confirms that you asked for this
    call. It sees your message with its pasted spans marked and the call as structured fields, never

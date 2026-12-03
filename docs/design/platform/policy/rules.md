@@ -123,7 +123,8 @@ canonical form of the whole definition set:
   list and their allowed destinations.
 - **Skills** sort by name, each with the content hash of its folder and its provenance, under the
   [skills architecture](../../../architecture/core/skills.md#the-pin).
-- **Policy** holds the rules sorted by ID, the complete tool declarations sorted by tool name, the
+- **Policy** holds the rules sorted by ID, the complete tool declarations sorted by tool name, each
+  place in the [places directory](../../../architecture/policy/places.md) with its trust level, the
   budget limits, and the versioned checker definitions. A checker definition holds its prompt hash
   and the model and adapter settings that affect its verdict, so a changed checker changes the
   snapshot.

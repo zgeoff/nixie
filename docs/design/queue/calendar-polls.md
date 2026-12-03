@@ -9,13 +9,14 @@
 
 Every 5 minutes, nixie asks Google Calendar what changed for each Google connection that may be
 polled. Each newly delivered change becomes one record. That record meets each open wait on its
-event, and fires each [task definition](../../architecture/core/definitions.md#task-definitions)
-whose `poll` trigger matches it, unless the fire skips. The records, the met waits, the fires and
-the service's cursor commit in one write transaction of the
+event. Each [task definition](../../architecture/core/definitions.md#task-definitions) whose `poll`
+trigger matches one or more changes of a batch fires once for that batch, unless the fire skips. The
+records, the met waits, the fires and the service's cursor commit in one write transaction of the
 [trigger core](../../architecture/core/triggers.md). A batch that fails to commit leaves the cursor
-where it was, so the next poll asks for the same changes again, and the dedupe keys repeat none. A
-task waits on one calendar event through a tool, and the wait also sees a change that arrived before
-it opened.
+where it was, so the next poll asks for the same changes again, and the dedupe keys repeat none.
+When Calendar refuses the cursor, the poll resyncs, and the [resync](#the-first-poll-and-a-resync)
+can miss a change. A task waits on one calendar event through a tool, and the wait also sees a
+change that arrived before it opened.
 
 This design uses the terms below. The linked docs define each one in full.
 
@@ -397,8 +398,9 @@ each poll event, in batch order. Step 4 runs once, after the last event.
   model read its text.
 - The release a rollback returns to answers `RECORD_NOT_FOUND` for a forget of either kind.
 - A payload holds the title, the organizer and the attendees only in its erasable fields. Its plain
-  fields hold Google's IDs, the `etag`, times and statuses. The projections hold IDs, flags and
-  times, and a cursor holds the sync token, which Google keeps opaque.
+  fields hold Google's IDs, the `etag`, times and statuses. The projections hold IDs, flags, a
+  wait's state and times. A cursor holds the sync token, which Google keeps opaque, and the time of
+  the connection's last good poll.
 - `trigger_polled` grows by one row per polled event. `trigger_keys` grows by one row per polled
   event, and one per poll fire or skip.
 
