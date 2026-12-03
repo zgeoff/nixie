@@ -26,16 +26,19 @@ RUN mkdir -p /out/bin \
     || exit 1; \
   done
 
+# the encoder's model files at a fixed revision, each checked against the checksum the repo
+# recorded; the download exits 1 on a file that differs, which fails the build. Copy only the
+# download script and its list first, so a source change leaves the download cached
+COPY adapters/encoder-onnx/model-files.txt adapters/encoder-onnx/model-files.txt
+COPY adapters/encoder-onnx/src/ adapters/encoder-onnx/src/
+RUN bun adapters/encoder-onnx/src/run-pinned-download.ts adapters/encoder-onnx/model-files.txt /out/encoder
+
 COPY . .
 
 # the release build exits 1 when the bundle holds a fault point ID, the test rule's ID or the test
 # sandbox
 RUN bun install --frozen-lockfile --ignore-scripts \
   && bun apps/server/src/run-release-build.ts /out/app
-
-# the encoder's model files at a fixed revision, each checked against the checksum the repo
-# recorded; the download exits 1 on a file that differs, which fails the build
-RUN bun adapters/encoder-onnx/src/run-pinned-download.ts adapters/encoder-onnx/model-files.txt /out/encoder
 
 # a bundle cannot inline a native addon, so onnxruntime-node sits beside it with its linux-x64
 # binary alone, and onnxruntime-common, the one package it loads
