@@ -2,8 +2,9 @@
 
 When something waits for the user, nixie sends a web push notice to every browser that asked for
 one, and updates that notice as [When a notice goes out](#when-a-notice-goes-out) describes. A
-notice holds a count, one fixed sentence and a link to the proposals page, and tapping it opens or
-focuses a window of nixie at that page. A notice holds no content: nothing in it names a task, a
+notice holds a count, one fixed sentence and a link to the proposals page. Tapping it opens that
+page in a new window, or moves an open window of nixie to it. When the browser refuses the move, the
+tap focuses that window where it was. A notice holds no content: nothing in it names a task, a
 person, an action, an amount or a time. The user's browser and its vendor's push service carry it.
 
 Read this doc before you change the `channels` module, the `push-webpush` adapter, the service
@@ -82,8 +83,8 @@ the window gathered.
   client shows nixie, and checks again each `batch_seconds`.
 - While a call's state is `live`, every window that would send waits and checks again each
   `batch_seconds`, even one for a quiet replacement or for a record that breaks through quiet hours.
-  The call's own device shows each card on its call screen. Once the call ends, the window plans
-  again by the rules above.
+  Once the call ends, the window plans again by the rules above. The client shows each card on the
+  call screen, as [the client](./client.md#the-call) describes.
 - A record that breaks through quiet hours, and arrives while the notifier reads what waits, makes
   it plan again at once.
 - nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless
@@ -98,9 +99,9 @@ gone, and the notifier removes the row by the generation it sent to, as
 [How a browser subscribes](#how-a-browser-subscribes) describes. A 429 or a 5xx is a retry, after
 the wait the push service names or a default wait, and the notifier tries again up to 3 times in
 all, sending only to the subscriptions that are still stored. Every other answer is a failure, and
-so is a post that gets no answer or that the proxy refuses. The notifier logs no failure. It logs
-`channels.subscription_removed` for a gone subscription, and `channels.send_failed` with the error's
-fields only when a sender throws, which the `push-webpush` adapter never does.
+so is a post that gets no answer or that the proxy refuses. The adapter returns each failure as a
+`failed` result, which the notifier never logs. The notifier logs `channels.subscription_removed`
+for a gone subscription, and `channels.send_failed` with the error's fields when a sender throws.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes

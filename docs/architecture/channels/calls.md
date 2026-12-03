@@ -184,9 +184,10 @@ on this module:
 - A device that cannot bring a call back within its own reconnect limit, counted from the first
   loss, shows it as `dropped` and hangs it up on the server. The server records the end as `you`
   only when that hang-up ends the call, and a call that already ended keeps its own reason.
-- A turn that makes a proposal ends on the `needs_approval` line and never waits for the answer. The
-  user answers on the card, which the [client](./client.md#the-call) shows on the call screen, and a
-  spoken answer approves nothing.
+- A turn that makes a proposal never waits for the answer. It ends on the `needs_approval` line,
+  unless it hit its turn limit, which ends it on the `couldnt_finish` line. The user answers on the
+  card, which the [client](./client.md#the-call) shows on the call screen, and a spoken answer
+  approves nothing.
 
 ## Records
 
@@ -215,10 +216,10 @@ The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call
 whose `startedBy` is `nixie` makes a `ringing` row, which `call.answered` moves to `connecting`, and
 `call.rang` changes no state. Every call starts `connecting`, because the one code path that starts
 a call writes `startedBy: 'you'`. A call is `live` once its first `call_minute` charge exists, and
-its minute count is the number of those charges, so no record marks the connection. The kinds
-`call.started`, `call.answered` and `call.ended` change the `tasks` live topic, because a call is a
-task in the task list. Every call kind that changes a call's state, and `call.reconnected`, also
-changes the `calls` topic, which `calls.get` reads under.
+its minute count is the number of its `call-day` charges, one per minute, so no record marks the
+connection. The kinds `call.started`, `call.answered` and `call.ended` change the `tasks` live
+topic, because a call is a task in the task list. Every call kind that changes a call's state, and
+`call.reconnected`, also changes the `calls` topic, which `calls.get` reads under.
 
 ## The call thread
 

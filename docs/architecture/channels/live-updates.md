@@ -138,8 +138,10 @@ A call has no stream of its own. The `calls` topic reaches a tab through the sam
 other topic, and the client reads `calls.get` again on it.
 
 A task that comes due on a schedule changes the task list with no write, so the `tasks` topic never
-fires for it. `tasks.list` returns `changesAt`, the earliest next run of a listed task, and the
-client reads the list again at that time, besides reading it on the `tasks` topic.
+fires for it. `tasks.list` returns `changesAt`, the earliest next run of a listed task that is not
+yet due, or null when there is none. The client sets a one-shot timer for that time, besides reading
+the list on the `tasks` topic. A browser timer holds at most about 24.8 days, so for a later time
+the client reads the list at that cap and sets the timer again.
 
 A forget of any kind, whether of a memory item, a moment or a note, turns stuck once it stays open
 long enough, with no write. The `erasure` root has no topic, and the web client reads

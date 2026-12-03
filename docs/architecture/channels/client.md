@@ -134,9 +134,9 @@ speech layer and its state. A change of route never ends the call, and a page lo
   proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
   so leaving the screen and coming back keeps the cards. Only the device that carries the call has
   the call's thread, so the card shows on its call screen and on no other device's. The card stays
-  on the approval digest, and the [notifier](./notices.md#when-a-notice-goes-out) holds notices
-  while the call is live. While the session's [passkey window](../policy/passkeys.md#the-window) is
-  closed, a card that needs the passkey shows the browser's passkey prompt over the call screen.
+  on the approval digest. When a card needs the passkey, the session's
+  [passkey window](../policy/passkeys.md#the-window) is closed and the user has a passkey, the
+  browser's passkey prompt shows over the call screen.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives
@@ -159,7 +159,8 @@ the device view's tabs included. A browser limits an HTTP/1.1 origin to 6 connec
 fill the slots and queue each later request. Serve nixie over HTTP/2.
 
 - **A topic invalidates its reads.** A `changed` event invalidates the reads under its topic's
-  query-key root. While the stream works, set no poll on a read that a topic covers. See
+  query-key root. While the stream works, set no poll on a read that a topic covers. Two reads break
+  this rule: `spend.counts` polls every 15 s, and the task list reads again at its `changesAt`. See
   [Live updates](./live-updates.md#topics) for the topic roots and their reads.
 - **A read in flight gives way to a new one.** An invalidation cancels a read of that topic that is
   in flight and reads again, so the page never keeps an answer from before the change.
@@ -175,8 +176,8 @@ fill the slots and queue each later request. Serve nixie over HTTP/2.
 - **A tab sends a beat.** A visible tab calls `sessions.shown` when it becomes visible and every 60
   s while it stays visible, and a tab in the background never calls it. A device page never calls
   it.
-- **A task due on a schedule.** The dashboard and the task page set a one-shot timer for the
-  `changesAt` time that `tasks.list` answers, and read the list again when it fires.
+- **A task due on a schedule.** The dashboard and the task page read `tasks.list` again at its
+  `changesAt`, as [Live updates](./live-updates.md#topics) sets.
 
 A live stream can die without the browser seeing it close, as when a phone sleeps or a proxy loses
 its upstream, so the client watches for that. The API writes a keepalive into a quiet stream, and
@@ -671,15 +672,15 @@ sentence of a rule change or a mandate, a mandate's rule fields, the rule that A
 and the mandates page. An action's sentence and a memory proposal's text stay plain, because they
 can hold the user's own words.
 
-A card shows the action as a sentence with its fields and why nixie asked. It also shows the
-proposal's task when the proposal has one, and, while the proposal is open, when it lapses. A
-routine card has a plain border and no label. An always-ask card has a heavy border and the label
-"Always asks", and a lifting card has an inverted frame and the label "Lifts the always-ask set". A
-rule proposal or a mandate is a lifting card when one of its rules allows with a lift or an
-always-ask effect, and an always-ask card otherwise. A `code.run` card also shows where the code
-runs, its network, its credentials, the skills it reads, and each input file it gets, by path and
-source. The card reads them from the `code` block of the proposal's body, and never shows the
-program or a file's contents.
+A card whose proposal has a body shows the action as a sentence with its fields and why nixie asked.
+Every card shows the proposal's task when the proposal has one, and, while the proposal is open,
+when it lapses. A routine card has a plain border and no label. An always-ask card has a heavy
+border and the label "Always asks", and a lifting card has an inverted frame and the label "Lifts
+the always-ask set". A rule proposal or a mandate is a lifting card when one of its rules allows
+with a lift or an always-ask effect, and an always-ask card otherwise. A `code.run` card also shows
+where the code runs, its network, its credentials, the skills it reads, and each input file it gets,
+by path and source. The card reads them from the `code` block of the proposal's body, and never
+shows the program or a file's contents.
 
 The card shows the approve label on its Approve button, and offers only the choices the host lists.
 A lifting row shows the rule's bounds before Approve takes effect. Always allow shows the rule it
@@ -754,8 +755,7 @@ and a Clear filters button. With no match, it shows the empty-group text.
 The dashboard reads the task list again on each `changed` event of the `tasks` topic, and when the
 page comes to the front. A task that wakes on a schedule changes with no write, so no topic
 announces it. The dashboard reads the list again at its `changesAt`, as
-[The live stream](#the-live-stream) describes. While the live stream works, this is the one timed
-read of a read that a topic covers.
+[The live stream](#the-live-stream) describes.
 
 Each task shows the controls that its runner offers and its state allows, as
 [controlling a task](./api.md#controlling-a-task) describes. Each control is a checked action, so a
