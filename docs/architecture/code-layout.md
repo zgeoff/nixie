@@ -70,10 +70,17 @@ split: `@heynixie/log`, `@heynixie/wire`, `@heynixie/tasks`, `@heynixie/policy`,
 `@heynixie/egress`, `@heynixie/tools` and `@heynixie/sessions` expose a subpath per area. A module
 that adds record kinds augments `@heynixie/log/records`, which re-exports the registry.
 [Decision 0058](../decisions/0058-a-shared-package-exposes-a-subpath-per-area.md) gives the reason.
-A package whose helpers other packages' tests use exports them as a second entry, `./test-utils`. A
-package that nothing imports, such as the fetch guest or the root suites, has no `exports` map. An
-`exports` map refuses every subpath it does not list, and `turbo boundaries` refuses a relative path
-into another package, so no package but a spike imports another package's internal files.
+
+A package whose helpers other packages' tests use lists `./test-utils`, pointing at
+`./src/test-utils/index.ts`, and most such packages list it beside their area subpaths or their `.`.
+The model gateway, which only tests import, lists `./test-utils` alone. `@heynixie/testing`, a lib
+made for tests, has no `./test-utils` and keeps its helpers under `.`. A few packages list other
+subpaths for test code. An adapter lists `./mocks` for the URL and the data of its mock API, the
+phone module lists `./fake` for its stand-in phone provider, and the connections and credentials
+modules list `./test-build` for the stores that the server's test build composes. A package that
+nothing imports, such as the fetch guest or the root suites, has no `exports` map. An `exports` map
+refuses every subpath it does not list, and `turbo boundaries` refuses a relative path into another
+package, so no package but a spike imports another package's internal files.
 
 Every external version lives once, in the root `workspaces.catalog`. A package writes `"catalog:"`
 for an external dependency and `"workspace:*"` for an internal one, and pins no version itself. The

@@ -66,20 +66,24 @@ as it was. A start that stops after the pause commits and before the marker goes
 already recorded, writes nothing, and removes the marker. Nothing takes a step on the restored data
 until a resume ([the pause after a restore](../core/pause.md#the-pause-after-a-restore)).
 
-The server adds each image in the manifest to impd before any part creates a sandbox, because a step
-that creates a sandbox on an image impd lacks would fail. The server sends no add for an image that
-impd holds under its name at the manifest's digest, so a token that may add no image still starts a
-release once impd's administrator has added that release's images. When impd refuses an add, the imp
-host part stays unready with the name of the image as its reason, and the retry's log line holds
-impd's answer, so a token that may not add images shows in the readiness report at start instead of
-as a refusal at a sandbox's first use.
+The server adds to impd each image in the manifest that an enabled part needs, after the restart
+sweep. The conversation imp and the sandbox runner start after the images, and the task runners
+after both, because a step that creates a sandbox on an image impd lacks would fail. A tool part,
+such as the worker or the code tool, starts earlier, because it creates a sandbox only when a call
+runs.
 
-The conversation imp starts after the images are added, on its image from the manifest, and the
-sandbox adapter replaces its sandbox when the image or the model profile changed. The memory checker
-starts next on the conversation image ([the checker](../memory/writes.md#the-checker)), and the
-memory store starts behind it. The store starts after the conversation imp, because a forget cleans
-up the conversation's sessions through it, and before any runner claims work, so every forget that a
-crash left pending completes before a turn can read the item
+The server sends no add for an image that impd holds under its name at the manifest's digest, so a
+token that may add no image still starts a release once impd's administrator has added that
+release's images. When impd refuses an add, the imp host part stays unready with the name of the
+image as its reason, and the retry's log line holds impd's answer, so a token that may not add
+images shows in the readiness report at start instead of as a refusal at a sandbox's first use.
+
+The conversation imp starts on its image from the manifest, and the sandbox adapter replaces its
+sandbox when the image or the model profile changed. The memory checker starts next on the
+conversation image ([the checker](../memory/writes.md#the-checker)), and the memory store starts
+behind it. The store starts after the conversation imp, because a forget cleans up the
+conversation's sessions through it, and before any runner claims work, so every forget that a crash
+left pending completes before a turn can read the item
 ([forgetting](../memory/store.md#forgetting)). The seed runs after the memory store, so a release's
 new definitions apply to the turns it runs. A record of the start follows the seed, so the
 conversation hears of the restart
@@ -186,10 +190,12 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   name is no leak inside that path. A path covers only the name of its feature, and the test fails
   on an owned path that holds none.
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
-  server fills each list in a function that runs before any part starts, and most functions leave
-  their list empty when its feature is off. Three do not: `fillProposalKinds` and
-  `fillCodingVocabulary` read no config and always add their entries, and `fillDefinitionSections`
-  always keeps the `mcp/` folder. The functions fill these lists:
+  server fills each list in a function of its own, and most functions leave their list empty when
+  its feature is off. `startServer` calls each function before the writer opens, except
+  `fillSpendLists`, which runs when the server builds the API's context. Three of them fill their
+  list whatever the config: `fillProposalKinds` and `fillCodingVocabulary` read no config and always
+  add their entries, and `fillDefinitionSections` always keeps the `mcp/` folder. The functions fill
+  these lists:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
   - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
@@ -210,13 +216,12 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
     projections and record kinds belong to the spend module, and a deployment with no section still
     folds them, so a section that is added later finds the stop as it was left.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
-    folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
-    manifest keeps there still loads.
+    folders. While MCP is off it still lists `mcp/` as a definitions folder, as
+    [the definitions format](../core/definitions.md#the-definitions-format) describes.
   - `fillProposalKinds` fills the proposals module's added kinds with the `mcp` family, which the
     inbox note of a settled proposal names "MCP change". It adds the family whether MCP is on or
     off, so a rebuild of the proposals table keeps the MCP rows that an earlier run wrote. The
     feature procedures supply the family's handler only with MCP.
-
   - `fillCodingVocabulary` in the coding module fills the `coding` context of a rule and of a policy
     decision, with the label that a rendered rule uses, and the `coding` kind of sandbox, which
     holds grants beside its allowed egress. A coding-off deployment lists them too, so a stored
@@ -224,14 +229,16 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
 
   The root also fills the API's session hooks, which keep each feature's rows in step with a
   session, and its feature procedures, which supply the calls, devices, MCP and spend procedures and
-  the proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
-  sessions, which name the coding session that a task in an approval chain binds, and the coding
-  record topics are registered only then. The mail record topics are registered only when mail is
-  on, and the spend record topics only when the `spendStop` section is there. A topic marks each
-  record that commits, and a feature that is off commits none of its records, while its projections
-  still fold the records it wrote before. Core names no inbox kind of calls or devices: the root
-  fills in which of their records are in the inbox and which wake a task. A list is global to the
-  process, so reset each list that a test sets when the test ends.
+  the proposal handler of the `mcp` family. When coding is on, the server also fills the API's chain
+  sessions as it builds the API's context, which name the coding session that a task in an approval
+  chain binds. When the writer opens, the server registers the coding record topics only when coding
+  is on, the mail record topics only when mail is on, and the spend record topics only when the
+  `spendStop` section is there. The writer adds the registered topics of each record it appends to
+  the transaction's pending set, and publishes that set after the commit. A feature that is off
+  commits none of its records, while its projections still fold the records it wrote before. Core
+  names no inbox kind of calls or devices: the root fills in which of their records are in the inbox
+  and which wake a task. A list is global to the process, so reset each list that a test sets when
+  the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
@@ -265,15 +272,15 @@ readiness parts never change the liveness answer.
 Readiness sorts its parts into three tiers, because the probe that reads it takes nixie out of its
 Service, and nixie runs as the only endpoint there:
 
-| Part               | Tier       | Ready when                                                  |
-| ------------------ | ---------- | ----------------------------------------------------------- |
-| database           | readiness  | Migrations finished and the integrity check at start passed |
-| definitions        | readiness  | The last seed applied, with no refused snapshot pending     |
-| imp host           | dependency | impd answers, and every image in the manifest is added      |
-| conversation imp   | dependency | Its sandbox started and the runners started                 |
-| disk               | dependency | The data volume is under the fill limit                     |
-| backups            | dependency | A backup set published within twice the backup interval     |
-| conversation turns | advisory   | The conversation's turns are not failing                    |
+| Part               | Tier       | Ready when                                                        |
+| ------------------ | ---------- | ----------------------------------------------------------------- |
+| database           | readiness  | Migrations finished and the integrity check at start passed       |
+| definitions        | readiness  | The last seed applied, with no refused snapshot pending           |
+| imp host           | dependency | impd answers, and every image that an enabled part needs is added |
+| conversation imp   | dependency | Its sandbox started and the runners started                       |
+| disk               | dependency | The data volume is under the fill limit                           |
+| backups            | dependency | A backup set published within twice the backup interval           |
+| conversation turns | advisory   | The conversation's turns are not failing                          |
 
 A readiness part that fails makes the status unready and the answer 503, so the probe takes nixie
 out of its Service. The runners keep claiming work while nixie is out of its Service. After a
@@ -316,16 +323,19 @@ API, the web UI and the health endpoint keep answering while the conversation re
 
 ## Logs
 
-nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes, and a
-failure line adds the error's name. A failure line adds the error's message only where the message
-cannot quote the turn's work, and the end of this section names the lines that do. Message text,
-tool arguments and tool results never reach a log line, because a line that copied them would keep
-them after their key is gone ([erasable fields](../core/erasable-fields.md)). The logger passes each
-event to LogTape. nixie's formatter writes the time, the event name and any level other than info
-ahead of the fields, and drops any field named time, event or level, so a field never overwrites
-them. The formatter writes only fields that hold one value, so an object or a list never reaches a
-line. Each line goes to stdout before the logging call returns, so it lands in order with what a
-command prints, and none waits in a buffer when the process exits.
+nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes. Most
+failure lines add the error's name and message, such as a start step's retry with impd's answer, and
+a failure to speak an answer on a phone call logs the message alone. A task's step error logs the
+error's name with the host's or the model API's own detail in place of the message, as described at
+the end of this section. Message text, tool arguments and tool results never reach a log line,
+because a line that copied them would keep them after their key is gone
+([erasable fields](../core/erasable-fields.md)). Error text that the model API or the SDK returns is
+the one exception. The logger passes each event to LogTape. nixie's formatter writes the time, the
+event name and any level other than info ahead of the fields, and drops any field named time, event
+or level, so a field never overwrites them. The formatter writes only fields that hold one value, so
+an object or a list never reaches a line. The logger hands each line to stdout before the logging
+call returns, so it lands in order with what a command prints. The process does not wait for stdout
+to drain when it exits, so a line that a slow reader has not taken yet can be lost.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log
@@ -342,12 +352,15 @@ seeded yet. A seed logs its result with the revision, the content hash and the s
 definitions in force afterwards, so a refused seed shows the last good seed, and the revision traces
 a behaviour to a commit of the definitions. A refused seed adds its error's name and message, such
 as a definitions directory that is not checked out yet, because the name alone leaves the cause to
-guesswork. A step error logs the task, the step, the errors in a row, the task's next state, its
-retry time and the error's name, so the log shows a failure that a retry hid. The error's message
-stays on the task's thread, because it may quote a provider's reply or the model's input. A sandbox
-host error adds the call that failed, the host's code and the host's own message, such as impd
-refusing a wake because its memory budget is full, because that text names the failure and never
-quotes the turn's work.
+guesswork.
+
+A step error logs the task, the step, the errors in a row, the task's next state, its retry time and
+the error's name, so the log shows a failure that a retry hid. The error's message stays on the
+task's thread, because it may quote a provider's reply or the model's input. A sandbox host error
+adds the call that failed, the host's code and the host's own message, such as impd refusing a wake
+because its memory budget is full, because that text names the failure and never quotes the turn's
+work. A model API error adds its kind and the detail of the API's error, which can carry the error
+text that the API or the SDK returned.
 
 ## Stopping
 

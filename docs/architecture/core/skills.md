@@ -1,9 +1,9 @@
 # Skills
 
 A skill is a procedure from the user's [definitions](./definitions.md) in the Agent Skills format: a
-folder with a `SKILL.md` and the files it refers to. A task keeps the skill versions it started
-with, a conversation, job run or worker run that has skills sees a catalog of them in its system
-prompt, and a skill grants nothing, so every action it describes still passes
+folder with a `SKILL.md` and the files it refers to. A task keeps the skill versions it pinned, a
+conversation, job run or worker run that has skills sees a catalog of them in its system prompt by
+default, and a skill grants nothing, so every action it describes still passes
 [the decision point](../policy/decision-point.md) as an ordinary tool call. `modules/skills` owns
 the pins, the catalog and the skill tools.
 
@@ -29,9 +29,11 @@ The conversation, each job run and each worker run has a skill list beside its t
   shares its caller's thread and so its pin, and a reload from the worker would move the caller's
   pin.
 
-A skill off the list stays out of the catalog, and `skill.read`, both reload tools and the code
-tool's `skills` argument refuse it. The tools take their list from one reader in the server,
-`readRunSkillList`, so a tool and a catalog never disagree.
+In a job run or a worker run, a skill off the list stays out of the catalog, and `skill.read`, both
+reload tools and the code tool's `skills` argument refuse it. The tools take that list from
+`readRunSkillList` in the server, and the catalog filters the pin by the same list. The conversation
+reads its whole pin instead. A skill that left the manifest's list but stays pinned still shows in
+the conversation's catalog and tools, and `skill.reload` with that name removes it.
 
 ## The pin
 
@@ -44,9 +46,10 @@ Before the first seed, a task has no skills and records no pin.
 
 A job's task keeps one pin across its job runs, on the task's thread, and each job run sees the
 pinned skills that are on its list. When a definition version starts its endpoint, each skill on its
-list that the pin lacks joins the pin at the version in force, and a skill that left the list drops
-out of the job run. A skill the pin already holds keeps its version until `skill.reload` or
-`skill.reload_all` moves it. A worker run reads the pin of the thread it shares with its caller.
+list that the pin lacks and the definitions in force hold joins the pin at the version in force. A
+skill that left the list stays in the pin, and the job run's catalog and tools leave it out. A skill
+the pin already holds keeps its version until `skill.reload` or `skill.reload_all` moves it. A
+worker run reads the pin of the thread it shares with its caller.
 
 The conversation is one long task, so its pin holds until a reload tool moves it on, as
 [the skill tools](#the-skill-tools) describes. Each conversation [step](./tasks.md#steps) reads the
@@ -56,11 +59,13 @@ pin.
 
 ## The catalog
 
-The conversation's system prompt holds the catalog right after the persona. A job run's
-[task prompt](../../guides/overriding-a-prompt.md) holds it after the frame, and a worker's system
-prompt holds it after the worker's instructions. The catalog opens with a short head on how to use a
-skill, then gives one line per listed skill with its name and description, in name order. A run with
-no skills gets no catalog.
+By default the conversation's system prompt holds the catalog right after the persona. A job run's
+system prompt is its [task prompt](../../guides/overriding-a-prompt.md), which holds the catalog
+after the frame, and a worker's system prompt holds it after the worker's instructions. An override
+of the conversation's or a task's prompt can move the catalog or leave it out, and a worker's prompt
+has no override. The catalog opens with a short head on how to use a skill, then gives one line per
+skill whose description fits the cap, with its name and description, in name order. A conversation,
+job run or worker run with no skills gets no catalog.
 
 The catalog has a cap in tokens. The harness of the [model profile](./model-profiles.md#harnesses)
 reports the context window, and the cap is a share of that window, which the `skills` section of the
@@ -71,16 +76,19 @@ share, or a profile with a larger window, raises the cap, so more skills keep th
 with no change to the pin. A harness that reports no window leaves a job run's or a worker's catalog
 uncut.
 
-The catalog changes only when the pin moves or when a restart changes its cap, so the
-[prompt cache](../memory/context.md) holds from turn to turn between those changes.
+The server renders the catalog from the pin, the skill list, the share in the configuration and the
+context window of the model that runs, and a worker takes the window of the model it selects. The
+catalog stays the same from turn to turn while those inputs stay the same, so the
+[prompt cache](../memory/context.md) can hold.
 
 ## The skill tools
 
 The conversation's tool endpoint serves four skill tools: `skill.read`, `skill.reload`,
 `skill.reload_all` and `skill.write`. It serves a fifth, `skill.vendor`, when the deployment exports
 to a definitions repo, as [the export](./definitions.md#the-export-to-the-definitions-repo)
-describes. `skill.read`, `skill.reload` and `skill.reload_all` act only on a skill that the calling
-caller's list and pin hold.
+describes. In a job run or a worker run, `skill.read`, `skill.reload` and `skill.reload_all` act
+only on a skill that both the run's skill list and its pin hold. In the conversation, they act on
+any skill that its pin holds.
 
 A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
 and the code tool, which mounts a listed skill under `/skills/<name>/`. A definition that lists none
