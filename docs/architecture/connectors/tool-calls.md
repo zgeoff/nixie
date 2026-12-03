@@ -63,8 +63,8 @@ On every profile, Claude or not, the guest gives the CLI the `ToolSearch` tool, 
 search. The CLI then leaves each marked tool out of the request's `tools`, and names it in a note to
 the model. The model loads a tool by searching for it, and the tool joins the request in full from
 the next call on. The model calls it through the endpoint as before, so the scope check and the
-decision point see the same call. A turn with no tool server gets no `ToolSearch`, so it has no tool
-to load. On a profile outside Claude, the
+decision point see the same call. A turn with no tool server gets no `ToolSearch`, because it has no
+tool to load. On a profile outside Claude, the
 [request rewriter](../core/conversation-turns.md#the-request-rewriter) drops the placeholder tool
 that the CLI adds for the deferred tools.
 

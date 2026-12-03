@@ -257,7 +257,7 @@ from each model request, so the model sees only nixie's system prompt
 also state a `provider_pin`, and the rewriter then adds a provider order that keeps the prompt cache
 on that one upstream provider. The conversation on such a profile gets the same tool search as on a
 Claude profile, and the rewriter drops the placeholder tool that the CLI adds for the deferred
-tools. Its context size comes from each call's final usage.
+tools. The conversation's context size comes from each call's final usage.
 
 The schema refuses 3 cases at the config's load:
 
