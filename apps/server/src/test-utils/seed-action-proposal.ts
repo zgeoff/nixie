@@ -2,10 +2,11 @@ import type { APIContext } from '@heynixie/api';
 import type { JSONObject } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { writeActionProposal } from '@heynixie/policy/action';
+import type { Effect } from '@heynixie/policy/rules';
 
 export interface ActionProposalSeed {
   readonly tool: string;
-  readonly effects: readonly string[];
+  readonly effects: readonly Effect[];
   readonly input: JSONObject;
 }
 

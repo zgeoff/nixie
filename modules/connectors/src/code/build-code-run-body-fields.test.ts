@@ -24,7 +24,7 @@ test.each([
   [{ path: 'orders.csv', note: 'k3p9m2x7qa' }, 'note'],
   [{ path: 'logo.png', image: 'm4x8q2k7pa' }, 'image'],
   [{ path: 'page.txt', page: 'p7' }, 'page'],
-])('it shows the input file %j with the source %s and no ID', (file, source) => {
+] as const)('it shows the input file %j with the source %s and no ID', (file, source) => {
   expect(
     buildCodeRunBodyFields({
       tool: 'code.run',

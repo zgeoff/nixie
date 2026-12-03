@@ -227,7 +227,7 @@ test('#approvals.answerProposal approves an always-ask row from a session that a
     tokenDelivery: 'bearer',
   });
 
-  invariant(enrolled.token, 'a bearer enrolment returns a token');
+  invariant(typeof enrolled.token === 'string', 'a bearer enrolment returns a token');
 
   const tabletClient = buildTestClient(ctx.api.url, enrolled.token, ctx.origin);
 
