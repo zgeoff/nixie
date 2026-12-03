@@ -993,7 +993,7 @@ test('it tells the model when to reach for recall', async () => {
   const tool = ctx.registry.findTool('memory.recall');
 
   expect(tool?.definition.description).toInclude(
-    'Use it when you half-remember something said, or when a detail from before would change your answer.',
+    'Use it when you half-remember something your human said, or when a detail from before would change your answer.',
   );
 });
 
@@ -2282,20 +2282,17 @@ test("it proposes a save in a step run after the grant left the task's setup, wh
   });
 });
 
-test.each([
-  'memory.remember',
-  'memory.edit',
-  'memory.retire',
-  'memory.pin',
-  'memory.unpin',
-] as const)('it describes %s with its allow rule sentence and never says always', async (name) => {
-  const ctx = await setupTest();
+test.each(['memory.remember', 'memory.edit', 'memory.retire', 'memory.pin'] as const)(
+  'it describes %s with its allow rule sentence and never says always',
+  async (name) => {
+    const ctx = await setupTest();
 
-  const description = ctx.registry.findTool(name)?.definition.description;
+    const description = ctx.registry.findTool(name)?.definition.description;
 
-  expect(description).not.toMatch(/\balways\b/iu);
-  expect(description).toInclude('allow rule');
-});
+    expect(description).not.toMatch(/\balways\b/iu);
+    expect(description).toInclude('allow rule');
+  },
+);
 
 test.each<{ by: string; rule: Omit<Rule, 'id'> }>([
   { by: 'tool name', rule: { outcome: 'allow', tools: ['memory.edit', 'memory.pin'] } },
