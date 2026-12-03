@@ -1,10 +1,11 @@
 # Notices
 
-When something waits for the user and no client shows nixie, nixie sends a web push notice to every
-browser that asked for one. A notice holds a count, one fixed sentence and a link to the proposals
-page, and tapping it opens the installed app there. A notice holds no content: nothing in it names a
-task, a person, an action, an amount or a time. The user's browser and its vendor's push service
-carry it.
+nixie sends a web push notice to every browser that asked for one when something waits for the user,
+and replaces that notice when what waits changes, as
+[When a notice goes out](#when-a-notice-goes-out) describes. A notice holds a count, one fixed
+sentence and a link to the proposals page, and tapping it opens the installed app there. A notice
+holds no content: nothing in it names a task, a person, an action, an amount or a time. The user's
+browser and its vendor's push service carry it.
 
 Read this doc before you change the `channels` module, the `push-webpush` adapter, the service
 worker or the notices page. For the sessions that a subscription belongs to, read the [API](api.md)
@@ -94,11 +95,12 @@ The notifier remembers the notice on screen, and a restart forgets it.
 ## When a push fails
 
 The `push-webpush` adapter answers each send with a status. A 404 or a 410 means the subscription is
-gone, and the notifier removes the row that holds the same endpoint and keys, so an answer about an
-old subscription never deletes the one that replaced it. A 429 or a 5xx is a retry, after the wait
-the push service names or a default wait, and the notifier tries again up to 3 times in all, sending
-only to the subscriptions that are still stored. Every other answer is a failure, and so is a post
-that gets no answer or that the proxy refuses. The notifier logs a failure by status alone.
+gone, and the notifier removes the row by the generation it sent to, as
+[How a browser subscribes](#how-a-browser-subscribes) describes. A 429 or a 5xx is a retry, after
+the wait the push service names or a default wait, and the notifier tries again up to 3 times in
+all, sending only to the subscriptions that are still stored. Every other answer is a failure, and
+so is a post that gets no answer or that the proxy refuses. The notifier logs a failure by status
+alone.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes

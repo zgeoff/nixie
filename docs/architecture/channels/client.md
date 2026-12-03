@@ -159,8 +159,9 @@ the device view's tabs included. A browser limits an HTTP/1.1 origin to 6 connec
 fill the slots and queue each later request. Serve nixie over HTTP/2.
 
 - **A topic invalidates its reads.** A `changed` event invalidates the reads under its topic's
-  query-key root. While the stream works, set no poll on a read that a topic covers. See
-  [Live updates](./live-updates.md#topics) for the topic roots and their reads.
+  query-key root. While the stream works, set no poll on a read that a topic covers, except the
+  dashboard's reread of `task.list` at its `changesAt`. See [Live updates](./live-updates.md#topics)
+  for the topic roots and their reads.
 - **A read in flight gives way to a new one.** An invalidation cancels a read of that topic that is
   in flight and reads again, so the page never keeps an answer from before the change.
 - **A first open or a reconnect invalidates every topic,** because a `changed` event carries no
@@ -267,7 +268,8 @@ word a reset's line. The removed record stays in view with that line until the v
 A reply that a void record names, or that sits in a step which ended in an error or an interruption,
 shows muted, with the label "Not sent: this attempt failed, and Nix tried again" and the step's
 cause when the client knows it. It has no retry control. A voided reply never counts as the answer
-to a message of the user's, so the spinner keeps showing, and a sent file never shows under it.
+to a message of the user's, so it never stops the spinner on its own, and a sent file never shows
+under it.
 
 The view shows each reply as its record arrives, while the turn still runs, in the order of the
 records. A message of the user's that lands while the model writes a reply sorts before that reply.
@@ -693,8 +695,9 @@ now, so one more tap approves what the user saw last.
 The approvals page lists the groups of `listItems` and keeps a row that leaves the list as a
 collapsed line with its state. "Approve selected" and "Approve all routine" send `answerProposals`
 for routine action rows against the hash the page first showed, in calls of at most 100 answers, and
-each row settles alone. Memory, always-ask, lifting and deferred rows never join a batch. The
-Deferred group is collapsed.
+each row settles alone. A row whose hash moved since the page showed it comes back refused, and the
+page asks the user to open it and check it. Memory, always-ask, lifting and deferred rows never join
+a batch. The Deferred group is collapsed.
 
 ## The task dashboard
 
