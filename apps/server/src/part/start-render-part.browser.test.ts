@@ -95,12 +95,8 @@ test('it draws a preview of a device of 1872 by 1404 pixels at a pixel ratio of 
 
   await waitForCondition(ctx.probeSandboxGone);
 
-  const picture = outcome.status === 'ok' ? outcome.images?.[0] : undefined;
-
-  expect({
-    result: outcome.status === 'ok' ? outcome.result : null,
-    size: picture === undefined ? null : readPNGSize(picture.bytes),
-  }).toStrictEqual({
+  expect(outcome).toStrictEqual({
+    status: 'ok',
     result: {
       device: device.deviceID,
       width: 1872,
@@ -109,15 +105,21 @@ test('it draws a preview of a device of 1872 by 1404 pixels at a pixel ratio of 
       errors: [],
       picture: 'shown',
     },
-    size: { width: 1872, height: 1404 },
+    images: [
+      {
+        mediaType: 'image/png',
+        bytes: expect.toSatisfy((bytes: Uint8Array) =>
+          Bun.deepEquals(readPNGSize(bytes), { width: 1872, height: 1404 }),
+        ),
+      },
+    ],
   });
 });
 
-// A preview of 8000 by 6000 pixels took up to 5.3 s on CI, so each row is larger than any real
-// screen in one direction only.
 test.each([
   { width: 8000, height: 600 },
   { width: 600, height: 8000 },
+  { width: 8000, height: 6000 },
 ])('it draws a picture of a device of $width by $height pixels', async (row) => {
   const ctx = await setupTest();
   const device = await ctx.devices.seed.screenOnDevice();
@@ -126,12 +128,8 @@ test.each([
 
   const outcome = await ctx.devices.call('device.preview', { device: device.deviceID });
 
-  const picture = outcome.status === 'ok' ? outcome.images?.[0] : undefined;
-
-  expect({
-    result: outcome.status === 'ok' ? outcome.result : null,
-    size: picture === undefined ? null : readPNGSize(picture.bytes),
-  }).toStrictEqual({
+  expect(outcome).toStrictEqual({
+    status: 'ok',
     result: {
       device: device.deviceID,
       width: row.width,
@@ -140,7 +138,14 @@ test.each([
       errors: [],
       picture: 'shown',
     },
-    size: { width: row.width, height: row.height },
+    images: [
+      {
+        mediaType: 'image/png',
+        bytes: expect.toSatisfy((bytes: Uint8Array) =>
+          Bun.deepEquals(readPNGSize(bytes), { width: row.width, height: row.height }),
+        ),
+      },
+    ],
   });
 });
 
@@ -151,9 +156,13 @@ test('it draws a render at the exact pixel size of a device of an odd width', as
     buildMockRenderRequest({ width: 1873, height: 1404, pixelRatio: 2 }),
   );
 
-  const size = outcome.kind === 'picture' ? readPNGSize(outcome.png) : outcome;
-
-  expect(size).toStrictEqual({ width: 1873, height: 1404 });
+  expect(outcome).toStrictEqual({
+    kind: 'picture',
+    png: expect.toSatisfy((bytes: Uint8Array) =>
+      Bun.deepEquals(readPNGSize(bytes), { width: 1873, height: 1404 }),
+    ),
+    refused: [],
+  });
 });
 
 test('it makes no network request for a page that asks for a URL of its own', async () => {
@@ -169,9 +178,10 @@ test('it makes no network request for a page that asks for a URL of its own', as
 
   const outcome = await ctx.render.draw(buildMockRenderRequest({ script }));
 
-  const refused = outcome.kind === 'picture' ? outcome.refused : null;
-
-  expect({ hits: probe.hits, refused }).toStrictEqual({ hits: [], refused: [probe.url] });
+  expect({ hits: probe.hits, outcome }).toStrictEqual({
+    hits: [],
+    outcome: { kind: 'picture', png: expect.any(Uint8Array), refused: [probe.url] },
+  });
 });
 
 test('it draws the page a region holds in the preview, with its retained message from the bridge', async () => {
@@ -205,7 +215,9 @@ test('it draws the page a region holds in the preview, with its retained message
 
   const outcome = await ctx.devices.call('device.preview', { device: device.deviceID });
 
-  const picture = outcome.status === 'ok' ? outcome.images?.[0] : undefined;
+  invariant(outcome.status === 'ok');
+
+  const picture = outcome.images?.[0];
 
   invariant(picture !== undefined);
 
