@@ -52,21 +52,35 @@ export function buildProposalsPendingTool(deps: ProposalsToolDeps): ToolDefiniti
   return {
     name: 'proposal.list_pending',
     description:
-      "Lists the proposals that still wait for the owner's review: yours, and those of every task " +
-      'you started. Each row has its ID, its family, the task that made it and when it lapses. A ' +
-      'memory row shows its change, gist, topic and why it waits; pass text to add its full ' +
-      'text. Read it before you propose, so you never propose what already waits. Only the owner ' +
-      'approves or declines a proposal.',
+      "Lists the proposals that still wait for {{ owner.name }}'s review, yours and those of " +
+      'every task you started, each with its ID, family, the task that made it, when it ' +
+      'lapses and whether {{ owner.name }} has seen it. A memory row adds its change, gist, ' +
+      'topic and why it waits, and any other row the line its card shows. Use it before you ' +
+      'propose, so you never propose what already waits, and to find one to take back with ' +
+      'proposal.withdraw. Only {{ owner.name }} approves or declines a proposal.',
     input: {
       type: 'object',
       properties: {
         by: {
           type: 'string',
           enum: ['me', 'tasks'],
-          description: 'me lists your own, tasks lists those of the tasks you started',
+          description:
+            'me for your own proposals, or tasks for those of the tasks you started. Leave it ' +
+            'out for both.',
         },
-        family: { type: 'string', enum: [...families] },
-        text: { type: 'boolean', description: 'add the full proposed text to memory rows' },
+        family: {
+          type: 'string',
+          enum: [...families],
+          description:
+            'Only proposals of one kind: action for a call that waits, memory, skill, ' +
+            'rule_change for a mandate, mcp for an outside server or tool, or prompt. Leave it ' +
+            'out for every kind.',
+        },
+        text: {
+          type: 'boolean',
+          description:
+            'true to add the full proposed text to memory rows. Leave it out to skip it.',
+        },
       },
       additionalProperties: false,
     },

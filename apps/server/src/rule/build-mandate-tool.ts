@@ -21,27 +21,22 @@ const memoryArgumentLines = Object.entries(memoryRuleArguments)
 // ones that the memory tools declare, which a test checks against their input schemas.
 export function buildMandateDescription(maxHours: number): string {
   return (
-    'Proposes a mandate: allow rules that last until a set time and then end on their own, such ' +
-    'as full authority over calendar invites today. The owner approves it on a card before any ' +
-    'rule takes effect. ' +
-    `A mandate lasts at most ${maxHours} hours from the proposal. With no expires, it ends at the ` +
-    "next midnight in the user's time zone. " +
-    'For memory, a rule by tool name (memory.remember, memory.edit, memory.retire, memory.pin) and ' +
-    'a rule by effect (memory_write) cover the same writes, and an allow rule that covers a write ' +
-    'applies it at once with a notice; a write that no rule covers waits for review. A rule that ' +
-    'covers memory.edit also covers memory.retopic, which re-files a topic or a list of items. A rule that ' +
-    'checks no subject leaves self-notes uncovered: add a check that subject is self to cover ' +
-    'them. A write from a photo needs a check on an image argument. memory.unpin has the note ' +
-    'effect, so only a rule by its tool name reaches it. The arguments that a rule can check, by ' +
-    `tool: ${memoryArgumentLines}. ` +
-    'Example for memory tidy-up: one rule with tools memory.edit, memory.retire and memory.pin, ' +
-    'and one rule with tools memory.remember and memory.edit and a check that subject eq self. ' +
-    'A rule may carry a cel condition and then needs a note that says what the condition means in a sentence. ' +
-    'The condition reads tool, effects, context, definition, args (the call input, without the free-text content arguments), destinations, sources and now, ' +
-    'and may use comparisons, && || !, in, size, has, startsWith, endsWith, contains, lowerAscii, exists and all on a list, and the timestamp methods ' +
-    'getHours, getMinutes, getDayOfWeek, getDate, getMonth and getFullYear with a zone string, such as now.getHours("Europe/London") < 17. ' +
-    'A condition that reads a missing argument errors, and the call then asks. ' +
-    'The result lists in memoryGaps the memory writes that each rule will not cover.'
+    'Proposes a mandate, a set of allow rules that end on their own at a set time, such as ' +
+    'full authority over calendar invites today, and returns its ID, its expiry and each ' +
+    'rule in words. Use it when {{ owner.name }} wants you to act without asking for a ' +
+    'while. To trust a website or an address for good, use place.propose. Check rule.list ' +
+    'first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} ' +
+    'approves it on a card before any rule takes effect. A mandate lasts at most ' +
+    `${String(maxHours)} hours, and ends at the next midnight when expires is left out. ` +
+    'For memory, a rule by tool name, with memory.remember, memory.edit, memory.retire or ' +
+    'memory.pin, covers the same writes as a rule by the effect memory_write, and a write no ' +
+    'rule covers waits for review. A rule that covers memory.edit also covers ' +
+    'memory.retopic. Self-notes need a check that subject eq self, a write from a photo ' +
+    'needs a check on an image argument, and memory.unpin needs a rule by its tool name. ' +
+    `The arguments a rule can check, by tool: ${memoryArgumentLines}. For a memory tidy-up, ` +
+    'propose one rule with tools memory.edit, memory.retire and memory.pin, and one with ' +
+    'tools memory.remember and memory.edit and a check that subject eq self. memoryGaps ' +
+    'lists the memory writes each rule leaves uncovered.'
   );
 }
 

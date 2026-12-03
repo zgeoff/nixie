@@ -9,6 +9,7 @@ import { mailAddressPattern } from '../parse/mail-address-pattern';
 import { readMailFields } from '../store/read-mail-fields';
 import { readMailRow } from '../store/read-mail-row';
 import type { MailContext } from '../types';
+import { mailMessageInput } from './mail-message-input';
 
 export type MailSendKind = 'send' | 'reply';
 
@@ -19,8 +20,9 @@ const replyWakeSchema = {
   type: 'string',
   pattern: durationPattern,
   description:
-    'how long a reply to this mail wakes you, such as 30m or 7d; off for no reply rule. It ' +
-    "defaults to the deployment's reply expiry, and the approval card shows it.",
+    'How long a reply to this mail wakes you, from 1m to 3650d, such as 30m or 7d, or off ' +
+    'for no reply rule. Leave it out for the usual length, which is 7d unless the ' +
+    'deployment sets another.',
 } as const;
 
 const filesSchema = {
@@ -28,9 +30,21 @@ const filesSchema = {
   items: { type: 'string' },
   maxItems: 10,
   description:
-    'file IDs of this thread to attach, up to 10 and 25 MiB in all, such as one that ' +
-    'mail.save_attachment or a code run made',
+    'Up to 10 files of this conversation to attach, 25 MiB in all, by file ID, such as one ' +
+    'that mail.save_attachment or code.run made: ["f7k2m9p4qa"]. Leave it out for none.',
 } as const;
+
+const textSchema = {
+  type: 'string',
+  minLength: 1,
+  maxLength: maxTextLength,
+  description: 'The plain text of the mail, up to 100,000 characters.',
+} as const;
+
+const sendNote =
+  "It waits for {{ owner.name }}'s review when a recipient is not yet trusted. The result " +
+  'holds the sent mail, its thread and the reply rule, which wakes you when someone ' +
+  "answers, when it finishes within a few seconds, and the action's ID otherwise.";
 
 const replyInputSchema = z.strictObject({ message: z.string() });
 
@@ -43,12 +57,18 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
     name,
     description:
       kind === 'send'
-        ? 'Sends a new mail from your own address. The send is queued, and the call returns the ' +
-          "action's ID. Once it runs, its outcome holds the sent mail, its thread and the reply " +
-          'rule that wakes you when someone answers.'
-        : 'Replies to a mail of your own mailbox, in its thread, from your own address. The ' +
-          "reply is queued, and the call returns the action's ID. Once it runs, its outcome holds " +
-          'the sent mail, its thread and the reply rule that wakes you when someone answers.',
+        ? [
+            "Sends a new mail from your own address, nixie's own mailbox. Use it to write to " +
+              'someone who is not in a thread yet. To answer a mail, use mail.reply, which keeps ' +
+              'the thread. For a Gmail account of {{ owner.name }}, use gmail.send.',
+            sendNote,
+          ].join(' ')
+        : [
+            'Replies to a mail of your own mailbox, in its thread, from your own address. The ' +
+              'reply goes to the sender of that mail, or to the first recipient of a mail you ' +
+              'sent. Use it to answer a mail, and mail.send to start a new thread.',
+            sendNote,
+          ].join(' '),
     input:
       kind === 'send'
         ? {
@@ -59,9 +79,17 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
                 items: { type: 'string', pattern: mailAddressPattern },
                 minItems: 1,
                 maxItems: 20,
+                description:
+                  'Up to 20 addresses to send to, in ASCII, with a non-ASCII domain written ' +
+                  'as punycode, such as ["sam@example.org"].',
               },
-              subject: { type: 'string', minLength: 1, maxLength: 998 },
-              text: { type: 'string', minLength: 1, maxLength: maxTextLength },
+              subject: {
+                type: 'string',
+                minLength: 1,
+                maxLength: 998,
+                description: 'The subject, up to 998 characters, such as "Saturday at 10".',
+              },
+              text: textSchema,
               files: filesSchema,
               replyWake: replyWakeSchema,
             },
@@ -71,8 +99,8 @@ export function buildMailSendTool(context: MailContext, kind: MailSendKind): Too
         : {
             type: 'object',
             properties: {
-              message: { type: 'string', description: 'the ID of the mail you answer' },
-              text: { type: 'string', minLength: 1, maxLength: maxTextLength },
+              message: mailMessageInput,
+              text: textSchema,
               files: filesSchema,
               replyWake: replyWakeSchema,
             },

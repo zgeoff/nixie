@@ -25,24 +25,40 @@ export function buildSkillWriteTool(context: SkillToolsContext): ToolDefinition 
   return {
     name: 'skill.write',
     description:
-      'Writes a skill: a new skill, or a new version of one, with its complete set of files. ' +
-      'SKILL.md opens with YAML frontmatter that holds the name and a description of when to use ' +
-      "the skill. When an allow rule of the owner's names skill.write, the write applies at once " +
-      'and the skill is in force for new tasks. Otherwise the write becomes a proposal that the ' +
-      'owner reviews. When memory ' +
-      'holds active items close to the skill, `related` lists them with their IDs and text.',
+      'Writes a new skill, or a new version of one, with its complete set of files, and ' +
+      'returns applied or pending with a message. Use it to keep a procedure for a job that ' +
+      'recurs, once you know the steps that work. Read the version in force with skill.read ' +
+      "first. It waits for {{ owner.name }}'s review as a proposal, unless an allow rule " +
+      'names skill.write, and then it applies at once for new tasks, so call skill.reload to ' +
+      'use it here. A file holds text of up to 1 MiB, and the skill up to 10 MiB. When it ' +
+      'applies, related lists memory close to the skill.',
     input: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: "the skill's name, which its folder takes" },
+        name: {
+          type: 'string',
+          description:
+            "The skill's name, which its folder takes, in lowercase words joined by hyphens, " +
+            'up to 64 characters, such as invoice-format.',
+        },
         files: {
           type: 'array',
           minItems: 1,
           description:
-            "every file of the skill, SKILL.md included, by its path inside the skill's folder",
+            'Every file of the skill, because the set replaces the whole skill. SKILL.md opens ' +
+            'with YAML frontmatter between --- lines that holds the name and a description, ' +
+            'up to 1,024 characters, of when to use the skill.',
           items: {
             type: 'object',
-            properties: { path: { type: 'string' }, text: { type: 'string' } },
+            properties: {
+              path: {
+                type: 'string',
+                description:
+                  "The file's path inside the skill's folder, such as SKILL.md or " +
+                  'references/fields.md.',
+              },
+              text: { type: 'string', description: "The file's whole text." },
+            },
             required: ['path', 'text'],
             additionalProperties: false,
           },

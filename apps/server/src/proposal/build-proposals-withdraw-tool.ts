@@ -12,13 +12,19 @@ export function buildProposalsWithdrawTool(deps: ProposalsToolDeps): ToolDefinit
   return {
     name: 'proposal.withdraw',
     description:
-      "Withdraws an open proposal that you proposed, by its ID, so it leaves the owner's list. " +
-      'It says the proposal is withdrawn, or that it is closed already. You cannot withdraw ' +
-      "another's proposal.",
+      "Withdraws an open proposal of yours, so it leaves {{ owner.name }}'s list, and " +
+      'returns withdrawn, or closed when it was already answered, lapsed or withdrawn. Use ' +
+      'it when a proposal no longer fits, such as after {{ owner.name }} changed the plan. ' +
+      'When a task of yours also backs the same proposal, it stays open for that task. You ' +
+      'cannot withdraw a proposal that only another task made.',
     input: {
       type: 'object',
       properties: {
-        proposalID: { type: 'string', description: 'the ID proposal.list_pending shows' },
+        proposalID: {
+          type: 'string',
+          description:
+            'The ID of the proposal, as proposal.list_pending shows it, such as p5k2m8x3qa.',
+        },
       },
       required: ['proposalID'],
       additionalProperties: false,

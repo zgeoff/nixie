@@ -10,8 +10,10 @@ export function buildMailWakeListTool(context: MailContext): ToolDefinition {
   return {
     name: mailToolNames.wakeList,
     description:
-      'Lists every wake rule of your own mailbox that has not ended: its ID, what it matches, ' +
-      'whom it wakes, when it expires, its window, and whether you set it or a send did.',
+      'Lists every wake rule of your own mailbox that has not ended, each with its ID, what ' +
+      'it matches, whom it wakes, when it expires, its window, and in origin whether ' +
+      'mail.wake_set made it or a send did, to wake you on a reply. Use it before you set ' +
+      'a rule that may already exist, or to find one to end with mail.wake_cancel.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',

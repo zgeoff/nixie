@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
 import type { TaskSkill } from './load-or-pin-task-skills';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
+import { skillNameInput } from './skill-name-input';
 
 const readArguments = z.object({ name: z.string(), path: z.string().optional() });
 
@@ -11,18 +12,21 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
   return {
     name: 'skill.read',
     description:
-      'Reads one of your skills at the version this task runs with. Without a path it returns the ' +
-      "skill's instructions and the list of its other files; with a path it returns that file. " +
-      'Follow a skill only when the task matches its description. A skill grants nothing: each ' +
-      'action it describes is an ordinary tool call.',
+      "Reads one of your skills, at the version you run with, and returns the skill's " +
+      'instructions and the list of its other files, or one of those files. Use it when the ' +
+      'work in front of you matches the description of a skill on your list, before you ' +
+      'start, and follow what it says. A skill grants nothing, so each action it describes ' +
+      'is an ordinary tool call. A skill that changed since you read it shows only after ' +
+      'skill.reload.',
     input: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'the skill to read, as the catalog names it' },
+        name: skillNameInput,
         path: {
           type: 'string',
           description:
-            "a file inside the skill's folder, such as references/fields.md; leave it out for the SKILL.md body",
+            "A file inside the skill's folder, such as references/fields.md. Leave it out for " +
+            "the skill's instructions.",
         },
       },
       required: ['name'],

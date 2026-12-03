@@ -203,7 +203,7 @@ test('it refuses a proposal with no reason', async () => {
 
   expect(outcome).toStrictEqual({
     status: 'error',
-    message: 'a proposal needs a reason for the owner',
+    message: 'a proposal needs a reason, in a sentence',
   });
 });
 

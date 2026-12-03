@@ -28,26 +28,35 @@ export function buildSkillVendorTool(context: SkillVendorContext): ToolDefinitio
   return {
     name: 'skill.vendor',
     description:
-      "Opens a pull request on the owner's definitions repo that adds a published skill from a " +
-      `public ${context.source.label} repository, pinned at one commit, with its lock entry and a review report. ` +
-      "Give the repository URL, the path of the skill's folder, and the full 40-character commit " +
-      'SHA; a branch, a tag or a short SHA is refused. review asks a model for an advisory ' +
-      'reading in the report. The skill applies only after the owner merges the pull request.',
+      `Adds a published skill from a public ${context.source.label} repository, pinned at ` +
+      "one commit, by opening a pull request on {{ owner.name }}'s definitions repo, and " +
+      "returns the pull request's URL. The pull request holds the skill, its lock entry and " +
+      'a review report. Use it when {{ owner.name }} wants a skill someone else wrote, and ' +
+      'skill.write for a skill you write. The skill applies only after {{ owner.name }} ' +
+      'merges the pull request. It refuses a skill that would replace one of ' +
+      "{{ owner.name }}'s own.",
     input: {
       type: 'object',
       properties: {
         repository: {
           type: 'string',
-          description: `the https URL of the ${context.source.label} repository, such as ${context.source.exampleRepository}`,
+          description: `The https URL of the ${context.source.label} repository, such as ${context.source.exampleRepository}.`,
         },
         path: {
           type: 'string',
-          description: "the path of the skill's folder in the repository, such as skills/pdf-forms",
+          description:
+            "The path of the skill's folder in the repository, such as skills/pdf-forms.",
         },
-        commit: { type: 'string', description: 'the full 40-character commit SHA to pin' },
+        commit: {
+          type: 'string',
+          description:
+            'The full 40-character commit SHA to pin, never a branch, a tag or a short SHA, ' +
+            'because only a full SHA cannot move.',
+        },
         review: {
           type: 'boolean',
-          description: 'true to add an advisory model review to the report',
+          description:
+            'true to add a model review to the report, as advice. Leave it out for none.',
         },
       },
       required: ['repository', 'path', 'commit'],

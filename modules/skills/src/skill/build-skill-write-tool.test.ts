@@ -879,6 +879,6 @@ test('it describes a write that a covering rule applies at once, and no approval
     readSkillList: () => [],
   });
 
-  expect(tool.description).toInclude('names skill.write, the write applies at once');
+  expect(tool.description).toInclude('names skill.write, and then it applies at once');
   expect(tool.description).not.toInclude('approves each proposal');
 });

@@ -14,10 +14,11 @@
           "allow",
           "ask",
           "deny"
-        ]
+        ],
+        "description": "allow lets a matching call through, ask asks first, and deny refuses it."
       },
       "tools": {
-        "description": "Tool names, such as mail.send, or a tool variant, such as task.start/sandbox",
+        "description": "The tools the rule matches, by name, such as mail.send, by a pattern, such as mail.*, or by a tool variant, such as task.start/sandbox. Leave it out to match any tool.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -27,6 +28,7 @@
         }
       },
       "effects": {
+        "description": "The effects the rule matches, of those a tool declares, such as send or memory_write. Leave it out to match any effect.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -78,7 +80,7 @@
         }
       },
       "definitions": {
-        "description": "Task definition IDs; the rule matches a task run of one of them",
+        "description": "Task definition IDs, such as garden-plan, so the rule matches a task run of one of them. Leave it out to match any task.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -87,6 +89,7 @@
         }
       },
       "checks": {
+        "description": "Checks on the call arguments, all of which must pass, such as [{\"arg\": \"subject\", \"op\": \"eq\", \"value\": \"self\"}]. Leave it out to check none.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -97,13 +100,15 @@
                 "arg": {
                   "type": "string",
                   "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$",
-                  "description": "The argument the check reads, such as memory or to.address"
+                  "description": "The argument the check reads, such as subject or to.address."
                 },
                 "op": {
                   "type": "string",
-                  "const": "eq"
+                  "const": "eq",
+                  "description": "eq passes when the argument equals the value."
                 },
                 "value": {
+                  "description": "The value the argument must equal, such as self.",
                   "type": [
                     "string",
                     "number",
@@ -124,11 +129,12 @@
                 "arg": {
                   "type": "string",
                   "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$",
-                  "description": "The argument the check reads, such as memory or to.address"
+                  "description": "The argument the check reads, such as subject or to.address."
                 },
                 "op": {
                   "type": "string",
-                  "const": "in"
+                  "const": "in",
+                  "description": "in passes when the argument is one of the values."
                 },
                 "value": {
                   "minItems": 1,
@@ -139,7 +145,8 @@
                       "number",
                       "boolean"
                     ]
-                  }
+                  },
+                  "description": "The values the argument may take, such as [\"owner\", \"self\"]."
                 }
               },
               "required": [
@@ -155,16 +162,17 @@
                 "arg": {
                   "type": "string",
                   "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$",
-                  "description": "The argument the check reads, such as memory or to.address"
+                  "description": "The argument the check reads, such as subject or to.address."
                 },
                 "op": {
                   "type": "string",
-                  "const": "matches"
+                  "const": "matches",
+                  "description": "matches passes when the argument fits the pattern."
                 },
                 "value": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Exact text, or a pattern whose only wildcard is *, which matches any run of text"
+                  "description": "Exact text, or a pattern whose only wildcard is *, which matches any run of text, such as *@example.org."
                 }
               },
               "required": [
@@ -174,10 +182,12 @@
               ],
               "additionalProperties": false
             }
-          ]
+          ],
+          "description": "One check on an argument of the call, which the rule needs to pass."
         }
       },
       "destinations": {
+        "description": "The destinations the rule matches, such as sam@example.org or *.example.org. A pattern never gives a mail address permission, so name each address. Leave it out to match any destination.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -187,6 +197,7 @@
         }
       },
       "sources": {
+        "description": "Where the call's content came from: owner for text the person nixie works for typed, own_data for their stored data, task for the work of a task, or outside for anything else. Leave it out to match any source.",
         "minItems": 1,
         "type": "array",
         "items": {
@@ -230,10 +241,12 @@
         "description": "Lets a purchase through without asking, within one call cap and a budget"
       },
       "cel": {
+        "description": "A CEL condition the call must meet, which needs a note. It reads tool, effects, context, definition, args (the call input, without its free-text content), destinations, sources and now. It may use comparisons, && || !, in, size, has, startsWith, endsWith, contains, lowerAscii, exists and all on a list, and getHours, getMinutes, getDayOfWeek, getDate, getMonth and getFullYear with a zone, such as now.getHours(\"Europe/London\") < 17. A condition that reads a missing argument errors, and the call then asks. Leave it out for no condition.",
         "type": "string",
         "minLength": 1
       },
       "note": {
+        "description": "What the rule or its condition means, in a sentence, such as \"Only before 5pm\". A rule with cel needs one.",
         "type": "string",
         "minLength": 1
       },

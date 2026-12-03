@@ -7,9 +7,11 @@ export function buildSkillReloadAllTool(context: SkillToolsContext): ToolDefinit
   return {
     name: 'skill.reload_all',
     description:
-      'Moves all of your skills to their newest versions from the definitions, for the rest of ' +
-      'this task, and returns the old and new version of each. A skill added to your list joins, ' +
-      'and one removed leaves. The catalog shows the change from the next turn.',
+      'Moves all of your skills to their newest versions, from now on, and returns the old ' +
+      'and new version of each. A skill added to your list joins, and one removed leaves. ' +
+      'Use it when {{ owner.name }} says the skills changed. For one skill, use ' +
+      'skill.reload. Your skill list shows the change from the next turn, so read a changed ' +
+      'skill again with skill.read.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: skillReloadOutput,
     declaration: {

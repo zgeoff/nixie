@@ -15,11 +15,17 @@ export function buildMailWakeCancelTool(context: MailContext): ToolDefinition {
   return {
     name: mailToolNames.wakeCancel,
     description:
-      'Cancels a wake rule of your own mailbox, whoever set it. Mail that the rule already held ' +
-      'still arrives in one later wake, and no later mail matches it.',
+      'Ends a wake rule of your own mailbox, whoever set it, so no later mail matches it. Use ' +
+      'it once you no longer wait on that mail, such as after a code has come. Mail that the ' +
+      'rule already held still arrives in one later wake.',
     input: {
       type: 'object',
-      properties: { rule: { type: 'string', description: 'a rule ID from mail.wake_list' } },
+      properties: {
+        rule: {
+          type: 'string',
+          description: 'The ID of the rule, as mail.wake_list shows it, such as w3m8k2p6qa.',
+        },
+      },
       required: ['rule'],
       additionalProperties: false,
     },

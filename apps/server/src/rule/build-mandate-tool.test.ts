@@ -126,10 +126,8 @@ test('it refuses an expiry beyond the longest mandate and names the latest end',
 test('it states the longest mandate that the setting allows in its description', async () => {
   const ctx = await setupTest(6);
 
-  expect(ctx.tool.description).toInclude('A mandate lasts at most 6 hours from the proposal.');
-
   expect(ctx.tool.description).toInclude(
-    "With no expires, it ends at the next midnight in the user's time zone.",
+    'A mandate lasts at most 6 hours, and ends at the next midnight when expires is left out.',
   );
 });
 
