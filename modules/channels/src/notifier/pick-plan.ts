@@ -23,6 +23,9 @@ export interface PlanFacts {
   readonly live: LiveNotice | null;
   readonly isPresent: boolean;
 
+  // a call is live: its card shows on the call screen, so no notice goes out
+  readonly isCallLive: boolean;
+
   // the end of the quiet hours that the time falls in, or null outside them
   readonly quietEndMs: number | null;
   readonly nowMs: number;
@@ -42,10 +45,18 @@ export function mergeWindow(window: Window | null, trigger: Trigger): Window {
   };
 }
 
-// Decides what a closed window does. A loud window waits out quiet hours unless one of its triggers
-// breaks through, and sends only when an item or the stop still stands. A quiet window replaces the
-// live notice, or starts one for a new item. Either waits while a client shows nixie.
+// Decides what a closed window does. A loud window waits out quiet hours unless a trigger breaks
+// through, and sends only when an item or the stop still stands. A quiet window replaces the live
+// notice or starts one. Any notice waits while a client shows nixie or a call is live.
 export function pickPlan(facts: PlanFacts): Plan {
+  const plan = pickShownPlan(facts);
+
+  return plan.kind === 'send' && facts.isCallLive
+    ? { kind: 'wait', untilMs: facts.nowMs + facts.recheckMs }
+    : plan;
+}
+
+function pickShownPlan(facts: PlanFacts): Plan {
   if (facts.window.level === 'loud') {
     return pickLoudPlan(facts);
   }

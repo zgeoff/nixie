@@ -26,6 +26,7 @@ async function setupTest() {
     count: number;
     isStopStanding: boolean;
     isPresent: boolean;
+    isCallLive: boolean;
     quietEndMs: number | null;
 
     // runs once, as the notifier reads the quiet hours, so a record can arrive during the read
@@ -37,6 +38,7 @@ async function setupTest() {
     count: 0,
     isStopStanding: false,
     isPresent: false,
+    isCallLive: false,
     quietEndMs: null,
     onRead: null,
     onSend: null,
@@ -52,6 +54,7 @@ async function setupTest() {
     followRecords: (signal) => feed.follow(signal),
     readState: () => Promise.resolve({ count: world.count, isStopStanding: world.isStopStanding }),
     isPresent: () => world.isPresent,
+    readIsCallLive: () => Promise.resolve(world.isCallLive),
     readQuietEndMs: async () => {
       const onRead = world.onRead;
 
@@ -511,4 +514,33 @@ test('it sends no retry to a subscription that was revoked during the wait', asy
     'https://push.example.test/kept',
     'https://push.example.test/revoked',
   ]);
+});
+
+test('it sends no notice while a call is live, then sends it when the call ends', async () => {
+  const ctx = await setupTest();
+
+  await ctx.subscribe('https://push.example.test/a');
+
+  ctx.world.count = 1;
+  ctx.world.isCallLive = true;
+
+  ctx.write(ctx.alwaysAsk);
+
+  await ctx.waitForSleep();
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await ctx.waitForSleep();
+
+  const whileLive = ctx.sent.length;
+
+  ctx.world.isCallLive = false;
+
+  ctx.clock.advance(ctx.batchMs);
+
+  await waitFor(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
+
+  expect(whileLive).toBe(0);
 });

@@ -1,4 +1,5 @@
 import { buildProposalCoreDeps, readApprovalItems } from '@heynixie/api';
+import { readRunningCall } from '@heynixie/calls';
 import type { NoticeRecord } from '@heynixie/channels';
 import { createPushSubscriptions, startNotifier } from '@heynixie/channels';
 import {
@@ -12,6 +13,7 @@ import { buildWebPushSender } from '@heynixie/push-webpush';
 import { resolveTestHostAddresses } from '../server/resolve-test-host-addresses';
 import type { ServerParts } from '../types';
 import type { PushSection } from './channels-section-schema';
+import { countNoticeApprovals } from './count-notice-approvals';
 import { makePushFetch } from './make-push-fetch';
 import { readNoticeState } from './read-notice-state';
 
@@ -76,11 +78,16 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
         readApprovalCount: async () => {
           const listed = await readApprovalItems(context, deps, options.proposalParts.readMemory);
 
-          return listed.items.length + listed.unknownOutcomes.length;
+          return countNoticeApprovals(listed);
         },
         isSpendOn: parts.spendContext !== null,
       }),
     isPresent: (withinMs) => context.clients.presence.isPresent(withinMs),
+    readIsCallLive: async () => {
+      const call = await readRunningCall(context.log.writer.db);
+
+      return call?.state === 'live';
+    },
     readQuietEndMs: async (nowMs) => {
       const quietHours = parts.config.quiet_hours;
 

@@ -9,6 +9,7 @@ function setupTest() {
     isStopStanding: false,
     live: null,
     isPresent: false,
+    isCallLive: false,
     quietEndMs: null,
     nowMs: 1000,
     recheckMs: 30_000,
@@ -32,6 +33,20 @@ test.each([
   {
     title: 'waits a recheck while a client shows nixie',
     facts: { isPresent: true },
+    expected: { kind: 'wait', untilMs: 31_000 },
+  },
+  {
+    title: 'waits a recheck while a call is live',
+    facts: { isCallLive: true },
+    expected: { kind: 'wait', untilMs: 31_000 },
+  },
+  {
+    title: 'waits a recheck while a call is live, in place of replacing the notice on screen',
+    facts: {
+      isCallLive: true,
+      window: { level: 'quiet', breaksThrough: false, isNew: false },
+      live: { count: 3, sentence: 'items' },
+    },
     expected: { kind: 'wait', untilMs: 31_000 },
   },
   {
