@@ -325,17 +325,17 @@ API, the web UI and the health endpoint keep answering while the conversation re
 
 nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes. Most
 failure lines add the error's name and message, such as a start step's retry with impd's answer, and
-a failed call answer logs the message alone. A task's step error logs the error's name with the
-host's or the model API's own detail in place of the message, as described at the end of this
-section. Message text, tool arguments and tool results never reach a log line, except in error text
-that the model API or the SDK returns, because a line that copied them would keep them after their
-key is gone ([erasable fields](../core/erasable-fields.md)). The logger passes each event to
-LogTape. nixie's formatter writes the time, the event name and any level other than info ahead of
-the fields, and drops any field named time, event or level, so a field never overwrites them. The
-formatter writes only fields that hold one value, so an object or a list never reaches a line. The
-logger hands each line to stdout before the logging call returns, so it lands in order with what a
-command prints. The process does not wait for stdout to drain when it exits, so a line that a slow
-reader has not taken yet can be lost.
+a failure to speak an answer on a phone call logs the message alone. A task's step error logs the
+error's name with the host's or the model API's own detail in place of the message, as described at
+the end of this section. Message text, tool arguments and tool results never reach a log line,
+because a line that copied them would keep them after their key is gone
+([erasable fields](../core/erasable-fields.md)). Error text that the model API or the SDK returns is
+the one exception. The logger passes each event to LogTape. nixie's formatter writes the time, the
+event name and any level other than info ahead of the fields, and drops any field named time, event
+or level, so a field never overwrites them. The formatter writes only fields that hold one value, so
+an object or a list never reaches a line. The logger hands each line to stdout before the logging
+call returns, so it lands in order with what a command prints. The process does not wait for stdout
+to drain when it exits, so a line that a slow reader has not taken yet can be lost.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log

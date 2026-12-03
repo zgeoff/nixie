@@ -87,8 +87,8 @@ The conversation's tool endpoint serves four skill tools: `skill.read`, `skill.r
 `skill.reload_all` and `skill.write`. It serves a fifth, `skill.vendor`, when the deployment exports
 to a definitions repo, as [the export](./definitions.md#the-export-to-the-definitions-repo)
 describes. In a job run or a worker run, `skill.read`, `skill.reload` and `skill.reload_all` act
-only on a skill that both the list and the pin hold. In the conversation, they act on any skill that
-its pin holds.
+only on a skill that both the run's skill list and its pin hold. In the conversation, they act on
+any skill that its pin holds.
 
 A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
 and the code tool, which mounts a listed skill under `/skills/<name>/`. A definition that lists none
