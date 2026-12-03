@@ -9,7 +9,7 @@ import { collectOtherAddresses } from './collect-other-addresses';
 // queue and the policy both see them: lowercase, once each, without the connection's own account.
 // Guests that name only that account refuse, because the event would have no guest.
 export function makeResolveCreateInput(
-  deps: GoogleDeps,
+  deps: Pick<GoogleDeps, 'access'>,
 ): (input: JSONObject, context: ToolResolveContext) => Promise<InputResolution> {
   const resolveConnection = makeResolveGoogleInput(deps.access, []);
 
