@@ -29,16 +29,16 @@ own fault points, some of them inside an open nixie transaction, and check that 
 [tasks](./tasks.md) and [actions](./actions.md) applied whole or not at all. Other failures reduce
 to a crash or have tests of their own:
 
-- A host reboot or a pod eviction kills nixie the same way, and also loses every sandbox. The next
-  start's [restart sweep](./leases-and-restart-sweep.md) destroys each sandbox that belongs to a
-  step that no longer runs.
-- A graceful stop on `SIGTERM` gives the steps in flight a grace to commit, as
-  [the graceful stop](#the-graceful-stop) covers.
-- A rollout or a second process meets the [writer lock](./database.md#the-single-writer). The second
-  writer and stale writer epoch suites prove the lock and the epoch check in CI, so no test needs a
-  live rollout.
-- A restart of the imp host or a dead sandbox fails the tool call that used it. The step reruns, and
-  the action queue keeps the rerun from repeating an action.
+- A host reboot kills nixie the same way. The sandboxes run apart from nixie and outlive it, and the
+  next start's [restart sweep](./leases-and-restart-sweep.md) destroys each one that no kept owner
+  holds.
+- A graceful stop on `SIGTERM`, such as a pod eviction's, gives the steps in flight a grace to
+  commit, as [the graceful stop](#the-graceful-stop) covers.
+- A second process meets the [writer lock](./database.md#the-single-writer). The second writer and
+  stale writer epoch suites start child processes on one data directory and prove the lock and the
+  epoch check in CI.
+- A restart of the imp host or a dead sandbox fails the tool call or the worker that used it, and
+  the caller gets the failure. The action queue keeps any rerun from repeating an action.
 
 ## The test build
 
@@ -100,8 +100,9 @@ parts:
 - **The fault points.** The test arms a fault point at start, or later over the channel. When it
   arms a point, it can name the kind of work, its ID, and how many times the point holds. A runner
   that reaches an armed point reports its arrival and waits. Other runners carry on. The test then
-  releases the runner or kills the process. Find every fault point ID in
-  [`test-build-ids.ts`](../../../apps/server/src/test-utils/test-build-ids.ts).
+  releases the runner or kills the process. Find the fault point IDs of the core in
+  [`test-build-ids.ts`](../../../apps/server/src/test-utils/test-build-ids.ts). The sections below
+  name the points that other parts add, such as the credential refresh's.
 - **Operations.** The test build registers operations that the test calls by name, such as sending a
   message to a thread or creating a task. The stale-writer test uses one that closes the process's
   writer-lock descriptor without stopping it, as a bug would. Another writes a note and starts its
@@ -242,14 +243,14 @@ conversation runner's unit tests cover that rerun, and no crash test does.
 
 Six more points sit behind the test-build flag. Arm each with the kind and ID in the table.
 
-| Fault point             | Kind and ID              | Reached                                                                                                                                    |
-| ----------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `control.commit.before` | `task`, the task         | inside the transaction of a task control, through the harness or the task API, after its record and effects are written, before it commits |
-| `proposal.commit.after` | `task`, the thread       | after the transaction that writes a tool call and its new ask commits, held through an option of the tool endpoint                         |
-| `consume.commit.before` | `proposal`, the proposal | inside an approval's transaction, after it queues or releases the action, before it commits                                                |
-| `defer.commit.after`    | `proposal`, the proposal | after the transaction of a defer commits                                                                                                   |
-| `policy.recheck.after`  | `action`, the action     | after the transaction that writes what an attempt's policy check left, a failed action or a held one with its ask                          |
-| `lapse.commit.before`   | `proposal`, the proposal | inside the transaction of a lapse in the hourly [lapse sweep](../policy/rules.md), after the lapse is written, before it commits           |
+| Fault point             | Kind and ID              | Reached                                                                                                                                                                           |
+| ----------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `control.commit.before` | `task`, the task         | inside the transaction of a task control, through the harness or the task API, after its record and effects are written, before it commits                                        |
+| `proposal.commit.after` | `task`, the thread       | after the transaction that writes a tool call and its new ask commits, held through an option of the tool endpoint                                                                |
+| `consume.commit.before` | `proposal`, the proposal | inside an approval's transaction, after it queues or releases the action, before it commits                                                                                       |
+| `defer.commit.after`    | `proposal`, the proposal | after the transaction of a defer commits                                                                                                                                          |
+| `policy.recheck.after`  | `action`, the action     | after the transaction that writes what an attempt's policy check left, a failed action or a held one with its ask                                                                 |
+| `lapse.commit.before`   | `proposal`, the proposal | inside the transaction of the hourly [lapse sweep](../policy/rules.md), after the lapse is written, before it commits; only for a proposal whose handler runs in that transaction |
 
 The 3 `before` points sit inside an open write transaction, so a kill there rolls the whole group
 back. `recover-task-control.test.ts` holds `control.commit.before` for both paths, and
@@ -260,22 +261,21 @@ checks these beside the oracle:
 - After `consume.commit.before`, the proposal is still pending and queues no action. A second answer
   queues the action once.
 - After `defer.commit.after`, the proposal is still deferred with defer generation 1, and it returns
-  once, with that generation. A return of an older generation changes nothing.
+  once, with that generation. A return record of an older generation leaves the proposal deferred.
 - After `policy.recheck.after`, the action is held once, behind one proposal, and the provider sees
   no call beyond the first attempt.
-- After `lapse.commit.before`, the proposal is still pending. The next start lapses it once, with
-  one lapse record, and wakes its task once.
+- After `lapse.commit.before`, the proposal is still pending. Once nixie starts again, the next run
+  of the lapse sweep lapses it once, with one lapse record, and wakes its task once.
 
-`recover-control-sandbox.test.ts` also holds `control.commit.before` for each control, on a task
-whose step holds a sandbox, and checks what the [restart sweep](./leases-and-restart-sweep.md) does
-with that sandbox once the control commits:
+`recover-control-sandbox.test.ts` also holds `control.commit.before` on a task whose step holds a
+sandbox. It covers a waiting task's pause, stop and close, a paused task's stop, a stopped task's
+restart, and a running task's pause, stop and close. Once the control commits after a restart, the
+test checks the task's sandbox:
 
 - A pause, a stop or a restart keeps the sandbox, because the task stays open
   ([the mark and closing](./started-tasks.md#the-mark-and-closing)).
-- A close destroys it.
-
-The user's close control closes a task from any state but closed, a running one included. The
-`task.close` tool refuses a ready or running task.
+- A close destroys it, a running task's included, because the user's [close control](./tasks.md)
+  reaches a running task. The `task.close` tool refuses one.
 
 ## Coverage
 
@@ -286,14 +286,18 @@ these areas:
 
 - Leases, at `claim.after` and `renew.after`, with 2 runners in one process and with a kill.
 - Timers, triggers and wake-ups, with a timer that fell due while nixie was down, a trigger batch
-  killed before or after its commit, and each inbox source at `inbox.write.after`.
-- Actions, with a crash mid-turn at each point from `queue.commit.after` to `step.commit.before`,
-  the retry schedule across a restart, and a checked send for each check answer: found, not found
-  and inconclusive.
+  killed at `trigger.batch.before` or `trigger.batch.after`, and a message, a timer fire and an
+  action outcome at `inbox.write.after`.
+- Actions, with a crash mid-turn at `queue.commit.after`, `attempt.record.after`,
+  `attempt.result.before` and `step.commit.before`, the retry schedule across a restart, a keyed
+  send retried under its first key, and a checked send for each check answer: found, not found and
+  inconclusive. After a crash mid-turn, the rerun's first model request holds the committed turns
+  and none of the interrupted call.
 - Task controls, approvals, lapses, defers and policy rechecks, at the points in the previous
   section.
-- Job runs, where a slot missed while nixie was down stages one catch-up set, only one job run ships
-  it under the staging lock, and the next slot is skipped while the catch-up run is still open.
+- Catch-up after downtime, in 2 cases. A scheduled task skips its next slot while its catch-up task
+  run is still open. A backup job stages one catch-up set, and only one job run ships it under the
+  staging lock.
 - The single writer, with a second writer, a frozen first writer, the restore command and a stale
   writer epoch.
 
