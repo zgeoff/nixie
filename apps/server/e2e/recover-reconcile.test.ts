@@ -7,102 +7,127 @@ async function setupTest() {
   return { nixie };
 }
 
-test('it settles a checked send from the provider when nixie dies before the result commits', async () => {
-  const ctx = await setupTest();
+test.each([
+  {
+    answer: 'found',
+    sendReplies: [{ kind: 'success', result: { delivered: true } }],
+    checkReply: { kind: 'found', result: { delivered: true } },
+    sends: 1,
+    outcome: { status: 'done', attempt: 1, reason: null },
+  },
+  {
+    answer: 'not_found',
+    sendReplies: [
+      { kind: 'success', result: { delivered: true } },
+      { kind: 'success', result: { delivered: true } },
+    ],
+    checkReply: { kind: 'not_found' },
+    sends: 2,
+    outcome: { status: 'done', attempt: 2, reason: null },
+  },
+  {
+    answer: 'inconclusive',
+    sendReplies: [{ kind: 'success', result: { delivered: true } }],
+    checkReply: { kind: 'inconclusive' },
+    sends: 1,
+    outcome: { status: 'unknown', attempt: 1, reason: 'ambiguous', ownerReason: 'inconclusive' },
+  },
+] as const)(
+  'it records a $answer check answer, once, when nixie dies before a checked send commits its result',
+  async (row) => {
+    const ctx = await setupTest();
 
-  const first = ctx.nixie.harness.start();
+    const first = ctx.nixie.harness.start();
 
-  await first.ready;
+    await first.ready;
 
-  await ctx.nixie.waitForQueueCheck();
-  await first.request('arm', { point: 'attempt.result.before' });
+    await ctx.nixie.waitForQueueCheck();
+    await first.request('arm', { point: 'attempt.result.before' });
 
-  ctx.nixie.model.addReplies({ text: 'Hi.' });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
+    ctx.nixie.model.addReplies({ text: 'Hi.' });
+    void first.request('sendMessage', { thread: 'conversation', text: 'Hello.' });
 
-  await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
-  await ctx.nixie.markKnownPlace('team');
+    await ctx.nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+    await ctx.nixie.markKnownPlace('team');
 
-  ctx.nixie.model.addReplies({
-    toolUse: {
-      name: 'mcp__nixie__test_send_checked',
-      input: { to: 'team', body: 'The summary.' },
-    },
-  });
-
-  ctx.nixie.provider.addReplies({ kind: 'success', result: { delivered: true } });
-  ctx.nixie.provider.addCheckReplies({ kind: 'found', result: { delivered: true } });
-  void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
-
-  await first.waitForArrival('attempt.result.before');
-  await first.kill();
-
-  ctx.nixie.model.addReplies(
-    {
+    ctx.nixie.model.addReplies({
       toolUse: {
         name: 'mcp__nixie__test_send_checked',
         input: { to: 'team', body: 'The summary.' },
       },
-    },
-    { text: 'It was sent.' },
-  );
+    });
 
-  const second = ctx.nixie.harness.start();
+    ctx.nixie.provider.addReplies(...row.sendReplies);
+    ctx.nixie.provider.addCheckReplies(row.checkReply);
+    void first.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
 
-  await second.ready;
+    await first.waitForArrival('attempt.result.before');
+    await first.kill();
 
-  await ctx.nixie.harness.advance(61_000);
+    ctx.nixie.model.addReplies(
+      {
+        toolUse: {
+          name: 'mcp__nixie__test_send_checked',
+          input: { to: 'team', body: 'The summary.' },
+        },
+      },
+      { text: 'It was sent.' },
+    );
 
-  const outcome = await ctx.nixie.waitForRecord(
-    (record) => record.kind === 'action.outcome' && record.thread === 'conversation',
-  );
+    const second = ctx.nixie.harness.start();
 
-  await second.kill();
+    await second.ready;
 
-  const allRecords = await ctx.nixie.readRecords();
+    await ctx.nixie.harness.advance(61_000);
 
-  const records = allRecords.filter((record) => record.thread !== 'queue-check');
+    const outcome = await ctx.nixie.waitForRecord(
+      (record) => record.kind === 'action.outcome' && record.thread === 'conversation',
+    );
 
-  const actionID = String(
-    records.find((record) => record.kind === 'action.queued')?.payload['actionID'],
-  );
+    await second.kill();
 
-  const oracle = await runOracle(ctx.nixie);
+    const allRecords = await ctx.nixie.readRecords();
 
-  expect(outcome.payload).toStrictEqual({
-    actionID,
-    tool: 'test.send_checked',
-    status: 'done',
-    attempt: 1,
-    reason: null,
-  });
+    const records = allRecords.filter((record) => record.thread !== 'queue-check');
 
-  expect(
-    records
-      .filter((record) => record.kind === 'action.reconcile_checked')
-      .map((record) => record.payload['answer']),
-  ).toStrictEqual(['found']);
+    const actionID = String(
+      records.find((record) => record.kind === 'action.queued')?.payload['actionID'],
+    );
 
-  expect(ctx.nixie.provider.calls).toHaveLength(1);
-  expect(ctx.nixie.provider.checkCalls).toHaveLength(1);
+    const oracle = await runOracle(ctx.nixie);
 
-  expect(
-    records
-      .filter((record) => record.kind === 'action.outcome')
-      .map((record) => record.payload['status']),
-  ).toStrictEqual(['done']);
+    expect(outcome.payload).toStrictEqual({ actionID, tool: 'test.send_checked', ...row.outcome });
 
-  expect(oracle).toStrictEqual({
-    repeatedStepKeys: [],
-    repeatedActions: [],
-    strayCalls: [],
-    strayReplies: [],
-    heldLeases: [],
-    unreadyTasks: [],
-    changedEndStates: [],
-    projectionDrift: [],
-  });
-});
+    expect(
+      records
+        .filter((record) => record.kind === 'action.reconcile_checked')
+        .map((record) => record.payload['answer']),
+    ).toStrictEqual([row.answer]);
+
+    expect(ctx.nixie.provider.calls.map((call) => call.idempotencyKey)).toStrictEqual(
+      Array.from({ length: row.sends }, () => actionID),
+    );
+
+    expect(ctx.nixie.provider.checkCalls).toHaveLength(1);
+
+    expect(
+      records
+        .filter((record) => record.kind === 'action.outcome')
+        .map((record) => record.payload['status']),
+    ).toStrictEqual([row.outcome.status]);
+
+    expect(oracle).toStrictEqual({
+      repeatedStepKeys: [],
+      repeatedActions: [],
+      strayCalls: [],
+      strayReplies: [],
+      heldLeases: [],
+      unreadyTasks: [],
+      changedEndStates: [],
+      projectionDrift: [],
+    });
+  },
+);
 
 test('it retries a keyed send under the same key when nixie dies before the result commits', async () => {
   const ctx = await setupTest();
