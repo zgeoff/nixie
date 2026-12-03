@@ -22,6 +22,10 @@ const bodyFields = {
   html: z.string().max(maxBodyChars).nullable().exactOptional(),
   files: z.array(z.string()).max(maxFiles).exactOptional(),
   connection: z.string().exactOptional(),
+
+  // Set when the user edited the mail on its card. The approval adds it to the queued arguments,
+  // and the input schema the model reads leaves it out.
+  edited: z.literal(true).exactOptional(),
 };
 
 const newMailFields = {
@@ -130,6 +134,14 @@ const newMailProperties = {
     maxLength: 998,
     description: 'The subject line, such as "Saturday plans".',
   },
+} as const;
+
+// What the user wrote on the card, when they edited the mail
+export const editedOutput = {
+  type: ['object', 'null'],
+  properties: { subject: { type: ['string', 'null'] }, text: { type: 'string' } },
+  required: ['subject', 'text'],
+  additionalProperties: false,
 } as const;
 
 export const newMailInputSchema = {

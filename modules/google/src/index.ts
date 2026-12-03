@@ -20,6 +20,7 @@ export { driveCheckName, driveScope, driveToolNames } from './drive/drive-tool-n
 export { readGoogleBodyFields } from './actions/read-google-body-fields';
 export { gmailCheckNames, gmailToolNames } from './gmail/gmail-tool-names';
 export { gmailDeclarations } from './gmail/gmail-declarations';
+export { buildEditedMailInput } from './gmail/build-edited-mail-input';
 export { readGmailBodyFields } from './gmail/read-gmail-body-fields';
 export { readAttachmentContent, maxAttachmentBytes } from './call/read-attachment-content';
 export type { AttachmentContent } from './call/read-attachment-content';

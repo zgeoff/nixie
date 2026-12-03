@@ -29,6 +29,7 @@ import type { Rule } from '../types';
 import { actionAnsweredCodec } from './action-answered-codec';
 import { actionProposedCodec } from './action-proposed-codec';
 import { buildActionProposalSentence } from './build-action-proposal-sentence';
+import { buildApprovalEdit } from './build-approval-edit';
 import { findErasable, toJSONObject } from './find-erasable';
 import { checkApproval, queueAction } from './queue-action';
 import { writeApprovalTrusts } from './write-approval-trusts';
@@ -108,8 +109,32 @@ export type BodyFields =
 
       // the names of call inputs that the card leaves out of its fields, such as a program text
       readonly hiddenFields?: readonly string[];
+
+      // the HTML body of a mail, which the card shows in a sealed frame
+      readonly html?: string;
+
+      // what the user may edit on the card, for a tool that takes an edit
+      readonly mailEdit?: { readonly subject: boolean };
     }
   | { readonly status: 'unreadable' };
+
+// A mail edit that an approval carries, for the tool that owns the call to apply.
+export interface InputEditRequest {
+  readonly tool: string;
+  readonly input: JSONObject;
+  readonly mail: {
+    readonly subject?: string | undefined;
+    readonly text?: string | undefined;
+  };
+}
+
+// What the tool that owns a call makes of an edit: `none` for a tool with no edit, `unchanged` for an
+// edit that equals the call, and `edited` with the whole input of the edited call.
+export type InputEdit =
+  | { readonly status: 'none' }
+  | { readonly status: 'unchanged' }
+  | { readonly status: 'edited'; readonly input: JSONObject }
+  | { readonly status: 'refused'; readonly reason: string };
 
 export interface ActionHandlerDeps {
   readonly log: Log;
@@ -120,6 +145,9 @@ export interface ActionHandlerDeps {
     db: Parameters<ProposalKindHandler['readBodies']>[0],
     request: BodyFieldsRequest,
   ) => Promise<BodyFields>;
+
+  // Applies an approval's mail edit to the call's input. Absent, no tool takes an edit.
+  readonly buildEditedInput?: (request: InputEditRequest) => InputEdit;
 
   // Writes a record on the proposal's thread. A task that is still open takes it as an inbox record.
   readonly writeThreadRecord: (tx: Transaction<unknown>, input: RecordInput) => Promise<void>;
@@ -323,6 +351,12 @@ function toBody(
     ...(extra.status === 'fields' && extra.screen !== undefined ? { screen: extra.screen } : {}),
     ...(extra.status === 'fields' && extra.package !== undefined ? { package: extra.package } : {}),
     ...(extra.status === 'fields' && extra.code !== undefined ? { code: extra.code } : {}),
+    ...(extra.status === 'fields' && extra.html !== undefined ? { html: extra.html } : {}),
+
+    // a card that reopens a queued action is released as it was queued, so it takes no edit
+    ...(extra.status === 'fields' && extra.mailEdit !== undefined && payload.actionID === undefined
+      ? { mailEdit: extra.mailEdit }
+      : {}),
     approveLabel:
       (extra.status === 'fields' ? extra.approveLabel : undefined) ??
       buildActionApproveLabel(payload.tool, destinations[0]),
@@ -419,6 +453,15 @@ async function writeAnswer(
 
   const trusted = findErasable(proposed);
 
+  const edit =
+    isDeclined || trusted === null
+      ? ({ status: 'unchanged' } as const)
+      : buildApprovalEdit(deps, request, trusted, answer.mail);
+
+  if (edit.status === 'refused') {
+    return { status: 'refused', refusal: edit.refusal };
+  }
+
   const placeRefusal =
     isDeclined || trusted === null
       ? null
@@ -437,7 +480,8 @@ async function writeAnswer(
     return { status: 'refused', refusal: placeRefusal };
   }
 
-  const queued = isDeclined ? null : await queueAction(deps, tx, request);
+  const editedInput = edit.status === 'edited' ? edit.input : undefined;
+  const queued = isDeclined ? null : await queueAction(deps, tx, request, editedInput);
 
   if (isDeclined) {
     await deps.failHeld(tx, row, 'declined');
@@ -457,8 +501,10 @@ async function writeAnswer(
       ...(answer.trust === undefined ? {} : { trust: answer.trust }),
       ...(groupHash === undefined ? {} : { groupHash }),
       ...(queued === null ? {} : { actionID: queued.actionID }),
+      ...(edit.status === 'edited' ? { editedActionHash: edit.actionHash } : {}),
     }),
     ...(isDeclined && answer.note !== undefined ? { erasable: { reason: answer.note } } : {}),
+    ...(edit.status === 'edited' ? { erasable: { arguments: edit.input } } : {}),
   });
 
   if (isDeclined && groupHash !== undefined) {

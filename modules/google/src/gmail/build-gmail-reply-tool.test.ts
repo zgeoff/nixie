@@ -133,6 +133,7 @@ test('it sends the reply in the thread of the message with the action as its Mes
         message: expect.stringMatching(/^k3x9m2p7qa\./u),
         thread: 'k3x9m2p7qa.thread-9',
         replyRule: expect.any(String),
+        edited: null,
       },
     },
     'thread-9',

@@ -4,7 +4,7 @@ import { buildFailureRefusal } from '../call/build-failure-refusal';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { decodeHeaderWords } from './decode-header-words';
 import { formatReplyWake } from './format-reply-wake';
-import { buildCardAttachment, formatCardFiles, joinCardList } from './gmail-card';
+import { buildCardAttachment, buildCardHTML, formatCardFiles, joinCardList } from './gmail-card';
 import { gmailDeclarations } from './gmail-declarations';
 import { gmailToolNames } from './gmail-tool-names';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
@@ -13,7 +13,7 @@ import { planReply } from './plan-reply';
 import { readCallContext } from './read-call-context';
 import { readGmailMessage } from './read-gmail-message';
 import { readSendFiles } from './read-send-files';
-import { replyArgumentsSchema, replyInputSchema } from './send-arguments-schema';
+import { editedOutput, replyArgumentsSchema, replyInputSchema } from './send-arguments-schema';
 import type { GmailDeps } from './types';
 
 // gmail.reply: an answer to one message of the account, in its thread. The recipients come from the
@@ -30,7 +30,8 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
       'sender of the message usually counts as one you may answer. The result holds the ' +
       'sent message and its thread when the send finishes within a few seconds, and the ' +
       "action's ID otherwise. A further reply in the thread wakes you, for as long as " +
-      'replyWake says.',
+      'replyWake says. When {{ owner.name }} changed the text on the card, edited holds what ' +
+      'they sent, and null means they sent your mail as you wrote it.',
     input: replyInputSchema,
     output: {
       type: 'object',
@@ -38,6 +39,7 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
         message: { type: 'string' },
         thread: { type: 'string' },
         replyRule: { type: ['string', 'null'] },
+        edited: editedOutput,
       },
       required: ['message', 'thread'],
       additionalProperties: false,
@@ -53,8 +55,11 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
 
       const account = await readCallContext(deps.access, input);
 
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
+      if (!parsed.success || input['edited'] !== undefined) {
+        return {
+          status: 'error',
+          message: parsed.success ? 'edited is not an argument' : z.prettifyError(parsed.error),
+        };
       }
 
       if (account === null || item === null) {
@@ -103,6 +108,7 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
             cc: joinCardList(plan.cc),
             replyTo: joinCardList(plan.to),
             subject: plan.subject,
+            ...buildCardHTML(parsed.data.html),
             inReplyTo: `${plan.sender}, ${formatDay(original.internalDateMs)}, "${decodeHeaderWords(original.payload.headers.get('subject') ?? '')}"`,
             files: formatCardFiles(files.files),
             replyWake: formatReplyWake(parsed.data.replyWake, deps.wake.replyExpiryMs),

@@ -20,5 +20,8 @@ export const actionAnsweredCodec = defineRecordCodec(
 
     // the action that an approval queued or released
     actionID: z.string().exactOptional(),
+
+    // the hash of the call as the user edited it, which an approval with an edit queued
+    editedActionHash: z.string().exactOptional(),
   }),
 );

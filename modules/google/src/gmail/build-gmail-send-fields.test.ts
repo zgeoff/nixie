@@ -29,6 +29,8 @@ test('it words the card of a send with every recipient, Bcc included', () => {
     sentence:
       'Send an email from me@example.test to sam@example.org, lee@example.org: "Q3 numbers"',
     approveLabel: 'Send email',
+    hiddenFields: ['html'],
+    mailEdit: { subject: true },
   });
 });
 
@@ -55,7 +57,25 @@ test('it words the card of a reply with the message it answers', () => {
     },
     sentence: 'Reply to sam@example.org from me@example.test: "Re: Q3 numbers"',
     approveLabel: 'Send reply',
+    hiddenFields: ['html'],
+    mailEdit: { subject: false },
   });
+});
+
+test('it shows the HTML body of a send in a frame and keeps its markup off the fields', () => {
+  const ctx = setupTest();
+
+  expect(
+    buildGmailSendFields('gmail.send', { ...ctx.card, html: '<p>Hi Sam</p>' }, new Map()),
+  ).toMatchObject({ html: '<p>Hi Sam</p>', hiddenFields: ['html'] });
+});
+
+test('it offers no edit on the card of a sent draft', () => {
+  const ctx = setupTest();
+
+  expect(buildGmailSendFields('gmail.send_draft', ctx.card, new Map())).not.toHaveProperty(
+    'mailEdit',
+  );
 });
 
 test('it words the card of a sent draft with its whole text', () => {

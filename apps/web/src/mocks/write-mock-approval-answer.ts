@@ -72,6 +72,12 @@ export async function writeMockApprovalAnswer(
     });
   }
 
+  const mailRefusal = checkMockMailEdit(row, answer);
+
+  if (mailRefusal !== null) {
+    return refuse({ error: 'NOT_ALLOWED', reason: mailRefusal });
+  }
+
   const passkeyRefusal = await checkMockPasskey(row, answer);
 
   if (passkeyRefusal !== null) {
@@ -113,6 +119,35 @@ function refuse(
 }
 
 type StoredRow = NonNullable<ReturnType<typeof store.approvalRows.findFirst>>;
+
+// The refusal of a mail edit, as the host words it: only an approve of a card that offers an edit
+// takes one, a reply takes no subject, and the text takes 1 to 100,000 characters.
+function checkMockMailEdit(row: StoredRow, answer: MockApprovalAnswer): string | null {
+  const mail = answer.mail;
+
+  if (mail === undefined) {
+    return null;
+  }
+
+  if (answer.choice !== 'approve' || row.kind !== 'action') {
+    return 'mail';
+  }
+
+  if (row.mailEdit === undefined) {
+    return 'mail_not_editable';
+  }
+
+  if (mail.subject !== undefined && !row.mailEdit.subject) {
+    return 'mail_reply_subject';
+  }
+
+  const isBadSubject =
+    mail.subject !== undefined && (mail.subject === '' || mail.subject.length > 998);
+
+  const isBadText = mail.text !== undefined && (mail.text === '' || mail.text.length > 100_000);
+
+  return isBadSubject || isBadText ? 'mail_edit_invalid' : null;
+}
 
 // The passkey step, as the host runs it, except that the mock keeps the assertion it was given
 // instead of checking its signature.
@@ -177,6 +212,12 @@ async function writeApproval(
       draft.answeredBy = callerSessionID;
       draft.appliedText = answer.memory?.editedText ?? row.memory?.text ?? row.sentence;
       draft.state = 'approved';
+      draft.fields = buildEditedFields(row.fields, answer);
+
+      if (answer.mail?.text !== undefined && answer.mail.text !== row.fields['text']) {
+        delete draft.html;
+      }
+
       draft.call = row.kind === 'action' ? (row.call ?? { state: 'waiting', reason: null }) : null;
     },
   });
@@ -196,4 +237,15 @@ async function writeRule(row: StoredRow): Promise<{ id: string; revision: number
   });
 
   return { id: created.ruleID, revision: created.revision };
+}
+
+function buildEditedFields(
+  fields: StoredRow['fields'],
+  answer: MockApprovalAnswer,
+): StoredRow['fields'] {
+  return {
+    ...fields,
+    ...(answer.mail?.subject === undefined ? {} : { subject: answer.mail.subject }),
+    ...(answer.mail?.text === undefined ? {} : { text: answer.mail.text }),
+  };
 }

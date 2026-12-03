@@ -8,7 +8,7 @@ async function setupTest() {
 
   const attempt = (
     tool: string,
-    args: Record<string, string | string[]>,
+    args: Record<string, string | string[] | true>,
     destinations: string[] = ['sam@example.org'],
   ) => {
     const queued = ctx.findAction(tool).queued;
@@ -62,6 +62,7 @@ test('it sends a mail whose Message-ID is the action ID at the account domain', 
         message: expect.stringMatching(/^k3x9m2p7qa\./u),
         thread: expect.any(String),
         replyRule: expect.any(String),
+        edited: null,
       },
     },
     `<0b9d3c4e-7a21-4f0e-8c55-1e6f2a9d4c03@example.test>`,
@@ -271,4 +272,66 @@ test('it leaves the outcome unknown when a failing send mentions a rate limit', 
   const response = await ctx.attempt('gmail.send', ctx.mail);
 
   expect(response.kind).toBe('ambiguous');
+});
+
+test('it sends the edited subject and text of an approved edit and gives them back as edited', async () => {
+  const ctx = await setupTest();
+
+  const response = await ctx.attempt('gmail.send', {
+    ...ctx.mail,
+    subject: 'Q3 revised',
+    text: 'Hello Sam.',
+    edited: true,
+  });
+
+  const [sent] = ctx.site.gmail.sent;
+
+  expect([
+    response,
+    sent?.headers.find(([name]) => name === 'Subject')?.[1],
+    sent === undefined ? '' : new TextDecoder().decode(sent.root.bytes),
+  ]).toStrictEqual([
+    {
+      kind: 'success',
+      result: {
+        message: expect.any(String),
+        thread: expect.any(String),
+        replyRule: expect.any(String),
+        edited: { subject: 'Q3 revised', text: 'Hello Sam.' },
+      },
+    },
+    'Q3 revised',
+    'Hello Sam.',
+  ]);
+});
+
+test('it sends a mail with no HTML part when the approved edit dropped the HTML', async () => {
+  const ctx = await setupTest();
+
+  await ctx.attempt('gmail.send', { ...ctx.mail, text: 'Hello Sam.', edited: true });
+
+  expect(ctx.site.gmail.sent[0]?.root.mimeType).toBe('text/plain');
+});
+
+test('it keeps the HTML part of a mail whose approved edit changed the subject alone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.attempt('gmail.send', {
+    ...ctx.mail,
+    html: '<p>Hi Sam.</p>',
+    subject: 'Q3 revised',
+    edited: true,
+  });
+
+  expect(ctx.site.gmail.sent[0]?.root.mimeType).toBe('multipart/alternative');
+});
+
+test('it refuses a call whose input names edited, which only an approval sets', async () => {
+  const ctx = await setupTest();
+
+  const prepared = await ctx
+    .findAction('gmail.send')
+    .tool.prepare?.({ ...ctx.mail, edited: true }, ctx.buildContext());
+
+  expect(prepared).toStrictEqual({ status: 'error', message: 'edited is not an argument' });
 });

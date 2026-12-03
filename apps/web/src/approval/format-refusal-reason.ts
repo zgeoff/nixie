@@ -4,6 +4,14 @@ const reasons: ReadonlyMap<string, string> = new Map(
     choice: 'This answer is not offered for this proposal, so nothing changed.',
     no_handler: 'Nixie cannot answer this kind of proposal, so nothing changed.',
     memory: 'A memory edit does not apply to this proposal, so nothing changed.',
+    mail: 'A mail edit does not apply to this proposal, so nothing changed.',
+    mail_not_editable: 'This mail cannot be edited, so nothing changed.',
+    mail_reply_subject: 'A reply takes the subject of its thread, so nothing changed.',
+    mail_edit_invalid:
+      'The edited mail needs a text of 1 to 100,000 characters and a subject of up to 998, so nothing changed.',
+    mail_edit_held:
+      'This question holds a mail that is already queued, so it cannot be edited and nothing changed.',
+    mail_unreadable: 'Nixie cannot read this mail, so nothing changed.',
     note: 'A note takes 1 to 500 characters, so nothing changed.',
     defer_until: 'Pick a time from 1 minute to 30 days away, so nothing changed.',
     rule_gone: 'The rule this answer needs is gone, so nothing changed.',

@@ -7,6 +7,11 @@ import type { ApprovalAnswerer } from './use-approval-answer';
 
 type Body = NonNullable<ApprovalRead['body']>;
 
+interface ShowOptions {
+  readonly editedMail?: { readonly subject?: string; readonly text?: string };
+  readonly choices?: ApprovalRead['choices'];
+}
+
 function setupTest() {
   const sent: Parameters<ApprovalAnswerer['send']>[0][] = [];
 
@@ -20,7 +25,7 @@ function setupTest() {
 
   return {
     sent,
-    show: (body: Partial<Body>) => {
+    show: (body: Partial<Body>, options: ShowOptions = {}) => {
       const item: ApprovalRead = {
         proposal: {
           proposalID: 'proposal-1',
@@ -49,7 +54,7 @@ function setupTest() {
         },
         task: null,
         chain: [],
-        choices: ['approve', 'defer', 'decline'],
+        choices: options.choices ?? ['approve', 'defer', 'decline'],
         passkeyChoices: [],
         answeredOn: null,
         isAnsweredHere: false,
@@ -60,6 +65,7 @@ function setupTest() {
         <ApprovalControls
           answerer={answerer}
           defer={{ defaultMinutes: 60, eveningAt: '18:00', morningAt: '08:00', zone: 'UTC' }}
+          editedMail={options.editedMail ?? null}
           editedText={null}
           isApprovable
           isEditable={false}
@@ -152,4 +158,50 @@ test('it sends the places that stay ticked when you untick one', () => {
       tickedPlaces: [1],
     },
   ]);
+});
+
+test('it sends the edit of a mail with the approval', () => {
+  const ctx = setupTest();
+
+  ctx.show({}, { editedMail: { subject: 'Plum notes', text: 'The notes are attached.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  expect(ctx.sent).toStrictEqual([
+    {
+      proposalID: 'proposal-1',
+      actionHash: 'sha256:action',
+      choice: 'approve',
+      mail: { subject: 'Plum notes', text: 'The notes are attached.' },
+    },
+  ]);
+});
+
+test('it sends the edit of a mail with an answer that trusts the place', () => {
+  const ctx = setupTest();
+
+  ctx.show(
+    { place: { words: 'example.org', readHash: 'hash-read', actHash: 'hash-act' } },
+    { editedMail: { text: 'Shorter.' } },
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Trust this place to read' }));
+
+  expect(ctx.sent).toStrictEqual([
+    {
+      proposalID: 'proposal-1',
+      actionHash: 'sha256:action',
+      choice: 'approve',
+      mail: { text: 'Shorter.' },
+      trust: 'read',
+      placeHash: 'hash-read',
+    },
+  ]);
+});
+
+test('it turns Always allow off while a mail is edited, because the rule would send the original', () => {
+  const ctx = setupTest();
+
+  ctx.show({}, { editedMail: { text: 'Shorter.' }, choices: ['approve', 'always_allow'] });
+
+  expect(screen.getByRole('button', { name: 'Always allow' })).toHaveProperty('disabled', true);
 });

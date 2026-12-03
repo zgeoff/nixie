@@ -4,6 +4,7 @@ import { css } from '../styled-system/css';
 import type { ApprovalRead } from '../types';
 import { ApprovalDeferMenu } from './approval-defer-menu';
 import type { DeferSettings } from './build-defer-times';
+import type { MailEdit } from './types';
 import type { ApprovalAnswerer } from './use-approval-answer';
 
 export interface ApprovalControlsProps {
@@ -16,6 +17,9 @@ export interface ApprovalControlsProps {
 
   // the text a memory edit asks for, or null
   readonly editedText: string | null;
+
+  // the parts of a mail the user changed, or null
+  readonly editedMail: MailEdit | null;
 
   readonly isEditable: boolean;
 
@@ -54,6 +58,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
   const isBusy = props.answerer.isPending;
   const base = { proposalID: proposal.proposalID, actionHash: proposal.actionHash };
   const memory = props.editedText === null ? {} : { memory: { editedText: props.editedText } };
+  const mail = props.editedMail === null ? {} : { mail: props.editedMail };
   const places = item.body?.places;
   const place = item.body?.place;
 
@@ -131,7 +136,13 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
           disabled={isBusy || !props.isApprovable}
           name="approve"
           onClick={() => {
-            props.answerer.send({ ...base, choice: 'approve', ...memory, ...tickedPlaces });
+            props.answerer.send({
+              ...base,
+              choice: 'approve',
+              ...memory,
+              ...mail,
+              ...tickedPlaces,
+            });
           }}
           type="button"
         >
@@ -148,6 +159,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
               props.answerer.send({
                 ...base,
                 choice: 'approve',
+                ...mail,
                 trust: 'read',
                 placeHash: place.readHash,
               });
@@ -163,6 +175,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
               props.answerer.send({
                 ...base,
                 choice: 'approve',
+                ...mail,
                 trust: 'act',
                 placeHash: place.actHash,
               });
@@ -175,7 +188,7 @@ export function ApprovalControls(props: ApprovalControlsProps): ReactNode {
       ) : null}
       {choices.includes('always_allow') ? (
         <button
-          disabled={isBusy || !props.isApprovable}
+          disabled={isBusy || !props.isApprovable || props.editedMail !== null}
           name="always_allow"
           onClick={() => {
             props.answerer.send({

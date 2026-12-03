@@ -70,14 +70,24 @@ export const gmailDeclarations = {
     destinations: ['to', 'cc', 'bcc'],
     amount: null,
     content: ['subject', 'text'],
-    results: { message: 'owner_data', thread: 'owner_data', replyRule: 'owner_data' },
+    results: {
+      message: 'owner_data',
+      thread: 'owner_data',
+      replyRule: 'owner_data',
+      edited: 'owner_data',
+    },
   },
   reply: {
     effects: ['send'],
     destinations: [],
     amount: null,
     content: ['text'],
-    results: { message: 'owner_data', thread: 'owner_data', replyRule: 'owner_data' },
+    results: {
+      message: 'owner_data',
+      thread: 'owner_data',
+      replyRule: 'owner_data',
+      edited: 'owner_data',
+    },
   },
   sendDraft: {
     effects: ['send'],

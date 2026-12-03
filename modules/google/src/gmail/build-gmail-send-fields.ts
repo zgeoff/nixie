@@ -32,6 +32,13 @@ export function buildGmailSendFields(
 
   const from = card['from'] ?? '';
   const subject = card['subject'] ?? '';
+  const html = card['html'];
+
+  // the HTML body shows in its own frame, so the raw markup stays off the card's fields
+  const body = {
+    hiddenFields: ['html'],
+    ...(html === undefined || html === '' ? {} : { html }),
+  };
 
   if (tool === gmailToolNames.reply) {
     return {
@@ -39,6 +46,8 @@ export function buildGmailSendFields(
       fields,
       sentence: `Reply to ${card['replyTo'] ?? ''} from ${from}: "${subject}"`,
       approveLabel: 'Send reply',
+      mailEdit: { subject: false },
+      ...body,
     };
   }
 
@@ -50,5 +59,7 @@ export function buildGmailSendFields(
         ? `Send a draft from ${from} to ${everyone.join(', ')}: "${subject}"`
         : `Send an email from ${from} to ${everyone.join(', ')}: "${subject}"`,
     approveLabel: 'Send email',
+    ...(tool === gmailToolNames.sendDraft ? {} : { mailEdit: { subject: true } }),
+    ...body,
   };
 }

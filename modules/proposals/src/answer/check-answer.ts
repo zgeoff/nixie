@@ -138,6 +138,10 @@ function findNotAllowedReason(
     return 'memory';
   }
 
+  if (answer.mail !== undefined && (row.kind !== 'action' || answer.choice !== 'approve')) {
+    return 'mail';
+  }
+
   if (
     answer.note !== undefined &&
     (answer.note.length === 0 || answer.note.length > maxNoteLength)

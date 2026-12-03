@@ -1,4 +1,4 @@
-import type { LogRecord } from '@heynixie/log/records';
+import type { JSONObject, LogRecord } from '@heynixie/log/records';
 import { parseJSONObject } from '@heynixie/log/records';
 import type { ProposalRefusal, SharedProposal } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
@@ -43,6 +43,7 @@ export async function queueAction(
   deps: ActionHandlerDeps,
   tx: Transaction<unknown>,
   request: QueueRequest,
+  edited?: JSONObject,
 ): Promise<{ readonly actionID: string }> {
   const row = request.row;
   const payload = request.payload;
@@ -60,7 +61,7 @@ export async function queueAction(
     tool: toCalledTool(payload.tool),
     effects: payload.effects,
     actionHash: row.actionHash,
-    arguments: toJSONObject(erasable.input),
+    arguments: edited ?? toJSONObject(erasable.input),
     callSequence: payload.callSequence,
     riskClass: row.riskClass,
     deadlineAt: payload.deadlineAt ?? null,
@@ -77,17 +78,26 @@ function checkRebuiltHash(
   payload: QueueRequest['payload'],
   erasable: ProposedFields,
 ): ProposalRefusal | null {
-  const hash = buildActionHash({
+  const hash = buildProposedHash(payload, erasable, toJSONObject(erasable.input));
+
+  return hash === row.actionHash ? null : { error: 'NOT_ALLOWED', reason: 'action_changed' };
+}
+
+// The hash of the call as the proposal hashed it, with `input` in place of the call's own input.
+export function buildProposedHash(
+  payload: QueueRequest['payload'],
+  erasable: ProposedFields,
+  input: JSONObject,
+): string {
+  return buildActionHash({
     tool: payload.hashedTool ?? toCalledTool(payload.tool),
-    input: toJSONObject(erasable.input),
+    input,
     destinations: erasable.destinations.map((destination) => destination.value),
     deadlineAt: payload.deadlineAt ?? null,
     expectURL: payload.expectURL,
     expectWindow:
       payload.expectWindow === undefined ? undefined : parseJSONObject(payload.expectWindow),
   });
-
-  return hash === row.actionHash ? null : { error: 'NOT_ALLOWED', reason: 'action_changed' };
 }
 
 // A proposal names the variant that the call's input picked, as `<tool>/<variant>`. The call, its
