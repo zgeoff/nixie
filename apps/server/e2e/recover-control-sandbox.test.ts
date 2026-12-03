@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { waitForCondition } from '@heynixie/testing';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -142,9 +143,9 @@ test.each([
   },
 );
 
-// A control on a running task reaches the step that holds the model call. The step reruns after the
-// crash, and the test waits for its model call before it repeats the control, so the control meets
-// a running task and not one that the restart sweep has just made ready.
+// A stop and a close free the step's lease first, so commits cannot show the abort. It shows in
+// the model call that the control hangs up while the reply is held back. A pause lets the call
+// finish.
 test.each([
   {
     control: 'pause',
@@ -152,6 +153,7 @@ test.each([
     settledKind: 'task.paused',
     to: 'paused',
     stepCommits: 1,
+    abortedCalls: 0,
     isSandboxDestroyed: false,
   },
   {
@@ -160,6 +162,7 @@ test.each([
     settledKind: 'task.stopped',
     to: 'stopped',
     stepCommits: 0,
+    abortedCalls: 1,
     isSandboxDestroyed: false,
   },
   {
@@ -168,6 +171,7 @@ test.each([
     settledKind: 'sandbox.destroyed',
     to: 'closed',
     stepCommits: 0,
+    abortedCalls: 1,
     isSandboxDestroyed: true,
   },
 ] as const)(
@@ -223,6 +227,10 @@ test.each([
     await first.waitForArrival('control.commit.before', taskID);
     await first.kill();
 
+    await waitForCondition(() => ctx.nixie.model.abandonedRequests.length > 0);
+
+    const abandonedBefore = ctx.nixie.model.abandonedRequests.length;
+
     ctx.nixie.model.addReplies({ text: 'The morning tide is at 06:42.', gate: heldSecond.promise });
 
     const second = ctx.nixie.harness.start();
@@ -235,6 +243,12 @@ test.each([
     const recordsAfterRestart = await ctx.nixie.readRecords();
 
     await second.request('controlTask', { taskID, control: row.control });
+
+    if (row.abortedCalls > 0) {
+      await waitForCondition(
+        () => ctx.nixie.model.abandonedRequests.length >= abandonedBefore + row.abortedCalls,
+      );
+    }
 
     heldSecond.resolve();
 
@@ -267,6 +281,7 @@ test.each([
     expect(tasks).toPartiallyContain({ id: taskID, state: row.to });
     expect(records.filter((record) => record.kind === row.kind)).toHaveLength(1);
     expect(commits).toHaveLength(commitsBefore.length + row.stepCommits);
+    expect(ctx.nixie.model.abandonedRequests).toHaveLength(abandonedBefore + row.abortedCalls);
     expect(sandboxes).toHaveLength(1);
     expect(destroyed.includes(sandboxes[0])).toBe(row.isSandboxDestroyed);
 

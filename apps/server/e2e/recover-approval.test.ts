@@ -453,7 +453,9 @@ test('it leaves a proposal open when nixie dies before the lapse sweep commits, 
   });
 });
 
-test('it lapses a proposal once and wakes its task once when nixie dies before a timer fires as the lapse falls due', async () => {
+// The lapse is a sweep, not a timer, so the crashed timer belongs to a separate task. It falls due
+// while the proposal is still open, and the lapse follows later on its own.
+test('it fires a due timer once and lapses a proposal once when nixie dies before the timer fires', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askFromTask();
   const created = await asked.process.request('createTask', { brief: 'Wait an hour.' });
@@ -465,25 +467,44 @@ test('it lapses a proposal once and wakes its task once when nixie dies before a
   ctx.nixie.model.addReplies({ text: 'It lapsed.' });
 
   await asked.process.kill();
-  await ctx.nixie.harness.advance(4 * 86_400_000);
+  await ctx.nixie.harness.advance(2 * 3_600_000);
 
   const second = ctx.nixie.harness.start([{ point: 'timer.fire.before', workID: taskID }]);
 
   await second.waitForArrival('timer.fire.before', taskID);
   await second.kill();
 
+  const recordsAfterCrash = await ctx.nixie.readRecords();
+
   const third = ctx.nixie.harness.start();
 
   await third.ready;
 
-  await ctx.nixie.advanceUntilRecord(3_600_000, 3, (record) => record.kind === 'proposals.settled');
   await ctx.nixie.waitForRecord((record) => record.stepKey === `${taskID}:2`);
+  await third.kill();
+
+  const recordsAfterTimer = await ctx.nixie.readRecords();
+
+  await ctx.nixie.harness.advance(4 * 86_400_000);
+
+  const fourth = ctx.nixie.harness.start();
+
+  await fourth.ready;
+
+  await ctx.nixie.advanceUntilRecord(3_600_000, 3, (record) => record.kind === 'proposals.settled');
   await ctx.nixie.waitForRecord((record) => record.stepKey === `${asked.taskID}:3`);
   await ctx.nixie.harness.advance(3_600_000, { settle: true, settleTimeoutMs: 10_000 });
-  await third.kill();
+  await fourth.kill();
 
   const records = await ctx.nixie.readRecords();
   const oracle = await runOracle(ctx.nixie);
+
+  expect(recordsAfterCrash.filter((record) => record.kind === 'timer.fired')).toStrictEqual([]);
+  expect(recordsAfterTimer.filter((record) => record.kind === 'timer.fired')).toHaveLength(1);
+
+  expect(recordsAfterTimer.filter((record) => record.kind === 'proposals.settled')).toStrictEqual(
+    [],
+  );
 
   expect(
     records
