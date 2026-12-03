@@ -60,9 +60,10 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   defaults the name to "your human". Never write "the owner" or "the user" in tool text, because the
   assistant knows the person by name and reads either phrase as someone else, such as whoever sent
   the message.
-- Put what the assistant needs to read a result in the description or an input field, such as how to
-  get the next page, or which tool opens an image the result points at. The assistant sees each
-  tool's description and input schema, and never its output schema.
+- Write how to use a result in the description or an input field, and never only in the output
+  schema's descriptions, because the assistant sees a tool's description and input schema and never
+  its output schema. Say there how to get the next page, or which tool opens an image the result
+  points at.
 - When a call can wait for review, say so in one sentence, such as "It waits for {{ owner.name }}'s
   review unless an allow rule covers it." Leave out how to write that rule, such as the condition a
   self-note needs. The assistant reads how to write a rule in `rule.propose_mandate`, the tool it
