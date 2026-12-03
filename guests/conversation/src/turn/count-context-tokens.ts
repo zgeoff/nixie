@@ -1,13 +1,10 @@
-interface ContextUsage {
-  readonly input_tokens: number;
-  readonly cache_read_input_tokens: number | null;
-  readonly cache_creation_input_tokens: number | null;
-}
+import type { ModelCallUsage } from '@heynixie/wire/gateway';
 
-export function countContextTokens(usage: ContextUsage): number {
+export function countContextTokens(usage: ModelCallUsage): number {
   return (
-    usage.input_tokens +
-    (usage.cache_read_input_tokens ?? 0) +
-    (usage.cache_creation_input_tokens ?? 0)
+    usage.uncachedInputTokens +
+    usage.cacheReadTokens +
+    usage.cacheWrite5mTokens +
+    usage.cacheWrite1hTokens
   );
 }

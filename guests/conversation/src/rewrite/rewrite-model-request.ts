@@ -52,7 +52,12 @@ export function rewriteModelRequest(
 
   return {
     ok: true,
-    body: JSON.stringify({ ...parsed.data, system: blocks.slice(start), ...providerOrder }),
+    body: JSON.stringify({
+      ...parsed.data,
+      system: blocks.slice(start),
+      ...stripDeferral(parsed.data['tools']),
+      ...providerOrder,
+    }),
   };
 }
 
@@ -77,4 +82,26 @@ function findTailStart(texts: readonly string[], prompt: string): number | null 
   }
 
   return null;
+}
+
+// With tool search on, the CLI leaves a deferred tool out of the request and adds a placeholder
+// tool, which an upstream outside Claude refuses. This drops the placeholder, and any
+// defer_loading field a tool still carries.
+const placeholderToolName = 'DeferredToolPlaceholder';
+const toolsSchema = z.array(z.looseObject({}));
+
+function stripDeferral(tools: unknown): { readonly tools?: unknown } {
+  const parsed = toolsSchema.safeParse(tools);
+
+  if (!parsed.success) {
+    return {};
+  }
+
+  return {
+    tools: parsed.data
+      .filter((tool) => tool['name'] !== placeholderToolName)
+      .map((tool) =>
+        Object.fromEntries(Object.entries(tool).filter(([key]) => key !== 'defer_loading')),
+      ),
+  };
 }

@@ -104,8 +104,8 @@ export function createRunServer(guestRun: GuestToolRun, options: ToolCallOptions
 }
 
 // The CLI leaves a tool with this key out of the request until the model loads it with a search,
-// and ranks that search by the hint. Neither key has an effect when the guest turns tool search
-// off.
+// and ranks that search by the hint. A profile outside Claude runs without tool search, yet the CLI
+// still marks such a tool as deferred, so the request rewriter strips the deferral there.
 function buildDeferral(
   name: string,
   options: ToolCallOptions,

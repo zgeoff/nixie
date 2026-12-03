@@ -15,8 +15,9 @@ The deployment configuration holds the profiles, each under its ID, and the role
 conversation, other tasks, workers, the checker and voice calls. The `call` role is the one a
 [voice call](../channels/calls.md#the-call-thread) runs its turns on. The models module owns the
 schema of that section, and the server composes it into the root schema of the whole file. The
-loader drops a key no module reads and logs a warning that names it, so check the log after a typo:
-the setting keeps its default.
+loader drops a top-level key that no module reads and logs a warning that names it, so check the log
+after a typo: the setting keeps its default. Inside the models section the schema refuses an unknown
+key, as the [harnesses](#harnesses) section says.
 
 The conversation role is the one role nixie needs, and the schema refuses a file that leaves it
 unset, so nixie stops at start rather than failing its first turn. A role left unset uses the
@@ -254,7 +255,9 @@ nixie never derives the mark from the model ID. The guest then removes the CLI's
 from each model request, so the model sees only nixie's system prompt
 ([the request rewriter](./conversation-turns.md#the-request-rewriter)). A profile outside Claude may
 also state a `provider_pin`, and the rewriter then adds a provider order that keeps the prompt cache
-on that one upstream provider.
+on that one upstream provider. The conversation on such a profile gets the same tool search as on a
+Claude profile, and the rewriter drops the placeholder tool that the CLI adds for the deferred
+tools. The conversation's context size comes from each call's final usage.
 
 The schema refuses 3 cases at the config's load:
 

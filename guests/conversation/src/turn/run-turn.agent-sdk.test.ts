@@ -321,6 +321,58 @@ test('it reports the context of the last model call and the profile cap at the t
   });
 });
 
+test('it reports the context size from the usage a call ends with when the stream opens with zero', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.addReplies({
+    text: 'You need milk.',
+    isUsageDeferred: true,
+    inputTokens: 300,
+    cacheReadTokens: 38_000,
+    cacheWriteTokens: 2700,
+  });
+
+  await runTurn(
+    buildMockTurnFrame({ profile: { baseURL: ctx.model.url, contextTokens: 400_000 } }),
+    ctx.deps,
+  );
+
+  expect(ctx.frames).toStrictEqual([
+    { type: 'read', uuids: [expect.toBeString()] },
+    {
+      type: 'assistant',
+      messageID: expect.toBeString(),
+      text: 'You need milk.',
+      toolUses: [],
+    },
+    {
+      type: 'call',
+      usage: {
+        uncachedInputTokens: 300,
+        cacheReadTokens: 38_000,
+        cacheWrite5mTokens: 0,
+        cacheWrite1hTokens: 2700,
+        outputTokens: 5,
+      },
+    },
+    {
+      type: 'ended',
+      boundary: {
+        harness: 'agent-sdk',
+        sessionID: expect.toBeString(),
+        messageID: expect.toBeString(),
+      },
+      outcome: 'finished',
+      stopReason: 'end_turn',
+      isError: false,
+      terminalReason: 'completed',
+      turns: 1,
+      usage: { inputTokens: 300, outputTokens: 5, cacheReadTokens: 38_000, cacheWriteTokens: 2700 },
+      context: { size: 41_000, window: 400_000 },
+    },
+  ]);
+});
+
 test('it carries the reasoning summary on the thinking frame, the thinking tokens on the turn end, and no signature on any frame', async () => {
   const ctx = await setupTest();
 
@@ -2082,14 +2134,18 @@ test('it sends a loaded tool in full on a Claude profile', async () => {
   });
 });
 
-test('it loads every tool in full and sends no ToolSearch on a profile outside Claude', async () => {
+test('it sends ToolSearch and a loaded tool in full and leaves a deferred tool out on a profile outside Claude', async () => {
   const ctx = await setupTest();
 
   const deferring = startStubDeferringToolServer();
 
   onTestFinished(() => deferring.stop());
 
-  ctx.model.addReplies({ text: 'Hello.' });
+  ctx.model.addReplies(
+    { toolUse: { name: 'ToolSearch', input: { query: 'select:mcp__nixie__note_archive' } } },
+    { toolUse: { name: 'mcp__nixie__note_archive', input: { name: 'groceries' } } },
+    { text: 'Archived.' },
+  );
 
   await runTurn(
     buildMockTurnFrame({
@@ -2103,23 +2159,26 @@ test('it loads every tool in full and sends no ToolSearch on a profile outside C
     { ...ctx.deps, toolServer: deferring.config },
   );
 
-  const tools = ctx.model.requests.find((request) => request.path === '/v1/messages')?.body?.tools;
-  const noteRead = tools?.find((tool) => tool.name === 'mcp__nixie__note_read');
-  const noteArchive = tools?.find((tool) => tool.name === 'mcp__nixie__note_archive');
+  const requests = ctx.model.requests.filter((request) => request.path === '/v1/messages');
+  const firstTools = requests[0]?.body?.tools;
+  const allTools = requests.flatMap((request) => request.body?.tools ?? []);
 
-  expect(noteRead).toMatchObject({
+  const afterSearch = requests[1]?.body?.tools?.find(
+    (tool) => tool.name === 'mcp__nixie__note_archive',
+  );
+
+  expect(firstTools?.map((tool) => tool.name)).toContain('ToolSearch');
+
+  expect(firstTools?.find((tool) => tool.name === 'mcp__nixie__note_read')).toMatchObject({
     description: 'Reads a note by its name.',
     input_schema: { type: 'object', properties: { name: { type: 'string' } } },
   });
 
-  expect(noteArchive).toMatchObject({
-    description: 'Moves a note into the archive.',
-    input_schema: { type: 'object', properties: { name: { type: 'string' } } },
-  });
-
-  expect(noteRead).not.toHaveProperty('defer_loading');
-  expect(noteArchive).not.toHaveProperty('defer_loading');
-  expect(tools?.map((tool) => tool.name)).not.toContain('ToolSearch');
+  expect(firstTools?.map((tool) => tool.name)).not.toContain('mcp__nixie__note_archive');
+  expect(allTools.map((tool) => tool.name)).not.toContain('DeferredToolPlaceholder');
+  expect(allTools.filter((tool) => 'defer_loading' in tool)).toStrictEqual([]);
+  expect(afterSearch).toMatchObject({ description: 'Moves a note into the archive.' });
+  expect(deferring.calls).toStrictEqual(['note_archive']);
 });
 
 test('it reaches the tool server with a tool that a select search loaded', async () => {
