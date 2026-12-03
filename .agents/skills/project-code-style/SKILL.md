@@ -60,6 +60,26 @@ tools. The assistant, the model nixie runs, reads every loaded tool's descriptio
   defaults the name to "your human". Never write "the owner" or "the user" in tool text, because the
   assistant knows the person by name and reads either phrase as someone else, such as whoever sent
   the message.
+- Put what the assistant needs to read a result in the description or an input field, such as how to
+  get the next page, or which tool opens an image the result points at. The assistant sees each
+  tool's description and input schema, and never its output schema.
+- When a call can wait for review, say so in one sentence, such as "It waits for {{ owner.name }}'s
+  review unless an allow rule covers it." Leave out how to write that rule, such as the condition a
+  self-note needs. The assistant reads how to write a rule in `rule.propose_mandate`, the tool it
+  proposes a rule with.
+- Define a field that several tools share once, and use that definition in each tool, as
+  [`item-input-schema.ts`](../../../modules/memory/src/utils/schema/item-input-schema.ts) does for a
+  memory item's ID, version and subject. The field's text then reads the same in each tool.
+- Write a description in the order the code-style reference gives: what the tool does, when to use
+  it, the tool to use instead, then its limits, each with its reason:
+
+  ```text
+  Pins a memory item you already have to your core, which opens every session. Use it for a fact
+  you need in every conversation, and to pin a new fact, remember it first. The pin waits for
+  {{ owner.name }}'s review unless an allow rule covers it, because the core costs every session.
+  Only an active item pins, and a pin fails when the core has no room left.
+  ```
+
 - When you fix a tool whose text breaks a rule that the tool text check lists, remove its entry from
   the check's exemption list in the same change. The list only shrinks.
 - Keep a tool deferred unless most turns need it, or the assistant must call it at once, as
