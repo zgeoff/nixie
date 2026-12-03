@@ -125,6 +125,27 @@ test('it refuses a later part that names no version when the version moved since
   ]);
 });
 
+test('it reads part 1 of the new version after the file changed since an earlier read', async () => {
+  const ctx = await setupTest();
+
+  const seeded = ctx.site.drive.seed({
+    name: 'Log',
+    text: 'line one\nline two\nline three\nline four\n',
+  });
+
+  await ctx.runRead({ file: `k3x9m2p7qa.${seeded.id}`, part: 1 });
+
+  const stored = ctx.site.drive.files.get(seeded.id);
+
+  invariant(stored, 'the seeded file is stored');
+
+  stored.version = '99';
+
+  const again = await ctx.runRead({ file: `k3x9m2p7qa.${seeded.id}` });
+
+  expect(again).toMatchObject({ status: 'ok', result: { part: 1, version: '99' } });
+});
+
 test('it reads a later part that names no version when the version has not moved', async () => {
   const ctx = await setupTest();
 

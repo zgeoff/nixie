@@ -26,8 +26,9 @@ export function buildCodingStartTool(
       'Starts a coding task, in which a coding agent works on a repository in its own ' +
       'session, or joins a session that already runs, and returns the task ID. Use it when ' +
       '{{ owner.name }} wants code written or changed in a repository. Give repo for a new ' +
-      'session, or session to join one that coding.list_sessions found. Each start waits ' +
-      "for {{ owner.name }}'s review. Follow the session with coding.read, steer it with " +
+      'session, or session to join one that coding.list_sessions found. It waits for ' +
+      "{{ owner.name }}'s review unless an allow rule covers it. Follow the session with " +
+      'coding.read, steer it with ' +
       'coding.steer, and the events in wake come to you as it works.',
     runner: adapter.id,
     relatedMemory: start.relatedMemory,

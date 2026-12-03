@@ -39,8 +39,8 @@ export const reminderSnoozeInputSchema = z.strictObject({
     .datetime({ offset: true, local: true })
     .describe(
       'When the next fire should come instead, in ISO 8601, after that fire and before the one ' +
-        'after it, such as 2026-12-03T18:30:00. A time with no offset is read in the zone of ' +
-        'the person nixie works for.',
+        'after it, such as 2026-12-03T18:30:00. A time with no offset is read in ' +
+        "{{ owner.name }}'s zone.",
     ),
 });
 

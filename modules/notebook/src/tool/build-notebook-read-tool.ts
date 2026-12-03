@@ -20,7 +20,7 @@ export function buildNotebookReadTool(readStore: () => NotebookToolStore): ToolD
       'Opens a note from your notebook, where you keep thinking that is too long or too ' +
       'unsettled for memory. It returns the title, tags, body and version, with the links to ' +
       'and from the note. Use it before you edit a note, because notebook.edit needs the ' +
-      'version you read. A long body comes in parts, cut at a paragraph break, and only part ' +
+      'version you read for any change but an append. A long body comes in parts, cut at a paragraph break, and only part ' +
       '1 holds the links, at most 25 each way, with their totals. To follow more links, use ' +
       'notebook.walk. readAt is when you last read the note, or null the first time. On a ' +
       'private note, ownerOpenedAt is when {{ owner.name }} last opened it, or null.',

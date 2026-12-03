@@ -59,7 +59,8 @@ export function buildDriveReadTool(deps: GoogleDeps): ToolDefinition {
           type: 'string',
           description:
             'The version that an earlier part returned, to read a later part of the same ' +
-            'version. Leave it out to use the version this conversation last read.',
+            'version. Leave it out to read part 1 of the newest version, or a later part of ' +
+            'the version you last read.',
         },
         connection: connectionInput,
       },
@@ -133,9 +134,12 @@ export function buildDriveReadTool(deps: GoogleDeps): ToolDefinition {
 
       const file = read.file;
       const memoryKey = `${toolContext.run.session?.key ?? ''}|${file.id}`;
-      const expected = parsed.data.version ?? versions.get(memoryKey);
+      const isLaterPart = (parsed.data.part ?? 1) > 1;
 
-      if (expected === undefined && (parsed.data.part ?? 1) > 1) {
+      // part 1 with no version starts a fresh read, so it never compares the remembered version
+      const expected = parsed.data.version ?? (isLaterPart ? versions.get(memoryKey) : undefined);
+
+      if (expected === undefined && isLaterPart) {
         return {
           status: 'error',
           message:

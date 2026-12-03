@@ -29,7 +29,8 @@ export function buildTaskReportTool(
       'Ends your task run with a report, which goes to whoever started the task, or as your ' +
       "task's definition says. Use it once the work your brief asks for is done, or cannot " +
       'be done. A run sends one report, and it ends once your turn is over. nixie checks ' +
-      'only that the fields match the shape your brief declares, never that they are true. ' +
+      'only that the fields match the report shape your task was started with, never that ' +
+      'they are true, and refuses fields from a task with no report shape. ' +
       'To send news and keep working, use task.message.',
     input: {
       type: 'object',

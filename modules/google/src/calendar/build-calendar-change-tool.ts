@@ -39,14 +39,14 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
       ? 'Changes an event with guests that the connected Google account organizes, and ' +
         'Google emails each guest the change, a removed guest included. Use it to move an ' +
         'event, rename it, or add and remove guests. Read the event first with ' +
-        'calendar.read_event. A field you leave out keeps its value, and you cannot clear a ' +
-        "location or a description. It waits for {{ owner.name }}'s review unless an allow " +
+        'calendar.read_event. A field you leave out keeps its value. It waits for ' +
+        "{{ owner.name }}'s review unless an allow " +
         'rule covers each guest. The result holds the event ID and its link when it finishes ' +
         "within a few seconds, and the action's ID otherwise."
       : 'Changes an event with no guests that the connected Google account organizes, and ' +
         'emails no one. Use it to move an event or rename it. For an event with guests, or to ' +
         'add one, use calendar.change_event_with_guests. A field you leave out keeps its ' +
-        'value, and you cannot clear a location or a description. It waits for ' +
+        'value. It waits for ' +
         "{{ owner.name }}'s review unless an allow rule covers it. The result holds the event " +
         "ID and its link when it finishes within a few seconds, and the action's ID otherwise.",
     input: {
@@ -63,12 +63,15 @@ export function buildCalendarChangeTool(deps: GoogleDeps, withGuests: boolean): 
         location: {
           type: ['string', 'null'],
           maxLength: 1000,
-          description: 'The new location, such as "12 High St". Leave it out to keep it.',
+          description:
+            'The new location, such as "12 High St", or "" to clear it. Leave it out to keep it.',
         },
         description: {
           type: ['string', 'null'],
           maxLength: 20_000,
-          description: 'The new notes, up to 20,000 characters. Leave it out to keep them.',
+          description:
+            'The new notes, up to 20,000 characters, or "" to clear them. Leave it out to keep ' +
+            'them.',
         },
         ...(withGuests
           ? {

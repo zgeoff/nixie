@@ -110,9 +110,9 @@ export const ruleObjectSchema = z.strictObject({
     .min(1)
     .optional()
     .describe(
-      "Where the call's content came from: owner for text the person nixie works for typed, " +
-        'own_data for their stored data, task for the work of a task, or outside for anything ' +
-        'else. Leave it out to match any source.',
+      "Where the call's content came from: owner for text typed into the conversation, " +
+        'outside any pasted part, own_data for stored data of your own, task for the work of a ' +
+        'task, or outside for anything else. Leave it out to match any source.',
     ),
   expires: z.iso.datetime({ offset: true }).optional(),
   mandate: z.string().regex(ruleIDPattern).optional(),
@@ -123,12 +123,14 @@ export const ruleObjectSchema = z.strictObject({
     .optional()
     .describe(
       'A CEL condition the call must meet, which needs a note. It reads tool, effects, ' +
-        'context, definition, args (the call input, without its free-text content), ' +
+        'context, definition, args (the call input, without each argument the tool declares ' +
+        'as content), ' +
         'destinations, sources and now. It may use comparisons, && || !, in, size, has, ' +
         'startsWith, endsWith, contains, lowerAscii, exists and all on a list, and getHours, ' +
         'getMinutes, getDayOfWeek, getDate, getMonth and getFullYear with a zone, such as ' +
-        'now.getHours("Europe/London") < 17. A condition that reads a missing argument errors, ' +
-        'and the call then asks. Leave it out for no condition.',
+        'now.getHours("Europe/London") < 17. A condition that reads a missing argument errors: ' +
+        'an allow rule then does not match, an ask rule matches, and a deny rule makes the ' +
+        'call ask. Leave it out for no condition.',
     ),
   note: z
     .string()

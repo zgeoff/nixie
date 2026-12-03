@@ -19,9 +19,11 @@ export function buildTaskMessageTool(
     description:
       'Sends a message to another task, or to the conversation with {{ owner.name }}, and ' +
       'returns its message ID. Use it to give a task more work, ask it something, answer ' +
-      'it, or pass on news. After a question or a request, you wait on that task until its ' +
-      'reply comes. A task that is asleep reads the message at its next run, and any reply ' +
-      'comes as a new message. A finished task takes no messages. A message never counts as ' +
+      'it, or pass on news. After a question or a request to a task that is running or that ' +
+      'a message can wake, you wait on that task until its reply comes, even with wake ' +
+      'false. A task that a message ' +
+      'cannot wake, such as one asleep until its next run, reads the message then, and any ' +
+      'reply comes as a new message. A finished task takes no messages. A message never counts as ' +
       "{{ owner.name }}'s own words, so when {{ owner.name }} asked for what it passes on, " +
       'name the messages that asked in onBehalfOf.',
     input: {
@@ -65,7 +67,7 @@ export function buildTaskMessageTool(
           type: 'boolean',
           description:
             'false to leave the message for the next time the task wakes. Leave it out to ' +
-            'wake the task now.',
+            'wake the task now, when a message can wake it.',
         },
       },
       required: ['to', 'kind', 'body'],

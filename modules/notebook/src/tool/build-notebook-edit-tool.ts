@@ -32,8 +32,9 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
       'notebook.read. Use it to correct, extend or retitle a note you read. Change the body ' +
       'one of 3 ways: changes, a list of find and replace pairs; body, a whole new body; or ' +
       'append, text added at the end. Every change but an append alone needs the version you ' +
-      'read, so an edit never overwrites a version you have not seen. An append alone never ' +
-      'goes stale, so 2 tasks can append to one note. A refused edit changes nothing.',
+      'read, so an edit never overwrites a version you have not seen. An append alone with ' +
+      'no version never goes stale, so 2 tasks can append to one note. A refused edit ' +
+      'changes nothing.',
     input: {
       type: 'object',
       properties: {

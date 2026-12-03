@@ -63,7 +63,8 @@ const repeatSchema = z
       .optional()
       .describe(
         'The weekdays it fires on, such as ["mon","fri"], or, for monthly or yearly only, ' +
-          '[{"day":"fri","nth":-1}] for the last Friday. Leave it out for any day.',
+          '[{"day":"fri","nth":-1}] for the last Friday. Leave it out for the weekday of ' +
+          'starts on a weekly schedule, and the rule under byMonthDay otherwise.',
       ),
     byMonthDay: z
       .array(
@@ -77,13 +78,17 @@ const repeatSchema = z
       .optional()
       .describe(
         'The days of the month it fires on, 1 to 31, or -1 for the last day, such as [1, 15]. ' +
-          'A weekly schedule takes none. Leave it out for any day.',
+          'A weekly schedule takes none. When byDay is left out too, a monthly or yearly ' +
+          'schedule fires on the day of the month of starts, and a shorter one on any day.',
       ),
     byMonth: z
       .array(z.int().min(1).max(12))
       .min(1)
       .optional()
-      .describe('The months it fires in, 1 to 12, such as [3, 9]. Leave it out for every month.'),
+      .describe(
+        'The months it fires in, 1 to 12, such as [3, 9]. Leave it out for every month, ' +
+          'except a yearly schedule with no day, which fires in the month of starts.',
+      ),
     at: z
       .array(clockTimeSchema)
       .min(1)
@@ -116,15 +121,16 @@ export const repeatScheduleSchema = z
           '{"from":"09:00","until":"17:00"} with an hourly repeat. Leave it out for any hour.',
       ),
     zone: zoneSchema.describe(
-      'The time zone it fires in: owner for the zone of the person nixie works for, or an ' +
-        'IANA zone, such as Europe/London. Leave it out for owner.',
+      "The time zone it fires in: owner for the home zone in nixie's settings, or an IANA " +
+        'zone, such as Europe/London. Leave it out for owner.',
     ),
     catchUp: z
       .enum(['once', 'skip'])
       .default('once')
       .describe(
-        'What happens to a fire that nixie missed while it was down: once to fire late, if ' +
-          'no more than half a repeat late, or skip to drop it. Leave it out for once.',
+        'What happens to a fire that nixie missed by more than a minute, such as while it ' +
+          'was down: once to fire late, if no more than half a repeat late, or skip to drop ' +
+          'it. A fire inside its hours window still fires. Leave it out for once.',
       ),
   })
   .describe('A repeating schedule.');

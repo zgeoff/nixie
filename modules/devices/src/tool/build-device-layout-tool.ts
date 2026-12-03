@@ -103,7 +103,8 @@ export function buildDeviceLayoutTool(options: DeviceToolOptions): ToolDefinitio
       'the region names. Use it to split a screen into parts that you fill one at a time ' +
       'with device.region, such as a clock beside a to-do list. A new layout keeps the ' +
       'content of each region whose name it keeps, and blanks the rest. The screen shows ' +
-      'its idle scene until a region has content, and a show from device.show covers the ' +
+      'its idle scene until a region has content or a background, and a show from ' +
+      'device.show covers the ' +
       'layout while it lasts. The layout stays until you change or clear it. It refuses a ' +
       'device that is offline or has its screen off.',
     input: layoutInput,

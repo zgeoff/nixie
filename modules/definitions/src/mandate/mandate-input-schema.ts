@@ -31,7 +31,8 @@ export const mandateInputSchema = z.strictObject({
     .optional()
     .describe(
       'When the mandate ends, as an ISO 8601 date and time with an offset, such as ' +
-        '2026-12-03T18:00:00+00:00. Leave it out to end it at the next midnight.',
+        '2026-12-03T18:00:00+00:00. Leave it out to end it at the next midnight, which is ' +
+        'refused when it falls past the longest mandate allowed.',
     ),
 });
 

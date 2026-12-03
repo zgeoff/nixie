@@ -16,8 +16,8 @@ const fileSendInput = {
       minLength: 1,
       maxLength: 100,
       description:
-        "A file's ID from the files list of a code.run result in this conversation, or an " +
-        "image's ID from image.list or image.draw, such as k3v9q2m7xa.",
+        "A file's ID from a code.run, computer.export_file or mail.save_attachment result in " +
+        "this conversation, or an image's ID from image.list or image.draw, such as k3v9q2m7xa.",
     },
     caption: {
       type: 'string',

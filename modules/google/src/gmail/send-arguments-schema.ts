@@ -99,8 +99,8 @@ const bodyProperties = {
   connection: {
     ...connectionInput,
     description:
-      'The ID of the Google account to send from, such as g4h7k2m9qa. Leave it out when only ' +
-      'one account is connected.',
+      'The ID of the Google account to send from, such as g4h7k2m9qa. Leave it out when you ' +
+      'can use only one account, or when a message or draft ID you pass already starts with it.',
   },
 } as const;
 

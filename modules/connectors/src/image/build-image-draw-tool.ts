@@ -48,7 +48,7 @@ const drawInput = {
       enum: [...imageSizes],
       description:
         "The new picture's size in pixels. Leave it out for 1024x1024, and always with from, " +
-        'because an edit takes its size from its source.',
+        "because an edit takes the size nearest its source's, and pads the source to fit.",
     },
     from: {
       ...imageIDInput,

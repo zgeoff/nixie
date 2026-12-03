@@ -24,7 +24,7 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
       'never puts a note in a turn, and you see one only when you open it with notebook.read ' +
       'or find it with notebook.find, so give each note a title and tags that say what it ' +
       'holds. To tie a note to what it rests on or argues with, use notebook.link. When the ' +
-      'notebook is full, the call is refused, and you edit, link or forget a note to make room.',
+      'notebook is full, the call is refused, and you forget a note to make room.',
     input: {
       type: 'object',
       properties: {
@@ -33,7 +33,8 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
           type: 'string',
           minLength: 1,
           description:
-            'The text of the note, in markdown, up to 50,000 characters. Split a longer text ' +
+            'The text of the note, in markdown, up to 50,000 characters unless the deployment ' +
+            'sets another limit. Split a longer text ' +
             'into notes linked part-of.',
         },
         tags: tagsInput,

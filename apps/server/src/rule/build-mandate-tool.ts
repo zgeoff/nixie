@@ -28,6 +28,7 @@ export function buildMandateDescription(maxHours: number): string {
     'first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} ' +
     'approves it on a card before any rule takes effect. A mandate lasts at most ' +
     `${String(maxHours)} hours, and ends at the next midnight when expires is left out. ` +
+    'When that midnight is further off than the limit, give expires. ' +
     'For memory, a rule by tool name, with memory.remember, memory.edit, memory.retire or ' +
     'memory.pin, covers the same writes as a rule by the effect memory_write, and a write no ' +
     'rule covers waits for review. A rule that covers memory.edit also covers ' +
