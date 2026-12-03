@@ -105,7 +105,8 @@ These parts of the Gmail tools are not built yet:
   `allow-sends-within-limits`
   ([the starter rules](../../architecture/policy/rules.md#the-starter-rules)) allows a send, and the
   send runs at once only when each destination has a permission at stage 5 or your consent. A send
-  to a blocked place is denied, and every other send waits on its card.
+  to a blocked place, or one that a deny rule catches, is denied, and every other send waits on its
+  card.
 
 ## Decisions
 

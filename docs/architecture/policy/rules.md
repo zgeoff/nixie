@@ -27,7 +27,8 @@ rule that nixie adds while it runs takes an ID from how it was made:
 
 - A rule made by Always allow on an approval card takes the tool name as a slug with the action
   proposal's short ID, such as `mail-send-q4n8v2hw6t`. A tool in a group that shares one rule, such
-  as the screen acts of the computer, takes the group's name, such as `computer-screen-acts`.
+  as the screen acts of the computer, takes the group's name with the same short ID, such as
+  `computer-screen-acts-q4n8v2hw6t`.
 - An approved [proposed rule](#proposed-rules) and a [mandate](#mandates) rule take the IDs that
   those sections describe.
 
@@ -273,12 +274,12 @@ The proposal is a row of the `rule_change` family with the cause `proposed_rule`
 `always_ask` risk class. Its record, `rules.rule_proposed`, keeps the rule in erasable fields, so a
 record forget of the proposal removes it. The card offers these choices:
 
-| Control | What happens                                                                                                                                              |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Approve | A runtime change adds the rule as `proposed-<short ID>`, with the reason "proposed after <n> approvals", where `<n>` is `policy.proposed_rules.approvals` |
-| Not now | The decline choice: the group stays quiet for `policy.proposed_rules.quiet_days`                                                                          |
-| Defer   | As [the approval record](approvals.md#defer) defines it                                                                                                   |
-| Edit    | Sends `rules.editProposedRule`, which withdraws the card and opens a new one with the edited rule                                                         |
+| Control | What happens                                                                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approve | A runtime change adds the rule as `proposed-<short ID>`, with a new short ID, and the reason "proposed after <n> approvals", where `<n>` is `policy.proposed_rules.approvals` |
+| Not now | The decline choice: the group stays quiet for `policy.proposed_rules.quiet_days`                                                                                              |
+| Defer   | As [the approval record](approvals.md#defer) defines it                                                                                                                       |
+| Edit    | Sends `rules.editProposedRule`, which withdraws the card and opens a new one with the edited rule                                                                             |
 
 A lapse of the proposal keeps the group quiet as Not now does, and a decline of a new action
 proposal in the group withdraws the open proposed rule. A `rules.change_lapsed` record for the
