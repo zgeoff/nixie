@@ -106,7 +106,7 @@ test('it shows the code block in the card of a code run proposal that the call m
       runsIn: 'A new sandbox, gone after the run',
       network: 'none',
       credentials: 'none',
-      skillsAccess: 'copied in, editable',
+      skillsAccess: 'read-only',
       skills: ['charts'],
       files: [{ path: 'data/orders.csv', source: 'image' }],
     },
@@ -123,7 +123,7 @@ test('it shows the code block in the card of a code run proposal that the call m
   const block = await within(cards).findByRole('group', { name: 'Code run' });
 
   expect([
-    within(block).getByText('Skills (copied in, editable): charts').textContent,
+    within(block).getByText('Skills (read-only): charts').textContent,
     within(block).getByText('data/orders.csv (image)').textContent,
-  ]).toStrictEqual(['Skills (copied in, editable): charts', 'data/orders.csv (image)']);
+  ]).toStrictEqual(['Skills (read-only): charts', 'data/orders.csv (image)']);
 });

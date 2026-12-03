@@ -29,22 +29,29 @@ test('it shows where the code runs, its network and its credentials', () => {
   ]);
 });
 
-test('it lists each skill by name with the access the server names', () => {
-  const rendered = render(
-    <ApprovalCode
-      code={{
-        runsIn: 'A new sandbox, gone after the run',
-        network: 'none',
-        credentials: 'none',
-        skillsAccess: 'copied in, editable',
-        skills: ['charts', 'tables'],
-        files: [],
-      }}
-    />,
-  );
+// The code tool declares one access today, read-only, and the server sends it as text. The second
+// row is a value the tool does not declare, so a label fixed in the component fails one row.
+test.each(['read-only', 'shown as the server names it'])(
+  'it lists each skill by name under the access %p that the server names',
+  (skillsAccess) => {
+    const rendered = render(
+      <ApprovalCode
+        code={{
+          runsIn: 'A new sandbox, gone after the run',
+          network: 'none',
+          credentials: 'none',
+          skillsAccess,
+          skills: ['charts', 'tables'],
+          files: [],
+        }}
+      />,
+    );
 
-  expect(rendered.getByText('Skills (copied in, editable): charts, tables')).toBeDefined();
-});
+    expect(rendered.getByText(`Skills (${skillsAccess}): charts, tables`).textContent).toBe(
+      `Skills (${skillsAccess}): charts, tables`,
+    );
+  },
+);
 
 test.each([
   ['file', 'data/orders.csv (file)'],
@@ -75,13 +82,13 @@ test('it says so when the run reads no skill and gets no file', () => {
         runsIn: 'A new sandbox, gone after the run',
         network: 'none',
         credentials: 'none',
-        skillsAccess: 'copied in, editable',
+        skillsAccess: 'read-only',
         skills: [],
         files: [],
       }}
     />,
   );
 
-  expect(rendered.getByText('Skills (copied in, editable): None')).toBeDefined();
+  expect(rendered.getByText('Skills (read-only): None')).toBeDefined();
   expect(rendered.getByText('Input files: None')).toBeDefined();
 });

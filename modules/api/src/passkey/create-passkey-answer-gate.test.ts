@@ -215,7 +215,7 @@ test('#approvals.answerProposal approves an always-ask row on a passkey assertio
   ]);
 });
 
-test('#approvals.answerProposal approves an always-ask row from a browser that held no session until it enrolled, on the passkey that the laptop registered', async () => {
+test('#approvals.answerProposal approves an always-ask row from a session that another device got by code enrolment, on a passkey that the laptop registered', async () => {
   const ctx = await setupTest();
   const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });
   const issued = await ctx.client.sessions.issueCode({ clientActionID: crypto.randomUUID() });
