@@ -9,7 +9,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@orpc/client": "1.16.2",
+    "@orpc/client": "1.16.6",
     "ts-pattern": "5.9.2"
   }
 }
