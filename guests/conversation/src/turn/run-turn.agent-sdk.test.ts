@@ -2141,7 +2141,11 @@ test('it sends ToolSearch and a loaded tool in full and leaves a deferred tool o
 
   onTestFinished(() => deferring.stop());
 
-  ctx.model.addReplies({ text: 'Hello.' });
+  ctx.model.addReplies(
+    { toolUse: { name: 'ToolSearch', input: { query: 'select:mcp__nixie__note_archive' } } },
+    { toolUse: { name: 'mcp__nixie__note_archive', input: { name: 'groceries' } } },
+    { text: 'Archived.' },
+  );
 
   await runTurn(
     buildMockTurnFrame({
@@ -2155,19 +2159,26 @@ test('it sends ToolSearch and a loaded tool in full and leaves a deferred tool o
     { ...ctx.deps, toolServer: deferring.config },
   );
 
-  const tools = ctx.model.requests.find((request) => request.path === '/v1/messages')?.body?.tools;
-  const noteRead = tools?.find((tool) => tool.name === 'mcp__nixie__note_read');
+  const requests = ctx.model.requests.filter((request) => request.path === '/v1/messages');
+  const firstTools = requests[0]?.body?.tools;
+  const allTools = requests.flatMap((request) => request.body?.tools ?? []);
 
-  expect(tools?.map((tool) => tool.name)).toContain('ToolSearch');
+  const afterSearch = requests[1]?.body?.tools?.find(
+    (tool) => tool.name === 'mcp__nixie__note_archive',
+  );
 
-  expect(noteRead).toMatchObject({
+  expect(firstTools?.map((tool) => tool.name)).toContain('ToolSearch');
+
+  expect(firstTools?.find((tool) => tool.name === 'mcp__nixie__note_read')).toMatchObject({
     description: 'Reads a note by its name.',
     input_schema: { type: 'object', properties: { name: { type: 'string' } } },
   });
 
-  expect(noteRead).not.toHaveProperty('defer_loading');
-  expect(tools?.map((tool) => tool.name)).not.toContain('mcp__nixie__note_archive');
-  expect(tools?.map((tool) => tool.name)).not.toContain('DeferredToolPlaceholder');
+  expect(firstTools?.map((tool) => tool.name)).not.toContain('mcp__nixie__note_archive');
+  expect(allTools.map((tool) => tool.name)).not.toContain('DeferredToolPlaceholder');
+  expect(allTools.filter((tool) => 'defer_loading' in tool)).toStrictEqual([]);
+  expect(afterSearch).toMatchObject({ description: 'Moves a note into the archive.' });
+  expect(deferring.calls).toStrictEqual(['note_archive']);
 });
 
 test('it reaches the tool server with a tool that a select search loaded', async () => {
