@@ -1,9 +1,9 @@
 # The heavy unit tests
 
-A unit test file that starts a server, spawns a process, runs Docker or drives a browser carries the
-`.heavy` suffix, as `start-stub-model.heavy.test.ts`, and runs in the `heavy` lane under
-`test-heavy` in `main.yml`, so the pull request's unit job stays within 5 minutes. Every other unit
-test keeps the plain `.test.ts` name and runs in `pr.yml`. Four files are the exception, below.
+Give a unit test file that starts a server, spawns a process, runs Docker or drives a browser the
+`.heavy` suffix, as in `start-stub-model.heavy.test.ts`. It then runs in the `heavy` lane under
+`test-heavy` in `main.yml`, which keeps the pull request's unit job within 5 minutes. Keep the plain
+`.test.ts` name on every other unit test, and on the exceptions below, so it runs in `pr.yml`.
 
 - Count a file as heavy when it calls `Bun.serve`, `createServer` or `listen`, spawns a process with
   `Bun.spawn`, `child_process` or Bun's `$`, runs a `docker` command, drives a browser with

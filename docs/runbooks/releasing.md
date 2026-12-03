@@ -15,8 +15,9 @@ open a release pull request.
 1. Create a GitHub App with repository permissions Contents read and write and Pull requests read
    and write, and no webhook.
 2. Install it on the nixie repository only.
-3. Store its client ID as a repository variable, which a workflow cannot read from a secret when it
-   passes the value to the shared job, and a private key as a repository secret:
+3. Store its client ID as a repository variable and a private key as a repository secret. The client
+   ID goes in a variable because a workflow cannot read it from a secret when it passes the value to
+   the shared job:
 
    ```bash
    gh variable set RELEASE_APP_CLIENT_ID --repo <owner>/nixie --body <client_id>
@@ -33,10 +34,9 @@ token step, and no release pull request opens.
 
 1. Merge the release pull request, titled `chore(main): release <version>`. Its checks run like any
    other pull request's.
-2. Watch the newest Main run on `main` once the merge lands. A merge that lands while another run
-   waits for its turn can share that run, because a third push replaces the run that waits, so the
-   merge may get no run of its own. The first passed run that holds the merge commit tags the
-   release:
+2. Watch the newest Main run on `main` once the merge lands. The merge may get no run of its own,
+   because a third push replaces a run that waits its turn. The first passed run that holds the
+   merge commit tags the release:
 
    ```bash
    gh run watch "$(gh run list --repo <owner>/nixie --workflow main.yml --branch main --json databaseId --jq '.[0].databaseId')" --repo <owner>/nixie
@@ -129,14 +129,14 @@ before a rollback to it.
 ## Repair a failed release
 
 - **A job failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
-  from the job that failed, and a partly tagged release finishes with the same digests. A failed
-  `pack` or `publish` is also retried by the next push to `main`, because each passed push run packs
-  and publishes a version that npm lacks.
+  from the job that failed, and a partly tagged release finishes with the same digests. The next
+  push to `main` also retries a failed `pack` or `publish`, because each passed push run packs and
+  publishes a version that npm lacks.
 - **The run is gone, or the tag stage tagged some images and its run can no longer re-run.** Finish
   the tags from the digests in the release notes, in the order `.github/scripts/tag-images.sh` tags
-  them, from a checkout of the repo. When the notes are lost, each image's digest is the one its
-  `sha-<commit>` tag names, for the commit the release tagged. The `gh` token needs the
-  `write:packages` scope:
+  them, from a checkout of the repo. When the notes are lost, take each image's digest from its
+  `sha-<commit>` tag, for the commit the release tagged. The `gh` token needs the `write:packages`
+  scope:
 
   ```bash
   gh auth token | docker login ghcr.io -u <owner> --password-stdin

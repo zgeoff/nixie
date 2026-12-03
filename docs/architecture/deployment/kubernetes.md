@@ -3,10 +3,9 @@
 nixie ships reference manifests for Kubernetes in `deploy/kubernetes/`, and a
 [Pulumi component](#the-pulumi-component) for a deployment that runs Pulumi. A deployment repo keeps
 its own copy of the manifests with its host name, impd's URL, its address ranges and its model
-profiles in place of the placeholders. One SQLite writer sets their shape: nixie runs as one pod,
-the one writer of its volume, the web server runs beside it with no state, and one ingress puts both
-behind one host name. The manifests hold no host, cloud or tailnet detail, because the repo is
-public.
+profiles in place of the placeholders. SQLite allows one writer, so nixie runs as one pod, the one
+writer of its volume. The web server runs beside it with no state, and one ingress puts both behind
+one host name. The manifests hold no host, cloud or tailnet detail, because the repo is public.
 
 [The server](./server.md) covers the process the pod runs, its configuration and secrets, and how it
 stops, and [the database](../core/database.md#the-single-writer) covers the writer lock.

@@ -95,10 +95,10 @@ rerun a test file, pass its path to the command from this table, such as
 
 ### Where a unit test goes
 
-A unit test file that starts a server, spawns a process, runs Docker or drives a browser carries the
-`.heavy` suffix and runs in `test-heavy` in `main.yml`. Every other unit test keeps the plain
-`.test.ts` name and runs in `pr.yml`. The [heavy unit tests](./references/heavy-unit-tests.md) say
-how to tell the two apart.
+Give a unit test file that starts a server, spawns a process, runs Docker or drives a browser the
+`.heavy` suffix, and it runs in `test-heavy` in `main.yml`. Every other unit test keeps the plain
+`.test.ts` name and runs in `pr.yml`. To tell the two apart, read
+[the heavy unit tests](./references/heavy-unit-tests.md).
 
 ### The tests for your change
 

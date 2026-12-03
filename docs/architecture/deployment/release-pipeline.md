@@ -91,7 +91,7 @@ rerun the app-server spike's script before the pull request merges. On a push, t
 GHCR, attests each image and tags it `sha-<commit>`. On any other run it pushes to a registry that
 lives only for the job and rehearses the later stages there.
 
-Four jobs release, and each runs only on a push, after every test job passed or was skipped:
+Each release job runs only on a push, after every test job passed or was skipped:
 
 ```mermaid
 flowchart LR
@@ -106,10 +106,10 @@ flowchart LR
    `release-images` runs only then.
 2. **`pack`.** `pack` runs on every passed push run, before `release-images`, so a packaging failure
    stops the release before any image gets its version tag. It reads the version in the tested
-   commit's release manifest and packs the [Pulumi component](kubernetes.md#the-pulumi-component)
-   and the API contract at that version, in a job with no credentials, only when npm lacks the
-   version of a package it holds. It writes the backup image's tag and digest into the component as
-   its backup job's default.
+   commit's release manifest and, in a job with no credentials, packs the
+   [Pulumi component](kubernetes.md#the-pulumi-component) and the API contract at that version. It
+   packs a package only when npm holds the package but not that version. It writes the backup
+   image's tag and digest into the component as its backup job's default.
 3. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:
@@ -137,8 +137,8 @@ is, so a re-run finishes a partly tagged release.
 
 The release jobs share one concurrency group that keeps every waiting job, so two runs never release
 at once. The `release-images` and `publish` jobs run in the `release` environment, which only `main`
-may deploy to. Two gaps remain in the shared release-please job in zgeoff/tools: it runs in no
-environment and does not check that the tag lands on a merge commit of the release pull request.
+may deploy to. The shared release-please job in zgeoff/tools runs in no environment, and it does not
+check that the tag lands on a merge commit of the release pull request.
 
 The sandbox manifest maps each image key to its image by digest, and no commit holds it. A committed
 manifest would need a second commit after the images exist, so the nixie image would come from a
@@ -202,9 +202,9 @@ A definitions repo, not a deployment, reads `definitions-manifest.schema.json`, 
 its `nixie.yaml`, which [the definitions format](../core/definitions.md#the-definitions-format)
 covers.
 
-The assets run after the tag stage because a deployment that finds `release.json` pins the images it
-lists, so every image must carry its version tag first. The release notes keep the same facts for a
-person, and a reader that parses them is outside the contract.
+The release uploads the assets after the tag stage because a deployment that finds `release.json`
+pins the images it lists, so every image must carry its version tag first. The release notes keep
+the same facts for a person, and a reader that parses them is outside the contract.
 
 ## Build settings and publishing
 
@@ -247,7 +247,7 @@ npm sets up a trusted publisher only on a package that exists, so the publish of
 does not hold passes with a warning, and
 [Releasing](../../runbooks/releasing.md#set-up-a-new-npm-package) holds the steps that create it.
 
-The pack script checks each tarball before the publish job can see it: it holds the release's
+Before the publish job sees a tarball, the pack script checks that the tarball holds the release's
 version and no `catalog:` or `workspace:` version, no TypeScript source, and no import of a module
 the package does not declare. Every relative import in a declaration file carries a `.js` extension,
 so Node's strictest module resolution finds it. For the Kubernetes component, the script also checks
@@ -268,10 +268,11 @@ Nothing verifies an attestation at deploy yet.
 The shared `breaking-change` workflow compares each pull request with its base. It prints the API
 contract with no descriptions, summaries or examples, and the checksum of each migration, once in
 the pull request's tree and once in a checkout of the base. The pull request fails when the two
-outputs differ and its title lacks `!` before the colon, so an edit of an existing migration counts
-as a change, and each pull request answers only for its own change. The squash merge makes the title
-the commit header, and release-please lists the commit under the changelog's breaking changes. The
-workflow runs again when a title is edited, as does the `config-schema` job beside it; see
+outputs differ and its title lacks `!` before the colon. An edit of an existing migration changes
+its checksum, so it counts as a change. Each pull request answers only for its own change, because
+the workflow compares it with its base. The squash merge makes the title the commit header, and
+release-please lists the commit under the changelog's breaking changes. The workflow runs again when
+a title is edited, as does the `config-schema` job beside it; see
 [Clear a failed config schema check](../../runbooks/releasing.md#clear-a-failed-config-schema-check).
 
 The contract's output is the committed `libs/contract/openapi.json`, which the contract's own test
@@ -296,9 +297,9 @@ on a title edit, so adding the `!` to a title clears the failed check. The relea
 the copy the last release tag holds, adds the list to the GitHub release, and carries it in
 `release.json`, so a break that merged with its marker never blocks the release.
 
-The release notes also run the migration check against the release before. It installs the last
-release's own tree and has it report its migration names and the schema they build. It then runs the
-released migrations of the build on a scratch database, and lists each table, index or trigger they
-build differently, and each statement of a migration added since the release that the release before
-cannot read. The list goes into the GitHub release as each added migration with its schema version,
-and whether the release before reads the schema it leaves.
+For the release notes, the release also runs the migration check against the release before. It
+installs the last release's own tree and has it report its migration names and the schema they
+build. It then runs the released migrations of the build on a scratch database, and lists each
+table, index or trigger they build differently, and each statement of a migration added since the
+release that the release before cannot read. The list goes into the GitHub release as each added
+migration with its schema version, and whether the release before reads the schema it leaves.
