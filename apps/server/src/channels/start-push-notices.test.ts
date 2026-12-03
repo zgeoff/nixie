@@ -50,7 +50,7 @@ async function setupTest(options: SetupOptions = {}) {
   );
 
   const nixie = await startInProcessNixie({
-    clock: options.clock,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
     speech: buildFakeSpeechLayer(),
     beforeStart: async (files) => {
       const root = join(dirname(files.dataDir), 'definitions');
