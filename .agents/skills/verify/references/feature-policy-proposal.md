@@ -3,7 +3,7 @@
 Contents: [Journey](#journey), [End state](#end-state).
 
 When an [ask rule](../../../../docs/architecture/policy/decision-point.md#asks) matches a tool call
-the model makes, nixie holds the call until you answer it:
+the model makes, nixie holds the call until the user answers it:
 
 - The call's `tool_result` record has the outcome `queued`, and its `actionID` is `null`: nothing
   ran.
@@ -13,18 +13,19 @@ the model makes, nixie holds the call until you answer it:
   The table also holds other kinds of proposal, such as rule changes, so step 8 reads only the rows
   whose `family` is `action`.
 
-When you approve the call, its row's `state` becomes `approved`, and nixie adds a
+When the user approves the call, its row's `state` becomes `approved`, and nixie adds a
 `proposals.settled` record. nixie starts no model turn for that record and shows the model no
-message. nixie then runs the call, adds an `action.outcome` record, and starts one model turn for
-it. In that turn the model reads the outcome and the time you approved the call. The tool in this
-journey, `forget.message`, erases one record of the conversation for good. Its outcome has the
-status `done` and names the erased record's event ID and kind, never its text, and the record is a
-gap in the thread from then on. The turn that reads the outcome commits with no step error. When
-someone declines a call, nixie starts a model turn that shows the model the decline and its reason.
-The test build starts with the
-[starter rules](../../../../deploy/compose/definitions/rules/starter.yaml), the rules file that the
-Compose recipe ships. Its rule `ask-permanent-deletes` holds every call whose effect is `delete`,
-such as `forget.message`.
+message.
+
+Then nixie runs the call, adds an `action.outcome` record, and starts one model turn for it. In that
+turn the model reads the outcome and the time the user approved the call. The tool in this journey,
+`forget.message`, erases one record of the conversation for good. Its outcome has the status `done`
+and names the erased record's event ID and kind, never its text, and the record is a gap in the
+thread from then on. The turn that reads the outcome commits with no step error. When someone
+declines a call, nixie starts a model turn that shows the model the decline and its reason. The test
+build starts with the [starter rules](../../../../deploy/compose/definitions/rules/starter.yaml),
+the rules file that the Compose recipe ships. Its rule `ask-permanent-deletes` holds every call
+whose effect is `delete`, such as `forget.message`.
 
 Run this journey on `local` only:
 
@@ -88,9 +89,9 @@ new, empty database.
    conversation's session, so the next turn opens a new one from the event log. Write 2 notes, read
    the short ID of the private one, forget that note, and ask about the erase in the turn after the
    forget. The last turn's request holds the proposal line of the `task-state` message, which the
-   rebuilt session's first turn carries: the held erase call still waits for your answer. No request
-   before that turn holds the line, and exactly one holds it after. The thread shows the marker
-   "session rebuilt from the log", and the rebuild leaves the call held.
+   rebuilt session's first turn carries: the held erase call still waits for the user's answer. No
+   request before that turn holds the line, and exactly one holds it after. The thread shows the
+   marker "session rebuilt from the log", and the rebuild leaves the call held.
 
    ```bash
    bun verify action script-reply --notebook '{"title":"Tide notes","body":"The tide table is on the fridge.","privateTitle":"Tide diary","privateBody":"Low tide at dawn."}' --text 'The tide notes are written.'
@@ -176,7 +177,7 @@ new, empty database.
   action.
 - Step 3: the call's result held the cause line, and the row's first-seen time was set.
 - Step 4: the turn after a forget opened a new session with the kind `rebuild`, whose first request
-  told the model that the erase call still waits for your answer. The thread shows the rebuild
+  told the model that the erase call still waits for the user's answer. The thread shows the rebuild
   marker, and nixie still holds the call.
 - Step 8: no call is held. The call's row in `proposals` and its `proposals.settled` record both say
   `approved`.
