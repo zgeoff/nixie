@@ -19,8 +19,7 @@ const rememberDescription =
   'when {{ owner.name }} tells you something worth keeping, or when you learn something about ' +
   'yourself. To change an item that exists, use memory.edit. Back the fact with ' +
   "{{ owner.name }}'s exact words, in quote and eventID. Without them, the write waits for " +
-  "{{ owner.name }}'s review, and the result says why. When an allow rule covers the write, it " +
-  'applies at once, and a pending proposal with the same text takes this write in.';
+  "{{ owner.name }}'s review unless an allow rule covers it.";
 
 const rememberInput = {
   type: 'object',
@@ -34,14 +33,17 @@ const rememberInput = {
     },
     gist: labelInputSchema.gist,
     topic: labelInputSchema.itemTopic,
-    triggers: labelInputSchema.triggers,
+    triggers: {
+      ...labelInputSchema.triggers,
+      description: `${labelInputSchema.triggers.description} Leave it out for none.`,
+    },
     quote: {
       type: 'string',
       minLength: 1,
       maxLength: 2000,
       description:
-        "The exact words from one of {{ owner.name }}'s own messages that state the fact. Leave " +
-        'it out for a self-note.',
+        'The exact words that {{ owner.name }} typed in one message to state the fact. Pasted ' +
+        'or quoted text never counts. Leave it out for a self-note.',
     },
     eventID: {
       type: 'string',

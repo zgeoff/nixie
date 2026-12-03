@@ -4,9 +4,10 @@ export function buildExportTool(): ToolDefinition {
   return {
     name: 'memory.export',
     description:
-      'Tells you how {{ owner.name }} exports memory: from the memory view, which saves every ' +
-      'item with its history to one JSON file. Only {{ owner.name }} can export. Use it when ' +
-      '{{ owner.name }} asks for an export, and pass on where to find it.',
+      'Exports nothing, because only {{ owner.name }} can export memory. ' +
+      '{{ owner.nameAtSentenceStart }} exports it from the memory view, which saves the items ' +
+      'and their history to one JSON file. When {{ owner.name }} asks for an export, tell them ' +
+      "that, and don't call this tool.",
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: { type: 'object', properties: {}, additionalProperties: false },
     declaration: {

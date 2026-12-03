@@ -10,6 +10,7 @@ import { readItemIDs } from '../utils/item/read-item-ids';
 import { makeInputRecorder } from '../utils/make-input-recorder';
 import { memoryWriteOutput } from '../utils/memory-write-output';
 import { parseUntilInput } from '../utils/parse-until-input';
+import { itemInputSchema } from '../utils/schema/item-input-schema';
 import { untilInputSchema } from '../utils/schema/until-input-schema';
 import { buildWriteCaller } from '../write/build-write-caller';
 import { findTextLimitError } from '../write/find-text-limit-error';
@@ -28,24 +29,15 @@ const editDescription =
 const editInput = {
   type: 'object',
   properties: {
-    itemID: {
-      type: 'string',
-      description: 'The ID of the item, as memory.recall shows it, such as k3v9q2m7xa.',
-    },
-    version: {
-      type: 'integer',
-      minimum: 1,
-      description:
-        'The version you read with memory.recall, such as 3. The edit fails when the item ' +
-        'changed after you read it.',
-    },
+    itemID: itemInputSchema.itemID,
+    version: itemInputSchema.version,
     text: {
       type: 'string',
       minLength: 1,
       description:
-        'The whole new text, which replaces the old. At most 6,000 characters for a self-note ' +
-        'and 2,000 for anything else. Leave it out to change only labels, and then pass no ' +
-        'quote, eventID, until or subject.',
+        'The whole new text, which replaces the old. At most 6,000 characters when the item ends ' +
+        'up a self-note, and 2,000 otherwise. Leave it out to change only labels, and then pass ' +
+        'no quote, eventID, until or subject.',
     },
     gist: {
       ...labelInputSchema.gist,
@@ -66,7 +58,8 @@ const editInput = {
       minLength: 1,
       maxLength: 2000,
       description:
-        "The exact words from one of {{ owner.name }}'s own messages that state the new text.",
+        'The exact words that {{ owner.name }} typed in one message to state the new text. ' +
+        'Pasted or quoted text never counts.',
     },
     eventID: {
       type: 'string',
@@ -83,11 +76,11 @@ const editInput = {
         '"actually I\'m staying on". Leave it out to keep the item\'s end time.',
     },
     subject: {
-      type: 'string',
-      enum: ['owner', 'self', 'shared'],
+      ...itemInputSchema.subject,
       description:
-        'The subject to move the item to, when it sits under the wrong one. Leave it out to keep ' +
-        'its subject.',
+        'The subject to move the item to, when it sits under the wrong one: owner for a fact ' +
+        'about {{ owner.name }}, shared for what you and {{ owner.name }} share, self for your ' +
+        'self-notes. Leave it out to keep its subject.',
     },
   },
   required: ['itemID', 'version'],

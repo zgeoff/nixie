@@ -27,8 +27,8 @@ const usageInput = {
       type: 'string',
       pattern: String.raw`^(never|[0-9]+)\.[0-9]+$`,
       description:
-        'The next value from the page before, to read the page after it. Leave it out for the ' +
-        'first page.',
+        "The page before's next value, such as never.12, to read the page after it. Leave it out " +
+        'for the first page.',
     },
   },
   required: ['days'],
@@ -93,7 +93,7 @@ export function buildUsageTool(
     name: 'memory.list_unused',
     description:
       'Lists the active items that no search or push surfaced in the last given days, ' +
-      'never-surfaced first. Pinned items are left out. Each item shows its ID, topic, gist, ' +
+      'never-surfaced first, then the longest unsurfaced. Pinned items are left out. Each item shows its ID, topic, gist, ' +
       'created day, usage, and the trigger phrases that never fired. Use it to find items to ' +
       'retire with memory.retire or reword with memory.edit. Each page is capped, and next ' +
       'continues the list.',

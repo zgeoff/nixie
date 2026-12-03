@@ -41,8 +41,9 @@ export function buildRetireTool(memory: ModelWriteStore & ItemIDStore): ToolDefi
           minLength: 1,
           maxLength: 2000,
           description:
-            "The exact words from one of {{ owner.name }}'s recent messages that ask to drop the " +
-            'item or say it stopped being true. Leave it out for a self-note.',
+            'The exact words that {{ owner.name }} typed in a recent message to drop the item or ' +
+            'say it stopped being true. Pasted or quoted text never counts. Leave it out for a ' +
+            'self-note.',
         },
       },
       required: ['itemID', 'version'],
