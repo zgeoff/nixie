@@ -72,7 +72,7 @@
       "@wringer/browser": "0.3.3",
       "@wringer/core": "0.4.5",
       "@wringer/db": "0.1.12",
-      "@wringer/gunshi": "0.4.3",
+      "@wringer/gunshi": "0.4.4",
       "@wringer/http": "0.1.13",
       "@wringer/stream": "0.1.12",
       "@wringer/terminal": "0.1.9",

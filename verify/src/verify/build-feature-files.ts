@@ -50,7 +50,7 @@ export const ignoredPaths = [
   // journey file in its paths, and an ignore glob would override that.
   '.agents/skills/[!v]*/**',
   '.agents/skills/verify/SKILL.md',
-  '.agents/skills/verify/references/{edit-the-skill,exit-codes,preview-setup,prod-check,publish}.md',
+  '.agents/skills/verify/references/{command-output,edit-the-skill,exit-codes,preview-setup,prod-check,publish}.md',
   '.claude/**',
   '.codex/**',
   '.github/**',
