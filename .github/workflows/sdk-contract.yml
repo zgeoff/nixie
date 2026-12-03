@@ -7,7 +7,7 @@
 # OPENROUTER_API_KEY secret it fails. The check is optional: never add it to the required checks.
 name: SDK contract
 
-# edited reruns the job when the pull request moves to another base branch. A title or body edit
+# The edited type reruns the job when the pull request moves to another base branch. A title or body edit
 # reruns it too: a skipped job run would replace the check's last result.
 on:
   pull_request:

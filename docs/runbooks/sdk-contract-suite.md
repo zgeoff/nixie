@@ -9,9 +9,9 @@ On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, 
 posts the result as the `sdk-contract` check. The 3 tests in the 2 files that need an imp broker
 skip there, so run the whole lane by hand in an imp on the same pull request, as
 [Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after both runs
-pass, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires. The check must come from
-the job of the latest push, which tests GitHub's merge of the pull request into its base. The
-by-hand run tests the pull request's head commit.
+pass, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires. Read the check of the
+latest push: its job tests GitHub's merge of the pull request into its base. The by-hand run tests
+the pull request's head commit.
 
 ## The sdk-contract job
 
@@ -26,7 +26,8 @@ as with an empty secret.
 A pull request from a fork gets no secrets, so the job never runs the lane for it. On a fork's SDK
 bump, the job still passes, but it prints a warning on the check and in the job summary. Treat that
 pass as no result: only the by-hand run counts. Run the whole lane by hand, as
-[Run the suite by hand](#run-the-suite-by-hand) says, after its check of the fork's diff.
+[Run the suite by hand](#run-the-suite-by-hand) says, and read the fork's diff first, as that
+section asks.
 
 The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so the 3 tests in these 2 files skip:
 
@@ -86,7 +87,8 @@ never calls the model. With it and neither credential variable set, every probe 
 that ends with every test skipped proves nothing. Each command below sets `RIG_ALLOW_WIDE_RUN=1`,
 because outside CI rig and the test preload refuse to run a whole lane or folder without it.
 
-A fork's pull request runs its own code with the imp's model credential. Before you run one:
+For a fork's pull request, do these before step 1, because its code runs with the imp's model
+credential:
 
 - Read the fork's whole diff for code that runs: package scripts, lifecycle hooks, test files, the
   code they import, and workflow files. Stop if you find code you can't explain.
