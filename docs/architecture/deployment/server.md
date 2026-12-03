@@ -78,12 +78,12 @@ release's images. When impd refuses an add, the imp host part stays unready with
 image as its reason, and the retry's log line holds impd's answer, so a token that may not add
 images shows in the readiness report at start instead of as a refusal at a sandbox's first use.
 
-The conversation imp starts after the images are added, on its image from the manifest, and the
-sandbox adapter replaces its sandbox when the image or the model profile changed. The memory checker
-starts next on the conversation image ([the checker](../memory/writes.md#the-checker)), and the
-memory store starts behind it. The store starts after the conversation imp, because a forget cleans
-up the conversation's sessions through it, and before any runner claims work, so every forget that a
-crash left pending completes before a turn can read the item
+The conversation imp starts on its image from the manifest, and the sandbox adapter replaces its
+sandbox when the image or the model profile changed. The memory checker starts next on the
+conversation image ([the checker](../memory/writes.md#the-checker)), and the memory store starts
+behind it. The store starts after the conversation imp, because a forget cleans up the
+conversation's sessions through it, and before any runner claims work, so every forget that a crash
+left pending completes before a turn can read the item
 ([forgetting](../memory/store.md#forgetting)). The seed runs after the memory store, so a release's
 new definitions apply to the turns it runs. A record of the start follows the seed, so the
 conversation hears of the restart
@@ -216,8 +216,8 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
     projections and record kinds belong to the spend module, and a deployment with no section still
     folds them, so a section that is added later finds the stop as it was left.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
-    folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
-    manifest keeps there still loads.
+    folders. While MCP is off it still lists `mcp/` as a definitions folder, as
+    [the definitions format](../core/definitions.md#the-definitions-format) describes.
   - `fillProposalKinds` fills the proposals module's added kinds with the `mcp` family, which the
     inbox note of a settled proposal names "MCP change". It adds the family whether MCP is on or
     off, so a rebuild of the proposals table keeps the MCP rows that an earlier run wrote. The
@@ -233,11 +233,12 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   sessions as it builds the API's context, which name the coding session that a task in an approval
   chain binds. When the writer opens, the server registers the coding record topics only when coding
   is on, the mail record topics only when mail is on, and the spend record topics only when the
-  `spendStop` section is there. The writer marks each record that commits with the registered topics
-  it changes, and a feature that is off commits none of its records, while its projections still
-  fold the records it wrote before. Core names no inbox kind of calls or devices: the root fills in
-  which of their records are in the inbox and which wake a task. A list is global to the process, so
-  reset each list that a test sets when the test ends.
+  `spendStop` section is there. The writer adds the registered topics of each record it appends to
+  the transaction's pending set, and publishes that set after the commit. A feature that is off
+  commits none of its records, while its projections still fold the records it wrote before. Core
+  names no inbox kind of calls or devices: the root fills in which of their records are in the inbox
+  and which wake a task. A list is global to the process, so reset each list that a test sets when
+  the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
@@ -271,15 +272,15 @@ readiness parts never change the liveness answer.
 Readiness sorts its parts into three tiers, because the probe that reads it takes nixie out of its
 Service, and nixie runs as the only endpoint there:
 
-| Part               | Tier       | Ready when                                                  |
-| ------------------ | ---------- | ----------------------------------------------------------- |
-| database           | readiness  | Migrations finished and the integrity check at start passed |
-| definitions        | readiness  | The last seed applied, with no refused snapshot pending     |
-| imp host           | dependency | impd answers, and every image in the manifest is added      |
-| conversation imp   | dependency | Its sandbox started and the runners started                 |
-| disk               | dependency | The data volume is under the fill limit                     |
-| backups            | dependency | A backup set published within twice the backup interval     |
-| conversation turns | advisory   | The conversation's turns are not failing                    |
+| Part               | Tier       | Ready when                                                        |
+| ------------------ | ---------- | ----------------------------------------------------------------- |
+| database           | readiness  | Migrations finished and the integrity check at start passed       |
+| definitions        | readiness  | The last seed applied, with no refused snapshot pending           |
+| imp host           | dependency | impd answers, and every image that an enabled part needs is added |
+| conversation imp   | dependency | Its sandbox started and the runners started                       |
+| disk               | dependency | The data volume is under the fill limit                           |
+| backups            | dependency | A backup set published within twice the backup interval           |
+| conversation turns | advisory   | The conversation's turns are not failing                          |
 
 A readiness part that fails makes the status unready and the answer 503, so the probe takes nixie
 out of its Service. The runners keep claiming work while nixie is out of its Service. After a
@@ -323,17 +324,18 @@ API, the web UI and the health endpoint keep answering while the conversation re
 ## Logs
 
 nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes. Most
-failure lines add the error's name and message, such as a start step's retry with impd's answer. A
-task's step error logs the error's name with the host's or the model API's own detail in place of
-the message, as described at the end of this section. Message text, tool arguments and tool results
-never reach a log line, because a line that copied them would keep them after their key is gone
-([erasable fields](../core/erasable-fields.md)). The logger passes each event to LogTape. nixie's
-formatter writes the time, the event name and any level other than info ahead of the fields, and
-drops any field named time, event or level, so a field never overwrites them. The formatter writes
-only fields that hold one value, so an object or a list never reaches a line. The logger writes each
-line to stdout before the logging call returns, so it lands in order with what a command prints. The
-process does not wait for stdout to drain when it exits, so a line that a slow reader has not taken
-yet can be lost.
+failure lines add the error's name and message, such as a start step's retry with impd's answer, and
+a failed call answer logs the message alone. A task's step error logs the error's name with the
+host's or the model API's own detail in place of the message, as described at the end of this
+section. Message text, tool arguments and tool results never reach a log line, except in error text
+that the model API or the SDK returns, because a line that copied them would keep them after their
+key is gone ([erasable fields](../core/erasable-fields.md)). The logger passes each event to
+LogTape. nixie's formatter writes the time, the event name and any level other than info ahead of
+the fields, and drops any field named time, event or level, so a field never overwrites them. The
+formatter writes only fields that hold one value, so an object or a list never reaches a line. The
+logger hands each line to stdout before the logging call returns, so it lands in order with what a
+command prints. The process does not wait for stdout to drain when it exits, so a line that a slow
+reader has not taken yet can be lost.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log

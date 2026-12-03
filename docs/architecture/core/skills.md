@@ -61,10 +61,11 @@ pin.
 
 By default the conversation's system prompt holds the catalog right after the persona. A job run's
 system prompt is its [task prompt](../../guides/overriding-a-prompt.md), which holds the catalog
-after the frame, and a worker's system prompt holds it after the worker's instructions. A prompt
-override can move the catalog or leave it out. The catalog opens with a short head on how to use a
-skill, then gives one line per skill whose description fits the cap, with its name and description,
-in name order. A run with no skills gets no catalog.
+after the frame, and a worker's system prompt holds it after the worker's instructions. An override
+of the conversation's or a task's prompt can move the catalog or leave it out, and a worker's prompt
+has no override. The catalog opens with a short head on how to use a skill, then gives one line per
+skill whose description fits the cap, with its name and description, in name order. A conversation,
+job run or worker run with no skills gets no catalog.
 
 The catalog has a cap in tokens. The harness of the [model profile](./model-profiles.md#harnesses)
 reports the context window, and the cap is a share of that window, which the `skills` section of the
@@ -85,8 +86,9 @@ catalog stays the same from turn to turn while those inputs stay the same, so th
 The conversation's tool endpoint serves four skill tools: `skill.read`, `skill.reload`,
 `skill.reload_all` and `skill.write`. It serves a fifth, `skill.vendor`, when the deployment exports
 to a definitions repo, as [the export](./definitions.md#the-export-to-the-definitions-repo)
-describes. `skill.read`, `skill.reload` and `skill.reload_all` act only on a skill that the calling
-caller's list and pin hold.
+describes. In a job run or a worker run, `skill.read`, `skill.reload` and `skill.reload_all` act
+only on a skill that both the list and the pin hold. In the conversation, they act on any skill that
+its pin holds.
 
 A job run whose definition lists skills also holds `skill.read`, `skill.reload`, `skill.reload_all`
 and the code tool, which mounts a listed skill under `/skills/<name>/`. A definition that lists none

@@ -115,10 +115,10 @@ as unapplied. The seed refuses the repo over an unapplied YAML or JSON file that
 except a file under `tasks/` from format 4 on and a file in the folder of a section, such as
 `voice/`. A section that the deployment holds judges its own files, as the voice section does, and
 the seed lists the folder of a section that the deployment leaves out without reading it. The seed
-reads the `mcp/` folder even when the deployment leaves out the `mcp` section. A prompt part that
-the manifest names there loads, and the seed lists every other file there as unapplied. The seed
-still refuses the repo over a file there that is not UTF-8 text, or a YAML or JSON file there that
-does not parse.
+reads the `mcp/` folder even when the deployment leaves out the `mcp` section. The seed loads a
+prompt part that the manifest names there as text, and lists every other file there as unapplied. It
+refuses the repo over an unapplied file there that is not UTF-8 text, or an unapplied YAML or JSON
+file there that does not parse.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
