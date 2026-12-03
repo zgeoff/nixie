@@ -45,6 +45,22 @@ token step, and no release pull request opens.
 A merge that lands while another run waits for its turn can share that run: a third push replaces
 the run that waits. The run that holds the merge commit is the one that tags the release.
 
+## Clear a failed config schema check
+
+When the config schema check fails on a breaking change and you then add `!` before the colon in the
+pull request's title, the check stays red: `pr.yml` does not run on a title edit, and a rerun reads
+the title from the first run's event.
+
+1. Edit the pull request's title to add the `!`.
+2. Push a commit to the branch, an empty one if nothing else changes:
+
+   ```bash
+   git commit --allow-empty -m "chore: rerun the checks"
+   git push
+   ```
+
+3. Expect the new run's `pr / checks` to pass.
+
 ## Make a new sandbox image public
 
 GHCR creates each package private on its first push, and impd pulls the sandbox images without

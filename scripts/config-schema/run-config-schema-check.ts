@@ -7,8 +7,9 @@ import { parseStepCommand } from '../lib/parse-step-command.ts';
 import { runIntoSummary } from '../lib/run-into-summary.ts';
 import { runProgram } from '../run-program.ts';
 
-// Checks the pull request's config schema against its base's; a base that holds no schema yet
-// leaves the check nothing to compare. Off a pull request there is no base, so the check passes.
+// Checks the pull request's config schema against its base's; a base with no schema leaves nothing
+// to compare, and off a pull request the check passes. The title comes from the run's event, so
+// a title edit needs a pushed commit (docs/runbooks/releasing.md).
 async function runCLI(): Promise<void> {
   const command = parseStepCommand('run-config-schema-check.ts', [], process.argv.slice(2));
 

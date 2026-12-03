@@ -266,7 +266,8 @@ The shared `breaking-change` workflow compares each pull request with the last r
 by name, once in the pull request's tree and once in a checkout of that tag. The pull request fails
 when the two outputs differ and its title lacks `!` before the colon. The squash merge makes the
 title the commit header, and release-please lists the commit under the changelog's breaking changes.
-A title edit runs the check again.
+The config schema check keeps the title of its first run, so a title edit does not clear it; see
+[Clear a failed config schema check](../../runbooks/releasing.md#clear-a-failed-config-schema-check).
 
 The contract's output is the committed `libs/contract/openapi.json`, which the contract's own test
 keeps equal to the contract, so every release tag holds the document of its own contract. Every
@@ -288,10 +289,10 @@ counts any other `oneOf` change as breaking.
 The config schema check compares with the copy on the pull request's base, so each pull request
 answers only for the change it adds. It reads the title from the run's event, the shared `pr.yml`
 does not run on a title edit, and a rerun keeps the event of the first run. After you add the `!` to
-a title, push a commit to clear the failed check. The job has no token to read the current title, so
-this gap stays until the shared workflow grants one. The release job compares with the copy the last
-release tag holds, adds the list to the GitHub release, and carries it in `release.json`, so a break
-that merged with its marker never blocks the release.
+a title, push a commit to clear the failed check, as the runbook says. The job has no token to read
+the current title, so this gap stays until the shared workflow grants one. The release job compares
+with the copy the last release tag holds, adds the list to the GitHub release, and carries it in
+`release.json`, so a break that merged with its marker never blocks the release.
 
 The release notes also run the migration check against the release before. It installs the last
 release's own tree and has it report its migration names and the schema they build. It then runs the
