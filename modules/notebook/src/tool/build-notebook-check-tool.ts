@@ -7,8 +7,8 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
   return {
     name: 'notebook.check',
     description:
-      'Checks your notebook for what to tidy, and returns 3 lists: orphan notes, with no link ' +
-      'in or out; dangling links, whose target was forgotten; and related reasons repeated ' +
+      'Checks your notebook for what to tidy, and returns 3 lists: orphans, notes that are not ' +
+      'retired and have no link in or out; dangling links, whose target was forgotten; and related reasons repeated ' +
       'across more than 3 links, which a sharper link type may replace. Use it when you tidy ' +
       'the notebook. nixie never runs it for you, so set yourself a reminder to tidy when you ' +
       'want one. A note that another names only in its text is still an orphan, because only ' +

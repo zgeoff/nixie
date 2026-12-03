@@ -69,14 +69,31 @@ test('it offers the selectable models as an optional model option with their des
   expect(tool.input).toStrictEqual({
     type: 'object',
     properties: {
-      question: { type: 'string', minLength: 1, maxLength: 8000 },
-      tools: { type: 'array', items: { type: 'string' }, maxItems: 50, uniqueItems: true },
-      skills: { type: 'array', items: { type: 'string' }, maxItems: 50, uniqueItems: true },
+      question: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 8000,
+        description: expect.any(String),
+      },
+      tools: {
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: 50,
+        uniqueItems: true,
+        description: expect.any(String),
+      },
+      skills: {
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: 50,
+        uniqueItems: true,
+        description: expect.any(String),
+      },
       model: {
         type: 'string',
         enum: ['big', 'small'],
         description:
-          "The model the worker runs on; leave it out for the worker's usual one. big: Slower and stronger.; small: Quick and cheap.",
+          "The model the worker runs on. Leave it out for the worker's usual one. big: Slower and stronger.; small: Quick and cheap.",
       },
     },
     required: ['question'],
@@ -92,9 +109,26 @@ test('it leaves the model option out when no model is selectable', async () => {
   expect(tool.input).toStrictEqual({
     type: 'object',
     properties: {
-      question: { type: 'string', minLength: 1, maxLength: 8000 },
-      tools: { type: 'array', items: { type: 'string' }, maxItems: 50, uniqueItems: true },
-      skills: { type: 'array', items: { type: 'string' }, maxItems: 50, uniqueItems: true },
+      question: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 8000,
+        description: expect.any(String),
+      },
+      tools: {
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: 50,
+        uniqueItems: true,
+        description: expect.any(String),
+      },
+      skills: {
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: 50,
+        uniqueItems: true,
+        description: expect.any(String),
+      },
     },
     required: ['question'],
     additionalProperties: false,
@@ -106,7 +140,7 @@ test('it tells the model when to use a worker and when to start a task', async (
 
   const tool = ctx.buildTool([]);
 
-  expect(tool.description).toEndWith(
-    'Use a worker when you need the answer in this turn, and a task when the work can run on while you keep talking.',
+  expect(tool.description).toInclude(
+    'you need the answer in this turn. For work that can run on while you keep talking, use task.start.',
   );
 });
