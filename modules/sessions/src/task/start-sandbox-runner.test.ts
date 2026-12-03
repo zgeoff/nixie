@@ -2119,7 +2119,7 @@ test('it runs a call approved while a task turn ran, in the step that continues 
 
       await request.runCall({
         actionID: 'action-1',
-        tool: 'memory.export',
+        tool: 'time.now',
         input: {},
         callSequence: 1,
         actionHash: 'sha256:any',

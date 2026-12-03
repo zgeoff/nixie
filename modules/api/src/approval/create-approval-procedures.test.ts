@@ -831,7 +831,7 @@ test('#approvals.answerProposal puts the note of a declined action in the inbox 
 });
 
 test.each<{ tool: string; effects: Effect[]; runsInStep: boolean }>([
-  { tool: 'memory.export', effects: ['export'], runsInStep: true },
+  { tool: 'time.now', effects: ['read'], runsInStep: true },
   { tool: 'mail.send', effects: ['send'], runsInStep: false },
 ])(
   '#approvals.answerProposal queues an approved $tool, for the step to run when it runs inside the turn',

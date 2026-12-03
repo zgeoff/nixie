@@ -5,7 +5,6 @@ import { buildRecallTool } from '../recall/build-recall-tool';
 import type { MemoryToolStore } from '../tool/memory-tool-store';
 import { buildUsageTool } from '../usage/build-usage-tool';
 import { buildWriteTools } from '../write/build-write-tools';
-import { buildExportTool } from './build-export-tool';
 
 export function buildMemoryTools(
   memory: MemoryToolStore,
@@ -15,7 +14,6 @@ export function buildMemoryTools(
     buildRecallTool(memory, options),
     buildUsageTool(memory, options),
     ...buildWriteTools(memory),
-    buildExportTool(),
     ...buildMomentTools(memory.moments, memory, options.clock),
   ];
 }

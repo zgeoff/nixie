@@ -11,7 +11,6 @@ import { buildPromptReadTool } from '@heynixie/prompts';
 import { buildSkillTools } from '@heynixie/skills';
 import { waitForCondition } from '@heynixie/testing';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import { runToolCall } from '@heynixie/tools/run';
 import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { HttpResponse, http } from 'msw';
@@ -131,7 +130,6 @@ test('it lists the web fetch tool, the time tool, the log readers, the skill too
     'memory.unpin',
     'memory.retopic',
     'memory.set_fold',
-    'memory.export',
     'moment.keep',
     'moment.edit',
     'moment.link',
@@ -421,92 +419,6 @@ test('it offers no tool that takes an action hash, which only the owner approves
   expect(inputs).toSatisfyAll(
     ([, keys]: readonly [string, readonly string[]]) => !keys.includes('actionHash'),
   );
-});
-
-test('it asks about a model call to memory.export under the starter rules, so nothing exports', async () => {
-  const ctx = await setupTest();
-
-  const registry = buildToolRegistry(
-    buildConversationTools(
-      {
-        webFetch: {
-          name: 'web.fetch',
-          description: 'Reads one public page.',
-          input: {
-            type: 'object',
-            properties: { url: { type: 'string' } },
-            additionalProperties: false,
-          },
-          output: { type: 'object', properties: { text: { type: 'string' } } },
-          declaration: {
-            effects: ['fetch'],
-            destinations: ['url'],
-            amount: null,
-            content: [],
-            results: { text: 'untrusted' },
-          },
-          execution: 'direct',
-          run: () => Promise.resolve({ status: 'ok', result: { text: 'page' } }),
-        },
-        time: buildTimeTool({
-          clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-          findTimeZone: () => Promise.resolve(null),
-          defaultZone: 'Australia/Sydney',
-        }),
-        logReaders: ctx.logReaders,
-        skills: [],
-        prompts: [],
-        tasks: [],
-      },
-      {
-        readStore: () => null,
-        clock: { now: () => Date.parse('2026-10-13T22:30:15.000Z') },
-        ownerName: 'the owner',
-        defaultZone: 'Australia/Sydney',
-        proposals: ctx.proposals,
-      },
-    ),
-    testToolTextValues,
-  );
-
-  const result = await runToolCall(
-    { tool: 'memory.export', input: {}, toolUseID: 'toolu_1' },
-    {
-      runID: 'run-1',
-      thread: 'conversation',
-      logThread: 'conversation',
-      tools: ['memory.export'],
-      model: { model: 'claude-test-1', profile: 'chat-direct' },
-    },
-    {
-      registry,
-      decide: readStarterDecisionPoint(
-        (name) => registry.findTool(name)?.definition.declaration ?? null,
-      ),
-      log: ctx.log,
-      definitions: () => ({ snapshotHash: 'sha256:test' }),
-
-      queue: {
-        enqueue: () => Promise.reject(new Error('a denied call reached the queue')),
-        readOpenRepeat: () => Promise.resolve(null),
-        readOpenAsk: () => Promise.resolve(null),
-        waitForOutcome: () => Promise.resolve(null),
-      },
-      queuedWaitMs: 1000,
-    },
-  );
-
-  expect(result).toStrictEqual({
-    content: [
-      {
-        type: 'text',
-        text: expect.stringMatching(
-          /^Waiting for approval as `[a-z0-9]{10}`\. You can keep working; you will hear the answer in your inbox\. Held by the rule `ask-exports`, which asks for calls with the effects export; an ask rule outranks any allow rule that also matches\.$/u,
-        ),
-      },
-    ],
-    isError: false,
-  });
 });
 
 test.if(process.env['UPDATE_START_TOOLS_SNAPSHOT'] === '1')(

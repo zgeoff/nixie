@@ -8,8 +8,8 @@ provenance. A forgotten item carries only its ID and the time its forget complet
 never holds a forgotten item's words. The [moments](./moments.md) follow the items, each with its
 span's records decrypted, every field of a tool result included, even what the model never reads, so
 a tool call keeps its tool's name and a result its outcome. A destroyed moment carries only its ID
-and the time its destroy completed. Only the user exports: the model's export tool is denied, and
-nixie never sends the file anywhere but the device that asked.
+and the time its destroy completed. Only the user exports: the model has no export tool, and nixie
+never sends the file anywhere but the device that asked.
 
 [The memory store](./store.md) covers the items, versions and states the export reads, and
 [the memory view](./view.md) covers the page the export button sits on.
@@ -65,10 +65,3 @@ stream that fails, or ends before the completion event, aborts the write and sho
 failed export leaves no partial file, and the next try keeps the same client action ID. A browser
 with no save picker gathers the file and offers it as a download, which the browser saves where its
 settings say.
-
-## The model's export tool
-
-The model's tools include `memory.export`, which declares the `export` effect. The starter rule
-`ask-exports` asks before each call with that effect, so a model call to it waits for the user's
-approval. The tool takes no destination, so a call that a rule or an approval lets through still
-exports nothing, and its result is a sentence for the model: the user exports from the memory view.
