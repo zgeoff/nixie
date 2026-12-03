@@ -39096,6 +39096,57 @@
                                   "description",
                                   "integrity"
                                 ]
+                              },
+                              "code": {
+                                "type": "object",
+                                "properties": {
+                                  "runsIn": {
+                                    "type": "string"
+                                  },
+                                  "network": {
+                                    "type": "string"
+                                  },
+                                  "credentials": {
+                                    "type": "string"
+                                  },
+                                  "skills": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "files": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "path": {
+                                          "type": "string"
+                                        },
+                                        "source": {
+                                          "enum": [
+                                            "file",
+                                            "note",
+                                            "image",
+                                            "page"
+                                          ],
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "path",
+                                        "source"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "runsIn",
+                                  "network",
+                                  "credentials",
+                                  "skills",
+                                  "files"
+                                ]
                               }
                             },
                             "required": [
@@ -40141,6 +40192,57 @@
                                       "publisher",
                                       "description",
                                       "integrity"
+                                    ]
+                                  },
+                                  "code": {
+                                    "type": "object",
+                                    "properties": {
+                                      "runsIn": {
+                                        "type": "string"
+                                      },
+                                      "network": {
+                                        "type": "string"
+                                      },
+                                      "credentials": {
+                                        "type": "string"
+                                      },
+                                      "skills": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "files": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "path": {
+                                              "type": "string"
+                                            },
+                                            "source": {
+                                              "enum": [
+                                                "file",
+                                                "note",
+                                                "image",
+                                                "page"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "path",
+                                            "source"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "runsIn",
+                                      "network",
+                                      "credentials",
+                                      "skills",
+                                      "files"
                                     ]
                                   }
                                 },
