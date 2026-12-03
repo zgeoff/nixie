@@ -126,15 +126,15 @@ the decision point, and the action queue runs the attempt after the decision.
   answer's `mail` field carries the parts the user changed, and only an approve of a send or a reply
   takes it, as [the answer](../policy/approvals.md#a-mail-edit) sets. A reply takes no subject,
   because Gmail threads it by the subject of its thread. A `gmail.send_draft` card and a
-  `gmail.label` card take no edit, so a user who wants to change a draft edits it in Gmail. The
-  edited mail passes the limits of the tool's own input schema: a text of 1 to 100,000 characters
-  and a subject of 1 to 989, which keeps the `Subject` header line within the 998 characters that a
-  header line may hold. A subject with a character outside ASCII goes out as encoded words of 75
-  characters at most, one to a folded line. When the text changes, the HTML body is dropped, because
-  it no longer says the same. The approval queues the edited arguments with `edited`, which says
-  whether the subject and the text changed, a field that the model's input schema leaves out and
-  `prepare` refuses, and the attempt and every retry build the mail from them. The action keeps the
-  hash of the card as shown, so a repeat of the call still finds it.
+  `gmail.label` card take no edit, so edit a draft in Gmail. The edited mail passes the limits of
+  the tool's own input schema: a text of 1 to 100,000 characters and a subject of 1 to 989, which
+  keeps the `Subject` header line within the 998 characters that a header line may hold. A subject
+  with a character outside ASCII goes out as encoded words of 75 characters at most, one to a folded
+  line. When the text changes, the HTML body is dropped, because it no longer says the same. The
+  approval queues the edited arguments with an `edited` field that records whether the subject and
+  the text changed. The model's input schema has no such field, and `prepare` refuses a call that
+  sets it. The attempt and every retry build the mail from the queued arguments. The action keeps
+  the hash of the card as shown, so a repeat of the call still finds it.
 - **Result.** A send's or a reply's result holds `edited`: `{ subject, text }` with the words the
   user wrote, and `null` for a part the user left as the model wrote it, so the result never labels
   the model's own words as the user's. `edited` itself is `null` when the user changed nothing. The
@@ -293,8 +293,8 @@ and `window` as [the mailbox's wake tools](../core/mailbox.md#wake-rules), with 
   own transaction, before the action's outcome, because the action queue runs no connector write
   inside the outcome's transaction. A restart between the two leaves the action unsettled, and the
   same check replaces the rule in place, so one rule stays. A send that the user drops after such a
-  restart keeps its rule. The owner decides in [GEO-2871](https://linear.app/zgeoff/issue/GEO-2871)
-  whether it should.
+  restart keeps its rule. Whether it should is an open choice in
+  [GEO-2871](https://linear.app/zgeoff/issue/GEO-2871).
 
 ### Forgetting
 

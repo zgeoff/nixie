@@ -108,7 +108,8 @@ must be the only held call. Before you run it again, even after a failed pass, r
    ```
 
 8. Check that the mail went out once. `gmail sent` fails with `check-failed` for a double send, for
-   no send, and for a mail to any other address.
+   no send, for a mail to any other address, and for a subject, text or HTML part that differs from
+   the edited mail.
 
    ```bash
    bun verify proposals --tool gmail.reply --waiting none --wait-ms 10000
