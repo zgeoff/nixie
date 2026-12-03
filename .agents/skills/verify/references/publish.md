@@ -20,3 +20,6 @@ gate reads.
    Each file that `data.local` counts stayed on your machine, where a reviewer can't open it.
 
 When `publish` fails, do what its row in [Exit codes](exit-codes.md) says.
+
+After a later edit or rebase, publish again, so the report marks each stale verdict. You need not
+run the journey again.

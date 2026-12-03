@@ -13,51 +13,45 @@ Run this journey on `local` only, after [device-in-browser](feature-device-in-br
 the scripted model and the `show-on-device` action, which the harness that runs nixie on `local`
 serves. On `preview`, list the feature as not verified, and run no `bun verify done`.
 
-Run [sign-in-enrol](feature-sign-in-enrol.md) first as set-up, and type the device name
-`hallway tablet`. It is not part of this journey. When `device-in-browser` ran before, run
-`bun verify up --restart` and `bun verify doctor`, and sign in again.
+When device-in-browser ran before, run `bun verify up --restart` and `bun verify doctor` first. The
+journey signs in as `hallway tablet`.
 
 ## Journey
 
-1. Record the next commands under this feature, and open the Device view from the menu:
+1. Sign the browser in, and open the Device view from the menu. The page holds the region "Device
+   view", and no image, no alert and no dialog.
 
    ```bash
    bun verify use --feature device-view
+   bun verify sign-in --device 'hallway tablet'
    bun verify browser goto /
    bun verify browser click --role link --name 'Device view'
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'region "Device view"' --until-no-text 'img' --until-no-text 'alert' --until-no-text 'dialog'
    ```
 
-   Expect: the snapshot holds the region "Device view", and no image, no alert and no dialog.
-
-2. Go back to the chat, and have the model show a photo:
+2. Go back to the chat, and have the model show a photo. The page shows no notice of the photo, so
+   the snapshot holds the reply and no dialog, no alert and no region "Device view".
 
    ```bash
    bun verify browser click --role link --name Conversation
-   bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.'
+   REPLIES=$(bun verify action show-on-device --device 'hallway tablet' --fit whole --text 'The hallway tablet shows the photo.' --get replies)
+   [[ $REPLIES -gt 0 ]]
    bun verify conversation turn --message 'Show this photo on the screen in the hall.' --reply 'The hallway tablet shows the photo.'
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'The hallway tablet shows the photo.' --until-no-text 'dialog' --until-no-text 'alert' --until-no-text 'region "Device view"'
    ```
 
-   Expect: `data.replies` above 0 from `show-on-device`. The snapshot holds the reply "The hallway
-   tablet shows the photo." and no dialog, no alert and no region "Device view", so nothing on the
-   page tells the user about the photo.
-
-3. Open the Device view again:
+3. Open the Device view again. The region "Device view" holds an image named "Picture", and the
+   device row holds a number in `shown_sequence`.
 
    ```bash
    bun verify browser click --role link --name 'Device view'
-   bun verify browser snapshot
-   bun verify db query "select name, device_kind, shown_sequence from devices where name = 'hallway tablet'"
+   bun verify browser snapshot --until-text 'region "Device view"' --until-text 'img "Picture"'
+   bun verify judge 'The image named Picture sits inside the region Device view.'
+   bun verify db query "select name, device_kind, typeof(shown_sequence) = 'integer' as shown from devices where name = 'hallway tablet'" --expect-data '{"rows":[{"name":"hallway tablet","device_kind":"client","shown":1}]}'
    ```
-
-   Expect: the snapshot holds the region "Device view" with an image named "Picture". The query
-   returns one row, "hallway tablet", of kind `client`, with a number in `shown_sequence`.
 
 ## End state
 
 - The Device view opened from the menu, and showed the photo only after the user opened it again.
 - The chat showed no notice of the photo while the photo arrived.
 - One `devices` row, "hallway tablet", of kind `client`, holds the photo as what it shows.
-
-Once the end state matches, run `bun verify done`.

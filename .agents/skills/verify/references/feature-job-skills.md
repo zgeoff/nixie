@@ -22,10 +22,8 @@ Before you start, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and `b
 
    ```bash
    bun verify use --feature job-skills
-   bun verify action script-reply --text 'The tomatoes are watered.' --skill-read '{"names":["tide-tables","bird-log"]}'
+   bun verify action script-reply --text 'The tomatoes are watered.' --skill-read '{"names":["tide-tables","bird-log"]}' --expect-data '{"replies":3}'
    ```
-
-   Expect: both commands exit 0, and `data.replies` is the number 3.
 
 2. Move the clock forward, so the job's schedule fires:
 
@@ -33,44 +31,33 @@ Before you start, run `NIXIE_VERIFY_JOB_SKILLS=1 bun verify up --restart` and `b
    bun verify action advance-clock --minutes 5
    ```
 
-   Expect: exit 0.
-
-3. Check that the job run ended. The `task` command checks once, with no wait.
+3. Check that the job run ended. The job run can still be in its turn, so the command waits up to 10
+   s.
 
    ```bash
-   bun verify task --name 'Water the tomatoes' --state waiting --record task.run_ended
+   bun verify task --name 'Water the tomatoes' --state waiting --record task.run_ended --wait-ms 10000
    ```
-
-   Expect: exit 0. On exit 1, the job run can still be in its turn. Run the same command again, up
-   to 5 times in all. After the fifth failure, skip `done`, and report the entry from `data.tasks`.
 
 4. Count the pins that name each skill:
 
    ```bash
-   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and payload like '%tide-tables%'"
-   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and payload like '%bird-log%'"
+   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and payload like '%tide-tables%'" --expect-data '{"rows":[{"pins":1}]}'
+   bun verify db query "select count(*) as pins from records where kind = 'skills.pinned' and payload like '%bird-log%'" --expect-data '{"rows":[{"pins":0}]}'
    ```
 
-   Expect: both exit 0. The one row of the first query has `pins` 1, and the one row of the second
-   has `pins` 0.
-
-5. Read the outcome of each skill call, in the order the job run made them. The query leaves out the
-   results of the queue check that nixie runs at each start:
+5. Read the outcome of each skill call, in the order the job run made them: `result` for
+   `tide-tables`, and `error` for `bird-log`, which is off the list. The query leaves out the
+   results of the queue check that nixie runs at each start.
 
    ```bash
-   bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = (select thread from records where kind = 'trigger.fired' order by sequence limit 1) order by sequence"
+   bun verify db query "select json_extract(payload, '$.outcome') as outcome from records where kind = 'tool_result' and thread = (select thread from records where kind = 'trigger.fired' order by sequence limit 1) order by sequence" --expect-data '{"rows":[{"outcome":"result"},{"outcome":"error"}]}'
    ```
-
-   Expect: exit 0, and 2 rows. The first has `outcome` `result`, for `tide-tables`, and the second
-   has `outcome` `error`, for `bird-log`, which is off the list.
 
 6. Check that the catalog of the listed skill reached the model:
 
    ```bash
    bun verify model input --in-system --contains 'tide-tables: Reads a tide table.'
    ```
-
-   Expect: exit 0.
 
 ## End state
 
@@ -80,8 +67,3 @@ The feature works when the job's task pinned `tide-tables` and left `bird-log` o
 - In step 4, the second query counted no record that names `bird-log`.
 - In step 5, the job run read `tide-tables` and got an error for `bird-log`.
 - In step 6, the system prompt of the job run's last request held the catalog line of `tide-tables`.
-
-Once the end state matches, run `bun verify done`. When a command fails, follow its row in
-[Exit codes](exit-codes.md). When a command exits 0 but the app differs from the end state, such as
-a pin that names `bird-log`, no pin at all, a second row that is not `error`, or a system prompt
-with no catalog line, skip `done` and report the feature with the `data` you got.

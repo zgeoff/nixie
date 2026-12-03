@@ -13,92 +13,91 @@ journey, after its steps 1 to 7 have passed. Keep the browser signed in, and kee
 fix" and its session in place. On `preview`, skip this journey, and list the feature as not verified
 there in your reply.
 
-Follow the steps in [Check a change](../SKILL.md#check-a-change) for this journey. Read that section
-for the targets `local` and `preview`, the commands `up` and `done`, and the `data` field of each
-command's JSON output. When a step fails its Expect, and a step below names no retry, stop the
-journey, record the step as failed, and report the last command output. Handle a command's exit code
-as [Exit codes](exit-codes.md) says.
-
 ## Journey
 
-1. Record every later command of this journey under this feature, then open the tasks page:
+Each step reads the entry "Login fix" alone, as the lines under its `listitem "Login fix"`, so
+another task's state or buttons cannot stand in for it. The entry's line "Coding session, outside
+nixie: started by nixie · <state> · <last
+event>" holds the session's state, and its own `generic` line holds the task's state.
+
+1. Record under this feature, then open the tasks page:
 
    ```bash
    bun verify use --feature coding-supervision
    bun verify browser goto /tasks
-   bun verify browser snapshot
+   S=$(bun verify browser snapshot --until-text 'region "Coding sessions"' --until-text 'These sessions run in another program, outside nixie.' --until-text 'listitem "Login fix"' --get snapshot)
+   SESSIONS=$(awk -v head='region "Coding sessions"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $SESSIONS == *'listitem "Login fix"'* ]]
+   ENTRY=$(awk -v head='listitem "Login fix"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $ENTRY =~ "Coding session, outside nixie: started by nixie · "(Running|Idle)" · " ]]
    ```
 
-   Expect: the page holds the group "Coding sessions" and the line "These sessions run in another
-   program, outside nixie.". The entry "Login fix" reads "Coding session, outside nixie: started by
-   nixie", and its state reads "Running" or "Idle".
-
-2. Tell the coding gateway that the session waits for you. The `--state` values of this journey are
-   `blocked` and `done`; they are session states, and `bun verify done` is a separate command. Do
-   not run `browser goto` after this, so the next snapshot shows what the live stream moved.
+2. Tell the coding gateway that the session waits for you. These `--state` values are session
+   states. Do not run `browser goto` after this, so the next snapshot shows what the live stream
+   moved. nixie reads the session's state about once a second, so the snapshot waits up to 10 s.
 
    ```bash
-   bun verify action set-session-state --state blocked
-   bun verify browser snapshot
+   bun verify action set-session-state --state blocked --expect-data '{"sessions":1}'
+   S=$(bun verify browser snapshot --wait-ms 10000 --until-text 'Coding session, outside nixie: started by nixie · Waiting for you · ' --get snapshot)
+   ENTRY=$(awk -v head='listitem "Login fix"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $ENTRY == *'Coding session, outside nixie: started by nixie · Waiting for you · '* ]]
    ```
 
-   Expect: `data.sessions` is 1. nixie reads the session's state about once a second, so the first
-   snapshot can still show the old state. Take another snapshot, up to 5 in all, until the entry
-   "Login fix" reads "Waiting for you". After the fifth snapshot that still shows the old state,
-   stop the journey, run no later step and no `bun verify done`, and report the last snapshot.
-
-3. Tell the gateway that the agent finished its turn:
+3. Tell the gateway that the agent finished its turn. The entry then shows the time of the last
+   event.
 
    ```bash
-   bun verify action set-session-state --state done
-   bun verify browser snapshot
+   bun verify action set-session-state --state done --expect-data '{"sessions":1}'
+   S=$(bun verify browser snapshot --wait-ms 10000 --until-text 'Coding session, outside nixie: started by nixie · Idle · Last event' --get snapshot)
+   ENTRY=$(awk -v head='listitem "Login fix"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $ENTRY =~ "Coding session, outside nixie: started by nixie · Idle · Last event "[^\"]*[0-9]{1,2}:[0-9]{2} ]]
    ```
-
-   Expect: the entry reads "Idle" and shows "Last event" with a time. Take up to 5 snapshots, as in
-   step 2. After the fifth snapshot that still shows another state, stop the journey as in step 2.
 
 4. Press Stop of the task "Login fix", and read the confirmation. The conversation also offers Stop,
-   so a click on the name alone matches both buttons. In the snapshot, find the group "Controls for
-   Login fix", take the `ref` of its Stop button, and pass it as `<stop_ref>`:
+   so a click on the name alone matches both buttons. Find the Stop button inside the group
+   "Controls for Login fix".
 
    ```bash
-   bun verify browser snapshot
-   bun verify browser click --ref '<stop_ref>'
-   bun verify browser snapshot
+   S=$(bun verify browser snapshot --until-text 'group "Controls for Login fix"' --get snapshot)
+   STOP_LINE=$(awk '/group "Controls for Login fix"/ { g = 1; match($0, /^ */); ind = RLENGTH; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; if ($0 ~ /button "Stop"/) { print; exit } }' <<<"$S")
+   [[ $STOP_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
+   S=$(bun verify browser snapshot --until-text 'group "Stop the task"' --until-text 'This also stops its coding session.' --get snapshot)
+   ENTRY=$(awk -v head='listitem "Login fix"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $ENTRY == *'group "Stop the task"'*'This also stops its coding session.'* ]]
    ```
 
-   Expect: the confirmation holds the line "This also stops its coding session.".
-
 5. Confirm the stop, then check the task, its session and the stop's outcome. The stop's outcome
-   arrives after the task stops, as the stopped task's last record, `action.outcome`. On exit 1 from
-   `task`, or on a query that returns no row, run the `task` and `db query` commands again, and the
-   snapshot once after they pass, up to 5 runs in all, and do not click again. When the fifth run
-   still fails, stop the journey and report the last output of each command, and the last snapshot.
+   arrives after the task stops, as the stopped task's last record, `action.outcome`. Any status
+   other than `done` means the stop failed, although `released` is 1 either way.
 
    ```bash
    bun verify browser click --role button --name 'Stop the task'
-   bun verify task --name 'Login fix' --state stopped --record action.outcome
-   bun verify db query "select unbound_at is not null as released from coding_sessions"
-   bun verify db query "select json_extract(payload, '$.status') as status from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'coding.stop'"
-   bun verify browser snapshot
+   bun verify task --name 'Login fix' --state stopped --record action.outcome --wait-ms 10000
+   bun verify db query "select unbound_at is not null as released from coding_sessions" --wait-ms 10000 --expect-data '{"rows":[{"released":1}]}'
+   bun verify db query "select json_extract(payload, '$.status') as status from records where kind = 'action.outcome' and json_extract(payload, '$.tool') = 'coding.stop'" --wait-ms 10000 --expect-data '{"rows":[{"status":"done"}]}'
+   S=$(bun verify browser snapshot --until-text 'listitem "Login fix"' --until-text ']: Stopped' --until-no-text 'group "Stop the task"' --get snapshot)
+   SESSIONS=$(awk -v head='region "Coding sessions"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $SESSIONS == *'listitem "Login fix"'* ]]
+   ENTRY=$(awk -v head='listitem "Login fix"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; print; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $ENTRY =~ generic\ \[ref=[a-z0-9]+\]:\ Stopped ]]
+   [[ $ENTRY == *'button "Close"'* && $ENTRY != *'button "Restart"'* && $ENTRY != *'button "Stop"'* && $ENTRY != *'button "Pause"'* ]]
    ```
 
-   Expect: `task` exits 0, and the one row in `data.rows` of the first query has `released` 1. The
-   second query returns one row, with `status` `done`: the gateway stopped the session. Any other
-   status means the stop failed, although `released` is 1 either way. The page still lists "Login
-   fix" under "Coding sessions", reads "Stopped" and offers Close and no Restart.
-
-6. Press Close of the task "Login fix", and read the confirmation. Take the `ref` of the Close
-   button in the group "Controls for Login fix" as `<close_ref>`:
+6. Press Close of the task "Login fix", and read the confirmation. Find the Close button inside the
+   group "Controls for Login fix". The stop already released the session, so the confirmation holds
+   only its question and its two buttons, with no line that says the close stops the session.
 
    ```bash
-   bun verify browser snapshot
-   bun verify browser click --ref '<close_ref>'
-   bun verify browser snapshot
+   S=$(bun verify browser snapshot --until-text 'group "Controls for Login fix"' --get snapshot)
+   CLOSE_LINE=$(awk '/group "Controls for Login fix"/ { g = 1; match($0, /^ */); ind = RLENGTH; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; if ($0 ~ /button "Close"/) { print; exit } }' <<<"$S")
+   [[ $CLOSE_LINE =~ \[ref=([a-z0-9]+)\] ]]
+   bun verify browser click --ref "${BASH_REMATCH[1]}"
+   S=$(bun verify browser snapshot --until-text 'group "Close the task"' --until-no-text 'This also stops its coding session.' --get snapshot)
+   CONFIRM=$(awk -v head='group "Close the task"' 'index($0, head) { g = 1; match($0, /^ */); ind = RLENGTH; next } g { match($0, /^ */); if (RLENGTH <= ind) exit; print }' <<<"$S")
+   [[ $CONFIRM == *'Close Login fix for good?'* ]]
+   [[ $(grep -c 'paragraph' <<<"$CONFIRM") -eq 1 ]]
    ```
-
-   Expect: the confirmation holds no line that says the close stops the session, because the stop
-   already released it.
 
 ## End state
 

@@ -90,6 +90,7 @@ async function setupTest() {
       writeStdout: (text) => {
         written.push(text);
       },
+      writeStderr: () => {},
       readRepoRoot: () => Promise.resolve(root),
       openRepo: (repoRoot) => ({
         state: createRepoState(repoRoot, registry.stateDir),
@@ -120,7 +121,7 @@ async function setupTest() {
 }
 
 test.each([
-  ['a write action', ['action', 'enrol-code']],
+  ['a write action', ['action', 'pause-from-host', '--state', 'paused']],
   ['a raw exec', ['exec', '--', 'ls']],
   ['an API write', ['http', 'request', '--method', 'POST', '--path', '/rpc/conversation/send']],
 ])('it refuses %s on prod with exit 3 and the needs-owner hint', async (_name, args) => {

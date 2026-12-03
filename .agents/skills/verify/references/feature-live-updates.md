@@ -10,86 +10,64 @@ reads the pause again and shows the banner "nixie is paused" with no reload. Run
 `local` and on `preview`.
 
 A tab that opens its stream reads every topic again, on its first open and on each reconnect. So a
-banner that changes proves a live event only while the stream stays open. On `local`, run
-`bun verify live opens` to count the live streams the browser opened. When the count stays the same
-from step 2 to step 4, the resume and the second pause reached the tab over its open stream. The
-first pause can land while the stream is still opening, so step 2 only waits until the stream is
+banner that changes proves a live event only while the stream stays open. On `local`, `live opens`
+counts the live streams the browser opened. When the count stays the same from the first banner to
+the second pause, the resume and the second pause reached the tab over its open stream. The first
+pause can land while the stream is still opening, so the first pause only waits until the stream is
 open.
 
-`live opens` reads the `local` harness. On `preview`, skip each `live opens` line: there the banner
-shows only that the tab heard of each change. Record `done` as usual, and add a line to your reply
-that the count went unchecked on `preview`.
+`live opens` reads the `local` harness, so the journey skips each `live opens` line on `preview`.
+There the banner shows only that the tab heard of each change. Add a line to your reply that the
+count went unchecked on `preview`.
 
 Keep one tab in front for the whole journey, and never switch tabs. A tab that comes to the front
 opens its stream again, which moves the count. `bun verify action pause-from-host` runs
 `nixie pause` on the host, a second client of the same nixie, so the one tab waits in front.
 
-Before you start:
-
-- Run [sign-in-enrol](feature-sign-in-enrol.md) first when the browser holds no session since `up`.
-- Start with nixie running. When an earlier journey left it paused, press "Resume nixie" on the
-  conversation page first.
+Start with nixie running. When an earlier journey left it paused, press "Resume nixie" on the
+conversation page first.
 
 ## Journey
 
-1. Record the next commands under this feature, and open the conversation page:
+1. Record the next commands under this feature, sign the browser in, and open the conversation page.
+   Nothing is paused yet.
 
    ```bash
    bun verify use --feature live-updates
+   bun verify sign-in
    bun verify browser goto /
-   bun verify browser snapshot --until-text 'Send'
-   bun verify db query "select count(*) as paused from nixie_pause"
+   bun verify browser snapshot --until-text 'button "Send"' --until-no-text 'region "nixie is paused"'
+   bun verify db query "select count(*) as paused from nixie_pause" --expect-data '{"rows":[{"paused":0}]}'
    ```
 
-   Expect: the page shows the Send button and no banner, and `paused` is 0 in `data.rows`.
-
-2. Pause nixie from the host, wait for the banner, and count the streams the browser opened:
+2. Pause nixie from the host, resume it, and pause it again, each time with no reload. On `local`,
+   keep the count of streams after the first banner, and check it is the same after the second
+   pause: when it differs, the tab opened its stream again, so the banner proves no live event.
 
    ```bash
    bun verify action pause-from-host --state paused
-   bun verify browser snapshot --until-text 'nixie is paused'
-   bun verify live opens
-   ```
-
-   Expect: the page shows the region "nixie is paused", and `data.opened` is 1 or more. Keep
-   `data.opened` for step 4. When the banner does not show, the tab did not hear of the pause: skip
-   `done`, and report the snapshot.
-
-3. Resume nixie from the host, and see the banner go with no reload:
-
-   ```bash
+   bun verify browser snapshot --until-text 'region "nixie is paused"'
+   if [[ ${WRINGER_TARGET:-local} == local ]]; then
+     OPENED=$(bun verify live opens --min-opened 1 --get opened)
+   fi
    bun verify action pause-from-host --state running
-   bun verify browser snapshot --until-no-text 'nixie is paused'
-   bun verify db query "select count(*) as paused from nixie_pause"
-   ```
-
-   Expect: the page no longer shows "nixie is paused", and `paused` is 0 in `data.rows`.
-
-4. Pause nixie from the host again, and see the banner with no reload:
-
-   ```bash
+   bun verify browser snapshot --until-text 'button "Send"' --until-no-text 'region "nixie is paused"'
+   bun verify db query "select count(*) as paused from nixie_pause" --expect-data '{"rows":[{"paused":0}]}'
    bun verify action pause-from-host --state paused
-   bun verify browser snapshot --until-text 'nixie is paused'
-   bun verify db query "select cause from nixie_pause"
+   bun verify browser snapshot --until-text 'region "nixie is paused"'
+   bun verify db query "select cause from nixie_pause" --expect-data '{"rows":[{"cause":"owner"}]}'
+   if [[ ${WRINGER_TARGET:-local} == local ]]; then
+     bun verify live opens --opened "$OPENED"
+   fi
    ```
 
-   Then check that the browser opened no stream since step 2: run
-   `bun verify live opens --opened <opened>`, with the `data.opened` you kept in step 2 in place of
-   `<opened>`.
-
-   Expect: the page shows the region "nixie is paused" within a few seconds, the one row in
-   `data.rows` has `cause` `owner`, and `live opens` exits 0. When `live opens` fails with
-   `check-failed`, the tab opened its stream again, so the banner proves no live event: skip `done`,
-   and report both counts.
-
-5. Resume nixie, so the next journey starts running:
+3. Resume nixie, so the next journey starts running:
 
    ```bash
    bun verify action pause-from-host --state running
-   bun verify browser snapshot --until-no-text 'nixie is paused'
+   bun verify browser snapshot --until-text 'button "Send"' --until-no-text 'region "nixie is paused"'
+   bun verify db query "select count(*) as paused from nixie_pause" --expect-data '{"rows":[{"paused":0}]}'
    ```
-
-   Expect: the page no longer shows "nixie is paused".
 
 ## End state
 

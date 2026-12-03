@@ -18,6 +18,7 @@ import { conversationRecordSchema } from './collect-conversation-records';
 import { computerFeatures } from './computer-features';
 import { prodReadPaths, refusalHint, taskListSchema } from './constants';
 import { driveFilesCommand } from './drive-files-command';
+import { enrolCodeCommand } from './enrol-code-command';
 import { gmailRequestsCommand } from './gmail-requests-command';
 import { gmailSentCommand } from './gmail-sent-command';
 import { controlRoutes } from './harness/control-routes';
@@ -25,7 +26,6 @@ import { lastFeatures } from './last-features';
 import { liveOpensCommand } from './live-opens-command';
 import { modelInputCommand } from './model-input-command';
 import { pageFeatures } from './page-features';
-import { pickTaskRefusal } from './pick-task-refusal';
 import { postControl } from './post-control';
 import { checkPreviewCommit } from './preview/check-preview-commit';
 import { createPreviewHost } from './preview/create-preview-host';
@@ -44,12 +44,12 @@ import { readModelReceived } from './read-model-received';
 import { readSessionCheck } from './read-session-check';
 import { refuseHarnessless } from './refuse-harnessless';
 import { refuseOffProd } from './refuse-off-prod';
-import { runEnrolCode } from './run-enrol-code';
 import { runHostCLI } from './run-host-cli';
 import { runPauseFromHost } from './run-pause-from-host';
 import { sessionsSchema } from './sessions-schema';
+import { signInCommand } from './sign-in-command';
 import { startFeatures } from './start-features';
-import { throwRefusal } from './throw-refusal';
+import { taskCommand } from './task-command';
 import { waitForProposals } from './wait-for-proposals';
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
@@ -138,14 +138,6 @@ export function createVerifyRegistry(): Wringer {
     )
     .secret('NIXIE_PREVIEW_SSH', 'NIXIE_PREVIEW_IMP_EXEC')
     .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
-    .action({
-      name: 'enrol-code',
-      summary: 'Issue a sign-in code with `nixie enrol-code`, for the enrol form',
-      effect: 'write',
-      input: z.strictObject({}),
-      data: z.strictObject({ code: z.string() }),
-      run: (_input, ctx) => runEnrolCode(ctx),
-    })
     .action({
       name: 'pause-from-host',
       summary: 'Pause nixie with `nixie pause`, or resume it with `nixie resume`',
@@ -349,27 +341,9 @@ export function createVerifyRegistry(): Wringer {
       data: conversationTurnSchema,
       run: (args, ctx) => readConversationTurn(ctx.drivers.stream, args),
     })
-    .command({
-      path: ['task'],
-      summary:
-        'Check that the task named --name is in the state --state, and that its last record is --record',
-      effect: 'read',
-      args: z.strictObject({
-        name: z.string().min(1),
-        state: z.string().min(1),
-        record: z.string().min(1),
-      }),
-      data: controlRoutes.tasks.output,
-      run: async (args, ctx) => {
-        refuseHarnessless(ctx.target, 'task');
-
-        const listed = await postControl(ctx.drivers.http, controlRoutes.tasks, {});
-
-        throwRefusal(pickTaskRefusal(listed.tasks, args), listed);
-
-        return listed;
-      },
-    })
+    .command(taskCommand)
+    .command(signInCommand)
+    .command(enrolCodeCommand)
     .command({
       path: ['model', 'received'],
       summary: 'Check that a request of the scripted model holds --text, waiting up to 10 seconds',

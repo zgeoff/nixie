@@ -9,6 +9,10 @@ interface ExpectedTask {
   readonly record: string;
 }
 
+// A page that shows the task's proposal card writes a sighting on the thread at any time, so it can
+// land after the record of a control.
+const sightingRecordKinds: ReadonlySet<string> = new Set(['proposals.seen']);
+
 // Each state a control gives a task writes its own record on the task's thread, so the last record
 // tells whether the event log agrees with the state.
 export function pickTaskRefusal(
@@ -22,7 +26,7 @@ export function pickTaskRefusal(
     return `tasks named ${expected.name}: ${named.length}, not 1`;
   }
 
-  const last = task.records.at(-1) ?? 'no record';
+  const last = task.records.findLast((kind) => !sightingRecordKinds.has(kind)) ?? 'no record';
 
   if (task.state !== expected.state) {
     return `the task ${expected.name} is ${task.state}, not ${expected.state}`;

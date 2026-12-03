@@ -10,46 +10,41 @@ direct visit to `/settings/mcp` shows the page that says the feature is off in t
 Run this journey on `local` only, on an `up` of its own, because the MCP servers journey needs MCP
 on:
 
-- On `local`, run `bun verify use --target local`, then
-  `NIXIE_VERIFY_NO_MCP=1 bun verify up --restart` to start a test build of nixie with the `mcp`
-  section taken out of the config. The variable applies to that one `up`, so MCP stays off until the
-  next `up --restart` without it.
+- On `local`, run `NIXIE_VERIFY_NO_MCP=1 bun verify up --restart` to start a test build of nixie
+  with the `mcp` section taken out of the config. The variable applies to that one `up`, so MCP
+  stays off until the next `up --restart` without it.
 - On `preview`, skip this journey and list the feature as not verified there in your reply. The
   preview's config holds an `mcp` section, so MCP is on.
 
-Before you start, run that `up` and `bun verify doctor`, then do
-[sign-in-enrol](feature-sign-in-enrol.md), because the journey needs a signed-in user.
+Before you start, run that `up` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command of this journey under this feature, and open the conversation page:
+1. Record every later command of this journey under this feature, sign the browser in, and open the
+   conversation page:
 
    ```bash
    bun verify use --feature mcp-off
+   bun verify sign-in
    bun verify browser goto /
-   bun verify browser snapshot --until-text 'Send'
+   bun verify browser snapshot --until-text 'Send' --until-no-text 'link "MCP servers"'
    ```
 
-   Expect: all three commands exit 0. The snapshot shows the Send button and, in the menu, no link
-   named "MCP servers".
-
-2. Visit the MCP servers page by its address:
+2. Visit the MCP servers page by its address. The page shows the text that the feature is off, and
+   no list of servers.
 
    ```bash
    bun verify browser goto /settings/mcp
    bun verify browser snapshot --until-text 'This feature is off in this nixie'
+   bun verify judge 'The page shows no list of MCP servers.'
    ```
 
-   Expect: both commands exit 0. The snapshot shows the text that the feature is off, and no list of
-   servers.
-
-3. Check that nixie gave the model no MCP tool:
+3. Check that nixie gave the model no MCP tool, and that the list holds other tools, so a count of 0
+   does not mean an empty list:
 
    ```bash
-   bun verify db query "with last as (select payload from records where kind = 'server.started' order by sequence desc limit 1) select (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value like 'mcp.%') as mcp_tools, (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value = 'task.start') as task_start_tools"
+   bun verify db query "with last as (select payload from records where kind = 'server.started' order by sequence desc limit 1) select (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value like 'mcp.%') as mcp_tools, (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value = 'task.start') as task_start_tools" --expect-data '{"rows":[{"mcp_tools":0,"task_start_tools":1}]}'
    ```
-
-   Expect: one row, with `mcp_tools` 0 and `task_start_tools` 1.
 
 ## End state
 
@@ -57,15 +52,7 @@ Before you start, run that `up` and `bun verify doctor`, then do
 - In step 2, the MCP servers page said that the feature is off in this nixie.
 - In step 3, the model's tool list held no `mcp.` tool.
 
-Once the end state matches, run `bun verify done`. When a command fails, follow its row in
-[Exit codes](exit-codes.md), and skip `done`. When every command exits 0 but the end state differs,
-such as a menu that still shows the MCP servers entry or a tool list that holds an `mcp.` tool, skip
-`done` and follow step 5 of Check a change in [SKILL.md](../SKILL.md). Fix the app's code when your
-change broke the feature. Otherwise list the feature in your reply with the end state you expected
-and the `data` you got. When `done` itself fails, follow its row in Exit codes and run the journey
-again.
-
 Whether the journey passed or failed, run `bun verify up --restart` without `NIXIE_VERIFY_NO_MCP`,
-then `bun verify doctor`, so the next journey has MCP on. When either fails, follow its row in Exit
-codes, and run both again before any other journey. To re-run this journey after a fix, start with
-`NIXIE_VERIFY_NO_MCP=1 bun verify up --restart` again, because a restart without it turns MCP on.
+then `bun verify doctor`, so the next journey has MCP on. To re-run this journey after a fix, start
+with `NIXIE_VERIFY_NO_MCP=1 bun verify up --restart` again, because a restart without it turns MCP
+on.

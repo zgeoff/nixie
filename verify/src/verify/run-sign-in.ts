@@ -1,0 +1,76 @@
+import type { BrowserClient } from '@wringer/browser';
+import type { DriveContext } from '@wringer/core';
+import { WringerError } from '@wringer/core';
+import { pickSignInPage } from './pick-sign-in-page';
+import { readSessionCheck } from './read-session-check';
+import { runEnrolForm } from './run-enrol-form';
+import type { SignInPage } from './types';
+
+interface SignInContext extends Pick<DriveContext, 'target' | 'endpoints' | 'exec'> {
+  readonly drivers: {
+    readonly browser: Pick<
+      BrowserClient,
+      'reset' | 'goto' | 'snapshot' | 'type' | 'click' | 'hover'
+    >;
+  };
+}
+
+interface SignInRequest {
+  readonly device: string;
+  readonly reset: boolean;
+}
+
+interface SignedIn {
+  readonly enrolled: boolean;
+  readonly device: string | null;
+}
+
+// Signs the browser in as a user does on the enrol form, with a code from `nixie enrol-code`. A
+// browser that already has a session keeps it, unless `reset` first clears the browser.
+export async function runSignIn(ctx: SignInContext, request: SignInRequest): Promise<SignedIn> {
+  const browser = ctx.drivers.browser;
+
+  if (request.reset) {
+    await browser.reset();
+  }
+
+  await browser.goto({ path: '/' });
+
+  if ((await readSignInPage(browser, ['form', 'signed-in'])) === 'signed-in') {
+    return { enrolled: false, device: null };
+  }
+
+  await runEnrolForm(ctx, { kind: 'browser', device: request.device });
+  await readSignInPage(browser, ['signed-in']);
+  await readSessionCheck(ctx, request.device);
+
+  return { enrolled: true, device: request.device };
+}
+
+const pageWaitMs = 10_000;
+const pagePollMs = 250;
+
+async function readSignInPage(
+  browser: Pick<BrowserClient, 'snapshot'>,
+  accepted: readonly SignInPage[],
+): Promise<SignInPage> {
+  const deadlineMs = performance.now() + pageWaitMs;
+
+  for (;;) {
+    const read = await browser.snapshot();
+
+    const page = pickSignInPage(read.snapshot);
+
+    if (page !== null && accepted.includes(page)) {
+      return page;
+    }
+
+    if (performance.now() >= deadlineMs) {
+      throw new WringerError('check-failed', {
+        message: `the page at ${read.url} showed none of: ${accepted.join(', ')}`,
+      });
+    }
+
+    await Bun.sleep(pagePollMs);
+  }
+}

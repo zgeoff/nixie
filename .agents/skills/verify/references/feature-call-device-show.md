@@ -17,72 +17,51 @@ Run this journey on `local` only, on an `up` of its own, after the other feature
 
 Before you start:
 
-- Run `NIXIE_VERIFY_CALLS=1 bun verify up --restart` and `bun verify doctor`. Then run
-  [sign-in-enrol](feature-sign-in-enrol.md) again as set-up, which signs the browser in. It is not
-  part of this journey.
+- Run `NIXIE_VERIFY_CALLS=1 bun verify up --restart` and `bun verify doctor`.
 - Run this journey once per `up`, because each step expects the first call since that `up`.
-
-When a step exits with a code other than 0, follow the row for that code in
-[Exit codes](exit-codes.md). When a step exits 0 and its `data` differs from the Expect line,
-compare the app with the end state below, following step 5 of Check a change in the
-[verify skill](../SKILL.md#check-a-change). When a snapshot lacks a step's Expect line, take up to 5
-more, about a second apart. When the last one still lacks it, treat the step as differing from the
-Expect line.
 
 ## Journey
 
-1. Record every later command under this feature, queue the replies that the conversation's wakes on
-   the call take, start the call from the call screen, and read the screen.
+1. Sign the browser in, queue the replies that the conversation's wakes on the call take, start the
+   call from the call screen, and wait for it to connect.
 
    ```bash
    bun verify use --feature call-device-show
+   bun verify sign-in
    bun verify action call-step --step prepare
    bun verify browser goto /call
    bun verify browser click --role button --name 'Start a call'
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'Connected' --until-text 'button "Mute"' --until-text 'button "Hang up"'
    ```
 
-   Expect: the snapshot holds the text "Connected" and the buttons "Mute" and "Hang up". When it
-   still holds "Connecting", take another snapshot.
-
-2. Have the speech layer hand off a request whose reply puts a week of plans on the call's device,
-   and read what the speech layer was told.
+2. Have the speech layer hand off a request whose reply puts a week of plans on the call's device.
+   The speech layer holds the open session and one `answer`, the short reply, and nothing else, so
+   no line of the plans reaches speech.
 
    ```bash
-   bun verify action call-step --step show
+   bun verify action call-step --step show --expect-data "{\"speech\":[{\"method\":\"open\",\"text\":null},{\"method\":\"answer\",\"text\":\"I've put that on your screen.\"}]}"
    ```
 
-   Expect: exit 0, and `data.speech` holds an `answer` whose `text` is "I've put that on your
-   screen." and holds no line of the plans.
-
-3. Open the Device view from the menu, and read it:
+3. Open the Device view from the menu, and read it. A snapshot holds clipped text too, so only the
+   screenshot shows that the page does not clip.
 
    ```bash
    bun verify browser click --role link --name 'Device view'
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'Call in progress' --until-text 'On a call' --until-text 'Device view' --until-text 'heading "This week"' --until-text 'Monday: dentist at 9, then the allotment' --until-text 'Friday: tidy the shed'
+   bun verify judge 'The snapshot lists each day of the week in order, from Monday to Friday, in the region "Device view".'
    bun verify browser screenshot
+   bun verify judge 'The screenshot shows the heading and every line of the plans whole, with the last line above the bottom edge of the window and no line cut off or hidden behind the call bar.'
    ```
 
-   Expect: the snapshot holds the region "Call in progress" with the text "On a call", the region
-   "Device view", and in it the heading "This week" and the text "Monday: dentist at 9, then the
-   allotment", then each later day of the week, ending with "Friday: tidy the shed". The screenshot
-   shows the heading and every line of the plans whole, with the last line above the bottom edge of
-   the window and no line cut off or hidden behind the call bar. A snapshot holds clipped text too,
-   so only the screenshot shows that the page does not clip.
-
-4. Go back to the call, hang up, and read how the call ended.
+4. Go back to the call, check that it stayed live, hang up, and read how the call ended.
 
    ```bash
    bun verify browser click --role link --name 'Back to the call'
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'Connected' --until-text 'button "Hang up"'
    bun verify browser click --role button --name 'Hang up'
-   bun verify browser snapshot
-   bun verify db query "select json_extract(payload, '$.endedBy') as endedBy from records where kind = 'call.ended'"
+   bun verify browser snapshot --until-text 'You hung up.'
+   bun verify db query "select json_extract(payload, '$.endedBy') as endedBy from records where kind = 'call.ended'" --expect-data '{"rows":[{"endedBy":"you"}]}'
    ```
-
-   Expect: the first snapshot holds the text "Connected" and the button "Hang up", so the call
-   stayed live while the Device view showed. The second holds "You hung up.". The query returns one
-   row, whose `endedBy` is `you`.
 
 ## End state
 

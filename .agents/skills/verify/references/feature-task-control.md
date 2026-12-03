@@ -21,16 +21,13 @@ Run this journey on `local` only. It needs a scripted model to start the task, a
 command, which reads the list of tasks from the harness that runs nixie on `local`. `preview` has
 neither, so list this feature as not verified there.
 
-Before you start:
-
-- Run [sign-in-enrol](feature-sign-in-enrol.md) first when the browser holds no session since `up`.
-- Restart nixie when an earlier attempt since `up` pressed Send in step 2. That press created a task
-  named "Tide tables", and the `task` command fails while 2 tasks have that name. Run
-  `bun verify up --restart`, `bun verify doctor` and sign-in-enrol, then start again at step 1.
+Before you start, restart nixie when an earlier attempt since `up` pressed Send in step 2. That
+press created a task named "Tide tables", and the `task` command fails while 2 tasks have that name.
+Run `bun verify up --restart` and `bun verify doctor`, then start again at step 1.
 
 ## Journey
 
-1. Record the next commands under this feature, and script the model's 4 replies:
+1. Sign the browser in, and script the model's 4 replies:
    - the conversation's turn starts the task, from the `--task` JSON;
    - the conversation's turn then replies with `--text`;
    - the task's first turn proposes the JSON's `memory`;
@@ -38,10 +35,9 @@ Before you start:
 
    ```bash
    bun verify use --feature task-control
-   bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted.","memory":"The harbour wall floods at spring tides"}'
+   bun verify sign-in
+   bun verify action script-reply --text 'I started the tide tables.' --task '{"name":"Tide tables","brief":"Write down the tides.","reply":"Tides noted.","memory":"The harbour wall floods at spring tides"}' --expect-data '{"replies":4}'
    ```
-
-   Expect: `data.replies` is the number 4.
 
 2. Send the message. `conversation turn` waits up to 10 s for the message and the reply in the event
    log.
@@ -53,32 +49,25 @@ Before you start:
    bun verify conversation turn --message 'Start a task that writes down the tides.' --reply 'I started the tide tables.'
    ```
 
-   Expect: `conversation turn` exits 0.
-
-3. Check that the task finished its first turn. The `task` command checks once, with no wait. It
-   passes when the task's state matches `--state`, and the kind of its last record matches
-   `--record`.
-
-   ```bash
-   bun verify task --name 'Tide tables' --state waiting --record task.step_committed
-   ```
-
-   Expect: exit 0. In `data.tasks`, the entry whose `name` is "Tide tables" holds the `taskID` for
-   the next steps.
-
-   On exit 1, the task can still be in its turn. Run the same command again, up to 5 runs in all.
-   After the fifth failed run, skip `done`, and report the entry from `data.tasks`, which holds the
-   task's `records` on a failure too.
-
-4. Open the task's page. Put the `taskID` from step 3 in place of `<taskID>`.
+3. Check that the task finished its first turn. The `task` command passes when the task's state
+   matches `--state` and the kind of its last record matches `--record`. It skips each
+   `proposals.seen` record, which a page that shows the task's card writes at any time. It waits up
+   to 10 s, because the task can still be in its turn. On a failure, `data.task` holds the task's
+   `records`: report it.
 
    ```bash
-   bun verify browser goto /tasks/<taskID>
-   bun verify browser snapshot
+   bun verify task --name 'Tide tables' --state waiting --record task.step_committed --wait-ms 10000
    ```
 
-   Expect: the page shows "Idle", and the group "Controls for Tide tables" holds a Pause button. The
-   page labels a `waiting` task that has nothing to do as "Idle".
+4. Open the task's page. It shows "Idle", and the group "Controls for Tide tables" holds a Pause
+   button. The page labels a `waiting` task that has nothing to do as "Idle".
+
+   ```bash
+   TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.step_committed --get task.taskID)
+   bun verify browser goto "/tasks/$TASK_ID"
+   bun verify browser snapshot --until-text 'Idle' --until-text 'group "Controls for Tide tables"' --until-text 'button "Pause"'
+   bun verify judge 'The group Controls for Tide tables holds a Pause button.'
+   ```
 
 5. Pause the task:
 
@@ -86,21 +75,13 @@ Before you start:
    bun verify browser click --role button --name Pause
    ```
 
-   Expect: exit 0.
-
-6. Check the paused task:
+6. Check the paused task. The page shows "Paused" and a Resume button.
 
    ```bash
-   bun verify task --name 'Tide tables' --state paused --record task.paused
-   bun verify db query "select state, resume_state from tasks where task_id = '<taskID>'"
-   bun verify browser snapshot
+   TASK_ID=$(bun verify task --name 'Tide tables' --state paused --record task.paused --wait-ms 10000 --get task.taskID)
+   bun verify db query "select state, resume_state from tasks where task_id = '$TASK_ID'" --expect-data '{"rows":[{"state":"paused","resume_state":"waiting"}]}'
+   bun verify browser snapshot --until-text 'Paused' --until-text 'button "Resume"'
    ```
-
-   Expect: `task` exits 0. The one row in `data.rows` has `state` `paused` and `resume_state`
-   `waiting`. The page shows "Paused" and a Resume button.
-
-   On exit 1 from `task`, run the same `task` command again, up to 5 runs in all, then run the query
-   and the snapshot. After the fifth failed run, skip `done`, and report the entry.
 
 7. Resume the task:
 
@@ -108,57 +89,47 @@ Before you start:
    bun verify browser click --role button --name Resume
    ```
 
-   Expect: exit 0.
-
-8. Check the resumed task:
+8. Check the resumed task. Its `resume_state` is a database NULL, so the query returns `cleared` 1.
 
    ```bash
-   bun verify task --name 'Tide tables' --state waiting --record task.resumed
-   bun verify db query "select state, resume_state from tasks where task_id = '<taskID>'"
+   TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.resumed --wait-ms 10000 --get task.taskID)
+   bun verify db query "select state, resume_state is null as cleared from tasks where task_id = '$TASK_ID'" --expect-data '{"rows":[{"state":"waiting","cleared":1}]}'
    ```
 
-   Expect: `task` exits 0. The one row in `data.rows` has `state` `waiting`, and `resume_state` is
-   JSON `null`. On exit 1 from `task`, run it again, up to 5 runs in all, then run the query. After
-   the fifth failed run, skip `done`, and report the entry.
-
-9. Check that the task's memory proposal waits for an answer, before the stop:
+9. Check that the task's memory proposal waits for an answer, before the stop. The "Memory" list of
+   the approvals page holds one item with the text "The harbour wall floods at spring tides".
 
    ```bash
-   bun verify db query "select state from proposals where family = 'memory' and thread = '<taskID>'"
+   TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.resumed --get task.taskID)
+   bun verify db query "select state from proposals where family = 'memory' and thread = '$TASK_ID'" --expect-data '{"rows":[{"state":"pending"}]}'
    bun verify browser goto /proposals
-   bun verify browser snapshot
+   bun verify browser snapshot --until-text 'region "Memory"' --until-text 'listitem "The harbour wall floods at spring tides"'
+   bun verify judge 'The Memory list holds one item with the text The harbour wall floods at spring tides.'
    ```
-
-   Expect: the one row in `data.rows` has `state` `pending`. The snapshot's "Memory" list holds one
-   item with the text "The harbour wall floods at spring tides".
 
 10. Stop the task from its page. Press Stop, then confirm:
 
     ```bash
-    bun verify browser goto /tasks/<taskID>
+    TASK_ID=$(bun verify task --name 'Tide tables' --state waiting --record task.resumed --get task.taskID)
+    bun verify browser goto "/tasks/$TASK_ID"
     bun verify browser click --role button --name Stop
     bun verify browser click --role button --name 'Stop the task'
     ```
 
-    Expect: exit 0 for each command.
-
-11. Check the stopped task and its proposal:
+11. Check the stopped task and its proposal. The approvals page lists no item with the text "The
+    harbour wall floods at spring tides".
 
     ```bash
-    bun verify task --name 'Tide tables' --state stopped --record task.run_ended
-    bun verify db query "select state from proposals where family = 'memory' and thread = '<taskID>'"
+    TASK_ID=$(bun verify task --name 'Tide tables' --state stopped --record task.run_ended --wait-ms 10000 --get task.taskID)
+    bun verify db query "select state from proposals where family = 'memory' and thread = '$TASK_ID'" --expect-data '{"rows":[{"state":"withdrawn"}]}'
     bun verify browser goto /proposals
-    bun verify browser snapshot
+    bun verify browser snapshot --until-text 'heading "Approvals"' --until-text 'Nothing waits for your answer.' --until-no-text 'The harbour wall floods at spring tides'
+    bun verify judge 'The approvals page has loaded, and no list holds an item with the text The harbour wall floods at spring tides.'
     ```
-
-    Expect: `task` exits 0. The one row in `data.rows` has `state` `withdrawn`. The snapshot's lists
-    hold no item with the text "The harbour wall floods at spring tides". On exit 1 from `task`, run
-    it again, up to 5 runs in all, then run the rest. After the fifth failed run, skip `done`, and
-    report the entry.
 
 ## End state
 
-The feature works when all 3 checks hold:
+The feature works when these hold:
 
 - After Pause, in step 6: the task is `paused`, its `resume_state` is `waiting`, its last record is
   `task.paused`, and its page shows "Paused".

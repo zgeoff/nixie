@@ -14,23 +14,28 @@ client, which a deployment does once. The local test build has no model gateway 
 each health line reads "Off". On `preview` and `prod`, skip this journey, and list the feature as
 not verified there in your reply.
 
-Before you start, run `bun verify up --restart` and `bun verify doctor`, then
-[sign-in-enrol](feature-sign-in-enrol.md).
+Before you start, run `bun verify up --restart` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command of this journey under this feature, and open the page:
+1. Sign the browser in, then open the page:
 
    ```bash
    bun verify use --feature admin-page
+   bun verify sign-in
    bun verify browser goto /admin
-   bun verify browser snapshot --until-text 'Backup'
+   S=$(bun verify browser snapshot --until-text 'heading "Admin"' --until-text 'region "Health"' --until-text 'region "Model keys"' --until-text 'region "Connections"' --until-text 'region "Pages that correct state in place"' --get snapshot)
+   [[ $S != *'- alert'* && $S != *'- dialog'* ]]
+   H=${S#*'region "Health"'}; H=${H%%'region "'*}
+   [[ $H == *': Model gateway'* && $H == *': ChatGPT plan logins'* && $H == *': Backup'* ]]
+   [[ $(grep -c 'Off: ' <<<"$H") -eq 3 ]]
+   K=${S#*'region "Model keys"'}; K=${K%%'region "'*}
+   [[ $K == *'No model profile names a stored key'* ]]
+   C=${S#*'region "Connections"'}; C=${C%%'region "'*}
+   [[ $C == *'No account is connected'* ]]
+   P=${S#*'region "Pages that correct state in place"'}
+   [[ $P == *'link "Proposals"'* && $P == *'link "Mandates"'* ]]
    ```
-
-   Expect: all three commands exit 0. The snapshot shows the heading "Admin", the "Health" list, the
-   region "Model keys" with the text "No model profile names a stored key", the region "Connections"
-   with the text "No account is connected", and the links "Proposals" and "Mandates" under "Pages
-   that correct state in place".
 
 2. Connect the fake Google account as [google-connections](feature-google-connections.md) does, then
    open the page again:
@@ -44,24 +49,24 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`, then
    bun verify browser click --role button --name 'Connect a Google account'
    bun verify browser snapshot --until-text 'Scopes granted'
    bun verify browser goto /admin
-   bun verify browser snapshot --until-text 'Turn off'
+   S=$(bun verify browser snapshot --until-text 'list "Connection switches"' --until-text 'link "verify@example.test"' --until-text 'button "Turn off verify@example.test"' --get snapshot)
+   C=${S#*'region "Connections"'}; C=${C%%'region "'*}
+   [[ $(grep -c 'listitem' <<<"$C") -eq 1 ]]
+   [[ $C == *'link "verify@example.test"'* && $C =~ paragraph\ \[ref=[a-z0-9]+\]:\ Active && $C == *'button "Turn off verify@example.test"'* ]]
+   [[ $S != *'- alert'* && $S != *'- dialog'* ]]
    ```
 
-   Expect: all commands exit 0. The list "Connection switches" holds one item, with the link
-   `verify@example.test`, the text "Active" and the button "Turn off verify@example.test".
-
-3. Press Turn off. No passkey is registered, so nixie refuses:
+3. Press Turn off. No passkey is registered, so nixie refuses and keeps the connection on:
 
    ```bash
    bun verify browser click --role button --name 'Turn off verify@example.test'
-   bun verify browser snapshot --until-text 'No passkey is set up yet'
-   bun verify db query "select binding, status, turned_off_at is null as is_on from connections"
-   bun verify db query "select count(*) as turned_off from records where kind = 'connection.turned_off'"
+   S=$(bun verify browser snapshot --until-text 'No passkey is set up yet' --until-text 'button "Turn off verify@example.test"' --get snapshot)
+   C=${S#*'region "Connections"'}; C=${C%%'region "'*}
+   [[ $C =~ alert\ \[ref=[a-z0-9]+\]:\ No\ passkey\ is\ set\ up\ yet ]]
+   [[ $C =~ paragraph\ \[ref=[a-z0-9]+\]:\ Active ]]
+   bun verify db query "select binding, status, turned_off_at is null as is_on from connections" --expect-data '{"rows":[{"binding":"enabled","status":"active","is_on":1}]}'
+   bun verify db query "select count(*) as turned_off from records where kind = 'connection.turned_off'" --expect-data '{"rows":[{"turned_off":0}]}'
    ```
-
-   Expect: the snapshot shows an alert that reads "No passkey is set up yet", and the item still
-   reads "Active". The first query lists one row, with `binding` `enabled`, `status` `active` and
-   `is_on` 1. The second shows `turned_off` 0.
 
 ## End state
 
@@ -70,5 +75,3 @@ Before you start, run `bun verify up --restart` and `bun verify doctor`, then
 - Step 2: the page listed the connection with a Turn off button.
 - Step 3: nixie refused the change with the alert, and the connection stayed enabled and active with
   no turn-off record.
-
-Once the end state matches, run `bun verify done`.

@@ -10,11 +10,9 @@ interface LiveOpensContext {
   readonly drivers: { readonly http: HttpClient };
 }
 
-// Reads how many live streams the browser opened, and fails with `check-failed` when an expected
-// count differs.
 export async function readLiveOpens(
   ctx: LiveOpensContext,
-  expected: number | undefined,
+  expected: Parameters<typeof pickLiveOpensRefusal>[1],
 ): Promise<{ opened: number }> {
   refuseHarnessless(ctx.target, 'live opens');
 

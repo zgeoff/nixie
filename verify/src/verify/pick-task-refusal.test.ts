@@ -24,6 +24,19 @@ test('#pickTaskRefusal accepts a task in the state whose record came last', () =
   ).toBeNull();
 });
 
+test('#pickTaskRefusal accepts a task whose control record came before a card sighting', () => {
+  const sighted = {
+    taskID: 'tsk-heron',
+    name: 'Heron count',
+    state: 'paused',
+    records: ['task.created', 'task.step_committed', 'task.paused', 'proposals.seen'],
+  };
+
+  expect(
+    pickTaskRefusal([sighted], { name: 'Heron count', state: 'paused', record: 'task.paused' }),
+  ).toBeNull();
+});
+
 test('#pickTaskRefusal refuses a task in another state', () => {
   const setup = setupTest();
 

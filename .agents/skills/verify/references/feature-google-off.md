@@ -17,62 +17,52 @@ Google on:
 - On `preview`, skip this journey, and list the feature as not verified there in your reply. The
   preview's config holds a `google` section, so its Google is on.
 
-Before you start, run `NIXIE_VERIFY_NO_GOOGLE=1 bun verify up --restart` and `bun verify doctor`,
-then [sign-in-enrol](feature-sign-in-enrol.md).
+Before you start, run `NIXIE_VERIFY_NO_GOOGLE=1 bun verify up --restart` and `bun verify doctor`.
 
 ## Journey
 
-1. Record every later command of this journey under this feature, and open the conversation page:
+1. Record every later command of this journey under this feature, sign the browser in, and open the
+   conversation page. The menu shows no link named "Connections".
 
    ```bash
    bun verify use --feature google-off
+   bun verify sign-in
    bun verify browser goto /
-   bun verify browser snapshot --until-text 'Send'
+   bun verify browser snapshot --until-text 'Send' --until-no-text 'link "Connections"'
    ```
 
-   Expect: all three commands exit 0. The snapshot shows the Send button and, in the menu, no link
-   named "Connections".
-
-2. Visit the connections page by its address:
+2. Visit the connections page by its address. The page says the feature is off, and shows no button
+   named "Connect a Google account".
 
    ```bash
    bun verify browser goto /settings/connections
-   bun verify browser snapshot --until-text 'This feature is off in this nixie'
+   bun verify browser snapshot --until-text 'This feature is off in this nixie' --until-no-text 'Connect a Google account'
    ```
-
-   Expect: both commands exit 0. The snapshot shows the text that the feature is off, and no button
-   named "Connect a Google account".
 
 3. Check the tools that nixie gave the model at its last start. Read only the last `server.started`
-   record, because nixie had Google on at the first start of the `up`:
+   record, because nixie had Google on at the first start of the `up`. The second count shows that
+   the list holds other tools, so a `google_tools` of 0 does not mean an empty list.
 
    ```bash
-   bun verify db query "with last as (select payload from records where kind = 'server.started' order by sequence desc limit 1) select (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value like 'gmail.%' or t.value like 'calendar.%' or t.value like 'drive.%') as google_tools, (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value = 'task.start') as task_start_tools"
+   bun verify db query "with last as (select payload from records where kind = 'server.started' order by sequence desc limit 1) select (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value like 'gmail.%' or t.value like 'calendar.%' or t.value like 'drive.%') as google_tools, (select count(*) from last, json_each(last.payload, '$.given.tools') t where t.value = 'task.start') as task_start_tools" --expect-data '{"rows":[{"google_tools":0,"task_start_tools":1}]}'
    ```
-
-   Expect: one row, with `google_tools` 0 and `task_start_tools` 1. The second count shows that the
-   list holds other tools, so a `google_tools` of 0 does not mean an empty list.
 
 4. Check that the connection is still stored, so the next step meets a connection that a poll could
    read:
 
    ```bash
-   bun verify db query "select count(*) as connection_records from records where kind like 'connection.%'"
+   bun verify db query "select count(*) > 0 as stored from records where kind like 'connection.%'" --expect-data '{"rows":[{"stored":1}]}'
    ```
 
-   Expect: one row, with `connection_records` 1 or more.
-
-5. Put a mail in the fake Gmail and move the clock past the poll interval, then count the requests
-   that the fake Gmail answered since nixie started, which must be none:
+5. Put a mail in the fake Gmail and move the clock past the poll interval, then check that the fake
+   Gmail answered no request since nixie started. A Gmail poll that ran would have read the account,
+   and the last command would fail.
 
    ```bash
    bun verify action deliver-gmail --from hello@library.example.org --subject 'Your sign-in code'
    bun verify action advance-clock --minutes 3
    bun verify gmail requests --count 0
    ```
-
-   Expect: all three commands exit 0. A Gmail poll that ran would have read the account, and the
-   last command would fail with `check-failed`.
 
 ## End state
 
@@ -82,5 +72,5 @@ then [sign-in-enrol](feature-sign-in-enrol.md).
 - In step 4, nixie still held the connection.
 - In step 5, the poll interval passed with a mail waiting, and the fake Gmail answered no request.
 
-Once the end state matches, run `bun verify done`. Then run `bun verify up --restart` and
-`bun verify doctor`, so the next journey has Google on.
+Once the journey ends, run `bun verify up --restart` and `bun verify doctor`, so the next journey
+has Google on.

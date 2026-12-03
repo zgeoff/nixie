@@ -1,32 +1,44 @@
 import { WringerError } from '@wringer/core';
+import { monotonicClock } from './constants';
 import { pickModelInputRefusal } from './pick-model-input-refusal';
+import { pickProposalWaitStep } from './pick-proposal-wait-step';
+import type { WaitClock } from './types';
 
 interface ModelInputWait {
   readonly contains: string;
+  readonly lacks?: string | undefined;
+  readonly inSystem?: boolean | undefined;
   readonly waitMs?: number | undefined;
 }
 
-// Reads the model's last input until it holds the text, and fails with `check-failed` when it does
-// not in time.
+const defaultWaitMs = 10_000;
+
+// The failure carries no input as data: the text in `lacks` may sit in it.
 export async function waitForModelInput(
   readInput: () => Promise<{ readonly text: string }>,
   wait: ModelInputWait,
+  clock: WaitClock = monotonicClock,
 ): Promise<{ text: string }> {
-  const deadline = Date.now() + (wait.waitMs ?? 10_000);
+  const startedAtMs = clock.nowMs();
 
   for (;;) {
     const input = await readInput();
 
-    const refusal = pickModelInputRefusal(input.text, wait.contains);
+    const step = pickProposalWaitStep({
+      refusal: pickModelInputRefusal(input.text, wait),
+      waitMs: wait.waitMs ?? defaultWaitMs,
+      startedAtMs,
+      nowMs: clock.nowMs(),
+    });
 
-    if (refusal === null) {
-      return input;
+    if (step.kind === 'accept') {
+      return { text: input.text };
     }
 
-    if (Date.now() >= deadline) {
-      throw new WringerError('check-failed', { message: refusal, data: input });
+    if (step.kind === 'fail') {
+      throw new WringerError('check-failed', { message: step.message });
     }
 
-    await Bun.sleep(200);
+    await clock.sleep(step.sleepMs);
   }
 }
