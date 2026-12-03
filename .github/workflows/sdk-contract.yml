@@ -1,9 +1,10 @@
-# Runs the Agent SDK contract probes of the test:model-api lane on a pull request that changes the
-# @anthropic-ai/claude-agent-sdk version, and reports them as the sdk-contract check. The probes run
-# Claude Haiku through OpenRouter, pinned to the Anthropic provider. Two tests of the lane need an
-# imp broker, so a person runs them by hand: the model-grant probe, and the pinned-memory test in
-# guests/conversation. On any other pull request, and on a fork's, the job passes without running the suite. The check is optional: it runs only on an
-# SDK bump, so requiring it would block every other pull request.
+# Runs the test:model-api lane on a pull request that changes the @anthropic-ai/claude-agent-sdk
+# version, and reports it as the sdk-contract check. The lane runs Claude Haiku through OpenRouter,
+# pinned to the Anthropic provider. The tests that need an imp broker skip, because the job leaves
+# NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. On any other pull request the job
+# passes without running the lane. On a fork's bump it passes with a warning, because a fork gets
+# no secrets. The check is optional: it runs the lane only on an SDK bump, so requiring it would
+# block every other pull request.
 name: SDK contract
 
 on:
@@ -25,7 +26,7 @@ defaults:
 jobs:
   sdk-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,22 +45,18 @@ jobs:
 
       - name: Read whether the SDK version changed
         id: sdk
+        env:
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: bun run --silent ci:sdk-contract:read-sdk-change
 
-      # A fork's pull request gets no secrets, so the suite cannot call the model for it. The
-      # preset named in the model pins OpenRouter to the Anthropic provider, because Claude Code
-      # sends no provider setting of its own. The model-grant probe sends only a placeholder
-      # credential for an imp broker to replace, so OpenRouter would refuse it. The pinned-memory
-      # test names a model that OpenRouter does not know. The script that runs the probes leaves both
-      # out.
+      # The preset named in the model pins OpenRouter to the Anthropic provider, because Claude Code
+      # sends no provider setting of its own.
       - name: Run the contract suite
-        if:
-          ${{ steps.sdk.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name
-          == github.repository }}
+        if: ${{ steps.sdk.outputs.run == 'true' }}
         env:
           RIG_ALLOW_WIDE_RUN: '1'
           NIXIE_SDK_CONTRACT: '1'
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
           NIXIE_SDK_CONTRACT_BASE_URL: https://openrouter.ai/api
           NIXIE_SDK_CONTRACT_MODEL: anthropic/claude-haiku-5.5@preset/sdk-contract
-        run: bun run --silent ci:sdk-contract:run-probes
+        run: bun run test:model-api

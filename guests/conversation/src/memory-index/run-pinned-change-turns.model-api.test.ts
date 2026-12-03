@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { buildContractEnv } from '../sdk-contract/build-contract-env';
-import { isContractRunEnabled } from '../sdk-contract/is-contract-run-enabled';
+import { isBrokerRunEnabled } from '../sdk-contract/is-broker-run-enabled';
 import { pinnedChangeAnswers, runPinnedChangeTurns } from './run-pinned-change-turns';
 
-// The model API lane runs only by hand, and Bun 1.4.2's skipIf takes a boolean.
-const isModelRun = isContractRunEnabled(process.env);
+// The test names the model by its Anthropic ID, which an aggregator's endpoint refuses, so only a
+// contract run behind an imp broker enables it. Bun 1.4.2's skipIf takes a boolean.
+const isBrokerRun = isBrokerRunEnabled(process.env);
 
 async function setupTest() {
   const directory = await mkdtemp(join(tmpdir(), 'nixie-model-pinned-change-'));
@@ -18,7 +19,7 @@ async function setupTest() {
   return { target: { directory, env: buildContractEnv(process.env, directory) } };
 }
 
-test.skipIf(!isModelRun)(
+test.skipIf(!isBrokerRun)(
   'it gives the current value of a pinned item on each turn after it changes, with a full index and the memory tools',
   async () => {
     const ctx = await setupTest();
