@@ -5776,15 +5776,16 @@ test('it records a shown call with no decision, and its error result, in one wri
 
   const entries = await readRecords(ctx.log, { afterSequence: 0 });
 
-  expect(entries.map((entry) => entry.record)).toStrictEqual([
-    expect.not.objectContaining({ decision: expect.anything() }),
-    expect.objectContaining({
-      kind: 'tool_result',
-      parent: 1,
-      payload: expect.objectContaining({ outcome: 'error' }),
-      contentSource: 'untrusted',
-    }),
-  ]);
+  const [called, result] = entries.map((entry) => entry.record);
+
+  expect([
+    entries.length,
+    called?.decision,
+    result?.kind,
+    result?.parent,
+    result?.payload['outcome'],
+    result?.contentSource,
+  ]).toStrictEqual([2, null, 'tool_result', 1, 'error', 'untrusted']);
 });
 
 test('it queues and asks nothing for a shown call of a queued tool', async () => {

@@ -8,7 +8,7 @@ test('it names every skill it shows, in the order given', () => {
       { name: 'memory-items', skillHash: 'sha256:a', text: '# Items\n', files: [] },
       { name: 'self-notes', skillHash: 'sha256:b', text: '# Self\n', files: [] },
     ],
-    () => 'f1',
+    { mintFence: () => 'f1', scrub: (text) => text },
   );
 
   expect(message.text).toBe(
@@ -27,7 +27,7 @@ test('it leaves out a skill that would take the message past 30,000 characters',
       { name: 'memory-items', skillHash: 'sha256:a', text: 'a'.repeat(24_000), files: [] },
       { name: 'self-notes', skillHash: 'sha256:b', text: 'b'.repeat(24_000), files: [] },
     ],
-    () => 'f1',
+    { mintFence: () => 'f1', scrub: (text) => text },
   );
 
   expect([message.shown.map((skill) => skill.name), message.text.length]).toStrictEqual([
@@ -42,10 +42,24 @@ test('it keeps a skill of 24,000 characters with a long file list within 30,000 
   const message = renderSkillShownMessage(
     'memory.remember',
     [{ name: 'memory-items', skillHash: 'sha256:a', text: 'a'.repeat(24_000), files }],
-    () => 'f1',
+    { mintFence: () => 'f1', scrub: (text) => text },
   );
 
   expect(message.text).toSatisfy(
     (text: string) => text.length <= 30_000 && text.includes('more that skill.read lists'),
+  );
+});
+
+test('it cuts a skill whose text grows past 30,000 characters when the recorder scrubs it, and says so', () => {
+  const message = renderSkillShownMessage(
+    'memory.remember',
+    [{ name: 'memory-items', skillHash: 'sha256:a', text: 'Q '.repeat(12_000), files: [] }],
+    { mintFence: () => 'f1', scrub: (text) => text.replaceAll('Q', '[secret removed]') },
+  );
+
+  expect(message.text).toSatisfy(
+    (text: string) =>
+      text.length <= 30_000 &&
+      text.includes('[nixie cut the skill here; read the rest with skill.read]'),
   );
 });

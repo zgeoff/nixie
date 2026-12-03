@@ -13,38 +13,52 @@ export interface SkillShownMessage {
 const maxShownCharacters = 30_000;
 const cutNote = '\n[nixie cut the skill here; read the rest with skill.read]';
 
+export interface ShownMessageTools {
+  readonly mintFence: () => string;
+
+  // what the recorder does to the text before the model reads it, such as cutting nixie's own
+  // values, which leaves a marker that can be longer than the value
+  readonly scrub: (text: string) => string;
+}
+
 // Every skill that fits, in the order given, and at least the first; the gate shows the rest at the
-// tool's next call.
+// tool's next call. The limit holds for the text as the recorder leaves it.
 export function renderSkillShownMessage(
   tool: string,
   skills: readonly CoveringSkill[],
-  mintFence: () => string,
+  tools: ShownMessageTools,
 ): SkillShownMessage {
   const shown: CoveringSkill[] = [];
   const blocks: string[] = [];
 
+  const measure = (sentence: string, block: string) =>
+    tools.scrub([sentence, ...blocks, block].join('\n\n')).length;
+
   for (const skill of skills) {
-    const fence = mintFence();
+    const fence = tools.mintFence();
     const sentence = renderSentence(tool, [...shown, skill]);
-    const block = renderBlock(skill, skill.text, fence);
-    const length = [sentence, ...blocks, block].join('\n\n').length;
+    let length = measure(sentence, renderBlock(skill, skill.text, fence));
 
     if (shown.length > 0 && length > maxShownCharacters) {
       break;
     }
 
-    // Only a body that grew when the recorder's own values were cut from it runs past the limit
-    // alone, so the first skill is cut to fit.
-    const room = maxShownCharacters - (length - skill.text.length) - cutNote.length;
+    // Only a body that grew when its own values were cut runs past the limit alone, so the first
+    // skill is cut until it fits.
+    let text = skill.text;
 
-    const text =
-      length > maxShownCharacters ? `${skill.text.slice(0, room)}${cutNote}` : skill.text;
+    while (length > maxShownCharacters && text !== cutNote) {
+      const kept = text.endsWith(cutNote) ? text.slice(0, -cutNote.length) : text;
+
+      text = `${kept.slice(0, Math.max(0, kept.length - (length - maxShownCharacters) - cutNote.length))}${cutNote}`;
+      length = measure(sentence, renderBlock(skill, text, fence));
+    }
 
     shown.push(skill);
     blocks.push(renderBlock(skill, text, fence));
   }
 
-  return { text: [renderSentence(tool, shown), ...blocks].join('\n\n'), shown };
+  return { text: tools.scrub([renderSentence(tool, shown), ...blocks].join('\n\n')), shown };
 }
 
 function renderSentence(tool: string, shown: readonly CoveringSkill[]): string {

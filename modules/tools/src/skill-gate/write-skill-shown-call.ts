@@ -24,17 +24,12 @@ export async function writeSkillShownCall(
   sightings: SkillSightings,
   shownCall: ShownCall,
 ): Promise<CallToolResult> {
-  // The recorder cuts an own value and leaves a longer marker in its place, so the text is cut
-  // before the message is measured against its limit.
-  const unseen =
-    shownCall.ownValues.length === 0
-      ? shownCall.unseen
-      : shownCall.unseen.map((skill) => ({
-          ...skill,
-          text: scrubText(skill.text, shownCall.ownValues),
-        }));
+  const ownValues = shownCall.ownValues;
 
-  const message = renderSkillShownMessage(shownCall.tool, unseen, mintBlockID);
+  const message = renderSkillShownMessage(shownCall.tool, shownCall.unseen, {
+    mintFence: mintBlockID,
+    scrub: (text) => (ownValues.length === 0 ? text : scrubText(text, ownValues)),
+  });
 
   // the message holds the skills' text, which a vendored skill took from outside
   const settled = await recorder.writeUnrun(
