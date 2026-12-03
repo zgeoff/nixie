@@ -1,8 +1,8 @@
 # Run the Agent SDK contract suite
 
 The [Agent SDK contract suite](../architecture/core/sdk-contract-suite.md) is a set of probes. Each
-probe runs the Agent SDK version that `bun.lock` pins, sends the model one query, and checks one
-behaviour that nixie relies on.
+probe runs the Agent SDK version that `bun.lock` pins, sends the model a query or a few, and checks
+one behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and

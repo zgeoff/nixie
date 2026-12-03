@@ -74,19 +74,19 @@ To run the tests for your change, follow [The tests for your change](#the-tests-
 rerun a test file, pass its path to the command from this table, such as
 `bun run test:agent-sdk <path>`. Use the first row whose files match the test file.
 
-| Files                                                                                                               | Command                                                                                                                                          | In CI                                 |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                                                           | in `pr.yml`                           |
-| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                                                         | in `pr.yml`                           |
-| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                                                               | in `pr.yml`                           |
-| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                                                                       | in `e2e-browser.yml`                  |
-| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                                                            | in `pr.yml`                           |
-| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                                                            | in `images.yml`                       |
-| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                                                               | no                                    |
-| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                                                            | in `shell-namespaces.yml`             |
-| `*.model-api.test.ts`                                                                                               | `NIXIE_SDK_CONTRACT=1 bun run test:model-api`, in an imp, as the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) says | in `sdk-contract.yml`, on an SDK bump |
-| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                                                                  | no                                    |
-| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                                                            | in `pr.yml`                           |
+| Files                                                                                                               | Command                                                                                                  | In CI                                 |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `*.browser.test.ts` outside `apps/server/e2e/`, except `start-web-journey.browser.test.ts`                          | `bun run test:browser`                                                                                   | in `pr.yml`                           |
+| `*.agent-sdk.test.ts`                                                                                               | `bun run test:agent-sdk`                                                                                 | in `pr.yml`                           |
+| `apps/*/e2e/**`, except `*.browser.test.ts` and `*.restic.test.ts`                                                  | `bun run test:e2e`                                                                                       | in `pr.yml`                           |
+| `*.browser.test.ts` in `apps/server/e2e/`, and `start-web-journey.browser.test.ts` in `apps/server/src/test-utils/` | `bun run test:e2e-browser`                                                                               | in `e2e-browser.yml`                  |
+| `*.bundle.test.ts` outside `e2e/`                                                                                   | `bun run test:bundle`                                                                                    | in `pr.yml`                           |
+| `*.restic.test.ts` in `apps/*/e2e/`                                                                                 | `bun run test:restic`                                                                                    | in `images.yml`                       |
+| `*.imp.test.ts`                                                                                                     | `bun run test:imp`                                                                                       | no                                    |
+| `*.userns.test.ts`                                                                                                  | `bun run test:userns`                                                                                    | in `shell-namespaces.yml`             |
+| `*.model-api.test.ts`                                                                                               | in an imp, the command in the [SDK contract suite runbook](../../../docs/runbooks/sdk-contract-suite.md) | in `sdk-contract.yml`, on an SDK bump |
+| `*.gpt-live.test.ts`                                                                                                | `NIXIE_GPT_LIVE=1 bun run test:gpt-live <file>`                                                          | no                                    |
+| every other `*.test.ts` or `*.test.tsx`: the unit tests                                                             | `bun run test <file>`                                                                                    | in `pr.yml`                           |
 
 ### The tests for your change
 
@@ -117,10 +117,11 @@ rerun a test file, pass its path to the command from this table, such as
 - Keep a `*.imp.test.ts` suite for what only a real impd shows, such as an imp that reaches the
   model host through the broker. Test every other case of the imp adapter in the unit tests, on
   `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
-- Run the model API tests by hand inside an imp, with `NIXIE_SDK_CONTRACT_BROKER=1`, because only
-  the imp's broker supplies the model credential. Without `NIXIE_SDK_CONTRACT=1`, every test skips
-  and the command passes with no test run. Before you write a model API test, read
-  [Agent SDK probes](./references/agent-sdk-probes.md) for which flag gates it.
+- Run the model API tests by hand only inside an imp, with `NIXIE_SDK_CONTRACT_BROKER=1`. The imp's
+  broker supplies the model credential and runs the 2 tests that the `sdk-contract` job skips.
+  Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes with no test run. Before
+  you write a model API test, read [Agent SDK probes](./references/agent-sdk-probes.md) for which
+  flag gates it.
 - Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.
   Without `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
 
