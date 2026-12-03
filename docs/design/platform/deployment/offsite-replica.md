@@ -6,12 +6,12 @@
   [stream the database offsite with Litestream](https://linear.app/zgeoff/issue/GEO-2897)
 
 nixie's [backups](../../../architecture/deployment/backups.md) copy both databases on an interval,
-so a failed disk loses the writes since the last published set. This design adds an offsite replica
-of `nixie.db` that keeps the data within seconds, a key snapshot that follows each key change, and a
-generation barrier that lets key publication and forget run at once.
+so a failed disk loses the writes since the last published set. Add an offsite replica of `nixie.db`
+that keeps the data within seconds, a key snapshot that follows each key change, and a generation
+barrier that lets key publication and forget run at once.
 
-Read it to build the replica stage of the work item. Build the replica and the key snapshot trigger
-together, because the replica alone gives no recovery bound, then the barrier.
+To build the replica stage of the work item, build the replica and the key snapshot trigger
+together, because the replica alone gives no recovery bound. Build the barrier after them.
 
 ## The offsite replica
 
@@ -61,8 +61,8 @@ period.
 
 ## The generation barrier
 
-A later stage adds a generation barrier that rejects stale staged copies, so key publication and
-forget run concurrently. Today a finished erasure writes a floor that withdraws each set staged
+A later stage adds a generation barrier that rejects stale staged copies, which lets key publication
+and forget run concurrently. Today a finished erasure writes a floor that withdraws each set staged
 before it, as [staging a set](../../../architecture/deployment/backups.md#staging-a-set) describes,
 and a forget completes as
 [a forget's backup state](../../../architecture/deployment/backups.md#a-forgets-backup-state) sets
