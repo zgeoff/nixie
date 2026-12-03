@@ -350,13 +350,15 @@ seeded yet. A seed logs its result with the revision, the content hash and the s
 definitions in force afterwards, so a refused seed shows the last good seed, and the revision traces
 a behaviour to a commit of the definitions. A refused seed adds its error's name and message, such
 as a definitions directory that is not checked out yet, because the name alone leaves the cause to
-guesswork. A step error logs the task, the step, the errors in a row, the task's next state, its
-retry time and the error's name, so the log shows a failure that a retry hid. The error's message
-stays on the task's thread, because it may quote a provider's reply or the model's input. A sandbox
-host error adds the call that failed, the host's code and the host's own message, such as impd
-refusing a wake because its memory budget is full, because that text names the failure and never
-quotes the turn's work. A model API error adds its kind and the detail of the API's error, which can
-carry the error text that the API or the SDK returned.
+guesswork.
+
+A step error logs the task, the step, the errors in a row, the task's next state, its retry time and
+the error's name, so the log shows a failure that a retry hid. The error's message stays on the
+task's thread, because it may quote a provider's reply or the model's input. A sandbox host error
+adds the call that failed, the host's code and the host's own message, such as impd refusing a wake
+because its memory budget is full, because that text names the failure and never quotes the turn's
+work. A model API error adds its kind and the detail of the API's error, which can carry the error
+text that the API or the SDK returned.
 
 ## Stopping
 
