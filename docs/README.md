@@ -273,8 +273,6 @@ rests on.
   device sessions, paste spans and messages into a running task
 - [The channel adapter](design/platform/channels/channel-adapter.md) — the interface, the identity
   record, and the web push notifier with its content-free notice
-- [Approvals in the client](design/platform/channels/approvals.md) — cards, your choices with Defer,
-  the server's check, and the approval digest
 - [The dashboard and the live view](design/platform/channels/live-view.md) — the dashboard, a task
   as a conversation and stepping in
 - [The trigger source](design/platform/channels/trigger-source.md) — schedules, polls, webhooks and

@@ -100,7 +100,7 @@ fails when a topic matches no root, or when a root has neither a topic nor a pla
 | `approvals`   | `approvals.listItems`, `approvals.readProposals`                    |
 | `calls`       | `calls.get`                                                         |
 | `computer`    | `computer.readHandover`                                             |
-| `tasks`       | `task.list`, `tasks.read`, `tasks.listEnded`                        |
+| `tasks`       | `tasks.list`, `tasks.read`, `tasks.listEnded`                       |
 | `triggers`    | `triggers.report`                                                   |
 | `definitions` | `definitions.listTasks`                                             |
 | `memory`      | every read under the `memory` root, which the memory page uses      |
@@ -138,8 +138,10 @@ A call has no stream of its own. The `calls` topic reaches a tab through the sam
 other topic, and the client reads `calls.get` again on it.
 
 A task that comes due on a schedule changes the task list with no write, so the `tasks` topic never
-fires for it. `task.list` returns `changesAt`, the earliest next run of a listed task, and the
-client reads the list again at that time, besides reading it on the `tasks` topic.
+fires for it. `tasks.list` returns `changesAt`, the earliest next run of a listed task that is not
+yet due, or null when there is none. The client sets a one-shot timer for that time, besides reading
+the list on the `tasks` topic. A browser caps how long a timer can wait, so for a time past that cap
+the client reads the list at the cap and sets the timer again.
 
 A forget of any kind, whether of a memory item, a moment or a note, turns stuck once it stays open
 long enough, with no write. The `erasure` root has no topic, and the web client reads

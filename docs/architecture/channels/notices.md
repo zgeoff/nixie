@@ -1,10 +1,11 @@
 # Notices
 
-When something waits for the user and no client shows nixie, nixie sends a web push notice to every
-browser that asked for one. A notice holds a count, one fixed sentence and a link to the proposals
-page, and tapping it opens the installed app there. A notice holds no content: nothing in it names a
-task, a person, an action, an amount or a time. The user's browser and its vendor's push service
-carry it.
+When something waits for the user, nixie sends a web push notice to every browser that asked for
+one, and updates that notice as [When a notice goes out](#when-a-notice-goes-out) describes. A
+notice holds a count, one fixed sentence and a link to the proposals page. Tapping it opens that
+page in a new window, or moves an open window of nixie to it. When the browser refuses the move, the
+tap focuses that window where it was. A notice holds no content: nothing in it names a task, a
+person, an action, an amount or a time. The user's browser and its vendor's push service carry it.
 
 Read this doc before you change the `channels` module, the `push-webpush` adapter, the service
 worker or the notices page. For the sessions that a subscription belongs to, read the [API](api.md)
@@ -77,9 +78,13 @@ the window gathered.
   in memory.
 - A loud window that quiet hours hold waits for their end, and sends then if an item still waits.
   Quiet hours are the `quiet_hours` setting that deferred proposals also use.
-- A quiet window replaces the notice on screen, and only a new item starts one when none is on
-  screen. A quiet window that would start a notice waits while a client shows nixie, and checks
-  again each `batch_seconds`.
+- A quiet window replaces the notice on screen when its count or its sentence changed, and only a
+  new item starts one when none is on screen. A quiet window that would start a notice waits while a
+  client shows nixie, and checks again each `batch_seconds`.
+- While a call's state is `live`, every window that would send waits and checks again each
+  `batch_seconds`, even one for a quiet replacement or for a record that breaks through quiet hours.
+  Once the call ends, the window plans again by the rules above. The client shows each card on the
+  call screen, as [the client](./client.md#the-call) describes.
 - A record that breaks through quiet hours, and arrives while the notifier reads what waits, makes
   it plan again at once.
 - nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless
@@ -90,11 +95,13 @@ The notifier remembers the notice on screen, and a restart forgets it.
 ## When a push fails
 
 The `push-webpush` adapter answers each send with a status. A 404 or a 410 means the subscription is
-gone, and the notifier removes the row that holds the same endpoint and keys, so an answer about an
-old subscription never deletes the one that replaced it. A 429 or a 5xx is a retry, after the wait
-the push service names or a default wait, and the notifier tries again up to 3 times in all, sending
-only to the subscriptions that are still stored. Every other answer is a failure, and so is a post
-that gets no answer or that the proxy refuses. The notifier logs a failure by status alone.
+gone, and the notifier removes the row by the generation it sent to, as
+[How a browser subscribes](#how-a-browser-subscribes) describes. A 429 or a 5xx is a retry, after
+the wait the push service names or a default wait, and the notifier tries again up to 3 times in
+all, sending only to the subscriptions that are still stored. Every other answer is a failure, and
+so is a post that gets no answer or that the proxy refuses. The adapter returns each failure as a
+`failed` result, which the notifier never logs. The notifier logs `channels.subscription_removed`
+for a gone subscription, and `channels.send_failed` with the error's fields when a sender throws.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes

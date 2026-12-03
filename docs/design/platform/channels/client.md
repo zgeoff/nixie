@@ -8,7 +8,7 @@ nixie's own client holds the conversation, the approvals and the live view. The 
 web client for desktop browsers, and the Android app, built with Expo, follows in tier 2. Both talk
 to nixie through one typed API with a live stream, and both record which spans of each message you
 pasted. Its views are the conversation, a task, the [dashboard](live-view.md) and the
-[approval digest](approvals.md).
+[approval digest](../../../architecture/channels/client.md#approvals).
 
 ## The typed API
 
@@ -58,11 +58,12 @@ days without use by default. The client lists every session, and revoking one is
 **Why `Path=/`:** enrolment sets the cookie from an `/rpc` response, and without a path the browser
 sends it only to `/rpc`, so Start would render every page signed out.
 
-Once the [passkey check](approvals.md#cards) ships, you register a passkey from a signed-in client,
-the first one with a code from the host, as the
-[passkeys doc](../../../architecture/policy/passkeys.md) sets. Always-ask approvals then ask for it,
-and new devices can later sign in with it. WebAuthn needs HTTPS on a fixed host name, which the
-expected private-network deployment serves: the one name the web client and the API share.
+You register a passkey from a signed-in client, the first one with a code from the host, as the
+[passkeys doc](../../../architecture/policy/passkeys.md) sets. You confirm each always-ask and
+lifting approval with it, unless your last passkey tap in that session opened a window that is still
+open. A new device signs in by enrolling with a code, never with a passkey. WebAuthn needs HTTPS on
+a fixed host name, which the expected private-network deployment serves: the one name the web client
+and the API share.
 
 ## Sending a message
 
