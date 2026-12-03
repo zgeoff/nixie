@@ -13,7 +13,7 @@ import {
   runInForceSeed,
   runSeed,
 } from '@heynixie/definitions';
-import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
+import { buildTestTaskSeed, seedTaskVersions } from '@heynixie/definitions/test-utils';
 import { writeRecords } from '@heynixie/log/records';
 import { buildActionProposalInput } from '@heynixie/policy/action';
 import type { PolicyCall } from '@heynixie/policy/rules';
@@ -26,7 +26,7 @@ import { makeServerDecisions } from './make-server-decisions';
 
 function setupTest() {
   return {
-    startMailDecisions: async () => {
+    startMailDecisions: async (options: { readonly allowSends?: boolean } = {}) => {
       const dataDir = await mkdtemp(join(tmpdir(), 'nixie-decisions-'));
 
       onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
@@ -40,6 +40,15 @@ function setupTest() {
       await mkdir(root);
       await writeFile(join(root, 'nixie.yaml'), 'format: 7\n');
       await writeFile(join(root, 'persona.md'), '# Persona\n');
+
+      if (options.allowSends === true) {
+        await mkdir(join(root, 'rules'));
+
+        await writeFile(
+          join(root, 'rules', 'allow-sends.yaml'),
+          'allow-sends:\n  outcome: allow\n  effects: [send]\n',
+        );
+      }
 
       const declaration = {
         effects: ['send' as const],
@@ -86,6 +95,31 @@ function setupTest() {
         google,
         runSnapshot: () => runSnapshot(() => Promise.resolve([...accounts.keys()])),
         runLiveSnapshot: () => runSnapshot(readLiveAddressRefs),
+        createJobVersion: async (destinations: readonly string[]) => {
+          const [seeded] = await seedTaskVersions(log.writer, [
+            {
+              definitionID: 'water-the-tomatoes',
+              name: 'Water the tomatoes',
+              brief: 'Tell Sam when the tomatoes need water.',
+              destinations,
+            },
+          ]);
+
+          invariant(seeded, 'the version is stored');
+
+          return seeded.definitionHash;
+        },
+        decideJobMail: (snapshot: string, to: string, definitionHash: string) =>
+          decide(
+            buildPolicyCall({
+              context: 'task',
+              definitionID: 'water-the-tomatoes',
+              definitionHash,
+              args: { to },
+              destinations: [{ value: to, replyTarget: false }],
+              snapshot,
+            }),
+          ),
         decideMail: (snapshot: string, to: string) =>
           decide(
             buildPolicyCall({
@@ -145,7 +179,7 @@ function setupTest() {
 
           return { rules: read.rules, places: [], tools: read.tools };
         },
-        findTaskDestinations: () => [],
+        findTaskDestinations: () => Promise.resolve([]),
         readConsent: () => Promise.resolve(null),
       });
 
@@ -344,4 +378,53 @@ test('it allows the next matching send with no prompt once you answer an ask wit
     asked: 'ask',
     next: 'allow',
   });
+});
+
+test('it allows a job run a mail to a destination its definition lists, with no prompt', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions({ allowSends: true });
+  const snapshot = await ctx.runSnapshot();
+  const hash = await ctx.createJobVersion(['sam@example.org']);
+  const policy = await ctx.decideJobMail(snapshot, 'sam@example.org', hash);
+
+  expect(policy.decision).toMatchObject({
+    outcome: 'allow',
+    destinations: [{ value: 'sam@example.org', permission: { by: 'task' } }],
+  });
+});
+
+test('it asks a job run for an email address that a bare wildcard in its definition lists', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions({ allowSends: true });
+  const snapshot = await ctx.runSnapshot();
+  const hash = await ctx.createJobVersion(['*']);
+  const policy = await ctx.decideJobMail(snapshot, 'sam@example.org', hash);
+
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+});
+
+test('it asks a job run for a destination that its definition leaves out', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions({ allowSends: true });
+  const snapshot = await ctx.runSnapshot();
+  const hash = await ctx.createJobVersion(['sam@example.org']);
+  const policy = await ctx.decideJobMail(snapshot, 'kim@example.org', hash);
+
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
+});
+
+test('it asks the conversation for a destination that a job definition lists', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startMailDecisions({ allowSends: true });
+  const snapshot = await ctx.runSnapshot();
+
+  await ctx.createJobVersion(['sam@example.org']);
+
+  const policy = await ctx.decideMail(snapshot, 'sam@example.org');
+
+  expect([policy.decision.outcome, policy.decision.stage]).toStrictEqual(['ask', 5]);
 });

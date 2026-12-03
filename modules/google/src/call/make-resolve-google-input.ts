@@ -40,23 +40,17 @@ export function makeResolveGoogleInput(
 
     const [wanted] = connections;
 
-    if (wanted !== undefined && context.pinned !== undefined && !context.pinned.includes(wanted)) {
-      return {
-        status: 'error',
-        message: `NOT_PINNED: this task may use only these connections: ${context.pinned.join(', ')}`,
-      };
-    }
-
     const reachable = await access.readLiveContexts(wanted);
 
-    const live = pickPinnedContexts(reachable, context.pinned);
-
+    // A connection the call names resolves whatever the pins say, so the decision point is where a
+    // connection outside them is denied.
     if (wanted !== undefined) {
-      const [chosen] = live;
+      const [chosen] = reachable;
 
       return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
 
+    const live = pickPinnedContexts(reachable, context.pinned);
     const [only] = live;
 
     if (only === undefined) {

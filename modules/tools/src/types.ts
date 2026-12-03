@@ -485,6 +485,9 @@ export interface StepPolicyFrame {
   readonly context: RuleContext;
   readonly definitionID: string | null;
 
+  // the version of the job's definition that the step's task run started on; null for no job
+  readonly definitionHash?: string | null;
+
   // the owner message that started the turn; null in a task run
   readonly turnMessageSequence: number | null;
 

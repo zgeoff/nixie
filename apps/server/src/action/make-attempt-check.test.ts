@@ -145,7 +145,7 @@ async function setupTest() {
       makeDecisionPoint({
         findDeclaration,
         readInputs: () => Promise.resolve({ rules, places, tools: snapshotTools }),
-        findTaskDestinations: () => [],
+        findTaskDestinations: () => Promise.resolve([]),
         readConsent: overrides?.readConsent ?? (() => Promise.resolve(null)),
       }),
   });

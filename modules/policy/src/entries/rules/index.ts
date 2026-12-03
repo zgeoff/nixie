@@ -58,6 +58,7 @@ export type {
   EffectOverride,
   MemoryWriteFacts,
   NamingRule,
+  ConnectionScope,
   PolicyCall,
   PolicyDecision,
   PolicyInputs,

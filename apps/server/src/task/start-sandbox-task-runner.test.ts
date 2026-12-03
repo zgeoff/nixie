@@ -863,7 +863,7 @@ test("it refuses a whole read of the conversation's entry to a task with no log 
   expect(read?.result).not.toInclude('lantern walk');
 });
 
-test('it fails a call of a job run to a connection outside the pins its saved definition handed the run', async () => {
+test('it denies at stage 2 a call of a job run to a connection outside the pins its saved definition handed the run', async () => {
   const base = setupTest();
 
   const ctx = await base.startJobPins();
@@ -888,7 +888,7 @@ test('it fails a call of a job run to a connection outside the pins its saved de
   const [outside, inside] = calls;
 
   expect([outside.isError, JSON.stringify(outside.content), inside.isError === true]).toStrictEqual(
-    [true, expect.stringContaining('NOT_PINNED'), false],
+    [true, expect.stringContaining('is not on this run'), false],
   );
 });
 

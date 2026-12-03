@@ -60,7 +60,7 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
         ],
         tools: new Map(),
       }),
-    findTaskDestinations: () => [],
+    findTaskDestinations: () => Promise.resolve([]),
     readConsent: (call, facts) =>
       checkConsent(
         {

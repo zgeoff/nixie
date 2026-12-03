@@ -73,7 +73,7 @@ export function buildTestDecisionPoint(options: TestDecisionPointOptions = {}): 
         tools: new Map(),
         ...options.inputs,
       }),
-    findTaskDestinations: () => options.taskDestinations ?? [],
+    findTaskDestinations: () => Promise.resolve(options.taskDestinations ?? []),
     readConsent: (call, facts) =>
       checkConsent(
         {

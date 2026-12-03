@@ -1,4 +1,4 @@
-import { readSnapshotPolicy } from '@heynixie/definitions';
+import { readDefinitionDestinations, readSnapshotPolicy } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
 import {
   collectTypedWordSegments,
@@ -65,7 +65,8 @@ export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPo
 
         return { rules: read.rules, places, tools: read.tools };
       },
-      findTaskDestinations: () => [],
+      findTaskDestinations: (definitionHash) =>
+        readDefinitionDestinations(options.log.writer.db, definitionHash),
       readConsent:
         overrides?.readConsent ??
         ((call, facts) =>

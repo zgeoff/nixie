@@ -47,7 +47,7 @@ async function setupTest(rules: readonly RuleEntry[]) {
   const decide = makeDecisionPoint({
     findDeclaration: (tool) => (tool === 'device.region' ? regionTool.declaration : null),
     readInputs: () => Promise.resolve({ rules, places: [], tools: new Map() }),
-    findTaskDestinations: () => [],
+    findTaskDestinations: () => Promise.resolve([]),
     readConsent: () => Promise.resolve(null),
   });
 

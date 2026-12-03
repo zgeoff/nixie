@@ -143,7 +143,7 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
 
       return { rules: read.rules, places: [], tools: read.tools };
     },
-    findTaskDestinations: () => [],
+    findTaskDestinations: () => Promise.resolve([]),
   };
 
   const decide = makeDecisionPoint({ ...pointOptions, readConsent: () => Promise.resolve(null) });

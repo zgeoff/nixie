@@ -76,11 +76,31 @@ export interface EffectOverride {
   readonly remove: readonly Effect[];
 }
 
+export interface ConnectionScope {
+  // The short IDs of the connections the caller's list allows the called tool; absent when the list
+  // has no entry for the tool.
+  readonly allowed?: readonly string[];
+
+  // The connections that a call defining a job pins to a tool beyond what the caller's list allows
+  // that tool.
+  readonly widened?: readonly {
+    readonly tool: string;
+    readonly connections: readonly string[];
+  }[];
+}
+
 export interface PolicyCall {
   readonly tool: string;
   readonly toolList: readonly string[];
   readonly context: RuleContext;
   readonly definitionID: string | null;
+
+  // The version of the job's definition that the call's task run started on, whose destinations
+  // give standing permission at stage 5; absent or null for a call with no job.
+  readonly definitionHash?: string | null;
+
+  // What the caller's tool list allows the call's connection; absent when it pins none.
+  readonly connections?: ConnectionScope;
   readonly args: Readonly<Record<string, unknown>>;
   readonly destinations: readonly CallDestination[];
   readonly sources: readonly RuleSource[];

@@ -1,9 +1,13 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { buildAlwaysAllowRule } from '../rule/build-always-allow-rule';
+import { buildAnsweredRuleEntry } from './build-answered-rule-entry';
+import { buildRuleEntry } from './build-rule-entry';
 import { readScenarioRunner } from './read-scenario-runner';
 
 // The scripted scenarios of the policy rules spike, run through the real decision point against the
-// starter rules. A step that relied on a lift, an "always allow" answer or a proposed rule keeps the
-// outcome this build gives, because none of those exists yet.
+// starter rules with auto-mode off. A scenario with an answer reruns the call under the rule that the
+// answer stores. The purchase scenario keeps asking about every purchase, because no lift exists.
 
 test('it allows finding something on the web', async () => {
   const ctx = readScenarioRunner();
@@ -137,33 +141,66 @@ test('it asks about every purchase, because no lift lets a small one pass yet', 
   );
 });
 
-test('it asks about a tool no rule covers on every call, because "always allow" does not exist yet', async () => {
-  const ctx = readScenarioRunner();
+test('it asks about a tool no rule covers on every call until the owner answers with always allow, then allows it in a job', async () => {
+  const asking = readScenarioRunner();
 
-  const lines = await ctx.runAll([
-    { tool: 'home.lights', args: { room: 'study' }, context: 'task' },
-    { tool: 'home.lights', args: { room: 'study' }, context: 'task' },
-    { tool: 'home.lights', args: { room: 'study' }, context: 'task', task: 'evening' },
+  const asked = await asking.runAll(
+    Array.from({ length: 3 }, () => ({
+      tool: 'home.lights',
+      args: { room: 'study', on: true },
+      context: 'task' as const,
+    })),
+  );
+
+  const answer = buildAlwaysAllowRule({
+    shortID: 'k3x9m2p7qa',
+    tool: 'home.lights',
+    input: { room: 'study', on: true },
+    destinations: [],
+    content: [],
+  });
+
+  invariant(answer, 'the call has a rule for always allow');
+
+  const answered = readScenarioRunner({
+    extraRules: [buildAnsweredRuleEntry(answer.ruleID, answer.form)],
+  });
+
+  const lines = await answered.runAll([
+    { tool: 'home.lights', args: { room: 'study', on: true }, context: 'task', task: 'evening' },
   ]);
 
-  expect(lines).toStrictEqual(
+  expect([asked, lines]).toStrictEqual([
     Array.from({ length: 3 }, () => 'home.lights: ask at stage 9 (no_rule)'),
-  );
+    ['home.lights: allow at stage 7'],
+  ]);
 });
 
-test('it keeps asking about a tool no rule covers until a rule exists, and always asks to widen the rules', async () => {
-  const ctx = readScenarioRunner();
+test('it keeps asking about a tool no rule covers until the owner accepts a proposed rule, and always asks to widen the rules', async () => {
+  const asking = readScenarioRunner();
 
-  const lines = await ctx.runAll([
-    { tool: 'home.lights', args: { room: 'hall' }, context: 'task' },
+  const asked = await asking.runAll([
+    { tool: 'home.lights', args: { room: 'hall', on: false }, context: 'task' },
     { tool: 'rules.add', context: 'task' },
-    { tool: 'home.lights', args: { room: 'hall' }, context: 'task' },
   ]);
 
-  expect(lines).toStrictEqual([
-    'home.lights: ask at stage 9 (no_rule)',
-    'rules.add: ask at stage 4 (always_ask)',
-    'home.lights: ask at stage 9 (no_rule)',
+  const proposed = readScenarioRunner({
+    extraRules: [
+      buildRuleEntry('proposed-hall-lights', {
+        outcome: 'allow',
+        tools: ['home.lights'],
+        checks: [{ arg: 'room', op: 'eq', value: 'hall' }],
+      }),
+    ],
+  });
+
+  const lines = await proposed.runAll([
+    { tool: 'home.lights', args: { room: 'hall', on: false }, context: 'task' },
+  ]);
+
+  expect([asked, lines]).toStrictEqual([
+    ['home.lights: ask at stage 9 (no_rule)', 'rules.add: ask at stage 4 (always_ask)'],
+    ['home.lights: allow at stage 7'],
   ]);
 });
 

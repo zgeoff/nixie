@@ -45,6 +45,8 @@ export function replayDecision(
     toolList: inputs.toolList,
     context: inputs.context,
     definitionID: inputs.definitionID,
+    ...(inputs.definitionHash === undefined ? {} : { definitionHash: inputs.definitionHash }),
+    ...(inputs.connections === undefined ? {} : { connections: inputs.connections }),
     args: record.input,
     destinations: record.destinations,
     sources: inputs.sources,

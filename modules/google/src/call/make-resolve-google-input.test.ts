@@ -175,7 +175,7 @@ test('it names the one pinned connection when 2 are live and the call names none
   });
 });
 
-test('it refuses a connection argument outside the pins', async () => {
+test('it resolves a connection argument outside the pins, which the decision point denies', async () => {
   const ctx = await setupTest();
 
   await ctx.connect('code-work');
@@ -188,8 +188,8 @@ test('it refuses a connection argument outside the pins', async () => {
   ]);
 
   expect(outcome).toStrictEqual({
-    status: 'error',
-    message: `NOT_PINNED: this task may use only these connections: ${work?.connection}`,
+    status: 'ok',
+    input: { query: 'x', connection: home?.connection ?? '' },
   });
 });
 

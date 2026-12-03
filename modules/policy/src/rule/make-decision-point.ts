@@ -45,7 +45,9 @@ export interface DecisionPointOptions {
   // the declarations in code, which a snapshot's declaration overrides
   readonly findDeclaration: (tool: string) => EffectDeclaration | null;
   readonly readInputs: (snapshot: string) => Promise<PolicyInputs>;
-  readonly findTaskDestinations: (definitionID: string) => readonly string[];
+
+  // the destination patterns of the job definition version that a task run started on
+  readonly findTaskDestinations: (definitionHash: string) => Promise<readonly string[]>;
   readonly readConsent: (call: PolicyCall, facts: ConsentFacts) => Promise<ConsentCheck | null>;
 }
 
@@ -79,6 +81,12 @@ export function makeDecisionPoint(options: DecisionPointOptions): DecisionPoint 
       return buildStageDenial(call, 2, `The tool ${call.tool} is not on this run's tool list.`);
     }
 
+    const unlisted = findConnectionDenial(call);
+
+    if (unlisted !== null) {
+      return buildStageDenial(call, 2, unlisted);
+    }
+
     return runRuleStages({ options, call, inputs, declaration, progress });
   };
 }
@@ -101,6 +109,32 @@ function buildStageDenial(call: PolicyCall, stage: PolicyStage, sentence: string
     },
     sentence,
   };
+}
+
+// The caller's list allows each connector tool only some connections. A call whose connection is
+// outside them, and a call that defines a job pinned to more, are out of scope.
+function findConnectionDenial(call: PolicyCall): string | null {
+  const scope = call.connections;
+
+  if (scope === undefined) {
+    return null;
+  }
+
+  const connection = call.args['connection'];
+
+  if (
+    scope.allowed !== undefined &&
+    typeof connection === 'string' &&
+    !scope.allowed.includes(connection)
+  ) {
+    return `The connection ${connection} is not on this run's tool list for ${call.tool}. It may use: ${scope.allowed.join(', ')}.`;
+  }
+
+  const widened = scope.widened?.[0];
+
+  return widened === undefined
+    ? null
+    : `This run's tool list does not allow ${widened.tool} the connection ${widened.connections.join(', ')}, so it cannot define a job that does.`;
 }
 
 interface StageInput {
@@ -174,7 +208,9 @@ async function runRuleStages(input: StageInput): Promise<PolicyDecision> {
   const permissions = pickDestinationPermissions(found, {
     isReadingCall: isReadingCall(declaration.effects),
     taskDestinations:
-      call.definitionID === null ? [] : run.options.findTaskDestinations(call.definitionID),
+      call.definitionHash === undefined || call.definitionHash === null
+        ? []
+        : await run.options.findTaskDestinations(call.definitionHash),
     allowRules: allowing,
   });
 

@@ -81,7 +81,7 @@ async function setupTest() {
             places: [],
             tools: new Map(),
           }),
-        findTaskDestinations: () => [],
+        findTaskDestinations: () => Promise.resolve([]),
         readConsent: () => Promise.resolve(null),
       });
 
