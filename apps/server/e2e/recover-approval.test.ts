@@ -39,7 +39,63 @@ async function setupTest() {
     return { process, api, proposal: item.proposal };
   };
 
-  return { nixie, askForSend };
+  // a started task that asks to send, so the task waits on its proposal
+  const askFromTask = async () => {
+    const process = nixie.harness.start();
+
+    await process.ready;
+
+    const api = await createTestClient(process);
+
+    await nixie.waitForQueueCheck();
+
+    nixie.model.addReplies(
+      {
+        toolUse: {
+          name: 'mcp__nixie__task_start',
+          input: {
+            name: 'Weekly summary',
+            brief: 'Send the weekly summary to the team.',
+            tools: ['test.send'],
+          },
+        },
+      },
+      { text: 'Noted.' },
+      { text: 'Noted.' },
+    );
+
+    void process.request('sendMessage', { thread: 'conversation', text: 'Send the summary.' });
+
+    const created = await nixie.waitForRecord(
+      (record) => record.kind === 'task.created' && record.payload['startedBy'] === 'conversation',
+    );
+
+    const taskID = String(created.payload['taskID']);
+
+    await nixie.waitForRecord((record) => record.stepKey === `${taskID}:1`);
+    await nixie.waitForRecord((record) => record.stepKey === 'conversation:1');
+
+    nixie.model.addReplies(
+      { toolUse: { name: 'mcp__nixie__test_send', input: { to: 'team', body: 'The summary.' } } },
+      { text: 'I asked first.' },
+    );
+
+    void process.request('sendMessage', { thread: taskID, text: 'Send it now.' });
+
+    await nixie.waitForRecord((record) => record.stepKey === `${taskID}:2`);
+
+    const listed = await api.client.approvals.listItems();
+
+    const item = listed.items.find((candidate) => candidate.proposal.kind === 'action');
+
+    if (item === undefined) {
+      throw new Error('the ask left no proposal that waits for an answer');
+    }
+
+    return { process, api, taskID, proposal: item.proposal };
+  };
+
+  return { nixie, askForSend, askFromTask };
 }
 
 test('it asks once when nixie dies after the ask commits and the rerun makes the same call', async () => {
@@ -331,7 +387,9 @@ test('it holds a retried action once when nixie dies after the policy recheck as
 
 test('it leaves a proposal open when nixie dies before the lapse sweep commits, and lapses it once on the next start', async () => {
   const ctx = await setupTest();
-  const asked = await ctx.askForSend();
+  const asked = await ctx.askFromTask();
+
+  ctx.nixie.model.addReplies({ text: 'It lapsed.' });
 
   await asked.process.kill();
   await ctx.nixie.harness.advance(4 * 86_400_000);
@@ -354,6 +412,7 @@ test('it leaves a proposal open when nixie dies before the lapse sweep commits, 
   await third.ready;
 
   await ctx.nixie.advanceUntilRecord(3_600_000, 3, (record) => record.kind === 'proposals.settled');
+  await ctx.nixie.waitForRecord((record) => record.stepKey === `${asked.taskID}:3`);
   await ctx.nixie.harness.advance(3_600_000, { settle: true, settleTimeoutMs: 10_000 });
   await third.kill();
 
@@ -372,7 +431,75 @@ test('it leaves a proposal open when nixie dies before the lapse sweep commits, 
     asked.proposal.proposalID,
   ]);
 
-  expect(lapses.map((record) => record.thread)).toStrictEqual(['conversation']);
+  expect(lapses.map((record) => record.thread)).toStrictEqual([asked.taskID]);
+
+  expect(
+    records
+      .filter((record) => record.kind === 'task.step_committed' && record.thread === asked.taskID)
+      .map((record) => record.stepKey),
+  ).toStrictEqual([`${asked.taskID}:1`, `${asked.taskID}:2`, `${asked.taskID}:3`]);
+
+  expect(ctx.nixie.provider.calls).toStrictEqual([]);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});
+
+test('it lapses a proposal once and wakes its task once when nixie dies before a timer fires as the lapse falls due', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askFromTask();
+  const created = await asked.process.request('createTask', { brief: 'Wait an hour.' });
+
+  const taskID = String(created);
+
+  await ctx.nixie.waitForRecord((record) => record.stepKey === `${taskID}:1`);
+
+  ctx.nixie.model.addReplies({ text: 'It lapsed.' });
+
+  await asked.process.kill();
+  await ctx.nixie.harness.advance(4 * 86_400_000);
+
+  const second = ctx.nixie.harness.start([{ point: 'timer.fire.before', workID: taskID }]);
+
+  await second.waitForArrival('timer.fire.before', taskID);
+  await second.kill();
+
+  const third = ctx.nixie.harness.start();
+
+  await third.ready;
+
+  await ctx.nixie.advanceUntilRecord(3_600_000, 3, (record) => record.kind === 'proposals.settled');
+  await ctx.nixie.waitForRecord((record) => record.stepKey === `${taskID}:2`);
+  await ctx.nixie.waitForRecord((record) => record.stepKey === `${asked.taskID}:3`);
+  await ctx.nixie.harness.advance(3_600_000, { settle: true, settleTimeoutMs: 10_000 });
+  await third.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(
+    records
+      .filter(
+        (record) => record.kind === 'proposals.settled' && record.payload['outcome'] === 'lapsed',
+      )
+      .map((record) => record.payload['proposalID']),
+  ).toStrictEqual([asked.proposal.proposalID]);
+
+  expect(
+    records
+      .filter((record) => record.kind === 'task.step_committed' && record.thread === asked.taskID)
+      .map((record) => record.stepKey),
+  ).toStrictEqual([`${asked.taskID}:1`, `${asked.taskID}:2`, `${asked.taskID}:3`]);
+
+  expect(records.filter((record) => record.kind === 'timer.fired')).toHaveLength(1);
   expect(ctx.nixie.provider.calls).toStrictEqual([]);
 
   expect(oracle).toStrictEqual({
@@ -430,8 +557,25 @@ test('it suppresses the return of an older defer generation after a crash, and r
 
   const recordsAfterFirstReturn = await ctx.nixie.readRecords();
 
-  await ctx.nixie.advanceUntilRecord(900_000, 8, (record) => record.kind === 'proposals.returned');
+  await second.request('returnProposal', {
+    proposalID: asked.proposal.proposalID,
+    shortID: asked.proposal.shortID,
+    generation: 1,
+    thread: 'conversation',
+  });
+
+  const afterStaleReturn = await api.client.approvals.listItems();
+
+  await ctx.nixie.advanceUntilRecord(
+    900_000,
+    8,
+    (record) => record.kind === 'proposals.returned' && record.payload['generation'] === 2,
+  );
+
   await ctx.nixie.harness.advance(900_000, { settle: true, settleTimeoutMs: 10_000 });
+
+  const afterCurrentReturn = await api.client.approvals.listItems();
+
   await second.kill();
 
   const records = await ctx.nixie.readRecords();
@@ -446,10 +590,16 @@ test('it suppresses the return of an older defer generation after a crash, and r
   ).toStrictEqual([]);
 
   expect(
+    afterStaleReturn.items.map((item) => [item.proposal.state, item.proposal.deferGeneration]),
+  ).toStrictEqual([['deferred', 2]]);
+
+  expect(afterCurrentReturn.items.map((item) => item.proposal.state)).toStrictEqual(['pending']);
+
+  expect(
     records
       .filter((record) => record.kind === 'proposals.returned')
       .map((record) => record.payload['generation']),
-  ).toStrictEqual([2]);
+  ).toStrictEqual([1, 2]);
 
   expect(oracle).toStrictEqual({
     repeatedStepKeys: [],

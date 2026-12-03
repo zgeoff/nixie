@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { createTestClient, runOracle, startE2ENixie } from '@heynixie/server/test-utils';
+import { z } from 'zod';
 
 async function setupTest() {
   const nixie = await startE2ENixie();
@@ -10,27 +11,33 @@ async function setupTest() {
 test.each([
   {
     answer: 'found',
-    sendReplies: [{ kind: 'success', result: { delivered: true } }],
-    checkReply: { kind: 'found', result: { delivered: true } },
+    sendReplies: [{ kind: 'success', result: { delivered: true, ref: 'msg-1111' } }],
+    checkReply: { kind: 'found', result: { delivered: true, ref: 'msg-4821' } },
     sends: 1,
     outcome: { status: 'done', attempt: 1, reason: null },
+    savedResults: ['{"delivered":true,"ref":"msg-4821"}'],
+    ownerAttempts: [],
   },
   {
     answer: 'not_found',
     sendReplies: [
-      { kind: 'success', result: { delivered: true } },
-      { kind: 'success', result: { delivered: true } },
+      { kind: 'success', result: { delivered: true, ref: 'msg-2222' } },
+      { kind: 'success', result: { delivered: true, ref: 'msg-7300' } },
     ],
     checkReply: { kind: 'not_found' },
     sends: 2,
     outcome: { status: 'done', attempt: 2, reason: null },
+    savedResults: ['{"delivered":true,"ref":"msg-7300"}'],
+    ownerAttempts: [],
   },
   {
     answer: 'inconclusive',
-    sendReplies: [{ kind: 'success', result: { delivered: true } }],
+    sendReplies: [{ kind: 'success', result: { delivered: true, ref: 'msg-3333' } }],
     checkReply: { kind: 'inconclusive' },
     sends: 1,
     outcome: { status: 'unknown', attempt: 1, reason: 'ambiguous', ownerReason: 'inconclusive' },
+    savedResults: [],
+    ownerAttempts: [1],
   },
 ] as const)(
   'it records a $answer check answer, once, when nixie dies before a checked send commits its result',
@@ -84,6 +91,14 @@ test.each([
       (record) => record.kind === 'action.outcome' && record.thread === 'conversation',
     );
 
+    // the model reads the settled outcome, and the provider's saved result with it, on its next turn
+    await ctx.nixie.waitForRecord(
+      (record) => record.kind === 'task.step_committed' && record.stepKey === 'conversation:2',
+    );
+
+    const api = await createTestClient(second);
+    const owed = await api.client.approvals.listItems();
+
     await second.kill();
 
     const allRecords = await ctx.nixie.readRecords();
@@ -93,6 +108,25 @@ test.each([
     const actionID = String(
       records.find((record) => record.kind === 'action.queued')?.payload['actionID'],
     );
+
+    const lastRequest = ctx.nixie.model.requests.findLast(
+      (request) => request.path === '/v1/messages',
+    );
+
+    const requestText = (lastRequest?.body?.messages ?? [])
+      .flatMap((message) =>
+        typeof message.content === 'string'
+          ? [message.content]
+          : z
+              .array(z.looseObject({ text: z.string().optional() }))
+              .parse(message.content)
+              .map((block) => block.text ?? ''),
+      )
+      .join('\n');
+
+    const savedResults = [
+      ...requestText.matchAll(/<tool-result[^>]*>\n(?<result>.*)\n<\/tool-result/gu),
+    ].map((match) => match.groups?.['result']);
 
     const oracle = await runOracle(ctx.nixie);
 
@@ -109,6 +143,18 @@ test.each([
     );
 
     expect(ctx.nixie.provider.checkCalls).toHaveLength(1);
+    expect(savedResults).toStrictEqual([...row.savedResults]);
+
+    expect(
+      owed.unknownOutcomes.map((item) => [
+        item.action.actionID,
+        item.action.reason,
+        item.action.attempts.map((attempt) => attempt.attempt),
+        item.action.checks.map((check) => check.answer),
+      ]),
+    ).toStrictEqual(
+      row.ownerAttempts.map((attempt) => [actionID, 'inconclusive', [attempt], ['inconclusive']]),
+    );
 
     expect(
       records

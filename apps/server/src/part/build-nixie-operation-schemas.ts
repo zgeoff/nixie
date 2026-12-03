@@ -56,6 +56,15 @@ export function buildNixieOperationSchemas() {
     }),
     releaseWriterLock: z.null(),
 
+    // a return of a deferred proposal for a generation that the test names, as a return that a
+    // slow writer of an earlier generation would still send
+    returnProposal: z.object({
+      proposalID: z.string(),
+      shortID: z.string(),
+      generation: z.int().positive(),
+      thread: z.string(),
+    }),
+
     // a note that the harness writes and forgets as a tool call would, so its session cleanup runs
     // beside the call
     forgetNoteBeside: z.null(),
