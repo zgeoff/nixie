@@ -22,16 +22,14 @@ function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.handover',
     description: [
-      'Asks the user to take over the computer, for what only a person can do: a CAPTCHA or other ',
-      'human check, a bank check, or a page that wants a person. Hand over a sign-up that asks for ',
-      'a phone number or a code by text in 2 cases: when you have no phone tools, and when your ',
-      'phone is on but the site refuses its number. The reason is shown to the user ',
-      'on a banner on every open client, so say what they will find and why it needs them. The ',
-      'call changes nothing else: the computer stays yours until the user presses Take over. ',
-      'Your clicks, typing and commands then wait, and you read the screen. You learn that the ',
-      'user handed the computer back, or that the ask lapsed, as a message of its own. One ask ',
-      'stands at a time: ALREADY_ASKED means it still stands, and TAKEN_OVER means the user ',
-      'already holds the computer.',
+      'Asks {{ owner.name }} to take over your computer, and shows your reason on a banner in ',
+      "every open window of nixie's app. Use it for what only a person can do, such as a ",
+      'CAPTCHA, a check by their bank, or a page that wants a person. Use it too for a sign-up ',
+      'that wants a phone number or a texted code, when you have no phone tools or the site ',
+      'refuses your number. The computer stays yours until {{ owner.name }} takes over. Then ',
+      'your clicks, typing and commands wait, other changes are refused with TAKEN_OVER, and ',
+      'you can still read the screen. A message tells you when they hand it back or the ask ',
+      'lapses. One ask stands at a time, so a second is refused with ALREADY_ASKED.',
     ].join(''),
     input: {
       type: 'object',
@@ -40,7 +38,7 @@ function buildHandoverTool(options: ComputerToolOptions): ToolDefinition {
           type: 'string',
           minLength: 1,
           maxLength: maxReasonChars,
-          description: 'what needs the user, such as "itch.io asks for a CAPTCHA"',
+          description: `What they will find and why it needs them, up to ${String(maxReasonChars)} characters, such as "itch.io asks for a CAPTCHA".`,
         },
       },
       required: ['reason'],
@@ -85,8 +83,10 @@ function buildCancelTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.handover_cancel',
     description: [
-      'Withdraws your standing ask for a take-over, when you got past the problem or gave up on ',
-      'it. The banner goes from every client. NOT_ASKED means no ask stands.',
+      'Withdraws your standing ask for {{ owner.name }} to take over the computer, and clears ',
+      'its banner. Use it when you got past the problem or gave up on it. With no ask ',
+      'standing, it is refused with NOT_ASKED. To end a take-over that has started, use ',
+      'computer.take_back.',
     ].join(''),
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
@@ -119,9 +119,10 @@ function buildTakeBackTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.take_back',
     description: [
-      'Takes the computer back from the user at once, ending their take-over, for a hold you no ',
-      'longer want to wait for. The user’s input stops reaching the desktop. NOT_TAKEN_OVER means ',
-      'the user holds nothing. Use it sparingly: the user is at the screen.',
+      'Takes the computer back from {{ owner.name }} at once, and their input stops reaching ' +
+        'the desktop. Use it only when you can no longer wait for them to hand it back, because ' +
+        'they are at the screen and may lose what they were doing, such as a half-solved ' +
+        "CAPTCHA. When they don't hold the computer, it is refused with NOT_TAKEN_OVER.",
     ].join(''),
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {

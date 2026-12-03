@@ -1227,7 +1227,7 @@ test('it refuses a queued screen act whose allowed host is not the one its bindi
   const response = await ctx.attempt('computer.screen_type', input, ['other.test'], prepared);
 
   expect([response, ctx.requests.at(-1)?.op]).toStrictEqual([
-    { kind: 'refused', reason: expect.stringContaining('not the one the owner allowed') },
+    { kind: 'refused', reason: expect.stringContaining('not the one that was allowed') },
     'screenBind',
   ]);
 });
@@ -1482,16 +1482,14 @@ test('it tells the model to hand over a sign-up that wants a phone number it can
   const ctx = await setupTest({});
 
   expect(ctx.describeTool('computer.handover')).toContain(
-    'Hand over a sign-up that asks for a phone number or a code by text in 2 cases: when you have no phone tools',
+    'a sign-up that wants a phone number or a texted code, when you have no phone tools',
   );
 });
 
 test('it tells the model to hand over a sign-up whose site refuses the number while its phone is on', async () => {
   const ctx = await setupTest({});
 
-  expect(ctx.describeTool('computer.handover')).toContain(
-    'when your phone is on but the site refuses its number',
-  );
+  expect(ctx.describeTool('computer.handover')).toContain('or the site refuses your number');
 });
 
 test('it opens a handover ask with a reason, and refuses a second one while it stands', async () => {
@@ -1864,7 +1862,7 @@ test('it states in the description of every browser tool how long an idle tab li
     browserTools.map((name) => ctx.toolDescription(name)),
   ]).toStrictEqual([
     10,
-    expect.toSatisfyAll((description: string) => description.includes('idle for 30 minutes')),
+    expect.toSatisfyAll((description: string) => description.includes('after 30 minutes idle')),
   ]);
 });
 
@@ -1874,7 +1872,7 @@ test('it states a configured idle time in the tool descriptions', async () => {
     answer: (replies) => () => Promise.resolve(replies.page),
   });
 
-  expect(ctx.toolDescription('computer.browser_open')).toContain('idle for 5 minutes');
+  expect(ctx.toolDescription('computer.browser_open')).toContain('after 5 minutes idle');
 });
 
 test('it says a tab closed after the idle time when the browser slept with the tab open', async () => {

@@ -4,6 +4,7 @@ import type { DirectResult, ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { CodeFilesTables } from '../code/code-files-tables';
 import { pickMediaType } from '../code/pick-media-type';
+import { computerInputSchema } from './computer-input-schema';
 import type { ComputerState } from './computer-state';
 import { buildActionKey } from './computer-state';
 import type { ComputerToolOptions } from './computer-tool-options';
@@ -29,29 +30,42 @@ export function buildShellTools(
 }
 
 const diskNote = [
-  'The shell has a disk of its own under ~/files, which is working space, not a store: ',
-  'isDiskNew is true when the disk is empty, so you know what it held before is gone. ',
-  'The shell reaches the web only through nixie’s checks, one site at a time.',
+  ' The shell keeps its files on a disk of its own under ~/files, which is working space, ',
+  'and isDiskNew true means the disk started empty, so what it held before is gone. The shell ',
+  "reaches the web only through nixie's checks, one site at a time.",
 ].join('');
 
 function buildRunTool(options: ComputerToolOptions, state: ComputerState): ToolDefinition {
   return {
     name: 'computer.run',
     description: [
-      'Runs one bash command in your own shell, in ~/files, and returns its exit code and output. ',
-      'Reach for the computer when the result must still be there tomorrow, or when a site needs ',
-      'you signed in. ',
-      '(each stream is cut at 64 KiB). The call waits for the owner to allow the command, which ',
-      'an owner can allow once or for every command that starts with the same words. A ',
-      'computer.write_file, a computer.browser_download or another computer.run that finishes ',
-      'before this one starts cancels it with FILES_CHANGED, so check what it ran against. ',
+      'Runs one bash command in your own shell, in ~/files, and returns its exit code and ',
+      'output, each stream cut at 64 KiB. Use it for work whose files must still be there ',
+      'later, such as a project you build up over days. For a short program whose files you ',
+      "don't need again, use code.run. It waits for {{ owner.name }}'s review unless an allow ",
+      'rule covers the command. A file change before it runs, such as a computer.write_file, ',
+      'a computer.browser_download or another computer.run, refuses it with FILES_CHANGED, so ',
+      'check the files and ask again.',
       diskNote,
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        command: { type: 'string', minLength: 1 },
-        timeoutSeconds: { type: 'integer', minimum: 1, maximum: 300 },
+        command: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'The bash command, with no input on stdin, such as "ls -la notes" or "python3 ' +
+            'build.py".',
+        },
+        timeoutSeconds: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 300,
+          description:
+            'How long the command may run, from 1 to 300 seconds, before it is stopped. ' +
+            'Leave it out for 60.',
+        },
       },
       required: ['command'],
       additionalProperties: false,
@@ -113,13 +127,14 @@ function buildReadFileTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.read_file',
     description: [
-      'Reads a text file from the shell’s disk, by a path under ~/files. A file past 25 MiB or ',
-      'one that is not text is refused. ',
+      'Reads a text file from your shell, and returns its whole text. Use it to read what a ',
+      'command or a download left in ~/files. A file that is not text is refused with ',
+      'NOT_TEXT, so hand it on with computer.export_file, and a file past 25 MiB is refused.',
       diskNote,
     ].join(''),
     input: {
       type: 'object',
-      properties: { path: { type: 'string', minLength: 1 } },
+      properties: { path: computerInputSchema.path },
       required: ['path'],
       additionalProperties: false,
     },
@@ -202,15 +217,20 @@ function buildWriteFileTool(options: ComputerToolOptions, state: ComputerState):
   return {
     name: 'computer.write_file',
     description: [
-      'Writes a text file to the shell’s disk, by a path under ~/files, and replaces a file ',
-      'there. Any computer.run that is waiting for the owner is cancelled with FILES_CHANGED. ',
+      'Writes a text file to your shell, and returns its size in bytes. Use it to put a ',
+      'script, a note or data in ~/files for a command to use. It replaces a file at the same ',
+      'path with no copy, and makes any missing folders. Any computer.run that waits for ',
+      "{{ owner.name }}'s review is refused with FILES_CHANGED, so ask for it again.",
       diskNote,
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        path: { type: 'string', minLength: 1 },
-        text: { type: 'string' },
+        path: computerInputSchema.path,
+        text: {
+          type: 'string',
+          description: 'The whole text of the file, up to 25 MiB, or "" for an empty file.',
+        },
       },
       required: ['path', 'text'],
       additionalProperties: false,
@@ -279,13 +299,15 @@ function buildExportFileTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.export_file',
     description: [
-      'Takes a file from the shell’s disk, by a path under ~/files, and keeps it with this ',
-      'result, so file.send can send it to the owner. A file past 25 MiB is refused. ',
+      'Copies a file from your shell into this conversation, and returns it in files with an ',
+      'ID. Use it to hand {{ owner.name }} a file, such as a report you built or downloaded: ',
+      "pass the file's ID to file.send. The copy in ~/files stays, and a file past 25 MiB is ",
+      'refused.',
       diskNote,
     ].join(''),
     input: {
       type: 'object',
-      properties: { path: { type: 'string', minLength: 1 } },
+      properties: { path: computerInputSchema.path },
       required: ['path'],
       additionalProperties: false,
     },
