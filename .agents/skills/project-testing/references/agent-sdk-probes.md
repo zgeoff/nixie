@@ -3,7 +3,8 @@
 An Agent SDK probe is a query, or a few, that checks one SDK behaviour nixie relies on. Most probes
 run against a stub model on every pull request, because the stub is the only model that every pull
 request's checks can reach. On an Agent SDK bump, the `sdk-contract` job runs every probe against
-the live model except the 2 that need an imp broker, and a by-hand run in an imp runs all of them.
+the live model except the 3 tests, in 2 files, that need an imp broker, and a by-hand run in an imp
+runs all of them.
 
 - Write the probe as a function in the conversation guest's
   [`sdk-contract`](../../../../guests/conversation/src/sdk-contract/index.ts) folder.

@@ -118,7 +118,7 @@ rerun a test file, pass its path to the command from this table, such as
   model host through the broker. Test every other case of the imp adapter in the unit tests, on
   `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
 - Run the model API tests by hand only inside an imp, with `NIXIE_SDK_CONTRACT_BROKER=1`. The imp's
-  broker supplies the model credential, and the flag turns on the 2 tests that the `sdk-contract`
+  broker supplies the model credential, and the flag turns on the 3 tests that the `sdk-contract`
   job skips. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command passes. To gate a new
   test, read [Agent SDK probes](./references/agent-sdk-probes.md).
 - Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.

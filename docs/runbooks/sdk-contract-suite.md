@@ -6,29 +6,33 @@ one behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and
-posts the result as the `sdk-contract` check. The 2 tests of the lane that need an imp broker skip
-there, so run the whole lane by hand in an imp on the same pull request, as
-[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after the check,
-which ran the lane, and that by-hand run both pass at its head commit, as the Agent SDK bump rule in
-[AGENTS.md](../../AGENTS.md) requires.
+posts the result as the `sdk-contract` check. The 3 tests in the 2 files that need an imp broker
+skip there, so run the whole lane by hand in an imp on the same pull request, as
+[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after both runs
+pass, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires. The check must come from
+the job of the latest push, which tests GitHub's merge of the pull request into its base. The
+by-hand run tests the pull request's head commit.
 
 ## The sdk-contract job
 
-The job runs when a pull request opens, reopens or gets a push. It runs the lane only when the diff
-of the root `package.json` or `bun.lock` changes a line that names the SDK package. Otherwise the
-job passes without running the lane. On an SDK bump from a branch of this repository, the job fails
-when the `OPENROUTER_API_KEY` secret is missing, because without a credential every test of the lane
-skips.
+The job runs when a pull request opens, reopens, gets a push or is edited, so that a move to another
+base branch tests the new merge. Each title or body edit runs the job again too. It runs the lane
+only when the diff of the root `package.json` or `bun.lock` changes a line that names the SDK
+package. Otherwise the job passes without running the lane. On an SDK bump from a branch of this
+repository, the job fails when the `OPENROUTER_API_KEY` secret is missing, because without a
+credential every test of the lane skips. It also fails when the lane passes with no test run, such
+as with an empty secret.
 
 A pull request from a fork gets no secrets, so the job never runs the lane for it. On a fork's SDK
 bump, the job still passes, but it prints a warning on the check and in the job summary. Treat that
 pass as no result: only the by-hand run counts. Run the whole lane by hand, as
-[Run the suite by hand](#run-the-suite-by-hand) says.
+[Run the suite by hand](#run-the-suite-by-hand) says, after its check of the fork's diff.
 
-The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so these 2 tests skip:
+The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so the 3 tests in these 2 files skip:
 
-- The `model-grant` probe drops every `ANTHROPIC_*` variable and sends only the grant's placeholder
-  credential. OpenRouter refuses that placeholder, which only an imp broker replaces.
+- The 2 tests of the `model-grant` probe, one per header, drop every `ANTHROPIC_*` variable and send
+  only the grant's placeholder credential. OpenRouter refuses that placeholder, which only an imp
+  broker replaces.
 - The pinned-memory test in `guests/conversation/src/memory-index/` names its model by an Anthropic
   ID, which OpenRouter does not take.
 
@@ -82,6 +86,12 @@ never calls the model. With it and neither credential variable set, every probe 
 that ends with every test skipped proves nothing. Each command below sets `RIG_ALLOW_WIDE_RUN=1`,
 because outside CI rig and the test preload refuse to run a whole lane or folder without it.
 
+A fork's pull request runs its own code with the imp's model credential. Before you run one:
+
+- Read the fork's whole diff for code that runs: package scripts, lifecycle hooks, test files, the
+  code they import, and workflow files. Stop if you find code you can't explain.
+- Create a new imp for this run only, and destroy it after you post the comment.
+
 1. Check out the pull request's head commit:
 
    ```bash
@@ -96,7 +106,7 @@ because outside CI rig and the test preload refuse to run a whole lane or folder
    bun install
    ```
 
-3. Run the whole `test:model-api` lane, the 2 broker tests included, with a placeholder credential:
+3. Run the whole `test:model-api` lane, the 3 broker tests included, with a placeholder credential:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
@@ -126,7 +136,7 @@ variable set, it runs Haiku 5.5 on the default endpoint.
 
 1. In an imp, read the model's credential from the `nixie` vault item `openrouter-test`, field
    `credential`, into the sandbox's secret for the model host. Never print it.
-2. Run the `test:model-api` lane on the model, except the 2 broker tests:
+2. Run the `test:model-api` lane on the model, except the 3 broker tests:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
@@ -135,8 +145,8 @@ variable set, it runs Haiku 5.5 on the default endpoint.
    ```
 
    `<model>` is the model ID the aggregator takes, and `<base_url>` is the aggregator's Anthropic
-   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 2 broker tests skip: both name
-   a Claude model by its Anthropic ID, which an aggregator refuses.
+   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 3 broker tests skip: each
+   names a Claude model by its Anthropic ID, which an aggregator refuses.
 
 3. Read the output. Each failing probe names a behaviour that can break on that model, which the
    [list of probes](../architecture/core/sdk-contract-suite.md#the-probes) describes.
