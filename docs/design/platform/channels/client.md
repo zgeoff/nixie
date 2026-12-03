@@ -59,7 +59,7 @@ days without use by default. The client lists every session, and revoking one is
 sends it only to `/rpc`, so Start would render every page signed out.
 
 You register a passkey from a signed-in client, the first one with a code from the host, as the
-[passkeys doc](../../../architecture/policy/passkeys.md) sets, and confirm each always-ask and
+[passkeys doc](../../../architecture/policy/passkeys.md) sets. You confirm each always-ask and
 lifting approval with it. A new device signs in by enrolling with a code, never with a passkey.
 WebAuthn needs HTTPS on a fixed host name, which the expected private-network deployment serves: the
 one name the web client and the API share.
