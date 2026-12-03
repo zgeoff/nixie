@@ -207,7 +207,7 @@ test('it reports again when the card shows again after a failed report', async (
 test('it shows what a code run gets beside the sentence and keeps the approve button named', () => {
   const ctx = setupTest();
 
-  ctx.show({
+  const rendered = ctx.show({
     body: {
       sentence: 'Run code.run.',
       fields: {},
@@ -217,24 +217,23 @@ test('it shows what a code run gets beside the sentence and keeps the approve bu
         runsIn: 'A new code sandbox from the code image, destroyed after the run',
         network: 'None',
         credentials: 'None',
-        skillsAccess: 'read-only',
+        skillsAccess: 'copied in, editable',
         skills: ['charts'],
         files: [{ path: 'data/orders.csv', source: 'note' }],
       },
     },
   });
 
-  const block = screen.getByRole('group', { name: 'Code run' });
+  const block = rendered.getByRole('group', { name: 'Code run' });
 
-  expect(within(block).getByText('Skills (read-only): charts')).toBeDefined();
+  expect(within(block).getByText('Skills (copied in, editable): charts')).toBeDefined();
   expect(within(block).getByText('data/orders.csv (note)')).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Run code.run' })).toBeDefined();
+  expect(rendered.getByRole('button', { name: 'Run code.run' })).toBeDefined();
 });
 
 test('it shows no code block on the card of a proposal that has none', () => {
   const ctx = setupTest();
+  const rendered = ctx.show({});
 
-  ctx.show({});
-
-  expect(screen.queryByRole('group', { name: 'Code run' })).toBeNull();
+  expect(rendered.queryByRole('group', { name: 'Code run' })).toBeNull();
 });

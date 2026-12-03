@@ -14,7 +14,7 @@ test('it shows the code block in the expanded card of a code run proposal', asyn
       runsIn: 'A new sandbox, gone after the run',
       network: 'none',
       credentials: 'none',
-      skillsAccess: 'read-only',
+      skillsAccess: 'copied in, editable',
       skills: ['charts'],
       files: [{ path: 'data/orders.csv', source: 'page' }],
     },
@@ -25,9 +25,9 @@ test('it shows the code block in the expanded card of a code run proposal', asyn
   const block = await rendered.findByRole('group', { name: 'Code run' });
 
   expect([
-    within(block).getByText('Skills (read-only): charts').textContent,
+    within(block).getByText('Skills (copied in, editable): charts').textContent,
     within(block).getByText('data/orders.csv (page)').textContent,
-  ]).toStrictEqual(['Skills (read-only): charts', 'data/orders.csv (page)']);
+  ]).toStrictEqual(['Skills (copied in, editable): charts', 'data/orders.csv (page)']);
 });
 
 test('it shows no code block in the expanded card of a proposal that has none', async () => {

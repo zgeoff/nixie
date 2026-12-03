@@ -215,12 +215,21 @@ test('#approvals.answerProposal approves an always-ask row on a passkey assertio
   ]);
 });
 
-test('#approvals.answerProposal approves an always-ask row from a second enrolled session on the passkey that the first session registered', async () => {
+test('#approvals.answerProposal approves an always-ask row from a browser that held no session until it enrolled, on the passkey that the laptop registered', async () => {
   const ctx = await setupTest();
   const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });
-  const tablet = await createDeviceSession(ctx.api.context, 'tablet');
+  const issued = await ctx.client.sessions.issueCode({ clientActionID: crypto.randomUUID() });
 
-  const tabletClient = buildTestClient(ctx.api.url, tablet.token, ctx.origin);
+  const enrolled = await buildTestClient(ctx.api.url, undefined, ctx.origin).sessions.enrol({
+    clientActionID: crypto.randomUUID(),
+    code: issued.code,
+    deviceName: 'tablet',
+    tokenDelivery: 'bearer',
+  });
+
+  invariant(enrolled.token, 'a bearer enrolment returns a token');
+
+  const tabletClient = buildTestClient(ctx.api.url, enrolled.token, ctx.origin);
 
   const row = await ctx.createAlwaysAskRow();
 
