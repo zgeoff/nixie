@@ -48,10 +48,10 @@ the exact item and version it targets. Its review reason is not one of the
 [prompt causes](decision-point.md#prompt-causes), so memory review counts stay apart from policy
 prompts.
 
-nixie serialises the canonical operation like the [snapshot form](rules.md#the-snapshot-hash), with
-sorted keys, no whitespace and NFC strings. The hash covers the kind, the tool, every argument, the
-target item and version, the validated deadline and every destination, so one changed word in an
-email body makes a different operation, and the model posts a new proposal.
+nixie hashes the operation with SHA-256 as canonical text, with sorted keys and no whitespace. The
+hash covers the tool, its input, every destination, and the deadline, the expected URL and the
+expected window when the call has them. Strings hash as written, so one changed word in an email
+body makes a different operation, and the model posts a new proposal.
 
 For a tool from an external server, the hash also covers the tool's pinned hash from the
 [MCP proxy](../connectors/mcp-proxy.md#pinning). When the pin moves, nixie computes the hash again

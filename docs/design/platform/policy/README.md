@@ -8,8 +8,6 @@ records why the hard spending stop is a model gateway on the host.
 
 - [The decision point](decision-point.md) — the pipeline, effects, destination limits, consent,
   taint in the first build, auto-mode, the decision record and prompt causes
-- [Rules](rules.md) — the rule format, matching, evaluation order, rule identity, the snapshot hash,
-  the widening check, proposed rules, mandates and the starter rule set
 - [Proposals and approvals](approvals.md) — the proposal and its action hash, risk classes, the
   approval, "always allow" and the approval digest
 - [Budgets](budgets.md) — budgets, lifting rules, model cost and the hard spending stop

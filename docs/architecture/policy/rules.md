@@ -6,9 +6,8 @@ with code that never calls a model, so the user reads exactly what a rule does a
 decision gets the same answer. The policy module owns the rule format and these pure functions, and
 [rules in force](#rules-in-force) covers how a seed puts them in force. A seed is the step that puts
 a snapshot of the definitions in force, usually one it has just read from the repo, as
-[seeding](../core/definitions.md#seeding) describes. The
-[rules design](../../design/platform/policy/rules.md) holds the parts not built yet, and
-[the decision point](decision-point.md) covers the stages that decide a call.
+[seeding](../core/definitions.md#seeding) describes. [The decision point](decision-point.md) covers
+the stages that decide a call.
 
 An allow rule can allow any call, with 3 exceptions. A call that widens the policy or raises a
 budget always asks, so no rule can give the assistant more room than the user approved. A seed
@@ -23,8 +22,17 @@ its deny stage first.
 
 A rules file maps each rule ID to its rule, and each ID belongs to one rule across every file under
 `rules/`. An ID is lowercase letters and digits in words joined by hyphens, such as
-`allow-mail-to-team`, because a slug survives a rename of the file and reads well in a record. Every
-field but the outcome is optional, and a field that is missing matches every call:
+`allow-mail-to-team`, because a slug survives a rename of the file and reads well in a record. A
+rule that nixie adds while it runs takes an ID from how it was made:
+
+- A rule made by Always allow on an approval card takes the tool name as a slug with the action
+  proposal's short ID, such as `mail-send-q4n8v2hw6t`. A tool in a group that shares one rule, such
+  as the screen acts of the computer, takes the group's name with the same short ID, such as
+  `computer-screen-acts-q4n8v2hw6t`.
+- An approved [proposed rule](#proposed-rules) and a [mandate](#mandates) rule take the IDs that
+  those sections describe.
+
+Every field but the outcome is optional, and a field that is missing matches every call:
 
 | Field          | Holds                                                                                                     |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
@@ -173,8 +181,8 @@ Because the seed trusts the repo:
   [passkey check](passkeys.md#which-answers-take-the-passkey). The same change made inside nixie
   still takes the passkey, in the `always_ask` risk class for a budget raise and the `lifting` risk
   class for a lift.
-- The app can never keep out a widening that the repo holds. To keep a widening out, remove it from
-  the repo.
+- The seed applies every widening that the repo holds to the seeded version, unless a runtime change
+  on that rule stays in force over it, as the next list describes.
 - A nixie release can drop an effect from a tool's declaration, and the next seed applies the drop
   with no ask.
 
@@ -191,12 +199,51 @@ moved since:
 A seed of the definitions in force skips the repo and reads the snapshot already in force. A runtime
 change, an approved proposal and a resolved conflict each take effect at once through one, as
 [skills that nixie wrote](../core/definitions.md#skills-that-nixie-wrote) do. Each rule has a
-revision, which goes up by one each time its version in force changes, and a decision names the rule
-and the revision that decided it. A log reset keeps the rule store, and the seed after the reset
-restores the rules of the snapshot in force, as [seeding](../core/definitions.md#seeding) describes.
+revision, which goes up by one each time the hash of its canonical form changes. The rule store
+keeps that hash beside the revision number, and the time the rule first entered the store. A
+decision names the rule and the revision that decided it. A log reset keeps the rule store, and the
+seed after the reset restores the rules of the snapshot in force, as
+[seeding](../core/definitions.md#seeding) describes.
 
 The [snapshot hash](../core/definitions.md#the-snapshot-hash) covers each rule in force with its
-revision, its origin and its runtime change.
+revision, its origin and its runtime change. The `rule_fires` projection keeps when each rule last
+decided a call, from the decision records, and `nixie rules list` shows it.
+
+## The starter rules
+
+The Compose recipe ships the starter rules in
+[`starter.yaml`](../../../deploy/compose/definitions/rules/starter.yaml) of its definitions
+scaffold, whose manifest sets format 3, the first
+[format](../core/definitions.md#the-definitions-format) that applies rule files. The user copies
+them into their own definitions repo and edits them there, and the first seed applies every one.
+Apart from the queue check rule that the [snapshot hash](../core/definitions.md#the-snapshot-hash)
+names, nixie builds no rule into its code, because a rule is data the user owns. The rules allow
+most calls, because the [always-ask set and the destination limits](decision-point.md) still hold
+whatever a rule says:
+
+| Rule                          | Outcome | Matches                                                                         |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------- |
+| `allow-reads`                 | Allow   | Effects `read` and `fetch`                                                      |
+| `allow-notes`                 | Allow   | Effect `note`                                                                   |
+| `allow-service-writes`        | Allow   | Effect `write`                                                                  |
+| `allow-sends-within-limits`   | Allow   | Effect `send`, still bound by the destination limits                            |
+| `allow-sandboxed-code`        | Allow   | Effect `code_run`                                                               |
+| `allow-take-back`             | Allow   | Effect `computer_take_back`                                                     |
+| `allow-shell-<command>`       | Allow   | `computer.run` with effect `computer_run`, when `command` matches `<command> *` |
+| `allow-narrowing`             | Allow   | Effects `policy_narrow` and `budget_lower`                                      |
+| `ask-permanent-deletes`       | Ask     | Effect `delete`                                                                 |
+| `ask-exports`                 | Ask     | Effect `export`                                                                 |
+| `ask-stranger-with-memory`    | Ask     | `task.start/sandbox` with `persona: none` and `memory: read`                    |
+| `ask-coding-sessions`         | Ask     | `coding.start`                                                                  |
+| `allow-coding-spawns`         | Allow   | `coding.spawn`                                                                  |
+| `allow-coding-input`          | Allow   | `coding.steer` and `coding.message` to `atc:*`                                  |
+| `allow-stop-started-sessions` | Allow   | `coding.stop` with `origin: started`, to `atc:*`                                |
+
+There are 11 `allow-shell-<command>` rules, one each for `cat`, `df`, `du`, `grep`, `head`, `ls`,
+`pwd`, `stat`, `tail`, `wc` and `which`, the shell commands that only read, as
+[reads and acts](../connectors/computer.md#reads-and-acts) describes. To find which starter rule
+reaches a tool, read the doc of that tool, such as [the coding tools](../core/coding-tasks.md) or
+[memory writes](../memory/writes.md#rules-on-memory-writes).
 
 ## Proposed rules
 
@@ -227,12 +274,12 @@ The proposal is a row of the `rule_change` family with the cause `proposed_rule`
 `always_ask` risk class. Its record, `rules.rule_proposed`, keeps the rule in erasable fields, so a
 record forget of the proposal removes it. The card offers these choices:
 
-| Control | What happens                                                                                                                                              |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Approve | A runtime change adds the rule as `proposed-<short ID>`, with the reason "proposed after <n> approvals", where `<n>` is `policy.proposed_rules.approvals` |
-| Not now | The decline choice: the group stays quiet for `policy.proposed_rules.quiet_days`                                                                          |
-| Defer   | As [the approval record](approvals.md#defer) defines it                                                                                                   |
-| Edit    | Sends `rules.editProposedRule`, which withdraws the card and opens a new one with the edited rule                                                         |
+| Control | What happens                                                                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approve | A runtime change adds the rule as `proposed-<short ID>`, with a new short ID, and the reason "proposed after <n> approvals", where `<n>` is `policy.proposed_rules.approvals` |
+| Not now | The decline choice: the group stays quiet for `policy.proposed_rules.quiet_days`                                                                                              |
+| Defer   | As [the approval record](approvals.md#defer) defines it                                                                                                                       |
+| Edit    | Sends `rules.editProposedRule`, which withdraws the card and opens a new one with the edited rule                                                                             |
 
 A lapse of the proposal keeps the group quiet as Not now does, and a decline of a new action
 proposal in the group withdraws the open proposed rule. A `rules.change_lapsed` record for the
@@ -324,10 +371,11 @@ and leaves a merged one as it is.
 The export edits the rules files in place: it replaces or removes the top-level block of each
 changed rule, and appends a new rule to `rules/nixie.yaml`. Every other line, comments included,
 stays as the user wrote it, and a file that a removal leaves empty is deleted. The pull request's
-body lists each change as its sentence, who made it and why. An export to definitions below format 3
-fails and opens no pull request, because those formats apply no rule file. An export that would edit
-a prompt part under `rules/`, such as a `rules/nixie.yaml` that the `prompts:` map names, fails the
-same way.
+body lists each change as its sentence, who made it and why. Before it opens a pull request, the
+export parses the definitions with its edits applied, and stops when that parse fails. An export to
+definitions below format 3 fails and opens no pull request, because those formats apply no rule
+file. An export that would edit a prompt part under `rules/`, such as a `rules/nixie.yaml` that the
+`prompts:` map names, fails the same way.
 
 The pull request opens for "always allow", for an accepted proposed rule, and for a runtime edit or
 delete. It never opens for a one-off approval, a reject or a defer. Nothing waits on the merge: each

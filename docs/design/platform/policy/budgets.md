@@ -21,10 +21,11 @@ raising one always asks.
 
 Budgets live in the definitions repo under `budgets/`, apart from the rules, and
 [budgets](../../../architecture/policy/budgets.md#the-budget-format) gives the format. The limit is
-definition data inside the [snapshot hash](rules.md#the-snapshot-hash). The spent amount is state in
-a ledger projection, which every charge updates in the same transaction as its record. Raising a
-limit is `budget_raise`, which always asks; lowering it is `budget_lower`, which applies at once
-with undo.
+definition data inside the
+[snapshot hash](../../../architecture/core/definitions.md#the-snapshot-hash). The spent amount is
+state in a ledger projection, which every charge updates in the same transaction as its record.
+Raising a limit is `budget_raise`, which always asks; lowering it is `budget_lower`, which applies
+at once with undo.
 
 ## Lifting rules
 
