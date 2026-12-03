@@ -84,7 +84,8 @@ meaning.
 
 A connector whose provider names no account, such as Kagi with an API key, reports a null account
 name, and the label defaults to the connector's ID, such as `kagi`. The Google connector reads the
-address from the ID token of the token response, so it knows the account when you untick Gmail
+address from the ID token of the token response, so it knows the account even when you untick every
+tool scope
 ([Google connections](../../../architecture/connectors/google-connections.md#what-a-tool-gets-from-a-connection)).
 When another connection of the connector holds the default label, nixie adds the lowest free number
 from 2, such as `kagi 2`. **Why:** the connector's ID tells you and the model which service the

@@ -533,10 +533,12 @@ presses one button. A link to `/computer` or a refresh finds no mark and opens t
 
 ## The notebook pages
 
-The notebook pages show the [notebook](../memory/notebook.md) read-only. Forget is the one control
-that changes a note. Each page keeps the private toggle in the `private` search parameter, as
-`?private=1`, and sends it as `showPrivate` on every notebook call. Turning it on writes nothing.
-With it off, a private note and every link to or from one are absent, with no placeholder or count.
+The notebook pages show the [notebook](../memory/notebook.md), and the user edits no note there. 2
+controls write: Forget removes a note, and Open on a private note records that the user opened it.
+Each page keeps the private toggle in the `private` search parameter, as `?private=1`, and sends it
+as `showPrivate` on every notebook call. Turning it on writes nothing. With it off, the list, the
+links, the backlinks and the check leave out every private note, with no placeholder or count. A
+private note's own page is the one exception: it shows a placeholder, as the note page below says.
 Each link between the pages carries the parameter along.
 
 - `/notebook` lists the notes newest edit first from `notebook.listNotes`, 20 a page, with Load

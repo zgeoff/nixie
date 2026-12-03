@@ -114,7 +114,9 @@ describe. The seed applies no file outside the formats above, and lists each suc
 as unapplied. The seed refuses the repo over an unapplied YAML or JSON file that does not parse,
 except a file under `tasks/` from format 4 on and a file in the folder of a section, such as
 `voice/`. A section that the deployment holds judges its own files, as the voice section does, and
-the seed lists the folder of a section that the deployment leaves out without reading it.
+the seed lists the folder of a section that the deployment leaves out without reading it. The `mcp/`
+folder is the exception: the seed always reads it, so a prompt part there still loads, and its
+override files stay unapplied while the deployment has no `mcp` section.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
@@ -151,17 +153,17 @@ error lists each file with its fault:
    zero-width space or a right-to-left override, because such a character hides text from the person
    who reviews the skill. Tab, line feed and carriage return stay, and so do the emoji variation
    selectors.
-4. A vendored skill's files hash to the content hash in its entry in `skills/skills.lock.json`, and
+4. A vendored skill's files hash to the skill hash in its entry in `skills/skills.lock.json`, and
    every entry matches a skill folder.
 
-A skill's content hash is the content hash over its own folder, with each path relative to that
-folder, so the user computes it by hand from a checkout with the snippet in
-[vendoring a skill](../../guides/vendoring-a-skill.md). A skill with a lock entry is vendored, and
-any other skill is the user's own. Each skill version lives under its content hash with its
-frontmatter and its files, and the version stays after a later seed changes the skill, so a task
-pinned to it keeps reading it. A new or changed skill applies with the seed, with no confirmation,
-because a skill widens nothing. The seed's record lists the skills it added, changed and removed
-against the definitions it replaced, as the skill notice.
+A skill's skill hash is the content hash computed over its own folder, with each path relative to
+that folder, and a lock entry stores it in its `contentHash` field. The user computes it by hand
+from a checkout with the snippet in [vendoring a skill](../../guides/vendoring-a-skill.md). A skill
+with a lock entry is vendored, and any other skill is the user's own. Each skill version lives under
+its skill hash with its frontmatter and its files, and the version stays after a later seed changes
+the skill, so a task pinned to it keeps reading it. A new or changed skill applies with the seed,
+with no confirmation, because a skill widens nothing. The seed's record lists the skills it added,
+changed and removed against the definitions it replaced, as the skill notice.
 
 The seed stores the conversation's skill list from the manifest's `skills` field, and the list holds
 every skill when the field is unset. A listed name with no skill folder fails the snapshot, because
@@ -752,14 +754,18 @@ first result.
 The snapshot hash is the hash of one canonical form of the definitions in force. The persona enters
 that form by its own hash, its persona version, after nixie normalises it to Unicode NFC with LF
 line endings, no byte order mark and exactly one final newline. Trailing spaces stay, because two of
-them end a markdown line with a break. Each skill enters by its name, its content hash and whether
-it is vendored, sorted by name, so a change to any skill gives a new snapshot hash. Each task
-definition enters as its ID, its definition hash and its origin, sorted by ID, whether or not it is
-enabled. The policy enters as the rules sorted by ID and the tool declarations sorted by name, each
-tool's effects sorted and without duplicates. The MCP overrides, when the config has an `mcp`
-section, enter by server and tool name, so an edit to an override changes the snapshot hash. Every
-object serialises as canonical JSON, with sorted keys and no whitespace, so the same definitions
-always give the same bytes.
+them end a markdown line with a break.
+
+Each skill enters by its name, its skill hash and its origin (definitions, vendored or nixie), with
+the approval ID of a skill that nixie wrote, sorted by name, so a change to any skill gives a new
+snapshot hash. The conversation's skill list enters too. Each task definition enters as its ID, its
+definition hash and its origin, sorted by ID, whether or not it is enabled, and a runtime task adds
+its change ID. The policy enters as the rules sorted by ID, the tool declarations sorted by name
+with each tool's effects sorted and without duplicates, the places and the consent settings. The
+prompt overrides and the budgets enter when any are set. Each section the deployment holds enters
+its own form, so an edit to an MCP override or a voice file changes the snapshot hash. Every object
+serialises as canonical JSON, with sorted keys and no whitespace, so the same definitions always
+give the same bytes.
 
 The policy holds the rules in code, the rules in force and every tool declaration in the build's
 registry. A rule enters with its revision, as [rules in force](../policy/rules.md#rules-in-force)
@@ -779,7 +785,7 @@ stored form.
 
 A seed reads and parses a snapshot, builds its snapshot hash, and writes in one write transaction:
 the persona under its persona version, the snapshot under its snapshot hash with its list of skills,
-each skill version under its content hash, a seed record, and a seed row that ties the source, the
+each skill version under its skill hash, a seed record, and a seed row that ties the source, the
 repo it names and its revision to both hashes. A persona, a snapshot or a skill version seen before
 keeps its first row. The definitions in force are the newest seed, and every record takes its
 snapshot hash from it.
@@ -809,5 +815,5 @@ runs one seed at a time, because two overlapping seeds could commit an older rev
 one.
 
 A seed's rules reach running tasks at once, because every tool call reads the rules in force at the
-call. A task keeps the skill versions it started with until a reload moves it on, as
-[the pin](./skills.md#the-pin) describes.
+call. A task keeps the skill versions it pinned until a reload moves it on, and a job run's start
+adds each newly listed skill at the version in force, as [the pin](./skills.md#the-pin) describes.

@@ -66,13 +66,15 @@ as it was. A start that stops after the pause commits and before the marker goes
 already recorded, writes nothing, and removes the marker. Nothing takes a step on the restored data
 until a resume ([the pause after a restore](../core/pause.md#the-pause-after-a-restore)).
 
-The server adds each image in the manifest to impd before any part creates a sandbox, because a step
-that creates a sandbox on an image impd lacks would fail. The server sends no add for an image that
-impd holds under its name at the manifest's digest, so a token that may add no image still starts a
-release once impd's administrator has added that release's images. When impd refuses an add, the imp
-host part stays unready with the name of the image as its reason, and the retry's log line holds
-impd's answer, so a token that may not add images shows in the readiness report at start instead of
-as a refusal at a sandbox's first use.
+The server adds each image in the manifest to impd after the restart sweep. Every part that runs a
+step, such as the conversation imp and the sandbox runner, waits for the images, because a step that
+creates a sandbox on an image impd lacks would fail. A tool part starts earlier and creates a
+sandbox only when a call runs. The server sends no add for an image that impd holds under its name
+at the manifest's digest, so a token that may add no image still starts a release once impd's
+administrator has added that release's images. When impd refuses an add, the imp host part stays
+unready with the name of the image as its reason, and the retry's log line holds impd's answer, so a
+token that may not add images shows in the readiness report at start instead of as a refusal at a
+sandbox's first use.
 
 The conversation imp starts after the images are added, on its image from the manifest, and the
 sandbox adapter replaces its sandbox when the image or the model profile changed. The memory checker
@@ -186,10 +188,11 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
   name is no leak inside that path. A path covers only the name of its feature, and the test fails
   on an owned path that holds none.
 - Keep each list that a feature adds to in a core module, and fill it from the composition root. The
-  server fills each list in a function that runs before any part starts, and most functions leave
-  their list empty when its feature is off. Three do not: `fillProposalKinds` and
-  `fillCodingVocabulary` read no config and always add their entries, and `fillDefinitionSections`
-  always keeps the `mcp/` folder. The functions fill these lists:
+  server fills each list in a function of its own, and most functions leave their list empty when
+  its feature is off. `startServer` calls these functions before the writer opens. Three of them
+  fill their list whatever the config: `fillProposalKinds` and `fillCodingVocabulary` read no config
+  and always add their entries, and `fillDefinitionSections` always keeps the `mcp/` folder. The
+  functions fill these lists:
   - `fillComputerLists` fills the policy module's tool shapes with the computer's.
   - `fillInboxKinds` fills the tasks module's inbox kinds with those of the computer, calls, devices
     and MCP, from the `computer`, `voice`, `devices` and `mcp` sections. MCP adds the `tool_changed`
@@ -202,13 +205,14 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
     own mailbox and keeps its held matches held.
   - `fillPhoneLists` fills the triggers module's list of text sources that the wake rules accept
     with the phone's text source, from the `phone` section.
-  - `fillSpendLists` fills the API's resume refusals with the refusal while the spending stop
-    stands, and its raise hooks with the follow-up that sets the sandbox's limit after a raise, from
-    the `spendStop` section. It also fills the tasks module's holds with the spending stop's, so the
-    task gate checks the spend tables only with the section. With no `spendStop` section all three
-    lists are empty, so a Resume, a raise or a claim never reads the spend module. The stop's
-    projections and record kinds belong to the spend module, and a deployment with no section still
-    folds them, so a section that is added later finds the stop as it was left.
+  - `fillSpendLists` runs later, when the front part starts and the API's context exists. It fills
+    the API's resume refusals with the refusal while the spending stop stands, and its raise hooks
+    with the follow-up that sets the sandbox's limit after a raise, from the `spendStop` section. It
+    also fills the tasks module's holds with the spending stop's, so the task gate checks the spend
+    tables only with the section. With no `spendStop` section all three lists are empty, so a
+    Resume, a raise or a claim never reads the spend module. The stop's projections and record kinds
+    belong to the spend module, and a deployment with no section still folds them, so a section that
+    is added later finds the stop as it was left.
   - `fillDefinitionSections` fills the definitions module's sections with the voice and `mcp`
     folders. While MCP is off it still lists `mcp/` as a definitions folder, so a prompt part that a
     manifest keeps there still loads.
@@ -216,7 +220,6 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
     inbox note of a settled proposal names "MCP change". It adds the family whether MCP is on or
     off, so a rebuild of the proposals table keeps the MCP rows that an earlier run wrote. The
     feature procedures supply the family's handler only with MCP.
-
   - `fillCodingVocabulary` in the coding module fills the `coding` context of a rule and of a policy
     decision, with the label that a rendered rule uses, and the `coding` kind of sandbox, which
     holds grants beside its allowed egress. A coding-off deployment lists them too, so a stored
@@ -224,14 +227,14 @@ Find each one in `apps/server/src/leak/leak-exceptions.ts`, or as a table in
 
   The root also fills the API's session hooks, which keep each feature's rows in step with a
   session, and its feature procedures, which supply the calls, devices, MCP and spend procedures and
-  the proposal handler of the `mcp` family. When coding is on, the root also fills the API's chain
-  sessions, which name the coding session that a task in an approval chain binds, and the coding
-  record topics are registered only then. The mail record topics are registered only when mail is
-  on, and the spend record topics only when the `spendStop` section is there. A topic marks each
-  record that commits, and a feature that is off commits none of its records, while its projections
-  still fold the records it wrote before. Core names no inbox kind of calls or devices: the root
-  fills in which of their records are in the inbox and which wake a task. A list is global to the
-  process, so reset each list that a test sets when the test ends.
+  the proposal handler of the `mcp` family. When coding is on, the front part's start also fills the
+  API's chain sessions, which name the coding session that a task in an approval chain binds, and
+  the coding record topics are registered only then. The mail record topics are registered only when
+  mail is on, and the spend record topics only when the `spendStop` section is there. A topic marks
+  each record that commits, and a feature that is off commits none of its records, while its
+  projections still fold the records it wrote before. Core names no inbox kind of calls or devices:
+  the root fills in which of their records are in the inbox and which wake a task. A list is global
+  to the process, so reset each list that a test sets when the test ends.
 
 - A feature that is off also leaves out the parts that serve it. The call claim pool of the task
   runners starts only with calls, the device fetch sandbox only with devices, and the render sandbox
@@ -317,15 +320,15 @@ API, the web UI and the health endpoint keep answering while the conversation re
 ## Logs
 
 nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes, and a
-failure line adds the error's name. A failure line adds the error's message only where the message
-cannot quote the turn's work, and the end of this section names the lines that do. Message text,
-tool arguments and tool results never reach a log line, because a line that copied them would keep
-them after their key is gone ([erasable fields](../core/erasable-fields.md)). The logger passes each
-event to LogTape. nixie's formatter writes the time, the event name and any level other than info
-ahead of the fields, and drops any field named time, event or level, so a field never overwrites
-them. The formatter writes only fields that hold one value, so an object or a list never reaches a
-line. Each line goes to stdout before the logging call returns, so it lands in order with what a
-command prints, and none waits in a buffer when the process exits.
+failure line adds the error's name and message, such as a start step's retry with impd's answer. The
+one exception is a task's step error, which logs the error's name alone, as the end of this section
+says. Message text, tool arguments and tool results never reach a log line, because a line that
+copied them would keep them after their key is gone ([erasable fields](../core/erasable-fields.md)).
+The logger passes each event to LogTape. nixie's formatter writes the time, the event name and any
+level other than info ahead of the fields, and drops any field named time, event or level, so a
+field never overwrites them. The formatter writes only fields that hold one value, so an object or a
+list never reaches a line. Each line goes to stdout before the logging call returns, so it lands in
+order with what a command prints, and none waits in a buffer when the process exits.
 
 Each event has a level: debug, info, warn or error, and an event logs at info unless its call names
 another level. The server section of the deployment configuration sets the lowest level the log
