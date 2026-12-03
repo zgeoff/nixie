@@ -465,6 +465,22 @@ test('it skips a definition with an unknown field instead of refusing its known 
   ]);
 });
 
+test('it drops the cap of a tool that nothing registers along with the tool', () => {
+  const ctx = setupTest();
+
+  const parsed = ctx.parse({
+    'tasks/rain-gauge/task.yaml': `name: Check the rain gauge\nbrief: Read the gauge and note the total.\ntools:\n  - time.now\n  - telepathy.send\nmaxCalls:\n  telepathy.send: 2\n`,
+  });
+
+  expect(parsed.faults).toStrictEqual([]);
+
+  expect(parsed.warnings).toStrictEqual([
+    { kind: 'tool_dropped', definition: 'rain-gauge', tool: 'telepathy.send' },
+  ]);
+
+  expect(parsed.definitions[0]?.form['maxCalls']).toStrictEqual({});
+});
+
 test('it drops a tool that nothing registers, with a warning, and keeps the rest', () => {
   const ctx = setupTest();
 

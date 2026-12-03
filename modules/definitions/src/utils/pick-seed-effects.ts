@@ -1,5 +1,6 @@
 import type { Effect, EffectOverride } from '@heynixie/policy/rules';
 import { applyEffectOverride, effectNames } from '@heynixie/policy/rules';
+import { removedToolNames } from '@heynixie/tools/names';
 import type { ToolDeclaration } from '../types';
 
 export interface SeedEffectsInput {
@@ -14,7 +15,9 @@ export type SeedEffects =
 export function pickSeedEffects(input: SeedEffectsInput): SeedEffects {
   const known = new Set(input.tools.map((tool) => tool.name));
 
-  const unknown = [...input.overrides.keys()].find((tool) => !known.has(tool));
+  const unknown = [...input.overrides.keys()].find(
+    (tool) => !known.has(tool) && !removedToolNames.has(tool),
+  );
 
   if (unknown !== undefined) {
     return { status: 'refused', reason: `an effects override names the unknown tool ${unknown}` };

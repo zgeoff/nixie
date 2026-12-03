@@ -118,23 +118,23 @@ test('#waitForProposals returns only the named tool when another tool shares its
     () =>
       Promise.resolve({
         proposals: [
-          { proposalID: 'p1', tool: 'forget.message' },
-          { proposalID: 'p2', tool: 'forget.message_all' },
+          { proposalID: 'p1', tool: 'task.list' },
+          { proposalID: 'p2', tool: 'task.list_runs' },
         ],
       }),
-    { tool: 'forget.message', waiting: 'pending' },
+    { tool: 'task.list', waiting: 'pending' },
     ctx.clock,
   );
 
-  expect(listed.proposals).toStrictEqual([{ proposalID: 'p1', tool: 'forget.message' }]);
+  expect(listed.proposals).toStrictEqual([{ proposalID: 'p1', tool: 'task.list' }]);
 });
 
 test('#waitForProposals returns no call of the named tool when it waits for none', async () => {
   const ctx = setupTest();
 
   const listed = await waitForProposals(
-    () => Promise.resolve({ proposals: [{ proposalID: 'p2', tool: 'forget.message_all' }] }),
-    { tool: 'forget.message', waiting: 'none' },
+    () => Promise.resolve({ proposals: [{ proposalID: 'p2', tool: 'task.list_runs' }] }),
+    { tool: 'task.list', waiting: 'none' },
     ctx.clock,
   );
 

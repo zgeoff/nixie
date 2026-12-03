@@ -45,3 +45,15 @@ test('it refuses a remove the code lacks', () => {
 
   expect(picked).toMatchObject({ status: 'refused' });
 });
+
+test('it skips an override of a tool that a release deleted', () => {
+  const picked = pickSeedEffects({
+    tools: [{ name: 'notes.write', effects: ['write'], destinations: [] }],
+    overrides: new Map([['memory.export', { add: ['write'], remove: [] }]]),
+  });
+
+  expect(picked).toStrictEqual({
+    status: 'applied',
+    tools: [{ name: 'notes.write', effects: ['write'], destinations: [] }],
+  });
+});

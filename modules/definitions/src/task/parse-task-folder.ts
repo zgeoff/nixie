@@ -174,7 +174,7 @@ export function parseTaskFolder(
   }
 
   const tools = collectDefinitionTools(dropped.tools);
-  const caps = toRenamedCallCaps(maxCalls.data);
+  const caps = omitDroppedCaps(toRenamedCallCaps(maxCalls.data), dropped.warnings);
   const capReasons = checkCallCaps(caps, tools);
 
   if (capReasons.length > 0) {
@@ -318,6 +318,19 @@ function dropUnknownTools(
       })),
     ],
   };
+}
+
+// A cap on a tool that the file listed and nothing registers goes with the tool, which the warning
+// already reports, so a deployment that kept the cap of a deleted tool still loads.
+function omitDroppedCaps(
+  caps: Readonly<Record<string, number>>,
+  warnings: readonly TaskDefinitionWarning[],
+): Readonly<Record<string, number>> {
+  const dropped = new Set(
+    warnings.flatMap((warning) => (warning.kind === 'tool_dropped' ? [warning.tool] : [])),
+  );
+
+  return Object.fromEntries(Object.entries(caps).filter(([tool]) => !dropped.has(tool)));
 }
 
 function buildTaskDefinition(
