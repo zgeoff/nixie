@@ -34,6 +34,10 @@ bun run.ts memory-writer claude-haiku-5-5 low
 bun report.ts
 ```
 
+`report.ts` reads the run files that `run.ts` writes to `runs/`, which git ignores. The
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/turn-tokens/runs/)
+hold the runs behind the results.
+
 The [setup](results.md#setup) gives the versions, the roles, the fixtures and the cold-turn option.
 
 ## Results

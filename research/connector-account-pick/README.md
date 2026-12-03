@@ -36,11 +36,17 @@ bun report.ts results/<run_name> --misses
 bun test
 ```
 
+The recorded run is local output that git ignores. Save the
+[archived run](https://github.com/zgeoff/nixie/blob/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/connector-account-pick/runs/main.jsonl)
+to `runs/main.jsonl` and run `bun report.ts runs/main.jsonl` to print its report.
+
 The [setup](results.md#setup) gives the versions, the sign-in, and the cases and arms.
 
 ## Results
 
-The [results](results.md) hold the table per model and arm and the pass bar.
+The [results](results.md) hold the table per model and arm and the pass bar, and the
+[archived run](https://github.com/zgeoff/nixie/blob/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/connector-account-pick/runs/main.jsonl)
+holds the recorded run.
 
 ## Untested
 
