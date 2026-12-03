@@ -215,6 +215,31 @@ test('#approvals.answerProposal approves an always-ask row on a passkey assertio
   ]);
 });
 
+test('#approvals.answerProposal approves an always-ask row from a new session on the passkey that another session registered', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });
+  const tablet = await createDeviceSession(ctx.api.context, 'tablet');
+
+  const tabletClient = buildTestClient(ctx.api.url, tablet.token, ctx.origin);
+
+  const row = await ctx.createAlwaysAskRow();
+
+  const target = { kind: 'answer', ...row, choice: 'approve' } as const;
+
+  const optionsIssued = await tabletClient.passkeys.challenge({ for: target });
+  const passkey = await seeded.authenticator.assert(optionsIssued.options, { origin: ctx.origin });
+
+  const result = await tabletClient.approvals.answerProposal({
+    proposalID: row.proposalID,
+    actionHash: row.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+    passkey,
+  });
+
+  expect(result.state).toBe('approved');
+});
+
 test('#approvals.answerProposal approves a lifting row on a passkey assertion', async () => {
   const ctx = await setupTest();
   const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });
