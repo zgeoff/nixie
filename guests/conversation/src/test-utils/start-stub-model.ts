@@ -12,6 +12,9 @@ type ScriptedMessage = (
   readonly inputTokens?: number;
   readonly cacheReadTokens?: number;
   readonly cacheWriteTokens?: number;
+
+  // reports zero usage when the message opens and the real counts in the final delta, as OpenRouter does
+  readonly isUsageDeferred?: boolean;
   readonly isEndless?: boolean;
   readonly isOutputCapped?: boolean;
   readonly thinking?: {
@@ -234,7 +237,7 @@ function renderStream(reply: ScriptedMessage, model: string): Response {
         content: [],
         stop_reason: null,
         stop_sequence: null,
-        usage: buildUsage(reply, 1),
+        usage: reply.isUsageDeferred === true ? buildZeroUsage() : buildUsage(reply, 1),
       },
     },
     ...thinkingEvents,
@@ -259,7 +262,7 @@ function renderStream(reply: ScriptedMessage, model: string): Response {
       delta: { stop_reason: pickStopReason(reply), stop_sequence: null },
 
       usage: {
-        output_tokens: 5,
+        ...(reply.isUsageDeferred === true ? buildUsage(reply, 5) : { output_tokens: 5 }),
         ...(reply.thinking === undefined
           ? {}
           : { output_tokens_details: { thinking_tokens: reply.thinking.thinkingTokens } }),
@@ -321,6 +324,15 @@ function buildThinkingStreamEvents(thinking: ScriptedMessage['thinking']): reado
     },
     { type: 'content_block_stop', index: 0 },
   ];
+}
+
+function buildZeroUsage(): Record<string, null | number> {
+  return {
+    input_tokens: 0,
+    cache_read_input_tokens: null,
+    cache_creation_input_tokens: null,
+    output_tokens: 1,
+  };
 }
 
 function buildUsage(reply: ScriptedMessage, outputTokens: number): Record<string, number> {

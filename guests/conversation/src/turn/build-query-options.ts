@@ -75,13 +75,11 @@ export function buildQueryOptions(
   };
 }
 
-// A profile outside Claude keeps tool search off: its upstream may not know the deferral fields
-// that the CLI adds to a request, so each tool loads in full.
 function pickBuiltinTools(
   turn: TurnFrame | SummarizeFrame,
   toolServer: McpServerConfig | null,
 ): string[] {
-  return toolServer !== null && turn.profile.requestRewrite === null ? [toolSearchToolName] : [];
+  return toolServer === null ? [] : [toolSearchToolName];
 }
 
 function pickMaxTurns(

@@ -104,8 +104,8 @@ export function createRunServer(guestRun: GuestToolRun, options: ToolCallOptions
 }
 
 // The CLI leaves a tool with this key out of the request until the model loads it with a search,
-// and ranks that search by the hint. Neither key has an effect when the guest turns tool search
-// off.
+// and ranks that search by the hint. The guest turns tool search on for every profile, so both
+// keys apply on each of them.
 function buildDeferral(
   name: string,
   options: ToolCallOptions,

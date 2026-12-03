@@ -62,12 +62,12 @@ only nixie's MCP server, so the loop cannot read a file, run a command or rememb
 the event log. The strict MCP option keeps every other MCP server out of the loop. The one built-in
 tool a query holds is `ToolSearch`, which loads a
 [deferred tool](../connectors/tool-calls.md#deferred-tools), and only on a turn that has a tool
-server and a Claude profile. A profile outside Claude and a summary query hold no built-in tool. The
-options turn off the CLI's prompt dispatch too, so a message that starts with `/`, such as `/clear`,
-reaches the model as text and never runs a built-in command or a bundled skill. The checker's query
-sets the same switches. The turn frame holds the system prompt, and the guest sets it as a custom
-prompt with the SDK's snapshot off, so a resumed session runs on the prompt the host rendered for
-this turn.
+server, on a Claude profile and on a profile outside Claude alike. A summary query holds no built-in
+tool. The options turn off the CLI's prompt dispatch too, so a message that starts with `/`, such as
+`/clear`, reaches the model as text and never runs a built-in command or a bundled skill. The
+checker's query sets the same switches. The turn frame holds the system prompt, and the guest sets
+it as a custom prompt with the SDK's snapshot off, so a resumed session runs on the prompt the host
+rendered for this turn.
 
 The turn frame holds the profile's base URL, model, effort, auth header and context cap, and the
 guest sets them in the query's environment. The guest holds a placeholder in place of the
@@ -325,10 +325,12 @@ The guest reports each model API call of a turn in a call frame. The frame holds
 counts in nixie's own form: uncached input, cache reads, cache writes split by lifetime, and output.
 The CLI copies a call's opening usage onto the message of each content block it streams, so those
 messages undercount the output. The guest therefore reads the counts from the stream's own events,
-and writes the frame when the call's stream stops. A call that reports its cache writes with no
-split by lifetime counts each such write at the longer lifetime, which costs more. The host hands
-each call frame to the step before it reads the guest's next frame, so the step can interrupt the
-turn on the call that reaches a limit.
+and writes the frame when the call's stream stops. An endpoint can report zero usage when the stream
+opens and the real counts only in its final delta, so the frame's counts are the only ones that are
+right on every endpoint. A call that reports its cache writes with no split by lifetime counts each
+such write at the longer lifetime, which costs more. The host hands each call frame to the step
+before it reads the guest's next frame, so the step can interrupt the turn on the call that reaches
+a limit.
 
 The turn frame holds a limit of model calls. The guest gives a set limit to the SDK as the query's
 maximum turns, and a turn that reaches it ends at its last chain entry, as an interrupted turn does.
@@ -439,18 +441,19 @@ fresh session that overflows at its first model call has neither, so its boundar
 message.
 
 The usage sums every model call in the turn, so it measures cost. To show how full the context is,
-the turn reports the last main-chain model call's input, cache-read and cache-write tokens, beside
-the window nixie compacts within. The step turns these into records on the conversation's thread.
-The host writes a reply record for each message with text as the guest reports it, in a transaction
-of its own that the task's lease guards, so a reader sees the reply while the turn still runs. The
-reply's text is erasable, and its payload names the run that wrote it and the inbox records that the
-turn had read by then. The step commit writes one turn-ended record with the usage, the end reason,
-the context, the count of thinking tokens and the count of cut calls. The plain payload holds the
-count of cut calls, so a projection reads that count without a key, and the count outlives a
-forgotten reply. Each reply keeps the model's reasoning from before it: the summaries gathered since
-the previous reply sit in the reply's erasable fields, so a forget removes them with the reply. Each
-record holds the model ID and the profile's ID from the profile nixie gave the turn, never from the
-guest's frames ([model profiles](./model-profiles.md#records-of-model-output)).
+the turn reports the last main-chain model call's input, cache-read and cache-write tokens, taken
+from the same final usage as that call's frame, beside the window nixie compacts within. The step
+turns these into records on the conversation's thread. The host writes a reply record for each
+message with text as the guest reports it, in a transaction of its own that the task's lease guards,
+so a reader sees the reply while the turn still runs. The reply's text is erasable, and its payload
+names the run that wrote it and the inbox records that the turn had read by then. The step commit
+writes one turn-ended record with the usage, the end reason, the context, the count of thinking
+tokens and the count of cut calls. The plain payload holds the count of cut calls, so a projection
+reads that count without a key, and the count outlives a forgotten reply. Each reply keeps the
+model's reasoning from before it: the summaries gathered since the previous reply sit in the reply's
+erasable fields, so a forget removes them with the reply. Each record holds the model ID and the
+profile's ID from the profile nixie gave the turn, never from the guest's frames
+([model profiles](./model-profiles.md#records-of-model-output)).
 
 A `model.reply_voided` record marks one reply as never sent to the user. Its payload holds the
 reply's sequence, the run's ID and the reason: `attempt_failed`, `attempt_lost`, `turn_dropped` or

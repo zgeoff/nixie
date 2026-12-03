@@ -419,7 +419,6 @@ async function emitAssistantFrames(
 
   if (message.error === undefined) {
     state.committed = state.boundary;
-    state.contextSize = countContextTokens(message.message.usage);
   }
 
   await emitReads(deps, state, [
@@ -590,8 +589,9 @@ function pickBoundary(
 
 type StreamEventMessage = Extract<SDKMessage, { type: 'stream_event' }>;
 
-// The CLI copies a call's opening usage onto the message of each content block it streams, so only
-// the stream's own events give one final count per call.
+// The CLI copies a call's opening usage onto the message of each content block it streams, and an
+// endpoint can report zero there and the real counts only in the final delta, so only the stream's
+// own events give one final count per call, for the call frame and for the context size alike.
 async function emitCallUsage(
   message: StreamEventMessage,
   deps: TurnDependencies,
@@ -612,6 +612,8 @@ async function emitCallUsage(
   state.reported = {};
 
   if (usage !== null) {
+    state.contextSize = countContextTokens(usage);
+
     await deps.emit({ type: 'call', usage });
   }
 
