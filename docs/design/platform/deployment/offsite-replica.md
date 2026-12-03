@@ -10,6 +10,9 @@ so a failed disk loses the writes since the last published set. This design adds
 of `nixie.db` that keeps the data within seconds, a key snapshot that follows each key change, and a
 generation barrier that lets key publication and forget run at once.
 
+Read it to build the replica stage of the work item. Build the replica and the key snapshot trigger
+together, because the replica alone gives no recovery bound, then the barrier.
+
 ## The offsite replica
 
 A later stage adds Litestream, which replicates `nixie.db` offsite to the S3-compatible storage the
