@@ -381,7 +381,7 @@ test('it shows the HTML body of a mail in a frame that runs no script and loads 
   ]).toStrictEqual([
     '',
     'no-referrer',
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><p>Hi Sam</p>`,
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><p>Hi Sam</p>`,
   ]);
 });
 

@@ -36,7 +36,7 @@ test('it replaces the subject and the text of a send, drops its HTML and marks i
       subject: 'Q3 revised',
       text: 'Hello Sam.',
       connection: 'k3x9m2p7qa',
-      edited: true,
+      edited: { subject: true, text: true },
     },
   });
 });
@@ -48,7 +48,7 @@ test('it keeps the HTML of a send when only the subject changes', () => {
     buildEditedMailInput({ tool: 'gmail.send', input: ctx.send, mail: { subject: 'Q3 revised' } }),
   ).toStrictEqual({
     status: 'edited',
-    input: { ...ctx.send, subject: 'Q3 revised', edited: true },
+    input: { ...ctx.send, subject: 'Q3 revised', edited: { subject: true, text: false } },
   });
 });
 
@@ -68,7 +68,7 @@ test.each([
   { name: 'an empty text', mail: { text: '' } },
   { name: 'a text over 100,000 characters', mail: { text: 'x'.repeat(100_001) } },
   { name: 'an empty subject', mail: { subject: '' } },
-  { name: 'a subject over 998 characters', mail: { subject: 'x'.repeat(999) } },
+  { name: 'a subject over 989 characters', mail: { subject: 'x'.repeat(990) } },
 ])('it refuses the edit of a send to $name', (row) => {
   const ctx = setupTest();
 
@@ -91,7 +91,7 @@ test('it replaces the text of a reply, drops its HTML and marks it edited', () =
       message: 'k3x9m2p7qa.18c2f9e7a1b3d4c5',
       text: 'Got it.',
       connection: 'k3x9m2p7qa',
-      edited: true,
+      edited: { subject: false, text: true },
     },
   });
 });

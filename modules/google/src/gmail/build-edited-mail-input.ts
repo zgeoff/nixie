@@ -4,7 +4,7 @@ import { gmailToolNames } from './gmail-tool-names';
 import { replyArgumentsSchema, sendArgumentsSchema } from './send-arguments-schema';
 
 // The input of a send or a reply as the user edited it. A changed text drops the HTML body, and
-// `edited` marks the input for the result. The edited input passes the tool's own schema. A reply
+// `edited` marks which parts the user changed, for the result. The edited input passes the tool's own schema. A reply
 // takes no subject, because the thread sets it, and an edit that equals the call is no edit.
 export function buildEditedMailInput(request: InputEditRequest): InputEdit {
   if (request.tool === gmailToolNames.send) {
@@ -32,10 +32,15 @@ function buildEditedSend(request: InputEditRequest): InputEdit {
     return { status: 'unchanged' };
   }
 
-  const edited = { ...dropHTML(request.input, text !== original.data.text), subject, text };
+  const edited = {
+    ...dropHTML(request.input, text !== original.data.text),
+    subject,
+    text,
+    edited: { subject: subject !== original.data.subject, text: text !== original.data.text },
+  };
 
-  return sendArgumentsSchema.safeParse({ ...edited, edited: true }).success
-    ? { status: 'edited', input: { ...edited, edited: true } }
+  return sendArgumentsSchema.safeParse(edited).success
+    ? { status: 'edited', input: edited }
     : { status: 'refused', reason: 'mail_edit_invalid' };
 }
 
@@ -62,7 +67,7 @@ function buildEditedReply(request: InputEditRequest): InputEdit {
     return { status: 'unchanged' };
   }
 
-  const edited = { ...dropHTML(request.input, true), text, edited: true };
+  const edited = { ...dropHTML(request.input, true), text, edited: { subject: false, text: true } };
 
   return replyArgumentsSchema.safeParse(edited).success
     ? { status: 'edited', input: edited }

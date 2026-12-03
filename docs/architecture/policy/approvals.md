@@ -235,13 +235,16 @@ text or a subject outside the tool's limits, `mail_reply_subject` for a subject 
 `mail_unreadable` for a call whose input no longer parses. A decline, an always allow and a card
 that is not an action card take no edit and are refused with `mail`. A card that reopens an action
 already in the queue is refused with `mail_edit_held`, because the queue releases that action as it
-holds it, and the card body offers no edit for it.
+holds it, and the card body offers no edit for it. That card shows the call's input as the queue
+holds it, so an edited mail shows as the user edited it.
 
 The action keeps the proposal's action hash, so a repeat of the original call still finds the
 action. `policy.action_answered` records the hash of the edited call as `editedActionHash`, and the
 edited arguments in its erasable fields, so the approval names exactly the mail that was queued. The
-hash of the answer that makes a retry idempotent covers whether the subject and the text were
-edited, never their words. An edit is not part of a passkey assertion, as a memory edit is not.
+hash of the answer that makes a retry idempotent covers the subject and the text of the edit along
+with the rest of the answer, so a retry with the same answer ID and another edit is a reuse of the
+ID, while the hash itself holds no words. An edit is not part of a passkey assertion, as a memory
+edit is not.
 
 ## An approved call on its card
 

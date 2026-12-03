@@ -42,7 +42,7 @@ test('#buildHashedInput hashes a trust answer differently from a plain approval'
   expect(trusting).not.toBe(plain);
 });
 
-test('#buildHashedInput hashes a mail edit differently from a plain approval, and a text edit differently from a subject edit', () => {
+test('#buildHashedInput hashes a mail edit differently from a plain approval, a text edit from a subject edit, and one text from another', () => {
   const base = {
     proposalID: 'proposal-1',
     actionHash: 'sha256:abc',
@@ -54,7 +54,8 @@ test('#buildHashedInput hashes a mail edit differently from a plain approval, an
     base,
     { ...base, mail: { text: 'Hello.' } },
     { ...base, mail: { subject: 'Hello.' } },
+    { ...base, mail: { text: 'Hello again.' } },
   ].map((answer) => buildInputHash(buildHashedInput(answer)));
 
-  expect(new Set(hashes).size).toBe(3);
+  expect(new Set(hashes).size).toBe(4);
 });

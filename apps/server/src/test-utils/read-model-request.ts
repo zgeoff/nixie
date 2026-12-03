@@ -18,6 +18,10 @@ export interface ModelRequestReader {
 
   // the input of the first call of a tool the body holds
   readonly readToolUseInput: (name: string) => Record<string, unknown> | null;
+
+  // The result that an outcome message gives for the settled action of a tool, or null when the
+  // body holds none.
+  readonly readSettledResult: (tool: string) => Record<string, unknown> | null;
 }
 
 // Reads what a test needs from a model request body, wherever the model API nests it.
@@ -37,6 +41,17 @@ export function readModelRequest(body: unknown): ModelRequestReader {
 
         if (parsed.success && parsed.data.name === name) {
           return parsed.data.input;
+        }
+      }
+
+      return null;
+    },
+    readSettledResult: (tool) => {
+      for (const value of values) {
+        const result = typeof value === 'string' ? readOutcomeResult(value, tool) : null;
+
+        if (result !== null) {
+          return result;
         }
       }
 
@@ -83,4 +98,17 @@ function parseJSON(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+const resultRecordSchema = z.record(z.string(), z.unknown());
+
+function readOutcomeResult(text: string, tool: string): Record<string, unknown> | null {
+  if (!text.includes(`"tool":"${tool}"`)) {
+    return null;
+  }
+
+  const block = /<tool-result [^>]*>\n(?<result>.*)\n<\/tool-result /u.exec(text);
+  const parsed = resultRecordSchema.safeParse(parseJSON(block?.groups?.['result'] ?? ''));
+
+  return parsed.success ? parsed.data : null;
 }

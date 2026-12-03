@@ -27,7 +27,7 @@ export function ApprovalMailEditor(props: ApprovalMailEditorProps): ReactNode {
         <label className={field}>
           Subject
           <input
-            maxLength={998}
+            maxLength={989}
             onChange={(event) => {
               props.onDraft({ ...draft, subject: event.target.value });
             }}

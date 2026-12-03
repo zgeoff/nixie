@@ -142,7 +142,7 @@ function checkMockMailEdit(row: StoredRow, answer: MockApprovalAnswer): string |
   }
 
   const isBadSubject =
-    mail.subject !== undefined && (mail.subject === '' || mail.subject.length > 998);
+    mail.subject !== undefined && (mail.subject === '' || mail.subject.length > 989);
 
   const isBadText = mail.text !== undefined && (mail.text === '' || mail.text.length > 100_000);
 

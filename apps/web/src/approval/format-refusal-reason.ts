@@ -8,7 +8,7 @@ const reasons: ReadonlyMap<string, string> = new Map(
     mail_not_editable: 'This mail cannot be edited, so nothing changed.',
     mail_reply_subject: 'A reply takes the subject of its thread, so nothing changed.',
     mail_edit_invalid:
-      'The edited mail needs a text of 1 to 100,000 characters and a subject of up to 998, so nothing changed.',
+      'The edited mail needs a text of 1 to 100,000 characters and a subject of up to 989, so nothing changed.',
     mail_edit_held:
       'This question holds a mail that is already queued, so it cannot be edited and nothing changed.',
     mail_unreadable: 'Nixie cannot read this mail, so nothing changed.',

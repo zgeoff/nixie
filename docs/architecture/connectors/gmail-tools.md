@@ -120,7 +120,7 @@ the decision point, and the action queue runs the attempt after the decision.
   `Bcc`, `Subject`, `Message-ID`, `In-Reply-To` and `References` for a reply, `MIME-Version` and the
   content headers. `Message-ID` is `<action ID@domain of the account>` and the only header that
   names the action, because the check needs one header. No header names nixie, so a recipient cannot
-  tell that you use an assistant.
+  tell that the user uses an assistant.
 - **Edit.** The user can change the subject and the text of a `gmail.send` card, and the text of a
   `gmail.reply` card, before approving it, and nixie sends exactly what the user approved. The
   answer's `mail` field carries the parts the user changed, and only an approve of a send or a reply
@@ -128,14 +128,21 @@ the decision point, and the action queue runs the attempt after the decision.
   because Gmail threads it by the subject of its thread. A `gmail.send_draft` card and a
   `gmail.label` card take no edit, so a user who wants to change a draft edits it in Gmail. The
   edited mail passes the limits of the tool's own input schema: a text of 1 to 100,000 characters
-  and a subject of 1 to 998. When the text changes, the HTML body is dropped, because it no longer
-  says the same. The approval queues the edited arguments with `edited: true`, a field that the
-  model's input schema leaves out and `prepare` refuses, and the attempt and every retry build the
-  mail from them. The action keeps the hash of the card as shown, so a repeat of the call still
-  finds it.
-- **Result.** A send's or a reply's result holds `edited`: `{ subject, text }` with the final values
-  when the user edited the mail, and `null` otherwise. The subject of a reply is `null`, because the
-  thread sets it. The Sent-folder check gives the same field.
+  and a subject of 1 to 989, which keeps the `Subject` header line within the 998 characters that a
+  header line may hold. A subject with a character outside ASCII goes out as encoded words of 75
+  characters at most, one to a folded line. When the text changes, the HTML body is dropped, because
+  it no longer says the same. The approval queues the edited arguments with `edited`, which says
+  whether the subject and the text changed, a field that the model's input schema leaves out and
+  `prepare` refuses, and the attempt and every retry build the mail from them. The action keeps the
+  hash of the card as shown, so a repeat of the call still finds it.
+- **Result.** A send's or a reply's result holds `edited`: `{ subject, text }` with the words the
+  user wrote, and `null` for a part the user left as the model wrote it, so the result never labels
+  the model's own words as the user's. `edited` itself is `null` when the user changed nothing. The
+  subject of a reply is always `null`, because the thread sets it and the user cannot write one. The
+  Sent-folder check gives the same field.
+- **Attempt on the queued mail.** Every attempt decides the action again on the queued arguments,
+  the edited ones included, so a rule that matches an edited argument applies to the mail that goes
+  out.
 - **Errors.** A Gmail 429, or a 403 that names `rateLimitExceeded` or `userRateLimitExceeded`, is
   `refused_retryable` and honours `Retry-After`. A 5xx with any body, a failed network call and an
   answer with no message are `ambiguous`, so a send that Gmail may have taken never repeats on its
@@ -157,19 +164,25 @@ attachment is gone reads as unreadable and shows no body.
 
 A mail card shows the account it leaves from, each recipient, the subject, the message answered
 (`gmail.reply`), the whole text body and each file by name and size. It leaves out an empty field.
-When the mail has an HTML body, `prepare` seals it with the card's facts, `readGmailBodyFields`
-returns it as the body's `html`, and the card leaves the markup out of its fields. `{to}` lists
-every destination, `bcc` included. Each recipient in `to`, `cc` and `bcc` stands beside the
-permission that the decision gave it, such as `sam@example.org (reply target)`, and one that no
-permission covered reads `kirk@example.org (no permission)`. `readGmailBodyFields` reads those
-permissions from the call's own record when the card is read.
+When a `gmail.send_draft` draft has an HTML body, `prepare` seals it with the card's facts, so the
+card shows the whole mail that the digest covers. A send or a reply has its HTML body in its own
+input. `readGmailBodyFields` returns the HTML body as the body's `html`, and the card leaves the
+markup out of its fields. A send's subject and HTML body come from the call's input, not from the
+sealed card, so a card that reopens an action with an edit shows the edited mail that the queue
+holds. `{to}` lists every destination, `bcc` included. Each recipient in `to`, `cc` and `bcc` stands
+beside the permission that the decision gave it, such as `sam@example.org (reply target)`, and one
+that no permission covered reads `kirk@example.org (no permission)`. `readGmailBodyFields` reads
+those permissions from the call's own record when the card is read.
 
 The client shows the `html` of a mail in an `iframe` with `sandbox=""`, so the frame holds no token
 and runs no script, and `referrerpolicy="no-referrer"`. Its `srcdoc` starts with a policy `<meta>`
-of `default-src 'none'; style-src 'unsafe-inline'; img-src data:`, so the markup loads nothing
-remote, a tracking pixel included. The policy of the page that holds the card is
-`frame-ancestors 'none'` alone, which a `srcdoc` frame does not meet, so the frame renders. When the
-user edits the text, the card stops showing the frame and says that the HTML body will be dropped.
+of
+`default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'`,
+so the markup loads nothing remote, a tracking pixel included, and no form can submit. The page that
+holds the card sends `frame-src about:`, so a link in the markup cannot take the frame to another
+site: the browser refuses the navigation, and the frame shows an error page. A `srcdoc` frame meets
+no other part of the page's policy, so the frame renders. When the user edits the text, the card
+stops showing the frame and says that the HTML body will be dropped.
 
 ## Sent-folder check
 

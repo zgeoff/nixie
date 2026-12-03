@@ -47,3 +47,15 @@ test('it reads the input of a named tool call', () => {
   expect(reader.readToolUseInput('log_read')).toStrictEqual({ from: 'a', to: 'b' });
   expect(reader.readToolUseInput('other')).toBeNull();
 });
+
+test('it reads the result that an outcome message gives for a settled action', () => {
+  const text =
+    '<system-message type="outcome">\n[#40] An action settled: {"actionID":"a1","tool":"gmail.send","status":"done","attempt":1,"reason":null}\n<tool-result source="untrusted" fence="f1">\n{"message":"m1","edited":null}\n</tool-result fence="f1">\n</system-message>';
+
+  const reader = readModelRequest({ messages: [{ content: [{ type: 'text', text }] }] });
+
+  expect([
+    reader.readSettledResult('gmail.send'),
+    reader.readSettledResult('gmail.reply'),
+  ]).toStrictEqual([{ message: 'm1', edited: null }, null]);
+});

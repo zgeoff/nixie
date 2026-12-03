@@ -45,7 +45,7 @@ export async function readGmailBodyFields(
 
   const permissions = await readDestinationPermissions(log, request.callSequence);
 
-  return buildGmailSendFields(request.tool, card, permissions);
+  return buildGmailSendFields(request.tool, card, permissions, request.input);
 }
 
 function buildLabelFields(input: JSONObject): BodyFields {

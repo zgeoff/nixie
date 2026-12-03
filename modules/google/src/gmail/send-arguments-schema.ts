@@ -5,6 +5,9 @@ import { pickReplyExpiry } from './pick-reply-expiry';
 // An address that a send writes into a header: printable ASCII only, with an ASCII host.
 const gmailAddressPattern = "^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+$";
 const maxBodyChars = 100_000;
+
+// A header line holds 998 characters at most, and `Subject: ` takes 9 of them
+const maxSubjectChars = 989;
 const maxAddresses = 20;
 const maxFiles = 10;
 const addressSchema = z.string().regex(new RegExp(gmailAddressPattern, 'u'));
@@ -23,16 +26,16 @@ const bodyFields = {
   files: z.array(z.string()).max(maxFiles).exactOptional(),
   connection: z.string().exactOptional(),
 
-  // Set when the user edited the mail on its card. The approval adds it to the queued arguments,
-  // and the input schema the model reads leaves it out.
-  edited: z.literal(true).exactOptional(),
+  // Which parts the user changed on the card. The approval adds it to the queued arguments, and the
+  // input schema the model reads leaves it out.
+  edited: z.strictObject({ subject: z.boolean(), text: z.boolean() }).exactOptional(),
 };
 
 const newMailFields = {
   to: z.array(addressSchema).min(1),
   cc: z.array(addressSchema).exactOptional(),
   bcc: z.array(addressSchema).exactOptional(),
-  subject: z.string().min(1).max(998),
+  subject: z.string().min(1).max(maxSubjectChars),
   ...bodyFields,
 };
 
@@ -131,15 +134,17 @@ const newMailProperties = {
   subject: {
     type: 'string',
     minLength: 1,
-    maxLength: 998,
-    description: 'The subject line, such as "Saturday plans".',
+    maxLength: maxSubjectChars,
+    description: 'The subject line, up to 989 characters, such as "Saturday plans".',
   },
 } as const;
 
-// What the user wrote on the card, when they edited the mail
+// What the user wrote on the card: each part is null when the user left it as it was, and the
+// subject of a reply is always null, because the thread sets it. The whole field is null when the
+// user changed nothing.
 export const editedOutput = {
   type: ['object', 'null'],
-  properties: { subject: { type: ['string', 'null'] }, text: { type: 'string' } },
+  properties: { subject: { type: ['string', 'null'] }, text: { type: ['string', 'null'] } },
   required: ['subject', 'text'],
   additionalProperties: false,
 } as const;

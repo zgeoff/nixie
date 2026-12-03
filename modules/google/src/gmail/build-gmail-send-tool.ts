@@ -56,7 +56,8 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
           'result holds the sent message and its thread when the send finishes within a few ' +
           "seconds, and the action's ID otherwise. A reply in the thread wakes you, for as " +
           'long as replyWake says. When {{ owner.name }} changed the subject or the text on the ' +
-          'card, edited holds what they sent, and null means they sent your mail as you wrote it.'
+          'card, edited holds what they wrote, with null for a part they left as you wrote it, and ' +
+          'edited itself is null when they sent your mail as it was.'
         : 'Writes a draft mail in a connected Google account, and sends nothing. Use it when ' +
           '{{ owner.name }} wants to read or edit a mail before it goes. The result holds the ' +
           "draft's ID when it finishes within a few seconds, and the action's ID otherwise. To " +

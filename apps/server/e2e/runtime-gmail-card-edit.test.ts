@@ -9,10 +9,16 @@ import {
 } from '@heynixie/server/test-utils';
 import { ORPCError } from '@orpc/client';
 import { waitFor } from '@zgeoff/testing';
+import { readModelRequest } from '../src/test-utils/read-model-request';
 
 interface SentMail {
   readonly text: string;
   readonly html?: string;
+}
+
+interface AskedCall {
+  readonly tool: string;
+  readonly input: (connection: string) => Record<string, unknown>;
 }
 
 async function setupTest() {
@@ -28,29 +34,28 @@ async function setupTest() {
 
   const isConversationTurn = makeHasTool('mcp__nixie__gmail_send');
 
-  // a mail to a stranger that the user's words do not cover, so it waits on its card
-  const askForSend = async (input: SentMail) => {
+  // a call that the user's words do not cover, so it waits on its card
+  const askFor = async (call: AskedCall) => {
     const process = nixie.harness.start();
 
     const api = await createTestClient(process);
 
     await nixie.waitForQueueCheck();
 
-    await connectTestGoogle(api);
+    const connected = await connectTestGoogle(api);
 
     nixie.checkerModel.addReplies({
       toolUse: { name: 'StructuredOutput', input: { verdict: 'not_asserted', reason: 'No.' } },
     });
 
+    const isCallTurn = makeHasTool(call.tool);
+
     nixie.model.addReplies(
       {
-        when: isConversationTurn,
-        toolUse: {
-          name: 'mcp__nixie__gmail_send',
-          input: { to: ['sam@example.org'], subject: 'Plum notes', ...input },
-        },
+        when: isCallTurn,
+        toolUse: { name: call.tool, input: call.input(connected.connection) },
       },
-      { when: isConversationTurn, text: 'I asked first.' },
+      { when: isCallTurn, text: 'I asked first.' },
     );
 
     void process.request('sendMessage', {
@@ -69,11 +74,29 @@ async function setupTest() {
     const [item] = listed;
 
     if (item === undefined) {
-      throw new Error('the send left no card');
+      throw new Error('the call left no card');
     }
 
-    return { process, api, item };
+    return { process, api, item, connection: connected.connection };
   };
+
+  const askForSend = (input: SentMail) =>
+    askFor({
+      tool: 'mcp__nixie__gmail_send',
+      input: () => ({ to: ['sam@example.org'], subject: 'Plum notes', ...input }),
+    });
+
+  // The result that the assistant read of the settled send, from the model request that holds it.
+  const readSentResult = () =>
+    waitFor(() => {
+      const results = nixie.model.requests
+        .map((request) => readModelRequest(request.body).readSettledResult('gmail.send'))
+        .filter((result) => result !== null);
+
+      expect(results).not.toHaveLength(0);
+
+      return results.at(-1);
+    });
 
   const waitForOutcome = () =>
     nixie.waitForRecord(
@@ -83,7 +106,7 @@ async function setupTest() {
         record.payload['tool'] === 'gmail.send',
     );
 
-  return { google, nixie, askForSend, waitForOutcome, isConversationTurn };
+  return { google, nixie, askFor, askForSend, readSentResult, waitForOutcome, isConversationTurn };
 }
 
 test('it sends the subject and text that the user edited on the card and gives them back as edited', async () => {
@@ -101,14 +124,7 @@ test('it sends the subject and text that the user edited on the card and gives t
   });
 
   const outcome = await ctx.waitForOutcome();
-
-  const seen = await waitFor(() => {
-    const bodies = ctx.nixie.model.requests.map((request) => JSON.stringify(request.body));
-
-    expect(bodies).toSatisfyAny((body: string) => body.includes('Plum notes, revised'));
-
-    return true;
-  });
+  const result = await ctx.readSentResult();
 
   const [sent] = ctx.google.gmail.sent;
 
@@ -125,7 +141,7 @@ test('it sends the subject and text that the user edited on the card and gives t
     subject: sent?.headers.find(([name]) => name === 'Subject')?.[1],
     text: sent === undefined ? '' : new TextDecoder().decode(sent.root.bytes),
     count: ctx.google.gmail.sent.length,
-    resultSeen: seen,
+    result,
     card: { fields: asked.item.body.fields, mailEdit: asked.item.body.mailEdit },
     queuedCount: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
@@ -135,7 +151,12 @@ test('it sends the subject and text that the user edited on the card and gives t
     subject: 'Plum notes, revised',
     text: 'The revised notes are attached.',
     count: 1,
-    resultSeen: true,
+    result: {
+      message: expect.any(String),
+      thread: expect.any(String),
+      replyRule: expect.any(String),
+      edited: { subject: 'Plum notes, revised', text: 'The revised notes are attached.' },
+    },
     card: {
       fields: expect.objectContaining({ subject: 'Plum notes', text: 'The notes are attached.' }),
       mailEdit: { subject: true },
@@ -155,7 +176,7 @@ test('it sends the subject and text that the user edited on the card and gives t
   });
 });
 
-test('it records the hash of the edited call, apart from the hash that the action queued under', async () => {
+test('it records the hash of the edited call, apart from the hash that the action queued under, and gives back only the part that changed', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askForSend({ text: 'The notes are attached.' });
 
@@ -171,6 +192,7 @@ test('it records the hash of the edited call, apart from the hash that the actio
 
   await ctx.waitForOutcome();
 
+  const result = await ctx.readSentResult();
   const records = await ctx.nixie.readRecords();
 
   const answered = records.find((record) => record.kind === 'policy.action_answered');
@@ -182,9 +204,11 @@ test('it records the hash of the edited call, apart from the hash that the actio
   expect({
     editedHash: answered?.payload['editedActionHash'],
     queuedHash: queued?.payload['actionHash'],
+    edited: result?.['edited'],
   }).toStrictEqual({
     editedHash: expect.stringMatching(/^[0-9a-f]{64}$/u),
     queuedHash: asked.item.proposal.actionHash,
+    edited: { subject: null, text: 'Shorter notes.' },
   });
 });
 
@@ -225,6 +249,8 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
       record.payload['tool'] === 'gmail.send',
   );
 
+  const result = await ctx.readSentResult();
+
   await second.kill();
 
   const records = await ctx.nixie.readRecords();
@@ -232,13 +258,25 @@ test('it sends only the approved mail once when nixie dies after Gmail took it a
 
   expect({
     status: outcome.payload['status'],
-    subjects: ctx.google.gmail.sent.map(
-      (mail) => mail.headers.find(([name]) => name === 'Subject')?.[1],
-    ),
+    mails: ctx.google.gmail.sent.map((mail) => ({
+      subject: mail.headers.find(([name]) => name === 'Subject')?.[1],
+      text: new TextDecoder().decode(mail.root.bytes),
+    })),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
     ).length,
-  }).toStrictEqual({ status: 'done', subjects: ['Plum notes, revised'], queued: 1 });
+    result,
+  }).toStrictEqual({
+    status: 'done',
+    mails: [{ subject: 'Plum notes, revised', text: 'The revised notes are attached.' }],
+    queued: 1,
+    result: {
+      message: expect.any(String),
+      thread: expect.any(String),
+      replyRule: expect.any(String),
+      edited: { subject: 'Plum notes, revised', text: 'The revised notes are attached.' },
+    },
+  });
 
   expect(oracle).toStrictEqual({
     repeatedStepKeys: [],
@@ -296,6 +334,7 @@ test('it sends the mail as written when the edit equals the card, and gives edit
 
   await ctx.waitForOutcome();
 
+  const result = await ctx.readSentResult();
   const records = await ctx.nixie.readRecords();
 
   const answered = records.find((record) => record.kind === 'policy.action_answered');
@@ -304,10 +343,17 @@ test('it sends the mail as written when the edit equals the card, and gives edit
     mimeType: ctx.google.gmail.sent[0]?.root.mimeType,
     subject: ctx.google.gmail.sent[0]?.headers.find(([name]) => name === 'Subject')?.[1],
     editedHash: answered?.payload['editedActionHash'],
+    result,
   }).toStrictEqual({
     mimeType: 'multipart/alternative',
     subject: 'Plum notes',
     editedHash: undefined,
+    result: {
+      message: expect.any(String),
+      thread: expect.any(String),
+      replyRule: expect.any(String),
+      edited: null,
+    },
   });
 });
 
@@ -365,6 +411,101 @@ test('it queues nothing for an edit that the limits, a decline or a stale card r
       { code: 'NOT_ALLOWED', data: { reason: 'mail' } },
       { code: 'CONFLICT', data: expect.anything() },
     ],
+    queued: [],
+    sent: [],
+  });
+});
+
+test('it refuses an edit of the subject of a reply, and queues nothing', async () => {
+  const ctx = await setupTest();
+
+  const [messageID] = [...ctx.google.gmail.messages.keys()];
+
+  const asked = await ctx.askFor({
+    tool: 'mcp__nixie__gmail_reply',
+    input: (connection) => ({ message: `${connection}.${String(messageID)}`, text: 'Thanks.' }),
+  });
+
+  const settled = await Promise.allSettled([
+    asked.api.client.approvals.answerProposal({
+      proposalID: asked.item.proposal.proposalID,
+      actionHash: asked.item.proposal.actionHash,
+      choice: 'approve',
+      mail: { subject: 'A new subject', text: 'Thanks a lot.' },
+      clientActionID: crypto.randomUUID(),
+    }),
+  ]);
+
+  const records = await ctx.nixie.readRecords();
+
+  expect({
+    card: { mailEdit: asked.item.body.mailEdit },
+    refusals: settled.map((entry) =>
+      entry.status === 'rejected' && entry.reason instanceof ORPCError
+        ? { code: entry.reason.code, data: entry.reason.data }
+        : null,
+    ),
+    queued: records.filter(
+      (record) => record.kind === 'action.queued' && record.thread === 'conversation',
+    ),
+    sent: ctx.google.gmail.sent,
+  }).toStrictEqual({
+    card: { mailEdit: { subject: false } },
+    refusals: [{ code: 'NOT_ALLOWED', data: { reason: 'mail_reply_subject' } }],
+    queued: [],
+    sent: [],
+  });
+});
+
+test('it refuses any edit of the card of a stored draft, and queues nothing', async () => {
+  const ctx = await setupTest();
+
+  const seeded = ctx.google.gmail.seed({
+    from: 'verify@example.test',
+    to: ['sam@example.org'],
+    subject: 'Plum notes',
+    text: 'The notes are attached.',
+  });
+
+  const stored = ctx.google.gmail.messages.get(seeded.id);
+
+  if (stored === undefined) {
+    throw new Error('the draft message was not seeded');
+  }
+
+  ctx.google.gmail.drafts.set('r-1', { ...stored, id: 'r-1-m' });
+
+  const asked = await ctx.askFor({
+    tool: 'mcp__nixie__gmail_send_draft',
+    input: (connection) => ({ draft: `${connection}.r-1` }),
+  });
+
+  const settled = await Promise.allSettled([
+    asked.api.client.approvals.answerProposal({
+      proposalID: asked.item.proposal.proposalID,
+      actionHash: asked.item.proposal.actionHash,
+      choice: 'approve',
+      mail: { text: 'Other notes.' },
+      clientActionID: crypto.randomUUID(),
+    }),
+  ]);
+
+  const records = await ctx.nixie.readRecords();
+
+  expect({
+    card: { mailEdit: asked.item.body.mailEdit },
+    refusals: settled.map((entry) =>
+      entry.status === 'rejected' && entry.reason instanceof ORPCError
+        ? { code: entry.reason.code, data: entry.reason.data }
+        : null,
+    ),
+    queued: records.filter(
+      (record) => record.kind === 'action.queued' && record.thread === 'conversation',
+    ),
+    sent: ctx.google.gmail.sent,
+  }).toStrictEqual({
+    card: { mailEdit: undefined },
+    refusals: [{ code: 'NOT_ALLOWED', data: { reason: 'mail_not_editable' } }],
     queued: [],
     sent: [],
   });

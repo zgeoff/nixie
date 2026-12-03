@@ -317,7 +317,7 @@ test.each(['/', '/computer', '/device'])(
   },
 );
 
-test('it keeps the conversation page to the frame rule alone in its content security policy', async () => {
+test('it allows the conversation page no frame but an inline document', async () => {
   const ctx = await setupTest();
 
   const webFetch = makeWebFetch({
@@ -328,7 +328,9 @@ test('it keeps the conversation page to the frame rule alone in its content secu
 
   const response = await webFetch(new Request('http://web.test/'));
 
-  expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+  expect(response.headers.get('content-security-policy')).toBe(
+    "frame-ancestors 'none'; frame-src about:",
+  );
 });
 
 test('it answers the return route of a Google consent from the API, and never renders a page for it', async () => {

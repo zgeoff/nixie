@@ -8,7 +8,7 @@ async function setupTest() {
 
   const attempt = (
     tool: string,
-    args: Record<string, string | string[] | true>,
+    args: Record<string, string | string[] | { subject: boolean; text: boolean }>,
     destinations: string[] = ['sam@example.org'],
   ) => {
     const queued = ctx.findAction(tool).queued;
@@ -281,7 +281,7 @@ test('it sends the edited subject and text of an approved edit and gives them ba
     ...ctx.mail,
     subject: 'Q3 revised',
     text: 'Hello Sam.',
-    edited: true,
+    edited: { subject: true, text: true },
   });
 
   const [sent] = ctx.site.gmail.sent;
@@ -308,7 +308,11 @@ test('it sends the edited subject and text of an approved edit and gives them ba
 test('it sends a mail with no HTML part when the approved edit dropped the HTML', async () => {
   const ctx = await setupTest();
 
-  await ctx.attempt('gmail.send', { ...ctx.mail, text: 'Hello Sam.', edited: true });
+  await ctx.attempt('gmail.send', {
+    ...ctx.mail,
+    text: 'Hello Sam.',
+    edited: { subject: false, text: true },
+  });
 
   expect(ctx.site.gmail.sent[0]?.root.mimeType).toBe('text/plain');
 });
@@ -320,7 +324,7 @@ test('it keeps the HTML part of a mail whose approved edit changed the subject a
     ...ctx.mail,
     html: '<p>Hi Sam.</p>',
     subject: 'Q3 revised',
-    edited: true,
+    edited: { subject: true, text: false },
   });
 
   expect(ctx.site.gmail.sent[0]?.root.mimeType).toBe('multipart/alternative');
@@ -331,7 +335,7 @@ test('it refuses a call whose input names edited, which only an approval sets', 
 
   const prepared = await ctx
     .findAction('gmail.send')
-    .tool.prepare?.({ ...ctx.mail, edited: true }, ctx.buildContext());
+    .tool.prepare?.({ ...ctx.mail, edited: { subject: true, text: true } }, ctx.buildContext());
 
   expect(prepared).toStrictEqual({ status: 'error', message: 'edited is not an argument' });
 });

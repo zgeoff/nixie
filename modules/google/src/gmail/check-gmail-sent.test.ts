@@ -202,7 +202,7 @@ test('it gives the edited subject and text of a send that the user edited when i
     to: ['sam@example.org'],
     subject: 'Q3 revised',
     text: 'Hello Sam.',
-    edited: true,
+    edited: { subject: true, text: true },
   });
 
   expect(outcome).toStrictEqual({
