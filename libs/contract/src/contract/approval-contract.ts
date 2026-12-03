@@ -58,7 +58,7 @@ const proposalPackageSchema = z.object({
   integrity: z.string(),
 });
 
-const codeFileSchema = z.object({
+const runInputFileSchema = z.object({
   path: z.string(),
   source: z.enum(['file', 'note', 'image', 'page']),
 });
@@ -76,7 +76,7 @@ const proposalCodeSchema = z.object({
   skills: z.array(z.string()),
 
   // the input files the run gets, by path and where each comes from; never their contents
-  files: z.array(codeFileSchema),
+  files: z.array(runInputFileSchema),
 });
 
 const cardConditionSchema = ruleConditionSchema.extend({ rule: z.int().nonnegative() });
