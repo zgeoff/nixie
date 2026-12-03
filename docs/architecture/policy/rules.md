@@ -179,8 +179,8 @@ Because the seed trusts the repo:
   [passkey check](passkeys.md#which-answers-take-the-passkey). The same change made inside nixie
   still takes the passkey, in the `always_ask` risk class for a budget raise and the `lifting` risk
   class for a lift.
-- The app can never keep out a widening that the repo holds. To keep a widening out, remove it from
-  the repo.
+- A seed never refuses a widening that the repo holds, so the widening always reaches the seeded
+  version. To keep a widening out, remove it from the repo.
 - A nixie release can drop an effect from a tool's declaration, and the next seed applies the drop
   with no ask.
 
