@@ -8,11 +8,12 @@ export function buildForgetStuckTool(readPort: () => ErasureStuckPort | null): T
   return {
     name: 'forget.list_stuck',
     description:
-      'Lists each forget that has stayed open past the stuck threshold, which is 5 minutes ' +
-      'unless the owner set another. A stuck forget has hidden its target, but a step of its ' +
-      'cleanup keeps failing, so some of its data may remain. Each entry gives the kind, the ' +
-      'short ID and the whole minutes the forget has been open. Call forget.retry to run them ' +
-      'again, and tell the owner when one stays stuck.',
+      'Lists each forget that has stayed open too long, 5 minutes unless the config sets ' +
+      'another time, with its kind, its ID and how many minutes it has been open. A stuck ' +
+      'forget has hidden what it erases, but a step of its cleanup keeps failing, so some of ' +
+      'the data may remain. Use it when {{ owner.name }} asks whether a forget finished, or ' +
+      'after a forget you asked for. To run the stuck forgets again, use forget.retry, and ' +
+      'tell {{ owner.name }} about any that stay stuck.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: stuckForgetsOutput,
     declaration: {

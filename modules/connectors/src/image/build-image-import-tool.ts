@@ -29,7 +29,9 @@ const importInput = {
     file: {
       type: 'string',
       minLength: 1,
-      description: 'a file ID from the files list of a code.run result on this thread',
+      description:
+        "A file's ID from the files list of a code.run result in this conversation. Pass it or " +
+        'photo, not both.',
     },
     photo: {
       type: 'object',
@@ -37,18 +39,24 @@ const importInput = {
         eventID: {
           type: 'string',
           pattern: '^#?[1-9][0-9]{0,14}$',
-          description: 'the eventID of the message that holds the photo',
+          description:
+            'The eventID of the message that holds the photo, as its stamp or log.read shows ' +
+            'it, such as 4182.',
         },
         number: {
           type: 'integer',
           minimum: 1,
           maximum: 100,
-          description: 'the n of the photo in that message',
+          description:
+            'Which photo of that message, from 1, as its <dropped-image> marker shows it, such ' +
+            'as 2.',
         },
       },
       required: ['eventID', 'number'],
       additionalProperties: false,
-      description: 'a photo the owner attached to a message of this thread',
+      description:
+        "{{ owner.nameAtSentenceStart }}'s photo from a message in this conversation, such as " +
+        '{ "eventID": "4182", "number": 1 }. Pass it or file, not both.',
     },
   },
   additionalProperties: false,
@@ -65,11 +73,12 @@ export function buildImageImportTool(options: ImageToolOptions): ToolDefinition 
   return {
     name: 'image.import',
     description:
-      'Keeps a picture as an image you can look at, edit and use as a reference. Pass exactly one: a ' +
-      'file ID from a code.run result on this thread, or a photo the owner sent. nixie converts the ' +
-      'picture to PNG, scales it down until its long side is at most 2048 pixels, and shows it ' +
-      'when the session has room. Drawing from a photo of the owner sends it to the image ' +
-      'provider, which the owner approves.',
+      'Keeps a picture from a code run or a photo {{ owner.name }} sent as a stored image, and ' +
+      'returns its new ID. Use it before you edit the picture with image.draw or use it there as ' +
+      'a reference. To only look at a photo, use log.read_image, which keeps nothing. The ' +
+      'picture is stored as a PNG at most 2048 pixels on its long side, and shows when this ' +
+      'session has room. A later draw from the photo sends it to the image provider, which ' +
+      "{{ owner.name }}'s rules may ask about.",
     input: importInput,
     output: importOutput.output,
     declaration: { ...noteDeclaration, results: importOutput.results },

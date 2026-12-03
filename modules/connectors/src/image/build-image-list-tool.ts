@@ -2,6 +2,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageIDInput } from './image-id-input';
 import type { ImageTables } from './image-tables';
 import { noteDeclaration } from './note-declaration';
 import { readImageEntry } from './read-image-entry';
@@ -15,18 +16,29 @@ const defaultLimit = 20;
 const listInput = {
   type: 'object',
   properties: {
-    isPinned: { type: 'boolean', description: 'true lists only pinned images' },
-    from: { type: 'string', minLength: 1, description: 'lists only the edits of this image' },
+    isPinned: {
+      type: 'boolean',
+      description:
+        'true lists only pinned images, and false only unpinned ones. Leave it out to list both.',
+    },
+    from: {
+      ...imageIDInput,
+      description:
+        'The ID of an image, such as k3v9q2m7xa, to list only the edits made from it. Leave it ' +
+        'out to list every image.',
+    },
     limit: {
       type: 'integer',
       minimum: 1,
       maximum: 50,
-      description: `the most images to list; ${String(defaultLimit)} when left out`,
+      description: `The most images a page lists, from 1 to 50. Leave it out for ${String(defaultLimit)}.`,
     },
     after: {
       type: 'string',
       minLength: 1,
-      description: 'the next value of an earlier list, to read the images older than it',
+      description:
+        "The page before's next value, to list the images older than it. Leave it out for the " +
+        'newest page.',
     },
   },
   additionalProperties: false,
@@ -45,10 +57,11 @@ export function buildImageListTool(options: ImageToolOptions): ToolDefinition {
   return {
     name: 'image.list',
     description:
-      'Lists the stored images, newest first, each with its name, prompt, the image it was ' +
-      'edited from and whether it is pinned. Filter by isPinned, or by `from` for the edits of ' +
-      'one image. An image whose record was forgotten lists with a null prompt. When next is not ' +
-      'null, pass it as `after` for the older images.',
+      'Lists the stored images from every conversation, newest first. Each shows its ID, name, ' +
+      'prompt, the image it was edited from, whether it is pinned, and when it was made. Use it to ' +
+      'find a picture to show again with image.read, edit with image.draw, or send with ' +
+      'file.send. A forgotten image lists with no name or prompt. When next is not null, more ' +
+      'images are left.',
     input: listInput,
     output: listOutput.output,
     declaration: { ...noteDeclaration, results: listOutput.results },

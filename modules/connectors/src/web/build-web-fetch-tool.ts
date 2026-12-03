@@ -25,30 +25,42 @@ import type { PageLimits } from './write-web-fetch-page';
 const webFetchInput = {
   type: 'object',
   properties: {
-    url: { type: 'string', description: 'the http or https URL of a page to fetch' },
+    url: {
+      type: 'string',
+      description:
+        'The http or https URL of the page, such as https://example.org/guide. An http URL is ' +
+        'tried over https first. Pass one of url, link and page.',
+    },
     link: {
       type: 'string',
       description:
-        'the ID of a link that a fetched page or a search hit showed earlier in this session, ' +
-        'such as L12, to fetch the page it goes to',
+        'The ID of a link that a page or a search hit showed earlier in this session, such as ' +
+        'L12, to fetch the page it goes to.',
     },
     page: {
       type: 'string',
       description:
-        'the ID of a page this session fetched, such as tz4a98xxat, to read its stored copy ' +
-        'with no new fetch; give part or find with it',
+        'The ID of a page this session fetched, such as tz4a98xxat, to read its stored copy ' +
+        'with no new fetch. Pass part or find with it.',
     },
     fresh: {
       type: 'boolean',
       description:
-        "true fetches the page again in place of returning this session's stored copy; goes " +
-        'only with url or link',
+        "true fetches the page again in place of this session's stored copy. Pass it only with " +
+        'url or link. Leave it out to take a copy from the last few minutes.',
     },
-    part: { type: 'integer', minimum: 1, description: 'the number of the part to read, from 1' },
+    part: {
+      type: 'integer',
+      minimum: 1,
+      description:
+        'The part to read, from 1, such as 3. Leave it out for part 1. Pass part or find, not both.',
+    },
     find: {
       type: 'string',
       minLength: 1,
-      description: 'text to look for, in any case; the result is the part of its first match',
+      description:
+        'Text to look for, in any case, such as "rate limit". The result holds the part of its ' +
+        'first match, with up to 10 matches and the text around each. Pass part or find, not both.',
     },
   },
   additionalProperties: false,
@@ -162,27 +174,20 @@ export function buildWebFetchTool(
   return {
     name: 'web.fetch',
     description:
-      'Fetches one public web page and returns its final URL, status code, content type and ' +
-      'text. An http URL is tried over https first, and the final URL shows the scheme that ' +
-      'answered. The text is the readable text of an HTML page, the text of another text type, ' +
-      'and no text for a binary type. An image comes back as an image you can see, with no ' +
-      'text, its media type and its size in pixels, downscaled when it is large; an image past ' +
-      "the fetch's image size limit comes back with no image and isTruncated true. Each link " +
-      'in the text reads as its ID, such as [L12]. A ' +
-      'link to another host shows that host and the start of its path after the ID, such as ' +
-      '[L40 · example.org/docs/…], and never its query string. Pass the ID as link to fetch ' +
-      'that page. ' +
-      'A long page comes in parts: the result shows the page ID, the part and the count of ' +
-      'parts, and holds the text of part 1, or of the part you name. Pass the page ID as page ' +
-      'with a part to read another part, or with find to read the part where some text first ' +
-      'appears, with up to 10 matches and the text around each; neither fetches the page again. ' +
-      'Link and page IDs last for this session only. isTruncated is true when the page passed ' +
-      "the fetch's size limit, so no part holds its end. blocked is null, or the reason the " +
-      "site's bot protection answered in place of the page, which no retry passes. A page of a " +
-      'known site, such as a GitHub file, an npm or PyPI package or a Wikipedia article, comes ' +
-      'back in its raw or JSON form, and url shows what nixie fetched. A url or link that this ' +
-      'session fetched a few minutes earlier returns the stored copy with isCached true and ' +
-      'fetches nothing; pass fresh true to fetch it again.',
+      'Fetches one public web page and returns its text, with the final URL, status code and ' +
+      'content type. Use it to read a page that web.search found or a URL {{ owner.name }} ' +
+      'gave you. An image comes back as a picture you can see, and a binary file comes back ' +
+      'with no text. Each link in the text shows as an ID, such as [L12], or [L40 · ' +
+      'example.org/docs/…] for another site, and you pass that ID as link to open the page. A ' +
+      'long page comes in parts, and the result gives the page ID, the part and the count of ' +
+      'parts, so you can read another part or search the page without fetching it again. Link ' +
+      'and page IDs last for this session only. A GitHub file, an npm or PyPI package or a ' +
+      'Wikipedia article comes back in its raw or JSON form, and url shows what was fetched. A ' +
+      'page this session fetched a few minutes earlier comes back as the stored copy, with ' +
+      'isCached true. isTruncated true means the page passed the size limit, so no part holds ' +
+      "its end. blocked gives the reason when the site's bot protection answered in place of " +
+      'the page, which no retry gets past. It refuses a URL that holds a secret, and a site ' +
+      '{{ owner.name }} blocked.',
     input: webFetchInput,
     output: webFetchOutput,
     declaration: {

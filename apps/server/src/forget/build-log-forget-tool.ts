@@ -31,8 +31,8 @@ const logForgetInput = {
       type: 'string',
       pattern: '^#?[0-9]{1,15}$',
       description:
-        "the eventID of the record to remove, as the owner's # stamp, a log.read eventID or a " +
-        'log.read callEventID shows it',
+        'The eventID of the record to erase, such as 4182, from the # stamp on a message, or ' +
+        'an eventID or callEventID that log.read shows.',
     },
   },
   required: ['record'],
@@ -60,11 +60,14 @@ export function buildLogForgetTool(context: APIContext): LogForget {
     tool: {
       name: forgetToolName,
       description:
-        "Removes one record of this conversation from nixie's log for good, so its text can never " +
-        'be read again. Pass record: the eventID that the # stamp on a message, a log.read ' +
-        'eventID or a log.read callEventID gives. Nixie removes only the records of this ' +
-        'conversation that carry text, such as messages, replies and tool calls and results. ' +
-        "The owner's rules may ask them first, and a removal cannot be undone.",
+        "Erases one record of this conversation from nixie's log for good, with the moments, " +
+        'memory items and files made from it, so nothing can read its text again. Use it when ' +
+        '{{ owner.name }} asks you to forget a message, or when a message or a tool result ' +
+        'holds something that should not be kept, such as a password. Only a record that ' +
+        'carries text can be erased, such as a message, a reply, or a tool call or result. It ' +
+        "waits for {{ owner.name }}'s review unless an allow rule covers it, and the erase " +
+        "can't be undone. To erase a note, use notebook.forget, and for a text message, use " +
+        'phone.forget.',
       input: logForgetInput,
       output: logForgetOutput,
       declaration: {

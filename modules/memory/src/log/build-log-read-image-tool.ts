@@ -9,14 +9,16 @@ const logReadImageInput = {
     eventID: {
       type: 'string',
       pattern: '^#?[1-9][0-9]{0,14}$',
-      description: 'the eventID of the message that holds the image',
+      description:
+        'The eventID of the message that holds the image, as log.read shows it, such as 4182.',
     },
     number: {
       type: 'integer',
       minimum: 1,
       maximum: 100,
       description:
-        'the n of the image in that message, from its <dropped-image> marker, a moment.read record or a memory.recall item',
+        'Which image of that message, from 1, as its <dropped-image> marker, a moment.read ' +
+        'record or a memory.recall item numbers it, such as 2.',
     },
   },
   required: ['eventID', 'number'],
@@ -43,12 +45,12 @@ export function buildLogReadImageTool(log: Pick<Log, 'deploymentKey' | 'writer'>
   return {
     name: 'log.read_image',
     description:
-      'Shows you one image the owner attached to a message of the thread that log.read reads, by the eventID ' +
-      'of the message and the number of the image: the n of its <dropped-image> marker (log.read), or ' +
-      'the n an image of a moment.read record or a memory.recall item names. Open an image only when seeing it would change your ' +
-      'answer. It returns image unavailable once the owner forgot the message, when the ' +
-      "message holds no such image of the owner's, or when this session already holds as many " +
-      'images as it can take.',
+      'Shows you one image {{ owner.name }} attached to a message in this conversation. Use it ' +
+      'when a <dropped-image> line in log.read, a moment.read record or a memory.recall item ' +
+      'points at an image and seeing it would change your answer, because each image takes ' +
+      'room this session has little of. To keep a photo, so you can edit it or draw from it, ' +
+      'use image.import. It returns image unavailable when the message was forgotten or holds ' +
+      'no such image, or when this session holds as many images as it can take.',
     input: logReadImageInput,
     output: logReadImageOutput,
     declaration: {

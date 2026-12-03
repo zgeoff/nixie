@@ -14,6 +14,7 @@ import { buildListedRefusal } from './build-listed-refusal';
 import { collectImageProfiles } from './collect-image-profiles';
 import { convertToPng } from './convert-to-png';
 import { drawArguments } from './draw-arguments';
+import { imageIDInput } from './image-id-input';
 import { imageLimits } from './image-limits';
 import { formatImageSize, imageSizes } from './image-size';
 import type { ImageSize } from './image-size';
@@ -38,29 +39,37 @@ const drawInput = {
       type: 'string',
       minLength: 1,
       maxLength: imageLimits.maxPromptLength,
-      description: 'what to draw, or with `from`, the one change to make',
+      description:
+        'What to draw, such as "a lighthouse at dusk in watercolour". With from, the one change ' +
+        'to make, such as "make the sky stormy".',
     },
     size: {
       type: 'string',
       enum: [...imageSizes],
-      description: 'the size of a new image; 1024x1024 when left out',
+      description:
+        "The new picture's size in pixels. Leave it out for 1024x1024, and always with from, " +
+        'because an edit takes its size from its source.',
     },
     from: {
-      type: 'string',
-      minLength: 1,
-      description: 'the image to edit; the edit comes back at its size',
+      ...imageIDInput,
+      description:
+        'The ID of the stored image to edit, such as k3v9q2m7xa, from any conversation. Leave ' +
+        'it out to draw a new picture.',
     },
     profile: {
       type: 'string',
       minLength: 1,
-      description: 'a key of the configured profiles; the default profile when left out',
+      description:
+        "The profile to draw with, from the profiles at the end of the tool's description. Leave " +
+        'it out for the default profile.',
     },
     references: {
       type: 'array',
       maxItems: imageLimits.maxReferences,
       items: { type: 'string', minLength: 1 },
       description:
-        'up to 4 image IDs the provider sees beside the prompt, so a subject stays the same',
+        'Up to 4 image IDs the provider sees beside the prompt, so a person or a thing looks the ' +
+        'same across pictures. Leave it out for none.',
     },
   },
   required: ['prompt'],
@@ -129,13 +138,14 @@ export function buildImageDrawTool(options: ImageToolOptions): ToolDefinition {
 }
 
 const drawDescription =
-  'Draws a picture from a prompt, or with `from` edits an image you drew or imported, one change ' +
-  'at a time. nixie keeps every picture it gets back and sends the stored bytes with each edit, ' +
-  'so name the image to edit in `from`. `references` are up to 4 image IDs that the provider ' +
-  'sees beside the prompt, so a subject stays the same. The picture shows beside the result. A ' +
-  'call is paid. A provider can refuse a prompt: the refusal, like every other failed draw, lists ' +
-  'the profiles with their models, and you choose whether to retry on one. A draw that names a ' +
-  'photo of the owner is sent to the provider only when the owner allows it.';
+  'Draws a new picture from a prompt, or edits a stored image one change at a time, and ' +
+  'returns the new image with its ID. Use it when {{ owner.name }} asks for a picture, or a ' +
+  'change to one. To edit, name the image in from, because each edit starts from the stored ' +
+  "picture and never from your memory of it. To bring in a photo or a code run's picture " +
+  'first, use image.import. Each call costs money and counts against a daily and a monthly ' +
+  'budget. When a provider refuses a prompt or a draw fails, the result lists the profiles, ' +
+  'and you decide whether to try another. A draw from a photo of {{ owner.name }} sends it to ' +
+  "the provider, which {{ owner.name }}'s rules may ask about.";
 
 function formatDrawDescription(images: ImagesConfig): string {
   const lines = collectImageProfiles(images).map((entry) => `${entry.profile}: ${entry.model}`);

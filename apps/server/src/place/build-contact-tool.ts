@@ -11,13 +11,25 @@ export function buildContactTool(readContext: () => PlaceContext): ToolDefinitio
   return {
     name: 'contact.mark_known',
     description:
-      'Proposes a destination as a known contact, so a later send to it passes the destination ' +
-      'limits. The destination is an address, a number, a handle or a site.',
+      'Asks {{ owner.name }} to mark an address, a number, a handle or a site as a known ' +
+      'contact, and returns its place ID once they approve. A send to a known contact passes ' +
+      'the limits on new destinations. Use it when {{ owner.name }} wants you to write to ' +
+      "someone regularly, or a send was held because the destination wasn't known. It always " +
+      "waits for {{ owner.name }}'s review, because it widens where you can send.",
     input: {
       type: 'object',
       properties: {
-        destination: { type: 'string', description: 'the address, number or handle to mark' },
-        name: { type: 'string', description: 'what to call the contact' },
+        destination: {
+          type: 'string',
+          description:
+            'The address, number, handle or site to mark, such as sam@example.org or ' +
+            '+447700900123.',
+        },
+        name: {
+          type: 'string',
+          description:
+            'What to call the contact, such as "Sam (plumber)". Leave it out for no name.',
+        },
       },
       required: ['destination'],
       additionalProperties: false,

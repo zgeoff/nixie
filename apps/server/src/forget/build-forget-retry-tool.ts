@@ -7,10 +7,10 @@ export function buildForgetRetryTool(readPort: () => ErasureStuckPort | null): T
   return {
     name: 'forget.retry',
     description:
-      'Runs each stuck forget again, which is a forget that stayed open past the stuck ' +
-      'threshold. It erases only what the owner or you already chose to forget, and needs no ' +
-      'approval. The result lists the forgets that are still open after the retry, in the form ' +
-      'of forget.list_stuck. Tell the owner about any that remain.',
+      'Runs the cleanup of each stuck forget again, and returns the forgets still open after ' +
+      'it, as forget.list_stuck lists them. Use it when forget.list_stuck shows a stuck ' +
+      'forget. It erases only what you or {{ owner.name }} already chose to forget, so it ' +
+      "needs no one's review. Tell {{ owner.name }} about any forget that stays stuck.",
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: stuckForgetsOutput,
     declaration: {
