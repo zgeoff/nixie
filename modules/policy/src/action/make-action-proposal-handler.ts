@@ -102,6 +102,12 @@ export type BodyFields =
 
       // the package that a package install adds
       readonly package?: ProposalBody['package'];
+
+      // what a code run gets: its sandbox, network and grants
+      readonly code?: ProposalBody['code'];
+
+      // the names of call inputs that the card leaves out of its fields, such as a program text
+      readonly hiddenFields?: readonly string[];
     }
   | { readonly status: 'unreadable' };
 
@@ -281,6 +287,7 @@ function toBody(
   const own = extra.status === 'fields' ? extra.sentence : undefined;
   const sentence = own ?? buildActionProposalSentence(payload.tool, payload.effects, destinations);
   const offer = buildCardPlaceOffer(destinations);
+  const hidden = extra.status === 'fields' ? (extra.hiddenFields ?? []) : [];
   const proposed = payload.tool === 'place.propose' ? parseProposedPlaces(erasable.input) : null;
 
   return {
@@ -302,7 +309,9 @@ function toBody(
         : `${sentence} ${capitalize(payload.budgetReached)}`,
     fields: {
       ...Object.fromEntries(
-        Object.entries(erasable.input).map(([name, value]) => [name, toFieldText(value)]),
+        Object.entries(erasable.input)
+          .filter(([name]) => !hidden.includes(name))
+          .map(([name, value]) => [name, toFieldText(value)]),
       ),
       ...(extra.status === 'fields' ? extra.fields : {}),
     },
@@ -313,6 +322,7 @@ function toBody(
     ...(extra.status === 'fields' && extra.images !== undefined ? { images: extra.images } : {}),
     ...(extra.status === 'fields' && extra.screen !== undefined ? { screen: extra.screen } : {}),
     ...(extra.status === 'fields' && extra.package !== undefined ? { package: extra.package } : {}),
+    ...(extra.status === 'fields' && extra.code !== undefined ? { code: extra.code } : {}),
     approveLabel:
       (extra.status === 'fields' ? extra.approveLabel : undefined) ??
       buildActionApproveLabel(payload.tool, destinations[0]),

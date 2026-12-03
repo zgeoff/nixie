@@ -15,10 +15,18 @@ async function setupTest() {
 
   return {
     memory,
-    readFields: (request: Parameters<ReturnType<typeof bodyFieldReaders.list>[number]>[1]) => {
-      const [readMail] = bodyFieldReaders.list();
+    readFields: async (
+      request: Parameters<ReturnType<typeof bodyFieldReaders.list>[number]>[1],
+    ) => {
+      for (const readFields of bodyFieldReaders.list()) {
+        const result = await readFields(memory.log, request, 'UTC');
 
-      return readMail?.(memory.log, request, 'UTC');
+        if (result.status === 'fields') {
+          return result;
+        }
+      }
+
+      return { status: 'none' };
     },
   };
 }
@@ -76,8 +84,17 @@ test('it lists each file of a mail send by name and size on the card', async () 
   });
 });
 
-test('it adds no mail reader while the mail section is absent', () => {
+test('it adds no field to a mail send while the mail section is absent', async () => {
+  const ctx = await setupTest();
+
   fillBodyFieldReaders({ wake_rules: { reply_expiry: 604_800_000 } });
 
-  expect(bodyFieldReaders.list()).toStrictEqual([]);
+  const fields = await ctx.readFields({
+    tool: 'mail.send',
+    thread: 'conversation',
+    input: { to: ['hello@library.example.org'], subject: 'A question', text: 'Hello.' },
+    callSequence: 1,
+  });
+
+  expect(fields).toStrictEqual({ status: 'none' });
 });

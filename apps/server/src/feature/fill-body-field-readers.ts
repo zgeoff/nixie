@@ -1,8 +1,10 @@
 import type { BodyFieldReader } from '@heynixie/api';
 import { bodyFieldReaders } from '@heynixie/api';
+import { buildCodeRunBodyFields } from '@heynixie/connectors/code';
 import { readPackageBodyFields } from '@heynixie/devices';
 import { readGoogleBodyFields } from '@heynixie/google';
 import { readMailBodyFields } from '@heynixie/mail';
+import type { BodyFieldsRequest } from '@heynixie/policy/action';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
 import { buildMailFileReader } from '../mail/build-mail-file-reader';
 
@@ -16,7 +18,8 @@ interface BodyFieldReadersConfig {
 }
 
 // Fills the list of readers that add fields to an action's card with the readers of the features
-// that are on, and empties it when none is. It runs before any part starts.
+// that are on, and the reader of a code run, which stays on so that a stored code.run proposal keeps
+// its block when the code section leaves the config. It runs before any part starts.
 export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
   const readers: readonly BodyFieldReader[] = [
     ...(config.google === undefined
@@ -26,6 +29,7 @@ export function fillBodyFieldReaders(config: BodyFieldReadersConfig): void {
             readGoogleBodyFields(buildGoogleToolkit(), ...args),
         ]),
     ...(config.devices === undefined ? [] : [readPackageBodyFields]),
+    (_log: unknown, request: BodyFieldsRequest) => Promise.resolve(buildCodeRunBodyFields(request)),
     ...(config.mail === undefined || config.wake_rules === undefined
       ? []
       : [buildMailBodyFieldReader(config.wake_rules.reply_expiry)]),

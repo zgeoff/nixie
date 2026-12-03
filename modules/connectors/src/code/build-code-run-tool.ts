@@ -2,6 +2,7 @@ import type { Clock } from '@heynixie/clock';
 import type { Logger } from '@heynixie/logger';
 import type { SandboxAdapter } from '@heynixie/sandbox';
 import type { JsonSchema, ToolDefinition } from '@heynixie/tools/definition';
+import { codeRunGrants } from './code-run-grants';
 import { codeRunLanguages } from './code-run-input';
 import { codeRunLimits } from './code-run-limits';
 import { codeRunToolName } from './code-run-tool-name';
@@ -111,10 +112,12 @@ const codeRunOutput = {
 
 const codeRunDescription =
   'Runs a short program, such as a calculation, a file conversion or a chart, and returns its ' +
-  'output and the files it wrote. Each call runs in a fresh sandbox that nixie destroys when the ' +
-  'call returns, so nothing carries over between calls except files, which a later call reads ' +
-  "by file ID. The program has no network, no credentials and no route to nixie's tools; it " +
-  'gets outside data only through the files input. The image holds Python 3.13 with numpy, ' +
+  `output and the files it wrote. Each call runs in ${codeRunGrants.runsIn}, so nothing ` +
+  'carries over between calls except files, which a later call reads by file ID. The program ' +
+  `has network ${codeRunGrants.network}, credentials ${codeRunGrants.credentials} and no route ` +
+  "to nixie's tools; it gets outside data only through the files input, and it reads each " +
+  `skill you name ${codeRunGrants.skills}. ` +
+  'The image holds Python 3.13 with numpy, ' +
   'pandas, scipy, duckdb, matplotlib with Pillow, openpyxl, pdfplumber and python-docx; Bun, ' +
   'which runs javascript and typescript; and bash, sqlite, jq, ripgrep, git and the common file ' +
   'and text tools. It holds no package installer, so nothing can be installed, and it holds no ' +

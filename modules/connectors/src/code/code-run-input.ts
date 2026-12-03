@@ -32,6 +32,14 @@ const codeRunInputSchema = z.strictObject({
   skills: z.array(z.string().min(1)).max(10).optional(),
 });
 
+// The input's shape, which the tool's schema also states: the fields, the path pattern and the
+// limits, with none of the rules across files. Null when the shape is wrong.
+export function parseCodeRunShape(raw: unknown): z.infer<typeof codeRunInputSchema> | null {
+  const parsed = codeRunInputSchema.safeParse(raw);
+
+  return parsed.success ? parsed.data : null;
+}
+
 export type CodeRunInputParse =
   | { readonly kind: 'ok'; readonly input: CodeRunInput }
   | { readonly kind: 'refused'; readonly message: string };

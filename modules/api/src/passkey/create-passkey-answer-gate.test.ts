@@ -215,6 +215,40 @@ test('#approvals.answerProposal approves an always-ask row on a passkey assertio
   ]);
 });
 
+test('#approvals.answerProposal approves an always-ask row from a session that another device got by code enrolment, on a passkey that the laptop registered', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });
+  const issued = await ctx.client.sessions.issueCode({ clientActionID: crypto.randomUUID() });
+
+  const enrolled = await buildTestClient(ctx.api.url, undefined, ctx.origin).sessions.enrol({
+    clientActionID: crypto.randomUUID(),
+    code: issued.code,
+    deviceName: 'tablet',
+    tokenDelivery: 'bearer',
+  });
+
+  invariant(typeof enrolled.token === 'string', 'a bearer enrolment returns a token');
+
+  const tabletClient = buildTestClient(ctx.api.url, enrolled.token, ctx.origin);
+
+  const row = await ctx.createAlwaysAskRow();
+
+  const target = { kind: 'answer', ...row, choice: 'approve' } as const;
+
+  const optionsIssued = await tabletClient.passkeys.challenge({ for: target });
+  const passkey = await seeded.authenticator.assert(optionsIssued.options, { origin: ctx.origin });
+
+  const result = await tabletClient.approvals.answerProposal({
+    proposalID: row.proposalID,
+    actionHash: row.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+    passkey,
+  });
+
+  expect(result.state).toBe('approved');
+});
+
 test('#approvals.answerProposal approves a lifting row on a passkey assertion', async () => {
   const ctx = await setupTest();
   const seeded = await seedPasskey(ctx.api.context, { caller: ctx.laptop.caller });

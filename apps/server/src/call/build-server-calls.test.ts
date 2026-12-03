@@ -394,3 +394,52 @@ test('it wires the GPT-Live adapter when the voice credential is set, so a start
 
   expect(refused).rejects.toMatchObject({ code: 'VOICE_PRICE_MISSING' });
 });
+
+test('it leaves the proposal of the call thread pending and queues no action when the user says yes on a call', async () => {
+  const ctx = await setupTest();
+
+  ctx.nixie.guest.addKindReplies(
+    'worker',
+    {
+      toolUse: {
+        name: 'computer.run',
+        input: { command: 'touch plan.txt' },
+      },
+    },
+    { text: 'That needs your approval.' },
+    { text: 'Noted.' },
+  );
+
+  const started = await ctx.api.client.calls.start({ clientActionID: crypto.randomUUID() });
+
+  await ctx.api.client.calls.connect({ callID: started.callID, sdpOffer: 'offer' });
+
+  ctx.speech.emit('fake-session-1', {
+    kind: 'hand_off',
+    handOffID: 'h1',
+    request: 'make a plan file',
+  });
+
+  await waitForCondition(() => ctx.readAnswers().length === 1);
+
+  ctx.speech.emit('fake-session-1', { kind: 'heard', text: 'yes', startedAtMs: 0, endedAtMs: 400 });
+  ctx.speech.emit('fake-session-1', { kind: 'hand_off', handOffID: 'h2', request: 'yes' });
+
+  await waitForCondition(() => ctx.readAnswers().length === 2);
+
+  const listed = await ctx.api.client.approvals.listItems();
+
+  ctx.nixie.signalStop();
+
+  const stopped = await ctx.nixie.waitForExit();
+
+  expect(listed.items.map((item) => [item.proposal.thread, item.proposal.state])).toStrictEqual([
+    [started.thread, 'pending'],
+  ]);
+
+  expect(
+    stopped.records.filter(
+      (record) => record.kind === 'action.queued' && record.thread === started.thread,
+    ),
+  ).toStrictEqual([]);
+});
