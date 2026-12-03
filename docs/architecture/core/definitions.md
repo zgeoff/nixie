@@ -757,10 +757,10 @@ first result.
 
 ## The snapshot hash
 
-The snapshot hash is the hash of one canonical form of the definitions in force. The persona enters
-that form by its own hash, its persona version, after nixie normalises it to Unicode NFC with LF
-line endings, no byte order mark and exactly one final newline. Trailing spaces stay, because two of
-them end a markdown line with a break.
+The snapshot hash is the SHA-256 hash of one canonical form of the definitions in force. The persona
+enters that form by its own hash, its persona version, after nixie normalises it to Unicode NFC with
+LF line endings, no byte order mark and exactly one final newline. Trailing spaces stay, because two
+of them end a markdown line with a break.
 
 Each skill enters by its name, its skill hash and its origin (definitions, vendored or nixie), with
 the approval ID of a skill that nixie wrote, sorted by name, so a change to any skill gives a new

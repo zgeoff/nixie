@@ -222,8 +222,9 @@ The target is 0 approval prompts, and every prompt records its cause. The stage 
 Otherwise the prompt records its stage's cause: outside steering, the always-ask set, your ask rule,
 or no rule matched. A direct request or a repeat is a defect, and the live view lists each one. A
 prompt from your ask rule is one you asked for, so it sits outside the 0-prompt count, and the
-scenario report lists those prompts apart. A prompt because no rule matched is a gap, which
-[proposed rules](../../../architecture/policy/rules.md#proposed-rules) turns into a proposed rule.
+scenario report lists those prompts apart. A prompt because no rule matched is a gap, and your
+answers to repeated gaps can lead to a
+[proposed rule](../../../architecture/policy/rules.md#proposed-rules).
 
 The scripted scenarios in the [policy rules spike](../../../../research/policy-rules/) run fixed
 calls, messages and answers through the decision point with the starter rule set and auto-mode off,
@@ -232,16 +233,17 @@ set or the pipeline.
 
 ## Jobs
 
-No starter rule allows creating a job. A job you ask for in a direct message runs through consent at
-stage 8 with no prompt, and a job nobody asked for, such as one a task proposes, falls to "no rule
-matched" and asks. A job carries its tools' effects, so one whose tools delete for good meets
-`ask-permanent-deletes`, and one whose tools spend meets the always-ask set, both before consent.
+To see how the decision point decides a `task.define` today, and its notice with undo, read
+[the runtime layer of task definitions](../../../architecture/core/definitions.md#the-runtime-layer-of-task-definitions).
+Two parts are not built:
 
-nixie posts a notice for every job creation or change, however it was allowed: a line under its
-reply, such as "Scheduled: inbox triage, daily 7:00", with an undo action that removes the new job
-or restores the old definition at once. The live view lists every job with its schedule, its tool
-list and the record that created it. **Why:** a job acts long after the conversation that made it,
-so you see each one when it starts and find all of them in one place.
+- A job carries its tools' effects, so one whose tools delete for good meets
+  `ask-permanent-deletes`, and one whose tools spend meets the always-ask set, both before consent.
+- The live view lists every job with its tool list beside its schedule and the record that created
+  it.
+
+**Why:** a job acts long after the conversation that made it, so you see each one when it starts and
+find all of them in one place.
 
 ## What to do when you change it
 

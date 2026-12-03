@@ -26,9 +26,10 @@ A rules file maps each rule ID to its rule, and each ID belongs to one rule acro
 rule that nixie adds while it runs takes an ID from how it was made:
 
 - A rule made by Always allow on an approval card takes the tool name as a slug with the action
-  proposal's short ID, such as `mail-send-q4n8v2hw6t`.
-- An approved [proposed rule](#proposed-rules) takes `proposed-<short ID>`.
-- A [mandate](#mandates) rule takes `<mandate ID>-<number>`.
+  proposal's short ID, such as `mail-send-q4n8v2hw6t`. A tool in a group that shares one rule, such
+  as the screen acts of the computer, takes the group's name, such as `computer-screen-acts`.
+- An approved [proposed rule](#proposed-rules) and a [mandate](#mandates) rule take the IDs that
+  those sections describe.
 
 Every field but the outcome is optional, and a field that is missing matches every call:
 
@@ -179,8 +180,8 @@ Because the seed trusts the repo:
   [passkey check](passkeys.md#which-answers-take-the-passkey). The same change made inside nixie
   still takes the passkey, in the `always_ask` risk class for a budget raise and the `lifting` risk
   class for a lift.
-- The seed applies every widening that the repo holds. To keep a widening out, remove it from the
-  repo.
+- The seed applies every widening that the repo holds to the seeded version, unless a runtime change
+  on that rule stays in force over it, as the next list describes.
 - A nixie release can drop an effect from a tool's declaration, and the next seed applies the drop
   with no ask.
 
@@ -197,23 +198,27 @@ moved since:
 A seed of the definitions in force skips the repo and reads the snapshot already in force. A runtime
 change, an approved proposal and a resolved conflict each take effect at once through one, as
 [skills that nixie wrote](../core/definitions.md#skills-that-nixie-wrote) do. Each rule has a
-revision, which goes up by one each time its version in force changes, and a decision names the rule
-and the revision that decided it. A log reset keeps the rule store, and the seed after the reset
-restores the rules of the snapshot in force, as [seeding](../core/definitions.md#seeding) describes.
+revision, which goes up by one each time the hash of its canonical form changes. The rule store
+keeps that hash beside the revision number, and the time the rule first entered the store. A
+decision names the rule and the revision that decided it. A log reset keeps the rule store, and the
+seed after the reset restores the rules of the snapshot in force, as
+[seeding](../core/definitions.md#seeding) describes.
 
 The [snapshot hash](../core/definitions.md#the-snapshot-hash) covers each rule in force with its
 revision, its origin and its runtime change. The `rule_fires` projection keeps when each rule last
-decided a call, from the decision records, and `nixie rules list` shows it. That time stays out of
-the snapshot hash, because it changes with no edit to the rule.
+decided a call, from the decision records, and `nixie rules list` shows it.
 
 ## The starter rules
 
 The Compose recipe ships the starter rules in
 [`starter.yaml`](../../../deploy/compose/definitions/rules/starter.yaml) of its definitions
-scaffold. The user copies them into their own definitions repo and edits them there, and the first
-seed applies every one. nixie builds no rule into its code, because a rule is data the user owns.
-The rules allow most calls, because the
-[always-ask set and the destination limits](decision-point.md) still hold whatever a rule says:
+scaffold, whose manifest sets format 3, the first
+[format](../core/definitions.md#the-definitions-format) that applies rule files. The user copies
+them into their own definitions repo and edits them there, and the first seed applies every one.
+Apart from the queue check rule that the [snapshot hash](../core/definitions.md#the-snapshot-hash)
+names, nixie builds no rule into its code, because a rule is data the user owns. The rules allow
+most calls, because the [always-ask set and the destination limits](decision-point.md) still hold
+whatever a rule says:
 
 | Rule                          | Outcome | Matches                                                                         |
 | ----------------------------- | ------- | ------------------------------------------------------------------------------- |
@@ -235,9 +240,9 @@ The rules allow most calls, because the
 
 There are 11 `allow-shell-<command>` rules, one each for `cat`, `df`, `du`, `grep`, `head`, `ls`,
 `pwd`, `stat`, `tail`, `wc` and `which`, the shell commands that only read, as
-[reads and acts](../connectors/computer.md#reads-and-acts) describes. A call with an effect that no
-starter rule names gets no verdict, so it asks. No starter rule names `memory_write`, so every
-memory write runs the full [content gate](../memory/writes.md#the-content-gate).
+[reads and acts](../connectors/computer.md#reads-and-acts) describes. To find which starter rule
+reaches a tool, read the doc of that tool, such as [the coding tools](../core/coding-tasks.md) or
+[memory writes](../memory/writes.md#rules-on-memory-writes).
 
 ## Proposed rules
 
@@ -365,10 +370,11 @@ and leaves a merged one as it is.
 The export edits the rules files in place: it replaces or removes the top-level block of each
 changed rule, and appends a new rule to `rules/nixie.yaml`. Every other line, comments included,
 stays as the user wrote it, and a file that a removal leaves empty is deleted. The pull request's
-body lists each change as its sentence, who made it and why. An export to definitions below format 3
-fails and opens no pull request, because those formats apply no rule file. An export that would edit
-a prompt part under `rules/`, such as a `rules/nixie.yaml` that the `prompts:` map names, fails the
-same way.
+body lists each change as its sentence, who made it and why. Before it opens a pull request, the
+export parses the definitions with its edits applied, and stops when that parse fails. An export to
+definitions below format 3 fails and opens no pull request, because those formats apply no rule
+file. An export that would edit a prompt part under `rules/`, such as a `rules/nixie.yaml` that the
+`prompts:` map names, fails the same way.
 
 The pull request opens for "always allow", for an accepted proposed rule, and for a runtime edit or
 delete. It never opens for a one-off approval, a reject or a defer. Nothing waits on the merge: each
