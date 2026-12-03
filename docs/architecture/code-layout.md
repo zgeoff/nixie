@@ -73,11 +73,12 @@ that adds record kinds augments `@heynixie/log/records`, which re-exports the re
 
 A package whose helpers other packages' tests use also lists `./test-utils`, pointing at
 `./src/test-utils/index.ts`, beside its area subpaths or its `.`. A few packages list other subpaths
-for tests the same way: `./mocks` for an adapter's stand-in server, `./fake` for a stand-in module
-and `./test-build` for the test build's hooks. A package that nothing imports, such as the fetch
-guest or the root suites, has no `exports` map. An `exports` map refuses every subpath it does not
-list, and `turbo boundaries` refuses a relative path into another package, so no package but a spike
-imports another package's internal files.
+for test code. An adapter lists `./mocks` for the URL and the data of its mock API, the phone module
+lists `./fake` for its stand-in phone provider, and the connections and credentials modules list
+`./test-build` for the stores that the server's test build composes. A package that nothing imports,
+such as the fetch guest or the root suites, has no `exports` map. An `exports` map refuses every
+subpath it does not list, and `turbo boundaries` refuses a relative path into another package, so no
+package but a spike imports another package's internal files.
 
 Every external version lives once, in the root `workspaces.catalog`. A package writes `"catalog:"`
 for an external dependency and `"workspace:*"` for an internal one, and pins no version itself. The

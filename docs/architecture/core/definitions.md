@@ -94,10 +94,10 @@ these files, and the seed lists as unapplied each file from a format later than 
   unapplied, and never refuses the repo over it.
 - Format 6: each `mcp/<server>.yaml` file as the
   [overrides](../connectors/mcp-proxy-declarations.md#override-files) of one MCP server's tools. The
-  seed reads the folder only when the config has an `mcp` section, and it refuses the repo over an
-  override file with a fault, or one that is not UTF-8 text, because a dropped override leaves its
-  tool under the declaration its annotations make. With no `mcp` section, the files in the folder
-  stay unapplied, and a manifest can still keep a prompt part under `mcp/`.
+  seed applies these files only when the config has an `mcp` section, and it refuses the repo over
+  an override file with a fault, or one that is not UTF-8 text, because a dropped override leaves
+  its tool under the declaration its annotations make. With no `mcp` section, the files in the
+  folder stay unapplied, and a manifest can still keep a prompt part under `mcp/`.
 - Format 7: `places.yaml`, a list of `place`, `trust` (`blocked`, `known`, `read` or `act`) and an
   optional `name`. A `place` is a site or a mail domain, with a leading `*.` for its subdomains. The
   seed adds each listed place to the [directory](../policy/places.md), removes one that it added and
@@ -114,9 +114,9 @@ describe. The seed applies no file outside the formats above, and lists each suc
 as unapplied. The seed refuses the repo over an unapplied YAML or JSON file that does not parse,
 except a file under `tasks/` from format 4 on and a file in the folder of a section, such as
 `voice/`. A section that the deployment holds judges its own files, as the voice section does, and
-the seed lists the folder of a section that the deployment leaves out without reading it. The `mcp/`
-folder is the exception: the seed always reads it, so a prompt part there still loads, and its
-override files stay unapplied while the deployment has no `mcp` section.
+the seed lists the folder of a section that the deployment leaves out without reading it. The seed
+reads the `mcp/` folder even when the deployment leaves out the `mcp` section, so a prompt part
+there loads, and the override files there stay unapplied.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
@@ -156,14 +156,14 @@ error lists each file with its fault:
 4. A vendored skill's files hash to the skill hash in its entry in `skills/skills.lock.json`, and
    every entry matches a skill folder.
 
-A skill's skill hash is the content hash computed over its own folder, with each path relative to
-that folder, and a lock entry stores it in its `contentHash` field. The user computes it by hand
-from a checkout with the snippet in [vendoring a skill](../../guides/vendoring-a-skill.md). A skill
-with a lock entry is vendored, and any other skill is the user's own. Each skill version lives under
-its skill hash with its frontmatter and its files, and the version stays after a later seed changes
-the skill, so a task pinned to it keeps reading it. A new or changed skill applies with the seed,
-with no confirmation, because a skill widens nothing. The seed's record lists the skills it added,
-changed and removed against the definitions it replaced, as the skill notice.
+The skill hash is the content hash of a skill's own folder, with each path relative to that folder,
+and a lock entry stores it in its `contentHash` field. The user computes it by hand from a checkout
+with the snippet in [vendoring a skill](../../guides/vendoring-a-skill.md). A skill with a lock
+entry is vendored, and any other skill is the user's own. Each skill version lives under its skill
+hash with its frontmatter and its files, and the version stays after a later seed changes the skill,
+so a task pinned to it keeps reading it. A new or changed skill applies with the seed, with no
+confirmation, because a skill widens nothing. The seed's record lists the skills it added, changed
+and removed against the definitions it replaced, as the skill notice.
 
 The seed stores the conversation's skill list from the manifest's `skills` field, and the list holds
 every skill when the field is unset. A listed name with no skill folder fails the snapshot, because
