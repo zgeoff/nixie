@@ -26,9 +26,9 @@ as the objects.
 Litestream reads the live database and its write-ahead log, so its container mounts the whole data
 directory. Litestream never takes the
 [writer lock](../../../architecture/core/database.md#the-single-writer) and never writes nixie's
-tables: the only transaction it opens writes its own `_litestream_lock` table, and it rolls that
-back. Its WAL checkpoints go through SQLite's own locks, which hold because both containers run on
-one kernel. The replica stage's spike sets nixie's checkpoint settings beside it.
+tables: its own transactions write only its `_litestream_` tables. Its WAL checkpoints go through
+SQLite's own locks, which hold because both containers run on one kernel. The replica stage's spike
+sets nixie's checkpoint settings beside it.
 
 Litestream never replicates `keys.db`, because its retained history would keep deleted keys. Hourly
 key snapshots alone would leave new encrypted items unrecoverable for up to an hour after host loss,

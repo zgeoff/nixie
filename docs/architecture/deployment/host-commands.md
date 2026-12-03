@@ -147,10 +147,10 @@ creates, which a deployment then uploads as one snapshot. It refuses a directory
 backups never write into one directory. It runs in any container of nixie's image that mounts the
 data directory and the configuration, beside a live server or with none, and never waits on the
 writer. Each copy is SQLite's VACUUM INTO, which writes one consistent copy from a single read
-transaction while writers go on. SQLite's online backup API would restart its copy each time another
-connection writes, so a busy database could hold a backup back without limit. The copy holds the
-rows still in the writer's write-ahead log, and the other files in the data directory, such as the
-pre-migration copies and the control socket, stay out of the backup.
+transaction while writers go on. SQLite's online backup API copies in steps, and restarts the copy
+when another connection writes between steps, so a busy database could hold a backup back without
+limit. The copy holds the rows still in the writer's write-ahead log, and the other files in the
+data directory, such as the pre-migration copies and the control socket, stay out of the backup.
 
 The two copies have to match: the `keys.db` copy holds the key of every record the `nixie.db` copy
 keeps readable. The writer creates a record's key before it commits the record, and commits a forget
