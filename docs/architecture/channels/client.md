@@ -160,8 +160,8 @@ fill the slots and queue each later request. Serve nixie over HTTP/2.
 
 - **A topic invalidates its reads.** A `changed` event invalidates the reads under its topic's
   query-key root. While the stream works, set no poll on a read that a topic covers. Two reads break
-  this rule: `spend.counts` polls every 15 s, and the task list reads again at its `changesAt`. See
-  [Live updates](./live-updates.md#topics) for the topic roots and their reads.
+  this rule: `spend.counts` polls on a fixed interval, and the task list reads again at its
+  `changesAt`. See [Live updates](./live-updates.md#topics) for the topic roots and their reads.
 - **A read in flight gives way to a new one.** An invalidation cancels a read of that topic that is
   in flight and reads again, so the page never keeps an answer from before the change.
 - **A first open or a reconnect invalidates every topic,** because a `changed` event carries no
@@ -677,10 +677,11 @@ Every card shows the proposal's task when the proposal has one, and, while the p
 when it lapses. A routine card has a plain border and no label. An always-ask card has a heavy
 border and the label "Always asks", and a lifting card has an inverted frame and the label "Lifts
 the always-ask set". A rule proposal or a mandate is a lifting card when one of its rules allows
-with a lift or an always-ask effect, and an always-ask card otherwise. A `code.run` card also shows
-where the code runs, its network, its credentials, the skills it reads, and each input file it gets,
-by path and source. The card reads them from the `code` block of the proposal's body, and never
-shows the program or a file's contents.
+with a lift or an always-ask effect, and an always-ask card otherwise.
+
+A `code.run` card also shows where the code runs, its network, its credentials, the skills it reads,
+and each input file it gets, by path and source. The card reads them from the `code` block of the
+proposal's body, and never shows the program or a file's contents.
 
 The card shows the approve label on its Approve button, and offers only the choices the host lists.
 A lifting row shows the rule's bounds before Approve takes effect. Always allow shows the rule it
