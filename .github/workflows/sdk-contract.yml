@@ -1,15 +1,17 @@
 # Runs the test:model-api lane on a pull request that changes the @anthropic-ai/claude-agent-sdk
 # version, and reports it as the sdk-contract check. The lane runs Claude Haiku through OpenRouter,
-# pinned to the Anthropic provider. The tests that need an imp broker skip, because the job leaves
-# NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. On any other pull request the job
-# passes without running the lane. On a fork's bump it passes with a warning, because a fork gets
-# no secrets. On a bump with no OPENROUTER_API_KEY secret it fails. The check is optional: never
-# add it to the required checks.
+# pinned to the Anthropic provider. The 3 tests in the 2 files that need an imp broker skip, because
+# the job leaves NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. The job fails when
+# the lane passes with no test run. On any other pull request the job passes without running the
+# lane. On a fork's bump it passes with a warning, because a fork gets no secrets. On a bump with no
+# OPENROUTER_API_KEY secret it fails. The check is optional: never add it to the required checks.
 name: SDK contract
 
+# edited reruns the job when the pull request moves to another base branch. A title or body edit
+# reruns it too: a skipped job run would replace the check's last result.
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: read
@@ -61,4 +63,4 @@ jobs:
           ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
           NIXIE_SDK_CONTRACT_BASE_URL: https://openrouter.ai/api
           NIXIE_SDK_CONTRACT_MODEL: anthropic/claude-haiku-5.5@preset/sdk-contract
-        run: bun run test:model-api
+        run: bun run --silent ci:sdk-contract:run-contract-suite
