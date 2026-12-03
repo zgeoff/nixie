@@ -106,10 +106,10 @@ how to tell the two apart.
   don't run `bun run test:related` by hand first. When it says `origin/main` is missing, run
   `git fetch origin main` and push again.
 - To rerun the test files you're working on, name each one: `bun run test <file>` for a unit test,
-  or the lane's command from the table for a lane file. For a file under `e2e/`, use the command in
-  the e2e reference linked below, because rig refuses the lane's own command outside CI. Name each
-  file, because rig refuses a folder. rig runs only files that git tracks, so `git add` a new test
-  file first.
+  or the lane's command from the table for a lane file. For a file under `e2e/`, use the command
+  that the e2e reference linked below gives for its lane, because outside CI rig refuses
+  `bun run test:e2e`. Name each file, because rig refuses a folder. rig runs only files that git
+  tracks, so `git add` a new test file first.
 - Run nothing wider. Outside CI, rig refuses a folder, a lane or the whole suite, and the test
   preload refuses a bare `bun test` that names no test file. Each refusal says why. CI runs the full
   suite on every push. Set `RIG_ALLOW_WIDE_RUN=1` only where a runbook's command sets it.

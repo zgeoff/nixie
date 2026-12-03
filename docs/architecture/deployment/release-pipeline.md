@@ -7,7 +7,7 @@ image, and stores them under the commit. Once every test of that push passes, re
 or updates a release pull request from the Conventional Commits since the last release, and merging
 it creates the `v<version>` tag and the GitHub release. The run that tags the release gives the
 version tag to the images it stored, attaches the release assets and publishes the npm packages. It
-builds nothing again, so the images that carry the version are the ones that passed the tests.
+builds no image again, so the images that carry the version are the ones that passed the tests.
 
 A pull request that changes the API contract, adds a migration or changes the config schema in a way
 that can refuse a released `config.yaml` fails until its title marks a breaking change with `!`. See
@@ -80,29 +80,36 @@ and the paths that start it. Pushes share one concurrency group that never cance
 progress, so a release is never cut off halfway. A third push replaces the run that is waiting, so
 two quick merges can share one run.
 
+Before the release, the `images` job stores the images. It builds the nine images, each by digest,
+in the order the nixie image needs. The conversation, fetch, code, codex, computer, render, backup
+and web images come first. The sandbox manifest, written from the sandbox digests, goes into the
+build context, and the nixie image builds last. The backup image downloads restic at the version its
+package pins and refuses a download whose checksum differs from the pinned one. The codex image
+downloads the Codex CLI the same way, and `codexVersion` in `guests/codex/src/codex-version.ts`
+equals the version in its Dockerfile. When you change that version, also change the checksum, and
+rerun the app-server spike's script before the pull request merges. On a push, the job pushes to
+GHCR, attests each image and tags it `sha-<commit>`. On any other run it pushes to a registry that
+lives only for the job and rehearses the later stages there.
+
 Four jobs release, and each runs only on a push, after every test job passed or was skipped:
 
 ```mermaid
 flowchart LR
-  tests[checks and slow tests] --> release[release-please]
+  tests[checks, slow tests and images] --> release[release-please]
   release --> pack[pack]
   pack --> images[release-images]
   images --> publish[publish]
 ```
 
-1. **Store the images.** The `images` job builds the nine images, each by digest, in the order the
-   nixie image needs. The conversation, fetch, code, codex, computer, render, backup and web images
-   come first. The sandbox manifest, written from the sandbox digests, goes into the build context,
-   and the nixie image builds last. The backup image downloads restic at the version its package
-   pins and refuses a download whose checksum differs from the pinned one. The codex image downloads
-   the Codex CLI the same way, and `codexVersion` in `guests/codex/src/codex-version.ts` equals the
-   version in its Dockerfile. When you change that version, also change the checksum, and rerun the
-   app-server spike's script before the pull request merges. On a push, the job pushes to GHCR,
-   attests each image and tags it `sha-<commit>`. On any other run it pushes to a registry that
-   lives only for the job and rehearses the later stages there.
-2. **release-please.** The shared `release` job opens or updates the release pull request. It
-   reports a release only in the run after the merge of that pull request, and the jobs below run
-   only then.
+1. **release-please.** The shared `release` job opens or updates the release pull request. It
+   reports a release only in a passed run that holds the merge of that pull request, and
+   `release-images` runs only then.
+2. **`pack`.** `pack` runs on every passed push run, before `release-images`, so a packaging failure
+   stops the release before any image gets its version tag. It reads the version in the tested
+   commit's release manifest and packs the [Pulumi component](kubernetes.md#the-pulumi-component)
+   and the API contract at that version, in a job with no credentials, only when npm lacks the
+   version of a package it holds. It writes the backup image's tag and digest into the component as
+   its backup job's default.
 3. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:
@@ -111,22 +118,17 @@ flowchart LR
    `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
    `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, so a reader
    that finds it finds every image under its version tag.
-4. **`pack` and `publish`.** `pack` runs on every passed push run and comes before `release-images`,
-   so a packaging failure stops the release before any image gets its version tag. It reads the
-   version in the tested commit's release manifest and packs the
-   [Pulumi component](kubernetes.md#the-pulumi-component) and the API contract at that version, in a
-   job with no credentials, only when npm lacks the version of a package it holds. `publish` runs in
-   the `release` environment, checks each tarball's sha256, and publishes the tarballs to npm with
+4. **`publish`.** `publish` runs on every passed push run that packed a tarball. It runs in the
+   `release` environment, checks each tarball's sha256, and publishes the tarballs to npm with
    provenance. It installs nothing, runs on an exact Node version, and skips a version that npm
-   holds already, and a package that npm does not hold yet. `pack` writes the backup image's tag and
-   digest into the component as its backup job's default.
+   holds already, and a package that npm does not hold yet.
 
 The nixie image needs the sandbox digests, so the sandbox images go first. A failed nixie build
-stops the run before the release jobs start, so no web image exists that calls an API no image
-serves. The tag stage comes after the notes and every image exist, and before the assets and the npm
-packages, because Renovate and every other reader find a release by its tag. A failure after the
-release is tagged leaves untagged digests that nothing pins, and re-running the failed jobs of that
-run resumes from the job that failed with the digests the `images` job recorded.
+stops the run before the release jobs start, so no release tags a web image that calls an API no
+tagged image serves. The tag stage comes after the notes and every image exist, and before the
+assets and the npm packages, because Renovate and every other reader find a release by its tag. A
+failure after the release is tagged leaves untagged digests that nothing pins, and re-running the
+failed jobs of that run resumes from the job that failed with the digests the `images` job recorded.
 
 The tag stage copies each digest's manifest to the tag byte for byte, so the tag names the digest
 the build pushed. It refuses before it tags anything when a repository already gives the version to

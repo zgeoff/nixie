@@ -289,9 +289,9 @@ backup job in those apps' test utilities, and the eval helpers in the memory mod
 conversation guest.
 
 The product tests that run the Agent SDK's `query()` live in `guests/conversation`, the one product
-package that imports the SDK. They run against the guest's own stub model, so none of them needs an
-imp or a real model. Each probe of the [SDK contract suite](core/sdk-contract-suite.md) is a
-function in the guest's `sdk-contract` folder. The suite in
+package that imports the SDK. The guest's own tests run against its stub model, so none of them
+needs an imp or a real model. Each probe of the [SDK contract suite](core/sdk-contract-suite.md) is
+a function in the guest's `sdk-contract` folder. The suite in
 `guests/conversation/evals/sdk-contract/` runs each probe against a real model, to check the SDK
 behaviours nixie relies on, and the guest's tests run each probe but those that only the real model
 can check against the stub model. The suite's doc lists those probes. The suite's probes skip
@@ -300,8 +300,8 @@ flag set and no model credential. Whole-program suites in an app's `e2e/` folder
 sandbox double, which starts the conversation guest as a local process, so the SDK still loads only
 from its own package. A module's tests of a system task that runs its own session, such as the
 checker, run the conversation guest in the sandbox double too, which the sessions module's test
-helpers start beside a log outside the server. An eval run that calls a real model is a script a
-contributor runs by hand, and its suite checks only the committed report.
+helpers start beside a log outside the server. Every other eval run that calls a real model is a
+script a contributor runs by hand, and its suite checks only the committed report.
 
 ### Test seeders
 

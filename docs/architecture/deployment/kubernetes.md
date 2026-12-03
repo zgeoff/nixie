@@ -3,9 +3,10 @@
 nixie ships reference manifests for Kubernetes in `deploy/kubernetes/`, and a
 [Pulumi component](#the-pulumi-component) for a deployment that runs Pulumi. A deployment repo keeps
 its own copy of the manifests with its host name, impd's URL, its address ranges and its model
-profiles in place of the placeholders. One SQLite writer sets their shape: nixie runs as one pod
-that owns one volume, the web server runs beside it with no state, and one ingress puts both behind
-one host name. The manifests hold no host, cloud or tailnet detail, because the repo is public.
+profiles in place of the placeholders. One SQLite writer sets their shape: nixie runs as one pod,
+the one writer of its volume, the web server runs beside it with no state, and one ingress puts both
+behind one host name. The manifests hold no host, cloud or tailnet detail, because the repo is
+public.
 
 [The server](./server.md) covers the process the pod runs, its configuration and secrets, and how it
 stops, and [the database](../core/database.md#the-single-writer) covers the writer lock.
@@ -108,9 +109,9 @@ its ConfigMap. With no `dependsOn`, each resource waits only for the component's
 Each resource the component registers keeps a fixed Pulumi resource name, the name in its URN, and
 an alias to the stack as its parent. A stack that registered the same resources at its top level
 therefore moves onto the component with no replacement, and the StatefulSet keeps its volume. The
-ConfigMap and the Secrets other than the backup Secret take a Kubernetes name that Pulumi generates,
-so a change to one replaces it and rolls the StatefulSet, and nixie reads the change at its next
-start.
+configuration ConfigMap and the Secrets other than the backup Secret take a Kubernetes name that
+Pulumi generates, so a change to one replaces it and rolls the StatefulSet, and nixie reads the
+change at its next start.
 
 ## Images
 

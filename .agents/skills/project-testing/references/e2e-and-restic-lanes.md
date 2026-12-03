@@ -32,8 +32,8 @@ bundle lane first, then `rig e2e`.
   only that file. Outside CI, `bun run test:e2e <path>` stops at its first step, the whole bundle
   lane, which rig refuses.
 - A suite gets the command that starts a program from `resolveProgram(name)` in `@zgeoff/rig/e2e`.
-  Outside `rig e2e`, in CI, it throws: the e2e lane's builds name each program, and the restic
-  lane's start hook names the backup job.
+  In CI, it throws for a program that the running lane has not built: the e2e lane's builds name
+  each program, and the restic lane's start hook names the backup job.
 
 ## Builds
 
@@ -93,9 +93,9 @@ Write each journey the user takes through the web app as a `*.browser.test.ts` f
 message, approving a memory proposal, and a reset. A journey drives the web app in Chrome against
 nixie's test bundle. `bun run test:e2e-browser` runs them with rig's browser runner, the one the
 [browser lane](./browser-lane.md) uses, and its limit of 10 s per test. `bun run test:e2e` and
-`bun run test:browser` leave the journeys out. A journey starts nixie with `startSpawnedNixie`,
-which reads the test bundle that `bun run test:bundles` made, because the browser lane builds no
-program.
+`bun run test:browser` leave the journeys out. A journey's `startWebJourney` starts nixie through
+`startSpawnedNixie`, which reads the test bundle that `bun run test:bundles` made, because the
+browser lane builds no nixie program.
 
 - **Leave the journeys to the `e2e-browser` job of `main.yml`.** The `test:e2e-browser` script names
   the journey folder, so outside CI rig refuses it. The script builds nixie's test bundle, then runs

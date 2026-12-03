@@ -1,5 +1,5 @@
 // The file suffixes that name a lane other than unit, and the heavy lane's own.
-const laneSuffixes = [
+export const laneSuffixes = [
   'browser',
   'agent-sdk',
   'bundle',

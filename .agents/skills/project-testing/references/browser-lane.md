@@ -21,8 +21,9 @@ to [How the lane runs](#how-the-lane-runs).
 
 rig, the test runner `@zgeoff/rig`, runs both commands:
 
-- `bun run test:browser` runs every browser suite outside `apps/server/e2e/`. Add a file's path to
-  run only that file, such as `bun run test:browser apps/web/src/routes/<name>.browser.test.ts`.
+- `bun run test:browser` runs every browser suite outside `apps/server/e2e/` except
+  `start-web-journey.browser.test.ts`, which `test:e2e-browser` runs. Add a file's path to run only
+  that file, such as `bun run test:browser apps/web/src/routes/<name>.browser.test.ts`.
 - `bun run test:e2e-browser` runs the browser suites in `apps/server/e2e/`, as
   [E2e browser tests](./e2e-and-restic-lanes.md#e2e-browser-tests) describes.
 

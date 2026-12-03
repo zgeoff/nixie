@@ -2,8 +2,9 @@
 
 The [release pipeline](../architecture/deployment/release-pipeline.md) cuts a release when you merge
 the release pull request that release-please keeps open on `main`. These are the steps it leaves to
-you: the release App it runs with, the package visibility that GHCR sets on a first publish, the npm
-package that trusted publishing needs, and the checks and repairs after a run.
+you: the release App it runs with, watching a release, clearing a failed config schema check, the
+package visibility that GHCR sets on a first publish, the npm package that trusted publishing needs,
+repairs after a run, and deploying in milestones.
 
 ## Set up the release App and environment
 
@@ -32,19 +33,21 @@ token step, and no release pull request opens.
 
 1. Merge the release pull request, titled `chore(main): release <version>`. Its checks run like any
    other pull request's.
-2. Watch the Main run that the merge starts, found by the merge commit:
+2. Watch the newest Main run on `main` once the merge lands. A merge that lands while another run
+   waits for its turn can share that run, because a third push replaces the run that waits, so the
+   merge may get no run of its own. The first passed run that holds the merge commit tags the
+   release:
 
    ```bash
-   gh run watch "$(gh run list --repo <owner>/nixie --workflow main.yml --commit <merge_commit> --json databaseId --jq '.[0].databaseId')" --repo <owner>/nixie
+   gh run watch "$(gh run list --repo <owner>/nixie --workflow main.yml --branch main --json databaseId --jq '.[0].databaseId')" --repo <owner>/nixie
    ```
 
    Expect every job to pass, ending with `pack` and `publish`. Expect the GitHub release to list the
    migrations, the config schema result and the image digests, and to hold the assets
    `release.json`, `config.schema.json`, `definitions-manifest.schema.json` and
-   `model-gateway-linux-x64`.
-
-A merge that lands while another run waits for its turn can share that run: a third push replaces
-the run that waits. The run that holds the merge commit is the one that tags the release.
+   `model-gateway-linux-x64`. The first release, and any release that adds a sandbox image, stops at
+   `release-images` instead, as [Make a new sandbox image public](#make-a-new-sandbox-image-public)
+   says.
 
 ## Clear a failed config schema check
 
@@ -126,13 +129,14 @@ before a rollback to it.
 ## Repair a failed release
 
 - **A job failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
-  from the job that failed, and a partly tagged release finishes with the same digests. A failed A
-  failed `pack` or `publish` is also retried by the next push to `main`, because each passed push
-  run packs and publishes a version that npm lacks.
+  from the job that failed, and a partly tagged release finishes with the same digests. A failed
+  `pack` or `publish` is also retried by the next push to `main`, because each passed push run packs
+  and publishes a version that npm lacks.
 - **The run is gone, or the tag stage tagged some images and its run can no longer re-run.** Finish
-  the tags from the digests in the release notes, in the order the tag stage uses, from a checkout
-  of the repo. When the notes are lost, each image's digest is the one its `sha-<commit>` tag names,
-  for the commit the release tagged. The `gh` token needs the `write:packages` scope:
+  the tags from the digests in the release notes, in the order `.github/scripts/tag-images.sh` tags
+  them, from a checkout of the repo. When the notes are lost, each image's digest is the one its
+  `sha-<commit>` tag names, for the commit the release tagged. The `gh` token needs the
+  `write:packages` scope:
 
   ```bash
   gh auth token | docker login ghcr.io -u <owner> --password-stdin

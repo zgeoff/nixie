@@ -20,11 +20,11 @@ export function checkCIFiles(
   const slowJobs = Object.keys(mainJobs).filter((name) => isSlowJob(mainJobs, name));
 
   return [
-    ...checkScripts(files),
-    ...checkSlowTests(slowTests, slowJobs, Object.keys(parseJobs(files.pr))),
-    ...checkReleaseJobs(mainJobs, slowJobs),
-    ...checkImageSteps(mainJobs),
-    ...checkUnitTests(unitTestReasons),
+    ...collectScriptFaults(files),
+    ...collectSlowTestFaults(slowTests, slowJobs, Object.keys(parseJobs(files.pr))),
+    ...collectReleaseJobFaults(mainJobs, slowJobs),
+    ...collectImageStepFaults(mainJobs),
+    ...collectUnitTestFaults(unitTestReasons),
   ];
 }
 
@@ -106,10 +106,10 @@ function toStep(value: unknown): Step {
 const slowTestCondition = 'needs.pick-tests.outputs.runs';
 
 function isSlowJob(jobs: Readonly<Record<string, Job>>, name: string): boolean {
-  return pickJob(jobs, name).condition.includes(slowTestCondition);
+  return getJob(jobs, name).condition.includes(slowTestCondition);
 }
 
-function pickJob(jobs: Readonly<Record<string, Job>>, name: string): Job {
+function getJob(jobs: Readonly<Record<string, Job>>, name: string): Job {
   const job = jobs[name];
 
   if (job === undefined) {
@@ -119,7 +119,7 @@ function pickJob(jobs: Readonly<Record<string, Job>>, name: string): Job {
   return job;
 }
 
-function checkScripts(files: CIFiles): readonly string[] {
+function collectScriptFaults(files: CIFiles): readonly string[] {
   const packageJSON: unknown = JSON.parse(files.packageJSON);
   const scripts = pickRecord(packageJSON, 'scripts');
   const listed = pickList(parseYAML(files.ci), 'scripts');
@@ -133,7 +133,7 @@ function pickList(document: unknown, key: string): readonly string[] {
   return isRecord(document) ? toStrings(document[key]) : [];
 }
 
-function checkSlowTests(
+function collectSlowTestFaults(
   slowTests: readonly string[],
   slowJobs: readonly string[],
   prJobs: readonly string[],
@@ -154,7 +154,7 @@ function checkSlowTests(
 const releaseJobName = 'release';
 const gateNames = ['pick-tests', 'checks'] as const;
 
-function checkReleaseJobs(
+function collectReleaseJobFaults(
   jobs: Readonly<Record<string, Job>>,
   slowJobs: readonly string[],
 ): readonly string[] {
@@ -163,7 +163,7 @@ function checkReleaseJobs(
   );
 
   const problems = releaseJobs
-    .filter((name) => !isPushOnly(pickJob(jobs, name).condition))
+    .filter((name) => !isPushOnly(getJob(jobs, name).condition))
     .map((name) => `the release job ${name} does not run only on a push`);
 
   const needed = collectNeeded(jobs, releaseJobName);
@@ -181,7 +181,7 @@ function checkReleaseJobs(
 function collectNeeded(jobs: Readonly<Record<string, Job>>, name: string): ReadonlySet<string> {
   const seen = new Set<string>();
 
-  const queue = [...pickJob(jobs, name).needs];
+  const queue = [...getJob(jobs, name).needs];
 
   for (const next of queue) {
     if (!seen.has(next)) {
@@ -232,7 +232,7 @@ function splitTerms(expression: string): readonly string[] | undefined {
   return terms;
 }
 
-function checkImageSteps(jobs: Readonly<Record<string, Job>>): readonly string[] {
+function collectImageStepFaults(jobs: Readonly<Record<string, Job>>): readonly string[] {
   const steps = jobs['images']?.steps ?? [];
   const problems: string[] = [];
 
@@ -267,7 +267,7 @@ const keptUnitTests: ReadonlySet<string> = new Set([
   'modules/devices/src/api/create-device-procedures.test.ts',
 ]);
 
-function checkUnitTests(
+function collectUnitTestFaults(
   unitTestReasons: ReadonlyMap<string, readonly string[]>,
 ): readonly string[] {
   return [...unitTestReasons]
