@@ -93,7 +93,12 @@ test('it draws a preview of a device of 1872 by 1404 pixels at a pixel ratio of 
   });
 });
 
-test('it draws a picture of a device of 8000 by 6000 pixels', async () => {
+// A preview of 8000 by 6000 pixels took up to 5.3 s on CI, past the unit lane's limit, so each row
+// is larger than any real screen in one direction only.
+test.each([
+  { width: 8000, height: 600 },
+  { width: 600, height: 8000 },
+])('it draws a picture of a device of $width by $height pixels', async (row) => {
   const ctx = await setupTest();
   const render = await ctx.startRender();
 
@@ -105,16 +110,26 @@ test('it draws a picture of a device of 8000 by 6000 pixels', async () => {
 
   const device = await devices.seed.screenOnDevice();
 
-  devices.streams.open(device.deviceID, { width: 8000, height: 6000, pixelRatio: 2 });
+  devices.streams.open(device.deviceID, { ...row, pixelRatio: 2 });
 
   const outcome = await devices.call('device.preview', { device: device.deviceID });
 
   const picture = outcome.status === 'ok' ? outcome.images?.[0] : undefined;
 
   expect({
-    picture: outcome.status === 'ok' ? outcome.result : null,
+    result: outcome.status === 'ok' ? outcome.result : null,
     size: picture === undefined ? null : readPNGSize(picture.bytes),
-  }).toMatchObject({ picture: { picture: 'shown' }, size: { width: 8000, height: 6000 } });
+  }).toStrictEqual({
+    result: {
+      device: device.deviceID,
+      width: row.width,
+      height: row.height,
+      pixelRatio: 2,
+      errors: [],
+      picture: 'shown',
+    },
+    size: { width: row.width, height: row.height },
+  });
 });
 
 test('it draws a render at the exact pixel size of a device of an odd width', async () => {
