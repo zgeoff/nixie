@@ -8,19 +8,18 @@ read them. For the split between the containers, see
 [0013](../../decisions/0013-host-encrypted-backups.md).
 
 The key store has a repository of its own, which keeps one snapshot and prunes every unused byte.
-**Why:** a repository with normal retention keeps every old copy of the key store, and with it every
-key a forget deleted. In the
+**Why:** under normal retention, each kept snapshot from before a forget still holds the keys that
+forget deleted. In the
 [deploy spike](https://github.com/zgeoff/nixie/tree/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/deploy-local/README.md),
-an item forgotten between 2 spike runs came back in full from an older snapshot of one combined
+an item forgotten between 2 backups came back in full from the older snapshot of one combined
 repository, and with a separate key repository it stayed unreadable while older database snapshots
-still restored. The key repository serves host recovery only, because restoring an older key copy to
-roll back an upgrade brings a forgotten item back.
+still restored. nixie never restores an older key copy to roll back an upgrade, because that brings
+a forgotten item back.
 
-nixie backs up nothing else. The deployment repo and the definitions repo live on their own git
-hosts. The host key needs no backup, because the user's recovery key is a second recipient of the
-sops file. nixie never backs up a sandbox, whatever snapshot feature its backend offers. A sandbox
-holds working copies of what the model read, so a backup of one would keep forgotten text where no
-forget reaches it. The event log rebuilds a lost conversation session, as
+nixie backs up only its 2 databases. The host key needs no backup, because the user's recovery key
+is a second recipient of the sops file. A sandbox is never backed up, as
+[the imp adapter](../connectors/sandboxes.md#the-imp-adapter) describes, and the event log rebuilds
+a lost conversation session, as
 [opening a new session](../core/conversation-turns.md#opening-a-new-session) describes.
 
 ```mermaid
@@ -67,8 +66,8 @@ every receipt that the job wrote, then stages a set when one is due:
    job's staging lock, so it never removes a set that the job is shipping, and a pass that finds the
    lock held withdraws the set on the next pass. A withdrawal that a failure stopped after the
    rename finishes on the next pass.
-2. A scheduled set is due once the newest staged set is a backup interval old, and never while a set
-   waits for its receipt.
+2. A scheduled set is due once the newest staged set is one backup interval
+   (`backup.interval_minutes`) old, and never while a set waits for its receipt.
 
 nixie gives a set the next sequence above every row and every folder in staging, and inserts its row
 before it creates its folder. nixie copies the pair with the same check that the
@@ -144,6 +143,11 @@ stops the job run too, but the next job run skips the set because it holds its r
 removes the copies with the set's folder once it records the receipt. The key repository forgets by
 ID, because restic's keep-last rule keeps one snapshot in each host and path group, and an older
 group would keep a forgotten key.
+
+The job applies the data retention that the `NIXIE_BACKUP_KEEP_HOURLY`, `_DAILY`, `_WEEKLY` and
+`_MONTHLY` variables set. It runs restic with its cache off, so no copy of a repository's index
+outlives a job run. A receipt counts as published only when it holds both snapshot IDs and a passed
+key prune and repository check.
 
 The job passes each repository's password to restic in the child's environment, never in its
 arguments, and gives restic only the backend variables that the job's own variables leave. It

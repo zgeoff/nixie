@@ -25,9 +25,10 @@ as the objects.
 
 Litestream reads the live database and its write-ahead log, so its container mounts the whole data
 directory. Litestream never takes the
-[writer lock](../../../architecture/core/database.md#the-single-writer) and never writes a
-transaction. Its WAL checkpoints go through SQLite's own locks, which hold because both containers
-run on one kernel. The replica stage's spike sets nixie's checkpoint settings beside it.
+[writer lock](../../../architecture/core/database.md#the-single-writer) and never writes nixie's
+tables: the only transaction it opens writes its own `_litestream_lock` table, and it rolls that
+back. Its WAL checkpoints go through SQLite's own locks, which hold because both containers run on
+one kernel. The replica stage's spike sets nixie's checkpoint settings beside it.
 
 Litestream never replicates `keys.db`, because its retained history would keep deleted keys. Hourly
 key snapshots alone would leave new encrypted items unrecoverable for up to an hour after host loss,
@@ -61,9 +62,13 @@ period.
 
 ## The generation barrier
 
-A later stage adds a generation barrier that rejects stale staged copies, which lets key publication
-and forget run concurrently. Today a finished erasure writes a floor that withdraws each set staged
-before it, as [staging a set](../../../architecture/deployment/backups.md#staging-a-set) describes,
-and a forget completes as
+A later stage adds a generation barrier that rejects stale staged copies, so key publication and
+forget run concurrently.
+
+Key publication and forget already overlap. A finished erasure writes a floor, and the job withdraws
+a set at or below it at each floor read, as
+[staging a set](../../../architecture/deployment/backups.md#staging-a-set) describes. A set whose
+last floor read came before the erasure finished still publishes with the deleted keys, and the
+forget waits for a later set, as
 [a forget's backup state](../../../architecture/deployment/backups.md#a-forgets-backup-state) sets
-out.
+out. The barrier closes that gap.

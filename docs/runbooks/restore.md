@@ -330,9 +330,9 @@ finished, and `pendingActions`, the number of the task's actions with no outcome
 
 ### 6. Check each listed task
 
-The backup is up to one backup interval older than the lost host, so a task may have acted in the
-outside world after the backup. For each task in `toCheck`, check what it may have done since
-`backupTakenAt`, such as the mail it sent or the file it changed.
+The backup was taken at `backupTakenAt`, and a task may have acted in the outside world after it.
+For each task in `toCheck`, check what it may have done since `backupTakenAt`, such as the mail it
+sent or the file it changed.
 
 **Warning: a trigger that fired before the backup.** A schedule or an event that fired before the
 backup, and that its task had not yet taken, can start a task run once you resume that task or
