@@ -77,7 +77,7 @@ Policy computes each proposal's risk class from its effects, and the client rend
 distinctly:
 
 - **Routine:** no effect in the always-ask set.
-- **Always-ask:** an effect in the always-ask set, a mandate, a proposed rule, or a known contact.
+- **Always-ask:** an effect in the always-ask set, a mandate, or a proposed rule.
 - **Lifting:** the operation creates or widens a lifting rule.
 
 An always-ask or lifting approval takes the

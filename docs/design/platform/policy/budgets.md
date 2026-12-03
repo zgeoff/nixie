@@ -109,11 +109,12 @@ gateway's host config holds, or by waiting for the next period.
 
 The stop is a model gateway on the host. Every model request passes through it, it counts the tokens
 and the cost from each response, and once a deployment dollar or token limit is reached it refuses
-further requests. The gateway holds one route per model profile, so it prices each response with
-that profile's table. The runner counts turns from the turn records and trips the stop at the
-deployment turn limit. The gateway fails closed, so a gateway that is down stops turns instead of
-letting them run uncounted. A spend limit set with the model provider, where one exists, backs it
-up. **Why:** a limit the SDK enforces runs inside the imp, next to code that reads untrusted
-content, and the runner's checks between steps let one turn overshoot, so the stop sits on the host
-route that every model request takes. The gateway relies on imp's broker to forward a worker's model
-requests through it, which a spike in [Linear](https://linear.app/zgeoff/issue/GEO-248) checks.
+further requests. The gateway prices each response as
+[metering](../../../architecture/policy/metering.md#prices) says. The runner counts turns from the
+turn records and trips the stop at the deployment turn limit. The gateway fails closed, so a gateway
+that is down stops turns instead of letting them run uncounted. A spend limit set with the model
+provider, where one exists, backs it up. **Why:** a limit the SDK enforces runs inside the imp, next
+to code that reads untrusted content, and the runner's checks between steps let one turn overshoot,
+so the stop sits on the host route that every model request takes. The gateway relies on imp's
+broker to forward a worker's model requests through it, which a spike in
+[Linear](https://linear.app/zgeoff/issue/GEO-248) checks.

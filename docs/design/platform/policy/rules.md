@@ -124,9 +124,9 @@ canonical form of the whole definition set:
 - **Skills** sort by name, each with the content hash of its folder and its provenance, under the
   [skills architecture](../../../architecture/core/skills.md#the-pin).
 - **Policy** holds the rules sorted by ID, the complete tool declarations sorted by tool name, the
-  budget limits, the IDs of known contacts, and the versioned checker definitions. A checker
-  definition holds its prompt hash and the model and adapter settings that affect its verdict, so a
-  changed checker changes the snapshot.
+  budget limits, and the versioned checker definitions. A checker definition holds its prompt hash
+  and the model and adapter settings that affect its verdict, so a changed checker changes the
+  snapshot.
 - **Objects** serialise as JSON with sorted keys and no whitespace, and every set-valued field sorts
   and drops duplicates.
 
@@ -152,9 +152,8 @@ old one's lies inside the new one's for a deny or ask rule:
 
 The check is conservative. When it cannot prove that one pattern lies inside another, it reports a
 widening and nixie asks, so it never reports a widening as a narrowing. A set of edits applied
-together narrows when each edit does. Effect declarations, budgets and known contacts follow the
-same rule: adding an effect, lowering a budget and removing a known contact narrow, and their
-opposites widen.
+together narrows when each edit does. Effect declarations and budgets follow the same rule: adding
+an effect and lowering a budget narrow, and their opposites widen.
 
 ## Gaps and proposed rules
 

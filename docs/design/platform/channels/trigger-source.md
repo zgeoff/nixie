@@ -110,16 +110,15 @@ decision table.
 ## Polls
 
 A poll asks an outside service what changed since its cursor, every 5 min by default. The connector
-supplies the call and the service's own cursor:
+supplies the call and the service's own cursor. The [mailbox](../../../architecture/core/mailbox.md)
+polls mail, so this source polls calendars:
 
-| Service         | Cursor                                     |
-| --------------- | ------------------------------------------ |
-| Gmail           | The history ID from the last poll          |
-| IMAP            | The folder's `UIDVALIDITY` and highest UID |
-| CalDAV          | The collection's sync token                |
-| Google Calendar | The sync token from the last list          |
+| Service         | Cursor                            |
+| --------------- | --------------------------------- |
+| CalDAV          | The collection's sync token       |
+| Google Calendar | The sync token from the last list |
 
-A task definition's filter in code, such as "from these senders", runs before any model, so a poll
+A task definition's filter in code, such as "only cancellations", runs before any model, so a poll
 that finds nothing wanted costs no model call. A failing poll backs off from 1 min to 1 h and
 reports itself unhealthy after 3 failures. A cursor the service rejects makes the source resync and
 record the possible gap.
