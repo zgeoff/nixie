@@ -7,10 +7,10 @@ one behaviour that nixie relies on.
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
 [`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and
 posts the result as the `sdk-contract` check. The 2 tests of the lane that need an imp broker skip
-there, so a person runs the whole lane by hand in an imp on the same pull request, as
-[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after the check
-and those 2 tests pass at its head commit, as the Agent SDK bump rule in
-[AGENTS.md](../../AGENTS.md) requires.
+there, so run the whole lane by hand in an imp on the same pull request, as
+[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after that by-hand
+run passes at its head commit, and the check has not failed there for a reason other than
+OpenRouter, as the Agent SDK bump rule in [AGENTS.md](../../AGENTS.md) requires.
 
 ## The sdk-contract job
 
@@ -26,7 +26,7 @@ says.
 The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so these 2 tests skip:
 
 - The `model-grant` probe drops every `ANTHROPIC_*` variable and sends only the grant's placeholder
-  credential. Only an imp broker replaces that placeholder, so OpenRouter refuses it.
+  credential. OpenRouter refuses that placeholder, which only an imp broker replaces.
 - The pinned-memory test in `guests/conversation/src/memory-index/` names its model by an Anthropic
   ID, which OpenRouter does not take.
 
@@ -47,8 +47,8 @@ Set up the job once:
    presets page says.
 3. In the preset's provider routing, set the provider order to `anthropic` and turn fallbacks off. A
    provider order alone still lets OpenRouter fall back to another provider.
-4. Leave the check out of the required checks and the `main` ruleset. The job runs the lane only on
-   an SDK bump, so a required check would block every other pull request.
+4. Leave the check out of the required checks and the `main` ruleset, so a failure that OpenRouter
+   causes never blocks a merge. The Agent SDK bump rule holds each bump until a by-hand run passes.
 
 OpenRouter's docs say only that a request that names a deleted preset fails, and give no error for a
 slug that never existed. When every probe in a job fails at its first model call, check that the
@@ -135,8 +135,8 @@ variable set, it runs Haiku 5.5 on the default endpoint.
    ```
 
    `<model>` is the model ID the aggregator takes, and `<base_url>` is the aggregator's Anthropic
-   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset: both broker tests name a Claude model
-   by its Anthropic ID, which an aggregator refuses, so they skip.
+   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset, so the 2 broker tests skip: both name
+   a Claude model by its Anthropic ID, which an aggregator refuses.
 
 3. Read the output. Each failing probe names a behaviour that can break on that model, which the
    [list of probes](../architecture/core/sdk-contract-suite.md#the-probes) describes.

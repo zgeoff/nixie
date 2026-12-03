@@ -3,8 +3,8 @@
 # pinned to the Anthropic provider. The tests that need an imp broker skip, because the job leaves
 # NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. On any other pull request the job
 # passes without running the lane. On a fork's bump it passes with a warning, because a fork gets
-# no secrets. The check is optional: it runs the lane only on an SDK bump, so requiring it would
-# block every other pull request.
+# no secrets. The check is optional, so a failure that OpenRouter causes never blocks a merge. The
+# Agent SDK bump rule in AGENTS.md holds each bump until a by-hand run in an imp passes.
 name: SDK contract
 
 on:
