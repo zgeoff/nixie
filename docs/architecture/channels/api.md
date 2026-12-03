@@ -74,7 +74,7 @@ write. The deployment config lists the SHA-256 hash of each token under
 the check. nixie never issues a read-only token, and no row of the identity record holds one.
 
 The API checks the token before any procedure runs. A call with a read-only token reaches only
-`conversation.read`, `task.list` and `tasks.read`, and the API answers any other path with a 403.
+`conversation.read`, `tasks.list` and `tasks.read`, and the API answers any other path with a 403.
 The token then resolves to one fixed read-only caller, without a write: no last seen time and no
 refusal. The token never lapses. Removing its hash from the config and restarting nixie revokes it.
 
@@ -415,7 +415,7 @@ open. The `fire` is null when that task run has no fire, which holds for a poll 
 a fire that a reset of the log removed. A carrying task run gives the fire of the task run that it
 carries on from. A started task has no `fire` field.
 
-`task.list` takes an optional input with a `definitionID` and a `states` array of 1 to 11 distinct
+`tasks.list` takes an optional input with a `definitionID` and a `states` array of 1 to 11 distinct
 listed states. The server applies both before the cap of 100 tasks, so a filter finds a task that
 the unfiltered list leaves out. A call with no input or an empty one lists as before. Every new
 field is optional: a server of the release before strips the input and gives none of the fields, and

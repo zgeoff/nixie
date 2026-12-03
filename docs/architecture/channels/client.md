@@ -134,9 +134,10 @@ speech layer and its state. A change of route never ends the call, and a page lo
   proposal through an answer. The provider holds the IDs the screen has seen for the call's thread,
   so leaving the screen and coming back keeps the cards. Only the device that carries the call has
   the call's thread, so the card shows on its call screen and on no other device's. The card stays
-  on the approval digest, and no device gets a [notice](./notices.md#when-a-notice-goes-out) while
-  the call is live. A card that needs the passkey shows the browser's passkey prompt over the call
-  screen.
+  on the approval digest, and the [notifier](./notices.md#when-a-notice-goes-out) holds notices
+  while the call is live. A card that needs the passkey, with the session's
+  [passkey window](../policy/passkeys.md#the-window) closed, shows the browser's passkey prompt over
+  the call screen.
 
 The state reads "Connected" only while the peer connection reports `connected`, and "Connecting"
 before that. A call that a hang-up, an end or a give-up closed ignores each answer that arrives
@@ -159,9 +160,8 @@ the device view's tabs included. A browser limits an HTTP/1.1 origin to 6 connec
 fill the slots and queue each later request. Serve nixie over HTTP/2.
 
 - **A topic invalidates its reads.** A `changed` event invalidates the reads under its topic's
-  query-key root. While the stream works, set no poll on a read that a topic covers, except the
-  dashboard's reread of `task.list` at its `changesAt`. See [Live updates](./live-updates.md#topics)
-  for the topic roots and their reads.
+  query-key root. While the stream works, set no poll on a read that a topic covers. See
+  [Live updates](./live-updates.md#topics) for the topic roots and their reads.
 - **A read in flight gives way to a new one.** An invalidation cancels a read of that topic that is
   in flight and reads again, so the page never keeps an answer from before the change.
 - **A first open or a reconnect invalidates every topic,** because a `changed` event carries no
@@ -176,8 +176,8 @@ fill the slots and queue each later request. Serve nixie over HTTP/2.
 - **A tab sends a beat.** A visible tab calls `sessions.shown` when it becomes visible and every 60
   s while it stays visible, and a tab in the background never calls it. A device page never calls
   it.
-- **A task due on a schedule.** The task list reads again at the `changesAt` time that `task.list`
-  answers.
+- **A task due on a schedule.** The dashboard and the task page set a one-shot timer for the
+  `changesAt` time that `tasks.list` answers, and read the list again when it fires.
 
 A live stream can die without the browser seeing it close, as when a phone sleeps or a proxy loses
 its upstream, so the client watches for that. The API writes a keepalive into a quiet stream, and
@@ -672,13 +672,14 @@ sentence of a rule change or a mandate, a mandate's rule fields, the rule that A
 and the mandates page. An action's sentence and a memory proposal's text stay plain, because they
 can hold the user's own words.
 
-A card shows the action as a sentence with its fields, why nixie asked, its task and when it lapses.
-A routine card has a plain border and no label. An always-ask card has a heavy border and the label
-"Always asks", and a lifting card has an inverted frame and the label "Lifts the always-ask set". A
-rule proposal and a mandate are always-ask cards. A `code.run` card also shows where the code runs,
-its network, its credentials, the skills it reads, and each input file it gets, by path and source.
-The card reads them from the `code` block of the proposal's body, and never shows the program or a
-file's contents.
+A card shows the action as a sentence with its fields and why nixie asked. It adds the task when the
+proposal has one, and when it lapses while it is open. A routine card has a plain border and no
+label. An always-ask card has a heavy border and the label "Always asks", and a lifting card has an
+inverted frame and the label "Lifts the always-ask set". A rule proposal or a mandate is a lifting
+card when one of its rules allows with a lift or an always-ask effect, and an always-ask card
+otherwise. A `code.run` card also shows where the code runs, its network, its credentials, the
+skills it reads, and each input file it gets, by path and source. The card reads them from the
+`code` block of the proposal's body, and never shows the program or a file's contents.
 
 The card shows the approve label on its Approve button, and offers only the choices the host lists.
 A lifting row shows the rule's bounds before Approve takes effect. Always allow shows the rule it
@@ -694,17 +695,18 @@ now, so one more tap approves what the user saw last.
 
 The approvals page lists the groups of `listItems` and keeps a row that leaves the list as a
 collapsed line with its state. "Approve selected" and "Approve all routine" send `answerProposals`
-for routine action rows against the hash the page first showed, in calls of at most 100 answers, and
-each row settles alone. A row whose hash moved since the page showed it comes back refused, and the
-page asks the user to open that row and check it again. Memory, always-ask, lifting and deferred
-rows never join a batch. The Deferred group is collapsed.
+for pending routine action rows, in calls of at most 100 answers, and each row settles alone. Each
+answer carries the action hash from the page's latest read of the list. The host refuses an answer
+whose hash no longer matches, and the page lists it under "Answers that changed nothing" and asks
+the user to open it and check it. Memory, always-ask, lifting and deferred rows never join a batch.
+The Deferred group is collapsed.
 
 ## The task dashboard
 
 The dashboard at `/tasks` lists every open task in up to four groups: the conversation, the working
 tasks, the held tasks and the coding sessions. The conversation is the task with the ID
 `conversation`, and it stays in its own group in every state, a pause of nixie included. The other
-tasks group by their listed state, the state that the API's `task.list` gives in `listedState`.
+tasks group by their listed state, the state that the API's `tasks.list` gives in `listedState`.
 Working holds `ready`, `running`, `waiting`, `idle`, `asleep` and `finished`, and Held holds
 `paused`, `stopped` and `failed`. A `done` or `closed` task leaves those two groups. The coding
 sessions group below keeps a `done` task. A task from a server that gives no listed state groups and
@@ -731,7 +733,7 @@ started. The page also adds these lines, in the browser's time zone:
 A task whose session nixie started also shows a session line, on the dashboard and on the task's
 page: "Coding session, outside nixie: started by nixie", the session's state and the time of its
 last event. The state reads Running, Waiting for you, Idle, Ended or Out of reach, from the
-`session` that `task.list` and `tasks.read` give, as [the API](./api.md#reading-tasks) describes.
+`session` that `tasks.list` and `tasks.read` give, as [the API](./api.md#reading-tasks) describes.
 The time reads "No event yet" before the first event and shows once the page hydrates, because it
 uses the browser's time zone. While the task is paused, a second line says the session keeps
 running, because a pause holds only the task. The session line needs no stream of its own: each
@@ -745,15 +747,15 @@ takes one value. The route keeps them as the search parameters `definition` and 
 or a shared link keeps them, and it drops a state that is not one of the 11 listed states. The
 definition filter lists each definition that has a task, by its name, from `definitions.listTasks`.
 It shows only while a listed task has a `definitionID` or a filter is set, so a server that gives no
-`definitionID` shows no definition filter. The filters go into the `task.list` input, so the server
+`definitionID` shows no definition filter. The filters go into the `tasks.list` input, so the server
 filters before its cap. With a filter set, the dashboard shows only the groups that hold a match,
 and a Clear filters button. With no match, it shows the empty-group text.
 
 The dashboard reads the task list again on each `changed` event of the `tasks` topic, and when the
 page comes to the front. A task that wakes on a schedule changes with no write, so no topic
-announces it. `task.list` answers with the time of the next change in `changesAt`, and the dashboard
-reads the list again then. While the live stream works, this is the one timed read of a read that a
-topic covers.
+announces it. The dashboard reads the list again at its `changesAt`, as
+[The live stream](#the-live-stream) describes. While the live stream works, this is the one timed
+read of a read that a topic covers.
 
 Each task shows the controls that its runner offers and its state allows, as
 [controlling a task](./api.md#controlling-a-task) describes. Each control is a checked action, so a

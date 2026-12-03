@@ -37,12 +37,12 @@ groups, Conversation, Working and Held, read
 
 An open task reads like the conversation: its brief, your messages, the model's replies and its
 reports. Each step's work shows as a compact line that expands. A tool call shows the policy
-decision and its rule, a worker its question, answer and sources, a proposal its
-[card](../../../architecture/channels/client.md#approvals), an action its recorded outcome, and a
-memory read or write its items and versions. A record with no renderer still shows by its kind. No
-line in a task's view offers its raw record, because the raw record is a debugging view and belongs
-to the live view in tier 2. A raw record is the stored event-log record as written, with all its
-fields.
+decision and its rule, a worker its question, answer and sources, an action its recorded outcome,
+and a memory read or write its items and versions. A proposal draws no line: its card shows in a
+toast beside the list, as [the client](../../../architecture/channels/client.md#approvals) sets. A
+record with no renderer still shows by its kind. No line in a task's view offers its raw record,
+because the raw record is a debugging view and belongs to the live view in tier 2. A raw record is
+the stored event-log record as written, with all its fields.
 
 Payloads over 4 KB load on demand, which keeps a long task's page small; the cut size is
 `payloadClipBytes`, set in the

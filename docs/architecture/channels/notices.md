@@ -1,11 +1,10 @@
 # Notices
 
 When something waits for the user, nixie sends a web push notice to every browser that asked for
-one, and replaces that notice when what waits changes, as
-[When a notice goes out](#when-a-notice-goes-out) describes. A notice holds a count, one fixed
-sentence and a link to the proposals page, and tapping it opens the installed app there. A notice
-holds no content: nothing in it names a task, a person, an action, an amount or a time. The user's
-browser and its vendor's push service carry it.
+one, and updates that notice as [When a notice goes out](#when-a-notice-goes-out) describes. A
+notice holds a count, one fixed sentence and a link to the proposals page, and tapping it opens or
+focuses a window of nixie at that page. A notice holds no content: nothing in it names a task, a
+person, an action, an amount or a time. The user's browser and its vendor's push service carry it.
 
 Read this doc before you change the `channels` module, the `push-webpush` adapter, the service
 worker or the notices page. For the sessions that a subscription belongs to, read the [API](api.md)
@@ -78,13 +77,13 @@ the window gathered.
   in memory.
 - A loud window that quiet hours hold waits for their end, and sends then if an item still waits.
   Quiet hours are the `quiet_hours` setting that deferred proposals also use.
-- A quiet window replaces the notice on screen, and only a new item starts one when none is on
-  screen. A quiet window that would start a notice waits while a client shows nixie, and checks
-  again each `batch_seconds`.
-- While a voice call is live, every window that would send waits and checks again each
+- A quiet window replaces the notice on screen when its count or its sentence changed, and only a
+  new item starts one when none is on screen. A quiet window that would start a notice waits while a
+  client shows nixie, and checks again each `batch_seconds`.
+- While a call's state is `live`, every window that would send waits and checks again each
   `batch_seconds`, even one for a quiet replacement or for a record that breaks through quiet hours.
-  The call's own device shows each card on its call screen. Once the call ends, the notifier sends a
-  notice if an item still waits.
+  The call's own device shows each card on its call screen. Once the call ends, the window plans
+  again by the rules above.
 - A record that breaks through quiet hours, and arrives while the notifier reads what waits, makes
   it plan again at once.
 - nixie sends no reminder: an item that a notice counted never causes a second loud notice, unless
@@ -99,8 +98,9 @@ gone, and the notifier removes the row by the generation it sent to, as
 [How a browser subscribes](#how-a-browser-subscribes) describes. A 429 or a 5xx is a retry, after
 the wait the push service names or a default wait, and the notifier tries again up to 3 times in
 all, sending only to the subscriptions that are still stored. Every other answer is a failure, and
-so is a post that gets no answer or that the proxy refuses. The notifier logs a failure by status
-alone.
+so is a post that gets no answer or that the proxy refuses. The notifier logs no failure. It logs
+`channels.subscription_removed` for a gone subscription, and `channels.send_failed` with the error's
+fields only when a sender throws, which the `push-webpush` adapter never does.
 
 The adapter signs and encrypts each notice with the `web-push` library, which only this package
 imports, and sends the request through the `fetch` the composition root passes in. An endpoint comes

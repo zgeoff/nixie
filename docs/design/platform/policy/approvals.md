@@ -9,8 +9,8 @@ review, the tool creates a proposal and returns without running the action or ap
 You answer a proposal with a checked action in the client, never with a chat message or a spoken
 "yes". An approval holds the hash of one exact action and is used once. Proposals that wait for you
 gather on the approval digest. Policy owns the data and the rules here;
-[the client](../../../architecture/channels/client.md#approvals) shows cards, the approval digest
-and push.
+[the client](../../../architecture/channels/client.md#approvals) shows cards and the approval
+digest, and [notices](../../../architecture/channels/notices.md) owns push.
 
 ## The proposal
 

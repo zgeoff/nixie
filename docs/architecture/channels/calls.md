@@ -182,13 +182,11 @@ on this module:
 - The device ends a call it hangs up, and reads `endedBy` from the `calls.hangUp` answer, so a call
   that the server ended first shows its own reason.
 - A device that cannot bring a call back within its own reconnect limit, counted from the first
-  loss, shows it as `dropped` and hangs it up on the server, which records the end as `you` unless
-  the sweep ended it first, or it ended as `budget` because a minute did not fit the budget.
-- A proposal that the call's turn makes shows as a card on the call screen of the carrying device
-  only, because only that device holds the call's thread. The card stays on the approval digest, and
-  no [notice](./notices.md#when-a-notice-goes-out) goes out while the call is live. The user
-  approves the proposal only on the card: a spoken "yes" approves nothing, and nixie never asks for
-  one.
+  loss, shows it as `dropped` and hangs it up on the server. The server records the end as `you`
+  only when that hang-up ends the call, and a call that already ended keeps its own reason.
+- A turn that makes a proposal ends on the `needs_approval` line and never waits for the answer. The
+  user answers on the card, which the [client](./client.md#the-call) shows on the call screen, and a
+  spoken answer approves nothing.
 
 ## Records
 
@@ -213,13 +211,14 @@ its [erasable fields](../core/erasable-fields.md) as every message's text does.
 | `call.turn_timed`  | none yet     | How long a turn took. The kind has a codec, and no code writes it yet.                                                                                                          |
 
 The `calls` projection folds `call.started`, `call.rang`, `call.answered`, `call.ended` and
-`budget.charged` into one row per call, in the same transaction as each record. The projection folds
-`call.rang` into a `ringing` state that `call.answered` moves to `connecting`, but no code writes
-`call.rang`, so every call starts `connecting`. A call is `live` once its first `call_minute` charge
-exists, and its minute count is the number of those charges, so no record marks the connection. The
-kinds `call.started`, `call.answered` and `call.ended` change the `tasks` live topic, because a call
-is a task in the task list. Every call kind that changes a call's state, and `call.reconnected`,
-also changes the `calls` topic, which `calls.get` reads under.
+`budget.charged` into one row per call, in the same transaction as each record. A `call.started`
+whose `startedBy` is `nixie` makes a `ringing` row, which `call.answered` moves to `connecting`, and
+`call.rang` changes no state. Every call starts `connecting`, because the one code path that starts
+a call writes `startedBy: 'you'`. A call is `live` once its first `call_minute` charge exists, and
+its minute count is the number of those charges, so no record marks the connection. The kinds
+`call.started`, `call.answered` and `call.ended` change the `tasks` live topic, because a call is a
+task in the task list. Every call kind that changes a call's state, and `call.reconnected`, also
+changes the `calls` topic, which `calls.get` reads under.
 
 ## The call thread
 

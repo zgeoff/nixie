@@ -39,9 +39,10 @@ bounds:
 - **The first build ships lifts for `spend`.** A lift on `policy_widen` or `budget_raise` counts
   occurrences per period, such as "nixie may add 2 allow rules a week for read-only tools", and gets
   its form when you first ask for one. A lift can never create another lift.
-- **Creating or widening a lift always asks,** in the lifting risk class, with the
-  [passkey check](../../../architecture/policy/passkeys.md). Lowering its cap or removing it
-  narrows.
+- **Creating or widening a lift at run time always asks,** in the lifting risk class, with the
+  [passkey check](../../../architecture/policy/passkeys.md). A lift in the definitions repo goes in
+  force with no ask, as [rules](../../../architecture/policy/rules.md) sets, because you wrote the
+  repo. Lowering its cap or removing it narrows.
 - **The record names who proposed it:** you, or nixie from a task.
 
 A lifted call still passes the destination limits: a lift's destinations name the merchants it
