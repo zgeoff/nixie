@@ -7,6 +7,7 @@ import type { PromptToolsContext } from '../types';
 import { buildPromptOverrideHash } from './build-prompt-override-hash';
 import { buildPromptProposalHash } from './build-prompt-proposal-hash';
 import { makePromptProposalHandler } from './make-prompt-proposal-handler';
+import { promptIDInput } from './prompt-id-input';
 import { promptIDs } from './prompt-ids';
 import { promptPartFileSchema } from './prompt-proposal-schema';
 
@@ -14,34 +15,50 @@ export function buildPromptWriteTool(context: PromptToolsContext): ToolDefinitio
   return {
     name: 'prompt.write',
     description:
-      "Proposes an override of one of nixie's built-in prompts for the owner to review: the " +
-      "prompt's entry in the prompts: map of nixie.yaml, the part files it reads, and the reason " +
-      'for the change. A part file sits under prompts/ in the definitions. The owner approves, ' +
-      'edits or rejects each proposal, and an approval opens a pull request to the definitions ' +
-      'repo, so the override applies only after that pull request merges and live is promoted. ' +
-      'Read the prompt with prompt.read first.',
+      "Proposes an override of one of nixie's built-in prompts, and returns the proposal's " +
+      'ID. Use it when {{ owner.name }} wants nixie told to behave differently in a way a ' +
+      'skill or memory cannot carry. Read the prompt with prompt.read first. ' +
+      '{{ owner.nameAtSentenceStart }} approves, edits or rejects it, and an approval opens ' +
+      'a pull request on the definitions repo. The override applies only after that pull ' +
+      'request merges and the new definitions go live.',
     input: {
       type: 'object',
       properties: {
-        id: { type: 'string', enum: [...promptIDs], description: 'the prompt to override' },
+        id: promptIDInput,
         entry: {
           type: 'object',
           description:
-            "the prompt's entry in the prompts: map: each part to override, by name, mapped to the " +
-            'path of its file, and _template mapped to the text of a template',
+            "The prompt's entry in the prompts: map of nixie.yaml: each part to override, by " +
+            'name, mapped to the path of its file under prompts/, and _template mapped to the ' +
+            'text of a template, such as {"tone": "prompts/session-tone.md"}.',
           additionalProperties: { type: 'string' },
         },
         files: {
           type: 'array',
-          description: 'each part file the entry reads, by its path in the definitions',
+          description:
+            'Each part file the entry names, at most 1 MiB each. Pass [] when the entry ' +
+            'overrides only the template.',
           items: {
             type: 'object',
-            properties: { path: { type: 'string' }, text: { type: 'string' } },
+            properties: {
+              path: {
+                type: 'string',
+                description:
+                  'The path the entry names, under prompts/ and ending in .md, .json, .yaml ' +
+                  'or .yml, such as prompts/session-tone.md.',
+              },
+              text: { type: 'string', description: "The file's whole text." },
+            },
             required: ['path', 'text'],
             additionalProperties: false,
           },
         },
-        reason: { type: 'string', description: 'why the prompt should change, for the owner' },
+        reason: {
+          type: 'string',
+          description:
+            'Why the prompt should change, in a sentence for {{ owner.name }}, such as "Replies ' +
+            'run long, so ask for shorter ones".',
+        },
       },
       required: ['id', 'entry', 'files', 'reason'],
       additionalProperties: false,
@@ -103,7 +120,7 @@ async function runPromptWrite(
   }
 
   if (input.reason.trim().length === 0) {
-    return { status: 'error', message: 'a proposal needs a reason for the owner' };
+    return { status: 'error', message: 'a proposal needs a reason, in a sentence' };
   }
 
   const definitions = {

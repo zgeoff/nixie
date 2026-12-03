@@ -22,25 +22,31 @@ export function buildNotebookWalkTool(readStore: () => NotebookToolStore): ToolD
   return {
     name: 'notebook.walk',
     description:
-      'Walks the links from a note, 1 to 3 hops, following them both ways: the links the note ' +
-      'makes, and the links other notes make to each note it reaches, so a walk passes through a ' +
-      'memory item to the other notes that cite it. It answers references and labels, never text: ' +
-      "a note's title, an item's gist and state, a moment's title and state, and an event's time " +
-      'and role. Each note shows its state, active or retired. An item shows its gist only when you hold memory.recall, and an event shows its ' +
-      'time and role only when it sits on your own thread and you hold log.read. gone lists each ' +
-      'target that was forgotten or destroyed, and the walk goes no further from it. A walk stops ' +
-      'at 200 nodes, or sooner at the output limit, and sets isCut. types narrows the links it ' +
-      'follows.',
+      'Walks the links from a note, 1 to 3 hops, both ways, and returns each note, item, ' +
+      'moment and event it reaches, with the links between them. Use it to see what a note ' +
+      'connects to before you rely on it or change it. It returns titles, states and gists, ' +
+      'never the text of a note, so open a note with notebook.read. An item shows its gist ' +
+      'only when you have memory.recall, and an event shows its time and role only when you ' +
+      'have log.read and it is in this conversation. gone lists each target that was ' +
+      'forgotten, and the walk goes no further from it. A walk stops at 200 nodes, or sooner ' +
+      'at the size limit, and sets isCut.',
     input: {
       type: 'object',
       properties: {
         from: noteIDInput,
-        hops: { type: 'integer', minimum: 1, maximum: 3, description: 'default 1' },
+        hops: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 3,
+          description: 'How many links away to go, from 1 to 3. Leave it out for 1.',
+        },
         types: {
           type: 'array',
           items: linkTypeInput,
           uniqueItems: true,
-          description: 'the link types to follow',
+          description:
+            'The link types to follow, such as ["cites", "disputes"]. Leave it out to follow ' +
+            'every type.',
         },
       },
       required: ['from'],

@@ -7,14 +7,13 @@ export function buildNotebookCheckTool(readStore: () => NotebookToolStore): Tool
   return {
     name: 'notebook.check',
     description:
-      'Checks the notebook for what you can fix: orphans, notes that are not retired with no ' +
-      'link out and none in; dangling links, whose target was forgotten or destroyed; and ' +
-      'repeated reasons, a related link reason that sits on many links. A note that is not ' +
-      'retired and that another note names only in its text, and not with notebook.link, counts ' +
-      'as an orphan, because only notebook.link makes a link. ' +
-      'Each list holds at most 50 entries, oldest edit first, and the counts give each total. ' +
-      'nixie never pushes this report: read it when you tidy, or set yourself a reminder to. ' +
-      'Find old notes with notebook.find and order: oldest.',
+      'Checks your notebook for what to tidy, and returns 3 lists: orphans, notes that are not ' +
+      'retired and have no link in or out; dangling links, whose target was forgotten; and related reasons repeated ' +
+      'across more than 3 links, which a sharper link type may replace. Use it when you tidy ' +
+      'the notebook. nixie never runs it for you, so set yourself a reminder to tidy when you ' +
+      'want one. A note that another names only in its text is still an orphan, because only ' +
+      'notebook.link makes a link. Each list holds at most 50 entries, oldest edit first, with ' +
+      'its total beside it. To find old notes, use notebook.find with order oldest.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',

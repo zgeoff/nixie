@@ -46,8 +46,8 @@ export function buildScreenTools(
 const readTimeoutMs = 30_000;
 
 const screenNote = [
-  ' The page tools, computer.browser_read and computer.browser_click, stay your main way in: page ',
-  'text costs far fewer tokens than a screenshot. Use the screen for what they cannot reach.',
+  ' For a web page, use the page tools first, such as computer.browser_read and ',
+  'computer.browser_click, because page text costs far fewer tokens than a screenshot.',
 ].join('');
 
 const focusSchema = {
@@ -87,10 +87,12 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.screenshot',
     description: [
-      'Shows a picture of the whole desktop beside the result. The desktop is 1280 by 800, and a ',
-      'screen click takes a point on it. The result gives the picture’s own width and height: if ',
-      'it is smaller than 1280 wide, multiply a point on it by 1280 divided by its width. The ',
-      'result names the window that has focus: a browser tab, the terminal or another window.',
+      'Shows you a picture of your whole desktop, and names the window that has focus: a ',
+      'browser tab, the terminal or another window. Use it before a screen click or typing, ',
+      'and for what the page tools cannot reach, such as a dialog outside the page. The ',
+      'desktop is 1280 by 800 pixels, and the result gives the picture size you see. When the ',
+      'picture is narrower than 1280, multiply a point on it by 1280 divided by its width ',
+      'before you click.',
       screenNote,
     ].join(''),
     input: { type: 'object', properties: {}, additionalProperties: false },
@@ -142,21 +144,37 @@ function unexpected(): DirectResult {
 
 const scrollArguments = z.object({ x: z.number(), y: z.number(), by: z.number() });
 
+const pointInput = {
+  x: {
+    type: 'integer',
+    description: 'The column of the point on the 1280 by 800 desktop, from 0 to 1279, such as 640.',
+  },
+  y: {
+    type: 'integer',
+    description: 'The row of the point on the 1280 by 800 desktop, from 0 to 799, such as 400.',
+  },
+};
+
 function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.screen_scroll',
     description: [
-      'Turns the mouse wheel over a point of the screen, x 0 to 1279 and y 0 to 799, and shows ',
-      'the desktop beside the result. by is a whole number of wheel steps, 1 to 50: positive ',
-      'scrolls down and negative up. A point on the terminal is refused with USE_RUN.',
+      'Turns the mouse wheel over a point of your desktop, and shows you the desktop after. ',
+      'Use it to scroll a window the page tools cannot reach. For a browser tab, use ',
+      'computer.browser_scroll. A point on the terminal is refused with USE_RUN.',
       screenNote,
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        x: { type: 'integer', description: 'the column, 0 to 1279' },
-        y: { type: 'integer', description: 'the row, 0 to 799' },
-        by: { type: 'integer', description: 'wheel steps, negative to scroll up' },
+        x: pointInput.x,
+        y: pointInput.y,
+        by: {
+          type: 'integer',
+          description:
+            'Wheel steps, from 1 to 50 either way: positive scrolls down and negative up, ' +
+            'such as -3.',
+        },
       },
       required: ['x', 'y', 'by'],
       additionalProperties: false,
@@ -246,11 +264,12 @@ function refuseWheelSteps(by: number): DirectResult | null {
 }
 
 const queuedNote = [
-  ' The call waits for the owner to allow it, per site, and then runs against the window it was ',
-  'asked about: if another window is there by then, it is refused with SCREEN_CHANGED. A click ',
-  'or a key on the terminal is refused with USE_RUN, and one on the browser’s address bar, tab ',
-  'strip or window controls with USE_BROWSER_OPEN: use the browser tools there. Once it runs, the result names the window that has focus ',
-  'and shows the desktop after the act beside it.',
+  " It waits for {{ owner.name }}'s review unless an allow rule covers the site. It then runs ",
+  'against the window it was asked about, and another window there by then refuses it with ',
+  'SCREEN_CHANGED. On the terminal it is refused with USE_RUN, so use computer.run, and on ',
+  "the browser's address bar, tabs or window controls with USE_BROWSER_OPEN, so use the ",
+  'browser tools. The result names the window that has focus, and shows you the desktop ',
+  'after the act.',
 ].join('');
 
 const actOutput = {
@@ -281,17 +300,22 @@ function buildClickTool(options: ComputerToolOptions, state: ComputerState): Too
   return {
     name: 'computer.screen_click',
     description: [
-      'Clicks a point of the desktop, x 0 to 1279 and y 0 to 799, with the left or the right ',
-      'button. A point on a screenshot smaller than 1280 wide needs the scaling that the screenshot result gives.',
+      'Clicks a point of your desktop with the left or the right button. Use it for what the ',
+      'page tools cannot reach, after a computer.screenshot shows where to click. Scale a ',
+      'point from a picture narrower than 1280 as computer.screenshot says.',
       screenNote,
       queuedNote,
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        x: { type: 'integer', description: 'the column, 0 to 1279' },
-        y: { type: 'integer', description: 'the row, 0 to 799' },
-        button: { type: 'string', enum: ['left', 'right'] },
+        x: pointInput.x,
+        y: pointInput.y,
+        button: {
+          type: 'string',
+          enum: ['left', 'right'],
+          description: 'The mouse button: left for a usual click, right for a menu.',
+        },
       },
       required: ['x', 'y', 'button'],
       additionalProperties: false,
@@ -413,17 +437,30 @@ function buildTypeTool(options: ComputerToolOptions, state: ComputerState): Tool
   return {
     name: 'computer.screen_type',
     description: [
-      'Types into the window that has focus: text, up to 1000 characters, or keys, one chord ',
-      'such as enter, shift+tab or ctrl+a. Give exactly one of the two. A chord that moves ',
-      'focus to the address bar or opens a tab or a window, such as ctrl+l or ctrl+t, is refused.',
+      'Types text or presses one key chord in the window that has focus on your desktop. Use ',
+      'it for what the page tools cannot reach, after a screen click puts focus where you ',
+      'want it. For a field of a web page, use computer.browser_fill. A chord that moves ',
+      'focus to the address bar or opens a tab or a window, such as ctrl+l or ctrl+t, is ',
+      'refused with USE_BROWSER_OPEN.',
       screenNote,
       queuedNote,
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        text: { type: 'string', minLength: 1, maxLength: maxTypedChars },
-        keys: { type: 'string', minLength: 1, description: 'one chord, such as shift+tab' },
+        text: {
+          type: 'string',
+          minLength: 1,
+          maxLength: maxTypedChars,
+          description: `The text to type, up to ${String(maxTypedChars)} characters, such as "Dear Sam,". Pass text or keys, not both.`,
+        },
+        keys: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'One key chord, in lowercase joined by +, such as enter, shift+tab or ctrl+a. Pass ' +
+            'text or keys, not both.',
+        },
       },
       oneOf: [{ required: ['text'] }, { required: ['keys'] }],
       additionalProperties: false,
@@ -527,7 +564,7 @@ async function runPreparedAct(
   if (!isSameList(pickScreenDestinations(binding), attempt.destinations)) {
     return refuseComputer(
       'SCREEN_CHANGED',
-      'the window this call was prepared for is not the one the owner allowed',
+      'the window this call was prepared for is not the one that was allowed',
     );
   }
 

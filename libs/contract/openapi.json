@@ -31968,13 +31968,13 @@
                                                   "yearly"
                                                 ],
                                                 "type": "string",
-                                                "description": "how often it fires. minutely and hourly count elapsed time; the others count days"
+                                                "description": "How often it fires. minutely and hourly count elapsed time, and the others count days."
                                               },
                                               "interval": {
                                                 "type": "integer",
                                                 "minimum": 1,
                                                 "maximum": 1000,
-                                                "description": "every nth frequency, such as 2 with weekly for every 2 weeks. Default 1"
+                                                "description": "Every nth frequency, such as 2 with weekly for every 2 weeks. Leave it out for 1."
                                               },
                                               "byDay": {
                                                 "type": "array",
@@ -32003,7 +32003,7 @@
                                                     }
                                                   ]
                                                 },
-                                                "description": "the weekdays it fires on, such as [\"mon\",\"fri\"], or {\"day\":\"fri\",\"nth\":-1} for the last Friday (monthly or yearly only)"
+                                                "description": "The weekdays it fires on, such as [\"mon\",\"fri\"], or, for monthly or yearly only, [{\"day\":\"fri\",\"nth\":-1}] for the last Friday. Leave it out for the weekday of starts on a weekly schedule, and the rule under byMonthDay otherwise."
                                               },
                                               "byMonthDay": {
                                                 "type": "array",
@@ -32013,7 +32013,7 @@
                                                   "minimum": -31,
                                                   "maximum": 31
                                                 },
-                                                "description": "the days of the month it fires on, 1 to 31, or -1 for the last day"
+                                                "description": "The days of the month it fires on, 1 to 31, or -1 for the last day, such as [1, 15]. A weekly schedule takes none. When byDay is left out too, a monthly or yearly schedule fires on the day of the month of starts, and a shorter one on any day."
                                               },
                                               "byMonth": {
                                                 "type": "array",
@@ -32023,7 +32023,7 @@
                                                   "minimum": 1,
                                                   "maximum": 12
                                                 },
-                                                "description": "the months it fires in, 1 to 12"
+                                                "description": "The months it fires in, 1 to 12, such as [3, 9]. Leave it out for every month, except a yearly schedule with no day, which fires in the month of starts."
                                               },
                                               "at": {
                                                 "type": "array",
@@ -32032,29 +32032,32 @@
                                                   "type": "string",
                                                   "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
                                                 },
-                                                "description": "the times of day it fires, HH:MM 24-hour. Daily and longer frequencies need it"
+                                                "description": "The times of day it fires, HH:MM 24-hour, such as [\"09:00\"]. Daily and longer frequencies need it, and minutely and hourly take none."
                                               },
                                               "starts": {
                                                 "type": "string",
                                                 "format": "date",
-                                                "description": "the date it counts from, YYYY-MM-DD. Needed for an interval above 1, and for a weekly, monthly or yearly schedule that names no day. Otherwise it defaults to the day it is set"
+                                                "description": "The date it counts from, YYYY-MM-DD, such as 2026-11-23. Give it for an interval above 1, and for a weekly, monthly or yearly schedule that names no day. Leave it out otherwise, for the day it is set."
                                               }
                                             },
                                             "required": [
                                               "frequency"
                                             ],
-                                            "additionalProperties": false
+                                            "additionalProperties": false,
+                                            "description": "When it repeats, such as {\"frequency\":\"weekly\",\"byDay\":[\"mon\"],\"at\":[\"09:00\"]} for Mondays at 9."
                                           },
                                           "hours": {
                                             "type": "object",
                                             "properties": {
                                               "from": {
                                                 "type": "string",
-                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                "description": "The first time of day it may fire, HH:MM 24-hour, such as 09:00."
                                               },
                                               "until": {
                                                 "type": "string",
-                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                "description": "The last time of day it may fire, HH:MM 24-hour, such as 17:00. A time before from runs past midnight."
                                               }
                                             },
                                             "required": [
@@ -32062,11 +32065,12 @@
                                               "until"
                                             ],
                                             "additionalProperties": false,
-                                            "description": "limits when it may fire to the hours of the day, both ends included, such as {\"from\":\"09:00\",\"until\":\"17:00\"}"
+                                            "description": "The hours of the day it may fire in, both ends included, such as {\"from\":\"09:00\",\"until\":\"17:00\"} with an hourly repeat. Leave it out for any hour."
                                           },
                                           "zone": {
                                             "type": "string",
-                                            "default": "owner"
+                                            "default": "owner",
+                                            "description": "The time zone it fires in: owner for the home zone in nixie's settings, or an IANA zone, such as Europe/London. Leave it out for owner."
                                           },
                                           "catchUp": {
                                             "enum": [
@@ -32074,13 +32078,15 @@
                                               "skip"
                                             ],
                                             "type": "string",
-                                            "default": "once"
+                                            "default": "once",
+                                            "description": "What happens to a fire that nixie missed by more than a minute, such as while it was down: once to fire late, if no more than half a repeat late, or skip to drop it. A fire inside its hours window still fires. Leave it out for once."
                                           }
                                         },
                                         "required": [
                                           "repeat"
                                         ],
-                                        "additionalProperties": false
+                                        "additionalProperties": false,
+                                        "description": "A repeating schedule."
                                       },
                                       {
                                         "type": "object",
@@ -32132,11 +32138,13 @@
                                             "properties": {
                                               "from": {
                                                 "type": "string",
-                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                "description": "The first time of day it may fire, HH:MM 24-hour, such as 09:00."
                                               },
                                               "until": {
                                                 "type": "string",
-                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                "description": "The last time of day it may fire, HH:MM 24-hour, such as 17:00. A time before from runs past midnight."
                                               }
                                             },
                                             "required": [
@@ -32576,13 +32584,13 @@
                                                       "yearly"
                                                     ],
                                                     "type": "string",
-                                                    "description": "how often it fires. minutely and hourly count elapsed time; the others count days"
+                                                    "description": "How often it fires. minutely and hourly count elapsed time, and the others count days."
                                                   },
                                                   "interval": {
                                                     "type": "integer",
                                                     "minimum": 1,
                                                     "maximum": 1000,
-                                                    "description": "every nth frequency, such as 2 with weekly for every 2 weeks. Default 1"
+                                                    "description": "Every nth frequency, such as 2 with weekly for every 2 weeks. Leave it out for 1."
                                                   },
                                                   "byDay": {
                                                     "type": "array",
@@ -32611,7 +32619,7 @@
                                                         }
                                                       ]
                                                     },
-                                                    "description": "the weekdays it fires on, such as [\"mon\",\"fri\"], or {\"day\":\"fri\",\"nth\":-1} for the last Friday (monthly or yearly only)"
+                                                    "description": "The weekdays it fires on, such as [\"mon\",\"fri\"], or, for monthly or yearly only, [{\"day\":\"fri\",\"nth\":-1}] for the last Friday. Leave it out for the weekday of starts on a weekly schedule, and the rule under byMonthDay otherwise."
                                                   },
                                                   "byMonthDay": {
                                                     "type": "array",
@@ -32621,7 +32629,7 @@
                                                       "minimum": -31,
                                                       "maximum": 31
                                                     },
-                                                    "description": "the days of the month it fires on, 1 to 31, or -1 for the last day"
+                                                    "description": "The days of the month it fires on, 1 to 31, or -1 for the last day, such as [1, 15]. A weekly schedule takes none. When byDay is left out too, a monthly or yearly schedule fires on the day of the month of starts, and a shorter one on any day."
                                                   },
                                                   "byMonth": {
                                                     "type": "array",
@@ -32631,7 +32639,7 @@
                                                       "minimum": 1,
                                                       "maximum": 12
                                                     },
-                                                    "description": "the months it fires in, 1 to 12"
+                                                    "description": "The months it fires in, 1 to 12, such as [3, 9]. Leave it out for every month, except a yearly schedule with no day, which fires in the month of starts."
                                                   },
                                                   "at": {
                                                     "type": "array",
@@ -32640,29 +32648,32 @@
                                                       "type": "string",
                                                       "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
                                                     },
-                                                    "description": "the times of day it fires, HH:MM 24-hour. Daily and longer frequencies need it"
+                                                    "description": "The times of day it fires, HH:MM 24-hour, such as [\"09:00\"]. Daily and longer frequencies need it, and minutely and hourly take none."
                                                   },
                                                   "starts": {
                                                     "type": "string",
                                                     "format": "date",
-                                                    "description": "the date it counts from, YYYY-MM-DD. Needed for an interval above 1, and for a weekly, monthly or yearly schedule that names no day. Otherwise it defaults to the day it is set"
+                                                    "description": "The date it counts from, YYYY-MM-DD, such as 2026-11-23. Give it for an interval above 1, and for a weekly, monthly or yearly schedule that names no day. Leave it out otherwise, for the day it is set."
                                                   }
                                                 },
                                                 "required": [
                                                   "frequency"
                                                 ],
-                                                "additionalProperties": false
+                                                "additionalProperties": false,
+                                                "description": "When it repeats, such as {\"frequency\":\"weekly\",\"byDay\":[\"mon\"],\"at\":[\"09:00\"]} for Mondays at 9."
                                               },
                                               "hours": {
                                                 "type": "object",
                                                 "properties": {
                                                   "from": {
                                                     "type": "string",
-                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                    "description": "The first time of day it may fire, HH:MM 24-hour, such as 09:00."
                                                   },
                                                   "until": {
                                                     "type": "string",
-                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                    "description": "The last time of day it may fire, HH:MM 24-hour, such as 17:00. A time before from runs past midnight."
                                                   }
                                                 },
                                                 "required": [
@@ -32670,11 +32681,12 @@
                                                   "until"
                                                 ],
                                                 "additionalProperties": false,
-                                                "description": "limits when it may fire to the hours of the day, both ends included, such as {\"from\":\"09:00\",\"until\":\"17:00\"}"
+                                                "description": "The hours of the day it may fire in, both ends included, such as {\"from\":\"09:00\",\"until\":\"17:00\"} with an hourly repeat. Leave it out for any hour."
                                               },
                                               "zone": {
                                                 "type": "string",
-                                                "default": "owner"
+                                                "default": "owner",
+                                                "description": "The time zone it fires in: owner for the home zone in nixie's settings, or an IANA zone, such as Europe/London. Leave it out for owner."
                                               },
                                               "catchUp": {
                                                 "enum": [
@@ -32682,13 +32694,15 @@
                                                   "skip"
                                                 ],
                                                 "type": "string",
-                                                "default": "once"
+                                                "default": "once",
+                                                "description": "What happens to a fire that nixie missed by more than a minute, such as while it was down: once to fire late, if no more than half a repeat late, or skip to drop it. A fire inside its hours window still fires. Leave it out for once."
                                               }
                                             },
                                             "required": [
                                               "repeat"
                                             ],
-                                            "additionalProperties": false
+                                            "additionalProperties": false,
+                                            "description": "A repeating schedule."
                                           },
                                           {
                                             "type": "object",
@@ -32740,11 +32754,13 @@
                                                 "properties": {
                                                   "from": {
                                                     "type": "string",
-                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                    "description": "The first time of day it may fire, HH:MM 24-hour, such as 09:00."
                                                   },
                                                   "until": {
                                                     "type": "string",
-                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+                                                    "description": "The last time of day it may fire, HH:MM 24-hour, such as 17:00. A time before from runs past midnight."
                                                   }
                                                 },
                                                 "required": [

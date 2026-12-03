@@ -52,29 +52,51 @@ export function buildTasksListTool(
   return {
     name: 'task.list',
     description:
-      'Lists the other tasks you can message with task.message, the most recently active first: ' +
-      "each task's ID, name, state, model, brief and last activity, and the ID of the task it " +
-      'waits on for a reply, and whether it is wakeable. A task is waiting while it waits on a ' +
-      'reply, idle when it waits for a message, asleep when no message wakes it and it waits ' +
-      'for its next run, which nextRunAt gives when it has a schedule, and finished once it ' +
-      'sent its report and waits for nothing more. Pass state to list only active, waiting ' +
-      'or done tasks: waiting also lists idle, asleep, paused and stopped tasks, and done also ' +
-      'lists finished, failed and closed ones. A disposable task closes once it reports, and a ' +
-      'kept one stays finished until you close it with task.close. A listed brief is only its ' +
-      'first line, clipped to 200 characters, and isBriefClipped says when text was left out. ' +
-      'A page ends when the next task would pass the output limit, or at limit tasks; when ' +
-      'nextCursor is present, pass it as cursor to get the next page, and start again with no ' +
-      'cursor for a fresh view, because a task that changed between pages moves to the top. ' +
-      'Pass taskID to get that one task with its whole brief, whatever state, limit or cursor ' +
-      'you pass.',
+      'Lists the other tasks you can message, the most recently active first, each with its ' +
+      'ID, name, state, model, the first line of its brief, its last activity, the task it ' +
+      'waits on, and whether a message wakes it. Use it before you start a task, to find ' +
+      'one that already covers the work, or to see how your tasks are doing. A task is ' +
+      'waiting while it waits on a reply, idle while it waits for a message, asleep until ' +
+      'its next run at nextRunAt, and finished once it reported. A disposable task closes ' +
+      'once it reports, and a kept one stays finished until you close it with task.close. ' +
+      'When nextCursor is present, more tasks are left. A task that changes between pages ' +
+      'moves to the top, so start again with no cursor for a fresh view.',
     input: {
       type: 'object',
       properties: {
-        state: { type: 'string', enum: ['active', 'waiting', 'done', 'all'] },
-        limit: { type: 'integer', minimum: 1, maximum: 200 },
-        cursor: { type: 'string', description: 'the nextCursor of the page before' },
-        taskID: { type: 'string', description: 'the one task to show with its whole brief' },
-        runner: { type: 'string', description: 'list only the tasks that this runner runs' },
+        state: {
+          type: 'string',
+          enum: ['active', 'waiting', 'done', 'all'],
+          description:
+            'active for tasks at work, waiting for waiting, idle, asleep, paused and stopped ' +
+            'tasks, done for finished, failed and closed ones, or all. Leave it out for all.',
+        },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 200,
+          description:
+            'The most tasks to return, from 1 to 200. Leave it out to fill the page, which ' +
+            'ends at the output limit.',
+        },
+        cursor: {
+          type: 'string',
+          description:
+            "The page before's nextCursor, to read the page after it. Leave it out for the " +
+            'first page.',
+        },
+        taskID: {
+          type: 'string',
+          description:
+            'One task to show with its whole brief, such as t6m2k9p4xa, whatever the other ' +
+            'fields say. Leave it out to list tasks.',
+        },
+        runner: {
+          type: 'string',
+          description:
+            'Only the tasks one runner runs, such as atc for coding tasks. Leave it out for ' +
+            'every runner.',
+        },
       },
       additionalProperties: false,
     },

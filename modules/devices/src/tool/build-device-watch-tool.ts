@@ -3,6 +3,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { deviceWakeChangeSchema, deviceWatchSetCodec } from '../record/device-watch-set-codec';
+import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
@@ -10,12 +11,13 @@ import { refuseDevice } from './refuse-device';
 const watchInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
+    device: deviceInput,
     wake: {
       type: 'array',
       items: { type: 'string', enum: ['online', 'offline'] },
       description:
-        'the changes of the device that wake you; an empty list wakes you on none, and each call replaces the list before it',
+        'The changes that wake you: online when the device connects, offline when it has been ' +
+        'gone 60 seconds, such as ["online"]. Pass [] to be woken by neither.',
     },
   },
   required: ['device', 'wake'],
@@ -41,10 +43,10 @@ export function buildDeviceWatchTool(options: DeviceToolOptions): ToolDefinition
   return {
     name: 'device.watch',
     description:
-      'Sets which changes of a device wake you: online, offline, both, or none. A device that ' +
-      'comes online or goes offline wakes you only when its list names that change. Every device ' +
-      'starts with an empty list, and device.list shows each list. A device counts as offline ' +
-      'once it has had no connection for 60 seconds.',
+      'Sets whether a device coming online or going offline wakes you, and returns the list ' +
+      'it set. Use it when you wait for a screen to come back, or need to know when one ' +
+      'drops. Each call replaces the list before it. Every device starts with an empty ' +
+      'list, which wakes you on neither, and device.list shows each list.',
     input: watchInput,
     output: watchOutput,
     declaration: {

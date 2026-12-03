@@ -23,10 +23,14 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
   return {
     name: gmailToolNames.reply,
     description:
-      'Replies to a message of a connected Google account, in its thread. The recipients come ' +
-      'from the message: its Reply-To or sender, and with replyAll its other recipients too. The ' +
-      "reply is queued under your rules, and the call returns the action's ID. Once it runs, " +
-      'its outcome holds the sent message and its thread.',
+      'Replies to a message of a connected Google account, in its thread, with its subject. ' +
+      'Use it to answer a mail, because you cannot pick the recipients: they are the ' +
+      "message's Reply-To or sender, and with replyAll its other recipients too. It waits " +
+      "for {{ owner.name }}'s review unless an allow rule covers each recipient, and the " +
+      'sender of the message usually counts as one you may answer. The result holds the ' +
+      'sent message and its thread when the send finishes within a few seconds, and the ' +
+      "action's ID otherwise. A further reply in the thread wakes you, for as long as " +
+      'replyWake says.',
     input: replyInputSchema,
     output: {
       type: 'object',

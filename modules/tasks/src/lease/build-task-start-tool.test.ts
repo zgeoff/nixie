@@ -421,14 +421,14 @@ test('it shows the model each selectable model as an enum value, with its descri
   );
 
   expect(tool.input['properties']).toStrictEqual({
-    runner: { type: 'string', const: 'sandbox' },
+    runner: { type: 'string', const: 'sandbox', description: expect.any(String) },
     name: expect.toBeObject(),
     brief: expect.toBeObject(),
     model: {
       type: 'string',
       enum: ['second-look', 'quick'],
       description:
-        'The model the task runs on; leave it out for the usual one. second-look: Another family; quick: Fast and cheap',
+        'The model the task runs on. Leave it out for the usual one. second-look: Another family; quick: Fast and cheap',
     },
     persona: expect.toBeObject(),
     memory: expect.toBeObject(),
@@ -1104,7 +1104,7 @@ test('it describes a task as work that needs its own context, without saying who
   );
 
   expect(tool.description).toStartWith(
-    'Starts a new task for work that needs its own context, can wait, or lasts beyond this turn. Give it a short name,',
+    'Starts a new task that works on its own from a brief, and returns its ID. Its report comes back to you as a task message. Use it for work that needs its own context, can wait, or lasts beyond this turn,',
   );
 });
 

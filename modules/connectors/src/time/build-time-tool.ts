@@ -29,12 +29,13 @@ export function buildTimeTool(options: TimeToolOptions): ToolDefinition {
   return {
     name: 'time.now',
     description:
-      'Returns the current time: utc, the ISO 8601 time in UTC; local, the ISO 8601 time with its ' +
-      "UTC offset in the owner's time zone; the local weekday; and timeZone, the IANA zone. The " +
-      "zone is the one the owner's device reported with their newest message, which follows them " +
-      'when they travel; timeZoneFrom is message for that zone, or default when no message ' +
-      'carried a zone and the configured default applies. Call it whenever an answer depends on ' +
-      'the current date or time, such as today, tomorrow, or how long until a time.',
+      'Returns the current time as utc, in ISO 8601, and as local, in ISO 8601 with its UTC ' +
+      'offset, with the local weekday and timeZone, the IANA zone. Call it whenever an answer ' +
+      'depends on the date or the time, such as today, tomorrow, or how long until a time. ' +
+      "The zone is the one {{ owner.name }}'s device sent with their newest message, so it " +
+      'follows them when they travel, and timeZoneFrom is message. When no message carried a ' +
+      'zone, timeZoneFrom is default, and local uses the configured zone, which may not be ' +
+      'where {{ owner.name }} is.',
     input: timeNowInput,
     output: timeNowOutput,
     declaration: {

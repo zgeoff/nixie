@@ -1,36 +1,67 @@
-import { repeatScheduleSchema } from '@heynixie/contract';
+import { toolTriggerSchema } from '@heynixie/contract';
 import { z } from 'zod';
 
-// An `at` may hold no offset: the tool reads it in the owner's zone
-const toolTriggerSchema = z.union([
-  z.strictObject({ schedule: repeatScheduleSchema }),
-  z.strictObject({ at: z.iso.datetime({ offset: true, local: true }) }),
-]);
-
 export const taskDefineInputSchema = z.strictObject({
-  definitionID: z.string().min(1).max(64).optional(),
-  name: z.string().min(1),
-  brief: z.string().min(1),
+  definitionID: z
+    .string()
+    .min(1)
+    .max(64)
+    .optional()
+    .describe(
+      'The ID of a definition to replace, as task.list_definitions shows it, such as ' +
+        'garden-plan. Leave it out for a new definition, whose ID comes from its name.',
+    ),
+  name: z.string().min(1).describe('A short name for the task, such as "Garden plan".'),
+  brief: z
+    .string()
+    .min(1)
+    .describe(
+      'Everything the task needs to do the work on each run, because it sees only its brief ' +
+        'and the messages it gets.',
+    ),
   trigger: toolTriggerSchema,
-  model: z.string().optional(),
-  persona: z.enum(['default', 'none']).optional(),
-  memory: z.enum(['none', 'read', 'self_notes']).optional(),
+  model: z
+    .string()
+    .optional()
+    .describe(
+      'The model the task runs on, by a name task.start offers. Leave it out for the usual one.',
+    ),
+  persona: z
+    .enum(['default', 'none'])
+    .optional()
+    .describe(
+      'default for a task that speaks as you, or none for a task with no persona. Leave it out ' +
+        'for default.',
+    ),
+  memory: z
+    .enum(['none', 'read', 'self_notes'])
+    .optional()
+    .describe(
+      'read gives the task your pinned memory, recall and the memory read tools, self_notes ' +
+        'also lets it write self-notes, and none gives it none of them. Leave it out for none.',
+    ),
   tools: z
     .array(z.string())
     .optional()
     .describe(
       'The tools the task may use beside task.list, task.message and task.report, which every ' +
-        'task gets. Name each tool as nixie names it, such as web.fetch, or as your tool list shows ' +
-        'it, such as mcp__nixie__web_fetch.',
+        'task gets, by the nixie name or the name in your tool list, such as ["web.fetch"]. ' +
+        'Leave it out for time.now alone.',
     ),
   connections: z
     .array(z.string())
     .optional()
     .describe(
-      'The connections the task may use, by the short IDs of the `connection` argument. Leave it ' +
-        'out to let it use every connection you can use now.',
+      'The connections the task may use, by the IDs that a tool takes in connection, such as ' +
+        '["g4h7k2m9qa"]. Leave it out to let it use every connection you can use now.',
     ),
-  report: z.enum(['wake', 'next_turn', 'none']).optional(),
+  report: z
+    .enum(['wake', 'next_turn', 'none'])
+    .optional()
+    .describe(
+      'How each report reaches you: wake to wake you, next_turn to wait for your next turn, ' +
+        'or none for no report. Leave it out for next_turn.',
+    ),
 });
 
 // What the call holds once the host resolved its connections: the short IDs each connector tool is
@@ -42,4 +73,12 @@ export const resolvedTaskDefineInputSchema = taskDefineInputSchema.extend({
   connections: z.union([namedSchema, pinsSchema]).optional(),
 });
 
-export const taskUndefineInputSchema = z.strictObject({ definitionID: z.string().min(1) });
+export const taskUndefineInputSchema = z.strictObject({
+  definitionID: z
+    .string()
+    .min(1)
+    .describe(
+      'The ID of the definition to remove, as task.list_definitions shows it, such as ' +
+        'garden-plan.',
+    ),
+});

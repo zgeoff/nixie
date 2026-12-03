@@ -23,28 +23,54 @@ export function buildMomentFindTool(moments: Pick<MomentStore, 'readMatches'>): 
   return {
     name: 'moment.find',
     description:
-      'Finds kept moments. Pass query for moments whose title, note or reflections hold the ' +
-      'words or match them by meaning, best match first; leave it out to list moments newest first, a page at a time, ' +
-      'with before set to the next cursor of the page before. from and to narrow either one to ' +
-      'when the moment was kept. Each moment comes with its momentID and title; read one whole ' +
-      'with moment.read when the reason behind a fact matters.',
+      'Finds kept moments, and returns each with its momentID, version, title, state and ' +
+      'when it was kept. Use it to find the conversation where a rule was set or a case ' +
+      'decided, then read it whole with moment.read. With a query, it ranks moments by the ' +
+      'words and meaning of their title, note and reflections, and returns one page only, so ' +
+      'raise limit or narrow by from and to for more. Without one, it lists moments newest ' +
+      'first, a page at a time.',
     input: {
       type: 'object',
       properties: {
-        query: { type: 'string', minLength: 1, maxLength: 200 },
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+          description:
+            'What to look for, in words or in your own description, such as "trip budget". ' +
+            'Leave it out to list moments newest first.',
+        },
         from: {
           type: 'string',
           pattern: utcTimePattern,
-          description: 'moments kept from this UTC date or time, such as 2026-10-12',
+          description:
+            'The UTC date or time to list moments kept from, such as 2026-10-12. Leave it out ' +
+            'to list from the first.',
         },
         to: {
           type: 'string',
           pattern: utcTimePattern,
-          description: 'moments kept before this UTC date or time',
+          description:
+            'The UTC date or time to list moments kept before, such as 2026-10-13. Leave it ' +
+            'out for no end.',
         },
-        includeRetired: { type: 'boolean' },
-        before: { type: 'string', pattern: '^[0-9]{1,15}$' },
-        limit: { type: 'integer', minimum: 1, maximum: 25 },
+        includeRetired: {
+          type: 'boolean',
+          description: 'true lists retired moments too. Leave it out to leave them out.',
+        },
+        before: {
+          type: 'string',
+          pattern: '^[0-9]{1,15}$',
+          description:
+            "The page before's next value, to list the moments older than it. It works " +
+            'without a query only. Leave it out for the newest page.',
+        },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 25,
+          description: `The most moments to return, from 1 to 25. Leave it out for ${String(defaultLimit)}.`,
+        },
       },
       additionalProperties: false,
     },

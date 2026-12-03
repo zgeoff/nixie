@@ -9,19 +9,18 @@ import { buildReminderResult } from './build-reminder-result';
 import { isDeferralTarget, readDeferralTarget } from './read-deferral-target';
 import { readReminderDescription } from './read-reminder-description';
 import { refuseReminder } from './refuse-reminder';
+import { reminderSnoozeInputSchema } from './reminder-set-input-schema';
 import { reminderToolParts } from './reminder-tool-parts';
-import { reminderSnoozeInputSchema } from './reminder-trigger-schema';
 
 export function buildReminderSnoozeTool(context: RemindersContext): ToolDefinition {
   return {
     name: 'reminder.snooze',
     description:
-      'Holds the next fire of a recurring reminder until a time, so it fires then and not at its ' +
-      'slot. Pass its ID from reminder.list and `until`, an ISO 8601 date and time, read in the ' +
-      "owner's zone when it holds no offset. `until` must lie after the fire and before the fire " +
-      'after it. It writes no new version: the reminder, its schedule and its history stay as ' +
-      'they are. Returns the next 3 fires. A one-time reminder, a reminder that already fired ' +
-      'and a cancelled one are refused with `refused`.',
+      'Moves the next fire of a repeating reminder to a later time, before the fire after ' +
+      'it, and returns the next 3 fires. Use it when {{ owner.name }} says "later" to a ' +
+      'reminder. The schedule stays as it is. To move a one-time reminder, use ' +
+      'reminder.update. A one-time reminder, and one that already fired or was cancelled, ' +
+      'comes back as refused.',
     input: buildReminderInputSchema(reminderSnoozeInputSchema),
     output: {
       type: 'object',

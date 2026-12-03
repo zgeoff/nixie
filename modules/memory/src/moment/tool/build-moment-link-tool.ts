@@ -6,6 +6,7 @@ import { readItemIDs } from '../../utils/item/read-item-ids';
 import { buildMomentCaller } from '../build-moment-caller';
 import { renderMomentRefusal } from '../render-moment-refusal';
 import type { MomentStore } from '../store/build-moment-store';
+import { momentInputSchema } from './moment-input-schema';
 
 const linkArguments = z.object({
   momentID: z.string(),
@@ -21,16 +22,25 @@ export function buildMomentLinkTool(
   return {
     name: 'moment.link',
     description:
-      'Links a memory item to the moment that explains it, at the moment version you read, so ' +
-      'memory.recall shows the moment beside the item: a "because" link from a fact to the ' +
-      'conversation where it was set. Pass remove: true to take a link away.',
+      'Links a memory item to the moment that explains it, so memory.recall shows the moment ' +
+      'beside the item, and returns the new version. Use it when a fact was set in a moment ' +
+      'you kept, as a "because" from the fact to the conversation. To link a note to a ' +
+      'moment, use notebook.link.',
     input: {
       type: 'object',
       properties: {
-        momentID: { type: 'string' },
-        version: { type: 'integer', minimum: 1 },
-        itemID: { type: 'string' },
-        remove: { type: 'boolean' },
+        momentID: momentInputSchema.momentID,
+        version: momentInputSchema.version,
+        itemID: {
+          type: 'string',
+          description:
+            'The ID of an active or retired memory item, as memory.recall shows it, such as ' +
+            'p8d2w6r4ne.',
+        },
+        remove: {
+          type: 'boolean',
+          description: 'true removes the link. Leave it out to add it.',
+        },
       },
       required: ['momentID', 'version', 'itemID'],
       additionalProperties: false,

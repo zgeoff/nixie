@@ -3,6 +3,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
 import { readLayout } from '../layout/read-layout';
+import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
@@ -18,26 +19,30 @@ export function buildDeviceSendToPageTool(options: DeviceToolOptions): ToolDefin
   return {
     name: 'device.send_to_page',
     description:
-      'Sends a message into the page that a region of a device shows, so the page changes with no ' +
-      'reload. The page reads it with nixie.onMessage. `data` is any JSON, at most 16 KiB. With ' +
-      "`retain: true` the message is also the page's state: the server keeps the newest retained " +
-      'message of each page region and the ' +
-      'device hands it to nixie.onMessage each time the page loads, after a reload or a ' +
-      'reconnect, until new content replaces the page. A retained message is kept even when the ' +
-      'device is offline, and the call then returns OFFLINE. The screen must be on.',
+      'Sends a message into a page that a region of a device shows, and the page reads it ' +
+      'with nixie.onMessage, so it changes with no reload. Use it to update a page you put ' +
+      'there with device.region, such as a new score. A retained message becomes the ' +
+      "page's state, which the page gets again each time it loads, until new content " +
+      'replaces the page. It refuses a region that shows no page, or a device whose screen ' +
+      'is off. An offline device returns OFFLINE, though a retained message is still kept.',
     input: {
       type: 'object',
       properties: {
-        device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
+        device: deviceInput,
         region: {
           type: 'string',
           minLength: 1,
-          description: 'the name of a region that shows a page',
+          description: 'The name of a region that shows a page, such as scoreboard.',
         },
-        data: { description: 'the message: any JSON value, at most 16 KiB' },
+        data: {
+          description:
+            'The message, any JSON value up to 16 KiB, such as { "home": 3, "away": 1 }.',
+        },
         retain: {
           type: 'boolean',
-          description: "true keeps this message as the page's state across reloads and reconnects",
+          description:
+            "true to keep this message as the page's state across reloads and reconnects. " +
+            'Leave it out to send it once.',
         },
       },
       required: ['device', 'region', 'data'],

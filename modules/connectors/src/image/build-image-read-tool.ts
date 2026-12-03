@@ -1,6 +1,7 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageIDInput } from './image-id-input';
 import { noteDeclaration } from './note-declaration';
 import { pickRoomLeft } from './pick-room-left';
 import { readImageEntry } from './read-image-entry';
@@ -12,7 +13,7 @@ import type { ImageToolOptions } from './types';
 const readInput = {
   type: 'object',
   properties: {
-    image: { type: 'string', minLength: 1, description: 'the image ID' },
+    image: imageIDInput,
   },
   required: ['image'],
   additionalProperties: false,
@@ -34,8 +35,11 @@ export function buildImageReadTool(options: ImageToolOptions): ToolDefinition {
   return {
     name: 'image.read',
     description:
-      'Shows you a stored image again, by its ID, with the prompt it was drawn from. It shows the ' +
-      'picture only when the session has room for it, and says so in isShown.',
+      'Shows you a stored image again, with the prompt it was drawn from, or null for an ' +
+      'imported one. Use it to look at a picture from earlier before you edit it or talk about ' +
+      'it. To find an image, use image.list. The picture shows only when this session has room ' +
+      'for another image, and isShown says whether it did. When it has none, the next turn ' +
+      'opens a new session with room again.',
     input: readInput,
     output: readOutput.output,
     declaration: { ...noteDeclaration, results: readOutput.results },

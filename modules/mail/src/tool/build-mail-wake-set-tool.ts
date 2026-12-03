@@ -6,6 +6,7 @@ import {
   pickWakeTiming,
   resolveWakeTarget,
   setWakeRuleInTransaction,
+  wakeRuleInput,
 } from '@heynixie/triggers/wake';
 import { z } from 'zod';
 import { mailDeclarations } from '../connector/mail-declarations';
@@ -16,7 +17,6 @@ import type { MailToolContext } from '../types';
 import { renderOutsideText } from './render-outside-text';
 
 const recentMs = 10 * 60_000;
-const durationPattern = '^[1-9][0-9]*(ms|s|m|h|d)$';
 const addressPattern = String.raw`^(@[^@\s]+\.[^@\s]+|[^@\s]+@[^@\s]+\.[^@\s]+)$`;
 
 const inputSchema = z.strictObject({
@@ -34,31 +34,37 @@ export function buildMailWakeSetTool(context: MailToolContext): ToolDefinition {
   return {
     name: mailToolNames.wakeSet,
     description:
-      'Sets a wake rule on your own mailbox: mail is silent until a rule matches it. The rule ' +
-      'wakes the conversation or a task when a mail matches from (addresses, or @domain), ' +
-      'subject (a word) or thread, and stays until expires passes, or until you cancel it when ' +
-      'you give no expires. A match wakes its target at once, unless the rule woke it within its ' +
-      'window, and then it waits and arrives with the later ones in one wake. wake names the ' +
-      'target: conversation or a task ID, and it defaults to you. Set the rule before you ask a ' +
-      'site for a code, and give a short window when you wait on one. The rule never matches a ' +
-      'mail that came before it, so recent lists the last 10 minutes of mail that it takes.',
+      'Sets a wake rule on your own mailbox, so a matching mail wakes this conversation or a ' +
+      'task, and returns the rule ID. Mail is silent until a rule matches it. Use it before ' +
+      'you give your address to a site that mails a code, with a short window, or when you ' +
+      'wait for a reply. A mail matches when it fits every field you give, and with none it ' +
+      'matches every mail. A match wakes its target at once, unless the rule woke it within ' +
+      'its window, and then it arrives with the later ones in one wake. A rule never matches ' +
+      'mail that came before it, so recent lists up to 20 mails from the last 10 minutes ' +
+      'that it would match.',
     input: {
       type: 'object',
       properties: {
-        from: { type: 'array', items: { type: 'string', pattern: addressPattern }, minItems: 1 },
-        subject: { type: 'string', minLength: 1 },
-        thread: { type: 'string', description: 'a thread ID from mail.list' },
-        wake: { type: 'string', description: 'conversation, or the ID of a task' },
-        expires: {
-          type: 'string',
-          pattern: durationPattern,
-          description: 'from 1m, such as 30m or 7d; none stays',
+        from: {
+          type: 'array',
+          items: { type: 'string', pattern: addressPattern },
+          minItems: 1,
+          description:
+            'Senders to match, as addresses or as @domain for every address of one domain, ' +
+            'such as ["sam@example.org", "@shop.example"]. Leave it out for any sender.',
         },
-        window: {
+        subject: {
           type: 'string',
-          pattern: durationPattern,
-          description: 'from 1m, such as 1m or 15m; at most expires',
+          minLength: 1,
+          description:
+            'Text the subject must hold, in any case, such as "verify". Leave it out for any ' +
+            'subject.',
         },
+        thread: {
+          type: 'string',
+          description: 'A thread ID to match, as mail.list shows it. Leave it out for any thread.',
+        },
+        ...wakeRuleInput,
       },
       additionalProperties: false,
     },

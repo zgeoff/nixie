@@ -28,13 +28,12 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
   return {
     name: 'notebook.edit',
     description:
-      'Edits a note as a new version; every version stays readable with notebook.read. Pass the ' +
-      'version you read, and change the note one of 3 ways: changes, a list of find and replace ' +
-      'pairs applied in order, each to the result of the one before, where a change needs exactly ' +
-      'one match unless it sets all; body, a whole new body, which never goes with changes or ' +
-      'append; or append, text added to the end after any changes. An append on its own needs no ' +
-      'version and never goes stale, so 2 tasks can append to one note. title, tags (which ' +
-      'replaces the tags; [] clears them) and isPrivate each make a new version too. A refusal ' +
+      'Edits a note as a new version, and keeps every older version readable with ' +
+      'notebook.read. Use it to correct, extend or retitle a note you read. Change the body ' +
+      'one of 3 ways: changes, a list of find and replace pairs; body, a whole new body; or ' +
+      'append, text added at the end. Every change but an append alone needs the version you ' +
+      'read, so an edit never overwrites a version you have not seen. An append alone with ' +
+      'no version never goes stale, so 2 tasks can append to one note. A refused edit ' +
       'changes nothing.',
     input: {
       type: 'object',
@@ -43,9 +42,16 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
         version: {
           type: 'integer',
           minimum: 1,
-          description: 'the version you read; needed unless append is the only field you set',
+          description:
+            'The version you read with notebook.read, such as 3. Leave it out only when append ' +
+            'is the one change.',
         },
-        body: { type: 'string', minLength: 1, description: 'a whole new body' },
+        body: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'A whole new body, in markdown. Pass it on its own, without changes or append.',
+        },
         changes: {
           type: 'array',
           minItems: 1,
@@ -53,18 +59,46 @@ export function buildNotebookEditTool(readStore: () => NotebookToolStore): ToolD
           items: {
             type: 'object',
             properties: {
-              find: { type: 'string', minLength: 1 },
-              replace: { type: 'string' },
-              all: { type: 'boolean', description: 'replace every match, not exactly one' },
+              find: {
+                type: 'string',
+                minLength: 1,
+                description:
+                  'The exact text to replace, in the same case, such as "due in May". Each ' +
+                  'change applies to the result of the one before.',
+              },
+              replace: {
+                type: 'string',
+                description: 'The text to put in its place, or "" to delete it.',
+              },
+              all: {
+                type: 'boolean',
+                description:
+                  'true replaces every match. Leave it out to need exactly one match, so a ' +
+                  'change that matches twice is refused.',
+              },
             },
             required: ['find', 'replace'],
             additionalProperties: false,
           },
+          description:
+            'Up to 50 find and replace pairs, applied in order, such as [{ "find": "May", ' +
+            '"replace": "June" }]. When one fails, none applies. Refusals number them from 0.',
         },
-        append: { type: 'string', minLength: 1, description: 'added to the end of the body' },
+        append: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Text to add at the end of the body, after any changes. It joins the body with no ' +
+            'break, so start it with a new line when you want one.',
+        },
         title: titleInput,
-        tags: tagsInput,
-        isPrivate: { type: 'boolean' },
+        tags: { ...tagsInput, description: 'Tags that replace all the tags, or [] to clear them.' },
+        isPrivate: {
+          type: 'boolean',
+          description:
+            "true asks {{ owner.name }} not to read the note in nixie's app, and false lifts it. " +
+            'It changes nothing for you. Leave it out to keep it as it is.',
+        },
       },
       required: ['note'],
       additionalProperties: false,

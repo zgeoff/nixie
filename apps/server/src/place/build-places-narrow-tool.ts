@@ -3,6 +3,7 @@ import { writePlaceNarrowed } from '@heynixie/policy/place';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { trustLevelNote } from './trust-level-note';
 
 const narrowArguments = z.object({
   place: z.string(),
@@ -25,14 +26,30 @@ export function buildPlacesNarrowTool(readContext: () => PlaceContext): ToolDefi
   return {
     name: 'place.narrow',
     description:
-      'Lowers the trust level of a place nixie holds, or removes the place, which leaves it at the ' +
-      'level of a place nixie has no entry for.',
+      'Lowers the trust level of a place nixie holds, or removes the place, and returns its ' +
+      'ID and new level. Use it when {{ owner.name }} wants less trust in a place, such as to ' +
+      'block a site. To raise a level, use place.propose. It applies at once. It refuses a ' +
+      "level that is not lower, one of {{ owner.name }}'s own places, and the removal of a " +
+      'blocked place, which would leave it free to read.',
     input: {
       type: 'object',
       properties: {
-        place: { type: 'string', description: 'the ID of the place, from place.list' },
-        trust: { type: 'string', enum: ['blocked', 'known', 'read'] },
-        remove: { type: 'boolean', enum: [true] },
+        place: {
+          type: 'string',
+          description: 'The ID of the place, as place.list shows it, such as q7k3m9p2xa.',
+        },
+        trust: {
+          type: 'string',
+          enum: ['blocked', 'known', 'read'],
+          description: `The new, lower level: ${trustLevelNote} Give trust or remove, never both.`,
+        },
+        remove: {
+          type: 'boolean',
+          enum: [true],
+          description:
+            'true to remove the place, so it reads as a place nixie has no entry for. Give ' +
+            'trust or remove, never both.',
+        },
       },
       required: ['place'],
       additionalProperties: false,

@@ -19,13 +19,20 @@ export function buildTaskCloseTool(
   return {
     name: 'task.close',
     description:
-      'Closes a task you started that has finished or that you no longer need, by the ID that ' +
-      'task.list gives. A closed task keeps its records and stays listed, but it takes no ' +
-      'messages and cannot resume. It refuses a task that is still working, and any task you ' +
-      'did not start. Closing a closed task changes nothing.',
+      'Closes a started task that has finished or that you no longer need, so it takes no ' +
+      'more messages and cannot resume. Use it for a task you started with disposable set ' +
+      'to false, once its work is done. A closed task keeps its records and stays listed. ' +
+      'It refuses a task that is still working, the conversation, your own task, and a ' +
+      'task of a definition, which task.undefine removes. Closing a closed task changes ' +
+      'nothing.',
     input: {
       type: 'object',
-      properties: { taskID: { type: 'string', description: 'the ID of the task to close' } },
+      properties: {
+        taskID: {
+          type: 'string',
+          description: 'The ID of the task to close, as task.list shows it, such as t6m2k9p4xa.',
+        },
+      },
       required: ['taskID'],
       additionalProperties: false,
     },

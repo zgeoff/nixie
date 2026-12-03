@@ -2,6 +2,7 @@ import type { PlaceContext } from '@heynixie/policy/place';
 import { collectPlacesList, placeKeyKinds, readPlaces, trustLevels } from '@heynixie/policy/place';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { trustLevelNote } from './trust-level-note';
 
 const listArguments = z.object({
   trust: z.enum(trustLevels).optional(),
@@ -18,22 +19,55 @@ export function buildPlacesListTool(readContext: () => PlaceContext): ToolDefini
   return {
     name: 'place.list',
     description:
-      'Lists the places nixie trusts, with the level of each. Pass place to see the entry that ' +
-      'covers one host, address, number or handle. total counts every match, and nextAfter, when ' +
-      'present, goes in after for the next page.',
+      'Lists the places nixie holds, oldest first, each with its ID, key, trust level and ' +
+      'name, and total, the count of every match. Use it to see what nixie trusts, to check ' +
+      'one place before you ask for more trust, or to find the ID that place.narrow takes. ' +
+      'When nextAfter is present, more places are left.',
     input: {
       type: 'object',
       properties: {
-        trust: { type: 'string', enum: [...trustLevels] },
-        kind: { type: 'string', enum: [...placeKeyKinds] },
-        query: { type: 'string', description: 'matches the key or the name, in any case' },
-        place: { type: 'string', description: 'a host, address, number or handle' },
+        trust: {
+          type: 'string',
+          enum: [...trustLevels],
+          description: `Only places at one level: ${trustLevelNote} Leave it out for every level.`,
+        },
+        kind: {
+          type: 'string',
+          enum: [...placeKeyKinds],
+          description:
+            'Only places of one kind: site, address, mail_domain, phone, handle, or raw for ' +
+            'the exact text of a contact an older release marked. Leave it out for every kind.',
+        },
+        query: {
+          type: 'string',
+          description:
+            'Only places whose key or name holds this, in any case, such as library. Leave it ' +
+            'out for every place.',
+        },
+        place: {
+          type: 'string',
+          description:
+            'A host, address, number or handle, such as forms.library.example.org, to show ' +
+            'only the entry that covers it. Leave it out to list places.',
+        },
         detail: {
           type: 'boolean',
-          description: 'adds who added each place and when it was last used',
+          description:
+            'true to add who added each place and when it was last used. Leave it out to skip ' +
+            'them.',
         },
-        limit: { type: 'integer', minimum: 1, maximum: 200, description: '50 when unset' },
-        after: { type: 'string', description: 'the nextAfter of the page before' },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 200,
+          description: 'The most places to return, from 1 to 200. Leave it out for 50.',
+        },
+        after: {
+          type: 'string',
+          description:
+            "The page before's nextAfter, to read the page after it. Leave it out for the " +
+            'first page.',
+        },
       },
       additionalProperties: false,
     },

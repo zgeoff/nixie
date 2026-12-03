@@ -2,6 +2,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { browserPageFields } from './browser-page-fields';
 import { buildIdleNote } from './build-idle-note';
+import { computerInputSchema } from './computer-input-schema';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { hostOf } from './host-of';
 import { prepareTabRead } from './prepare-tab-read';
@@ -22,9 +23,10 @@ function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_navigate',
     description: [
-      'Loads a new address in a tab that is already open, and returns the new page’s text. The ',
-      'tab keeps its name, its sign-ins and its place among the 5 tabs. The new address goes ',
-      'through the owner’s rules for its site, as computer.browser_open does.',
+      'Loads a new page in a tab that is already open, and returns its text. Use it in place ',
+      'of computer.browser_open when you are done with the page in a tab, because the tab ',
+      'keeps its ID and takes no new place among the 5 tabs. The new page is checked against ',
+      'the rules for its site, as computer.browser_open checks it.',
       browserPageFields.pageNote,
       browserPageFields.blockedNote,
       buildIdleNote(options.computer.idleMs),
@@ -32,8 +34,12 @@ function buildNavigateTool(options: ComputerToolOptions): ToolDefinition {
     input: {
       type: 'object',
       properties: {
-        tab: { type: 'string', minLength: 1 },
-        url: { type: 'string', minLength: 1, description: 'the address to load' },
+        tab: computerInputSchema.tab,
+        url: {
+          type: 'string',
+          minLength: 1,
+          description: 'The http or https URL of the page, such as https://example.org/orders.',
+        },
       },
       required: ['tab', 'url'],
       additionalProperties: false,
@@ -107,15 +113,16 @@ function buildReloadTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_reload',
     description: [
-      'Reloads an open tab and returns its page’s text. It loads the address the tab already ',
-      'shows, so it never asks the owner.',
+      'Loads the page an open tab shows again from its site, and returns its text. Use it ',
+      'when the page may have changed on the site, such as an order status. To read the tab ',
+      'without loading it again, use computer.browser_read.',
       browserPageFields.pageNote,
       browserPageFields.blockedNote,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
       type: 'object',
-      properties: { tab: { type: 'string', minLength: 1 } },
+      properties: { tab: computerInputSchema.tab },
       required: ['tab'],
       additionalProperties: false,
     },

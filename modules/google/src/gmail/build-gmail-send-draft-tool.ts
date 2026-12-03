@@ -25,9 +25,12 @@ export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
   return {
     name: gmailToolNames.sendDraft,
     description:
-      'Sends a draft of a connected Google account, such as one that gmail.draft wrote. The ' +
-      "send is queued under your rules, and the call returns the action's ID. Once it runs, " +
-      'its outcome holds the sent message and its thread.',
+      'Sends a draft of a connected Google account, such as one that gmail.draft wrote, to ' +
+      'the recipients it names, and removes the draft. Use it once {{ owner.name }} is happy ' +
+      "with the draft. It waits for {{ owner.name }}'s review unless an allow rule covers " +
+      'each recipient. A draft that changes after the check sends nothing, so check it again. ' +
+      'The result holds the sent message and its thread when the send finishes within a few ' +
+      "seconds, and the action's ID otherwise. A reply to it does not wake you.",
     input: sendDraftInputSchema,
     output: {
       type: 'object',

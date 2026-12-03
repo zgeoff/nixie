@@ -2,6 +2,7 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageIDInput } from './image-id-input';
 import { imagePinnedCodec } from './image-pinned-codec';
 import type { ImageTables } from './image-tables';
 import { imageUnpinnedCodec } from './image-unpinned-codec';
@@ -12,7 +13,7 @@ import type { ImageToolOptions } from './types';
 
 const pinInput = {
   type: 'object',
-  properties: { image: { type: 'string', minLength: 1, description: 'the image ID' } },
+  properties: { image: imageIDInput },
   required: ['image'],
   additionalProperties: false,
 };
@@ -24,8 +25,12 @@ export function buildImagePinTool(options: ImageToolOptions, isPinned: boolean):
   return {
     name: isPinned ? 'image.pin' : 'image.unpin',
     description: isPinned
-      ? 'Pins an image, so image.list with isPinned finds it. A pin only filters the list: it keeps nothing past a forget.'
-      : 'Unpins an image, so image.list with isPinned no longer finds it.',
+      ? 'Pins a stored image, so image.list with isPinned true finds it among the rest. Use it ' +
+        'for a picture you or {{ owner.name }} will want again, such as a final version. A pin ' +
+        "only marks the image in the list, and doesn't keep it when it's forgotten."
+      : 'Unpins a stored image, so image.list with isPinned true stops listing it. Use it when ' +
+        'a pinned picture is no longer one to come back to. The image itself stays, and ' +
+        'image.list still shows it without the filter.',
     input: pinInput,
     output: pinOutput.output,
     declaration: { ...noteDeclaration, results: pinOutput.results },

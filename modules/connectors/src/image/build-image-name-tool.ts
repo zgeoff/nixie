@@ -1,6 +1,7 @@
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildImageOutput } from './build-image-output';
+import { imageIDInput } from './image-id-input';
 import { noteDeclaration } from './note-declaration';
 import { refuseImage } from './refuse-image';
 import type { ImageToolOptions } from './types';
@@ -9,12 +10,14 @@ import { writeImageName } from './write-image-name';
 const nameInput = {
   type: 'object',
   properties: {
-    image: { type: 'string', minLength: 1, description: 'the image ID' },
+    image: imageIDInput,
     name: {
       type: ['string', 'null'],
       minLength: 1,
       maxLength: 200,
-      description: 'the name to give the image; null clears it',
+      description:
+        'The name to give the image, such as "cove, final", up to 200 characters. Pass null to ' +
+        'clear the name.',
     },
   },
   required: ['image', 'name'],
@@ -28,8 +31,9 @@ export function buildImageNameTool(options: ImageToolOptions): ToolDefinition {
   return {
     name: 'image.name',
     description:
-      'Gives an image a name, such as "cove, final", so image.list shows it. A name of null ' +
-      'clears it.',
+      'Names a stored image, and image.list shows the name beside it. Use it so you and ' +
+      '{{ owner.name }} can tell versions apart, such as a draft and the final. A new name ' +
+      'replaces the old one.',
     input: nameInput,
     output: nameOutput.output,
     declaration: { ...noteDeclaration, content: ['name'], results: nameOutput.results },

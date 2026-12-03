@@ -20,17 +20,15 @@ export function buildDevicesListTool(options: DeviceToolOptions): ToolDefinition
   return {
     name: 'device.list',
     description:
-      'Lists the devices the owner enrolled, each with its `shortID`, name, `deviceKind` (`client` for the ' +
-      'browser or app the owner is signed in on, `screen` for a device enrolled with a device code), ' +
-      '`onCall` (true for the device that carries the live call), whether its screen and camera ' +
-      'are on, whether it is online, the time in milliseconds when it went offline (`offlineSinceMs`, ' +
-      'present only for an offline device that had a connection since nixie started), the changes ' +
-      'of it that wake you (`wake`, which device.watch sets), its screen size in pixels and what ' +
-      'it shows now. The size and what it shows are null while the device is offline. What it ' +
-      'shows is a show, the ' +
-      'layout while a region shows content, or the idle scene. `layout` is the layout the device ' +
-      'holds, online or not, apart from what it shows: its grid and, for each region, its kind, ' +
-      'the time it ends and the ID of its content. A region that is blank has no kind.',
+      "Lists {{ owner.name }}'s devices, and returns each with its shortID, which every " +
+      'other device tool takes, and its name. Use it before any other device tool, to pick ' +
+      'a screen and see its state. deviceKind is client for a browser or app ' +
+      '{{ owner.name }} signs in on, and screen for a display enrolled with a code. onCall ' +
+      'is true for the device that carries a live call. Each also shows whether its screen ' +
+      'and camera are on, whether it is online, since when it has been offline, which ' +
+      'changes wake you, its size in pixels and what it shows now. The size and what it ' +
+      'shows are null while it is offline. layout is the grid it holds, online or not, with ' +
+      "each region's name, kind, end time and content ID, and a blank region has no kind.",
     input: listInput,
     output: listOutput,
     declaration: { ...noteDeclaration, results: { devices: 'owner_data' } },

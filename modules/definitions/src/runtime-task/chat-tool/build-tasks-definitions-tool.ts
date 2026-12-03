@@ -9,16 +9,15 @@ export function buildTasksDefinitionsTool(options: ChatToolOptions): ToolDefinit
   return {
     name: 'task.list_definitions',
     description:
-      'Lists every task definition: its ID, name, trigger in words, next fire and ' +
-      'tools, whether it is in force, and whether it comes from the definitions repo or from ' +
-      'a change made here. Use it to see which tasks you have and when they fire, and before ' +
-      'you change one with task.define or remove one with task.undefine. To check what a task ' +
-      'did, use task.list_runs. A definition that the user stopped, paused or held at a limit shows ' +
-      'that hold in held, and no next fire until the user acts on it. A definition out of force ' +
-      'says why in outOfForce: disabled, spent for a one-shot that fired or was skipped, ' +
-      'removed, or unreadable for a version whose body is lost. A removed one gives in ' +
-      'removedBy the changeID that task.undefine returned, and has nothing left for ' +
-      'task.undefine to remove.',
+      'Lists every task definition, removed ones included, each with its ID, name, trigger ' +
+      'in words, next fire, tools, whether it is in force, and origin: definitions for one ' +
+      'from the definitions repo, or nixie for one made here. Use it to see which tasks you ' +
+      'have and when they fire, and before you change one with task.define or remove one ' +
+      'with task.undefine. To check what a task did, use task.list_runs. held marks a ' +
+      'definition that {{ owner.name }} stopped, paused or held at a limit, which has no ' +
+      'next fire until {{ owner.name }} acts. outOfForce says why one is out of force: disabled, spent for a ' +
+      'one-time task that fired or was skipped, removed, or unreadable. removedBy gives the ' +
+      'change that removed one.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',

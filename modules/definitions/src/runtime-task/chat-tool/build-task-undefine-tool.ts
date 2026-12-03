@@ -18,8 +18,11 @@ export function buildTaskUndefineTool(options: ChatToolOptions): ToolDefinition 
   return {
     name: 'task.undefine',
     description:
-      'Removes a task definition. It takes effect at once, and the owner sees a notice with an ' +
-      'undo. A refusal comes back as `refused` with a code.',
+      'Removes a task definition, so its task never fires again, and returns the ID of the ' +
+      'change. Use it when {{ owner.name }} no longer wants a recurring or one-off task. It ' +
+      "waits for {{ owner.name }}'s review unless {{ owner.name }} asked for it or an allow " +
+      'rule covers it. Once it applies, {{ owner.name }} sees a notice with an undo. A ' +
+      'refusal comes back as refused, with a code.',
     input: inputSchema,
     output: {
       type: 'object',

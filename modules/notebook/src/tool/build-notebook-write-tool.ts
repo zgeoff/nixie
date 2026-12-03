@@ -18,14 +18,13 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
   return {
     name: 'notebook.write',
     description:
-      'Writes a new note in your notebook: writing that is too long or too unsettled for memory, ' +
-      'such as research, a diary, or an argument with one of your own memory items. Give it a ' +
-      'title of one line, a markdown body of up to 50,000 characters, and up to 10 tags. The ' +
-      'result gives the note ID and version 1. nixie never puts a note in the context of a turn: ' +
-      'you read a note only when you open it with notebook.read or search with notebook.find, so ' +
-      'a note you want to find again needs a title and tags that say what it holds. Set isPrivate ' +
-      'to ask the owner not to read the note; it changes nothing for you. Link a note to what it ' +
-      'rests on or argues with using notebook.link.',
+      'Writes a new note in your notebook, your own workspace, and returns its ID. Use it for ' +
+      'thinking too long or too unsettled for memory, such as research, a diary, or an ' +
+      'argument with one of your memory items. For a short fact, use memory.remember. nixie ' +
+      'never puts a note in a turn, and you see one only when you open it with notebook.read ' +
+      'or find it with notebook.find, so give each note a title and tags that say what it ' +
+      'holds. To tie a note to what it rests on or argues with, use notebook.link. When the ' +
+      'notebook is full, the call is refused, and you forget a note to make room.',
     input: {
       type: 'object',
       properties: {
@@ -33,10 +32,18 @@ export function buildNotebookWriteTool(readStore: () => NotebookToolStore): Tool
         body: {
           type: 'string',
           minLength: 1,
-          description: 'markdown, 1 character or more, up to 50,000 characters',
+          description:
+            'The text of the note, in markdown, up to 50,000 characters unless the deployment ' +
+            'sets another limit. Split a longer text ' +
+            'into notes linked part-of.',
         },
         tags: tagsInput,
-        isPrivate: { type: 'boolean', description: 'default false' },
+        isPrivate: {
+          type: 'boolean',
+          description:
+            "true asks {{ owner.name }} not to read the note in nixie's app. It changes nothing " +
+            'for you. Leave it out for false.',
+        },
       },
       required: ['title', 'body'],
       additionalProperties: false,

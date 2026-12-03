@@ -28,12 +28,13 @@ export function buildRulesListTool(
   return {
     name: rulesListToolName,
     description:
-      'Lists your mandates and the standing rules that apply to you in this conversation. ' +
-      'mandates: the 50 newest, each with its ID, title, state (pending, active, rejected, ' +
-      'lapsed, ended or expired), expiry and rules in words. A pending mandate waits for the ' +
-      'owner on a card. rules: each allow and ask rule in force for the conversation outside any ' +
-      'mandate, with its ID and its words. A mandate rule shows under its mandate. A rule with a ' +
-      'condition also shows its note, the condition in words and the raw CEL.',
+      'Lists your 50 newest mandates and the standing allow and ask rules of this ' +
+      'conversation, each with its ID and its rules in words. A mandate also shows its ' +
+      'title, expiry and state, which is pending while it waits for {{ owner.name }} on a ' +
+      'card, then active, rejected, lapsed, ended or expired. Use it before ' +
+      'rule.propose_mandate, to see what you may already do without asking. A rule with a ' +
+      'condition also shows its note, the condition in words and the raw CEL. Deny rules ' +
+      'are left out.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',

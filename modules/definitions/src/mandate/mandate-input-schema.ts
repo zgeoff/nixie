@@ -3,24 +3,36 @@ import { z } from 'zod';
 
 const mandateRuleSchema = ruleObjectSchema
   .omit({ outcome: true, mandate: true, expires: true })
-  .extend({ outcome: z.literal('allow') });
+  .extend({
+    outcome: z
+      .literal('allow')
+      .describe('Always allow, because a mandate only lets calls through.'),
+  });
 
 export const mandateInputSchema = z.strictObject({
-  title: z.string().min(1).max(120).describe('A label on the card, never part of a rule'),
+  title: z
+    .string()
+    .min(1)
+    .max(120)
+    .describe(
+      'A label for the card, up to 120 characters, such as "Calendar invites today". It is never ' +
+        'part of a rule.',
+    ),
   rules: z
     .array(mandateRuleSchema)
     .min(1)
     .max(10)
     .describe(
-      'The allow rules of the mandate, in the rule format. A rule matches a call by tool name or by ' +
-        'effect, and for memory the two ways cover the same writes: tools memory.remember, ' +
-        'memory.edit, memory.retire and memory.pin, or the effect memory_write',
+      'From 1 to 10 allow rules. A rule matches a call when every field it gives matches, such ' +
+        'as {"outcome": "allow", "tools": ["calendar.create_event"]}.',
     ),
   expires: z.iso
     .datetime({ offset: true })
     .optional()
     .describe(
-      'When the mandate ends: an ISO date and time with an offset. Default: the next midnight',
+      'When the mandate ends, as an ISO 8601 date and time with an offset, such as ' +
+        '2026-12-03T18:00:00+00:00. Leave it out to end it at the next midnight, which is ' +
+        'refused when it falls past the longest mandate allowed.',
     ),
 });
 

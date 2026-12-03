@@ -10,8 +10,10 @@ export function buildPhoneWakeListTool(context: PhoneContext): ToolDefinition {
   return {
     name: phoneToolNames.wakeList,
     description:
-      'Lists every wake rule of your own phone that has not ended: its ID, what it matches, ' +
-      'whom it wakes, when it expires and its window.',
+      'Lists every wake rule of your own phone that has not ended, whoever set it, each with ' +
+      'its ID, what it matches, what it wakes, when it expires and its window. Use it to see ' +
+      'why texts wake you, or before you set a rule that may exist. To end a rule, pass its ' +
+      'ID to phone.wake_cancel.',
     input: { type: 'object', properties: {}, additionalProperties: false },
     output: {
       type: 'object',

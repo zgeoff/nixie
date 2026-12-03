@@ -12,13 +12,21 @@ export function buildRemindersListTool(context: RemindersContext): ToolDefinitio
   return {
     name: 'reminder.list',
     description:
-      'Lists the reminders that wait, and the one-time reminders that fired in the last 24 hours, ' +
-      'the newest set first: each ID, name, note, trigger in words, state, next fire and last 3 ' +
-      'fires. A page ends when the next reminder would pass the output limit; when nextCursor is ' +
-      'present, pass it as cursor to get the next page, and start again with no cursor for a fresh view.',
+      'Lists the reminders that wait, and the one-time reminders that fired in the last 24 ' +
+      'hours, the newest first, each with its ID, name, note, trigger in words, state, next ' +
+      'fire in UTC and last 3 fires. Use it to answer what reminders {{ owner.name }} has, ' +
+      'or to find the ID to change one. Cancelled reminders are left out. When nextCursor ' +
+      'is present, more reminders are left.',
     input: {
       type: 'object',
-      properties: { cursor: { type: 'string', description: 'the nextCursor of the page before' } },
+      properties: {
+        cursor: {
+          type: 'string',
+          description:
+            "The page before's nextCursor, to read the page after it. Leave it out for the " +
+            'first page.',
+        },
+      },
       additionalProperties: false,
     },
     output: {

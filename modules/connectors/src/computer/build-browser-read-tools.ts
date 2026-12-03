@@ -2,6 +2,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { browserPageFields } from './browser-page-fields';
 import { buildIdleNote } from './build-idle-note';
+import { computerInputSchema } from './computer-input-schema';
 import type { ComputerState } from './computer-state';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { buildChallengeField } from './handover/build-challenge-field';
@@ -31,9 +32,8 @@ export function buildBrowserReadTools(
 }
 
 const diskNote = [
-  'The browser keeps its profile on a disk of its own, so a sign-in survives a restart. The disk ',
-  'is working space, not a store: isDiskNew is true when the disk is empty, so you know what ',
-  'it held before is gone.',
+  ' The browser keeps its sign-ins on a disk of its own, which survives a restart. isDiskNew ',
+  'true means the disk started empty, so whatever it held before, such as a sign-in, is gone.',
 ].join('');
 
 const openArguments = z.object({ url: z.string().min(1) });
@@ -43,13 +43,13 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_open',
     description: [
-      'Opens a web page in your own browser, in a new tab, and returns its text. The browser ',
-      'runs scripts and keeps its sign-ins, so use it for a page web.fetch cannot read. A tab ',
-      'stays open until you close it; at most 5 tabs. Reach for the ',
-      'computer when the result must still be there tomorrow, or when a site needs you signed in. ',
-      'The page tools stay your main way in, because page text costs far fewer tokens than a ',
-      'screenshot; computer.screenshot and the computer.screen_* tools are for what they cannot ',
-      'reach. ',
+      'Opens a web page in a new tab of your own browser, and returns the tab ID and the ',
+      "page's text. The browser runs scripts and keeps its sign-ins, so use it for a site ",
+      'that needs you signed in, or a page web.fetch cannot read. For any other page, use ',
+      'web.fetch, which costs less. A tab stays open until you close it, and with 5 open, a ',
+      'new one is refused with TAB_LIMIT, so close one with computer.browser_close first. ',
+      'When the page shows a CAPTCHA, challenge says so, and computer.handover asks ',
+      '{{ owner.name }} to solve it.',
       diskNote,
       browserPageFields.pageNote,
       browserPageFields.blockedNote,
@@ -58,7 +58,11 @@ function buildOpenTool(options: ComputerToolOptions): ToolDefinition {
     input: {
       type: 'object',
       properties: {
-        url: { type: 'string', minLength: 1, description: 'the page to open' },
+        url: {
+          type: 'string',
+          minLength: 1,
+          description: 'The http or https URL of the page, such as https://example.org/account.',
+        },
       },
       required: ['url'],
       additionalProperties: false,
@@ -121,16 +125,23 @@ function buildReadTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_read',
     description: [
-      'Reads an open tab again. mode text gives the readable text; mode snapshot also marks each ',
-      'control, such as [E4 textbox "Name"], so you can fill or click it.',
+      'Reads what an open tab shows now, and returns its text. Use it after a page changed ',
+      'by itself, or when you need control IDs that an earlier read did not give. To load the ',
+      'page again from the site, use computer.browser_reload.',
       browserPageFields.pageNote,
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        tab: { type: 'string', minLength: 1 },
-        mode: { type: 'string', enum: ['text', 'snapshot'] },
+        tab: computerInputSchema.tab,
+        mode: {
+          type: 'string',
+          enum: ['text', 'snapshot'],
+          description:
+            'text gives the readable text, which costs less. snapshot also marks each ' +
+            'control, such as [E4 textbox "Name"], so you can fill or click it.',
+        },
       },
       required: ['tab', 'mode'],
       additionalProperties: false,
@@ -204,17 +215,23 @@ function buildScreenshotTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_screenshot',
     description: [
-      'Shows a picture of an open tab beside the result. With control, such as E4, the picture ',
-      'is that control’s box, cut to the viewport, and it never scrolls the page; without it, the ',
-      'viewport. A control that has moved or lies outside the viewport is refused with ',
+      'Shows you a picture of what an open tab shows, or of one control on it. Use it when ',
+      'the look of the page matters, such as a chart or a layout, because page text from ',
+      'computer.browser_read costs far fewer tokens. isShown false means this session had no ',
+      'room for the picture. A control that moved or lies outside the view is refused with ',
       'STALE_ELEMENT, so scroll to it or read the page again.',
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        tab: { type: 'string', minLength: 1 },
-        control: { type: 'string', minLength: 1, description: 'the control, such as E4' },
+        tab: computerInputSchema.tab,
+        control: {
+          ...computerInputSchema.element,
+          description:
+            'The ID of one control to picture, such as E4. It never scrolls the page. Leave ' +
+            'it out to picture the visible part of the page.',
+        },
       },
       required: ['tab'],
       additionalProperties: false,
@@ -294,17 +311,23 @@ function buildScrollTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_scroll',
     description: [
-      'Scrolls an open tab and shows the viewport’s picture beside the result. to is up or down, ',
-      'a screen at a time, or a control such as E4, which scrolls into view. isAtEnd is true ',
-      'when the page cannot scroll further that way: for up the top, otherwise the bottom. It ',
-      'stores no page text. A control that has moved is refused with STALE_ELEMENT.',
+      'Scrolls an open tab, and shows you a picture of what it shows after. Use it to bring a ',
+      'part of the page into view before a screenshot or a screen click. It returns no page ',
+      'text, so read the page with computer.browser_read. isAtEnd is true when the page ',
+      'cannot scroll further that way: the top for up, and the bottom otherwise.',
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        tab: { type: 'string', minLength: 1 },
-        to: { type: 'string', minLength: 1, description: 'up, down, or a control such as E4' },
+        tab: computerInputSchema.tab,
+        to: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'up or down, to scroll most of a screen that way, or the ID of a control, such ' +
+            'as E4, to scroll it into view.',
+        },
       },
       required: ['tab', 'to'],
       additionalProperties: false,
@@ -374,10 +397,14 @@ const tabArguments = z.object({ tab: z.string().min(1) });
 function buildCloseTool(options: ComputerToolOptions): ToolDefinition {
   return {
     name: 'computer.browser_close',
-    description: ['Closes an open tab.', buildIdleNote(options.computer.idleMs)].join(''),
+    description: [
+      'Closes an open tab of your browser, and returns its tab ID. Use it when you are done ',
+      'with a page, because the browser holds at most 5 tabs.',
+      buildIdleNote(options.computer.idleMs),
+    ].join(''),
     input: {
       type: 'object',
-      properties: { tab: { type: 'string', minLength: 1 } },
+      properties: { tab: computerInputSchema.tab },
       required: ['tab'],
       additionalProperties: false,
     },
@@ -425,16 +452,22 @@ function buildDownloadTool(options: ComputerToolOptions, state: ComputerState): 
   return {
     name: 'computer.browser_download',
     description: [
-      'Clicks a download link or button of an open tab and saves the file to the shell’s disk ',
-      'under downloads/. A file past 25 MiB is refused. Read it with computer.read_file or run ',
-      'a command on it.',
+      'Clicks a download link or button of an open tab, saves the file to your shell at ',
+      '~/files/downloads/, and returns its path. Use it in place of computer.browser_click ',
+      'for a link that downloads a file. Then read the file with computer.read_file, run a ',
+      'command on it, or hand it to {{ owner.name }} with computer.export_file. A file of ',
+      'the same name is replaced, a file past 25 MiB is refused, and the download stops a ',
+      'computer.run that waits for review.',
       buildIdleNote(options.computer.idleMs),
     ].join(''),
     input: {
       type: 'object',
       properties: {
-        tab: { type: 'string', minLength: 1 },
-        element: { type: 'string', minLength: 1 },
+        tab: computerInputSchema.tab,
+        element: {
+          ...computerInputSchema.element,
+          description: 'The ID of the download link or button, such as E4.',
+        },
       },
       required: ['tab', 'element'],
       additionalProperties: false,

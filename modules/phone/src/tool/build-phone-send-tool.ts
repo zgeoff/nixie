@@ -10,14 +10,25 @@ export function buildPhoneSendTool(): ToolDefinition {
   return {
     name: phoneToolNames.send,
     description:
-      'Sends a text from your own phone number. The send is queued, and the call returns the ' +
-      "action's ID. Once it runs, its outcome holds the sent text's ID and the action's ID. to is " +
-      'a number in E.164 form, and body takes at most 640 characters.',
+      'Sends a text from your own phone number to one number. Use it when ' +
+      '{{ owner.name }} asks you to text someone, or to answer a text. It waits for ' +
+      "{{ owner.name }}'s review unless an allow rule covers the number, and an approval " +
+      "for one number never covers another. The result holds the sent text's ID when it " +
+      "finishes within a few seconds, and the action's ID otherwise.",
     input: {
       type: 'object',
       properties: {
-        to: { type: 'string', description: 'a number in E.164 form, such as +61400000000' },
-        body: { type: 'string', minLength: 1 },
+        to: {
+          type: 'string',
+          description: 'The number to text, in E.164 form, such as +61400000000.',
+        },
+        body: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'The text to send, up to 640 characters, where an emoji counts as 1, such as ' +
+            '"Running 10 minutes late".',
+        },
       },
       required: ['to', 'body'],
       additionalProperties: false,

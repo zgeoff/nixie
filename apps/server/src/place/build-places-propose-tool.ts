@@ -8,10 +8,13 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
   return {
     name: 'place.propose',
     description:
-      'Asks you to trust one or more places, each at a level, with the reason for each. Reach for it ' +
-      'when work keeps needing a site, address or number that nixie does not yet trust. Name a ' +
-      'whole site and its subdomains with a leading *., as *.library.example.org, and a mail domain ' +
-      'with a leading @.',
+      'Asks {{ owner.name }} to trust up to 20 places, each a website, address, number or ' +
+      'handle, at a level, and returns which ones are now trusted. Use it when work keeps ' +
+      'needing a place that nixie does not trust yet. For one contact to send to, use ' +
+      'contact.mark_known, and to allow a kind of action for a while, use ' +
+      "rule.propose_mandate. It always waits for {{ owner.name }}'s review, and " +
+      '{{ owner.name }} may approve only some of the places. One place that cannot be ' +
+      'trusted refuses the whole list.',
     input: {
       type: 'object',
       properties: {
@@ -19,12 +22,30 @@ export function buildPlacesProposeTool(readContext: () => PlaceContext): ToolDef
           type: 'array',
           minItems: 1,
           maxItems: 20,
+          description: 'From 1 to 20 places, each with its level and reason.',
           items: {
             type: 'object',
             properties: {
-              place: { type: 'string', description: 'a host, address, number or handle' },
-              trust: { type: 'string', enum: ['read', 'act'] },
-              why: { type: 'string', description: 'the reason, in a sentence' },
+              place: {
+                type: 'string',
+                description:
+                  'A host, address, + number or channel:id handle, such as library.example.org. ' +
+                  'Write *.library.example.org for a site and its subdomains, and @example.org ' +
+                  'for a mail domain.',
+              },
+              trust: {
+                type: 'string',
+                enum: ['read', 'act'],
+                description:
+                  'read allows calls that only read or fetch, and act allows any call but a ' +
+                  'purchase and records each one. A mail domain takes only read.',
+              },
+              why: {
+                type: 'string',
+                description:
+                  'The reason, in a sentence for {{ owner.name }}, such as "The library ' +
+                  'renewals need it".',
+              },
             },
             required: ['place', 'trust', 'why'],
             additionalProperties: false,

@@ -2,6 +2,7 @@ import { screenContentSchema, screenMarkdownLimit } from '@heynixie/contract';
 import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { readDeviceByShortID } from '../device/read-device-by-short-id';
+import { deviceInput } from './device-input';
 import type { DeviceToolOptions } from './device-tool-options';
 import { noteDeclaration } from './note-declaration';
 import { refuseDevice } from './refuse-device';
@@ -14,12 +15,12 @@ const maxBlocks = 8;
 const setIdleInput = {
   type: 'object',
   properties: {
-    device: { type: 'string', minLength: 1, description: 'the shortID from device.list' },
+    device: deviceInput,
     scene: {
       type: 'array',
       maxItems: maxBlocks,
       items: screenContentInput,
-      description: `what the screen shows when no show is on: up to ${String(maxBlocks)} blocks and ${String(screenMarkdownLimit)} characters of markdown in all; an empty scene leaves the screen black`,
+      description: `The blocks the screen shows when nothing else is on it, up to ${String(maxBlocks)} blocks and ${screenMarkdownLimit.toLocaleString('en')} characters of markdown in all. Pass [] for a black screen.`,
     },
   },
   required: ['device', 'scene'],
@@ -45,9 +46,11 @@ export function buildDeviceSetIdleTool(options: DeviceToolOptions): ToolDefiniti
   return {
     name: 'device.set_idle',
     description:
-      'Sets the scene that a device shows when no show is on, such as a day plan or a clock-free ' +
-      'summary. It replaces the scene before it. The scene reaches the device at once while it ' +
-      'is idle, and each later idle screen shows it. An empty scene leaves the screen black.',
+      'Sets the idle scene of a device: what its screen shows when no show and no layout ' +
+      'content covers it, such as a plan for the day. It replaces the scene before it, and ' +
+      'shows at once on an idle screen. Use it for something that should stay up, and ' +
+      'device.show for something to see now. It works on a device that is offline or has ' +
+      'its screen off, and the scene shows when the screen next can.',
     input: setIdleInput,
     output: setIdleOutput,
     declaration: {
