@@ -225,6 +225,11 @@ prompt from your ask rule is one you asked for, so it sits outside the 0-prompt 
 scenario report lists those prompts apart. A prompt because no rule matched is a gap, which
 [proposed rules](../../../architecture/policy/rules.md#proposed-rules) turns into a proposed rule.
 
+The scripted scenarios in the [policy rules spike](../../../../research/policy-rules/) run fixed
+calls, messages and answers through the decision point with the starter rule set and auto-mode off,
+and fail on any prompt the script does not expect. CI runs them on every change to the starter rule
+set or the pipeline.
+
 ## Jobs
 
 No starter rule allows creating a job. A job you ask for in a direct message runs through consent at
@@ -232,16 +237,11 @@ stage 8 with no prompt, and a job nobody asked for, such as one a task proposes,
 matched" and asks. A job carries its tools' effects, so one whose tools delete for good meets
 `ask-permanent-deletes`, and one whose tools spend meets the always-ask set, both before consent.
 
-Every job creation or change posts a notice however it was allowed: a line under nixie's reply, such
-as "Scheduled: inbox triage, daily 7:00", with an undo action that removes the new job or restores
-the old definition at once. The live view lists every job with its schedule, its tool list and the
-record that created it. **Why:** a job acts long after the conversation that made it, so you see
-each one when it starts and find all of them in one place.
-
-The scripted scenarios in the [policy rules spike](../../../../research/policy-rules/) run fixed
-calls, messages and answers through the decision point with the starter rule set and auto-mode off,
-and fail on any prompt the script does not expect. CI runs them on every change to the starter rule
-set or the pipeline.
+nixie posts a notice for every job creation or change, however it was allowed: a line under its
+reply, such as "Scheduled: inbox triage, daily 7:00", with an undo action that removes the new job
+or restores the old definition at once. The live view lists every job with its schedule, its tool
+list and the record that created it. **Why:** a job acts long after the conversation that made it,
+so you see each one when it starts and find all of them in one place.
 
 ## What to do when you change it
 

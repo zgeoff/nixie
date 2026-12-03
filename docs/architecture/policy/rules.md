@@ -25,8 +25,8 @@ A rules file maps each rule ID to its rule, and each ID belongs to one rule acro
 `allow-mail-to-team`, because a slug survives a rename of the file and reads well in a record. A
 rule that nixie adds while it runs takes an ID from how it was made:
 
-- Always allow on an approval card gives the tool name as a slug with the action proposal's short
-  ID, such as `mail-send-q4n8v2hw6t`.
+- A rule made by Always allow on an approval card takes the tool name as a slug with the action
+  proposal's short ID, such as `mail-send-q4n8v2hw6t`.
 - An approved [proposed rule](#proposed-rules) takes `proposed-<short ID>`.
 - A [mandate](#mandates) rule takes `<mandate ID>-<number>`.
 
@@ -179,8 +179,8 @@ Because the seed trusts the repo:
   [passkey check](passkeys.md#which-answers-take-the-passkey). The same change made inside nixie
   still takes the passkey, in the `always_ask` risk class for a budget raise and the `lifting` risk
   class for a lift.
-- A seed never refuses a widening that the repo holds, so the widening always reaches the seeded
-  version. To keep a widening out, remove it from the repo.
+- The seed applies every widening that the repo holds. To keep a widening out, remove it from the
+  repo.
 - A nixie release can drop an effect from a tool's declaration, and the next seed applies the drop
   with no ask.
 
@@ -210,10 +210,10 @@ the snapshot hash, because it changes with no edit to the rule.
 
 The Compose recipe ships the starter rules in
 [`starter.yaml`](../../../deploy/compose/definitions/rules/starter.yaml) of its definitions
-scaffold. Copy them into your own definitions repo and edit them there, and the first seed applies
-every one. nixie builds no rule into its code, because a rule is data the user owns. The set allows
-freely inside the always-ask set and the [destination limits](decision-point.md), which hold
-whatever the rules say:
+scaffold. The user copies them into their own definitions repo and edits them there, and the first
+seed applies every one. nixie builds no rule into its code, because a rule is data the user owns.
+The set allows freely inside the always-ask set and the [destination limits](decision-point.md),
+which hold whatever the rules say:
 
 | Rule                          | Outcome | Matches                                                                         |
 | ----------------------------- | ------- | ------------------------------------------------------------------------------- |
@@ -233,7 +233,7 @@ whatever the rules say:
 | `allow-coding-input`          | Allow   | `coding.steer` and `coding.message` to `atc:*`                                  |
 | `allow-stop-started-sessions` | Allow   | `coding.stop` with `origin: started`, to `atc:*`                                |
 
-The `allow-shell-<command>` rules are 11, one each for `cat`, `df`, `du`, `grep`, `head`, `ls`,
+There are 11 `allow-shell-<command>` rules, one each for `cat`, `df`, `du`, `grep`, `head`, `ls`,
 `pwd`, `stat`, `tail`, `wc` and `which`, the shell commands that only read, as
 [reads and acts](../connectors/computer.md#reads-and-acts) describes. A call with an effect that no
 starter rule names gets no verdict, so it asks. No starter rule names `memory_write`, so every
