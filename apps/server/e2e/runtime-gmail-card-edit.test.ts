@@ -308,13 +308,12 @@ test('it drops the HTML body of a mail whose text the user edited', async () => 
 
   expect({
     mimeType: ctx.google.gmail.sent[0]?.root.mimeType,
-    card: { html: asked.item.body.html, fields: asked.item.body.fields },
+    cardHtml: asked.item.body.html,
+    fieldsHoldHtml: 'html' in asked.item.body.fields,
   }).toStrictEqual({
     mimeType: 'text/plain',
-    card: {
-      html: '<p>The notes.</p>',
-      fields: expect.not.objectContaining({ html: expect.anything() }),
-    },
+    cardHtml: '<p>The notes.</p>',
+    fieldsHoldHtml: false,
   });
 });
 
@@ -395,11 +394,15 @@ test('it queues nothing for an edit that the limits, a decline or a stale card r
   const records = await ctx.nixie.readRecords();
 
   expect({
-    refusals: settled.map((entry) =>
-      entry.status === 'rejected' && entry.reason instanceof ORPCError
-        ? { code: entry.reason.code, data: entry.reason.data }
-        : null,
-    ),
+    refusals: settled.map((entry) => {
+      if (entry.status !== 'rejected' || !(entry.reason instanceof ORPCError)) {
+        return null;
+      }
+
+      const data: unknown = entry.reason.data;
+
+      return { code: entry.reason.code, data };
+    }),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
     ),
@@ -440,11 +443,15 @@ test('it refuses an edit of the subject of a reply, and queues nothing', async (
 
   expect({
     card: { mailEdit: asked.item.body.mailEdit },
-    refusals: settled.map((entry) =>
-      entry.status === 'rejected' && entry.reason instanceof ORPCError
-        ? { code: entry.reason.code, data: entry.reason.data }
-        : null,
-    ),
+    refusals: settled.map((entry) => {
+      if (entry.status !== 'rejected' || !(entry.reason instanceof ORPCError)) {
+        return null;
+      }
+
+      const data: unknown = entry.reason.data;
+
+      return { code: entry.reason.code, data };
+    }),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
     ),
@@ -494,11 +501,15 @@ test('it refuses any edit of the card of a stored draft, and queues nothing', as
 
   expect({
     card: { mailEdit: asked.item.body.mailEdit },
-    refusals: settled.map((entry) =>
-      entry.status === 'rejected' && entry.reason instanceof ORPCError
-        ? { code: entry.reason.code, data: entry.reason.data }
-        : null,
-    ),
+    refusals: settled.map((entry) => {
+      if (entry.status !== 'rejected' || !(entry.reason instanceof ORPCError)) {
+        return null;
+      }
+
+      const data: unknown = entry.reason.data;
+
+      return { code: entry.reason.code, data };
+    }),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
     ),

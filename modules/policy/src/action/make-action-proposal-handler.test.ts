@@ -54,8 +54,12 @@ async function setupTest() {
         status: 'edited',
         input: {
           ...request.input,
-          subject: request.mail.subject ?? String(request.input['subject']),
-          text: request.mail.text ?? String(request.input['text']),
+          subject:
+            request.mail.subject ??
+            (typeof request.input['subject'] === 'string' ? request.input['subject'] : ''),
+          text:
+            request.mail.text ??
+            (typeof request.input['text'] === 'string' ? request.input['text'] : ''),
           edited: true,
         },
       };
