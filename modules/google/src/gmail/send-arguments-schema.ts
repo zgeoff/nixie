@@ -140,8 +140,8 @@ const newMailProperties = {
 } as const;
 
 // What the user wrote on the card: each part is null when the user left it as it was, and the
-// subject of a reply is always null, because the thread sets it. The whole field is null when the
-// user changed nothing.
+// subject of an edited reply is the thread's, because the thread sets it. The whole field is null
+// when the user changed nothing.
 export const editedOutput = {
   type: ['object', 'null'],
   properties: { subject: { type: ['string', 'null'] }, text: { type: ['string', 'null'] } },

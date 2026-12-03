@@ -22,7 +22,10 @@ async function setupTest() {
     return prepared;
   };
 
-  const attempt = (input: Record<string, string | boolean>, prepared: Prepared) => {
+  const attempt = (
+    input: Record<string, string | boolean | { subject: boolean; text: boolean }>,
+    prepared: Prepared,
+  ) => {
     invariant(reply.queued, 'the reply runs queued');
 
     return reply.queued.run({
@@ -139,6 +142,29 @@ test('it sends the reply in the thread of the message with the action as its Mes
     'thread-9',
     expect.arrayContaining(['Message-ID', 'In-Reply-To', 'References', 'Subject']),
   ]);
+});
+
+test('it gives the thread subject and the edited text of a reply that the user edited', async () => {
+  const ctx = await setupTest();
+
+  const message = ctx.addMessage({ subject: 'Q3 numbers' });
+
+  const prepared = await ctx.prepare({ message });
+
+  const response = await ctx.attempt(
+    { message, text: 'Thanks.', edited: { subject: false, text: true } },
+    prepared,
+  );
+
+  expect(response).toStrictEqual({
+    kind: 'success',
+    result: {
+      message: expect.any(String),
+      thread: expect.any(String),
+      replyRule: expect.any(String),
+      edited: { subject: 'Re: Q3 numbers', text: 'Thanks.' },
+    },
+  });
 });
 
 test('it fails the action and sends to none when a recipient changed since the approval', async () => {

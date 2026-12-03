@@ -63,8 +63,8 @@ Each result field has a source of content. A field that holds a list or an objec
 trusted source of its members, so `messages` and `events` are `untrusted`. A field with a type that
 cannot carry words, such as a boolean, a number, a time or a value from a fixed list, is endorsed:
 its output schema carries `x-endorsed`, and endorsement leaves its source unchanged. No decision
-reads endorsement yet. The `edited` field of a send or a reply holds only the words the user wrote,
-so its source is `owner_data`.
+reads endorsement yet. The `edited` field of a send or a reply holds the words the user wrote, and
+for a reply the subject of its thread, so its source is `owner_data`.
 
 ## Reads
 
@@ -138,8 +138,8 @@ the decision point, and the action queue runs the attempt after the decision.
 - **Result.** A send's or a reply's result holds `edited`: `{ subject, text }` with the words the
   user wrote, and `null` for a part the user left as the model wrote it, so the result never labels
   the model's own words as the user's. `edited` itself is `null` when the user changed nothing. The
-  subject of a reply is always `null`, because the thread sets it and the user cannot write one. The
-  Sent-folder check gives the same field.
+  subject of an edited reply is the one the mail went out with, because the thread sets it and the
+  user cannot write one. The Sent-folder check gives the same field.
 - **Attempt on the queued mail.** Every attempt decides the action again on the queued arguments,
   the edited ones included, so a rule that matches an edited argument applies to the mail that goes
   out.

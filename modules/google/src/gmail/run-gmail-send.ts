@@ -86,7 +86,7 @@ export async function runGmailSend(
       message: buildItemID(context.connection, id),
       thread: buildItemID(context.connection, threadID),
       replyRule,
-      ...buildEditedResult(tool, attempt.arguments),
+      ...buildEditedResult(tool, attempt.arguments, plan.subject),
     },
   };
 }

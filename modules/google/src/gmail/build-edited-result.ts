@@ -7,9 +7,12 @@ interface EditedResult {
 }
 
 // What the user wrote on the card: null for a part left as it was, and for the whole field when
-// nothing changed. A reply's subject comes from the thread. A tool with no such field, or unreadable
-// arguments, give null in place of the result part.
-export function buildEditedResult(tool: string, args: JSONObject): EditedResult | null {
+// nothing changed. An edited reply gives the subject that its thread set.
+export function buildEditedResult(
+  tool: string,
+  args: JSONObject,
+  sentSubject: string,
+): EditedResult | null {
   if (tool === gmailToolNames.send) {
     const parsed = sendArgumentsSchema.safeParse(args);
 
@@ -34,7 +37,10 @@ export function buildEditedResult(tool: string, args: JSONObject): EditedResult 
           edited:
             parsed.data.edited === undefined
               ? null
-              : { subject: null, text: parsed.data.edited.text ? parsed.data.text : null },
+              : {
+                  subject: sentSubject,
+                  text: parsed.data.edited.text ? parsed.data.text : null,
+                },
         }
       : null;
   }

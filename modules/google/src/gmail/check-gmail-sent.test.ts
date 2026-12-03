@@ -10,7 +10,7 @@ async function setupTest() {
 
   return {
     ...ctx,
-    check: (args?: Record<string, JSONValue>) => {
+    check: (args?: Record<string, JSONValue>, tool = 'gmail.send') => {
       const check = send.queued?.check;
 
       if (check === undefined) {
@@ -19,7 +19,7 @@ async function setupTest() {
 
       return check({
         actionID: '0b9d3c4e-7a21-4f0e-8c55-1e6f2a9d4c03',
-        tool: 'gmail.send',
+        tool,
         arguments: args ?? { connection: 'k3x9m2p7qa' },
         attempt: 1,
         snapshotHash: 'sha256:test',
@@ -212,6 +212,39 @@ test('it gives the edited subject and text of a send that the user edited when i
       thread: expect.any(String),
       replyRule: expect.any(String),
       edited: { subject: 'Q3 revised', text: 'Hello Sam.' },
+    },
+  });
+});
+
+test('it gives the subject of the mail it finds for a reply that the user edited', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.gmail.seed({
+    from: 'me@example.test',
+    subject: 'Re: Q3 numbers',
+    text: 'Thanks.',
+    labels: ['SENT'],
+    messageID: '0b9d3c4e-7a21-4f0e-8c55-1e6f2a9d4c03@example.test',
+    sentAtMs: ctx.clock.now(),
+  });
+
+  const outcome = await ctx.check(
+    {
+      connection: 'k3x9m2p7qa',
+      message: 'k3x9m2p7qa.18c2f9e7a1b3d4c5',
+      text: 'Thanks.',
+      edited: { subject: false, text: true },
+    },
+    'gmail.reply',
+  );
+
+  expect(outcome).toStrictEqual({
+    kind: 'found',
+    result: {
+      message: expect.any(String),
+      thread: expect.any(String),
+      replyRule: expect.any(String),
+      edited: { subject: 'Re: Q3 numbers', text: 'Thanks.' },
     },
   });
 });

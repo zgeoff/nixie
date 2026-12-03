@@ -31,7 +31,7 @@ export function buildGmailReplyTool(deps: GmailDeps): ToolDefinition {
       'sent message and its thread when the send finishes within a few seconds, and the ' +
       "action's ID otherwise. A further reply in the thread wakes you, for as long as " +
       'replyWake says. When {{ owner.name }} changed the text on the card, edited holds the text ' +
-      'they wrote and a null subject, and edited is null when they sent your mail as it was.',
+      "they wrote and the thread's subject, and edited is null when they sent your mail as it was.",
     input: replyInputSchema,
     output: {
       type: 'object',
