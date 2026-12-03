@@ -4,9 +4,23 @@ nixie stages a snapshot set of both its databases on the backup interval, and at
 forget. A separate container, the backup job, ships each set to 2 restic repositories and writes a
 receipt into the set, and nixie records the receipt on its next pass. nixie holds no backup
 credential, and the job holds no deployment key, so neither container can both reach the backups and
-read them. For the reasons for the 2 repositories, see the
-[backup and restore design](../../design/platform/deployment/backup-and-restore.md). For the split
-between the containers, see [0013](../../decisions/0013-host-encrypted-backups.md).
+read them. For the split between the containers, see
+[0013](../../decisions/0013-host-encrypted-backups.md).
+
+The key store has a repository of its own, which keeps one snapshot and prunes every unused byte.
+**Why:** a repository with normal retention keeps every old copy of the key store, and with it every
+key a forget deleted. In the
+[deploy spike](https://github.com/zgeoff/nixie/tree/e232631a587680970a5c8804455415e7f97140bc/docs/design/platform/spikes/deploy-local/README.md),
+an item forgotten between 2 runs came back in full from an older snapshot of one combined
+repository, and with a separate key repository it stayed unreadable while older database snapshots
+still restored. The key repository therefore serves host recovery only, never an upgrade rollback.
+
+nixie backs up nothing else. The deployment repo and the definitions repo live on their own git
+hosts. The host key needs no backup, because the user's recovery key is a second recipient of the
+sops file. A sandbox is never backed up, whatever snapshot feature its backend offers, because it
+holds working copies of what the model read, so a backup of one would keep forgotten text where no
+forget reaches it. The event log rebuilds a lost conversation session, as
+[opening a new session](../core/conversation-turns.md#opening-a-new-session) describes.
 
 ```mermaid
 stateDiagram-v2

@@ -164,5 +164,6 @@ For forgetting a record inside a span, see
 ## Storage, backup and export
 
 Moments add no store. Their records and projection live in `nixie.db` and their keys in `keys.db`,
-so the [backups](../deployment/backup-and-restore.md) and the forget path cover them with no change.
-The memory export includes moments, with each span's text decrypted, under the `export` effect.
+so the [backups](../../../architecture/deployment/backups.md) and the forget path cover them with no
+change. The memory export includes moments, with each span's text decrypted, under the `export`
+effect.

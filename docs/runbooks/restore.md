@@ -2,10 +2,9 @@
 
 These steps take you from a lost host to a restored nixie that you have checked and resumed, with
 backups running again. They cover Compose, Kubernetes with the reference manifests, and Kubernetes
-with the Pulumi component.
-[Backup and restore](../design/platform/deployment/backup-and-restore.md#restoring-on-a-new-host)
-gives the design, and [the backup pair](../architecture/deployment/backup-pair.md) gives how the
-fetch picks the copies it restores.
+with the Pulumi component. [Backups](../architecture/deployment/backups.md) describes the backup
+job, and [the backup pair](../architecture/deployment/backup-pair.md) gives how the fetch picks the
+copies it restores.
 
 ## Before you start
 

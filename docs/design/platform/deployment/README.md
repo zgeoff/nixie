@@ -7,5 +7,5 @@ restore design, whose open parts are the offsite replica, the key publication on
 the generation barrier that refuses a stale staged copy of the key store, and a push notice on a
 failed backup or restore check.
 
-- [Backup and restore](backup-and-restore.md) — the backup job, Restic snapshots, the key repo and
-  forget, the offsite replica, and restoring on a new host
+- [The offsite replica](offsite-replica.md) — the Litestream replica, the recovery bound and the
+  generation barrier
