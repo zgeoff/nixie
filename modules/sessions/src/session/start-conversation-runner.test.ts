@@ -645,6 +645,11 @@ test("it gives each turn a step token of the step's run identity, and stops it o
         holdImageRoom: expect.any(Function),
         releaseImageRoom: expect.any(Function),
         endSilently: expect.any(Function),
+        skillSightings: {
+          has: expect.any(Function),
+          add: expect.any(Function),
+          list: expect.any(Function),
+        },
         step: {
           signal: expect.any(AbortSignal),
           interrupt: expect.any(AbortSignal),
@@ -673,6 +678,11 @@ test("it gives each turn a step token of the step's run identity, and stops it o
         holdImageRoom: expect.any(Function),
         releaseImageRoom: expect.any(Function),
         endSilently: expect.any(Function),
+        skillSightings: {
+          has: expect.any(Function),
+          add: expect.any(Function),
+          list: expect.any(Function),
+        },
         step: {
           signal: expect.any(AbortSignal),
           interrupt: expect.any(AbortSignal),
