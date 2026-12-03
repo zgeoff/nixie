@@ -39,6 +39,10 @@ CODEX_BIN_DIR=<folder with codex 0.166.0> bun run.ts final all
 bun report.ts final
 ```
 
+`report.ts` reads the run files that `run.ts` writes to `runs/`, which git ignores. The
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/codex-request-bytes/runs/final/)
+hold the runs behind the results.
+
 ## Results
 
 The [results](results.md) hold the setup, the table of every part, the before and after, the

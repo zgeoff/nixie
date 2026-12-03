@@ -32,10 +32,12 @@ The script makes 3 app-server processes in turn:
 2. The second process resumes that thread by its ID, and forks it after its first turn.
 3. The third process sets `supports_websockets = true` on the provider and runs 1 turn.
 
-The logs in [`runs/luna-low/`](runs/luna-low/) hold every message in both directions, with the state
-path, home path, host name and MCP token replaced by placeholders. The 14 model calls read 43,483
-input tokens, 30,606 of them from the cache, and wrote 629 output tokens [measured]. Run each
-command below from `runs/luna-low/`, except those in [a ChatGPT plan login](#a-chatgpt-plan-login).
+`run.ts` writes its logs to `runs/<run_name>/`, which git ignores. The
+[archived `runs/luna-low/`](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/codex-app-server/runs/luna-low/)
+holds every message in both directions, with the state path, home path, host name and MCP token
+replaced by placeholders. The 14 model calls read 43,483 input tokens, 30,606 of them from the
+cache, and wrote 629 output tokens [measured]. Run each command below from a local copy of
+`runs/luna-low/`, except those in [a ChatGPT plan login](#a-chatgpt-plan-login).
 
 ## Method and parameter names
 
@@ -281,7 +283,10 @@ refresh grant with 401. Codex reaches the mock through `chatgpt_base_url`,
 placeholder `auth.json` whose tokens are unsigned JWTs. The external case writes none, and logs in
 with `account/login/start` and `type: 'chatgptAuthTokens'`.
 
-Run each command in this section from `research/codex-app-server/`, not from `runs/luna-low/`.
+`probe-plan-login.ts` writes `runs/plan-login/probe.json`, local output that git ignores. The
+[archived copy](https://github.com/zgeoff/nixie/blob/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/codex-app-server/runs/plan-login/probe.json)
+holds the run behind the answers here; save it to that path to run the `jq` commands over it. Run
+each command in this section from `research/codex-app-server/`, not from `runs/luna-low/`.
 
 ```bash
 timeout 600 bun probe-plan-login.ts

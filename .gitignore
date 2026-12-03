@@ -27,6 +27,9 @@ Thumbs.db
 # the verify CLI's runs and evidence
 .wringer/
 
+# a spike's run output is data, not source: it stays on the machine that ran the spike
+research/*/runs/
+
 # turbo cache and logs
 .turbo
 

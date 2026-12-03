@@ -33,6 +33,10 @@ bun run.ts
 bun report.ts
 ```
 
+`report.ts` reads the run files that `run.ts` writes to `runs/`, which git ignores. The
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/sdk-reasoning/runs/)
+hold the runs behind the results.
+
 Run it on a host whose egress adds the model credential, such as an imp sandbox. The
 [setup](results.md#setup) gives the versions, the profiles and the 3 thinking settings.
 

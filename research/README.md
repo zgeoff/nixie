@@ -17,6 +17,10 @@ advisory or is younger than the minimum release age, stays out of the workspace 
 own. The Agent SDK spikes (`sdk-*`) stay out of the workspace too. The workspace globs in the root
 package.json exclude each such spike by name, and CI typechecks none of them.
 
+Git ignores `research/*/runs/`, so run output stays on your machine. Write each spike's results into
+its `results.md` and do not commit the files it printed. Run files that other spikes committed
+before this rule are removed, and each spike's docs link the archived copy.
+
 Spikes that call the model read a token from the repo's `.env`, which git ignores; `.env.example`
 lists the variable.
 

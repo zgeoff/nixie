@@ -48,9 +48,12 @@ timetable question that needs a few steps of working, under 3 thinking settings:
 model gateway does in [token use per turn](../turn-tokens/README.md). It keeps the thinking setting
 each request sent and rebuilds each response's content blocks from the stream. `run.ts` also keeps
 the content blocks of every assistant message the SDK yielded, the SDK's thinking-token progress
-messages, and the blocks of the session transcript the CLI wrote. Each run file in [`runs/`](runs/)
-holds the readable thinking text and the byte length of each signature, never the signature itself.
-[`report.ts`](report.ts) prints the table below from the run files.
+messages, and the blocks of the session transcript the CLI wrote. `run.ts` writes each run file to
+`runs/`, which git ignores, and the
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/sdk-reasoning/runs/)
+hold the runs behind this table. Each run file holds the readable thinking text and the byte length
+of each signature, never the signature itself. [`report.ts`](report.ts) prints the table below from
+the run files.
 
 Run from this directory, on a host whose egress adds the model credential, such as an imp sandbox.
 The guest holds a placeholder token, as it does in production. `bun run.ts opus-medium` runs one

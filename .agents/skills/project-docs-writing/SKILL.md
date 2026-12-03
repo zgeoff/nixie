@@ -24,6 +24,10 @@ metadata:
   [spikes index](../../../research/README.md).
 - Delete a spike once the architecture doc that owns its finding states that finding. In each doc
   that links to the spike, point the link at the commit before the deletion, so it still opens.
+- Keep a spike's run output in its `runs/` folder, which git ignores, and do not commit it. Put the
+  headline numbers in the README and every table in `results.md`.
+- When a doc points at a run file that git no longer holds, link the file on GitHub at the last
+  commit that held it, with a `blob` link for a file and a `tree` link for a folder.
 
 ## The person nixie works for
 

@@ -34,6 +34,10 @@ bun run.ts api-key-setting-1h 3720
 bun report.ts
 ```
 
+`report.ts` reads the run files that `run.ts` writes to `runs/`, which git ignores. The
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/cache-lifetime/runs/)
+hold the runs behind the results.
+
 The [setup](results.md#setup) gives the versions, the arms and the install from the repo root.
 
 ## Results
