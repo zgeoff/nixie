@@ -39,6 +39,7 @@ export function buildTypedResult(
     ...(typed.refusalCode === undefined ? {} : { refusalCode: typed.refusalCode }),
     ...(typed.attachments === undefined ? {} : { attachments: typed.attachments }),
     ...(typed.writeBeside === undefined ? {} : { writeBeside: typed.writeBeside }),
+    ...(typed.skillSighting === undefined ? {} : { skillSighting: typed.skillSighting }),
   };
 }
 

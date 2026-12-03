@@ -1,8 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables, SkillVersion } from '../types';
 import type { OverlaidSkill } from '../utils/build-skill-overlay';
-import { storedSkillFilesSchema } from './stored-skill-files-schema';
-import { storedSkillFrontmatterSchema } from './stored-skill-frontmatter-schema';
+import { parseStoredSkillVersion } from './parse-stored-skill-version';
 
 export type SnapshotSkill = SkillVersion & OverlaidSkill;
 
@@ -26,12 +25,16 @@ export async function loadSnapshotSkills(
     .orderBy('snapshot_skills.name')
     .execute();
 
-  return rows.map((row) => ({
-    name: row.name,
-    skillHash: row.skill_hash,
-    origin: row.approval_id === null ? row.origin : 'nixie',
-    approvalID: row.approval_id,
-    frontmatter: storedSkillFrontmatterSchema.parse(JSON.parse(row.frontmatter)),
-    files: storedSkillFilesSchema.parse(JSON.parse(row.files)),
-  }));
+  return rows.map((row) => {
+    const version = parseStoredSkillVersion(row);
+
+    return {
+      name: version.name,
+      skillHash: version.skillHash,
+      origin: row.approval_id === null ? row.origin : 'nixie',
+      approvalID: row.approval_id,
+      frontmatter: version.frontmatter,
+      files: version.files,
+    };
+  });
 }

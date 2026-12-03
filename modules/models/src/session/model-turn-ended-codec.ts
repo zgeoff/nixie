@@ -5,6 +5,7 @@ import { memoryRefsSchema } from './memory-refs-schema';
 import { modelFieldsShape } from './model-fields-shape';
 
 const mark = z.int().nonnegative();
+const skillSightingSchema = z.object({ name: z.string(), skillHash: z.string() });
 
 export const modelTurnEndedCodec = defineRecordCodec(
   'model.turn_ended',
@@ -39,6 +40,9 @@ export const modelTurnEndedCodec = defineRecordCodec(
     // the wait notices past the turn's batch that its opening told, so no later turn tells them
     // again
     waitNoticesTold: mark.array().exactOptional(),
+
+    // the skills the session's context had seen at the turn's last result; absent reads as none
+    skillsSeen: skillSightingSchema.array().exactOptional(),
     isSilent: z.literal(true).exactOptional(),
     isInterrupted: z.literal(true).exactOptional(),
   }),

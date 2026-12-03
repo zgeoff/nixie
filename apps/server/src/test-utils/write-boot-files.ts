@@ -29,6 +29,9 @@ interface BootSkill {
 
   // the text under the frontmatter of SKILL.md
   readonly body: string;
+
+  // the tools whose calls show the skill first
+  readonly coveredTools?: readonly string[];
 }
 
 export interface BootFileExtras {
@@ -150,9 +153,11 @@ async function writeDefinitions(definitionsDir: string, files: DefinitionsFiles)
 
     await mkdir(skillDir, { recursive: true });
 
+    const covered = (skill.coveredTools ?? []).map((tool) => `  - ${tool}\n`).join('');
+
     await writeFile(
       join(skillDir, 'SKILL.md'),
-      `---\nname: ${skill.name}\ndescription: ${skill.description}\n---\n${skill.body}\n`,
+      `---\nname: ${skill.name}\ndescription: ${skill.description}\n${covered === '' ? '' : `covered-tools:\n${covered}`}---\n${skill.body}\n`,
     );
   }
 

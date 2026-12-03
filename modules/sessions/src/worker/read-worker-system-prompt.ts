@@ -1,9 +1,10 @@
 import type { WorkerDeps, WorkerPlan } from './types';
 import { workerSystemPrompt } from './worker-system-prompt';
 
-// The worker's instructions, followed by the catalog of the skills the call gave it.
+// The worker's instructions, followed by the catalog of the skills it can read. A worker without
+// skill.read holds its covering skills for the gate alone, which shows them when they apply.
 export async function readWorkerSystemPrompt(deps: WorkerDeps, plan: WorkerPlan): Promise<string> {
-  if (plan.skills.length === 0 || deps.skills === undefined) {
+  if (plan.skills.length === 0 || !plan.tools.includes('skill.read') || deps.skills === undefined) {
     return workerSystemPrompt;
   }
 

@@ -1,5 +1,6 @@
 import type { Harness } from '@heynixie/models';
 import type { ExecStream, GuestCommand, Sandbox, StreamExit } from '@heynixie/sandbox';
+import type { SkillSighting } from '@heynixie/tools/definition';
 import type { ModelCallUsage } from '@heynixie/wire/gateway';
 import type { GuestFrame, HostFrame } from '@heynixie/wire/guest';
 import {
@@ -36,6 +37,9 @@ export interface GuestTurnSpec {
 
   readonly readRecallMark?: () => Promise<number>;
 
+  // the skills the turn's context has seen so far, which each result frame settles
+  readonly readSkillsSeen?: () => readonly SkillSighting[];
+
   // runs on each model API call the guest reports, before the host reads the guest's next frame,
   // with the text of the replies the guest sent since the call before. The guest sends a call's
   // replies before the frame that reports the call.
@@ -61,6 +65,9 @@ export interface GuestTurn {
   readonly settledWritten: number;
 
   readonly endedMark?: number;
+
+  // the skills the context had seen at the last result frame, when the spec reads them
+  readonly skillsSeen?: readonly SkillSighting[];
 }
 
 export async function runGuestTurn(spec: GuestTurnSpec): Promise<GuestTurn> {
@@ -190,6 +197,7 @@ interface MutableTurn {
   failure: FailedFrame | null;
   readonly written: number[];
   endedMark: number | null;
+  skillsSeen: readonly SkillSighting[] | null;
   settled: { readonly assistants: number; readonly read: number; readonly written: number };
 }
 
@@ -197,7 +205,10 @@ interface MutableTurn {
 // session that no turn resumes. Its inbox records stay unread, and the next step sends them again.
 async function readTurn(
   stream: ExecStream,
-  spec: Pick<GuestTurnSpec, 'harness' | 'readRecallMark' | 'onCall' | 'onAssistant'>,
+  spec: Pick<
+    GuestTurnSpec,
+    'harness' | 'readRecallMark' | 'readSkillsSeen' | 'onCall' | 'onAssistant'
+  >,
 ): Promise<GuestTurn> {
   const turn: MutableTurn = {
     assistants: [],
@@ -206,6 +217,7 @@ async function readTurn(
     failure: null,
     written: [],
     endedMark: null,
+    skillsSeen: null,
     settled: { assistants: 0, read: 0, written: 0 },
   };
 
@@ -230,6 +242,11 @@ async function readTurn(
 
     updateTurn(turn, frame, mark, spec.harness);
 
+    // a sighting after the last result belongs to the part of the turn that no session keeps
+    if (frame.type === 'ended' && spec.readSkillsSeen !== undefined) {
+      turn.skillsSeen = spec.readSkillsSeen();
+    }
+
     if (frame.type === 'assistant' && frame.isError !== true) {
       const sequence = await spec.onAssistant?.(frame, turn.read);
 
@@ -253,6 +270,7 @@ async function readTurn(
     written: turn.written,
     settledWritten: turn.settled.written,
     ...(turn.endedMark === null ? {} : { endedMark: turn.endedMark }),
+    ...(turn.skillsSeen === null ? {} : { skillsSeen: turn.skillsSeen }),
   };
 }
 

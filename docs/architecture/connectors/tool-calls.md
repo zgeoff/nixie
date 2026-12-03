@@ -5,11 +5,11 @@ A model loop reaches nixie's tools through a tool endpoint that serves the Model
 conversation, one task or one worker run, which it knows by its run ID. The model loop runs inside a
 sandbox, and the tools run on the host, so the endpoint is the one place where what the model asks
 for meets what nixie lets happen. A call runs only after it passes the tool run's tool list, the
-tool's input schema and the [decision point](../policy/decision-point.md), and nixie records the
-call, its decision and its result in the [event log](../core/event-log.md). `modules/tools` owns the
-endpoint and the tool registry. [Sandboxes](./sandboxes.md) covers the route a guest's connection
-takes to reach the endpoint, and [actions](../core/actions.md) covers what happens to a call that
-acts outside nixie.
+tool's input schema, the skill gate and the [decision point](../policy/decision-point.md), and nixie
+records the call, its decision and its result in the [event log](../core/event-log.md).
+`modules/tools` owns the endpoint and the tool registry. [Sandboxes](./sandboxes.md) covers the
+route a guest's connection takes to reach the endpoint, and [actions](../core/actions.md) covers
+what happens to a call that acts outside nixie.
 
 ## One endpoint per run
 
@@ -126,21 +126,26 @@ the rule's ID, so the user can fix the condition.
 
 ## The call steps
 
-Each call runs through five steps in order:
+Each call runs through these steps in order, and a step that ends the call ends it there:
 
 1. The endpoint checks the input of a listed tool against its input schema. An input that breaks the
    schema never reaches the decision point.
-2. It asks the decision point, with the tool run's tool list.
-3. It records the call with its decision, before the tool runs.
-4. It runs an allowed direct tool, or passes an allowed queued call to the action queue and waits a
+2. It shows a skill that covers a listed tool when the model's current context has not seen the
+   skill. The call then ends with the skill's instructions as its error, before the input resolver,
+   the decision point, any charge and any queued action. [Covered tools](../core/covered-tools.md)
+   covers the gate and when a skill counts as seen.
+3. It asks the decision point, with the tool run's tool list.
+4. It records the call with its decision, before the tool runs.
+5. It runs an allowed direct tool, or passes an allowed queued call to the action queue and waits a
    bounded time for its outcome.
-5. It checks a typed result against the output schema, and records the result.
+6. It checks a typed result against the output schema, and records the result.
 
-A tool missing from the tool run's list skips the schema check, and the decision point denies it at
-its registry or scope stage, the first two of [its stages](../policy/decision-point.md#the-stages),
-so the model receives the denied outcome. The schema errors of an unlisted tool would otherwise show
-the model that the tool exists and what it takes. The action queue is an interface that the tools
-module declares and its caller passes in, so tools never imports actions.
+A tool missing from the tool run's list skips the schema check and the skill gate, and the decision
+point denies it at its registry or scope stage, the first two of
+[its stages](../policy/decision-point.md#the-stages), so the model receives the denied outcome. The
+schema errors of an unlisted tool would otherwise show the model that the tool exists and what it
+takes. The action queue is an interface that the tools module declares and its caller passes in, so
+tools never imports actions.
 
 A typed result reaches the model as structured content with no content blocks, and every other
 outcome as one text block. A result with images, and a result whose fields are all `untrusted`, are
@@ -148,19 +153,20 @@ the 2 exceptions, which the paragraphs after the table cover. Claude Code serial
 content as JSON for the model and drops any content blocks beside it, so a tool cannot send the
 model a typed object and a different text rendering of it:
 
-| Outcome           | What the model receives                                             | Error |
-| ----------------- | ------------------------------------------------------------------- | ----- |
-| Allowed, direct   | The tool's typed result                                             | No    |
-| Allowed, queued   | The action's typed result once it is done                           | No    |
-| Queued, not done  | The action ID, once the wait runs out                               | No    |
-| Queued, failed    | The action ID and its reason                                        | No    |
-| Proxied, refused  | The server's reason inside `tool-result` markers                    | Yes   |
-| Denied            | The decision point's sentence                                       | Yes   |
-| Asked             | "Waiting for approval as `<shortID>`", with the proposal's short ID | No    |
-| Invalid input     | The schema errors                                                   | Yes   |
-| Tool error        | The tool's message, or what it threw                                | Yes   |
-| Connector failure | One JSON object that holds a connector error code                   | Yes   |
-| Result off schema | A refusal with the tool's name                                      | Yes   |
+| Outcome           | What the model receives                                                 | Error |
+| ----------------- | ----------------------------------------------------------------------- | ----- |
+| Allowed, direct   | The tool's typed result                                                 | No    |
+| Allowed, queued   | The action's typed result once it is done                               | No    |
+| Queued, not done  | The action ID, once the wait runs out                                   | No    |
+| Queued, failed    | The action ID and its reason                                            | No    |
+| Proxied, refused  | The server's reason inside `tool-result` markers                        | Yes   |
+| Denied            | The decision point's sentence                                           | Yes   |
+| Asked             | "Waiting for approval as `<shortID>`", with the proposal's short ID     | No    |
+| Invalid input     | The schema errors                                                       | Yes   |
+| Skill shown       | nixie's sentence, then each covering skill inside `tool-result` markers | Yes   |
+| Tool error        | The tool's message, or what it threw                                    | Yes   |
+| Connector failure | One JSON object that holds a connector error code                       | Yes   |
+| Result off schema | A refusal with the tool's name                                          | Yes   |
 
 A direct tool can return images beside its typed result, and the model then receives content blocks
 in place of structured content: the typed result as JSON in one text block, then one image block for

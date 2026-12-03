@@ -268,6 +268,7 @@ test('it reads each skill under format 2, and lists none of its files as unappli
           license: null,
           compatibility: null,
           allowedTools: null,
+          coveredTools: [],
           metadata: {},
         },
         files: new Map([

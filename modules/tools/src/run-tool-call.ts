@@ -40,6 +40,7 @@ import { buildTypedResult } from './settle/build-typed-result';
 import { readQueuedResult } from './settle/read-queued-result';
 import { toCallToolResult } from './settle/to-call-tool-result';
 import type { Settled } from './settle/types';
+import { writeSkillShownCall } from './skill-gate/write-skill-shown-call';
 import type {
   DirectResult,
   MemoryWriteVerdict,
@@ -99,6 +100,24 @@ export async function runToolCall(
   }
 
   const isListed = found !== null && run.tools.includes(requested.tool);
+  const sightings = run.session?.skillSightings ?? run.skillSightings ?? null;
+
+  // A tool missing from the run's list skips the gate, so its denial reveals no skill.
+  const covering =
+    !isListed || sightings === null || options.readCoveringSkills === undefined
+      ? []
+      : await options.readCoveringSkills(run, requested.tool);
+
+  const unseen = covering.filter((skill) => sightings?.has(skill) !== true);
+
+  if (sightings !== null && unseen.length > 0) {
+    return writeSkillShownCall(requestRecorder, sightings, {
+      tool: requested.tool,
+      unseen,
+      ownValues: options.readOwnValues?.() ?? [],
+    });
+  }
+
   const pinned = findToolPins(run.connectionPins, requested.tool);
   const inputResolver = found !== null && isListed ? found.definition.resolveInput : undefined;
 
@@ -298,6 +317,11 @@ export async function runToolCall(
       });
 
   const recorded = await recorder.writeSettled(written.sequence, settled);
+
+  // a result the recorder replaced with a refusal carries no sighting
+  if (recorded.settled.skillSighting !== undefined) {
+    sightings?.add(recorded.settled.skillSighting);
+  }
 
   const result = toCallToolResult(recorded.settled);
 

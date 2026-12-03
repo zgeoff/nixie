@@ -40,6 +40,7 @@ export { readResetSeed } from './seed/read-reset-seed';
 export { isDefinitionsPath } from './definition/is-definitions-path';
 export { loadSkillVersions } from './skill/load-skill-versions';
 export { loadSnapshotSkills } from './skill/load-snapshot-skills';
+export { readSkillCoveredTools } from './skill/read-skill-covered-tools';
 export { probeWrittenSkillsPending } from './written/probe-written-skills-pending';
 export { makeReadDefinitionRunPolicy } from './task/make-read-definition-run-policy';
 export { readDefinitionVersion } from './task/read-definition-version';

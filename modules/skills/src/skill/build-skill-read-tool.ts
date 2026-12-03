@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { SkillToolsContext } from '../types';
 import type { TaskSkill } from './load-or-pin-task-skills';
 import { loadOrPinTaskSkills } from './load-or-pin-task-skills';
+import { toSkillBody } from './to-skill-body';
 
 const readArguments = z.object({ name: z.string(), path: z.string().optional() });
 
@@ -85,8 +86,7 @@ export function buildSkillReadTool(context: SkillToolsContext): ToolDefinition {
 }
 
 function buildBodyOutcome(skill: TaskSkill): ToolOutcome {
-  const text = skill.files.get('SKILL.md') ?? '';
-  const body = text.replace(/^---\n[\s\S]*?\n---(?:\n|$)/u, '');
+  const body = toSkillBody(skill.files);
 
   return {
     status: 'ok',
@@ -96,6 +96,7 @@ function buildBodyOutcome(skill: TaskSkill): ToolOutcome {
       text: body,
       files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
     },
+    skillSighting: { name: skill.name, skillHash: skill.skillHash },
   };
 }
 

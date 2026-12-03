@@ -46,6 +46,7 @@ test('it throws a model API refusal that carries no reply record', () => {
         notedThrough: null,
         waitTelling: null,
         images: { bytes: 0, count: 0 },
+        skillsSeen: [],
         isSilent: false,
         runID: 'step-1@1',
         silent: new Set(),
@@ -98,6 +99,7 @@ test('it sums the thinking tokens of every ended frame onto the turn end, and wr
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: false,
       runID: 'step-1@1',
       silent: new Set(),
@@ -149,6 +151,7 @@ test('it commits the text of a held error frame as a reply', () => {
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: false,
       runID: 'step-1@1',
       silent: new Set(),
@@ -195,6 +198,7 @@ test('it voids each reply the turn wrote after its last result, and no earlier o
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: false,
       runID: 'step-1@1',
       silent: new Set(),
@@ -243,6 +247,7 @@ test('it keeps the text a silent turn wrote, and marks its turn end silent', () 
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: true,
       runID: 'step-1@1',
       silent: new Set(),
@@ -288,6 +293,7 @@ test('it stores no session point for a step on a harness with no session, and re
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: false,
       runID: 'step-1@1',
       silent: new Set(),
@@ -334,6 +340,7 @@ test('it fails a step whose turn overflowed', () => {
         notedThrough: null,
         waitTelling: null,
         images: { bytes: 0, count: 0 },
+        skillsSeen: [],
         isSilent: false,
         runID: 'step-1@1',
         silent: new Set(),
@@ -377,6 +384,7 @@ test('it fails a step whose guest broke the contract of its harness', () => {
         notedThrough: null,
         waitTelling: null,
         images: { bytes: 0, count: 0 },
+        skillsSeen: [],
         isSilent: false,
         runID: 'step-1@1',
         silent: new Set(),
@@ -428,6 +436,7 @@ test('it fails a step whose earlier ended frame broke the contract, though its l
         notedThrough: null,
         waitTelling: null,
         images: { bytes: 0, count: 0 },
+        skillsSeen: [],
         isSilent: false,
         runID: 'step-1@1',
         silent: new Set(),
@@ -472,6 +481,7 @@ test('it acknowledges a silent record that the guest never reports read, and a r
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: false,
       runID: 'step-1@1',
       harness: ctx.agentSDK,
@@ -508,6 +518,7 @@ test('it acknowledges no silent record for a turn that failed', () => {
         notedThrough: null,
         waitTelling: null,
         images: { bytes: 0, count: 0 },
+        skillsSeen: [],
         isSilent: false,
         runID: 'step-1@1',
         harness: ctx.agentSDK,
@@ -557,6 +568,7 @@ test.each([
       notedThrough: null,
       waitTelling: null,
       images: { bytes: 0, count: 0 },
+      skillsSeen: [],
       isSilent: false,
       runID: 'step-1@1',
       silent: new Set(),
@@ -568,4 +580,55 @@ test.each([
   );
 
   expect(result.records.map((record) => record.payload?.['dollars'])).toStrictEqual([row.dollars]);
+});
+
+test.each([
+  {
+    name: 'the skills the turn saw',
+    skillsSeen: [{ name: 'clock-reading', skillHash: 'sha256:a' }],
+    written: [{ name: 'clock-reading', skillHash: 'sha256:a' }],
+  },
+  { name: 'no skills field for a turn that saw none', skillsSeen: [], written: undefined },
+])('it writes $name on the turn end', (row) => {
+  const ctx = setupTest();
+
+  const result = buildStepResult(
+    ctx.source,
+    {
+      turn: {
+        assistants: [],
+        read: [],
+        ended: [
+          {
+            type: 'ended',
+            boundary: ctx.boundary,
+            outcome: 'finished',
+            stopReason: 'end_turn',
+            turns: 1,
+            usage: ctx.usage,
+          },
+        ],
+        failure: null,
+        written: [],
+        settledWritten: 0,
+      },
+      sent: new Set<number>(),
+      hasMore: false,
+      notedThrough: null,
+      waitTelling: null,
+      images: { bytes: 0, count: 0 },
+      skillsSeen: row.skillsSeen,
+      isSilent: false,
+      runID: 'step-1@1',
+      silent: new Set(),
+      harness: ctx.agentSDK,
+      prices: null,
+      memory: { pinnedCore: [], retrieved: [], invalidatedThrough: 0 },
+    },
+    [],
+  );
+
+  expect(result.records.map((record) => record.payload?.['skillsSeen'])).toStrictEqual([
+    row.written,
+  ]);
 });

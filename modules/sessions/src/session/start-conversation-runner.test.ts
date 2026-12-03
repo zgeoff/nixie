@@ -645,6 +645,11 @@ test("it gives each turn a step token of the step's run identity, and stops it o
         holdImageRoom: expect.any(Function),
         releaseImageRoom: expect.any(Function),
         endSilently: expect.any(Function),
+        skillSightings: {
+          has: expect.any(Function),
+          add: expect.any(Function),
+          list: expect.any(Function),
+        },
         step: {
           signal: expect.any(AbortSignal),
           interrupt: expect.any(AbortSignal),
@@ -673,6 +678,11 @@ test("it gives each turn a step token of the step's run identity, and stops it o
         holdImageRoom: expect.any(Function),
         releaseImageRoom: expect.any(Function),
         endSilently: expect.any(Function),
+        skillSightings: {
+          has: expect.any(Function),
+          add: expect.any(Function),
+          list: expect.any(Function),
+        },
         step: {
           signal: expect.any(AbortSignal),
           interrupt: expect.any(AbortSignal),
@@ -2279,6 +2289,94 @@ test('it rebuilds the session on the turn after a forget invalidated it, and rec
         recentRecords: 2,
       },
     },
+  ]);
+});
+
+test('it opens each turn of a session with the skills the turn before had seen, and the session after a forget with none', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: buildMockCredentialRef(),
+    toolNames: ['notes_read'],
+  });
+
+  const seeds: unknown[] = [];
+  const reply = buildStubTurnScript(() => ({ reply: 'Noted.' }));
+
+  ctx.sandboxes.setGuestScript((turn, guest) => {
+    const sightings = ctx.steps.at(-1)?.session?.skillSightings;
+
+    seeds.push(sightings?.list());
+    sightings?.add({ name: 'memory-items', skillHash: 'sha256:memory-items' });
+
+    return reply(turn, guest);
+  });
+
+  await ctx.sendMessage(runner, 'Hi.');
+  await ctx.sendMessage(runner, 'Hello again.');
+  await runner.cleanupSessions({ itemID: '0b4f4c8e-3d0a-4c39-9a51-6f1f1f2b8c01' });
+  await ctx.sendMessage(runner, 'Still there?');
+
+  expect(seeds).toStrictEqual([
+    [],
+    [{ name: 'memory-items', skillHash: 'sha256:memory-items' }],
+    [],
+  ]);
+});
+
+test('it opens the rerun of a failed turn with the skills of the last committed turn, and none the failed turn saw', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner({
+    models: buildMockModelsConfig(),
+    credential: buildMockCredentialRef(),
+    toolNames: ['notes_read'],
+  });
+
+  const seeds: unknown[] = [];
+  const reply = buildStubTurnScript(() => ({ reply: 'Noted.' }));
+
+  ctx.sandboxes.setGuestScript((turn, guest) => {
+    const sightings = ctx.steps.at(-1)?.session?.skillSightings;
+
+    seeds.push(sightings?.list());
+    sightings?.add({ name: 'memory-items', skillHash: 'sha256:memory-items' });
+
+    return reply(turn, guest);
+  });
+
+  await ctx.sendMessage(runner, 'Hi.');
+
+  ctx.sandboxes.setGuestScript(() => {
+    const sightings = ctx.steps.at(-1)?.session?.skillSightings;
+
+    seeds.push(sightings?.list());
+    sightings?.add({ name: 'notes', skillHash: 'sha256:notes' });
+
+    return [
+      { type: 'failed', reason: 'tools_not_connected', detail: "nixie's tool server is failed" },
+    ];
+  });
+
+  await ctx.sendMessage(runner, 'Keep a note of this.');
+
+  ctx.sandboxes.setGuestScript((turn, guest) => {
+    seeds.push(ctx.steps.at(-1)?.session?.skillSightings?.list());
+
+    return reply(turn, guest);
+  });
+
+  await ctx.sendMessage(runner, 'Did you keep it?');
+
+  expect(seeds).toStrictEqual([
+    [],
+    [{ name: 'memory-items', skillHash: 'sha256:memory-items' }],
+    [{ name: 'memory-items', skillHash: 'sha256:memory-items' }],
   ]);
 });
 

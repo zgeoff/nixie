@@ -26,6 +26,7 @@ test('it reads every field nixie keeps, and the body after the frontmatter', () 
       license: 'Apache-2.0',
       compatibility: 'Needs Python 3.14 and pypdf',
       allowedTools: 'Bash(python:*) Read',
+      coveredTools: [],
       metadata: { author: 'example-org', version: '1.0' },
     },
     body: '# Filling a form\n',
@@ -105,5 +106,75 @@ test('it refuses frontmatter that is not YAML', () => {
       Array.isArray(reasons) &&
       reasons.length === 1 &&
       String(reasons[0]).startsWith('the frontmatter is not YAML: '),
+  );
+});
+
+test('it reads the tools a skill covers from covered-tools', () => {
+  const text = [
+    '---',
+    'name: memory-items',
+    'description: How to write a memory item.',
+    'covered-tools:',
+    '  - memory.remember',
+    '  - mcp__nixie__memory_edit',
+    '---',
+    '# Memory items',
+    '',
+  ].join('\n');
+
+  expect(parseSkillFrontmatter(text)).toStrictEqual({
+    frontmatter: {
+      name: 'memory-items',
+      description: 'How to write a memory item.',
+      license: null,
+      compatibility: null,
+      allowedTools: null,
+      metadata: {},
+      coveredTools: ['memory.remember', 'mcp__nixie__memory_edit'],
+    },
+    body: '# Memory items\n',
+  });
+});
+
+test.each([
+  [
+    'a string',
+    'covered-tools: memory.remember',
+    'covered-tools: Invalid input: expected array, received string',
+  ],
+  [
+    'an empty name',
+    "covered-tools:\n  - ''",
+    'covered-tools.0: Too small: expected string to have >=1 characters',
+  ],
+  [
+    'a name that is not a string',
+    'covered-tools:\n  - 12',
+    'covered-tools.0: Invalid input: expected string, received number',
+  ],
+  [
+    '65 names',
+    `covered-tools:\n${Array.from({ length: 65 }, (_, index) => `  - tool.n${String(index)}`).join('\n')}`,
+    'covered-tools: Too big: expected array to have <=64 items',
+  ],
+])('it refuses covered-tools that holds %s', (_label, field, reason) => {
+  const text = `---\nname: memory-items\ndescription: How to write a memory item.\n${field}\n---\n`;
+
+  expect(parseSkillFrontmatter(text)).toStrictEqual([reason]);
+});
+
+test('it refuses covered-tools on a skill whose body passes 24,000 characters', () => {
+  const text = `---\nname: memory-items\ndescription: How to write a memory item.\ncovered-tools:\n  - memory.remember\n---\n${'a'.repeat(24_001)}`;
+
+  expect(parseSkillFrontmatter(text)).toStrictEqual([
+    'covered-tools: a skill that covers tools keeps its body within 24,000 characters, and this body holds 24,001',
+  ]);
+});
+
+test('it reads a body past 24,000 characters on a skill that covers no tools', () => {
+  const text = `---\nname: memory-items\ndescription: How to write a memory item.\n---\n${'a'.repeat(24_001)}`;
+
+  expect(parseSkillFrontmatter(text)).toSatisfy(
+    (document: unknown) => typeof document === 'object' && document !== null && 'body' in document,
   );
 });

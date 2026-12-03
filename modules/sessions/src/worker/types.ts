@@ -24,7 +24,8 @@ export interface WorkerPlan {
   // nixie's own names of the tools the worker holds
   readonly tools: readonly string[];
 
-  // the skills the worker may use, a subset of the caller's list
+  // the skills the worker may use, a subset of the caller's list: those the call names, and those
+  // that cover a tool the call names
   readonly skills: readonly string[];
   readonly limits: WorkerRunLimits;
 
@@ -121,6 +122,9 @@ export interface WorkerTargets {
 export interface WorkerSkills {
   // the skills the calling run may use, which a worker's list stays within
   readonly readList: (run: ToolRun) => readonly string[];
+
+  // the skills on the calling run's list whose pinned version covers one of the tools, by name
+  readonly readCovering: (run: ToolRun, tools: readonly string[]) => Promise<readonly string[]>;
 
   // the catalog of the skills a worker may use, or null when the list holds none
   readonly readCatalog: (input: SkillCatalogInput) => Promise<string | null>;

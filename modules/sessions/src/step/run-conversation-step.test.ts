@@ -122,6 +122,7 @@ async function setupTest() {
   return {
     ...tasks,
     sandboxes,
+    steps: tools.steps,
     callingScript,
     readTurnMemory,
     profile,
@@ -282,6 +283,39 @@ test('it records the summary with its text in erasable fields and the sequence a
       erasable: { status: 'readable', fields: { text: 'Open threads: none.' } },
     },
   ]);
+});
+
+test('it opens the session after a compaction with no skills seen', async () => {
+  const ctx = await setupTest();
+
+  await createConversationTask(ctx.context);
+
+  const runner = await ctx.startRunner();
+
+  const seeds: unknown[] = [];
+
+  const reply = buildStubTurnScript((turn) => ({
+    reply: 'The gauge reads 3.2 m.',
+    contextSize: turn.resume === null ? 170_000 : 20_000,
+  }));
+
+  ctx.sandboxes.setGuestScript((turn, guest) => {
+    const sightings = ctx.steps.at(-1)?.session?.skillSightings;
+
+    seeds.push(sightings?.list());
+    sightings?.add({ name: 'tide-tables', skillHash: 'sha256:tide-tables' });
+
+    return reply(turn, guest);
+  });
+
+  await ctx.sendMessage(runner, 'What does the tide gauge read?');
+  await ctx.runNextStep(runner);
+  await ctx.sendMessage(runner, 'And tomorrow?');
+
+  const opened = await ctx.readKinds('model.session_opened');
+
+  expect(opened.map((record) => record.payload['kind'])).toStrictEqual(['first', 'compaction']);
+  expect(seeds).toStrictEqual([[], []]);
 });
 
 test('it never compacts a session whose last turn ended under the threshold', async () => {

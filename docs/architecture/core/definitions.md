@@ -145,7 +145,11 @@ error lists each file with its fault:
 1. The `SKILL.md` frontmatter follows the format's rules for its name, description, compatibility
    and metadata fields, and its name matches the folder's name. The seed ignores the fields the
    format leaves to each product, and keeps `allowed-tools` only to show it, because a skill grants
-   nothing.
+   nothing. nixie's own `covered-tools` key lists at most 64 non-empty names, of the tools whose
+   calls show the skill first, as [covered tools](./covered-tools.md) describes. When a skill sets
+   the key, its body, the text after the frontmatter, must stay within 24,000 characters, so the
+   skill reaches the model whole in one tool result. `skill.write` and `skill.vendor` run the same
+   checks, and an error about the key names `covered-tools`.
 2. Every file is UTF-8 text within the size limits, which the filter checks for every source.
 3. No file holds an invisible or bidirectional control character, such as a tag character, a
    zero-width space or a right-to-left override, because such a character hides text from the person

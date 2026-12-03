@@ -53,6 +53,7 @@ export async function seedTurnEnded(context: TasksContext): Promise<LogRecord> {
     notedThrough: null,
     waitTelling: null,
     images: { bytes: 0, count: 0 },
+    skillsSeen: [],
     isSilent: false,
     runID: 'seed-step@1',
     harness: bindHarness(buildMockModelProfile()),

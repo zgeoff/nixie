@@ -1,4 +1,10 @@
-import type { ContentSource, Decision, Definitions, JSONObject } from '@heynixie/log/records';
+import type {
+  ContentSource,
+  Decision,
+  Definitions,
+  JSONObject,
+  RecordInput,
+} from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { writeActionProposal } from '@heynixie/policy/action';
 import type {
@@ -92,6 +98,10 @@ interface WrittenResult {
 export interface CallRecorder {
   readonly writeCall: (decided: CallPolicy | null) => Promise<WrittenCall>;
   readonly writeSettled: (callSequence: number, settled: Settled) => Promise<WrittenResult>;
+
+  // Writes a call that did not run and its result in one transaction, so the call never holds a
+  // slot of its task run's cap, and returns what the result record holds.
+  readonly writeUnrun: (settled: Settled) => Promise<Settled>;
 }
 
 export interface CallRecordFields {
@@ -123,50 +133,91 @@ export function makeCallRecorder(
 
   const recordInput = options.registry.findTool(call.tool)?.definition.recordInput;
 
+  const resolveCalledRecord = (decided: CallPolicy | null): RecordInput => {
+    const recorded = decided?.args ?? call.input;
+    const input = recordInput?.(recorded) ?? recorded;
+    const destinations = decided?.destinations ?? [];
+
+    return {
+      kind: 'tool_called',
+      definitions,
+      thread: run.thread,
+      ...(parent === undefined ? {} : { parent }),
+      payload: toolCalledCodec.encode({
+        ...ids,
+        tool: call.tool,
+        model: run.model.model,
+        profile: run.model.profile,
+        ...(fields.pinHash === undefined ? {} : { pinHash: fields.pinHash }),
+        ...(fields.definitionsHash === undefined
+          ? {}
+          : { definitionsHash: fields.definitionsHash }),
+        ...(decided === null || decided.deadlineAt === null
+          ? {}
+          : { deadlineAt: decided.deadlineAt }),
+      }),
+      erasable: {
+        input,
+        ...(destinations.length === 0
+          ? {}
+          : {
+              destinations: destinations.map((destination) => ({
+                value: destination.value,
+                replyTarget: destination.replyTarget,
+              })),
+            }),
+      },
+      ...(decided === null ? {} : { decision: decided.stored }),
+      ...(decided?.attachments === undefined || decided.policy.decision.outcome !== 'ask'
+        ? {}
+        : { attachments: decided.attachments }),
+    };
+  };
+
+  const buildResultRecord = (callSequence: number, toWrite: Settled): RecordInput => {
+    const contentSource = pickLeastTrusted(Object.values(toWrite.sources));
+
+    return {
+      kind: 'tool_result',
+      definitions,
+      thread: run.thread,
+      parent: callSequence,
+      payload: toolResultCodec.encode({
+        ...ids,
+        outcome: toWrite.outcome,
+        actionID: toWrite.actionID,
+        sources: toWrite.sources,
+      }),
+      erasable: toWrite.content,
+      ...(toWrite.attachments === undefined ? {} : { attachments: toWrite.attachments }),
+      ...(contentSource === null ? {} : { contentSource }),
+    };
+  };
+
   return {
+    writeUnrun: async (raw) => {
+      const settled = removeOwnValues(raw, options.readOwnValues?.() ?? []);
+
+      await withWriteTransaction(options.log.writer, async (tx) => {
+        const [called] = await writeRecordsInTransaction(tx, options.log, [
+          resolveCalledRecord(null),
+        ]);
+
+        invariant(called, 'the log wrote no record for the tool call');
+
+        await writeRecordsInTransaction(tx, options.log, [
+          buildResultRecord(called.sequence, settled),
+        ]);
+      });
+
+      return settled;
+    },
     writeCall: async (decided) => {
       const proposed: { shortID: string | null } = { shortID: null };
 
       const result = await withWriteTransaction(options.log.writer, async (tx) => {
-        const recorded = decided?.args ?? call.input;
-        const input = recordInput?.(recorded) ?? recorded;
-        const destinations = decided?.destinations ?? [];
-
         const [written] = await writeRecordsInTransaction(tx, options.log, [
-          {
-            kind: 'tool_called',
-            definitions,
-            thread: run.thread,
-            ...(parent === undefined ? {} : { parent }),
-            payload: toolCalledCodec.encode({
-              ...ids,
-              tool: call.tool,
-              model: run.model.model,
-              profile: run.model.profile,
-              ...(fields.pinHash === undefined ? {} : { pinHash: fields.pinHash }),
-              ...(fields.definitionsHash === undefined
-                ? {}
-                : { definitionsHash: fields.definitionsHash }),
-              ...(decided === null || decided.deadlineAt === null
-                ? {}
-                : { deadlineAt: decided.deadlineAt }),
-            }),
-            erasable: {
-              input,
-              ...(destinations.length === 0
-                ? {}
-                : {
-                    destinations: destinations.map((destination) => ({
-                      value: destination.value,
-                      replyTarget: destination.replyTarget,
-                    })),
-                  }),
-            },
-            ...(decided === null ? {} : { decision: decided.stored }),
-            ...(decided?.attachments === undefined || decided.policy.decision.outcome !== 'ask'
-              ? {}
-              : { attachments: decided.attachments }),
-          },
+          resolveCalledRecord(decided),
         ]);
 
         invariant(written, 'the log wrote no record for the tool call');
@@ -284,7 +335,7 @@ export function makeCallRecorder(
             cause,
             conditionErrors: decided.policy.decision.conditionErrors ?? [],
             input: call.input,
-            destinations,
+            destinations: decided.destinations,
             content: declaration.content,
             frame: decided.frame,
             deadlineAt: decided.deadlineAt,
@@ -314,27 +365,12 @@ export function makeCallRecorder(
       const settled = removeOwnValues(raw, options.readOwnValues?.() ?? []);
 
       const writeSettled = (toWrite: Settled): Promise<number> => {
-        const contentSource = pickLeastTrusted(Object.values(toWrite.sources));
         const writeBeside = toWrite.writeBeside;
         const writeCharge = toWrite.writeCharge;
 
         return withWriteTransaction(options.log.writer, async (tx) => {
           const [written] = await writeRecordsInTransaction(tx, options.log, [
-            {
-              kind: 'tool_result',
-              definitions,
-              thread: run.thread,
-              parent: callSequence,
-              payload: toolResultCodec.encode({
-                ...ids,
-                outcome: toWrite.outcome,
-                actionID: toWrite.actionID,
-                sources: toWrite.sources,
-              }),
-              erasable: toWrite.content,
-              ...(toWrite.attachments === undefined ? {} : { attachments: toWrite.attachments }),
-              ...(contentSource === null ? {} : { contentSource }),
-            },
+            buildResultRecord(callSequence, toWrite),
           ]);
 
           invariant(written, 'the log wrote no record for the tool result');

@@ -201,6 +201,7 @@ async function setupTest(config: SetupConfig = {}) {
     }),
     skills: {
       readList: (run) => run.skills ?? [],
+      readCovering: () => Promise.resolve([]),
       readCatalog: (input) => Promise.resolve(`<skills>${input.list.join(', ')}</skills>`),
     },
     ...(config.workerRuns === undefined ? {} : { workerRuns: config.workerRuns }),

@@ -971,50 +971,57 @@ test('it offers no search tool when the configuration names no search credential
   expect(names).not.toContain('web.search');
 });
 
-test('it lets no registered tool run a call that no rule in force allows', async () => {
-  const ctx = await startInProcessNixie({ hasStarterRules: false });
-  const api = await createTestClient(ctx);
+// Each part calls a third of the tools, so that no test runs past its time limit.
+test.each([0, 1, 2])(
+  'it lets no registered tool of part %d run a call that no rule in force allows',
+  async (part) => {
+    const ctx = await startInProcessNixie({ hasStarterRules: false });
+    const api = await createTestClient(ctx);
 
-  const gate = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
 
-  await ctx.waitForLogEvent('ready');
+    await ctx.waitForLogEvent('ready');
 
-  ctx.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
+    ctx.guest.addReplies({ text: 'Hello.', gate: () => gate.promise });
 
-  await api.client.conversation.send({
-    clientMessageId: crypto.randomUUID(),
-    spans: [],
-    text: 'Hi.',
-    thread: 'conversation',
-  });
+    await api.client.conversation.send({
+      clientMessageId: crypto.randomUUID(),
+      spans: [],
+      text: 'Hi.',
+      thread: 'conversation',
+    });
 
-  await waitForCondition(() => ctx.guest.turns.length === 1);
+    await waitForCondition(() => ctx.guest.turns.length === 1);
 
-  const [received] = ctx.guest.received;
+    const [received] = ctx.guest.received;
 
-  invariant(received);
+    invariant(received);
 
-  const names = await ctx.readToolNames(received);
-  const answers = await Promise.all(names.map((name) => ctx.callTool(received, name, {})));
+    const allNames = await ctx.readToolNames(received);
 
-  gate.resolve();
+    const names = allNames.filter((_, index) => index % 3 === part);
 
-  // A tool whose prepare hook refuses before the decision, such as a screenshot that cannot read the
-  // window in front, never runs.
-  const ran = answers.flatMap((answer, index) =>
-    answer.includes('"isError":true') ||
-    answer.includes('Waiting for approval') ||
-    answer.includes('"structuredContent":{"refused":')
-      ? []
-      : [`${names[index] ?? '?'}: ${answer}`],
-  );
+    const answers = await Promise.all(names.map((name) => ctx.callTool(received, name, {})));
 
-  expect(
-    answers.filter((answer) => answer.includes('Waiting for approval')).length,
-  ).toBeGreaterThan(3);
+    gate.resolve();
 
-  expect(ran).toStrictEqual([]);
-});
+    // A tool whose prepare hook refuses before the decision, such as a screenshot that cannot read the
+    // window in front, never runs.
+    const ran = answers.flatMap((answer, index) =>
+      answer.includes('"isError":true') ||
+      answer.includes('Waiting for approval') ||
+      answer.includes('"structuredContent":{"refused":')
+        ? []
+        : [`${names[index] ?? '?'}: ${answer}`],
+    );
+
+    expect(
+      answers.filter((answer) => answer.includes('Waiting for approval')).length,
+    ).toBeGreaterThan(3);
+
+    expect(ran).toStrictEqual([]);
+  },
+);
 
 test('it offers the conversation both task.start and coding.start when the configuration sets a coding runner', async () => {
   // the runner reads its sessions from the gateway as nixie starts; a refusal leaves the tools

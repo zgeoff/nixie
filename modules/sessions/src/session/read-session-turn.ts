@@ -75,6 +75,9 @@ export async function readSessionTurn(
     signal: step.signal,
     invalidatedThrough: step.marks.invalidatedThrough,
     images: isNewSession ? { bytes: 0, count: 0 } : step.marks.images,
+
+    // a new session's context holds nothing the model read before it
+    skillsSeen: isNewSession ? [] : step.marks.skillsSeen,
     toldWaitNotices: step.toldWaitNotices,
     sessionKey: isNewSession ? crypto.randomUUID() : getResumedKey(step),
     brief,

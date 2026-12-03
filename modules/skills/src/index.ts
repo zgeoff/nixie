@@ -15,6 +15,9 @@ export type {
 
 export type { TaskSkill, TaskSkillsQuery } from './skill/load-or-pin-task-skills';
 export { loadOrPinTaskSkills } from './skill/load-or-pin-task-skills';
+export type { CoveringSkillsContext } from './skill/read-covering-skill-refs';
+export { readCoveringSkillRefs } from './skill/read-covering-skill-refs';
+export { readCoveringSkills } from './skill/read-covering-skills';
 export { joinListedSkills } from './skill/join-listed-skills';
 export { loadSkillPin } from './skill/load-skill-pin';
 export { readPendingSkillProposals } from './skill/read-pending-skill-proposals';

@@ -51,6 +51,9 @@ export interface WorkerRunFacts {
   // the skills the caller may use, which the call's skills stay within
   readonly callerSkills: readonly string[];
 
+  // the caller's skills whose pinned version covers a tool the call names
+  readonly coveringSkills: readonly string[];
+
   // whether the worker tool still runs
   readonly isRunning: boolean;
   readonly bounds: Pick<TaskStartBounds, 'memoryTools' | 'conversationTools'>;
@@ -104,10 +107,15 @@ export function planWorkerRun(facts: WorkerRunFacts): WorkerRunPlan {
     );
   }
 
+  // The gate shows a covering skill to a worker that cannot read it, so each covering skill joins the
+  // list, and skill.read only when the caller holds it.
+  const covering = facts.coveringSkills.filter((skill) => facts.callerSkills.includes(skill));
+  const listed = [...new Set([...skills, ...covering])].toSorted();
+
   // The call may list skill.read itself, which a worker with skills holds in any case.
   const never = tools.filter(
     (tool) =>
-      !(tool === workerSkillToolName && skills.length > 0) &&
+      !(tool === workerSkillToolName && listed.length > 0) &&
       (neverHeldTools.has(tool) || facts.bounds.conversationTools.includes(tool)),
   );
 
@@ -138,14 +146,15 @@ export function planWorkerRun(facts: WorkerRunFacts): WorkerRunPlan {
   }
 
   const taskDollars = left !== null && left < facts.limits.dollars ? left : null;
+  const canRead = listed.length > 0 && facts.run.tools.includes(workerSkillToolName);
 
   return {
     status: 'planned',
     plan: {
       question: facts.call.question,
       target,
-      tools: skills.length === 0 ? tools : [...new Set([...tools, workerSkillToolName])],
-      skills,
+      tools: canRead ? [...new Set([...tools, workerSkillToolName])] : tools,
+      skills: listed,
       limits: { ...facts.limits, dollars: taskDollars ?? facts.limits.dollars },
       isTaskLimit: taskDollars !== null,
       calledAt: facts.now,

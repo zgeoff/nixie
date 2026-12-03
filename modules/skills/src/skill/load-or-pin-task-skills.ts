@@ -1,25 +1,10 @@
-import type {
-  DefinitionsInForce,
-  SkillOrigin,
-  SkillRef,
-  SkillVersion,
-} from '@heynixie/definitions';
+import type { SkillOrigin, SkillVersion } from '@heynixie/definitions';
 import { loadSkillVersions } from '@heynixie/definitions';
 import type { Log } from '@heynixie/log/records';
-import { loadSkillPin } from './load-skill-pin';
-import { recordSkillPin } from './record-skill-pin';
+import type { TaskSkillsQuery } from './load-or-pin-task-skill-refs';
+import { loadOrPinTaskSkillRefs } from './load-or-pin-task-skill-refs';
 
-export interface TaskSkillsQuery {
-  readonly thread: string;
-
-  readonly inForce: DefinitionsInForce | null;
-
-  readonly list: readonly string[];
-
-  // Set for a run whose list is its own, such as a job run or a worker run. The result then holds
-  // only the pinned skills on the list, so a skill off the list stays out whatever the thread pinned.
-  readonly isRestricted?: boolean;
-}
+export type { TaskSkillsQuery } from './load-or-pin-task-skill-refs';
 
 export interface TaskSkill extends SkillVersion {
   readonly origin: SkillOrigin;
@@ -29,12 +14,7 @@ export async function loadOrPinTaskSkills(
   log: Log,
   query: TaskSkillsQuery,
 ): Promise<readonly TaskSkill[]> {
-  const recorded = await readOrRecordPin(log, query);
-
-  const listed = new Set(query.list);
-
-  const pin =
-    query.isRestricted === true ? recorded.filter((skill) => listed.has(skill.name)) : recorded;
+  const pin = await loadOrPinTaskSkillRefs(log, query);
 
   const versions = await loadSkillVersions(
     log.writer.db,
@@ -46,18 +26,4 @@ export async function loadOrPinTaskSkills(
 
     return version === undefined ? [] : [{ ...version, origin: skill.origin }];
   });
-}
-
-async function readOrRecordPin(log: Log, query: TaskSkillsQuery): Promise<readonly SkillRef[]> {
-  const pin = await loadSkillPin(log, query.thread);
-
-  if (pin !== null) {
-    return pin;
-  }
-
-  if (query.inForce === null) {
-    return [];
-  }
-
-  return recordSkillPin(log, { thread: query.thread, inForce: query.inForce, list: query.list });
 }

@@ -93,6 +93,7 @@ test('it returns the instructions without their frontmatter and the list of the 
       text: '# Tides\n',
       files: ['convert.py', 'references/ports.md'],
     },
+    skillSighting: { name: 'tide-tables', skillHash: seeded.inForce?.skills[0]?.skillHash ?? '' },
   });
 });
 
@@ -434,6 +435,7 @@ test('it reads the version the task first loaded after a seed changes the skill'
       text: '# Tides\n',
       files: [],
     },
+    skillSighting: { name: 'tide-tables', skillHash: first.inForce?.skills[0]?.skillHash ?? '' },
   });
 });
 

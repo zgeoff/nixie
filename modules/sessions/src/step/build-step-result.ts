@@ -8,6 +8,7 @@ import {
   modelTurnEndedCodec,
 } from '@heynixie/models';
 import type { StepResult } from '@heynixie/tasks/task';
+import type { SkillSighting } from '@heynixie/tools/definition';
 import { decodeInboxUUID } from '../inbox/decode-inbox-uuid';
 import { ModelAPIError } from '../turn/model-api-error';
 import type { ImageTally, MemoryRef } from '../types';
@@ -42,6 +43,9 @@ export interface CompletedTurn {
   readonly waitTelling: WaitTelling | null;
 
   readonly images: ImageTally;
+
+  // the skills the session's context had seen at the turn's last result
+  readonly skillsSeen: readonly SkillSighting[];
 
   readonly isSilent: boolean;
 
@@ -133,6 +137,9 @@ function buildTurnRecords(source: ModelRecordSource, completed: StepTurn): reado
         : { recalledThrough: completed.turn.endedMark }),
       ...(completed.notedThrough === null ? {} : { memoryNotedThrough: completed.notedThrough }),
       ...buildWaitNoticesTold(completed),
+      ...(completed.skillsSeen.length === 0
+        ? {}
+        : { skillsSeen: completed.skillsSeen.map((skill) => ({ ...skill })) }),
     }),
   ];
 }

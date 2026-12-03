@@ -86,6 +86,9 @@ export interface SkillFrontmatter {
   readonly compatibility: string | null;
   readonly allowedTools: string | null;
   readonly metadata: Readonly<Record<string, string>>;
+
+  // the tools whose calls show the skill first; [] when the key is absent
+  readonly coveredTools: readonly string[];
 }
 
 export interface SkillVersion {

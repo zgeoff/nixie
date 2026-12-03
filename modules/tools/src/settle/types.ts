@@ -1,4 +1,5 @@
 import type { JSONObject, WriteTransaction } from '@heynixie/log/records';
+import type { SkillSighting } from '../skill-gate/types';
 import type { ResultSources, ToolImage } from '../types';
 
 export type SettledOutcome =
@@ -42,6 +43,9 @@ export interface Settled {
 
   // runs in the transaction that writes the result record
   readonly writeBeside?: (tx: WriteTransaction, resultSequence: number) => Promise<void>;
+
+  // the skill whose whole body the result returns
+  readonly skillSighting?: SkillSighting;
 
   // runs in the transaction of every attempt to write the result record, the one that replaces a
   // refused result too, because the call has run and billed whatever the record holds

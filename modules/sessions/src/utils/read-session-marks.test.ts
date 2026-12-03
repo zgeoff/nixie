@@ -25,6 +25,7 @@ test('it reads no earlier core and no invalidation before the first turn', async
     compactionFailures: 0,
     images: { bytes: 0, count: 0 },
     isTurnCut: false,
+    skillsSeen: [],
   });
 });
 
@@ -627,4 +628,44 @@ test('it reads past the worker records that a newer release wrote on a thread', 
     started: [],
     hasOpening: false,
   });
+});
+
+test('it reads the skills the newest turn had seen', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'model.turn_ended',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { skillsSeen: [{ name: 'clock-reading', skillHash: 'sha256:a' }] },
+    },
+    {
+      kind: 'model.turn_ended',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { skillsSeen: [{ name: 'clock-reading', skillHash: 'sha256:b' }] },
+    },
+  ]);
+
+  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
+
+  expect(marks.skillsSeen).toStrictEqual([{ name: 'clock-reading', skillHash: 'sha256:b' }]);
+});
+
+test('it reads a turn record from a release that kept no skills as one that saw none', async () => {
+  const ctx = await setupTest();
+
+  await writeRecords(ctx.tasks.context.log, [
+    {
+      kind: 'model.turn_ended',
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: 'conversation',
+      payload: { stopReason: 'end_turn' },
+    },
+  ]);
+
+  const marks = await readSessionMarks(ctx.tasks.context, 'conversation');
+
+  expect(marks.skillsSeen).toStrictEqual([]);
 });
