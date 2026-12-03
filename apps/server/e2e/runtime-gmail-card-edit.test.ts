@@ -399,9 +399,10 @@ test('it queues nothing for an edit that the limits, a decline or a stale card r
         return null;
       }
 
+      const code: unknown = entry.reason.code;
       const data: unknown = entry.reason.data;
 
-      return { code: entry.reason.code, data };
+      return { code, data };
     }),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
@@ -448,9 +449,10 @@ test('it refuses an edit of the subject of a reply, and queues nothing', async (
         return null;
       }
 
+      const code: unknown = entry.reason.code;
       const data: unknown = entry.reason.data;
 
-      return { code: entry.reason.code, data };
+      return { code, data };
     }),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
@@ -506,9 +508,10 @@ test('it refuses any edit of the card of a stored draft, and queues nothing', as
         return null;
       }
 
+      const code: unknown = entry.reason.code;
       const data: unknown = entry.reason.data;
 
-      return { code: entry.reason.code, data };
+      return { code, data };
     }),
     queued: records.filter(
       (record) => record.kind === 'action.queued' && record.thread === 'conversation',
