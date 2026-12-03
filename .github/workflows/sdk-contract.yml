@@ -3,8 +3,8 @@
 # pinned to the Anthropic provider. The tests that need an imp broker skip, because the job leaves
 # NIXIE_SDK_CONTRACT_BROKER unset, and a person runs them by hand. On any other pull request the job
 # passes without running the lane. On a fork's bump it passes with a warning, because a fork gets
-# no secrets. The check is optional, so a failure that OpenRouter causes never blocks a merge. The
-# Agent SDK bump rule in AGENTS.md holds each bump until a by-hand run in an imp passes.
+# no secrets. On a bump with no OPENROUTER_API_KEY secret it fails. The check is optional: never
+# add it to the required checks.
 name: SDK contract
 
 on:
@@ -47,6 +47,8 @@ jobs:
         id: sdk
         env:
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          # whether the secret is set, never its value: the lane's tests skip without a credential
+          HAS_MODEL_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
         run: bun run --silent ci:sdk-contract:read-sdk-change
 
       # The preset named in the model pins OpenRouter to the Anthropic provider, because Claude Code

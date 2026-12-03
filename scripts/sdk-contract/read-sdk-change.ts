@@ -23,6 +23,7 @@ async function runCLI(): Promise<void> {
   const summaryPath = getStepEnv(process.env, 'GITHUB_STEP_SUMMARY');
   const repository = getStepEnv(process.env, 'GITHUB_REPOSITORY');
   const headRepository = getStepEnv(process.env, 'HEAD_REPOSITORY');
+  const hasModelKey = getStepEnv(process.env, 'HAS_MODEL_KEY');
 
   const diff =
     await $`git diff --unified=0 --no-renames HEAD^1 HEAD -- package.json bun.lock`.text();
@@ -30,14 +31,19 @@ async function runCLI(): Promise<void> {
   const report = buildSDKChangeReport({
     isVersionChanged: isSDKVersionChanged(diff),
     isFork: headRepository !== repository,
+    hasModelKey: hasModelKey === 'true',
   });
 
   writeStepValues(outputPath, { run: String(report.shouldRun) });
   appendFileSync(summaryPath, report.summary);
 
   if (report.warning !== null) {
-    console.log(`::warning title=SDK contract suite skipped::${report.warning}`);
+    const level = report.exitCode === 0 ? 'warning' : 'error';
+
+    console.log(`::${level} title=SDK contract suite skipped::${report.warning}`);
   }
+
+  process.exitCode = report.exitCode;
 }
 
 if (import.meta.main) {

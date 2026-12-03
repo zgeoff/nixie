@@ -60,6 +60,7 @@ test('it outputs run=true and says the suite runs when a branch of the repositor
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
       GITHUB_REPOSITORY: 'owner/nixie',
       HEAD_REPOSITORY: 'owner/nixie',
+      HAS_MODEL_KEY: 'true',
     })
     .nothrow()
     .quiet();
@@ -103,6 +104,7 @@ test('it outputs run=false and says the suite is skipped when the diff is empty'
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
       GITHUB_REPOSITORY: 'owner/nixie',
       HEAD_REPOSITORY: 'owner/nixie',
+      HAS_MODEL_KEY: 'true',
     })
     .nothrow()
     .quiet();
@@ -152,6 +154,7 @@ test('it outputs run=false and prints a warning annotation when a fork bumps the
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
       GITHUB_REPOSITORY: 'owner/nixie',
       HEAD_REPOSITORY: 'contributor/nixie',
+      HAS_MODEL_KEY: 'false',
     })
     .nothrow()
     .quiet();
@@ -169,6 +172,59 @@ test('it outputs run=false and prints a warning annotation when a fork bumps the
   });
 });
 
+test('it exits 1 with an error annotation when a branch bumps the SDK and the key is missing', async () => {
+  const ctx = setupTest();
+
+  createStubBin(ctx.binPath, 'git', {
+    answers: [
+      {
+        args: [
+          'diff',
+          '--unified=0',
+          '--no-renames',
+          'HEAD^1',
+          'HEAD',
+          '--',
+          'package.json',
+          'bun.lock',
+        ],
+        stdout: [
+          '--- a/package.json',
+          '+++ b/package.json',
+          '+      "@anthropic-ai/claude-agent-sdk": "0.3.331",',
+          '',
+        ].join('\n'),
+      },
+    ],
+  });
+
+  const result = await $`${process.execPath} ${ctx.scriptPath}`
+    .env({
+      PATH: ctx.binPath,
+      GITHUB_OUTPUT: ctx.outputPath,
+      GITHUB_STEP_SUMMARY: ctx.summaryPath,
+      GITHUB_REPOSITORY: 'owner/nixie',
+      HEAD_REPOSITORY: 'owner/nixie',
+      HAS_MODEL_KEY: 'false',
+    })
+    .nothrow()
+    .quiet();
+
+  expect({
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    output: readFileSync(ctx.outputPath, 'utf8'),
+    summary: readFileSync(ctx.summaryPath, 'utf8'),
+  }).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringMatching(
+      /^::error title=SDK contract suite skipped::.*OPENROUTER_API_KEY/u,
+    ),
+    output: 'run=false\n',
+    summary: expect.stringMatching(/no OPENROUTER_API_KEY secret/u),
+  });
+});
+
 test('it exits 2 with its usage and writes no output when given an argument', async () => {
   const ctx = setupTest();
 
@@ -179,6 +235,7 @@ test('it exits 2 with its usage and writes no output when given an argument', as
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
       GITHUB_REPOSITORY: 'owner/nixie',
       HEAD_REPOSITORY: 'owner/nixie',
+      HAS_MODEL_KEY: 'true',
     })
     .nothrow()
     .quiet();
