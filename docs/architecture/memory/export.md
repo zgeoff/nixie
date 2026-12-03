@@ -10,7 +10,7 @@ until then, so the file never holds a forgotten item's words.
 The [moments](./moments.md) follow the items, each with its span's records decrypted, every field of
 a tool result included, even what the model never reads, so a tool call keeps its tool's name and a
 result its outcome. A destroyed moment carries only its ID and the time its destroy completed. Only
-the user exports: the model has no export tool, and nixie never sends the file anywhere but the
+the user exports. The model has no export tool, and nixie never sends the file anywhere but the
 device that asked.
 
 [The memory store](./store.md) covers the items, versions and states the export reads, and
