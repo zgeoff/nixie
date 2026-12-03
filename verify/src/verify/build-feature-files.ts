@@ -95,7 +95,7 @@ export const ignoredPaths = [
 
   // 6. Types that Bun erases, and the scripts and files that generate or check what CI publishes.
   'guests/codex/src/protocol/**',
-  'libs/contract/openapi.json',
+  'libs/contract/{openapi.json,accepted-breaks.txt}',
   'libs/contract/src/{contract/build-openapi-document,run-openapi-document}.ts',
   'libs/db/src/run-*.ts',
   'libs/db/src/migration/{read-built-tables,render-migration-notes,render-table-types}.ts',
