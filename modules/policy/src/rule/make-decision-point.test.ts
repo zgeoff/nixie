@@ -847,7 +847,7 @@ test('it asks about test.send and allows actions.log in the release bundle, whic
       'const decide = makeDecisionPoint({',
       '  findDeclaration: () => declaration,',
       '  readInputs: async () => ({ rules: [], places: [], tools: new Map() }),',
-      '  findTaskDestinations: () => [],',
+      '  readTaskDestinations: async () => [],',
       '  readConsent: async () => null,',
       '});',
       'const base = { context: "task", definitionID: null, args: {}, destinations: [], sources: [], at: 1, turnMessageSequence: null, onBehalfOf: [], snapshot: "s" };',

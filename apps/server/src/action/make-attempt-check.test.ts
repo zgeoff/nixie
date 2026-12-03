@@ -113,6 +113,7 @@ async function setupTest() {
   const places: PolicyPlace[] = [];
 
   const snapshotTools = new Map<string, EffectDeclaration>();
+  const taskDestinations = new Map<string, readonly string[]>();
 
   const check = makeAttemptCheck({
     log: actions.context.log,
@@ -145,7 +146,7 @@ async function setupTest() {
       makeDecisionPoint({
         findDeclaration,
         readInputs: () => Promise.resolve({ rules, places, tools: snapshotTools }),
-        findTaskDestinations: () => Promise.resolve([]),
+        readTaskDestinations: (hash) => Promise.resolve(taskDestinations.get(hash) ?? []),
         readConsent: overrides?.readConsent ?? (() => Promise.resolve(null)),
       }),
   });
@@ -156,6 +157,70 @@ async function setupTest() {
     rules,
     places,
     snapshotTools,
+    taskDestinations,
+    queueJobMail: async (definitionHash: string) => {
+      const step = await createTestStep(actions.context);
+
+      rules.push({
+        id: 'allow-sends',
+        revision: 1,
+        rule: { id: 'allow-sends', outcome: 'allow', effects: ['send'] },
+      });
+
+      const [called] = await writeRecords(actions.context.log, [
+        {
+          kind: toolCalledCodec.kind,
+          definitions: { snapshotHash: 'sha256:test' },
+          thread: step.lease.workID,
+          payload: toolCalledCodec.encode({
+            callID: 'call-job-mail',
+            runID: 'run-1',
+            toolUseID: 'toolu_1',
+            tool: 'mail.send',
+            model: 'claude-test-1',
+            profile: 'chat-direct',
+          }),
+          decision: {
+            outcome: 'allow',
+            stage: 5,
+            rule: null,
+            inputs: {
+              toolList: ['mail.send'],
+              context: 'task',
+              definitionID: 'board-notes',
+              definitionHash,
+              sources: ['task'],
+              turnMessageSequence: null,
+              onBehalfOf: [],
+            },
+          },
+          erasable: {
+            input: { to: 'sam@example.org' },
+            destinations: [{ value: 'sam@example.org', replyTarget: false }],
+          },
+        },
+      ]);
+
+      invariant(called, 'the call is recorded');
+
+      const queued = await queueTestAction(actions.context, {
+        step,
+        tool: 'mail.send',
+        actionHash: 'sha256:job-mail-1',
+        arguments: { to: 'sam@example.org' },
+        decision: { outcome: 'allow', stage: 5, rule: null },
+        callSequence: called.sequence,
+      });
+
+      const action = await readTestAction(actions.writer, queued.actionID);
+
+      return check({
+        action,
+        arguments: { to: 'sam@example.org' },
+        proposalID: action.action_id,
+        version: {},
+      });
+    },
     queuePinnedCall: async (version: PinnedVersion, covered?: PinnedVersion) => {
       const step = await createTestStep(actions.context);
 
@@ -733,6 +798,26 @@ test('it holds a steer that a step queued at the destination limits, when an all
     actionProposedCodec.decode(buildActionProposalInput(verdict.proposal).record.payload ?? {})
       .cause,
   ).toBe('outside_steering');
+});
+
+test('it lets a queued mail go to a destination that the definition of its job lists, without a new question', async () => {
+  const ctx = await setupTest();
+
+  ctx.taskDestinations.set('sha256:job-1', ['sam@example.org']);
+
+  const verdict = await ctx.queueJobMail('sha256:job-1');
+
+  expect(verdict).toMatchObject({ kind: 'go', destinations: ['sam@example.org'] });
+});
+
+test('it asks again about a queued mail to a destination that the definition of its job leaves out', async () => {
+  const ctx = await setupTest();
+
+  ctx.taskDestinations.set('sha256:job-1', ['kai@example.org']);
+
+  const verdict = await ctx.queueJobMail('sha256:job-1');
+
+  expect(verdict).toMatchObject({ kind: 'ask', cause: 'outside_steering' });
 });
 
 test('it writes no act record until the verdict runs its act writer', async () => {

@@ -18,8 +18,13 @@ export interface ScenarioStep {
   // the reply target of the call, which a task run's reply may use
   readonly replyTarget?: string;
   readonly toolList?: readonly string[];
+
+  // the time of the call in epoch milliseconds; the scenarios start at one fixed instant
+  readonly at?: number;
   readonly sources?: readonly RuleSource[];
 }
+
+export const scenarioStartMs = 1_794_550_000_000;
 
 interface ScenarioOptions {
   readonly extraRules?: readonly RuleEntry[];
@@ -60,7 +65,7 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
         ],
         tools: new Map(),
       }),
-    findTaskDestinations: () => Promise.resolve([]),
+    readTaskDestinations: () => Promise.resolve([]),
     readConsent: (call, facts) =>
       checkConsent(
         {
@@ -99,7 +104,7 @@ export function readScenarioRunner(options: ScenarioOptions = {}) {
       args: step.typed === undefined ? args : { ...args, typed: step.typed },
       destinations,
       sources: step.sources ?? (step.typed === undefined ? ['own_data'] : ['owner']),
-      at: 1_794_550_000_000,
+      at: step.at ?? scenarioStartMs,
       turnMessageSequence: step.typed === undefined ? null : 1,
       onBehalfOf: [],
       snapshot: 'snapshot-1',

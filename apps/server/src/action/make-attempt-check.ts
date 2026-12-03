@@ -65,6 +65,12 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       toolList: stored.inputs.toolList,
       context: stored.inputs.context,
       definitionID: stored.inputs.definitionID,
+      ...(stored.inputs.definitionHash === undefined
+        ? {}
+        : { definitionHash: stored.inputs.definitionHash }),
+      ...(stored.inputs.connections === undefined
+        ? {}
+        : { connections: stored.inputs.connections }),
       args: stored.input,
       destinations: stored.destinations,
       sources: stored.inputs.sources,

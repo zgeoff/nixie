@@ -179,7 +179,7 @@ function setupTest() {
 
           return { rules: read.rules, places: [], tools: read.tools };
         },
-        findTaskDestinations: () => Promise.resolve([]),
+        readTaskDestinations: () => Promise.resolve([]),
         readConsent: () => Promise.resolve(null),
       });
 

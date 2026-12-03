@@ -65,7 +65,7 @@ export function makeServerDecisions(options: ServerDecisionsOptions): DecisionPo
 
         return { rules: read.rules, places, tools: read.tools };
       },
-      findTaskDestinations: (definitionHash) =>
+      readTaskDestinations: (definitionHash) =>
         readDefinitionDestinations(options.log.writer.db, definitionHash),
       readConsent:
         overrides?.readConsent ??

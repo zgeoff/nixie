@@ -159,6 +159,10 @@ export interface ToolDefinition {
   // error code.
   readonly reachesProvider?: true;
 
+  // A tool that saves a job. Its `connections` input maps each connector tool to the connections
+  // the saved job pins it to, which stage 2 holds to what the caller's own tool list allows.
+  readonly definesJob?: true;
+
   readonly run: (call: ToolCall, context: ToolContext) => Promise<ToolOutcome>;
 
   // A tool that costs money for each call, which is not a purchase. A call charges the price to the

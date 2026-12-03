@@ -19,7 +19,7 @@ export function readStarterDecisionPoint(
   return makeDecisionPoint({
     findDeclaration,
     readInputs: () => Promise.resolve({ rules, places: [], tools: new Map() }),
-    findTaskDestinations: () => Promise.resolve([]),
+    readTaskDestinations: () => Promise.resolve([]),
     readConsent: () => Promise.resolve(null),
     ...overrides,
   });
