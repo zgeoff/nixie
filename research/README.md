@@ -18,8 +18,8 @@ own. The Agent SDK spikes (`sdk-*`) stay out of the workspace too. The workspace
 package.json exclude each such spike by name, and CI typechecks none of them.
 
 Run output stays on your machine: git ignores new files in `research/*/runs/`, so write each spike's
-results into its `results.md` instead of committing the files it printed. Run files committed before
-this rule stay in place.
+results into its `results.md` instead of committing the files it printed. Run files that other
+spikes committed before this rule are removed, and each spike's docs link the archived copy.
 
 Spikes that call the model read a token from the repo's `.env`, which git ignores; `.env.example`
 lists the variable.

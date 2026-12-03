@@ -46,11 +46,13 @@ OPENAI_API_KEY=<api_key> bun run.ts <run_name> gpt-6-luna
 ```
 
 Expect 1 line per turn, ending `supports_websockets = true: completed`, and the logs in
-`runs/<run_name>/`. The [setup](results.md#setup) gives the versions, the steps and the cost.
+`runs/<run_name>/`, which git ignores. The [setup](results.md#setup) gives the versions, the steps
+and the cost.
 
 ## Results
 
-The [results](results.md) give each answer with the command over [`runs/luna-low/`](runs/luna-low/)
+The [results](results.md) give each answer with the command over the
+[archived `runs/luna-low/`](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/codex-app-server/runs/luna-low/)
 and its output, and the [capability table](results.md#capabilities).
 
 ## Untested

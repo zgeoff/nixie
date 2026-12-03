@@ -99,8 +99,10 @@ them shared. Cost is at Opus 5.5's list prices, which a subscription makes notio
 came to $1.19, with about $1.65 more for trial runs, killed runs and an earlier round that left the
 pinned memory out, none of them in the table.
 
-[`report.ts`](report.ts) prints this table from the run files in [`runs/`](runs/). The warm row is
-the mean of turns 2 to 6 and turn 8.
+[`report.ts`](report.ts) prints this table from the run files that `run.ts` writes to `runs/`, which
+git ignores. The
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/cache-lifetime/runs/)
+hold the runs behind this table. The warm row is the mean of turns 2 to 6 and turn 8.
 
 | Run                      | Turn            | Calls | Input | Write 5m | Write 1h | Cached | Output | Cost    |
 | ------------------------ | --------------- | ----- | ----- | -------- | -------- | ------ | ------ | ------- |

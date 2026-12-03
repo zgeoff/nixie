@@ -59,8 +59,10 @@ adds shows in the pending list that a later call reads.
 | `worker`              | Simulated: 3 worker runs, each a fresh session with web fetch and a one-paragraph prompt          |
 
 The `task` and `worker` roles have no built prompt or runner yet, so their rows measure the nearest
-shape the built code gives. [`report.ts`](report.ts) prints the table below from the run files in
-[`runs/`](runs/), and prices each row at Anthropic's list prices.
+shape the built code gives. [`report.ts`](report.ts) prints the table below from the run files that
+`run.ts` writes to `runs/`, which git ignores, and prices each row at Anthropic's list prices. The
+[archived run files](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/turn-tokens/runs/)
+hold the runs behind the table.
 
 ### Run it
 

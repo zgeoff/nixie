@@ -29,10 +29,12 @@ those tools over Streamable HTTP MCP as the step's tool route does.
 backend. It keeps each request's body, its size in bytes as sent, and its headers with each
 credential's value removed. It answers a model request with a short streamed reply. Every other host
 goes through [`start-refusing-proxy.ts`](start-refusing-proxy.ts), which notes the host and
-answers 403. The files in [`runs/final/`](runs/final/) hold each variant's config, catalog and
-requests, with the state folder's path and the host's operating system replaced by placeholders.
-[`report.ts`](report.ts) writes [`runs/final/report.md`](runs/final/report.md), the table of every
-part of every model request.
+answers 403. `run.ts` writes each variant's config, catalog and requests to `runs/<run_name>/`,
+which git ignores. The
+[archived `runs/final/`](https://github.com/zgeoff/nixie/tree/ae835a965e90e91a1d3aa4db7933bebd5597d328/research/codex-request-bytes/runs/final/)
+holds those files for the run behind this answer, with the state folder's path and the host's
+operating system replaced by placeholders. [`report.ts`](report.ts) prints the table of every part
+of every model request, and [`report.md`](report.md) holds its output for that run.
 
 ### Tokens
 
