@@ -52,7 +52,7 @@ export function buildRecallTool(
       'before would change your answer. For your own longer thinking, use notebook.find. Answer ' +
       "from the items' own words, because a gist or an earlier summary leaves details out. When " +
       'the reason behind a fact matters, read the moment its item links to with moment.read. ' +
-      'When an item comes from a photo, open the photo with log.read_image.',
+      'When an item comes from a photo in this conversation, open it with log.read_image.',
     input: recallInputSchema,
     output: recallOutputSchema,
     declaration: {

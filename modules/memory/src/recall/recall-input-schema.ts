@@ -15,8 +15,8 @@ export const recallInputSchema = {
       items: { type: 'string', maxLength: itemIDMaxLength },
       maxItems: 100,
       description:
-        'The IDs of the items to read, as recall shows them, such as k3v9q2m7xa. When a result ' +
-        'leaves items out, pass the IDs in its leftOut here to read them.',
+        'The IDs of the items to read, as recall shows them, such as k3v9q2m7xa. When a search ' +
+        'or a read by ID leaves items out, pass the IDs in its leftOut here to read them.',
     },
     includeRetired: {
       type: 'boolean',
