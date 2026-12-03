@@ -61,6 +61,14 @@ async function setupTest() {
       now: () => current,
       sleep: (delayMs, signal) =>
         new Promise((resolve) => {
+          // a stop during a refresh aborts before the loop sleeps, and an aborted signal never
+          // fires its abort event again
+          if (signal.aborted) {
+            resolve();
+
+            return;
+          }
+
           sleeps.push({
             delayMs,
             wake: () => {
@@ -561,12 +569,16 @@ test('it refreshes at its start and again when the access token nears its expiry
   ctx.advance(25 * 60_000);
   ctx.sleeps[0]?.wake();
 
-  await waitForCondition(() => ctx.requests.length === 2);
+  await waitForCondition(() => ctx.sleeps.length === 2);
 
   expect(ctx.requests.map((request) => request.body['refresh_token'])).toStrictEqual([
     'refresh-token-1',
     'refresh-token-2',
   ]);
+
+  const file = await ctx.readFile();
+
+  expect(file?.refreshToken).toBe('refresh-token-3');
 });
 
 test('it starts no refresh after a 401 while its token is under 5 minutes old', async () => {
