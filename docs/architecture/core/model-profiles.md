@@ -11,13 +11,14 @@ conversation runs its turns on its role's profile.
 
 ## The role map
 
-The deployment configuration holds the profiles, each under its ID, and the role map: the
-conversation, other tasks, workers, the checker and voice calls. The `call` role is the one a
-[voice call](../channels/calls.md#the-call-thread) runs its turns on. The models module owns the
-schema of that section, and the server composes it into the root schema of the whole file. The
-loader drops a top-level key that no module reads and logs a warning that names it, so check the log
-after a typo: the setting keeps its default. Inside the models section the schema refuses an unknown
-key, as the [harnesses](#harnesses) section says.
+The deployment configuration holds the profiles, each under its ID, and the role map, with a role
+each for the conversation, other tasks, workers, the checker and voice calls. The consent check, the
+memory check and the advisory review of a [vendored skill](./skills.md#vendored-skills) all call the
+one checker that runs on the `checker` role. A [voice call](../channels/calls.md#the-call-thread)
+runs its turns on the `call` role. The models module owns the schema of that section, and the server
+composes it into the root schema of the whole file. The schema is strict, so an editor flags an
+unknown key, but the loader drops an unknown key at any level and logs a warning that names its
+dotted path, so check the log after a typo: the setting keeps its default.
 
 The conversation role is the one role nixie needs, and the schema refuses a file that leaves it
 unset, so nixie stops at start rather than failing its first turn. A role left unset uses the
@@ -382,7 +383,7 @@ cache writes and the cache reads, the same tokens the provider counts. A table w
 set prices every response with its base set.
 
 The [model gateway](../policy/model-gateway.md#the-count), a task's dollar meter and a worker run
-call the same call cost, as [metering](../policy/metering.md#prices) says. Only the guest's request
-rewriter reads the provider pin, and the gateway forwards a request body as it came. The
-[models design](../../design/platform/core/models.md#cost) sets out how the model gateway prices
-each response with the table.
+call the same call cost, as [metering](../policy/metering.md#prices) says. The guest's request
+rewriter writes the provider order from the pin, and the gateway refuses a request whose provider is
+not its route's pin with fallbacks off. See the gateway's
+[routes](../policy/model-gateway.md#routes).

@@ -59,20 +59,6 @@ take another path, and no prompt reaches you. A queued action runs through the p
 each attempt, so a rule that narrowed after its approval still applies. See
 [actions](../../../architecture/core/actions.md) for how an approval answers each outcome.
 
-## The slice 1 rule
-
-Slice 1 builds the registry and scope stages and one fixed rule in code, `slice1.read-only`, in
-place of stages 3 to 9. The fixed rule allows a call whose effects are only `read`, `fetch` or
-`note`. It denies every other call, and the decision record names the fixed rule as the deciding
-stage. The model receives the rule's ID and sentence as the tool result. **Why:** a call that would
-ask has nowhere to wait until the cutover adds the action proposal.
-
-A [test build](../../../architecture/code-layout.md#test-builds) registers one more rule,
-`test.allow-send`, which allows `test.send` from the crash tests' test connector. A release build
-holds the fixed rule and `slice1.queue-check`, a rule in code that allows `actions.log` alone. The
-[decision point cutover](../../queue/decision-point-cutover.md), in slice 5, replaces the fixed rule
-with the full pipeline and your seeded rules, and says what happens to the rules beside it.
-
 ## Effects
 
 Every tool declares its effects in nixie's tool registry, and rules match on them:
@@ -140,20 +126,22 @@ stage 5 runs for every call with a destination. A destination has standing permi
 - the reply target, for that one reply or response alone: the sender of a message, or the organizer
   of a calendar event, that nixie read through a connector, which the tool resolves from the message
   or event ID, never from text the model wrote
-- a contact you marked as known in the client
+- a place that [the places directory](../../../architecture/policy/places.md) holds at a level that
+  allows it
 - in the allowed destinations of the job that runs the call
 - matched by the destinations of an allow rule that matches the call
 
-Marking a contact as known widens the limits, so it is a checked action that only you take. nixie
-can propose it, and the proposal is always-ask. A web fetch declares no destination in the first
-build.
+Trusting a place widens the limits: see
+[trusting a place from a card](../../../architecture/policy/places.md#trusting-a-place-from-a-card).
+A web fetch declares no destination in the first build.
 
 ### Consent
 
 You can consent to a call in your own direct message. Consent needs 2 checks, and both must pass:
 
 1. Code checks that every destination appears word for word in text you typed in the message that
-   started the current turn, or that a name you typed matches exactly one saved contact with that
+   started the current turn, or that a name you typed matches a place in the
+   [places directory](../../../architecture/policy/places.md#the-directory) that covers that
    destination. A pasted span never counts.
 2. The consent checker, a checker model that nixie always runs, confirms that you asked for this
    call. It sees your message with its pasted spans marked and the call as structured fields, never

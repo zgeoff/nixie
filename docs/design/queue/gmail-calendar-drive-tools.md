@@ -7,10 +7,12 @@
   under "Not built yet".
 
 nixie reads, searches and labels your Gmail, sends mail, and reads and changes your calendar and the
-Drive files you give it, through one Google connection. Every read asks Google live, inside the
-model's turn: nixie syncs nothing. The only copies of your mail, events or files it keeps are in a
-call's own records: the text the call returned, and the card fields its `prepare` read. A change or
-a send runs as an [action](../../architecture/core/actions.md), and the
+Drive files you give it, through one Google connection. Every tool read of mail, events or files
+asks Google live, inside the model's turn. Apart from the mail that the
+[Gmail poll](../../architecture/connectors/gmail-tools.md#arrivals) stores, the only copies of your
+mail, events or files that a tool keeps are in a call's own records: the text the call returned, and
+the card fields its `prepare` read. A change or a send runs as an
+[action](../../architecture/core/actions.md), and the
 [decision point](../../architecture/policy/decision-point.md) decides it before every attempt from
 the effects the tool declares and the destinations nixie reads from Google. When an attempt's
 outcome is unknown, a read-only check at Google settles it, and nixie never repeats a send blind.
@@ -22,11 +24,12 @@ tools, start from "Not built yet". The
 [Calendar and Drive tools](../../architecture/connectors/calendar-drive-tools.md) are built and
 follow these rules; their per-tool contracts are in that doc. The Google tools are the `gmail.*`,
 `calendar.*` and `drive.*` tools. The `mail.*` tools belong to the assistant's own mailbox, in the
-[mail design](https://github.com/zgeoff/nixie/pull/1420). That design also defines `gmail.wake_set`,
-`gmail.wake_list` and `gmail.wake_cancel`, and the `replyWake` argument of `gmail.send` and
-`gmail.reply`. Build those in the mail polls work item. For the tokens, the consent and the scopes,
-see the [Google connection](../../architecture/connectors/google-connections.md). For how a call and
-its errors reach the model, see [tool calls](../../architecture/connectors/tool-calls.md).
+[mail design](https://github.com/zgeoff/nixie/pull/1420). `gmail.wake_set`, `gmail.wake_list` and
+`gmail.wake_cancel`, and the `replyWake` argument of `gmail.send` and `gmail.reply`, are built: see
+the [wake rules](../../architecture/connectors/gmail-tools.md#wake-rules). For the tokens, the
+consent and the scopes, see the
+[Google connection](../../architecture/connectors/google-connections.md). For how a call and its
+errors reach the model, see [tool calls](../../architecture/connectors/tool-calls.md).
 
 ## Shape
 
@@ -94,8 +97,8 @@ These parts of the Gmail tools are not built yet:
 
 ### The read path
 
-- Every read calls Google at the time of the call. nixie keeps no index or cache of mail, events or
-  files.
+- Every tool read calls Google at the time of the call. The tools keep no index or cache of mail,
+  events or files.
 - The text the model read sits in the call's `tool_result` record under that record's own key, so
   forgetting the record removes it.
 - Every send, a draft's send included, passes the decision point. The starter rule
@@ -111,7 +114,7 @@ These parts of the Gmail tools are not built yet:
   `mail.*` only for the assistant's own mailbox.
 - **The card sentences and approve buttons are those in the
   [Gmail card table](../../architecture/connectors/gmail-tools.md#the-card).**
-- **Reads are live.** With no store, nixie has no sync to keep and no new forget path.
+- **Tool reads are live.** With no store of their own, the tools add no sync and no new forget path.
 - **Each item ID carries its connection.** nixie keeps no copy of mail to map a Gmail ID back to an
   account, and the reply leaves from the account that received the message.
 - **nixie puts the action ID only in the `Message-ID` header.** The check needs one header, and a

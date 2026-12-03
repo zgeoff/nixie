@@ -45,8 +45,8 @@ The checks are `eq` against one value, `in` against a list, and `matches` agains
 compare in Unicode NFC on both sides. A pattern uses `*` as its only wildcard and matches the whole
 string, so `*@example.com` matches every address at that domain. **Why:** one kind of wildcard keeps
 the widening check decidable in plain code, and you read the pattern at a glance; a regular
-expression would give the check a problem it cannot solve in general. A saved contact name in the
-consent check matches as literal text between word boundaries.
+expression would give the check a problem it cannot solve in general. The consent check matches a
+typed name as [the places directory](../../../architecture/policy/places.md#the-directory) says.
 
 A rule with a CEL condition matches only when its fixed fields match and the condition is true. The
 condition is valid only when the fixed checks cannot express the rule, and the policy module checks
@@ -123,19 +123,13 @@ canonical form of the whole definition set:
   list and their allowed destinations.
 - **Skills** sort by name, each with the content hash of its folder and its provenance, under the
   [skills architecture](../../../architecture/core/skills.md#the-pin).
-- **Policy** holds the rules sorted by ID, the complete tool declarations sorted by tool name, the
-  budget limits, the IDs of known contacts, and the versioned checker definitions. A checker
-  definition holds its prompt hash and the model and adapter settings that affect its verdict, so a
-  changed checker changes the snapshot.
+- **Policy** holds the rules sorted by ID, the complete tool declarations sorted by tool name, each
+  place in the [places directory](../../../architecture/policy/places.md) with its trust level, the
+  budget limits, and the versioned checker definitions. A checker definition holds its prompt hash
+  and the model and adapter settings that affect its verdict, so a changed checker changes the
+  snapshot.
 - **Objects** serialise as JSON with sorted keys and no whitespace, and every set-valued field sorts
   and drops duplicates.
-
-In slice 1, the first build, the policy part of the form holds
-[the slice 1 rule](decision-point.md#the-slice-1-rule) in canonical form, plus the test rule in a
-test build, and the complete tool declarations. Slice 1 has no seeded rules, budgets, contacts or
-checkers. The snapshot hash therefore changes only with the persona or with a release that changes a
-tool declaration. **Why:** the fixed rule decides by a tool's declared effects, so a replay needs
-the declarations in force.
 
 The form leaves out state that changes without an edit: when a rule last fired, how much of a budget
 is spent, and rule metadata. **Why:** the hash then changes exactly when the definitions do, and a
@@ -159,9 +153,8 @@ old one's lies inside the new one's for a deny or ask rule:
 
 The check is conservative. When it cannot prove that one pattern lies inside another, it reports a
 widening and nixie asks, so it never reports a widening as a narrowing. A set of edits applied
-together narrows when each edit does. Effect declarations, budgets and known contacts follow the
-same rule: adding an effect, lowering a budget and removing a known contact narrow, and their
-opposites widen.
+together narrows when each edit does. Effect declarations and budgets follow the same rule: adding
+an effect and lowering a budget narrow, and their opposites widen.
 
 ## Gaps and proposed rules
 

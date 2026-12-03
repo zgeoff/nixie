@@ -17,23 +17,22 @@ digest, and [notices](../../../architecture/channels/notices.md) owns push.
 A proposal is a row in the proposals projection of the [event log](../core/event-log.md), and each
 change to it is a record. It holds:
 
-| Field             | Holds                                                                                                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------- |
-| ID                | The operation ID, which an action keeps as its queue ID and idempotency key                                 |
-| Kind              | Action, memory write or internal change                                                                     |
-| Action            | The canonical operation: tool, arguments, targets, destinations, effects                                    |
-| Deadline          | An optional real deadline that the host validates                                                           |
-| Execution profile | For code: the placement, image, egress and grants that the host resolved                                    |
-| Action hash       | SHA-256 over the canonical operation                                                                        |
-| Sentence          | The operation rendered from the tool's template                                                             |
-| Risk class        | Routine, always-ask or lifting                                                                              |
-| Cause             | The prompt cause, or the memory gate's review reason                                                        |
-| Deciding rule     | The rule ID and revision, or none                                                                           |
-| Proposed rule     | For a gap or "always allow", the rule as data and a sentence                                                |
-| Task              | The task that proposed it                                                                                   |
-| Proposer          | You, or nixie from a task                                                                                   |
-| Created, lapse    | When it was created, and when it lapses                                                                     |
-| State             | One of the states that [the approval record](../../../architecture/policy/approvals.md#the-shared-row) sets |
+| Field          | Holds                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| ID             | The operation ID, which an action keeps as its queue ID and idempotency key                                 |
+| Kind           | Action, memory write or internal change                                                                     |
+| Action         | The canonical operation: tool, arguments, targets, destinations, effects                                    |
+| Deadline       | An optional real deadline that the host validates                                                           |
+| Action hash    | SHA-256 over the canonical operation                                                                        |
+| Sentence       | The operation rendered from the tool's template                                                             |
+| Risk class     | Routine, always-ask or lifting                                                                              |
+| Cause          | The prompt cause, or the memory gate's review reason                                                        |
+| Deciding rule  | The rule ID and revision, or none                                                                           |
+| Proposed rule  | For a gap or "always allow", the rule as data and a sentence                                                |
+| Task           | The task that proposed it                                                                                   |
+| Proposer       | You, or nixie from a task                                                                                   |
+| Created, lapse | When it was created, and when it lapses                                                                     |
+| State          | One of the states that [the approval record](../../../architecture/policy/approvals.md#the-shared-row) sets |
 
 The registered operation fixes the proposal's kind, and neither model output nor a client request
 changes it. Every kind shares the operation hash, the identity check, the lapse, rejection and
@@ -49,22 +48,16 @@ the exact item and version it targets. Its review reason is not one of the
 [prompt causes](decision-point.md#prompt-causes), so memory review counts stay apart from policy
 prompts.
 
-The canonical operation serialises like the [snapshot form](rules.md#the-snapshot-hash): sorted
-keys, no whitespace, NFC strings. The hash covers the kind, the tool, every argument, the target
-item and version, the execution profile, the validated deadline and every destination, so one
-changed word in an email body makes a different operation, and the model posts a new proposal.
+nixie serialises the canonical operation like the [snapshot form](rules.md#the-snapshot-hash), with
+sorted keys, no whitespace and NFC strings. The hash covers the kind, the tool, every argument, the
+target item and version, the validated deadline and every destination, so one changed word in an
+email body makes a different operation, and the model posts a new proposal.
 
 For a tool from an external server, the hash also covers the tool's pinned hash from the
 [MCP proxy](../connectors/mcp-proxy.md#pinning). When the pin moves, nixie computes the hash again
 for each pending proposal of that tool in the same transaction, so the card shows the form that will
 run, and an answer from a card that showed the old form fails the hash check. **Why:** an approval
 made under the old form would otherwise run a tool you never saw.
-
-For code, the execution profile names the placement class, the runtime image, and the egress and
-grant profile. A worker profile binds its sandbox generation and credential references, and a fresh
-no-grant profile names its isolation. The executor checks that the sandbox it created matches the
-approved profile before code starts, and a changed generation, grant profile or image makes the
-approval stale, so the model cannot choose a weaker profile through arguments.
 
 The sentence comes from a template the tool declares, filled from the structured fields, and the
 client shows the fields beside it. The model writes none of it. **Why:** a prompt that a model wrote
@@ -84,7 +77,7 @@ Policy computes each proposal's risk class from its effects, and the client rend
 distinctly:
 
 - **Routine:** no effect in the always-ask set.
-- **Always-ask:** an effect in the always-ask set, a mandate, a proposed rule, or a known contact.
+- **Always-ask:** an effect in the always-ask set, a mandate, or a proposed rule.
 - **Lifting:** the operation creates or widens a lifting rule.
 
 An always-ask or lifting approval takes the
