@@ -284,8 +284,8 @@ rests on.
 
 - [Deployment design index](design/platform/deployment/README.md) — the deployment design that is
   still open
-- [Backup and restore](design/platform/deployment/backup-and-restore.md) — the backup job, Restic
-  snapshots, the key repo and forget, the offsite replica, and restoring on a new host
+- [The offsite replica](design/platform/deployment/offsite-replica.md) — the Litestream replica, the
+  recovery bound and the generation barrier
 
 ## Decisions
 

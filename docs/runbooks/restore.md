@@ -2,10 +2,9 @@
 
 These steps take you from a lost host to a restored nixie that you have checked and resumed, with
 backups running again. They cover Compose, Kubernetes with the reference manifests, and Kubernetes
-with the Pulumi component.
-[Backup and restore](../design/platform/deployment/backup-and-restore.md#restoring-on-a-new-host)
-gives the design, and [the backup pair](../architecture/deployment/backup-pair.md) gives how the
-fetch picks the copies it restores.
+with the Pulumi component. [Backups](../architecture/deployment/backups.md) describes the backup
+job, and [the backup pair](../architecture/deployment/backup-pair.md) gives how the fetch picks the
+copies it restores.
 
 ## Before you start
 
@@ -331,9 +330,10 @@ finished, and `pendingActions`, the number of the task's actions with no outcome
 
 ### 6. Check each listed task
 
-The backup is up to one backup interval older than the lost host, so a task may have acted in the
-outside world after the backup. For each task in `toCheck`, check what it may have done since
-`backupTakenAt`, such as the mail it sent or the file it changed.
+`backupTakenAt` is the time of the newest record in the backup, or the restore time when the backup
+holds no record. A task may have acted in the outside world after that time. For each task in
+`toCheck`, check what it may have done since `backupTakenAt`, such as the mail it sent or the file
+it changed.
 
 **Warning: a trigger that fired before the backup.** A schedule or an event that fired before the
 backup, and that its task had not yet taken, can start a task run once you resume that task or

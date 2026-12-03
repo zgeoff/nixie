@@ -162,4 +162,4 @@ and any single host ([the definitions](architecture/core/definitions.md),
 Restic snapshots the data and key stores. Litestream replicates the database to S3-compatible
 storage through an rclone crypt gateway on the host, so the provider holds only ciphertext, and the
 deployment chooses the backend. The first build runs Restic snapshots on one host, and the replica
-follows ([backup and restore](design/platform/deployment/backup-and-restore.md)).
+follows ([the offsite replica](design/platform/deployment/offsite-replica.md)).

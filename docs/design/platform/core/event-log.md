@@ -68,7 +68,7 @@ The keys live in a key store apart from the database, each one wrapped by a depl
 a key kept in the database would come back with any restore of a backup taken before its deletion,
 so database backups hold only ciphertext. Forget completes only once every recoverable key copy is
 gone, under [memory](../../../architecture/memory/store.md) and
-[backup and restore](../deployment/backup-and-restore.md). A restore takes the database backup, the
+[backups](../../../architecture/deployment/backups.md). A restore takes the database backup, the
 current key store backup and the deployment key.
 
 The database's full-text index covers only the envelope. A persisted index would keep the words of
