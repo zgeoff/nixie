@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.141.0](https://github.com/zgeoff/nixie/compare/v0.140.0...v0.141.0) (2026-12-03)
+
+
+### Features
+
+* **policy:** give job runs their destinations and connection pins ([#1747](https://github.com/zgeoff/nixie/issues/1747)) ([c509396](https://github.com/zgeoff/nixie/commit/c509396faae6952071ad1bd4248532e62e91b644))
+
 ## [0.140.0](https://github.com/zgeoff/nixie/compare/v0.139.0...v0.140.0) (2026-12-02)
 
 
