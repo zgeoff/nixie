@@ -429,6 +429,7 @@ export type FaultPointID =
   | 'consume.commit.before'
   | 'policy.recheck.after'
   | 'defer.commit.after'
+  | 'proposal.lapse.before'
   | 'inbox.write.after'
   | 'task_list.read.after'
   | 'turn.reply.after'

@@ -328,3 +328,137 @@ test('it holds a retried action once when nixie dies after the policy recheck as
     projectionDrift: [],
   });
 });
+
+test('it leaves a proposal open when nixie dies before the lapse sweep commits, and lapses it once on the next start', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askForSend();
+
+  await asked.process.kill();
+  await ctx.nixie.harness.advance(4 * 86_400_000);
+
+  const second = ctx.nixie.harness.start([{ point: 'proposal.lapse.before' }]);
+
+  await second.ready;
+
+  await ctx.nixie.advanceUntilArrival(second, 'proposal.lapse.before', {
+    stepMs: 3_600_000,
+    maxSteps: 3,
+  });
+
+  await second.kill();
+
+  const recordsAfterKill = await ctx.nixie.readRecords();
+
+  const third = ctx.nixie.harness.start();
+
+  await third.ready;
+
+  await ctx.nixie.advanceUntilRecord(3_600_000, 3, (record) => record.kind === 'proposals.settled');
+  await ctx.nixie.harness.advance(3_600_000, { settle: true, settleTimeoutMs: 10_000 });
+  await third.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  const lapses = records.filter(
+    (record) => record.kind === 'proposals.settled' && record.payload['outcome'] === 'lapsed',
+  );
+
+  expect(recordsAfterKill.filter((record) => record.kind === 'proposals.settled')).toStrictEqual(
+    [],
+  );
+
+  expect(lapses.map((record) => record.payload['proposalID'])).toStrictEqual([
+    asked.proposal.proposalID,
+  ]);
+
+  expect(lapses.map((record) => record.thread)).toStrictEqual(['conversation']);
+  expect(ctx.nixie.provider.calls).toStrictEqual([]);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});
+
+test('it suppresses the return of an older defer generation after a crash, and returns the current generation once', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.askForSend();
+
+  await asked.process.request('arm', {
+    point: 'defer.commit.after',
+    kind: 'proposal',
+    workID: asked.proposal.proposalID,
+  });
+
+  const answering = asked.api.client.approvals.answerProposal({
+    proposalID: asked.proposal.proposalID,
+    actionHash: asked.proposal.actionHash,
+    choice: 'defer',
+    deferUntil: new Date(ctx.nixie.harness.now() + 3_600_000),
+    clientActionID: crypto.randomUUID(),
+  });
+
+  void Promise.allSettled([answering]);
+
+  await asked.process.waitForArrival('defer.commit.after', asked.proposal.proposalID);
+  await asked.process.kill();
+
+  const second = ctx.nixie.harness.start();
+
+  await second.ready;
+
+  const api = await createTestClient(second, { token: asked.api.token });
+
+  await api.client.approvals.answerProposal({
+    proposalID: asked.proposal.proposalID,
+    actionHash: asked.proposal.actionHash,
+    choice: 'defer',
+    deferUntil: new Date(ctx.nixie.harness.now() + 7_200_000),
+    clientActionID: crypto.randomUUID(),
+  });
+
+  const afterRedefer = await api.client.approvals.listItems();
+
+  await ctx.nixie.harness.advance(3_600_000, { settle: true, settleTimeoutMs: 10_000 });
+
+  const recordsAfterFirstReturn = await ctx.nixie.readRecords();
+
+  await ctx.nixie.advanceUntilRecord(900_000, 8, (record) => record.kind === 'proposals.returned');
+  await ctx.nixie.harness.advance(900_000, { settle: true, settleTimeoutMs: 10_000 });
+  await second.kill();
+
+  const records = await ctx.nixie.readRecords();
+  const oracle = await runOracle(ctx.nixie);
+
+  expect(
+    afterRedefer.items.map((item) => [item.proposal.state, item.proposal.deferGeneration]),
+  ).toStrictEqual([['deferred', 2]]);
+
+  expect(
+    recordsAfterFirstReturn.filter((record) => record.kind === 'proposals.returned'),
+  ).toStrictEqual([]);
+
+  expect(
+    records
+      .filter((record) => record.kind === 'proposals.returned')
+      .map((record) => record.payload['generation']),
+  ).toStrictEqual([2]);
+
+  expect(oracle).toStrictEqual({
+    repeatedStepKeys: [],
+    repeatedActions: [],
+    strayCalls: [],
+    strayReplies: [],
+    heldLeases: [],
+    unreadyTasks: [],
+    changedEndStates: [],
+    projectionDrift: [],
+  });
+});

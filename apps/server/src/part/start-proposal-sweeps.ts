@@ -2,6 +2,7 @@ import type { Clock, Sweep } from '@heynixie/clock';
 import { startSweep } from '@heynixie/clock';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
 import { runProposalLapses, runProposalReturns } from '@heynixie/proposals';
+import { waitAtFaultPoint } from '@heynixie/tasks/runner';
 
 interface ProposalSweepOptions {
   readonly deps: ProposalCoreDeps;
@@ -18,7 +19,13 @@ export function startProposalSweeps(options: ProposalSweepOptions): Pick<Sweep, 
   const lapses = startSweep({
     clock: options.clock,
     intervalMs: lapseSweepMs,
-    run: () => runProposalLapses(options.deps),
+    run: async () => {
+      if (NIXIE_TEST_BUILD) {
+        await waitAtFaultPoint('proposal.lapse.before', { kind: 'proposal', id: null });
+      }
+
+      return runProposalLapses(options.deps);
+    },
     onError: options.onError,
   });
 
