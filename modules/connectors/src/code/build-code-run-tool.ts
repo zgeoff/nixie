@@ -134,7 +134,8 @@ const codeRunDescription =
   `file.send. Each call runs in ${codeRunGrants.runsIn}, so only files carry over, by file ` +
   `ID. The program has network ${codeRunGrants.network}, credentials ` +
   `${codeRunGrants.credentials} and no route to nixie's tools, so it gets outside data only ` +
-  'through files. The sandbox holds Python 3.13 with numpy, pandas, scipy, duckdb, ' +
+  `through files, and it reads each skill you name ${codeRunGrants.skills}. ` +
+  'The sandbox holds Python 3.13 with numpy, pandas, scipy, duckdb, ' +
   'matplotlib with Pillow, openpyxl, pdfplumber and python-docx, Bun, and bash, sqlite, jq, ' +
   'ripgrep, git and the common file and text tools. Nothing can be installed, and it has no ' +
   'ffmpeg, polars or ImageMagick. pandas reads a CSV of up to about 90 MB in the 512 MiB of ' +
