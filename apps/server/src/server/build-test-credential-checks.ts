@@ -1,6 +1,6 @@
 import type { CredentialStoreOptions } from '@heynixie/credentials';
-import { makeGoogleTransport } from '../test/make-google-transport';
-import type { GoogleAPISite } from '../test/types';
+import { makeGoogleTransport } from '../test-utils/make-google-transport';
+import type { GoogleAPISite } from '../test-utils/types';
 import { resolveTestHostAddresses } from './resolve-test-host-addresses';
 
 // A loopback HTTPS site that a test serves in place of an outside service.

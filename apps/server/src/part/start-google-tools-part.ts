@@ -8,7 +8,7 @@ import type { Definitions, Log, WriteTransaction } from '@heynixie/log/records';
 import type { FetchReply } from '@heynixie/wire/fetch';
 import invariant from 'tiny-invariant';
 import { buildGoogleToolkit } from '../google/build-google-toolkit';
-import { buildTestGoogleHosts } from '../test/build-test-google-hosts';
+import { buildTestGoogleHosts } from '../test-utils/build-test-google-hosts';
 import { readMailHTML } from './read-mail-html';
 import type { ServerInputs } from './server-inputs';
 

@@ -2,7 +2,7 @@ import { setWorkTracker } from '@heynixie/clock';
 import { setFaultPointHandler } from '@heynixie/tasks/runner';
 import type { HarnessLink } from '@heynixie/testing';
 import { readDescendants, startHarnessLink, stopProcesses } from '@heynixie/testing';
-import type { GoogleAPISite } from '../test/types';
+import type { GoogleAPISite } from '../test-utils/types';
 
 export interface CrashHarness {
   readonly link: HarnessLink;

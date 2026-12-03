@@ -16,7 +16,6 @@
       "adapters/*",
       "libs/*",
       "deploy/pulumi-k8s",
-      "evals",
       "verify",
       "research/*",
       "!research/encoder",

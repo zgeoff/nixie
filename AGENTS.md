@@ -48,7 +48,6 @@ adapters/          one outside system each, named <interface>-<system> (sandbox-
 guests/            programs that run inside a sandbox; reach nixie only through libs/wire
 libs/              shared code that belongs to no domain
 verify/            the verify CLI, which checks a change in a running nixie
-evals/             checks committed evaluation reports against the code
 research/<name>/   spikes: a Bun package each, indexed in research/README.md; CI typechecks
                    those in the workspace and runs none, and product code never imports them
 deploy/            Compose recipe and reference Kubernetes manifests (outside the workspace)
@@ -90,12 +89,13 @@ Boundaries:
 - A lib tagged `server-only`, such as `libs/db`, is closed to guests and clients.
 - An adapter depends only on the module that owns its interface. The tags allow any module, so check
   this rule yourself in review.
+- When `turbo boundaries` or an import-zones error refuses an import, move the code to the package
+  that owns it. Loosen a tag or a zone only when the user agrees, because each one records a choice
+  about architecture.
 
 The `zgeoff/import-zones` lint rule refuses each of these imports outside the packages named for it:
 
-- The Agent SDK: `guests/conversation`. The SDK contract suite in `evals/sdk-contract/` and the
-  runners of the memory checker and writer evals may import it too, because they drive the SDK
-  itself.
+- The Agent SDK: `guests/conversation`.
 - imp's client: `adapters/sandbox-imp`.
 - atc's client: `adapters/coding-atc`.
 - `bun:sqlite`: `libs/db`. Keep the Kysely dialect in `libs/db` yourself, because the rule has no

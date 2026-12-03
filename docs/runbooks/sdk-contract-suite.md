@@ -2,7 +2,7 @@
 
 The [Agent SDK contract suite](../architecture/core/sdk-contract-suite.md) is a set of probes. Each
 probe runs the Agent SDK version that `bun.lock` pins, sends the model one query, and checks one
-behaviour that nixie relies on. No CI job runs the suite, because nixie's CI holds no model
+behaviour that nixie relies on. No CI job in this repo runs the suite, because its CI holds no model
 credential.
 
 When a pull request changes the `@anthropic-ai/claude-agent-sdk` version, run the suite by hand at
@@ -114,7 +114,7 @@ error printed after that line comes from the stopped probe, so ignore it.
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
-     bun test evals/sdk-contract \
+     bun test guests/conversation/evals/sdk-contract \
      --reporter=junit --reporter-outfile=<report_file>
    ```
 

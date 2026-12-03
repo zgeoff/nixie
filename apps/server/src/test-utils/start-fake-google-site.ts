@@ -7,8 +7,8 @@ import {
   serveFakeGoogle,
 } from '@heynixie/google/test-utils';
 import type { FakeCalendar, FakeDrive, FakeGmail } from '@heynixie/google/test-utils';
-import { buildTestGoogleHosts } from '../test/build-test-google-hosts';
-import type { GoogleAPISite } from '../test/types';
+import { buildTestGoogleHosts } from './build-test-google-hosts';
+import type { GoogleAPISite } from './types';
 
 export interface FakeGoogleSite {
   // the loopback address of the consent page, which the browser follows

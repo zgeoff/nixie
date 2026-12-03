@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import type { ConversationImages } from '../conversation/types';
 import type { ImageSettings } from '../server/create-image-settings';
-import { buildStubImageProviders } from '../test/build-stub-image-providers';
+import { buildStubImageProviders } from '../test-utils/build-stub-image-providers';
 import { buildImageProviders } from './build-image-providers';
 
 interface ImagesPartOptions {
