@@ -39,7 +39,7 @@ export function buildQueryOptions(
 
   return {
     ...(cliPath === undefined ? {} : { pathToClaudeCodeExecutable: cliPath }),
-    tools: pickBuiltinTools(turn, context.toolServer),
+    tools: pickBuiltinTools(context.toolServer),
     allowedTools: context.toolServer === null ? [] : [`mcp__${toolServerName}`],
     ...pickMaxTurns(turn, context.toolServer),
     includePartialMessages: true,
@@ -75,10 +75,7 @@ export function buildQueryOptions(
   };
 }
 
-function pickBuiltinTools(
-  turn: TurnFrame | SummarizeFrame,
-  toolServer: McpServerConfig | null,
-): string[] {
+function pickBuiltinTools(toolServer: McpServerConfig | null): string[] {
   return toolServer === null ? [] : [toolSearchToolName];
 }
 
