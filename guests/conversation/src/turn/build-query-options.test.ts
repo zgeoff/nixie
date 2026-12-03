@@ -336,7 +336,7 @@ test.each([
     'a profile outside Claude with a tool server',
     { providerPin: null },
     { type: 'http' as const, url: 'http://127.0.0.1:8901/mcp' },
-    [],
+    ['ToolSearch'],
   ],
 ])('it gives %s the built-in tools %j', (_case, requestRewrite, toolServer, tools) => {
   const options = buildQueryOptions(
