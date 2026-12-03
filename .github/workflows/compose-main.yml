@@ -24,7 +24,7 @@ defaults:
 
 jobs:
   changes:
-    uses: zgeoff/tools/.github/workflows/paths-changed.yml@2b62626f01d7684258368b50ead5e32dcdb906f7 # main
+    uses: zgeoff/tools/.github/workflows/paths-changed.yml@33e9fd6198a3e48b718cabce38249ac3baace9d0 # main
     with:
       paths: |
         .github/workflows/compose-main.yml
@@ -48,7 +48,7 @@ jobs:
   # an upstream rebuild of a pinned tag moves its digest with no commit here, so only a pull request
   # that changes the recipe or the check runs the digest check, and main catches the drift
   pins:
-    uses: zgeoff/tools/.github/workflows/paths-changed.yml@2b62626f01d7684258368b50ead5e32dcdb906f7 # main
+    uses: zgeoff/tools/.github/workflows/paths-changed.yml@33e9fd6198a3e48b718cabce38249ac3baace9d0 # main
     with:
       paths: |
         .github/workflows/compose-main.yml
