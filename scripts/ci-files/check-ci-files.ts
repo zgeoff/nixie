@@ -203,18 +203,24 @@ function isPushOnly(condition: string): boolean {
   return terms !== undefined && terms.includes(pushCondition);
 }
 
-// Splits an expression at its `&&` outside any parenthesis, and gives undefined when a `||` sits
-// outside one too.
+// Splits an expression at its `&&` outside any parenthesis or quoted string, and gives undefined
+// when a `||` sits outside both too. A quoted string escapes a quote by doubling it, which toggles
+// the string twice.
 function splitTerms(expression: string): readonly string[] | undefined {
   const terms: string[] = [];
   let depth = 0;
   let start = 0;
+  let quoted = false;
 
   for (let index = 0; index < expression.length; index += 1) {
     const char = expression.charAt(index);
     const pair = expression.slice(index, index + 2);
 
-    if (char === '(') {
+    if (char === "'") {
+      quoted = !quoted;
+    } else if (quoted) {
+      continue;
+    } else if (char === '(') {
       depth += 1;
     } else if (char === ')') {
       depth -= 1;

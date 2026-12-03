@@ -60,6 +60,10 @@ test.each([
     "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && ",
   ],
   ['a bare or', "github.event_name == 'push' || github.event_name == 'workflow_dispatch' || "],
+  [
+    'a bracket inside a string',
+    "github.event_name == 'push' && github.ref != '(' || github.event_name == 'workflow_dispatch' || ",
+  ],
 ] as const)(
   'it names a release job whose condition also allows a dispatch, with %s',
   (_name, term) => {
