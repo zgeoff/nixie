@@ -50,7 +50,15 @@ async function setupTest() {
         return { status: 'unchanged' };
       }
 
-      return { status: 'edited', input: { ...request.input, ...request.mail, edited: true } };
+      return {
+        status: 'edited',
+        input: {
+          ...request.input,
+          subject: request.mail.subject ?? String(request.input['subject']),
+          text: request.mail.text ?? String(request.input['text']),
+          edited: true,
+        },
+      };
     },
     writeThreadRecord: (_tx, input) => {
       answeredRecords.push(input);
@@ -462,7 +470,7 @@ test('it queues the edited arguments under the hash of the card, and records the
   expect({
     status: approved.outcome.status,
     queued: ctx.queued.map((action) => [action.arguments, action.actionHash]),
-    recordedHash: ctx.answeredRecords[0]?.payload['editedActionHash'],
+    recordedHash: ctx.answeredRecords[0]?.payload?.['editedActionHash'],
     recordedArguments: ctx.answeredRecords[0]?.erasable,
   }).toStrictEqual({
     status: 'done',
@@ -482,7 +490,7 @@ test('it queues the card as shown when the edit equals it', async () => {
 
   expect({
     queued: ctx.queued.map((action) => action.arguments),
-    recordedHash: ctx.answeredRecords[0]?.payload['editedActionHash'],
+    recordedHash: ctx.answeredRecords[0]?.payload?.['editedActionHash'],
     status: approved.outcome.status,
   }).toStrictEqual({
     queued: [{ to: 'sam@example.org', subject: 'Q3', text: 'Hi Sam.', html: '<p>Hi Sam.</p>' }],

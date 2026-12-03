@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JSONValue } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 
@@ -9,7 +10,7 @@ async function setupTest() {
 
   return {
     ...ctx,
-    check: () => {
+    check: (args?: Record<string, JSONValue>) => {
       const check = send.queued?.check;
 
       if (check === undefined) {
@@ -19,7 +20,7 @@ async function setupTest() {
       return check({
         actionID: '0b9d3c4e-7a21-4f0e-8c55-1e6f2a9d4c03',
         tool: 'gmail.send',
-        arguments: { connection: 'k3x9m2p7qa' },
+        arguments: args ?? { connection: 'k3x9m2p7qa' },
         attempt: 1,
         snapshotHash: 'sha256:test',
         idempotencyKey: 'key-1',
@@ -182,4 +183,35 @@ test('it answers inconclusive when a listed message is gone by the time the chec
   const outcome = await ctx.check();
 
   expect(outcome).toStrictEqual({ kind: 'inconclusive' });
+});
+
+test('it gives the edited subject and text of a send that the user edited when it finds the mail', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.gmail.seed({
+    from: 'me@example.test',
+    subject: 'Q3 revised',
+    text: 'Hello Sam.',
+    labels: ['SENT'],
+    messageID: '0b9d3c4e-7a21-4f0e-8c55-1e6f2a9d4c03@example.test',
+    sentAtMs: ctx.clock.now(),
+  });
+
+  const outcome = await ctx.check({
+    connection: 'k3x9m2p7qa',
+    to: ['sam@example.org'],
+    subject: 'Q3 revised',
+    text: 'Hello Sam.',
+    edited: true,
+  });
+
+  expect(outcome).toStrictEqual({
+    kind: 'found',
+    result: {
+      message: expect.any(String),
+      thread: expect.any(String),
+      replyRule: expect.any(String),
+      edited: { subject: 'Q3 revised', text: 'Hello Sam.' },
+    },
+  });
 });
