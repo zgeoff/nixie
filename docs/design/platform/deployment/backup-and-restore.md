@@ -15,7 +15,7 @@ ran every step here on local containers.
 | Store             | Holds                                                       | Backed up                     |
 | ----------------- | ----------------------------------------------------------- | ----------------------------- |
 | `nixie.db`        | The event log, task state, memory and credential ciphertext | The data repo, long retention |
-| `keys.db`         | Every per-item, per-record and per-contact key, wrapped     | The key repo, one snapshot    |
+| `keys.db`         | Every per-item and per-record key, wrapped                  | The key repo, one snapshot    |
 | SDK session cache | The live SDK transcript of each session                     | Never                         |
 | Deployment repo   | The Compose file, the pin and the sops file                 | Its own git host              |
 | Definitions repo  | Persona, jobs and the policy seed                           | Its own git host              |

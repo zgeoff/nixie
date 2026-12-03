@@ -19,8 +19,8 @@ The first build implements every part of this design with keyword search:
 - **The client:** the timeline, the moment view, edits, and destroy behind a preview.
 - **Export:** moments in the memory export.
 
-Search by meaning over titles, notes and reflections is built, as
-[moments](../../../architecture/memory/moments.md) covers.
+Search by meaning over titles, notes and reflections is built. See
+[moments](../../../architecture/memory/moments.md) for how it works.
 
 ## What a moment holds
 
@@ -156,9 +156,9 @@ rebuilds live sessions and deletes compaction summaries, as
 messages and the replies that quote a moment stay under their own record keys, and the destroy
 preview shows that scope.
 
-A forget always wins over a span, and a record inside a span that becomes unreadable shows as a gap
-in the moment. The [event log design](../core/event-log.md) keeps a kept span's records from
-expiring.
+You can forget any record inside a span, and a record inside a span that becomes unreadable shows as
+a gap in the moment. A record inside a kept span never expires, as
+[expiry](../../../architecture/core/event-log.md#expiry) covers.
 
 ## Storage, backup and export
 

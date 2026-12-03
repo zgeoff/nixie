@@ -11,14 +11,15 @@ conversation runs its turns on its role's profile.
 
 ## The role map
 
-The deployment configuration holds the profiles, each under its ID, and the role map: the
-conversation, other tasks, workers, the checker and voice calls. The consent check and the memory
-check both call the one checker that runs on the `checker` role. The `call` role is the one a
-[voice call](../channels/calls.md#the-call-thread) runs its turns on. The models module owns the
-schema of that section, and the server composes it into the root schema of the whole file. The
-loader drops a top-level key that no module reads and logs a warning that names it, so check the log
-after a typo: the setting keeps its default. Inside the models section the schema refuses an unknown
-key, as the [harnesses](#harnesses) section says.
+The deployment configuration holds the profiles, each under its ID, and the role map, with a role
+each for the conversation, other tasks, workers, the checker and voice calls. The consent check, the
+memory check and the advisory review of a [vendored skill](./skills.md#vendored-skills) all call the
+one checker that runs on the `checker` role. A [voice call](../channels/calls.md#the-call-thread)
+runs its turns on the `call` role. The models module owns the schema of that section, and the server
+composes it into the root schema of the whole file. The loader drops a top-level key that no module
+reads and logs a warning that names it, so check the log after a typo: the setting keeps its
+default. Inside the models section the schema refuses an unknown key, as the [harnesses](#harnesses)
+section says.
 
 The conversation role is the one role nixie needs, and the schema refuses a file that leaves it
 unset, so nixie stops at start rather than failing its first turn. A role left unset uses the

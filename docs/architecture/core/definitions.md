@@ -28,7 +28,7 @@ two releases can give two snapshot hashes.
 
 A source has a probe and a snapshot. The probe returns a token that changes when the definitions
 change, so a poll takes a snapshot only on a token that has not seeded yet. The poll probes every 5
-minutes by default, and the definitions section's `probe_interval_ms` sets another interval. A
+minutes by default. To change the interval, set `probe_interval_ms` in the definitions section. A
 snapshot holds the files by path relative to the definitions root, a revision, the content hash, and
 the paths the source skipped. The local path source is the one source built, and it lives in the
 module because it reaches nothing outside nixie. A plain directory has no commit, so the path source

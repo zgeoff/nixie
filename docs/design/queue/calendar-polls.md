@@ -1,8 +1,8 @@
 # Calendar polls
 
 - **Status:** draft
-- **Work items:** [the Gmail and Calendar polls](https://linear.app/zgeoff/issue/GEO-1827). They
-  build on [the schedule source and the trigger core](https://linear.app/zgeoff/issue/GEO-1835).
+- **Work items:** [the calendar polls](https://linear.app/zgeoff/issue/GEO-1827). They build on
+  [the schedule source and the trigger core](https://linear.app/zgeoff/issue/GEO-1835).
 - **Mail:** the [mailbox](../../architecture/core/mailbox.md) and the
   [Gmail tools](../../architecture/connectors/gmail-tools.md) cover mail, so this design covers the
   calendar alone.
@@ -108,8 +108,8 @@ interface PollEvent {
   connectionID: string;
   dedupeKey: string;
   // '<connectionID>|<eventID>|<etag>', or, for a cancellation that Google sends without an etag,
-  // '<connectionID>|<eventID>|cancelled'. The core appends '|<sequence>': the sequence of the
-  // event's newest trigger_polled row with an etag, or 0 when it has none.
+  // '<connectionID>|<eventID>|cancelled'. To that cancellation key, the core appends '|<sequence>':
+  // the sequence of the event's newest trigger_polled row with an etag, or 0 when it has none.
   occurredAt: string; // ISO: the start of the poll that found it
   payload: PolledPayload;
 }
@@ -155,7 +155,8 @@ trigger:
 ```
 
 ```ts
-// contract lib, beside Trigger. Every key is optional. Each key that the filter sets must match.
+// contract lib, beside Trigger. Every key inside `calendar` is optional. Each key that the filter
+// sets must match.
 type Trigger = { schedule: Schedule } | { at: string } | { poll: PollFilter }; // …existing members
 
 type PollFilter = {
@@ -191,10 +192,9 @@ interface EventWaitInput {
 type EventWaitOn = { calendar: { connection?: string; event: string } }; // matches the event and each of its instances
 ```
 
-The `connection` key follows
-[the connection argument](../platform/connectors/connector.md#the-connection-argument): it is
-required when the caller reaches 2 or more Google connections, and it binds to the one connection
-otherwise.
+The caller must set the `connection` key when it reaches 2 or more Google connections. When the
+caller reaches one, the key binds to that connection, as
+[the connection argument](../platform/connectors/connector.md#the-connection-argument) sets out.
 
 ```ts
 // tasks module. On the task's thread. The tool writes it through the tasks module.
@@ -257,9 +257,9 @@ interface TriggerResynced {
 }
 ```
 
-For a poll, `trigger.fired` of
-[the 2 fire records](../../architecture/core/triggers.md#one-deliver-call) holds `kind: 'poll'`, and
-`polled`: the sequences of its `trigger.polled` records, oldest first. `trigger.skipped` holds no
+For a poll, `trigger.fired`, one of
+[the 2 fire records](../../architecture/core/triggers.md#one-deliver-call), holds `kind: 'poll'` and
+`polled`, the sequences of its `trigger.polled` records, oldest first. `trigger.skipped` holds no
 field of its own for a poll.
 
 ```text
@@ -276,8 +276,8 @@ task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, conn
 
 ### The polls
 
-- The source polls each connection that `listConnections` returns every 5 minutes, one connection at
-  a time. It polls a connection only when its status is `active`, `failing` or `expiring` and it
+- Every 5 minutes, the source polls each connection that `listConnections` returns, one connection
+  at a time. It polls a connection only when its status is `active`, `failing` or `expiring` and it
   holds every scope of the spec.
 - A change reaches the task that waits for it within 6 minutes, while its source reports `running`:
   up to 5 minutes until the next poll, and up to 1 minute for the poll and its commit.
@@ -302,14 +302,15 @@ task_event_waits   tasks module. key wait_id. short_id, task_id, source_id, conn
 
 ### The first poll and a resync
 
-- The first poll of a connection calls `begin` and delivers no event: Calendar's full list gives the
-  sync token. Changes from before the connection therefore never wake a task.
+- The first poll of a connection calls `begin`, which takes the sync token from Calendar's full
+  list, and delivers no event. Changes from before the connection therefore never wake a task.
 - When Calendar answers 410, the poll resyncs. It lists the calendar in full with the same
   parameters, for the new token, and keeps each event whose `updated` is no earlier than 10 minutes
   before `lastGoodPoll`. It drops each cancelled event with no `updated`, because a full list also
   returns old cancellations, and nothing dates them.
 - A resync delivers its events in one batch with its new cursor, and the core writes one
-  `trigger.resynced`. The dedupe keys drop each event of the gap that nixie already delivered.
+  `trigger.resynced`. The core uses the dedupe keys to drop each event of the gap that nixie already
+  delivered.
 - A resync can miss a change that left `updated` alone, such as a reminder edit, and a cancellation
   that Google sent with its ID alone. An event that changed twice in the gap arrives as one event,
   in its latest state.
@@ -455,7 +456,7 @@ while paused, and its task run opens after the resume.
 - **A polled event is forgotten through the task record that names it.** The built forget names a
   record by its thread and sequence, and a met wait or a poll fire is where you see the event.
 - **nixie stores every polled event, matched or not.** The look back needs it, so a change that
-  lands between a call and the wait still wakes the task.
+  lands before the wait opens still wakes the task.
 - **A resync recovers the gap from the time of the last good poll.** A task that waits on a change
   would otherwise wait for good after a week of downtime.
 - **Poll events deliver while nixie is paused.** The inbox takes records while paused, and no task
@@ -485,7 +486,8 @@ while paused, and its task run opens after the resume.
   ([definitions from chat](../../architecture/core/definitions.md#changes-from-the-conversation)).
 - A view of source health and of `trigger.resynced` records.
 - Pruning `trigger_polled`.
-- The Calendar tools: [gmail calendar drive tools](gmail-calendar-drive-tools.md).
+- The Calendar tools, which are built:
+  [Calendar and Drive tools](../../architecture/connectors/calendar-drive-tools.md).
 
 ## Open questions
 
