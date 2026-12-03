@@ -23,13 +23,12 @@ Run from this directory. `run.ts` starts `claude -p` once per run, so the Claude
 in, or have `CLAUDE_CODE_OAUTH_TOKEN` set.
 
 `run.ts` appends one JSON line per run and skips runs the output already holds. Git ignores
-`results/`. [runs/main.jsonl](runs/main.jsonl) holds the run behind the answer below, with each
-reply cut to its start and each call cut to its `connection` value. `report.ts` counts a run whose
-CLI call failed apart and leaves it out of every score, and that run holds no failed run.
+`results/` and `runs/`, so the run behind the answer below stays local. `report.ts` counts a run
+whose CLI call failed apart and leaves it out of every score, and that run holds no failed run.
 [build-run-score.ts](build-run-score.ts) scores each run over every call it made, and `bun test`
 runs its tests. A `connection` value that is not a string counts as not allowed, even an array that
-holds the right ID, and the mock's input check refuses it. Under that rule, the recorded run scores
-the same as every number in the answer below, and none changed.
+holds the right ID, and the mock's input check refuses it. Under that rule, the run behind the
+answer scored the same as every number below, and none changed.
 
 ### Cases and arms
 

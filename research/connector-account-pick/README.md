@@ -33,7 +33,6 @@ bun install
 bun run.ts --out results/<run_name> --configs haiku-low --samples 5
 bun run.ts --out results/<run_name> --configs sonnet-low,opus-low --arms id-label --samples 4
 bun report.ts results/<run_name> --misses
-bun report.ts runs/main.jsonl
 bun test
 ```
 
@@ -41,8 +40,7 @@ The [setup](results.md#setup) gives the versions, the sign-in, and the cases and
 
 ## Results
 
-The [results](results.md) hold the table per model and arm and the pass bar, and [runs/](runs/)
-holds the recorded run.
+The [results](results.md) hold the table per model and arm and the pass bar.
 
 ## Untested
 
