@@ -614,3 +614,65 @@ test.each([
 
   expect(shown).toStrictEqual([text]);
 });
+
+test('it shows the HTML body of a mail in a frame that runs no script and makes no request to a remote host', async () => {
+  const ctx = await setupTest();
+
+  const requested: string[] = [];
+
+  const remote = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: (request) => {
+      requested.push(new URL(request.url).pathname);
+
+      return new Response('', { headers: { 'content-type': 'text/plain' } });
+    },
+  });
+
+  onTestFinished(() => remote.stop(true));
+
+  const buildHTML = (prefix: string) =>
+    `<p>Hello from the mail</p>` +
+    `<script>fetch('http://127.0.0.1:${String(remote.port)}/${prefix}/fetch', { mode: 'no-cors' })</script>` +
+    `<script src="http://127.0.0.1:${String(remote.port)}/${prefix}/script.js"></script>` +
+    `<img src="http://127.0.0.1:${String(remote.port)}/${prefix}/pixel.png">` +
+    `<link rel="stylesheet" href="http://127.0.0.1:${String(remote.port)}/${prefix}/style.css">`;
+
+  await store.approvalRows.create({
+    approveLabel: 'Send email',
+    choices: ['approve', 'defer', 'decline'],
+    fields: { to: 'sam@example.org', subject: 'Q3 numbers', text: 'Hi Sam.' },
+    html: buildHTML('card'),
+    mailEdit: { subject: true },
+    sentence: 'Send an email to sam@example.org about Q3 numbers.',
+  });
+
+  await ctx.openLine('Send an email to sam@example.org about Q3 numbers.');
+  await ctx.waitForPage(`document.querySelector('iframe[sandbox=""]') !== null`);
+
+  // the control: the same markup in a frame with no sandbox and no policy reaches the host for each
+  // kind of request, so a silent host after it means the card's frame held them back
+  await ctx.view.evaluate(
+    `(() => { const control = document.createElement('iframe'); control.srcdoc = ${JSON.stringify(buildHTML('control'))}; document.body.append(control); })()`,
+  );
+
+  await waitFor(
+    () => {
+      expect(requested.toSorted()).toStrictEqual([
+        '/control/fetch',
+        '/control/pixel.png',
+        '/control/script.js',
+        '/control/style.css',
+      ]);
+    },
+    { timeout: 8000 },
+  );
+
+  const tree = await ctx.view.cdp('DOM.getDocument', { depth: -1, pierce: true });
+
+  expect([JSON.stringify(tree).includes('Hello from the mail'), requested]).toStrictEqual([
+    true,
+    expect.not.arrayContaining(['/card/fetch']),
+  ]);
+});
