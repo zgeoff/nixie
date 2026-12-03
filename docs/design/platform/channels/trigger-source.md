@@ -111,7 +111,7 @@ decision table.
 
 A poll asks an outside service what changed since its cursor, every 5 min by default. The connector
 supplies the call and the service's own cursor. The [mailbox](../../../architecture/core/mailbox.md)
-polls mail, so this source polls calendars:
+polls mail. This source polls calendars:
 
 | Service         | Cursor                            |
 | --------------- | --------------------------------- |

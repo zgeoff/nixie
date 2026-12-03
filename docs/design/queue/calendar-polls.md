@@ -416,9 +416,8 @@ The seed of the release a rollback returns to skips each definition whose trigge
 it never runs, and logs a warning that names the definition and the field. It drops `events.wait`
 from a definition's `tools` with a warning, and keeps the rest of that definition.
 
-The design leaves the definitions format number as it is, so the release a rollback returns to still
-reads the manifest
-([the folder and the keys](../../architecture/core/definitions.md#the-definitions-format)).
+Keep the definitions format number unchanged, so the release a rollback returns to still reads the
+manifest ([the folder and the keys](../../architecture/core/definitions.md#the-definitions-format)).
 
 ## Changes to the trigger core and the baseline
 
