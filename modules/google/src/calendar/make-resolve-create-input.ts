@@ -1,7 +1,7 @@
 import type { JSONObject } from '@heynixie/log/records';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
+import { isOutsidePins } from '../call/is-outside-pins';
 import { makeResolveGoogleInput } from '../call/make-resolve-google-input';
-import { isOutsidePins } from '../call/pick-pinned-contexts';
 import type { GoogleDeps } from '../types';
 import { collectOtherAddresses } from './collect-other-addresses';
 

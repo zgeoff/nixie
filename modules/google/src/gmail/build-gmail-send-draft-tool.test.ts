@@ -20,9 +20,24 @@ async function setupTest() {
 
       return resolved.input;
     },
+    resolvePinned: (draft: string, pinned: readonly string[]) =>
+      sendDraft.tool.resolveInput?.({ draft }, { run: ctx.buildContext().run, pinned }),
     prepare: (input: JSONObject) => sendDraft.tool.prepare?.(input, ctx.buildContext()),
   };
 }
+
+test('it reads no draft of a connection outside the pins, which the decision point denies', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addConnection('zz9y8x7w6v', { isPolled: true });
+
+  const resolved = await ctx.resolvePinned('zz9y8x7w6v.r-1', ['k3x9m2p7qa']);
+
+  expect(resolved).toStrictEqual({
+    status: 'ok',
+    input: { draft: 'zz9y8x7w6v.r-1', connection: 'zz9y8x7w6v' },
+  });
+});
 
 test('it prepares the card for the draft whose digest the call carries', async () => {
   const ctx = await setupTest();

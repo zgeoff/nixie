@@ -13,12 +13,17 @@ async function setupTest() {
   });
 
   const reads: (string | undefined)[] = [];
+  const opened: string[] = [];
 
   const access = {
-    readLiveContexts: (wanted?: string) => {
+    readLiveContexts: async (wanted?: string) => {
       reads.push(wanted);
 
-      return ctx.connections.readLiveContexts(wanted);
+      const found = await ctx.connections.readLiveContexts(wanted);
+
+      opened.push(...found.map((entry) => entry.account));
+
+      return found;
     },
     readPolledConnections: () => Promise.resolve([]),
     probeLive: () => Promise.resolve(true),
@@ -29,6 +34,7 @@ async function setupTest() {
   return {
     ...ctx,
     reads,
+    opened,
     resolve: (input: Record<string, string | string[]>, pinned?: readonly string[]) =>
       resolve(input, {
         ...(pinned === undefined ? {} : { pinned }),
@@ -80,5 +86,23 @@ test('it reads no account for a connection outside the pins, even when the guest
       input: { connection: club?.connection ?? '', guests: ['club@example.test'] },
     },
     [],
+  ]);
+});
+
+test('it opens no account outside the pins when the call names no connection', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect('code-work');
+  await ctx.connect('code-home');
+
+  const [work] = await ctx.connections.list();
+  const outcome = await ctx.resolve({ guests: ['sam@example.org'] }, [work?.connection ?? '']);
+
+  expect([outcome, ctx.opened]).toStrictEqual([
+    {
+      status: 'ok',
+      input: { connection: work?.connection ?? '', guests: ['sam@example.org'] },
+    },
+    ['work@example.test', 'work@example.test'],
   ]);
 });

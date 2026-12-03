@@ -23,6 +23,12 @@ async function setupTest() {
     return tool.resolveInput?.(input, tools.buildContext());
   };
 
+  const resolvePinned = (input: JSONObject, pinned: readonly string[]) => {
+    const tool = tools.findAction('gmail.wake_set').tool;
+
+    return tool.resolveInput?.(input, { ...tools.buildContext(), pinned });
+  };
+
   const attempt = (args: JSONObject) => {
     const queued = tools.findAction('gmail.wake_set').queued;
 
@@ -57,8 +63,33 @@ async function setupTest() {
       at: triggers.clock.now(),
     });
 
-  return { ...tools, triggers, taskSeed, starter, resolve, attempt, setRule, readRules };
+  return {
+    ...tools,
+    triggers,
+    taskSeed,
+    starter,
+    resolve,
+    resolvePinned,
+    attempt,
+    setRule,
+    readRules,
+  };
 }
+
+test('it leaves a connection outside the pins for the decision point to deny', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.addConnection('zz9y8x7w6v', { isPolled: false });
+
+  const resolved = await ctx.resolvePinned({ subject: 'invoice', connection: 'zz9y8x7w6v' }, [
+    'k3x9m2p7qa',
+  ]);
+
+  expect(resolved).toStrictEqual({
+    status: 'ok',
+    input: { subject: 'invoice', connection: 'zz9y8x7w6v' },
+  });
+});
 
 test('it sets a wake rule on the connection, starting now and expiring from now', async () => {
   const ctx = await setupTest();

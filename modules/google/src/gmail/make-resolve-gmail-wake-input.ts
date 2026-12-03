@@ -2,6 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import { conversationTaskID } from '@heynixie/tasks/task';
 import type { InputResolution, ToolResolveContext } from '@heynixie/tools/definition';
 import { pickWakeTiming, resolveWakeTarget } from '@heynixie/triggers/wake';
+import { isOutsidePins } from '../call/is-outside-pins';
 import { findTextField } from './find-text-field';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
 import { parseItemID } from './parse-item-id';
@@ -32,7 +33,11 @@ export function makeResolveGmailWakeInput(
 
     const resolved = await resolveConnection(connected, context);
 
-    if (resolved.status === 'error') {
+    // A connection outside the pins keeps the input as given, so the decision point denies the call.
+    if (
+      resolved.status === 'error' ||
+      (connection !== null && isOutsidePins(connection, context.pinned))
+    ) {
       return resolved;
     }
 

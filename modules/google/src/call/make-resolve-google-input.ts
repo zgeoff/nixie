@@ -6,7 +6,8 @@ import { parseItemID } from '../gmail/parse-item-id';
 import type { GmailAccess } from '../gmail/types';
 import { buildConnectionChoice } from './build-connection-choice';
 import { forgottenOutcome } from './forgotten-outcome';
-import { isOutsidePins, pickPinnedContexts } from './pick-pinned-contexts';
+import { isOutsidePins } from './is-outside-pins';
+import { readPinnedContexts } from './read-pinned-contexts';
 import { resolveLiveConnection } from './resolve-live-connection';
 
 // Names the connection of a Calendar or Drive call before anything else reads it, as the Gmail tools
@@ -46,15 +47,14 @@ export function makeResolveGoogleInput(
       return { status: 'ok', input: { ...input, connection: wanted } };
     }
 
-    const reachable = await access.readLiveContexts(wanted);
-
     if (wanted !== undefined) {
-      const [chosen] = reachable;
+      const [chosen] = await access.readLiveContexts(wanted);
 
       return chosen === undefined ? forgottenOutcome : resolveLiveConnection(chosen, input);
     }
 
-    const live = pickPinnedContexts(reachable, context.pinned);
+    const live = await readPinnedContexts(access, context.pinned);
+
     const [only] = live;
 
     if (only === undefined) {

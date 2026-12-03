@@ -3,9 +3,8 @@ import invariant from 'tiny-invariant';
 import { readScenarioRunner } from './read-scenario-runner';
 import { runAlwaysAllowAnswer } from './run-always-allow-answer';
 
-// The scripted scenarios of the policy rules spike, run through the real decision point against the
-// starter rules with auto-mode off. The always allow scenario reruns the call under the rule that the
-// real proposal handler stores. The day grant scenario runs in the API module, from an approved mandate. The purchase scenario keeps asking, because no lift exists.
+// The policy rules spike's scenarios on the starter rules, auto-mode off. The day grant and proposed
+// rule scenarios approve through the real answer path, so they run in the API module.
 
 test('it allows finding something on the web', async () => {
   const ctx = readScenarioRunner();
