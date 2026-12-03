@@ -33,7 +33,6 @@ RUN bun install --frozen-lockfile --ignore-scripts \
 
 FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
-COPY --from=build /out/playwright-core /app/node_modules/playwright-core
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git curl ca-certificates python3 jq unzip iproute2 util-linux procps xvfb openbox xterm x11vnc xdotool x11-utils scrot ffmpeg imagemagick \
     libasound2t64=1.2.14-1+deb13u1 \
@@ -68,9 +67,7 @@ RUN apt-get update \
     fonts-tlwg-loma-otf=1:0.7.3-1 \
     fonts-freefont-ttf=20211204+svn4273-2 \
   && dpkg --purge --force-depends libglx-mesa0 libgl1-mesa-dri mesa-libgallium libllvm19 libz3-4 \
-  && bun /app/node_modules/playwright-core/cli.js install --no-shell chromium \
-  && rm -rf /var/lib/apt/lists/* \
-  && chmod -R a+rX /opt/browsers
+  && rm -rf /var/lib/apt/lists/*
 RUN groupadd -g 1001 chrome \
   && useradd -u 1001 -g 1001 -m -d /home/chrome -s /usr/sbin/nologin chrome \
   && groupadd -g 1002 terminal \
@@ -78,6 +75,9 @@ RUN groupadd -g 1001 chrome \
   && groupadd -g 1003 screen \
   && useradd -u 1003 -g 1003 -m -d /home/screen -s /usr/sbin/nologin screen \
   && install -d -m 1775 -o root -g terminal /home/computer
+COPY --from=build /out/playwright-core /app/node_modules/playwright-core
+RUN bun /app/node_modules/playwright-core/cli.js install --no-shell chromium \
+  && chmod -R a+rX /opt/browsers
 RUN chrome="$(find /opt/browsers -path '*/chromium-*' -name chrome -type f | head -n 1)" \
   && test -n "$chrome" \
   && printf '#!/bin/sh\nexec setpriv --reuid=1001 --regid=1001 --clear-groups env HOME=/home/chrome %s "$@"\n' "$chrome" > /usr/local/bin/nixie-chromium \
