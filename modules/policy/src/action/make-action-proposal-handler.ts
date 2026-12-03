@@ -102,6 +102,9 @@ export type BodyFields =
 
       // the package that a package install adds
       readonly package?: ProposalBody['package'];
+
+      // what a code run gets: its sandbox, network and grants
+      readonly code?: ProposalBody['code'];
     }
   | { readonly status: 'unreadable' };
 
@@ -313,6 +316,7 @@ function toBody(
     ...(extra.status === 'fields' && extra.images !== undefined ? { images: extra.images } : {}),
     ...(extra.status === 'fields' && extra.screen !== undefined ? { screen: extra.screen } : {}),
     ...(extra.status === 'fields' && extra.package !== undefined ? { package: extra.package } : {}),
+    ...(extra.status === 'fields' && extra.code !== undefined ? { code: extra.code } : {}),
     approveLabel:
       (extra.status === 'fields' ? extra.approveLabel : undefined) ??
       buildActionApproveLabel(payload.tool, destinations[0]),

@@ -58,6 +58,24 @@ const proposalPackageSchema = z.object({
   integrity: z.string(),
 });
 
+const codeFileSchema = z.object({
+  path: z.string(),
+  source: z.enum(['file', 'note', 'image', 'page']),
+});
+
+const proposalCodeSchema = z.object({
+  // where the code runs, its network and its credentials, in the code tool's own words
+  runsIn: z.string(),
+  network: z.string(),
+  credentials: z.string(),
+
+  // the skills the run reads, by name, read-only
+  skills: z.array(z.string()),
+
+  // the input files the run gets, by path and where each comes from; never their contents
+  files: z.array(codeFileSchema),
+});
+
 const cardConditionSchema = ruleConditionSchema.extend({ rule: z.int().nonnegative() });
 const trustAnswerLevels = z.enum(['read', 'act']);
 
@@ -95,6 +113,7 @@ const bodySchema = z.object({
   rule: z.record(z.string(), z.unknown()).optional(),
   memory: memoryProposalSchema.optional(),
   package: proposalPackageSchema.optional(),
+  code: proposalCodeSchema.optional(),
 });
 
 const itemSchema = z.object({

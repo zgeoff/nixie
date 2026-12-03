@@ -186,6 +186,19 @@ export interface ProposalBody {
     readonly integrity: string;
   };
 
+  // What a code run gets, as the code tool declares it, which the card shows beside its fields: the
+  // skills by name and the input files by path and source, never their contents.
+  readonly code?: {
+    readonly runsIn: string;
+    readonly network: string;
+    readonly credentials: string;
+    readonly skills: string[];
+    readonly files: {
+      readonly path: string;
+      readonly source: 'file' | 'note' | 'image' | 'page';
+    }[];
+  };
+
   // the approve button's text, built from the kind's template and never from a model
   readonly approveLabel: string;
 

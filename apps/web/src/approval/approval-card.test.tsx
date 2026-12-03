@@ -203,3 +203,37 @@ test('it reports again when the card shows again after a failed report', async (
     expect(ctx.seenIDs).toStrictEqual(['proposal-1']);
   });
 });
+
+test('it shows what a code run gets beside the sentence and keeps the approve button named', () => {
+  const ctx = setupTest();
+
+  ctx.show({
+    body: {
+      sentence: 'Run code.run.',
+      fields: {},
+      ruleSentence: null,
+      approveLabel: 'Run code.run',
+      code: {
+        runsIn: 'A new code sandbox from the code image, destroyed after the run',
+        network: 'None',
+        credentials: 'None',
+        skills: ['charts'],
+        files: [{ path: 'data/orders.csv', source: 'note' }],
+      },
+    },
+  });
+
+  const block = screen.getByRole('group', { name: 'Code run' });
+
+  expect(within(block).getByText('Skills, read-only: charts')).toBeDefined();
+  expect(within(block).getByText('data/orders.csv (note)')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Run code.run' })).toBeDefined();
+});
+
+test('it shows no code block on the card of a proposal that has none', () => {
+  const ctx = setupTest();
+
+  ctx.show({});
+
+  expect(screen.queryByRole('group', { name: 'Code run' })).toBeNull();
+});

@@ -9,6 +9,7 @@ import type { ApprovalRead } from '../types';
 import type { StartTimer } from '../utils/start-platform-timer';
 import { ApprovalBounds } from './approval-bounds';
 import { ApprovalChanges } from './approval-changes';
+import { ApprovalCode } from './approval-code';
 import { ApprovalControls } from './approval-controls';
 import { ApprovalImages } from './approval-images';
 import { ApprovalMemoryBody } from './approval-memory-body';
@@ -160,6 +161,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
             <ApprovalImages imageIDs={body.images} />
           )}
           {body.package === undefined ? null : <ApprovalPackage package={body.package} />}
+          {body.code === undefined ? null : <ApprovalCode code={body.code} />}
           {body.screen === undefined ? null : <ApprovalScreen screen={body.screen} />}
           <p className={meta}>Asked because: {formatApprovalCause({ proposal, body })}</p>
         </>
