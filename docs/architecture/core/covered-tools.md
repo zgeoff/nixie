@@ -47,9 +47,9 @@ never reveals a skill for a tool the tool run lacks.
 - When several unseen skills cover one tool, one result holds as many as fit, in name order, and the
   next call of the tool shows the rest. The whole result stays within 30,000 characters, under the
   guest's 12,000-token tool output limit, so the checks cap a covering skill's body at 24,000
-  characters. nixie cuts its own values, such as a secret, out of the skill's text before it
-  measures the result, because each cut leaves a marker that can be longer than the value. When the
-  cuts take one skill past the limit alone, nixie cuts that skill's body short and says so.
+  characters. nixie measures the result after it cuts its own values, such as a secret, out of it,
+  because each cut leaves a marker that can be longer than the value. When the cuts take one skill
+  past the limit alone, nixie shortens that skill's body and says so in the result.
 - The gate skips a call under a conversation's or a job run's own token, because such a call has no
   record of the skills its context has seen. It also skips an approved call that runs later, because
   the model passed the gate when it made that call.
