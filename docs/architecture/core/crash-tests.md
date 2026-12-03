@@ -33,7 +33,7 @@ to a crash or have tests of their own:
   next start's [restart sweep](./leases-and-restart-sweep.md) destroys each one that no kept owner
   holds.
 - A graceful stop on `SIGTERM`, such as a pod eviction's, gives the steps in flight a grace to
-  commit, as [the graceful stop](#the-graceful-stop) covers.
+  commit. Read [the graceful stop](#the-graceful-stop) for its tests.
 - A second process meets the [writer lock](./database.md#the-single-writer). The second writer and
   stale writer epoch suites start child processes on one data directory and prove the lock and the
   epoch check in CI.
@@ -101,8 +101,8 @@ parts:
   arms a point, it can name the kind of work, its ID, and how many times the point holds. A runner
   that reaches an armed point reports its arrival and waits. Other runners carry on. The test then
   releases the runner or kills the process. Find the fault point IDs of the core in
-  [`test-build-ids.ts`](../../../apps/server/src/test-utils/test-build-ids.ts). The sections below
-  name the points that other parts add, such as the credential refresh's.
+  [`test-build-ids.ts`](../../../apps/server/src/test-utils/test-build-ids.ts), and the points that
+  other parts add, such as the credential refresh's, in the sections below.
 - **Operations.** The test build registers operations that the test calls by name, such as sending a
   message to a thread or creating a task. The stale-writer test uses one that closes the process's
   writer-lock descriptor without stopping it, as a bug would. Another writes a note and starts its
@@ -264,8 +264,8 @@ checks these beside the oracle:
   once, with that generation. A return record of an older generation leaves the proposal deferred.
 - After `policy.recheck.after`, the action is held once, behind one proposal, and the provider sees
   no call beyond the first attempt.
-- After `lapse.commit.before`, the proposal is still pending. Once nixie starts again, the next run
-  of the lapse sweep lapses it once, with one lapse record, and wakes its task once.
+- After `lapse.commit.before`, the proposal is still pending. The lapse sweep's next run after the
+  restart lapses it once, with one lapse record, and wakes its task once.
 
 `recover-control-sandbox.test.ts` also holds `control.commit.before` on a task whose step holds a
 sandbox. It covers a waiting task's pause, stop and close, a paused task's stop, a stopped task's
@@ -274,8 +274,8 @@ test checks the task's sandbox:
 
 - A pause, a stop or a restart keeps the sandbox, because the task stays open
   ([the mark and closing](./started-tasks.md#the-mark-and-closing)).
-- A close destroys it, a running task's included, because the user's [close control](./tasks.md)
-  reaches a running task. The `task.close` tool refuses one.
+- A close destroys it, a running task's included. The user's [close control](./tasks.md) closes a
+  running task, and the `task.close` tool refuses one.
 
 ## Coverage
 
@@ -295,9 +295,9 @@ these areas:
   and none of the interrupted call.
 - Task controls, approvals, lapses, defers and policy rechecks, at the points in the previous
   section.
-- Catch-up after downtime, in 2 cases. A scheduled task skips its next slot while its catch-up task
-  run is still open. A backup job stages one catch-up set, and only one job run ships it under the
-  staging lock.
+- Catch-up after downtime, with a scheduled task that skips its next slot while its catch-up task
+  run is still open, and a backup job that stages one catch-up set, which only one job run ships
+  under the staging lock.
 - The single writer, with a second writer, a frozen first writer, the restore command and a stale
   writer epoch.
 
