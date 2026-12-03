@@ -538,10 +538,10 @@ controls write: Forget removes a note, and Open on a private note records that t
 Each page keeps the private toggle in the `private` search parameter, as `?private=1`, and sends it
 as `showPrivate` to `notebook.listNotes`, `notebook.readNote` and `notebook.readCheck`. Turning it
 on writes nothing. With it off, the list, the links and the backlinks leave out every private note,
-with no placeholder or count, and the check shows no private entry.
-[Private notes](../memory/notebook.md#private-notes) gives the API's rules. A private note's own
-page still shows a placeholder, which the note page's bullet below describes. Each link between the
-pages carries the parameter along.
+with no placeholder or count, and the check shows no private entry. See
+[private notes](../memory/notebook.md#private-notes) for the API's rules. A private note's own page
+still shows a placeholder, which the note page's bullet below describes. Each link between the pages
+carries the parameter along.
 
 - `/notebook` lists the notes newest edit first from `notebook.listNotes`, 20 a page, with Load
   more. A row shows the title, the tags, the update time and the backlink count, and never the match

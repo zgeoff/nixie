@@ -325,8 +325,8 @@ API, the web UI and the health endpoint keep answering while the conversation re
 nixie logs JSON lines to stdout. A line holds an event name, IDs, kinds, counts and outcomes. Most
 failure lines add the error's name and message, such as a start step's retry with impd's answer. A
 task's step error logs the error's name with the host's or the model API's own detail in place of
-the message, as the end of this section says. Message text, tool arguments and tool results never
-reach a log line, because a line that copied them would keep them after their key is gone
+the message, as described at the end of this section. Message text, tool arguments and tool results
+never reach a log line, because a line that copied them would keep them after their key is gone
 ([erasable fields](../core/erasable-fields.md)). The logger passes each event to LogTape. nixie's
 formatter writes the time, the event name and any level other than info ahead of the fields, and
 drops any field named time, event or level, so a field never overwrites them. The formatter writes

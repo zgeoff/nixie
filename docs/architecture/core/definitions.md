@@ -97,7 +97,7 @@ these files, and the seed lists as unapplied each file from a format later than 
   seed applies these files only when the config has an `mcp` section, and it refuses the repo over
   an override file with a fault, or one that is not UTF-8 text, because a dropped override leaves
   its tool under the declaration its annotations make. With no `mcp` section, the seed still reads
-  the folder, as the next paragraph says.
+  the folder, as the next paragraph describes.
 - Format 7: `places.yaml`, a list of `place`, `trust` (`blocked`, `known`, `read` or `act`) and an
   optional `name`. A `place` is a site or a mail domain, with a leading `*.` for its subdomains. The
   seed adds each listed place to the [directory](../policy/places.md), removes one that it added and
@@ -116,8 +116,9 @@ except a file under `tasks/` from format 4 on and a file in the folder of a sect
 `voice/`. A section that the deployment holds judges its own files, as the voice section does, and
 the seed lists the folder of a section that the deployment leaves out without reading it. The seed
 reads the `mcp/` folder even when the deployment leaves out the `mcp` section. A prompt part that
-the manifest names there loads, and every other file there is listed as unapplied. A file there that
-is not UTF-8 text, or a YAML or JSON file that does not parse, still refuses the repo.
+the manifest names there loads, and the seed lists every other file there as unapplied. The seed
+still refuses the repo over a file there that is not UTF-8 text, or a YAML or JSON file there that
+does not parse.
 
 A manifest may still hold the retired `prompts.writer` or `prompts.consolidator` key, which named
 the prompts of the memory tasks that nixie no longer has. The seed drops each one, whatever it
@@ -164,8 +165,8 @@ entry is vendored, and any other skill is the user's own. Each skill version liv
 hash with its frontmatter and its files, and the version stays after a later seed changes the skill,
 so a task pinned to it keeps reading it. A new or changed skill in the definitions source applies
 with the seed, with no confirmation, because a skill widens nothing. A skill that nixie writes
-applies under a rule or an approval, as the next section says. The seed's record lists the skills it
-added, changed and removed against the definitions it replaced, as the skill notice.
+applies under a rule or an approval, as described in the next section. The seed's record lists the
+skills it added, changed and removed against the definitions it replaced, as the skill notice.
 
 The seed stores the conversation's skill list from the manifest's `skills` field, and the list holds
 every skill when the field is unset. A listed name with no skill folder fails the snapshot, because

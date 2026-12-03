@@ -32,8 +32,8 @@ The conversation, each job run and each worker run has a skill list beside its t
 In a job run or a worker run, a skill off the list stays out of the catalog, and `skill.read`, both
 reload tools and the code tool's `skills` argument refuse it. The tools take that list from
 `readRunSkillList` in the server, and the catalog filters the pin by the same list. The conversation
-reads its whole pin instead: a skill that left the manifest's list but stays pinned still shows in
-its catalog and its tools, and `skill.reload` with that name removes it.
+reads its whole pin instead. A skill that left the manifest's list but stays pinned still shows in
+the conversation's catalog and tools, and `skill.reload` with that name removes it.
 
 ## The pin
 
@@ -75,7 +75,7 @@ share, or a profile with a larger window, raises the cap, so more skills keep th
 with no change to the pin. A harness that reports no window leaves a job run's or a worker's catalog
 uncut.
 
-The server renders the catalog from the pin, the run's list, the share in the configuration and the
+The server renders the catalog from the pin, the skill list, the share in the configuration and the
 context window of the model that runs, and a worker takes the window of the model it selects. The
 catalog stays the same from turn to turn while those inputs stay the same, so the
 [prompt cache](../memory/context.md) can hold.
