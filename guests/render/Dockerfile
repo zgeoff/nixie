@@ -20,7 +20,6 @@ RUN bun install --frozen-lockfile --ignore-scripts \
 
 FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers
-COPY --from=build /out/playwright-core /app/node_modules/playwright-core
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     libasound2t64=1.2.14-1+deb13u1 \
@@ -55,8 +54,9 @@ RUN apt-get update \
     fonts-tlwg-loma-otf=1:0.7.3-1 \
     fonts-freefont-ttf=20211204+svn4273-2 \
   && dpkg --purge --force-depends libglx-mesa0 libgl1-mesa-dri mesa-libgallium libllvm19 libz3-4 \
-  && bun /app/node_modules/playwright-core/cli.js install chromium-headless-shell \
-  && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/playwright-core /app/node_modules/playwright-core
+RUN bun /app/node_modules/playwright-core/cli.js install chromium-headless-shell \
   && chmod -R a+rX /opt/browsers
 COPY --from=build /out/render.js /app/render.js
 USER bun

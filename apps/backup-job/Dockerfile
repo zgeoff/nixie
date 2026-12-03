@@ -8,11 +8,6 @@
 
 FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
 WORKDIR /repo
-COPY . .
-
-RUN bun install --frozen-lockfile --ignore-scripts \
-  && bun build apps/backup-job/src/main.ts --target bun --define NIXIE_TEST_BUILD=false \
-    --outfile /out/app/main.js
 
 # bzip2 unpacks an archive only after its checksum passes, so the unpinned package never decides
 # which restic the image holds
@@ -20,6 +15,8 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends bzip2 \
   && rm -rf /var/lib/apt/lists/*
 
+# binaries.txt alone, so a source change leaves the download cached
+COPY apps/backup-job/binaries.txt apps/backup-job/binaries.txt
 # each pinned binary, checked against the checksum the repo recorded, never one fetched with it;
 # a release download can answer HTTP 504 for a while, so each download tries 4 times
 RUN mkdir -p /out/bin \
@@ -35,6 +32,11 @@ RUN mkdir -p /out/bin \
     && "/out/bin/$name" version | grep -q " $version " \
     || exit 1; \
   done
+
+COPY . .
+RUN bun install --frozen-lockfile --ignore-scripts \
+  && bun build apps/backup-job/src/main.ts --target bun --define NIXIE_TEST_BUILD=false \
+    --outfile /out/app/main.js
 
 FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
 COPY --from=build /out/bin/restic /usr/local/bin/restic
