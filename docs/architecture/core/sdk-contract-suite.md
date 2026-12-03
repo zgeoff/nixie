@@ -87,9 +87,10 @@ case waits for the CLI's watchdog to fire.
 
 ## Run it
 
-nixie's `sdk-contract` job runs the probes on each pull request that changes the SDK version, on
-Claude Haiku through OpenRouter, and posts the result as the `sdk-contract` check. It leaves out the
-`model-grant` probe and the pinned-memory test, which need an imp broker, so a person runs those by
-hand in an imp. The check is optional, because it runs only on an SDK bump. The
+nixie's `sdk-contract` job runs the `test:model-api` lane on each pull request that changes the SDK
+version, on Claude Haiku through OpenRouter, and posts the result as the `sdk-contract` check. The
+`model-grant` probe and the pinned-memory test need an imp broker, so they skip unless
+`NIXIE_SDK_CONTRACT_BROKER=1` says the run has one, and a person runs them by hand in an imp. The
+check is optional, because it runs only on an SDK bump. The
 [SDK contract suite runbook](../../runbooks/sdk-contract-suite.md) gives the job's secret and model,
 where a by-hand run in an imp goes, and what to do when a probe fails.

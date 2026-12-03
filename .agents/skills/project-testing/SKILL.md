@@ -37,10 +37,9 @@ a lib.
 ## Departures
 
 - Run the `*.gpt-live.test.ts` files by hand. CI never runs them. The `sdk-contract.yml` workflow
-  runs the `*.model-api.test.ts` files except 2 that need an imp, on a PR that changes the Agent SDK
-  version, and nothing runs them nightly, which replaces the `testing` skill's "Where each test
-  runs" rule to run the `model-api` lane nightly. For where the output of a by-hand run goes, read
-  the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
+  runs the `model-api` lane only on a PR that changes the Agent SDK version. This replaces the
+  `testing` skill's "Where each test runs" rule to run that lane nightly. For the by-hand run in an
+  imp that each such PR also needs, read the Agent SDK bump rule in [AGENTS.md](../../../AGENTS.md).
 - Never build an MSW server of your own. A `bun test` from the repo root runs every package's tests
   in one process, and `@heynixie/mock-server` builds one test network for all of them, with
   `createTestNetwork` from `@zgeoff/testing/fetch`, from a preload in the root
@@ -118,9 +117,10 @@ rerun a test file, pass its path to the command from this table, such as
 - Keep a `*.imp.test.ts` suite for what only a real impd shows, such as an imp that reaches the
   model host through the broker. Test every other case of the imp adapter in the unit tests, on
   `startTestImpd` from `@impz/testing`, which needs no `/dev/kvm`.
-- Run the model API tests inside an imp. Outside one they fail, because only the imp's broker
-  supplies the model credential. Without `NIXIE_SDK_CONTRACT=1`, every test skips and the command
-  passes with no test run.
+- Run the model API tests by hand inside an imp, with `NIXIE_SDK_CONTRACT_BROKER=1`, because only
+  the imp's broker supplies the model credential. Without `NIXIE_SDK_CONTRACT=1`, every test skips
+  and the command passes with no test run. Before you write a model API test, read
+  [Agent SDK probes](./references/agent-sdk-probes.md) for which flag gates it.
 - Give the GPT-Live test `OPENAI_API_KEY` and the headless browser from `bun run test:chromium`.
   Without `NIXIE_GPT_LIVE=1`, its tests skip. The `test:model-api` command never runs it.
 

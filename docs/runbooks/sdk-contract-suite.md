@@ -5,43 +5,55 @@ probe runs the Agent SDK version that `bun.lock` pins, sends the model one query
 behaviour that nixie relies on.
 
 On each pull request that changes the `@anthropic-ai/claude-agent-sdk` version, nixie's own
-[`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs every probe of the
-`test:model-api` lane except 2, and posts the result as the `sdk-contract` check. Those 2 tests need
-an imp, so a person runs them by hand on the same pull request, as
-[Where a by-hand run goes](#where-a-by-hand-run-goes) says. Merge the pull request only after the
-check and those two tests pass at its head commit, as the Agent SDK bump rule in
+[`sdk-contract` job](../../.github/workflows/sdk-contract.yml) runs the `test:model-api` lane and
+posts the result as the `sdk-contract` check. The 2 tests of the lane that need an imp broker skip
+there, so a person runs the whole lane by hand in an imp on the same pull request, as
+[Run the suite by hand](#run-the-suite-by-hand) says. Merge the pull request only after the check
+and those 2 tests pass at its head commit, as the Agent SDK bump rule in
 [AGENTS.md](../../AGENTS.md) requires.
 
 ## The sdk-contract job
 
-The job runs when a pull request from a branch of this repository opens, reopens or gets a push. It
-runs the probes of the `test:model-api` lane only when the diff of the root `package.json` or
-`bun.lock` changes a line that names the SDK package. Otherwise the job passes without running the
-probes. A pull request from a fork gets no secrets, so the job passes for it without running the
-probes, and a person runs the whole lane by hand.
+The job runs when a pull request opens, reopens or gets a push. It runs the lane only when the diff
+of the root `package.json` or `bun.lock` changes a line that names the SDK package. Otherwise the
+job passes without running the lane.
 
-The job runs every `evals/sdk-contract/*.model-api.test.ts` file except the first of these 2 tests
-of the lane, which need an imp broker. The second lies outside that folder, so the job never lists
-it:
+A pull request from a fork gets no secrets, so the job never runs the lane for it. On a fork's SDK
+bump, the job still passes, but it prints a warning on the check and in the job summary. Treat that
+pass as no result: run the whole lane by hand, as [Run the suite by hand](#run-the-suite-by-hand)
+says.
 
-- The `model-grant` probe, in `evals/sdk-contract/model-grant.model-api.test.ts`, drops every
-  `ANTHROPIC_*` variable and sends only the grant's placeholder credential. Only an imp broker
-  replaces that placeholder, so OpenRouter refuses it.
-- The pinned-memory test, in
-  `guests/conversation/src/memory-index/run-pinned-change-turns.model-api.test.ts`, names a model by
-  an Anthropic ID that OpenRouter does not take.
+The job leaves `NIXIE_SDK_CONTRACT_BROKER` unset, so these 2 tests skip:
+
+- The `model-grant` probe drops every `ANTHROPIC_*` variable and sends only the grant's placeholder
+  credential. Only an imp broker replaces that placeholder, so OpenRouter refuses it.
+- The pinned-memory test in `guests/conversation/src/memory-index/` names its model by an Anthropic
+  ID, which OpenRouter does not take.
 
 The job runs Claude Haiku through OpenRouter, on its Anthropic Messages endpoint
-`https://openrouter.ai/api`, with the model `anthropic/claude-haiku-5.5@preset/sdk-contract`. The
-`sdk-contract` preset in the OpenRouter account limits the model to the `anthropic` provider,
-because Claude Code sends no provider setting of its own.
+`https://openrouter.ai/api`, with the model `anthropic/claude-haiku-5.5@preset/sdk-contract`.
+OpenRouter's [presets](https://openrouter.ai/docs/guides/features/presets) page documents the
+`<model>@preset/<slug>` form of the model field. Its
+[Claude Code guide](https://openrouter.ai/docs/guides/guides/claude-code-integration) passes a
+preset in a Claude Code model variable against that endpoint, and warns that Claude Code works only
+on the Anthropic provider. The preset pins the model to that provider, because Claude Code sends no
+provider setting of its own.
 
-- Add the OpenRouter key as the repository Actions secret `OPENROUTER_API_KEY`, under Settings,
-  Secrets and variables, Actions. The job passes it to the suite as `ANTHROPIC_AUTH_TOKEN`.
-- Create the `sdk-contract` preset in OpenRouter, with the provider order `anthropic` and no
-  fallback to another provider.
-- Leave the check out of the required checks and the `main` ruleset. The job runs the suite only on
-  an SDK bump, so a required check would block every other pull request.
+Set up the job once:
+
+1. Add the OpenRouter key as the repository Actions secret `OPENROUTER_API_KEY`, under Settings,
+   Secrets and variables, Actions. The job passes it to the lane as `ANTHROPIC_AUTH_TOKEN`.
+2. In the OpenRouter account that owns the key, create a preset with the slug `sdk-contract`, as the
+   presets page says.
+3. In the preset's provider routing, set the provider order to `anthropic` and turn fallbacks off. A
+   provider order alone still lets OpenRouter fall back to another provider.
+4. Leave the check out of the required checks and the `main` ruleset. The job runs the lane only on
+   an SDK bump, so a required check would block every other pull request.
+
+OpenRouter's docs say only that a request that names a deleted preset fails, and give no error for a
+slug that never existed. When every probe in a job fails at its first model call, check that the
+`sdk-contract` preset exists before you read the probes. When the preset's routing leaves no
+provider that can serve the model, OpenRouter answers with HTTP 404.
 
 A failing job names the probes that failed in its log. Act on each as
 [Act on a failing probe](#act-on-a-failing-probe) says.
@@ -58,12 +70,12 @@ Each probe starts the Claude Code CLI that the SDK runs, with an empty config di
 it the credential from `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`. Inside an imp, any non-empty
 value works, because the broker replaces it.
 
-Outside an imp, the `model-grant` probe and the pinned-memory test fail, so the `sdk-contract` job
-leaves them out. The `model-grant` probe drops the credential you set, and sends only a placeholder,
-which only a broker replaces. A local Claude Code login never reaches the probes either, because
-each probe starts the CLI with an empty config directory.
+Set `NIXIE_SDK_CONTRACT_BROKER=1` only inside an imp. It turns on the `model-grant` probe and the
+pinned-memory test, which fail without a broker. The `model-grant` probe drops the credential you
+set, and sends only a placeholder, which only a broker replaces. A local Claude Code login never
+reaches the probes either, because each probe starts the CLI with an empty config directory.
 
-## Run the suite
+## Run the suite by hand
 
 `NIXIE_SDK_CONTRACT=1` turns the probes on. Without it every probe skips, so a plain `bun test`
 never calls the model. With it and neither credential variable set, every probe fails. Each command
@@ -84,18 +96,15 @@ lane or folder without it.
    bun install
    ```
 
-3. Run the 2 tests that CI leaves out, with a placeholder credential:
+3. Run the whole `test:model-api` lane, the 2 broker tests included, with a placeholder credential:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
-     bun run test:model-api evals/sdk-contract/model-grant.model-api.test.ts \
-     guests/conversation/src/memory-index/run-pinned-change-turns.model-api.test.ts
+     NIXIE_SDK_CONTRACT_BROKER=1 bun run test:model-api
    ```
 
-   To run the whole lane instead, which also covers what the `sdk-contract` job runs, leave out the
-   two file names. Every test that you run must pass. The GPT-Live test has its own command,
-   `test:gpt-live`. Expect `0 fail`, and no `skip` line. The suite takes about 8 minutes on an
-   agent's imp.
+   Every test must pass. Expect `0 fail`, and no `skip` line. The lane takes about 8 minutes on an
+   agent's imp. The GPT-Live test has its own command, `test:gpt-live`.
 
 4. Post a comment on the pull request. Give the head commit's SHA and the command. Add the summary
    lines of the output, from the `pass` count to the `Ran` line:
@@ -106,7 +115,7 @@ lane or folder without it.
 
    `<comment_file>` is a file that holds the comment.
 
-After a push to the pull request, run the suite again at the new head. Post a new comment.
+After a push to the pull request, run the lane again at the new head. Post a new comment.
 
 ## Run the suite on another model
 
@@ -117,7 +126,7 @@ variable set, it runs Haiku 5.5 on the default endpoint.
 
 1. In an imp, read the model's credential from the `nixie` vault item `openrouter-test`, field
    `credential`, into the sandbox's secret for the model host. Never print it.
-2. Run the probes with the model and its pinned provider:
+2. Run the `test:model-api` lane on the model, except the 2 broker tests:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
@@ -126,7 +135,8 @@ variable set, it runs Haiku 5.5 on the default endpoint.
    ```
 
    `<model>` is the model ID the aggregator takes, and `<base_url>` is the aggregator's Anthropic
-   Messages base URL.
+   Messages base URL. Leave `NIXIE_SDK_CONTRACT_BROKER` unset: both broker tests name a Claude model
+   by its Anthropic ID, which an aggregator refuses, so they skip.
 
 3. Read the output. Each failing probe names a behaviour that can break on that model, which the
    [list of probes](../architecture/core/sdk-contract-suite.md#the-probes) describes.
@@ -140,7 +150,8 @@ A probe that fails on a new SDK version shows that a behaviour nixie relies on c
    [list of probes](../architecture/core/sdk-contract-suite.md#the-probes).
 3. If nixie needs the old behaviour, change that code before the bump merges. If nixie no longer
    needs it, rewrite the probe to the new behaviour.
-4. Run the suite again. Post the new output on the pull request.
+4. Run the lane again, as [Run the suite by hand](#run-the-suite-by-hand) says. Post the new output
+   on the pull request.
 
 ## Act on a probe that stops at its time limit
 
@@ -150,11 +161,11 @@ error printed after that line comes from the stopped probe, so ignore it.
 1. In the probe's test file, set the probe's limit to `120_000`, so the probe finishes and you can
    time it. The limit is the last argument of the probe's `test` call, in milliseconds, and 120 s is
    the most that any model API test may take.
-2. Run the suite with a JUnit report:
+2. In an imp, run every probe in the probes' folder, `model-grant` included, with a JUnit report:
 
    ```bash
    RIG_ALLOW_WIDE_RUN=1 ANTHROPIC_AUTH_TOKEN=imp-broker-placeholder NIXIE_SDK_CONTRACT=1 \
-     bun test guests/conversation/evals/sdk-contract \
+     NIXIE_SDK_CONTRACT_BROKER=1 bun test guests/conversation/evals/sdk-contract \
      --reporter=junit --reporter-outfile=<report_file>
    ```
 
