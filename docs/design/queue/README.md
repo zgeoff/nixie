@@ -18,12 +18,11 @@ what is still to build.
 
 | Area            | Designs                                                                                  |
 | --------------- | ---------------------------------------------------------------------------------------- |
-| Definitions     | [mail and calendar polls](mail-and-calendar-polls.md)                                    |
+| Definitions     | [calendar polls](calendar-polls.md)                                                      |
 | The computer    | [the rest of the browser and the shell](computer.md)                                     |
 | Vault           | [trusted places](trusted-places.md), [locked entries](locked-entries.md)                 |
 | Forgetting      | [one way to forget](erasure.md)                                                          |
 | Model harnesses | [the turn-input log](turn-input-log.md)                                                  |
-| Policy          | [the decision point cutover](decision-point-cutover.md)                                  |
 | Google tools    | [the Google tool rules and the Gmail tools not built yet](gmail-calendar-drive-tools.md) |
 | Devices         | [the camera, the speaker and the microphone](devices.md)                                 |
 | Accounts        | [accounts and sign-in](accounts.md), [the wallet](wallet.md)                             |

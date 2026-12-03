@@ -150,4 +150,4 @@ whatever the status of its pinned connections, and nixie records each connection
 The conversation's model loop is built, and
 [conversation turns](../../../architecture/core/conversation-turns.md#what-a-query-holds) covers the
 options every query holds. A worker's model loop starts with the same options, on its role's
-[model profile](../core/models.md).
+[model profile](../../../architecture/core/model-profiles.md).

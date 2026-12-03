@@ -12,7 +12,8 @@ conversation runs its turns on its role's profile.
 ## The role map
 
 The deployment configuration holds the profiles, each under its ID, and the role map: the
-conversation, other tasks, workers, the checker and voice calls. The `call` role is the one a
+conversation, other tasks, workers, the checker and voice calls. The consent check and the memory
+check both call the one checker that runs on the `checker` role. The `call` role is the one a
 [voice call](../channels/calls.md#the-call-thread) runs its turns on. The models module owns the
 schema of that section, and the server composes it into the root schema of the whole file. The
 loader drops a top-level key that no module reads and logs a warning that names it, so check the log
@@ -383,6 +384,4 @@ set prices every response with its base set.
 
 The [model gateway](../policy/model-gateway.md#the-count), a task's dollar meter and a worker run
 call the same call cost, as [metering](../policy/metering.md#prices) says. Only the guest's request
-rewriter reads the provider pin, and the gateway forwards a request body as it came. The
-[models design](../../design/platform/core/models.md#cost) sets out how the model gateway prices
-each response with the table.
+rewriter reads the provider pin, and the gateway forwards a request body as it came.

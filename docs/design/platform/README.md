@@ -22,6 +22,5 @@ boundary where a deployment picks its own technology:
 - [Connector](connectors/connector.md): typed calls to one outside service
 - [Credential store](connectors/credentials.md): OAuth clients, refresh and the credentials a tool
   gets without the model seeing them
-- [Definitions source](connectors/definitions-source.md): where nixie reads your definitions from
 - [Sandbox adapter](../../architecture/connectors/sandboxes.md): a sandbox for each model loop and
   code run

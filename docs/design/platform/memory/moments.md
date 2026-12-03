@@ -20,8 +20,7 @@ The first build implements every part of this design with keyword search:
 - **Export:** moments in the memory export.
 
 Search by meaning over titles, notes and reflections is built, as
-[moments](../../../architecture/memory/moments.md) covers. Redaction extends the design under the
-same contract: it removes one part of a span, such as a pasted secret, and puts a mark in its place.
+[moments](../../../architecture/memory/moments.md) covers.
 
 ## What a moment holds
 
@@ -157,8 +156,9 @@ rebuilds live sessions and deletes compaction summaries, as
 messages and the replies that quote a moment stay under their own record keys, and the destroy
 preview shows that scope.
 
-A kept span blocks any automatic pruning of its records. A forget always wins over a span, and a
-record inside a span that becomes unreadable shows as a gap in the moment.
+A forget always wins over a span, and a record inside a span that becomes unreadable shows as a gap
+in the moment. The [event log design](../core/event-log.md) keeps a kept span's records from
+expiring.
 
 ## Storage, backup and export
 

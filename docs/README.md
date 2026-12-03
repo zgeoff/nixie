@@ -243,8 +243,6 @@ rests on.
 - [Core design index](design/platform/core/README.md) — the core docs
 - [The event log and records](design/platform/core/event-log.md) — what a record holds, append-only
   semantics, projections, the data behind the dashboard and the live view, export and retention
-- [Model profiles](design/platform/core/models.md) — the profile, model roles and their defaults,
-  and how nixie computes model cost
 
 ### Policy
 

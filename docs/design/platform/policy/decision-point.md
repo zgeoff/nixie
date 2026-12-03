@@ -59,20 +59,6 @@ take another path, and no prompt reaches you. A queued action runs through the p
 each attempt, so a rule that narrowed after its approval still applies. See
 [actions](../../../architecture/core/actions.md) for how an approval answers each outcome.
 
-## The slice 1 rule
-
-Slice 1 builds the registry and scope stages and one fixed rule in code, `slice1.read-only`, in
-place of stages 3 to 9. The fixed rule allows a call whose effects are only `read`, `fetch` or
-`note`. It denies every other call, and the decision record names the fixed rule as the deciding
-stage. The model receives the rule's ID and sentence as the tool result. **Why:** a call that would
-ask has nowhere to wait until the cutover adds the action proposal.
-
-A [test build](../../../architecture/code-layout.md#test-builds) registers one more rule,
-`test.allow-send`, which allows `test.send` from the crash tests' test connector. A release build
-holds the fixed rule and `slice1.queue-check`, a rule in code that allows `actions.log` alone. The
-[decision point cutover](../../queue/decision-point-cutover.md), in slice 5, replaces the fixed rule
-with the full pipeline and your seeded rules, and says what happens to the rules beside it.
-
 ## Effects
 
 Every tool declares its effects in nixie's tool registry, and rules match on them:
