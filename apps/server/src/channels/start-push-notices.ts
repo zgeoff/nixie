@@ -80,7 +80,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
         isSpendOn: parts.spendContext !== null,
       }),
     isPresent: (withinMs) => context.clients.presence.isPresent(withinMs),
-    readIsCallLive: () => probeCallLive(context.log.writer.db),
+    probeCallLive: () => probeCallLive(context.log.writer.db),
     readQuietEndMs: async (nowMs) => {
       const quietHours = parts.config.quiet_hours;
 

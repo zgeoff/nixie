@@ -43,7 +43,7 @@ export interface NotifierOptions {
   readonly isPresent: (withinMs: number) => boolean;
 
   // whether a call is live, which holds every notice back until the call ends
-  readonly readIsCallLive: () => Promise<boolean>;
+  readonly probeCallLive: () => Promise<boolean>;
 
   // the end of the quiet hours that the time falls in, or null outside them
   readonly readQuietEndMs: (nowMs: number) => Promise<number | null>;
@@ -176,7 +176,7 @@ async function readFacts(options: NotifierOptions, window: Window, live: LiveNot
     isStopStanding: state.isStopStanding,
     live,
     isPresent: options.isPresent(options.presenceMs),
-    isCallLive: await options.readIsCallLive(),
+    isCallLive: await options.probeCallLive(),
     quietEndMs: await options.readQuietEndMs(nowMs),
     nowMs,
     recheckMs: options.batchMs,
@@ -259,7 +259,7 @@ async function deliver(
     const state = await options.readState();
 
     // read after the last await, so a call that went live during the reads still stops the send
-    const isCallLive = await options.readIsCallLive();
+    const isCallLive = await options.probeCallLive();
 
     if (isCallLive) {
       isHeld = delivered === null;

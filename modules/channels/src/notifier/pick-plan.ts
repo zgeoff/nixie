@@ -46,8 +46,8 @@ export function mergeWindow(window: Window | null, trigger: Trigger): Window {
 }
 
 // Decides what a closed window does. A loud window waits out quiet hours unless a trigger breaks
-// through, and sends only when an item or the stop still stands. A quiet window replaces the live
-// notice or starts one. Any notice waits while a client shows nixie or a call is live.
+// through. A client that shows nixie holds back all but a quiet replacement, and a live call holds
+// back every send.
 export function pickPlan(facts: PlanFacts): Plan {
   const plan = pickShownPlan(facts);
 

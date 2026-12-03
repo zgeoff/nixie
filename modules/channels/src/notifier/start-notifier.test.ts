@@ -66,7 +66,7 @@ async function setupTest() {
       return Promise.resolve({ count: world.count, isStopStanding: world.isStopStanding });
     },
     isPresent: () => world.isPresent,
-    readIsCallLive: () => Promise.resolve(world.isCallLive),
+    probeCallLive: () => Promise.resolve(world.isCallLive),
     readQuietEndMs: async () => {
       const onRead = world.onRead;
 
