@@ -14,6 +14,7 @@ function setupTest() {
   mkdirSync(join(directory, 'apps', 'server'), { recursive: true });
 
   return {
+    outputPath: join(directory, 'output'),
     repoPath: directory,
     scriptPath: join(import.meta.dir, 'write-sandbox-manifest.ts'),
   };
@@ -27,6 +28,7 @@ test('it writes the manifest of the digests that the build steps gave, under the
     .env({
       PATH: process.env['PATH'] ?? '',
       REGISTRY: 'localhost:5000',
+      GITHUB_OUTPUT: ctx.outputPath,
       STEPS: JSON.stringify({
         'setup-buildx': { outputs: {} },
         fetch: { outputs: { digest: 'sha256:bb22' } },
@@ -46,6 +48,10 @@ test('it writes the manifest of the digests that the build steps gave, under the
   expect(readFileSync(join(ctx.repoPath, 'apps', 'server', 'sandbox-manifest.json'), 'utf8')).toBe(
     '{"conversation":"localhost:5000/nixie-conversation@sha256:aa11","fetch":"localhost:5000/nixie-fetch@sha256:bb22","code":"localhost:5000/nixie-code@sha256:dd44","codex":"localhost:5000/nixie-codex@sha256:ee55","computer":"localhost:5000/nixie-computer@sha256:ab99","render":"localhost:5000/nixie-render@sha256:ba88"}\n',
   );
+
+  expect(readFileSync(ctx.outputPath, 'utf8')).toBe(
+    'json={"conversation":"localhost:5000/nixie-conversation@sha256:aa11","fetch":"localhost:5000/nixie-fetch@sha256:bb22","code":"localhost:5000/nixie-code@sha256:dd44","codex":"localhost:5000/nixie-codex@sha256:ee55","computer":"localhost:5000/nixie-computer@sha256:ab99","render":"localhost:5000/nixie-render@sha256:ba88"}\n',
+  );
 });
 
 test('it fails when no build step gave the digest of a key', async () => {
@@ -56,6 +62,7 @@ test('it fails when no build step gave the digest of a key', async () => {
     .env({
       PATH: process.env['PATH'] ?? '',
       REGISTRY: 'localhost:5000',
+      GITHUB_OUTPUT: ctx.outputPath,
       STEPS: JSON.stringify({ conversation: { outputs: { digest: 'sha256:aa11' } } }),
     })
     .nothrow()

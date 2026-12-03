@@ -35,7 +35,7 @@ test('it lists each pinned image in the summary when every tag resolves to its p
       '  proxy:',
       `    image: caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}`,
       '  nixie:',
-      `    image: ghcr.io/heynixie/nixie:0.58.0@sha256:${'b'.repeat(64)}`,
+      `    image: ghcr.io/zgeoff/nixie:0.58.0@sha256:${'b'.repeat(64)}`,
       '',
     ].join('\n'),
   );
@@ -47,7 +47,7 @@ test('it lists each pinned image in the summary when every tag resolves to its p
           'buildx',
           'imagetools',
           'inspect',
-          'caddy:2.11.7-alpine',
+          `caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}`,
           '--format',
           '{{json .Manifest.Digest}}',
         ],
@@ -58,7 +58,7 @@ test('it lists each pinned image in the summary when every tag resolves to its p
           'buildx',
           'imagetools',
           'inspect',
-          'ghcr.io/heynixie/nixie:0.58.0',
+          'ghcr.io/zgeoff/nixie:0.58.0',
           '--format',
           '{{json .Manifest.Digest}}',
         ],
@@ -76,16 +76,16 @@ test('it lists each pinned image in the summary when every tag resolves to its p
   expect(result.exitCode).toBe(0);
 
   expect(readFileSync(ctx.summaryPath, 'utf8')).toBe(
-    `caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}\nghcr.io/heynixie/nixie:0.58.0@sha256:${'b'.repeat(64)}\n`,
+    `caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}\nghcr.io/zgeoff/nixie:0.58.0@sha256:${'b'.repeat(64)}\n`,
   );
 });
 
-test('it fails, naming both digests, when a tag resolves to another digest', async () => {
+test('it fails, naming both digests, when a release tag of nixie resolves to another digest', async () => {
   const ctx = setupTest();
 
   writeFileSync(
     join(ctx.repoPath, 'deploy', 'compose', 'compose.yaml'),
-    `services:\n  proxy:\n    image: caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}\n`,
+    `services:\n  nixie:\n    image: ghcr.io/zgeoff/nixie:0.58.0@sha256:${'a'.repeat(64)}\n`,
   );
 
   createStubBin(ctx.binPath, 'docker', {
@@ -95,7 +95,7 @@ test('it fails, naming both digests, when a tag resolves to another digest', asy
           'buildx',
           'imagetools',
           'inspect',
-          'caddy:2.11.7-alpine',
+          'ghcr.io/zgeoff/nixie:0.58.0',
           '--format',
           '{{json .Manifest.Digest}}',
         ],
@@ -113,10 +113,70 @@ test('it fails, naming both digests, when a tag resolves to another digest', asy
   expect(result.exitCode).toBe(1);
 
   expect(result.stdout.toString()).toBe(
-    `::error::caddy:2.11.7-alpine resolves to sha256:${'c'.repeat(64)}, and compose.yaml pins sha256:${'a'.repeat(64)}\n`,
+    `::error::ghcr.io/zgeoff/nixie:0.58.0 resolves to sha256:${'c'.repeat(64)}, and compose.yaml pins sha256:${'a'.repeat(64)}\n`,
   );
 
   expect(readFileSync(ctx.summaryPath, 'utf8')).toBe('');
+});
+
+test('it passes a third-party tag that its upstream pushed again, while the pinned digest exists', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    join(ctx.repoPath, 'deploy', 'compose', 'compose.yaml'),
+    `services:\n  proxy:\n    image: caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}\n`,
+  );
+
+  createStubBin(ctx.binPath, 'docker');
+
+  const result = await $`${process.execPath} ${ctx.scriptPath}`
+    .cwd(ctx.repoPath)
+    .env({ PATH: ctx.binPath, GITHUB_STEP_SUMMARY: ctx.summaryPath })
+    .nothrow()
+    .quiet();
+
+  expect(result.exitCode).toBe(0);
+
+  expect(readStubCalls(ctx.binPath).map((call) => call.argv[3])).toStrictEqual([
+    `caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}`,
+  ]);
+});
+
+test('it fails when the registry no longer holds the pinned digest of a third-party image', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(
+    join(ctx.repoPath, 'deploy', 'compose', 'compose.yaml'),
+    `services:\n  proxy:\n    image: caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}\n`,
+  );
+
+  createStubBin(ctx.binPath, 'docker', {
+    answers: [
+      {
+        args: [
+          'buildx',
+          'imagetools',
+          'inspect',
+          `caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}`,
+          '--format',
+          '{{json .Manifest.Digest}}',
+        ],
+        exitCode: 1,
+      },
+    ],
+  });
+
+  const result = await $`${process.execPath} ${ctx.scriptPath}`
+    .cwd(ctx.repoPath)
+    .env({ PATH: ctx.binPath, GITHUB_STEP_SUMMARY: ctx.summaryPath })
+    .nothrow()
+    .quiet();
+
+  expect(result.exitCode).toBe(1);
+
+  expect(result.stdout.toString()).toBe(
+    `::error::caddy:2.11.7-alpine no longer holds the pinned digest sha256:${'a'.repeat(64)}\n`,
+  );
 });
 
 test('it fails when the recipe names an image without a digest', async () => {
@@ -141,7 +201,7 @@ test('it fails when the recipe names an image without a digest', async () => {
           'buildx',
           'imagetools',
           'inspect',
-          'caddy:2.11.7-alpine',
+          `caddy:2.11.7-alpine@sha256:${'a'.repeat(64)}`,
           '--format',
           '{{json .Manifest.Digest}}',
         ],
@@ -185,7 +245,7 @@ test('it inspects an image that two services pin only once', async () => {
           'buildx',
           'imagetools',
           'inspect',
-          'busybox:1.37',
+          `busybox:1.37@sha256:${'d'.repeat(64)}`,
           '--format',
           '{{json .Manifest.Digest}}',
         ],
@@ -206,7 +266,7 @@ test('it inspects an image that two services pin only once', async () => {
         'buildx',
         'imagetools',
         'inspect',
-        'busybox:1.37',
+        `busybox:1.37@sha256:${'d'.repeat(64)}`,
         '--format',
         '{{json .Manifest.Digest}}',
       ],

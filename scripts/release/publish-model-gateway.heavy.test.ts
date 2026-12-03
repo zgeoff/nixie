@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStubBin, readStubCalls } from '@zgeoff/testing/bin';
@@ -13,83 +13,56 @@ function setupTest() {
   });
 
   const summaryPath = join(directory, 'summary');
-  const runnerTemp = join(directory, 'runner-temp');
+  const binaryPath = join(directory, 'model-gateway-linux-x64');
 
-  mkdirSync(runnerTemp);
   writeFileSync(summaryPath, '');
+  writeFileSync(binaryPath, 'invented binary');
 
   return {
-    runnerTemp,
+    digest: '1352774f1a9f8522babf237e03a2293c5c11383a82a2b750bd06ee916a1f813e',
+    binaryPath,
     binPath: join(directory, 'bin'),
     summaryPath,
     scriptPath: join(import.meta.dir, 'publish-model-gateway.ts'),
+    run: (expectedDigest: string) =>
+      $`${process.execPath} ${join(import.meta.dir, 'publish-model-gateway.ts')}`
+        .env({
+          PATH: join(directory, 'bin'),
+          TAG: 'v0.59.0',
+          BINARY: binaryPath,
+          EXPECTED_SHA256: expectedDigest,
+          GITHUB_STEP_SUMMARY: summaryPath,
+        })
+        .nothrow()
+        .quiet(),
   };
 }
 
-test('it builds the release binary and uploads it in place of an earlier attempt', async () => {
+test('it uploads the built binary in place of an earlier attempt, and writes its sha256', async () => {
   const ctx = setupTest();
 
-  // the binary that the stubbed build would write
-  writeFileSync(join(ctx.runnerTemp, 'model-gateway-linux-x64'), 'invented binary');
-  createStubBin(ctx.binPath, 'bun');
   createStubBin(ctx.binPath, 'gh');
 
-  const result = await $`${process.execPath} ${ctx.scriptPath}`
-    .env({
-      PATH: ctx.binPath,
-      TAG: 'v0.59.0',
-      RUNNER_TEMP: ctx.runnerTemp,
-      GITHUB_STEP_SUMMARY: ctx.summaryPath,
-    })
-    .nothrow()
-    .quiet();
+  const result = await ctx.run(ctx.digest);
 
   expect(result.exitCode).toBe(0);
 
   expect(readStubCalls(ctx.binPath)).toMatchObject([
-    {
-      name: 'bun',
-      argv: [
-        'build',
-        '--compile',
-        '--target=bun-linux-x64',
-        '--define',
-        'NIXIE_TEST_BUILD=false',
-        'apps/model-gateway/src/main.ts',
-        '--outfile',
-        `${ctx.runnerTemp}/model-gateway-linux-x64`,
-      ],
-    },
-    {
-      name: 'gh',
-      argv: [
-        'release',
-        'upload',
-        'v0.59.0',
-        `${ctx.runnerTemp}/model-gateway-linux-x64`,
-        '--clobber',
-      ],
-    },
+    { name: 'gh', argv: ['release', 'upload', 'v0.59.0', ctx.binaryPath, '--clobber'] },
   ]);
-});
-
-test('it writes the binary sha256 to the summary', async () => {
-  const ctx = setupTest();
-
-  writeFileSync(join(ctx.runnerTemp, 'model-gateway-linux-x64'), 'invented binary');
-  createStubBin(ctx.binPath, 'bun');
-  createStubBin(ctx.binPath, 'gh');
-
-  await $`${process.execPath} ${ctx.scriptPath}`
-    .env({
-      PATH: ctx.binPath,
-      TAG: 'v0.59.0',
-      RUNNER_TEMP: ctx.runnerTemp,
-      GITHUB_STEP_SUMMARY: ctx.summaryPath,
-    })
-    .quiet();
 
   expect(readFileSync(ctx.summaryPath, 'utf8')).toBe(
-    'model-gateway-linux-x64 sha256: 1352774f1a9f8522babf237e03a2293c5c11383a82a2b750bd06ee916a1f813e\n',
+    `model-gateway-linux-x64 sha256: ${ctx.digest}\n`,
   );
+});
+
+test('it uploads nothing when the binary is not the one its build job hashed', async () => {
+  const ctx = setupTest();
+
+  createStubBin(ctx.binPath, 'gh');
+
+  const result = await ctx.run('f'.repeat(64));
+
+  expect(result.exitCode).toBe(1);
+  expect(readStubCalls(ctx.binPath)).toStrictEqual([]);
 });

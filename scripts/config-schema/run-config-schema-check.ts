@@ -1,13 +1,14 @@
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
+import { parsePullRequestEvent } from '../lib/parse-pull-request-event.ts';
 import { parseStepCommand } from '../lib/parse-step-command.ts';
 import { runIntoSummary } from '../lib/run-into-summary.ts';
 import { runProgram } from '../run-program.ts';
 
 // Checks the pull request's config schema against its base's; a base that holds no schema yet
-// leaves the check nothing to compare.
+// leaves the check nothing to compare. Off a pull request there is no base, so the check passes.
 async function runCLI(): Promise<void> {
   const command = parseStepCommand('run-config-schema-check.ts', [], process.argv.slice(2));
 
@@ -19,9 +20,20 @@ async function runCLI(): Promise<void> {
     return;
   }
 
-  const base = getStepEnv(process.env, 'BASE');
-  const title = getStepEnv(process.env, 'TITLE');
   const summaryPath = getStepEnv(process.env, 'GITHUB_STEP_SUMMARY');
+
+  if (getStepEnv(process.env, 'GITHUB_EVENT_NAME') !== 'pull_request') {
+    appendFileSync(summaryPath, 'No pull request, so there is no base to compare with.\n');
+
+    return;
+  }
+
+  const pullRequest = parsePullRequestEvent(
+    readFileSync(getStepEnv(process.env, 'GITHUB_EVENT_PATH'), 'utf8'),
+  );
+
+  const base = pullRequest.base;
+  const title = pullRequest.title;
   const check = ['bun', 'apps/server/src/run-config-schema-check.ts'];
 
   const io = {

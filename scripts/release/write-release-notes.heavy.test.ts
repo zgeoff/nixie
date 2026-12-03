@@ -49,7 +49,7 @@ test('it checks both against the last release and appends the images to the note
   createStubBin(ctx.binPath, 'git', {
     answers: [
       {
-        args: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'a1b2c3^'],
+        args: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'v0.59.0^'],
         stdout: 'v0.58.0\n',
       },
       { args: ['show', 'v0.58.0:apps/server/config.schema.json'], stdout: '{"type":"object"}\n' },
@@ -64,7 +64,6 @@ test('it checks both against the last release and appends the images to the note
     .env({
       PATH: ctx.binPath,
       TAG: 'v0.59.0',
-      SHA: 'a1b2c3',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
         '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
@@ -81,7 +80,7 @@ test('it checks both against the last release and appends the images to the note
 
   expect(readStubCalls(ctx.binPath)).toMatchObject([
     { name: 'gh', argv: ['release', 'view', 'v0.59.0', '--json', 'body', '--jq', '.body'] },
-    { name: 'git', argv: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'a1b2c3^'] },
+    { name: 'git', argv: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'v0.59.0^'] },
     { name: 'git', argv: ['show', 'v0.58.0:apps/server/config.schema.json'] },
     {
       name: 'bash',
@@ -144,7 +143,6 @@ test('it outputs both summaries as one-line JSON', async () => {
     .env({
       PATH: ctx.binPath,
       TAG: 'v0.59.0',
-      SHA: 'a1b2c3',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
         '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
@@ -185,7 +183,6 @@ test('it appends each image to the release notes and the summary', async () => {
     .env({
       PATH: ctx.binPath,
       TAG: 'v0.59.0',
-      SHA: 'a1b2c3',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
         '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
@@ -225,7 +222,7 @@ test('it runs both checks with nothing to compare before the first release', asy
 
   createStubBin(ctx.binPath, 'git', {
     answers: [
-      { args: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'a1b2c3^'], exitCode: 128 },
+      { args: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'v0.1.0^'], exitCode: 128 },
       { args: [] },
     ],
   });
@@ -237,7 +234,6 @@ test('it runs both checks with nothing to compare before the first release', asy
     .env({
       PATH: ctx.binPath,
       TAG: 'v0.1.0',
-      SHA: 'a1b2c3',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
         '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
@@ -254,7 +250,7 @@ test('it runs both checks with nothing to compare before the first release', asy
 
   expect(readStubCalls(ctx.binPath)).toMatchObject([
     { name: 'gh', argv: ['release', 'view', 'v0.1.0', '--json', 'body', '--jq', '.body'] },
-    { name: 'git', argv: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'a1b2c3^'] },
+    { name: 'git', argv: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'v0.1.0^'] },
     {
       name: 'bun',
       argv: [
@@ -292,7 +288,7 @@ test('it checks the config schema with nothing to compare when the last release 
   createStubBin(ctx.binPath, 'git', {
     answers: [
       {
-        args: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'a1b2c3^'],
+        args: ['describe', '--tags', '--abbrev=0', '--match', 'v*', 'v0.21.0^'],
         stdout: 'v0.20.0\n',
       },
       { args: ['show', 'v0.20.0:apps/server/config.schema.json'], exitCode: 128 },
@@ -307,7 +303,6 @@ test('it checks the config schema with nothing to compare when the last release 
     .env({
       PATH: ctx.binPath,
       TAG: 'v0.21.0',
-      SHA: 'a1b2c3',
       RUNNER_TEMP: ctx.runnerTemp,
       SANDBOX_MANIFEST:
         '{"conversation":"ghcr.io/heynixie/nixie-conversation@sha256:aa11","fetch":"ghcr.io/heynixie/nixie-fetch@sha256:bb22"}',
