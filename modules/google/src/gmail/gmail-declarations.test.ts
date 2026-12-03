@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { startGmailTools } from '../test-utils/start-gmail-tools';
 import { gmailDeclarations } from './gmail-declarations';
 
@@ -121,7 +122,10 @@ test.each([
 test('it registers every Gmail tool, each result field with a source', async () => {
   const ctx = await startGmailTools();
 
-  const registry = buildToolRegistry(ctx.actions.map((action) => action.tool));
+  const registry = buildToolRegistry(
+    ctx.actions.map((action) => action.tool),
+    testToolTextValues,
+  );
 
   expect(registry.toolNames).toHaveLength(11);
 });

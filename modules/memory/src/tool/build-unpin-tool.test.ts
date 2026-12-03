@@ -3,6 +3,7 @@ import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { readItemShortID, startTestMemory } from '../test-utils';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
 import { buildUnpinTool } from './build-unpin-tool';
@@ -10,7 +11,7 @@ import { buildUnpinTool } from './build-unpin-tool';
 async function setupTest() {
   const memory = await startTestMemory();
 
-  const registry = buildToolRegistry([buildUnpinTool(memory.store)]);
+  const registry = buildToolRegistry([buildUnpinTool(memory.store)], testToolTextValues);
 
   return {
     memory,

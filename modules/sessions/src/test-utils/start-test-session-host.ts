@@ -25,7 +25,11 @@ import {
 import type { ToolDefinition, ToolEndpoint, ToolSource } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import { readTestToolNames, sendTestToolCall } from '@heynixie/tools/test-utils';
+import {
+  readTestToolNames,
+  sendTestToolCall,
+  testToolTextValues,
+} from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 
 interface TestToolResult {
@@ -107,7 +111,12 @@ export async function startTestSessionHost(
   };
 
   const socketDir = join(dataDir, 'tools');
-  const registry = buildToolRegistry(options.tools ?? [], options.sources ?? []);
+
+  const registry = buildToolRegistry(
+    options.tools ?? [],
+    testToolTextValues,
+    options.sources ?? [],
+  );
 
   const endpoint = await startToolEndpoint({
     logger: () => {},

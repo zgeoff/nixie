@@ -6,6 +6,7 @@ import { createPathSource, loadSkillVersions, runSeed } from '@heynixie/definiti
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillReloadAllTool } from './build-skill-reload-all-tool';
@@ -65,16 +66,19 @@ test('it reloads every skill on the list, with a result the output schema accept
     buildPolicy: () => ({ rules: [], tools: [] }),
   });
 
-  const registry = buildToolRegistry([
-    buildSkillReloadAllTool({
-      log: ctx.log,
-      clock: createFakeClock({ startMs: 0 }),
-      readInForce: () => seeded.inForce,
-      runInForceSeed: () => Promise.resolve(),
-      refreshDefinitions: () => Promise.resolve(seeded.inForce),
-      readSkillList: () => ['bird-log', 'tide-tables'],
-    }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildSkillReloadAllTool({
+        log: ctx.log,
+        clock: createFakeClock({ startMs: 0 }),
+        readInForce: () => seeded.inForce,
+        runInForceSeed: () => Promise.resolve(),
+        refreshDefinitions: () => Promise.resolve(seeded.inForce),
+        readSkillList: () => ['bird-log', 'tide-tables'],
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const tool = registry.findTool('skill.reload_all');
 

@@ -3,6 +3,7 @@ import { readRecords } from '@heynixie/log/records';
 import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import type { TestMemoryOptions } from '../test-utils';
 import { readItemShortID, startTestMemory } from '../test-utils';
 import { buildMockProvenance } from '../test-utils/build-mock-provenance';
@@ -11,7 +12,7 @@ import { buildPinTool } from './build-pin-tool';
 async function setupTest(config: TestMemoryOptions = {}) {
   const memory = await startTestMemory(config);
 
-  const registry = buildToolRegistry([buildPinTool(memory.store)]);
+  const registry = buildToolRegistry([buildPinTool(memory.store)], testToolTextValues);
 
   return {
     memory,

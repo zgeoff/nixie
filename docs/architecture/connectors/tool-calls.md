@@ -94,15 +94,27 @@ declaration. The rules are:
   the destinations of this call, which replace the declared ones, and effects, which join the
   declared ones, or a result that ends the call. An approved call runs it again and returns
   `changed` when the destinations differ.
-- A tool whose effects reach outside nixie, such as a write, a send or a spend, runs queued as an
-  action, and every other tool runs direct. A read retried after a crash repeats nothing, so it can
-  run inside the turn.
+- A tool whose effects reach outside nixie, such as a write or a send, runs queued as an action.
+  Every other tool runs direct, a paid tool included, because a paid tool charges its budget inside
+  the call. A read retried after a crash repeats nothing, so it can run inside the turn.
 
 The model sees each listed tool's name, description and input schema, and nothing else, because
 Claude Code shows the model only those three fields. The output schema and the declaration therefore
 stay in the registry. The tool's `_meta`, its MCP annotations and its output schema reach Claude
 Code in the tool list and never reach the model. That holds on the in-process transport and on
 Streamable HTTP servers built on either major version of the MCP SDK.
+
+Tool text can use the variables `{{ owner.name }}` and `{{ owner.nameAtSentenceStart }}`, the same
+two paths that the prompts fill from the config's `owner.name`. The registry fills them once, in the
+description and in each field description of the input schema, when it registers a tool of nixie's
+own. It leaves a `const`, an `enum` and the other values a schema holds as data as written, and a
+backslash before `{{` keeps the braces. Tools that a source supplies, such as the tools of an MCP
+server, pass through as written, and a `{{` in their text neither fills nor throws. A path the
+registry holds no value for stops the server at startup. A test starts nixie with every feature on
+and checks the text of each tool: every input field, in a `$defs` entry too, has a description that
+is not blank, and no text says "the owner" or "the user". An exemption list in
+[`tool-text-exemptions.ts`](../../../apps/server/src/test-utils/tool-text-exemptions.ts) holds each
+tool, field and rule that fails today, and an entry leaves it when its text passes.
 
 ### Tool names
 

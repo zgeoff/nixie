@@ -1,7 +1,7 @@
 import { probeInStepActionPending, runInStepActions } from '@heynixie/actions';
 import { codingActionDeclarations } from '@heynixie/coding';
 import type { InStepActions } from '@heynixie/sessions/turn';
-import { buildToolRegistry } from '@heynixie/tools/registry';
+import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import type { ServerParts } from '../types';
 import { makeAttemptCheck } from './make-attempt-check';
@@ -14,7 +14,10 @@ export function makeInStepActions(parts: ServerParts): InStepActions {
     clock: parts.context.clock,
     definitions: parts.apiContext.definitions,
     decisions: parts.decisions,
-    registry: buildToolRegistry(parts.tools.definitions),
+    registry: buildToolRegistry(
+      parts.tools.definitions,
+      buildToolTextValues(parts.config.owner.name),
+    ),
     findRunnerDeclaration: (tool) => codingActionDeclarations.get(tool) ?? null,
   });
 

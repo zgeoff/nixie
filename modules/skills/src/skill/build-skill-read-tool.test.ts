@@ -6,6 +6,7 @@ import { createPathSource, runSeed } from '@heynixie/definitions';
 import { buildTestTaskSeed } from '@heynixie/definitions/test-utils';
 import { startTestWriter } from '@heynixie/log/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import invariant from 'tiny-invariant';
 import { buildSkillReadTool } from './build-skill-read-tool';
@@ -99,16 +100,19 @@ test('it returns the instructions without their frontmatter and the list of the 
 test("it labels a skill's text and file list as untrusted, and its name and version as the owner's", async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry([
-    buildSkillReadTool({
-      log: ctx.log,
-      clock: createFakeClock({ startMs: 0 }),
-      readInForce: () => null,
-      runInForceSeed: () => Promise.resolve(),
-      refreshDefinitions: () => Promise.resolve(null),
-      readSkillList: () => [],
-    }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildSkillReadTool({
+        log: ctx.log,
+        clock: createFakeClock({ startMs: 0 }),
+        readInForce: () => null,
+        runInForceSeed: () => Promise.resolve(),
+        refreshDefinitions: () => Promise.resolve(null),
+        readSkillList: () => [],
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const tool = registry.findTool('skill.read');
 

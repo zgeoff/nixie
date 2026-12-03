@@ -4,7 +4,7 @@ import { toErrorFields } from '@heynixie/logger';
 import type { Mcp } from '@heynixie/mcp';
 import type { RunStep } from '@heynixie/tasks/task';
 import { startTaskClaimPools } from '@heynixie/tasks/task';
-import { buildToolRegistry } from '@heynixie/tools/registry';
+import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
 import { makeAttemptCheck } from '../action/make-attempt-check';
 import { makeConversationFailureMarker } from '../conversation/make-conversation-failure-marker';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
@@ -62,6 +62,7 @@ export async function startRunners(
 
   const registry = buildToolRegistry(
     [...parts.tools.definitions, parts.tools.actions.logConnector.tool],
+    buildToolTextValues(parts.config.owner.name),
     [makeLazyToolSource(() => options.readMcp()?.tools ?? null)],
   );
 

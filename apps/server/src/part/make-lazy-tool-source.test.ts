@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
 import { buildToolRegistry } from '@heynixie/tools/registry';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import { makeLazyToolSource } from './make-lazy-tool-source';
 
 test('it has no tools before its source starts, and the source tools after', () => {
-  const started = buildToolRegistry([buildMockToolDefinition({ name: 'tracker.item_get' })]);
+  const started = buildToolRegistry(
+    [buildMockToolDefinition({ name: 'tracker.item_get' })],
+    testToolTextValues,
+  );
+
   const slot: { source: typeof started | null } = { source: null };
 
   const lazy = makeLazyToolSource(() =>

@@ -47,6 +47,7 @@ import {
   buildMockToolContext,
   buildMockToolDefinition,
   sendTestToolCall,
+  testToolTextValues,
   withTestToolClient,
 } from '@heynixie/tools/test-utils';
 import { buildScheduleSource } from '@heynixie/triggers/schedule';
@@ -301,7 +302,7 @@ async function setupTest() {
         countTokens: (text) => text.length,
       }),
     startToolEndpoint: async (extraTools: readonly ToolDefinition[] = []) => {
-      const registry = buildToolRegistry([...mockTools, ...extraTools]);
+      const registry = buildToolRegistry([...mockTools, ...extraTools], testToolTextValues);
 
       const endpoint = await startToolEndpoint({
         logger: () => {},

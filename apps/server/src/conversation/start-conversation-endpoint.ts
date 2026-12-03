@@ -23,7 +23,7 @@ import {
   startPageFetches,
 } from '@heynixie/devices';
 import { toErrorFields } from '@heynixie/logger';
-import { buildMcpServersTool, findServerIDClash } from '@heynixie/mcp';
+import { buildMcpServersTool } from '@heynixie/mcp';
 import type { Mcp } from '@heynixie/mcp';
 import type { ConversationMemoryStore, LogIndex } from '@heynixie/memory';
 import { buildRelatedMemoryLookup } from '@heynixie/memory';
@@ -60,7 +60,11 @@ import type {
 } from '@heynixie/tools/definition';
 import { startToolEndpoint } from '@heynixie/tools/endpoint';
 import type { ToolGroupContext, ToolGroupLine } from '@heynixie/tools/groups';
-import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
+import {
+  buildToolRegistry,
+  buildToolTextValues,
+  findToolDeclaration,
+} from '@heynixie/tools/registry';
 import type { ConnectionChoice, WrittenAsk } from '@heynixie/tools/run';
 import invariant from 'tiny-invariant';
 import { readActionCallSource } from '../action/read-action-call-source';
@@ -79,6 +83,7 @@ import { buildTaskStartBounds } from '../task/build-task-start-bounds';
 import type { BuildCodingStart, ServerParts } from '../types';
 import { buildTaskMessaging } from '../utils/build-task-messaging';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
+import { assertNoServerIDClash } from './assert-no-server-id-clash';
 import { buildConversationMemoryTools } from './build-conversation-memory-tools';
 import { buildConversationSkillTools } from './build-conversation-skill-tools';
 import { buildConversationTools } from './build-conversation-tools';
@@ -351,7 +356,6 @@ export async function startConversationEndpoint(
       : [
           buildListenTool({
             log: options.context.log,
-            ownerName: options.config.owner.name,
             ...tools.listen,
           }),
         ];
@@ -475,19 +479,13 @@ export async function startConversationEndpoint(
     buildTaskReportTool(options.context),
   ];
 
-  const clash = findServerIDClash(
-    Object.keys(options.config.mcp?.servers ?? {}),
-    [...definitions, ...tools.callTools, ...tools.testTools].map((definition) => definition.name),
-  );
+  const registered = [...definitions, ...tools.callTools, ...tools.testTools];
 
-  if (clash !== null) {
-    throw new Error(
-      `the mcp server ID ${clash.serverID} is the first segment of the tool ${clash.tool}; rename the server`,
-    );
-  }
+  assertNoServerIDClash(Object.keys(options.config.mcp?.servers ?? {}), registered);
 
   const registry = buildToolRegistry(
-    [...definitions, ...tools.callTools, ...tools.testTools],
+    registered,
+    buildToolTextValues(options.config.owner.name),
     tools.toolSources,
   );
 

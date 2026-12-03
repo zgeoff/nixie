@@ -12,7 +12,7 @@ import { writeTaskControl } from '@heynixie/tasks/task';
 import { seedDefinitionTask, seedOpenDefinitionRun } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildMockToolDefinition } from '@heynixie/tools/test-utils';
+import { buildMockToolDefinition, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
@@ -31,19 +31,22 @@ async function setupTest() {
 
   const bridge = buildActionQueue(actions.context, { ownerName: 'the owner' });
 
-  const registry = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'notes_wipe',
-      execution: 'direct',
-      declaration: { effects: ['export'] },
-    }),
-    buildMockToolDefinition({
-      name: 'test.buy',
-      execution: 'queued',
-      input: { properties: { amount: { type: 'number' } }, required: ['amount'] },
-      declaration: { effects: ['spend'], amount: 'amount' },
-    }),
-  ]);
+  const registry = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'notes_wipe',
+        execution: 'direct',
+        declaration: { effects: ['export'] },
+      }),
+      buildMockToolDefinition({
+        name: 'test.buy',
+        execution: 'queued',
+        input: { properties: { amount: { type: 'number' } }, required: ['amount'] },
+        declaration: { effects: ['spend'], amount: 'amount' },
+      }),
+    ],
+    testToolTextValues,
+  );
 
   const options = {
     registry,

@@ -15,6 +15,7 @@ import {
   buildTestRunSettings,
   buildTestTaskRunners,
 } from '@heynixie/tasks/test-utils';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildActions } from '../test-utils/build-actions';
 import type { TestStep } from '../test-utils/claim-test-step';
@@ -61,6 +62,7 @@ async function setupTest() {
       queue: actions.queue,
       makeDecide: (findDeclaration) => readStarterDecisionPoint(findDeclaration),
       tool: actions.logConnector.tool,
+      textValues: testToolTextValues,
     }),
   );
 

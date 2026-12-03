@@ -10,7 +10,7 @@ import type {
 } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import type { ComputerHandler, ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
 import { waitFor } from '@zgeoff/testing';
@@ -291,7 +291,7 @@ async function setupTest(options: SetupOptions) {
         { tool: name, input, toolUseID: null },
         { ...context.run, tools: built.tools.map((tool) => tool.name) },
         {
-          registry: buildToolRegistry(built.tools),
+          registry: buildToolRegistry(built.tools, testToolTextValues),
           decide: (policyCall) => {
             decisions.push(policyCall.tool);
 

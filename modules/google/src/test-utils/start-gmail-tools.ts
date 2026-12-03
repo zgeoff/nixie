@@ -6,7 +6,7 @@ import type { ToolContext } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ToolCallOptions, ToolRetryOptions } from '@heynixie/tools/run';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import type { TestTriggers } from '@heynixie/triggers/test-utils';
 import type { FetchReply } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
@@ -87,7 +87,7 @@ export async function startGmailTools(options: GmailToolsOptions = {}): Promise<
   const calendarActions = buildCalendarActions(deps);
   const driveActions = buildDriveActions(deps);
   const tools = [...actions, ...calendarActions, ...driveActions].map((action) => action.tool);
-  const registry = buildToolRegistry(tools);
+  const registry = buildToolRegistry(tools, testToolTextValues);
 
   const run = {
     runID: 'run-1',

@@ -6,7 +6,7 @@ import { buildAllowingDecisionPoint, readStarterDecisionPoint } from '@heynixie/
 import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { buildImageTools } from '../image/build-image-tools';
 import type { ImagesConfig } from '../image/images-config-schema';
@@ -67,7 +67,7 @@ export async function startTestImages(options: TestImagesOptions) {
     ...(options.drawTimeoutMs === undefined ? {} : { drawTimeoutMs: options.drawTimeoutMs }),
   });
 
-  const registry = buildToolRegistry(tools);
+  const registry = buildToolRegistry(tools, testToolTextValues);
 
   const budgets: BudgetsContext = {
     log,

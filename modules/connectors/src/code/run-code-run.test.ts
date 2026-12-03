@@ -12,7 +12,7 @@ import { waitForCondition } from '@heynixie/testing';
 import type { ToolImage, ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
-import { parseFencedResult } from '@heynixie/tools/test-utils';
+import { parseFencedResult, testToolTextValues } from '@heynixie/tools/test-utils';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
@@ -87,7 +87,7 @@ async function setupTest() {
     });
 
     const options = {
-      registry: buildToolRegistry([tool]),
+      registry: buildToolRegistry([tool], testToolTextValues),
       decide: buildAllowingDecisionPoint(),
       log,
       definitions: () => ({ snapshotHash: 'sha256:test' }),

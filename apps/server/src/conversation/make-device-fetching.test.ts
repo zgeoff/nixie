@@ -8,7 +8,7 @@ import type { ToolRun } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import type { ToolCallOptions } from '@heynixie/tools/run';
 import { runToolCall } from '@heynixie/tools/run';
-import { buildStubActionQueue } from '@heynixie/tools/test-utils';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import invariant from 'tiny-invariant';
 
 // device.region runs through the policy module's decision point, which judges the host of each
@@ -52,7 +52,7 @@ async function setupTest(rules: readonly RuleEntry[]) {
   });
 
   const toolOptions: ToolCallOptions = {
-    registry: buildToolRegistry(tools),
+    registry: buildToolRegistry(tools, testToolTextValues),
     decide,
     log: ctx.log,
     definitions: ctx.definitions,

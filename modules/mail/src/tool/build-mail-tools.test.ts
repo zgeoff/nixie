@@ -4,6 +4,7 @@ import { buildAllowingDecisionPoint } from '@heynixie/policy/test-utils';
 import { buildTaskSeeder } from '@heynixie/tasks/test-utils';
 import { buildToolRegistry } from '@heynixie/tools/registry';
 import { runToolCall } from '@heynixie/tools/run';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { formatLinkMark } from '@heynixie/wire/text';
 import { z } from 'zod';
 import { parseMail } from '../parse/parse-mail';
@@ -196,7 +197,7 @@ test.each([
       model: { model: 'model-a', profile: 'chat-direct' },
     },
     {
-      registry: buildToolRegistry(buildMailTools(ctx.context, ctx.html)),
+      registry: buildToolRegistry(buildMailTools(ctx.context, ctx.html), testToolTextValues),
       decide: buildAllowingDecisionPoint(),
       log: ctx.context.log,
       definitions: ctx.context.definitions,
@@ -452,7 +453,7 @@ test('#mail.read numbers each link of the text as an ID of the session, and numb
 test('it registers every tool of the module, so each result field has a source', async () => {
   const ctx = await setupTest();
 
-  const registry = buildToolRegistry(buildMailTools(ctx.context, ctx.html));
+  const registry = buildToolRegistry(buildMailTools(ctx.context, ctx.html), testToolTextValues);
 
   expect(registry.toolNames).toStrictEqual([
     'mail.list',

@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import { recallPageLimitBytes } from '@heynixie/wire/text';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -26,6 +27,7 @@ async function setupTest(config: TestMemoryOptions = {}) {
       ownerName: 'the owner',
       defaultZone: 'UTC',
     }),
+    testToolTextValues,
   );
 
   const tool = registry.findTool('memory.recall');

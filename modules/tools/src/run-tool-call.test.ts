@@ -32,6 +32,7 @@ import { buildMockVariantToolDefinition } from './test-utils/build-mock-variant-
 import type { StubActionQueueOptions } from './test-utils/build-stub-action-queue';
 import { buildStubActionQueue } from './test-utils/build-stub-action-queue';
 import { setupTestLog } from './test-utils/setup-test-log';
+import { testToolTextValues } from './test-utils/test-tool-text-values';
 import type { ToolCall, ToolContext, ToolOutcome, ToolSource } from './types';
 import { ToolResultRefusedError } from './types';
 
@@ -63,7 +64,7 @@ interface SetupConfig {
 async function setupTest(config: SetupConfig) {
   const testLog = await setupTestLog({ clock: config.clock });
 
-  const registry = buildToolRegistry(config.tools, config.sources);
+  const registry = buildToolRegistry(config.tools, testToolTextValues, config.sources);
   const queue = buildStubActionQueue(config.queue);
 
   const budgets: BudgetsContext = {
@@ -266,26 +267,29 @@ test('it runs nothing for a call whose tool changed its pin after the call loade
   const pins = { current: 'pin-a' };
 
   const buildPinned = (pinHash: string) =>
-    buildToolRegistry([
-      {
-        ...buildMockToolDefinition({
-          name: 'notes_read',
-          run: () => {
-            runs.push(pinHash);
+    buildToolRegistry(
+      [
+        {
+          ...buildMockToolDefinition({
+            name: 'notes_read',
+            run: () => {
+              runs.push(pinHash);
 
-            return Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } });
+              return Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } });
+            },
+          }),
+          pinHash,
+
+          // a relist moves the pin once the call has loaded its tool
+          clear: () => {
+            pins.current = 'pin-b';
+
+            return Promise.resolve(null);
           },
-        }),
-        pinHash,
-
-        // a relist moves the pin once the call has loaded its tool
-        clear: () => {
-          pins.current = 'pin-b';
-
-          return Promise.resolve(null);
         },
-      },
-    ]).findTool('notes_read');
+      ],
+      testToolTextValues,
+    ).findTool('notes_read');
 
   const tools = new Map([
     ['pin-a', buildPinned('pin-a')],
@@ -330,20 +334,23 @@ test('it runs nothing for a call whose declaration moved to another snapshot whi
   const decisionStarted = Promise.withResolvers<void>();
   const decisionReleased = Promise.withResolvers<void>();
 
-  const tool = buildToolRegistry([
-    {
-      ...buildMockToolDefinition({
-        name: 'notes_read',
-        run: () => {
-          runs.push('ran');
+  const tool = buildToolRegistry(
+    [
+      {
+        ...buildMockToolDefinition({
+          name: 'notes_read',
+          run: () => {
+            runs.push('ran');
 
-          return Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } });
-        },
-      }),
-      pinHash: 'pin-a',
-      definitionsHash: 'sha256:test',
-    },
-  ]).findTool('notes_read');
+            return Promise.resolve({ status: 'ok' as const, result: { text: 'a note' } });
+          },
+        }),
+        pinHash: 'pin-a',
+        definitionsHash: 'sha256:test',
+      },
+    ],
+    testToolTextValues,
+  ).findTool('notes_read');
 
   const ctx = await setupTest({
     tools: [],

@@ -2,17 +2,21 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { buildToolRegistry } from '../build-tool-registry';
 import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definition';
+import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import type { ActionQueue, ToolImage } from '../types';
 import { readQueuedResult } from './read-queued-result';
 
 function setupTest() {
-  const registered = buildToolRegistry([
-    buildMockToolDefinition({
-      name: 'test.screen',
-      execution: 'queued',
-      declaration: { effects: ['send'] },
-    }),
-  ]).findTool('test.screen');
+  const registered = buildToolRegistry(
+    [
+      buildMockToolDefinition({
+        name: 'test.screen',
+        execution: 'queued',
+        declaration: { effects: ['send'] },
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('test.screen');
 
   invariant(registered, 'the tool is registered');
 

@@ -15,6 +15,7 @@ import { buildMockToolDefinition } from '../test-utils/build-mock-tool-definitio
 import { buildMockVariantToolDefinition } from '../test-utils/build-mock-variant-tool-definition';
 import { buildStubActionQueue } from '../test-utils/build-stub-action-queue';
 import { setupTestLog } from '../test-utils/setup-test-log';
+import { testToolTextValues } from '../test-utils/test-tool-text-values';
 import type { PaidTool, ToolContext, ToolDefinition, ToolOutcome, ToolRun } from '../types';
 import { ToolResultRefusedError } from '../types';
 import { runApprovedCall } from './run-approved-call';
@@ -73,23 +74,23 @@ async function setupTest(outcome?: ToolOutcome, paid?: PaidTool, toolName = 'not
   });
 
   // a tool whose pin can move is read from a source, as a proxied tool is
-  const registry = buildToolRegistry(
-    [],
-    [
-      {
-        toolNames: () => [names.current],
-        findTool: (name) =>
-          buildToolRegistry([
+  const registry = buildToolRegistry([], testToolTextValues, [
+    {
+      toolNames: () => [names.current],
+      findTool: (name) =>
+        buildToolRegistry(
+          [
             {
               ...tool,
               name: names.current,
               pinHash: pin.current,
               definitionsHash: snapshot.declaredBy,
             },
-          ]).findTool(name),
-      },
-    ],
-  );
+          ],
+          testToolTextValues,
+        ).findTool(name),
+    },
+  ]);
 
   const budgets: BudgetsContext = {
     log: testLog.log,
@@ -308,7 +309,7 @@ test("it marks the result of an approved variant call with the sources of that v
     run: () => Promise.resolve({ status: 'ok', result: { text: 'a page said hello' } }),
   });
 
-  const registry = buildToolRegistry([tool]);
+  const registry = buildToolRegistry([tool], testToolTextValues);
 
   const options: ToolCallOptions = {
     registry,

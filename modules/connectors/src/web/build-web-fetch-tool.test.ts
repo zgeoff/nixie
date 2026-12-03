@@ -3,6 +3,7 @@ import { writeRecords } from '@heynixie/log/records';
 import { waitForCondition } from '@heynixie/testing';
 import type { ToolImage } from '@heynixie/tools/definition';
 import { buildToolRegistry } from '@heynixie/tools/registry';
+import { testToolTextValues } from '@heynixie/tools/test-utils';
 import type { PageReply } from '@heynixie/wire/fetch';
 import { createFakeClock } from '@zgeoff/testing/clock';
 import { sql } from 'kysely';
@@ -1224,23 +1225,26 @@ test('it returns the reason the bot protection blocked a page in a result the sc
 
   onTestFinished(() => fetchSandbox.stop());
 
-  const registered = buildToolRegistry([
-    buildWebFetchTool(fetchSandbox.readPage, {
-      log: ctx.log,
-      textBytes: 20_000,
-      linkPathChars: 24,
-      pageStoreBytes: 20_971_520,
-      imageLongEdge: 1568,
-      backoff: ctx.backoff,
-      backoffWaitMs: 5000,
-      cacheMs: 0,
-      findSecret: () => null,
-      isOwnerTyped: () => Promise.resolve(false),
-      logger: () => {},
-      secretTypedURLCovers: 'redirects',
-      clock: ctx.clock,
-    }),
-  ]).findTool('web.fetch');
+  const registered = buildToolRegistry(
+    [
+      buildWebFetchTool(fetchSandbox.readPage, {
+        log: ctx.log,
+        textBytes: 20_000,
+        linkPathChars: 24,
+        pageStoreBytes: 20_971_520,
+        imageLongEdge: 1568,
+        backoff: ctx.backoff,
+        backoffWaitMs: 5000,
+        cacheMs: 0,
+        findSecret: () => null,
+        isOwnerTyped: () => Promise.resolve(false),
+        logger: () => {},
+        secretTypedURLCovers: 'redirects',
+        clock: ctx.clock,
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('web.fetch');
 
   invariant(registered);
 
@@ -1292,23 +1296,26 @@ test('it returns a page result that the registry checks against the output schem
     blocked: null,
   };
 
-  const registered = buildToolRegistry([
-    buildWebFetchTool(() => Promise.resolve(reply), {
-      log: ctx.log,
-      textBytes: 20_000,
-      linkPathChars: 24,
-      pageStoreBytes: 20_971_520,
-      imageLongEdge: 1568,
-      backoff: ctx.backoff,
-      backoffWaitMs: 5000,
-      cacheMs: 0,
-      findSecret: () => null,
-      isOwnerTyped: () => Promise.resolve(false),
-      logger: () => {},
-      secretTypedURLCovers: 'redirects',
-      clock: ctx.clock,
-    }),
-  ]).findTool('web.fetch');
+  const registered = buildToolRegistry(
+    [
+      buildWebFetchTool(() => Promise.resolve(reply), {
+        log: ctx.log,
+        textBytes: 20_000,
+        linkPathChars: 24,
+        pageStoreBytes: 20_971_520,
+        imageLongEdge: 1568,
+        backoff: ctx.backoff,
+        backoffWaitMs: 5000,
+        cacheMs: 0,
+        findSecret: () => null,
+        isOwnerTyped: () => Promise.resolve(false),
+        logger: () => {},
+        secretTypedURLCovers: 'redirects',
+        clock: ctx.clock,
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('web.fetch');
 
   invariant(registered);
 
@@ -1342,23 +1349,26 @@ test.each([
 ])('it checks an input that names %s against the input schema', async (_, input, isValid) => {
   const ctx = await setupTest();
 
-  const registered = buildToolRegistry([
-    buildWebFetchTool(mock(), {
-      log: ctx.log,
-      textBytes: 20_000,
-      linkPathChars: 24,
-      pageStoreBytes: 20_971_520,
-      imageLongEdge: 1568,
-      backoff: ctx.backoff,
-      backoffWaitMs: 5000,
-      cacheMs: 0,
-      findSecret: () => null,
-      isOwnerTyped: () => Promise.resolve(false),
-      logger: () => {},
-      secretTypedURLCovers: 'redirects',
-      clock: ctx.clock,
-    }),
-  ]).findTool('web.fetch');
+  const registered = buildToolRegistry(
+    [
+      buildWebFetchTool(mock(), {
+        log: ctx.log,
+        textBytes: 20_000,
+        linkPathChars: 24,
+        pageStoreBytes: 20_971_520,
+        imageLongEdge: 1568,
+        backoff: ctx.backoff,
+        backoffWaitMs: 5000,
+        cacheMs: 0,
+        findSecret: () => null,
+        isOwnerTyped: () => Promise.resolve(false),
+        logger: () => {},
+        secretTypedURLCovers: 'redirects',
+        clock: ctx.clock,
+      }),
+    ],
+    testToolTextValues,
+  ).findTool('web.fetch');
 
   invariant(registered);
 
@@ -1623,7 +1633,7 @@ test('it is a tool the registry accepts', async () => {
     clock: ctx.clock,
   });
 
-  expect(() => buildToolRegistry([tool])).not.toThrow();
+  expect(() => buildToolRegistry([tool], testToolTextValues)).not.toThrow();
 });
 
 test('it reads part 2 of a page longer than one part by its page ID, with no new sandbox, and the same text each time', async () => {

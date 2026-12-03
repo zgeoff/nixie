@@ -14,11 +14,12 @@ export interface PromptReadContext {
 export function buildPromptReadTool(context: PromptReadContext): ToolDefinition {
   return {
     name: 'prompt.read',
-    description:
-      "Reads one of nixie's built-in prompts: each part's built-in text, the default template " +
-      'that arranges the parts, the {{ path }} values each part and the template may read, and ' +
-      "the override of each from the owner's definitions in force. Read a prompt before you " +
+    description: [
+      "Reads one of nixie's built-in prompts: each part's built-in text, the default template ",
+      String.raw`that arranges the parts, the \{{ path }} values each part and the template may read, and `,
+      "the override of each from the owner's definitions in force. Read a prompt before you ",
       'propose an override of it, so the proposal starts from the real text.',
+    ].join(''),
     input: {
       type: 'object',
       properties: {

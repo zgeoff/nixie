@@ -15,3 +15,4 @@ export { renderSystemMessage } from '../../backup/render-system-message';
 export { stripLinkMarks } from '../../link/strip-link-marks';
 export { recallPageLimitBytes } from '../../backup/recall-page-limit-bytes';
 export { toolOutputLimitTokens } from '../../backup/tool-output-limit-tokens';
+export { templatePathPattern } from '../../backup/template-path-pattern';
