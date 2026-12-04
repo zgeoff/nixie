@@ -9,6 +9,7 @@ import { createPassword } from './create-password';
 import { isFillUnsent } from './is-fill-unsent';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
+import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -64,8 +65,9 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
 
   const filled = await run.options.service.fillEntry(
     { account, expectedVersion: entry.version },
-    (secret) =>
-      run.options.computer.computer.call({
+    async (secret) => ({
+      secret,
+      called: await run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
         ...buildFillScans(run.scans, {
           secrets: [secret],
@@ -84,6 +86,7 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
           submit: { element: input.submit },
         },
       }),
+    }),
   );
 
   if (filled.kind !== 'filled') {
@@ -92,13 +95,14 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     return refuseAccount('ENTRY_CHANGED', `${account} changed, so nothing was filled. Ask again`);
   }
 
-  const sorted = sortCallResult(filled.result);
-  const isUnsent = isFillUnsent(filled.result);
+  const held = [filled.result.secret];
+  const sorted = sortCallResult(filled.result.called);
+  const isUnsent = isFillUnsent(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return isUnsent
-      ? await removeUnsent(run, account, sorted.result)
-      : keepPending(sorted.result, account);
+    const refused = redactHeldSecrets(sorted.result, held);
+
+    return isUnsent ? await removeUnsent(run, account, refused) : keepPending(refused, account);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -108,23 +112,24 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  // the dump of a refusal is taken while the entry still holds its password, which the redaction
-  // pass then dots out
   await writeFillFailureRecord(run, {
     tool: 'account.sign_up',
     account,
     reply: sorted.reply,
-    extraSecrets: [],
+    heldSecrets: held,
   });
 
-  const result = pickFillResult(sorted.reply, {
-    tool: 'account.sign_up',
-    tab: input.tab,
-    account,
-    isAssistantOwned: true,
-    isMailOn: run.options.isMailOn,
-    ownerName: run.options.ownerName,
-  });
+  const result = redactHeldSecrets(
+    pickFillResult(sorted.reply, {
+      tool: 'account.sign_up',
+      tab: input.tab,
+      account,
+      isAssistantOwned: true,
+      isMailOn: run.options.isMailOn,
+      ownerName: run.options.ownerName,
+    }),
+    held,
+  );
 
   if (!sorted.reply.ok) {
     return isUnsent ? await removeUnsent(run, account, result) : keepPending(result, account);

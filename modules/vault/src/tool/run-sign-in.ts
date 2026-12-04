@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { pickFillResult } from './pick-fill-result';
+import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -36,8 +37,9 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
 
   const filled = await run.options.service.fillEntry(
     { account: input.account, expectedVersion: run.expectation.version },
-    (secret) =>
-      run.options.computer.computer.call({
+    async (secret) => ({
+      secret,
+      called: await run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
         ...buildFillScans(run.scans, {
           secrets: [secret],
@@ -58,6 +60,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
           submit: { element: input.submit },
         },
       }),
+    }),
   );
 
   if (filled.kind === 'not_found') {
@@ -71,10 +74,11 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const sorted = sortCallResult(filled.result);
+  const held = [filled.result.secret];
+  const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return sorted.result;
+    return redactHeldSecrets(sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -88,7 +92,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     tool: 'account.sign_in',
     account: input.account,
     reply: sorted.reply,
-    extraSecrets: [],
+    heldSecrets: held,
   });
 
   // the first sign-in that the site took makes a pending entry ready
@@ -96,12 +100,15 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     await run.options.service.readyEntry(input.account);
   }
 
-  return pickFillResult(sorted.reply, {
-    tool: 'account.sign_in',
-    tab: input.tab,
-    account: input.account,
-    isAssistantOwned: entry.isAssistantOwned,
-    isMailOn: run.options.isMailOn,
-    ownerName: run.options.ownerName,
-  });
+  return redactHeldSecrets(
+    pickFillResult(sorted.reply, {
+      tool: 'account.sign_in',
+      tab: input.tab,
+      account: input.account,
+      isAssistantOwned: entry.isAssistantOwned,
+      isMailOn: run.options.isMailOn,
+      ownerName: run.options.ownerName,
+    }),
+    held,
+  );
 }

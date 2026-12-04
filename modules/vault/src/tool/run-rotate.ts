@@ -1,12 +1,12 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
-import { redactSecretsInObject } from '../guard/redact-secrets-in-object';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { createPassword } from './create-password';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
+import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
 import { writeFillFailureRecord } from './write-fill-failure-record';
 
@@ -46,8 +46,9 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
 
   const filled = await run.options.service.fillEntry(
     { account: input.account, expectedVersion: run.expectation.version },
-    (secret) =>
-      run.options.computer.computer.call({
+    async (secret) => ({
+      secret,
+      called: await run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
         ...buildFillScans(run.scans, {
           secrets: [secret, next],
@@ -66,6 +67,7 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
           submit: { element: input.submit },
         },
       }),
+    }),
   );
 
   if (filled.kind === 'not_found') {
@@ -79,10 +81,11 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const sorted = sortCallResult(filled.result);
+  const held = [filled.result.secret, next];
+  const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return sorted.result;
+    return redactHeldSecrets(sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -96,23 +99,23 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     tool: 'account.rotate',
     account: input.account,
     reply: sorted.reply,
-    extraSecrets: [next],
+    heldSecrets: held,
   });
 
-  const result = pickFillResult(sorted.reply, {
-    tool: 'account.rotate',
-    tab: input.tab,
-    account: input.account,
-    isAssistantOwned: true,
-    isMailOn: run.options.isMailOn,
-    ownerName: run.options.ownerName,
-  });
+  const result = redactHeldSecrets(
+    pickFillResult(sorted.reply, {
+      tool: 'account.rotate',
+      tab: input.tab,
+      account: input.account,
+      isAssistantOwned: true,
+      isMailOn: run.options.isMailOn,
+      ownerName: run.options.ownerName,
+    }),
+    held,
+  );
 
   if (result.result['status'] !== 'changed') {
-    return {
-      ...result,
-      result: { ...redactSecretsInObject(result.result, [next]), account: input.account },
-    };
+    return { ...result, result: { ...result.result, account: input.account } };
   }
 
   const updated = await run.options.service.updateEntry({

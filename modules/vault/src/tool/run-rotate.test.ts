@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readdir, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readRecords } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
 import { getTestDumpFolder, startTestAccountTools } from '../test-utils';
@@ -159,6 +160,65 @@ test('it keeps the discarded new password out of the dump of a rotate that faile
   const html = await files.get('frame-0.html')?.text();
 
   expect([html, html?.includes(sent)]).toStrictEqual(['•••••••• ••••••••', false]);
+});
+
+test('it keeps the old password out of the result, the record and the dump when the vault password changed during the rotate', async () => {
+  const ctx = await setupTest();
+  const entry = await ctx.addEntry(true);
+
+  const report = { ...ctx.report, error: `the page said ${ctx.old}` };
+
+  ctx.guest.state.answerFill = async () => {
+    await ctx.api.vault.updateEntry({
+      account: entry.account,
+      group: undefined,
+      password: 'Edited-by-the-user-5521',
+      guard: () => Promise.resolve(true),
+    });
+
+    ctx.guest.state.inspectReply = {
+      kind: 'inspected',
+      ok: true,
+      report,
+      dump: { files: [{ name: 'frame-0.html', base64: Buffer.from(ctx.old).toString('base64') }] },
+    };
+
+    return {
+      ...ctx.signedIn,
+      isNavigated: false,
+      report,
+      page: { ...ctx.signedIn.page, text: `Your current password ${ctx.old} is wrong` },
+    };
+  };
+
+  const response = await ctx.runCall('account.rotate', entry.input);
+
+  const [failed] = await readRecords(ctx.api.context.log, {
+    afterSequence: 0,
+    kinds: ['account.fill_failed'],
+    order: 'newest',
+    limit: 1,
+  });
+
+  invariant(failed, 'a fill_failed record was written');
+
+  const folder = getTestDumpFolder(ctx.api);
+
+  const [name] = await readdir(folder);
+
+  invariant(name, 'a dump was written');
+
+  const packed = await Bun.file(join(folder, name)).bytes();
+
+  const files = await new Bun.Archive(Bun.zstdDecompressSync(packed)).files();
+
+  const html = await files.get('frame-0.html')?.text();
+
+  expect([
+    JSON.stringify(response).includes(ctx.old),
+    JSON.stringify(failed.record).includes(ctx.old),
+    html,
+  ]).toStrictEqual([false, false, '••••••••']);
 });
 
 test('it refuses NOT_OWN_ACCOUNT before any card for an entry the assistant did not make', async () => {

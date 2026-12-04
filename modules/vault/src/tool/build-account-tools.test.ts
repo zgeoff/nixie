@@ -261,6 +261,29 @@ test('it dots out the password a page echoes in the text of its page after', asy
   expect(JSON.stringify(response)).not.toContain(ctx.password);
 });
 
+test('it dots out the password a page echoes after the vault password changed during the sign-in', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.prepareReady('account.sign_in', ctx.signInInput);
+
+  ctx.guest.state.answerFill = async () => {
+    await ctx.api.vault.updateEntry({
+      account: ctx.signInInput.account,
+      group: undefined,
+      password: 'Edited-by-the-user-5521',
+      guard: () => Promise.resolve(true),
+    });
+
+    return {
+      ...ctx.signedIn,
+      page: { ...ctx.signedIn.page, text: `You typed ${ctx.password} just now` },
+    };
+  };
+
+  const response = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
+
+  expect(JSON.stringify(response)).not.toContain(ctx.password);
+});
+
 test('it shows dots in place of the password in a result that the guard redacts', async () => {
   const ctx = await setupTest();
 

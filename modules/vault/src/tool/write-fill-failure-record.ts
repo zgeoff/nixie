@@ -7,8 +7,9 @@ export interface FillFailureFacts {
   readonly account: string | null;
   readonly reply: FillReply;
 
-  // secrets that no entry holds yet or any more, which the dump must still leave out
-  readonly extraSecrets: readonly string[];
+  // every password the fill held, as read when it began, which the record and the dump leave out
+  // even when the vault no longer holds it
+  readonly heldSecrets: readonly string[];
 }
 
 // Writes the `account.fill_failed` record of a fill that refused with a report or left the page
@@ -34,7 +35,7 @@ export async function writeFillFailureRecord(
       report,
       dump,
     },
-    { guard: run.options.service.guard, extra: facts.extraSecrets },
+    { guard: run.options.service.guard, extra: facts.heldSecrets },
   );
 }
 
