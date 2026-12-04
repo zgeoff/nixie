@@ -203,23 +203,37 @@ export function createVaultService(context: VaultContext, store: VaultCredential
   const heldTaps = createHeldTaps(context.clock);
   const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
+  // the held key of an action that still has an attempt to open it for; it drops the key of one that
+  // a pause, a stop or a close barred, even when the task has resumed since
+  const readWantedTap = async (actionID: string) => {
+    const tap = heldTaps.read(actionID);
+
+    if (tap === null) {
+      return null;
+    }
+
+    const isWanted = await probeActionWantingTap(context.log.writer.db, actionID, tap.sequence);
+
+    if (!isWanted) {
+      heldTaps.drop(actionID);
+    }
+
+    return isWanted ? tap : null;
+  };
+
   return {
     context,
     backend: createVaultBackend(context, openKeys),
     freshTap: createFreshTapCheck(context, heldTaps),
-    holdTap: (actionID, run) => {
-      const tap = heldTaps.read(actionID);
+    holdTap: async (actionID, run) => {
+      const tap = await readWantedTap(actionID);
 
       return tap === null ? run() : openKeys.hold(tap.entryID, tap.key, run);
     },
     readHeldKey: (entryID) => openKeys.readKey(entryID),
     sweepTaps: async () => {
       for (const actionID of heldTaps.listConfirmed()) {
-        const isWanted = await probeActionWantingTap(context.log.writer.db, actionID);
-
-        if (!isWanted) {
-          heldTaps.drop(actionID);
-        }
+        await readWantedTap(actionID);
       }
     },
 

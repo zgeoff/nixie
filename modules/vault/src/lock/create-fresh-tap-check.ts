@@ -1,5 +1,6 @@
 import { readActionArguments } from '@heynixie/actions';
 import { prfUnlockSchema } from '@heynixie/contract';
+import type { LogTables, WriteTransaction } from '@heynixie/log/records';
 import { queueCommitHook } from '@heynixie/log/records';
 import { readActionProposalCall } from '@heynixie/policy/action';
 import type { FreshTapCheck, FreshTapRefusal } from '@heynixie/proposals';
@@ -93,7 +94,11 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
         return opening.kind === 'no_copy' ? 'no_copy' : ('prf_mismatch' satisfies FreshTapRefusal);
       }
 
-      heldTaps.hold(request.target.actionID, { entryID: entry.entryID, key: opening.key });
+      heldTaps.hold(request.target.actionID, {
+        entryID: entry.entryID,
+        key: opening.key,
+        sequence: await readHeadSequence(tx),
+      });
 
       // the answer may roll back, so the key counts for the sweep only once it committed
       queueCommitHook(tx, () => heldTaps.confirm(request.target.actionID));
@@ -117,4 +122,15 @@ async function readLockedTarget(db: Kysely<unknown>, call: LockedTargetCall) {
   return entry !== null && entry.isLocked && entry.state !== 'forgotten'
     ? { actionID: call.actionID, subject: call.account, revision: call.revision ?? null }
     : null;
+}
+
+// The sequence of the last record, which a pause after the key opened lies past.
+async function readHeadSequence(tx: WriteTransaction): Promise<number> {
+  const row = await tx
+    .$extendTables<LogTables>()
+    .selectFrom('records')
+    .select((eb) => eb.fn.max('sequence').as('last'))
+    .executeTakeFirst();
+
+  return row?.last ?? 0;
 }

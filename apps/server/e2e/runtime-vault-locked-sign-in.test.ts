@@ -144,6 +144,13 @@ async function setupTest() {
     phrase,
     username,
     taken,
+
+    // every attempt of an action starts with a record, whether or not its form reaches the site
+    readAttemptCount: async () => {
+      const records = await nixie.readRecords();
+
+      return records.filter((record) => record.kind === 'action.attempt_started').length;
+    },
     siteURL,
     item,
     origin,
@@ -324,7 +331,11 @@ test('it refuses the answer with no prf, and the sign-in fills nothing', async (
   await Promise.allSettled([answered]);
 
   expect(answered).rejects.toMatchObject({ code: 'NO_PRF' });
-  expect(ctx.taken).toStrictEqual([]);
+
+  expect({
+    taken: ctx.taken,
+    attempts: await ctx.readAttemptCount(),
+  }).toStrictEqual({ taken: [], attempts: 0 });
 });
 
 test('it never lets an open passkey window, a batch or a host command approve the sign-in, and its card offers no always allow', async () => {
@@ -408,7 +419,10 @@ test.each([
     code: row.isAnotherProposal ? 'PASSKEY_FAILED' : 'PRF_MISMATCH',
   });
 
-  expect(ctx.taken).toStrictEqual([]);
+  expect({
+    taken: ctx.taken,
+    attempts: await ctx.readAttemptCount(),
+  }).toStrictEqual({ taken: [], attempts: 0 });
 });
 
 test('it refuses the answer from a passkey that holds no copy of the entry, and fills nothing', async () => {
@@ -441,7 +455,11 @@ test('it refuses the answer from a passkey that holds no copy of the entry, and 
   await Promise.allSettled([answered]);
 
   expect(answered).rejects.toMatchObject({ code: 'NO_COPY' });
-  expect(ctx.taken).toStrictEqual([]);
+
+  expect({
+    taken: ctx.taken,
+    attempts: await ctx.readAttemptCount(),
+  }).toStrictEqual({ taken: [], attempts: 0 });
 });
 
 test('it holds an approved sign-in for a fresh tap after a restart, and a tap with a prf releases it', async () => {
@@ -522,5 +540,8 @@ test('it refuses the tap that resumes a held sign-in after the entry changed sin
     data: { reason: 'entry_changed' },
   });
 
-  expect(ctx.taken).toStrictEqual([]);
+  expect({
+    taken: ctx.taken,
+    attempts: await ctx.readAttemptCount(),
+  }).toStrictEqual({ taken: [], attempts: 0 });
 });

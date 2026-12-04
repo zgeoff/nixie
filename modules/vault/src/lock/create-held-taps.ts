@@ -7,6 +7,9 @@ export const tapLifetimeMs = 120_000;
 export interface HeldTap {
   readonly entryID: string;
   readonly key: CryptoKey;
+
+  // the head of the log when the tap opened the key, so a pause after it shows up even once resumed
+  readonly sequence: number;
 }
 
 interface HeldEntry extends HeldTap {
@@ -81,7 +84,7 @@ export function createHeldTaps(clock: Pick<Clock, 'now'>): HeldTaps {
         return null;
       }
 
-      return { entryID: entry.entryID, key: entry.key };
+      return { entryID: entry.entryID, key: entry.key, sequence: entry.sequence };
     },
     drop,
     dropEntry: (entryID) => {

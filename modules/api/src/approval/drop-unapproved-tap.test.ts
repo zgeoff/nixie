@@ -5,14 +5,15 @@ import { dropUnapprovedTap } from './drop-unapproved-tap';
 import type { ApprovalRun } from './run-approval-answer';
 
 function setupTest() {
-  const dropped: string[] = [];
+  // the action whose key the tap holds, which a drop removes as the vault's own check does
+  const held = new Set(['action-1']);
 
   const check: FreshTapCheck = {
     probeRow: () => Promise.resolve(null),
     probeAction: () => Promise.resolve(null),
     open: () => Promise.resolve(null),
-    isHeld: () => true,
-    drop: (actionID) => dropped.push(actionID),
+    isHeld: (actionID) => held.has(actionID),
+    drop: (actionID) => held.delete(actionID),
   };
 
   const gate: AnswerGate = {
@@ -21,7 +22,7 @@ function setupTest() {
     readOpened: () => ({ check, actionID: 'action-1' }),
   };
 
-  return { dropped, gate };
+  return { check, gate };
 }
 
 test('it keeps the tap of an answer that approved the row', () => {
@@ -32,7 +33,7 @@ test('it keeps the tap of an answer that approved the row', () => {
     settlement: { status: 'answered', result: { proposalID: 'proposal-1', state: 'approved' } },
   });
 
-  expect(ctx.dropped).toStrictEqual([]);
+  expect(ctx.check.isHeld('action-1')).toBe(true);
 });
 
 test.each([
@@ -69,6 +70,6 @@ test.each([
 
     dropUnapprovedTap(ctx.gate, row.run);
 
-    expect(ctx.dropped).toStrictEqual(['action-1']);
+    expect(ctx.check.isHeld('action-1')).toBe(false);
   },
 );

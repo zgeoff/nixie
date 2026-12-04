@@ -117,6 +117,7 @@ async function setupTest() {
 
         invariant(refusal === null, 'the tap opened the key');
       },
+
       readIsHeld: () => api.vault.freshTap.isHeld(queued.actionID),
       waitUntilDropped: () =>
         waitFor(() => {
@@ -228,6 +229,7 @@ test('it holds a retry for a fresh tap after a real locked attempt, and the tap 
 
   // an attempt that sweeps while it runs, and that the site refuses at first
   const connector: ActionConnector = {
+    retryDelaysMs: [1000],
     run: (call) =>
       ctx.api.vault.holdTap(call.actionID, async () => {
         await ctx.api.vault.sweepTaps();
@@ -262,7 +264,8 @@ test('it holds a retry for a fresh tap after a real locked attempt, and the tap 
 
   await runNext();
 
-  ctx.api.clock.advance(3_600_000);
+  // well inside the tap's lifetime, so only the end of the attempt can have dropped its key
+  ctx.api.clock.advance(1000);
 
   await runNext();
 
@@ -283,4 +286,51 @@ test('it holds a retry for a fresh tap after a real locked attempt, and the tap 
     held: { isTapHeld: 1, attempts: 1, status: 'pending' },
     done: { isTapHeld: 0, attempts: 2, status: 'done' },
   });
+});
+
+test('it drops the key of an action whose task paused and resumed before the sweep read it', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+
+  await writeTaskControl(ctx.api.context, { taskID: action.step.lease.workID, control: 'pause' });
+
+  await writeStepCommit(ctx.api.context, action.step, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+  });
+
+  await writeTaskControl(ctx.api.context, { taskID: action.step.lease.workID, control: 'resume' });
+
+  await ctx.api.vault.sweepTaps();
+
+  expect(action.readIsHeld()).toBe(false);
+});
+
+test('it runs an attempt without the key of an action whose task paused and resumed since the tap', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+  const entry = await ctx.api.vault.readEntryFacts(action.account);
+
+  invariant(entry, 'the entry exists');
+
+  await action.openTap();
+
+  await writeTaskControl(ctx.api.context, { taskID: action.step.lease.workID, control: 'pause' });
+
+  await writeStepCommit(ctx.api.context, action.step, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+  });
+
+  await writeTaskControl(ctx.api.context, { taskID: action.step.lease.workID, control: 'resume' });
+
+  const key = await ctx.api.vault.holdTap(action.actionID, () =>
+    Promise.resolve(ctx.api.vault.readHeldKey(entry.entryID)),
+  );
+
+  expect(key).toBeNull();
 });
