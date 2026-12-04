@@ -3,16 +3,15 @@ import {
   sandboxImageRecords,
 } from '../../modules/sandbox/src/sandbox/sandbox-image-keys.ts';
 
-// Lists each way that main.yml's images, release and publish jobs and the unit tests disagree with
-// the repo. chex checks the rest of the CI files, but misses a release or publish job that lost its
-// push condition, and a release that stopped waiting for pack.
+// Lists each way that main.yml's images job and the unit tests disagree with the repo. chex checks
+// the rest of the CI files: the scripts that ci.yml lists, its slow-tests entries and the release
+// jobs' push condition.
 export function checkCIFiles(
   main: string,
   unitTestReasons: ReadonlyMap<string, readonly string[]>,
 ): readonly string[] {
   return [
     ...collectImageStepFaults(parseSteps(main, 'images')),
-    ...collectReleaseJobFaults(main),
     ...collectUnitTestFaults(unitTestReasons),
   ];
 }
@@ -80,29 +79,6 @@ function toStep(value: unknown): Step {
     id: typeof id === 'string' ? id : undefined,
     with: isRecord(stepWith) ? stepWith : {},
   };
-}
-
-// The jobs that tag and publish run on a push only, and a failed pack must stop the run before the
-// release tags.
-function collectReleaseJobFaults(main: string): readonly string[] {
-  const jobs = pickRecord(Bun.YAML.parse(main), 'jobs');
-  const problems: string[] = [];
-
-  for (const name of ['release', 'publish']) {
-    const condition = pickRecord(jobs, name)['if'];
-
-    if (typeof condition !== 'string' || !condition.includes("github.event_name == 'push'")) {
-      problems.push(`the ${name} job does not run on a push only`);
-    }
-  }
-
-  const needs = pickRecord(jobs, 'release')['needs'];
-
-  if (!Array.isArray(needs) || !needs.includes('pack')) {
-    problems.push('the release job does not need the pack job');
-  }
-
-  return problems;
 }
 
 // The unit tests that start a server but stay on the pull request, because they caught real

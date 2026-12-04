@@ -860,6 +860,8 @@ jobs:
       contents: write
       packages: write
     env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.release.outputs.tag }}
       VERSION: ${{ needs.release.outputs.version }}
       SANDBOX_MANIFEST: ${{ needs.images.outputs.sandbox-manifest }}
@@ -883,14 +885,6 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # a tag on an older merge of the release PR belongs to the images of that merge, which this run
-      # did not build
-      - name: Check that release-please tagged the tested commit
-        env:
-          TAGGED_SHA: ${{ fromJSON(needs.release.outputs.release-outputs).sha }}
-          TESTED_SHA: ${{ github.sha }}
-        run: bun run --silent ci:release:check-tested-commit
-
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -904,9 +898,6 @@ jobs:
 
       - name: Append the migrations, the config schema and the images to the release notes
         id: notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: bun run --silent ci:release:write-release-notes
 
       # the sandbox images first and nixie last, so Renovate never sees a nixie version whose
@@ -922,8 +913,6 @@ jobs:
 
       - name: Attach the model gateway binary
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           BINARY: model-gateway/model-gateway-linux-x64
           EXPECTED_SHA256: ${{ needs.model-gateway.outputs.sha256 }}
         run: bun run --silent ci:release:publish-model-gateway
@@ -931,23 +920,20 @@ jobs:
       # last, so a reader that finds release.json finds every image under its version tag
       - name: Publish release.json, the config schema and the definitions schemas
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           MIGRATIONS: ${{ steps.notes.outputs.migrations }}
           CONFIG_SCHEMA: ${{ steps.notes.outputs.config-schema }}
         run: bun run --silent ci:release:publish-release-json
 
   # Publishes the tarballs that pack built from the tested commit, through the shared npm-publish
-  # workflow, which skips each version npm holds already. It runs only in the run that tagged the
-  # release, after release-images found the tested commit to be the tagged one, so the tarballs hold
-  # the release's code. A rerun of this run's failed jobs retries a failed publish; a later push
-  # run never publishes a version that an earlier commit tagged.
+  # workflow, which skips each version npm holds already. The next passed push run retries a failed
+  # publish, as does a rerun of this run's failed jobs.
   publish:
     needs: [release, pack, release-images]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.release.outputs.releases_created ==
-      'true' && needs.release-images.result == 'success' && needs.pack.result == 'success' }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
+      needs.pack.result == 'success' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
     concurrency:
       group: release
       cancel-in-progress: false

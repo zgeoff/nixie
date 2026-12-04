@@ -129,9 +129,9 @@ before a rollback to it.
 ## Repair a failed release
 
 - **A job failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
-  from the job that failed, and a partly tagged release finishes with the same digests. Re-running
-  the failed `publish` job retries the npm publish. A later push to `main` never retries it, because
-  its tarballs hold its own code, and a version belongs to the commit that tagged it.
+  from the job that failed, and a partly tagged release finishes with the same digests. The next
+  push to `main` also retries a failed `publish`, because each passed push run packs the packages
+  and the shared workflow publishes each version that npm lacks.
 - **The run is gone, or the tag stage tagged some images and its run can no longer re-run.** Finish
   the tags from the digests in the release notes, in the order `.github/scripts/tag-images.sh` tags
   them, from a checkout of the repo. When the notes are lost, take each image's digest from its

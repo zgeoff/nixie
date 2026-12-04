@@ -176,7 +176,6 @@
     "ci:images:tag-rehearsal-images": "bun scripts/images/tag-rehearsal-images.ts",
     "ci:images:write-sandbox-manifest": "bun scripts/images/write-sandbox-manifest.ts",
     "ci:release:build-model-gateway": "bun scripts/release/build-model-gateway.ts",
-    "ci:release:check-tested-commit": "bun scripts/release/check-tested-commit.ts",
     "ci:release:pack-npm-packages": "bun scripts/release/pack-npm-packages.ts",
     "ci:release:publish-model-gateway": "bun scripts/release/publish-model-gateway.ts",
     "ci:release:publish-release-json": "bun scripts/release/publish-release-json.ts",
