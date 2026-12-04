@@ -10,6 +10,7 @@ import { deriveWrappingKey } from './derive-wrapping-key';
 import { encryptText } from './encrypt-text';
 import type { PRFAnswer } from './open-secret-key';
 import { openSecretKey } from './open-secret-key';
+import { probeLiveCredential } from './probe-live-credential';
 import { readWrappers } from './read-wrappers';
 
 export interface LockPasskeyAddRequest {
@@ -128,6 +129,11 @@ function commitAdd(
 ): Promise<CommitResult> {
   return withWriteTransaction(context.log.writer, async (tx): Promise<CommitResult> => {
     if (!(await request.guard(tx))) {
+      return { kind: 'refused' };
+    }
+
+    // a passkey revoked since its tap was verified must not get a wrapper
+    if (!(await probeLiveCredential(tx, request.added.credentialID))) {
       return { kind: 'refused' };
     }
 

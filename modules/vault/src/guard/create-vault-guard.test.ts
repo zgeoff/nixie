@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
 import { startTestVault } from '../test-utils';
@@ -132,11 +133,13 @@ test.each([
 
 test('it no longer looks for the secret of an entry once it is locked', async () => {
   const ctx = await setupTest();
+  const laptop = await createDeviceSession(ctx.api.context, 'laptop');
+  const passkey = await seedPasskey(ctx.api.context, { caller: laptop.caller });
 
   const locked = await ctx.api.vault.lockEntry({
     account: ctx.account,
     prf: {
-      credentialID: 'credential-1',
+      credentialID: passkey.authenticator.credentialID,
       output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
     },
     guard: () => Promise.resolve(true),

@@ -23978,8 +23978,7 @@
                           },
                           "output": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 512
+                            "pattern": "^[A-Za-z0-9_-]{43}=?$"
                           }
                         },
                         "required": [
@@ -25038,10 +25037,81 @@
                           "state"
                         ]
                       }
+                    },
+                    "backup": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "const": "off"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "const": "pending"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "const": "failed"
+                                },
+                                "failure": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "failure"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "const": "complete"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "const": "unknown"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "entries"
+                    "entries",
+                    "backup"
                   ]
                 }
               }
@@ -25287,8 +25357,7 @@
                       },
                       "output": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
+                        "pattern": "^[A-Za-z0-9_-]{43}=?$"
                       }
                     },
                     "required": [
@@ -25863,8 +25932,7 @@
                       },
                       "output": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
+                        "pattern": "^[A-Za-z0-9_-]{43}=?$"
                       }
                     },
                     "required": [
@@ -26549,8 +26617,7 @@
                       },
                       "output": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
+                        "pattern": "^[A-Za-z0-9_-]{43}=?$"
                       }
                     },
                     "required": [
@@ -26633,8 +26700,7 @@
                       },
                       "output": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
+                        "pattern": "^[A-Za-z0-9_-]{43}=?$"
                       }
                     },
                     "required": [
@@ -27276,8 +27342,7 @@
                       },
                       "output": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 512
+                        "pattern": "^[A-Za-z0-9_-]{43}=?$"
                       }
                     },
                     "required": [

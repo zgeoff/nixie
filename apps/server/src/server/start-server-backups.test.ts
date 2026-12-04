@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackupConfig } from '@heynixie/backup';
 import { writeTestBackupReceipt } from '@heynixie/backup/test-utils';
+import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { checkDatabaseCopies, localDataStorage, writeDataBackup } from '@heynixie/log/storage';
 import { startTestLog } from '@heynixie/log/test-utils';
 import type { Logger } from '@heynixie/logger';
@@ -277,4 +278,40 @@ test('it fails copies whose memory keys the deployment key cannot unwrap', async
       expect.stringMatching(/^the text of version 1 of memory item .+ does not decrypt$/u),
     ],
   });
+});
+
+test('it stages a forget set after the vault records that it destroyed keys', async () => {
+  const base = setupTest();
+
+  const ctx = await base.startBackupsHost();
+
+  await ctx.startBackups({ isEnabled: true, intervalMs: 3_600_000 });
+
+  await waitForCondition(
+    () =>
+      ctx.logged.mock.calls.some((call) => call[0] === 'backup.set_staged') &&
+      ctx.clock.countPending() === 1,
+  );
+
+  await withWriteTransaction(ctx.writer, (tx) =>
+    writeRecordsInTransaction(tx, ctx.log, [
+      {
+        kind: 'vault.keys_destroyed',
+        definitions: { snapshotHash: 'sha256:aa11' },
+        payload: { entryID: null, cause: 'lock' },
+      },
+    ]),
+  );
+
+  ctx.clock.advance(60_000);
+
+  await waitForCondition(
+    () => ctx.logged.mock.calls.filter((call) => call[0] === 'backup.set_staged').length === 2,
+  );
+
+  const kinds = ctx.logged.mock.calls
+    .filter((call) => call[0] === 'backup.set_staged')
+    .map((call) => call[1]?.['kind']);
+
+  expect(kinds).toStrictEqual(['scheduled', 'forget']);
 });

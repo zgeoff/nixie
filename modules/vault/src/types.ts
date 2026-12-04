@@ -58,13 +58,21 @@ interface LockedWrapperTable {
   readonly salt: string;
 }
 
+// The columns of a passkey that the vault reads: whether the credential is still live
+interface VaultPasskeyView {
+  readonly credential_id: string;
+  readonly revoked_at: number | null;
+}
+
 export type VaultTables = CheckedTables<
   Readonly<{
     vault_entries: VaultEntryTable;
     vault_groups: VaultGroupTable;
     vault_key_marks: VaultKeyMarkTable;
     locked_wrappers: LockedWrapperTable;
-  }>
+    passkeys: VaultPasskeyView;
+  }>,
+  'passkeys'
 >;
 
 // What a key store row of the vault holds: the label, the secret of an unlocked entry, the secret

@@ -3,6 +3,7 @@ import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/r
 import { vaultLockChangedCodec } from '../record/vault-lock-changed-codec';
 import { readSealedValue } from '../seal/read-sealed-value';
 import { removeKeyMarks } from '../seal/remove-key-marks';
+import { removeKeyRows } from '../seal/remove-key-rows';
 import { removeSealedKeys } from '../seal/remove-sealed-keys';
 import { writeKeyMark } from '../seal/write-key-mark';
 import { writeSealedValue } from '../seal/write-sealed-value';
@@ -13,6 +14,7 @@ import { buildWrapperContext } from './build-wrapper-context';
 import { deriveWrappingKey } from './derive-wrapping-key';
 import { encryptText } from './encrypt-text';
 import type { PRFAnswer } from './open-secret-key';
+import { probeLiveCredential } from './probe-live-credential';
 import { readPRFSalt } from './read-prf-salt';
 import { writeKeysDestroyed } from './write-keys-destroyed';
 
@@ -115,14 +117,13 @@ export async function writeEntryLock(
     return outcome;
   }
 
-  await removeSealedKeys(context, [outcome.oldKeyID]);
+  await removeKeyRows(context, [outcome.oldKeyID]);
 
   return {
     kind: 'locked',
-    destroyedSequence: await writeKeysDestroyed(context, {
-      entryID: row.entry_id,
-      cause: 'lock',
-    }),
+    destroyedSequence: await writeKeysDestroyed(context, { entryID: row.entry_id, cause: 'lock' }, [
+      outcome.oldKeyID,
+    ]),
   };
 }
 
@@ -142,6 +143,11 @@ function commitLock(
 ): Promise<CommitResult> {
   return withWriteTransaction(context.log.writer, async (tx): Promise<CommitResult> => {
     if (!(await request.guard(tx))) {
+      return { kind: 'refused' };
+    }
+
+    // a passkey revoked since its tap was verified must not get the only wrapper
+    if (!(await probeLiveCredential(tx, request.prf.credentialID))) {
       return { kind: 'refused' };
     }
 

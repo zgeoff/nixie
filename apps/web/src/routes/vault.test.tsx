@@ -337,14 +337,18 @@ test('it locks an entry with one tap, marks it locked and shows the backup state
 
   await within(row).findByRole('button', { name: 'Unlock' });
 
+  const backup = await rendered.findByText(/^Key backups:/u);
+
   expect({
     mark: row.textContent,
     taps: prompt.taps(),
     isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+    backup: backup.textContent,
   }).toStrictEqual({
     mark: expect.toInclude('Locked'),
     taps: 1,
     isLocked: [true],
+    backup: expect.toInclude('Key backups: pending'),
   });
 });
 
@@ -405,6 +409,40 @@ test('it adds a passkey to a locked entry after two taps', async () => {
   await ctx.user.click(add);
 
   await waitFor(() => {
-    expect(prompt.taps()).toBe(2);
+    expect(vaultStore.entries.all().map((entry) => entry.copies)).toStrictEqual([2]);
   });
+
+  expect(prompt.taps()).toBe(2);
+});
+
+test('it shows the backup state that an earlier lock left when the page loads', async () => {
+  await setupTest();
+
+  await vaultStore.backups.create({ state: 'pending' });
+
+  const rendered = renderRoute('/vault');
+
+  const line = await rendered.findByText(/^Key backups:/u);
+
+  expect(line.textContent).toInclude('Key backups: pending');
+});
+
+test('it updates the backup state once the backup publishes', async () => {
+  await setupTest();
+
+  const backup = await vaultStore.backups.create({ state: 'pending' });
+
+  const rendered = renderRoute('/vault');
+
+  await rendered.findByText(/^Key backups: pending/u);
+
+  await vaultStore.backups.update(backup, {
+    data: (draft) => {
+      draft.state = 'complete';
+    },
+  });
+
+  const complete = await rendered.findByText(/^Key backups: complete/u, {}, { timeout: 5000 });
+
+  expect(complete).toBeInTheDocument();
 });

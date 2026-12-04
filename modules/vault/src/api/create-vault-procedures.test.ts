@@ -1,13 +1,17 @@
 import { expect, test } from 'bun:test';
+import { createHostPasskeyProcedures } from '@heynixie/api';
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
-import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
+import { readRecords, runProjectionRebuild, withWriteTransaction } from '@heynixie/log/records';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { startLineLog } from '@heynixie/logger';
+import { createRouterClient } from '@orpc/server';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { makeVaultOffRevokeGuard } from '../lock/make-vault-off-revoke-guard';
 import { readWrappers } from '../lock/read-wrappers';
 import { readSealedValue } from '../seal/read-sealed-value';
+import { writeKeyMark } from '../seal/write-key-mark';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { startTestVault } from '../test-utils';
 
@@ -141,6 +145,28 @@ async function setupTest() {
         const revealed = await act.reveal(account, who);
 
         return revealed.password;
+      },
+      readMarkIDs: async () => {
+        const rows = await sql`select key_id from vault_key_marks`.execute(api.writer.db);
+
+        return z
+          .object({ key_id: z.string() })
+          .array()
+          .parse(rows.rows)
+          .map((row) => row.key_id);
+      },
+      hostRevoke: (target: typeof first) =>
+        createRouterClient(createHostPasskeyProcedures(api.context)).revoke({
+          passkeyID: target.passkeyID,
+        }),
+      revoke: async (target: typeof first, by: typeof first) => {
+        const tapped = await tap(by, { kind: 'revoke', passkeyID: target.passkeyID });
+
+        return client.passkeys.revoke({
+          clientActionID: crypto.randomUUID(),
+          passkeyID: target.passkeyID,
+          passkey: tapped.passkey,
+        });
       },
       readRow: (account: string) => readEntryByAccount(api.writer.db, account),
       readKeyIDs: async () => {
@@ -345,6 +371,7 @@ test('it lists an added entry with its label and no password', async () => {
         state: 'ready',
       },
     ],
+    backup: null,
   });
 });
 
@@ -725,7 +752,10 @@ test('#reveal refuses a prf whose credential is not the assertion own', async ()
     ctx.client.vault.reveal({
       account,
       passkey,
-      prf: { credentialID: ctx.locked.second.authenticator.credentialID, output: 'AAAA' },
+      prf: {
+        credentialID: ctx.locked.second.authenticator.credentialID,
+        output: new Uint8Array(32).toBase64({ alphabet: 'base64url' }),
+      },
     }),
   );
 
@@ -882,19 +912,26 @@ test('#update refuses a new secret on a locked entry when the prf is from a cred
   expect(refusal).toMatchObject({ code: 'NO_COPY' });
 });
 
-test('#update holds the new secret of a locked entry in no clear place of the challenge or the log', async () => {
+test('#update holds the new secret of a locked entry in no clear place of the challenge, the database or the log', async () => {
   const ctx = await setupTest();
   const account = await ctx.locked.addEntry();
 
   await ctx.locked.act.lock(account);
 
-  const fields = { account, secret: { password: 'Nq8-another-password-31' } };
+  const newPassword = 'Nq8-another-password-31';
+  const fields = { account, secret: { password: newPassword } };
 
   const issued = await ctx.client.passkeys.challenge({
     for: { kind: 'locked_answer', account, op: 'update', fields },
   });
 
-  expect(JSON.stringify(issued)).not.toInclude('Nq8-another-password-31');
+  await ctx.locked.act.update(account, newPassword);
+
+  expect({
+    challenge: JSON.stringify(issued).includes(newPassword),
+    places: await ctx.readClearPlaces(newPassword),
+    oldPlaces: await ctx.readClearPlaces(ctx.password),
+  }).toStrictEqual({ challenge: false, places: [], oldPlaces: [] });
 });
 
 test('#unlock reveals with no prf and leaves no wrapper', async () => {
@@ -1073,4 +1110,132 @@ test('#lock returns the backup state of the keys it destroyed', async () => {
   const locked = await ctx.locked.act.lock(account);
 
   expect(locked).toStrictEqual({ backup: { state: 'pending' } });
+});
+
+test('#lockEntry refuses a passkey that was revoked after its tap verified and writes no wrapper', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  const tapped = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'lock',
+  });
+
+  await ctx.locked.revoke(ctx.locked.first, ctx.locked.second);
+
+  const result = await ctx.api.vault.lockEntry({
+    account,
+    prf: tapped.prf,
+    guard: () => Promise.resolve(true),
+  });
+
+  const row = await ctx.locked.readRow(account);
+
+  expect({
+    result,
+    isLocked: row?.is_locked,
+    wrappers: await ctx.locked.readWrapperRows(account),
+  }).toStrictEqual({ result: { kind: 'refused' }, isLocked: 0, wrappers: [] });
+});
+
+test('#addLockPasskey refuses a passkey that was revoked after its tap verified and writes no wrapper', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const binding = { kind: 'locked_answer', account, op: 'add_passkey' } as const;
+
+  const holder = await ctx.locked.tap(ctx.locked.first, binding);
+  const added = await ctx.locked.tap(ctx.locked.second, binding);
+
+  await ctx.locked.revoke(ctx.locked.second, ctx.locked.first);
+
+  const result = await ctx.api.vault.addLockPasskey({
+    account,
+    holder: holder.prf,
+    added: added.prf,
+    guard: () => Promise.resolve(true),
+  });
+
+  const rows = await ctx.locked.readWrapperRows(account);
+
+  expect({ result, credentials: rows.map((row) => row.credential_id) }).toStrictEqual({
+    result: { kind: 'refused' },
+    credentials: [ctx.locked.first.authenticator.credentialID],
+  });
+});
+
+test('#revoke leaves a passkey live while the vault is off and it holds a copy', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const guard = makeVaultOffRevokeGuard();
+
+  const needed = await withWriteTransaction(ctx.api.writer, (tx) =>
+    Promise.all([
+      guard.probeNeeded(tx, ctx.locked.second.authenticator.credentialID),
+      guard.probeNeeded(tx, 'credential-with-no-copy'),
+    ]),
+  );
+
+  expect(needed).toStrictEqual([true, false]);
+});
+
+test('#reveal answers a forgotten locked entry with the removed secret', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.api.vault.forgetEntry(account, () => Promise.resolve(true));
+
+  const revealed = await ctx.client.vault.reveal({
+    account,
+    passkey: await ctx.sign({ kind: 'locked_answer', account, op: 'reveal' }),
+  });
+
+  expect(revealed).toStrictEqual({ password: '[secret removed]' });
+});
+
+test('#list shows no backup state before a key is destroyed and the pending state after a lock', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+  const before = await ctx.client.vault.list({});
+
+  await ctx.locked.act.lock(account);
+
+  const after = await ctx.client.vault.list({});
+
+  expect([before.backup, after.backup]).toStrictEqual([null, { state: 'pending' }]);
+});
+
+test('#sweepKeys keeps the mark of a removed key until the record that makes a backup due is written', async () => {
+  const ctx = await setupTest();
+
+  const keyID = crypto.randomUUID();
+
+  await withWriteTransaction(ctx.api.writer, (tx) =>
+    writeKeyMark(tx, ctx.api.vault.context, keyID),
+  );
+
+  await ctx.api.vault.sweepKeys();
+
+  const marksAfterSweep = await ctx.locked.readMarkIDs();
+
+  await ctx.api.vault.writeDefaultGroup();
+
+  const causes = await readRecords(ctx.api.context.log, {
+    afterSequence: 0,
+    kinds: ['vault.keys_destroyed'],
+  });
+
+  expect({
+    marksAfterSweep,
+    marksAfterRecord: await ctx.locked.readMarkIDs(),
+    causes: causes.map((record) => record.record.payload['cause']),
+  }).toStrictEqual({ marksAfterSweep: [keyID], marksAfterRecord: [], causes: ['swept'] });
 });

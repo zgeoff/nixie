@@ -104,7 +104,11 @@ export const vaultContract = {
     .input(z.object({ account: vaultAccountSchema, passkey: passkeySchema }))
     .output(z.object({ erasure: z.enum(['pending', 'done']) })),
 
-  list: vaultProcedure.output(z.object({ entries: z.array(listedEntrySchema) })),
+  // The backup state of the keys that the newest lock, unlock or removed copy destroyed; null while
+  // no key was destroyed
+  list: vaultProcedure.output(
+    z.object({ entries: z.array(listedEntrySchema), backup: forgetBackupSchema.nullable() }),
+  ),
 
   // Reveals the secret to a signed-in client after a fresh passkey tap, which no window covers. A
   // forgotten entry reveals `[secret removed]`.

@@ -11,7 +11,7 @@ import { writeChatChannels } from '@heynixie/policy/place';
 import { makeFaultSafeDecisionPoint } from '@heynixie/policy/rules';
 import { buildRunSettings } from '@heynixie/sessions/runner';
 import { buildSpendFeatureProcedures } from '@heynixie/spend';
-import { buildVaultFeatureProcedures } from '@heynixie/vault';
+import { buildVaultFeatureProcedures, makeVaultOffRevokeGuard } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildModelKeysPort } from '../admin/build-model-keys-port';
 import { createServerCoding } from '../coding/create-server-coding';
@@ -144,7 +144,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readRevokeGuards: () => {
             const vault = parts.find('vault');
 
-            return vault === null ? [] : [vault.service.revokeGuard];
+            return [vault === null ? makeVaultOffRevokeGuard() : vault.service.revokeGuard];
           },
           readVaultGroupShortIDs: (tx, names) =>
             parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),

@@ -1,5 +1,6 @@
-import { removeRecordKey, withWriteTransaction } from '@heynixie/log/records';
+import { withWriteTransaction } from '@heynixie/log/records';
 import type { VaultContext, VaultTables } from '../types';
+import { removeKeyRows } from './remove-key-rows';
 
 // Deletes each key, then its mark. A stop between the two leaves a mark for a key that is gone,
 // which the next start clears.
@@ -7,9 +8,9 @@ export async function removeSealedKeys(
   context: VaultContext,
   keyIDs: readonly string[],
 ): Promise<void> {
-  for (const keyID of keyIDs) {
-    await removeRecordKey(context.log, keyID);
+  await removeKeyRows(context, keyIDs);
 
+  for (const keyID of keyIDs) {
     await withWriteTransaction(context.log.writer, (tx) =>
       tx
         .$extendTables<VaultTables>()

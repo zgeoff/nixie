@@ -113,7 +113,10 @@ export const mockVaultProcedures = {
   list: vault.list.handler((options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
+    const [backup] = vaultStore.backups.all();
+
     return {
+      backup: pickBackup(backup?.state),
       entries: vaultStore.entries.all().map((entry) => ({
         account: entry.account,
         kind: entry.kind,
@@ -183,6 +186,10 @@ export const mockVaultProcedures = {
       },
     });
 
+    vaultStore.backups.clear();
+
+    await vaultStore.backups.create({ state: 'pending' });
+
     return { backup: { state: 'pending' as const } };
   }),
 
@@ -217,6 +224,10 @@ export const mockVaultProcedures = {
       },
     });
 
+    vaultStore.backups.clear();
+
+    await vaultStore.backups.create({ state: 'pending' });
+
     return { backup: { state: 'pending' as const } };
   }),
 
@@ -240,6 +251,12 @@ export const mockVaultProcedures = {
     if (!entry.isLocked) {
       throw options.errors.NOT_LOCKED();
     }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.copies += 1;
+      },
+    });
 
     return {};
   }),
@@ -353,4 +370,12 @@ function buildAccount(): string {
 
 function findEntry(account: string) {
   return vaultStore.entries.findFirst((query) => query.where({ account }));
+}
+
+function pickBackup(state: 'pending' | 'complete' | undefined) {
+  if (state === undefined) {
+    return null;
+  }
+
+  return state === 'pending' ? { state: 'pending' as const } : { state: 'complete' as const };
 }

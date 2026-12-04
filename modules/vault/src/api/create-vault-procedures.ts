@@ -182,8 +182,10 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const entries = await service.readEntries();
+      const destroyed = await service.readLastDestroyedSequence();
 
       return {
+        backup: destroyed === null ? null : await readBackup(context, destroyed),
         entries: entries.map((entry) => ({
           account: entry.account,
           kind: entry.kind,

@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { entryChangeReaders, runActionProposalAnswer } from '@heynixie/api';
+import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
@@ -194,10 +195,13 @@ async function setupTest() {
     answerCard,
     queue,
     lockEntry: async () => {
+      const laptop = await createDeviceSession(api.context, 'laptop');
+      const passkey = await seedPasskey(api.context, { caller: laptop.caller });
+
       const locked = await api.vault.lockEntry({
         account: added.account,
         prf: {
-          credentialID: 'credential-1',
+          credentialID: passkey.authenticator.credentialID,
           output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
         },
         guard: () => Promise.resolve(true),
@@ -846,4 +850,49 @@ test('it hands no secret of a locked entry to a fill', async () => {
   );
 
   expect({ kind: filled.kind, handed }).toStrictEqual({ kind: 'locked', handed: [] });
+});
+
+test('it lists a locked account with its label and no secret', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lockEntry();
+
+  const listed = await ctx.findTool('account.list').run(
+    { callID: 'c', tool: 'account.list', input: {}, toolUseID: null },
+    {
+      run: {
+        runID: 'run-1',
+        thread: 'conversation',
+        logThread: 'conversation',
+        tools: [],
+        model: { model: 'm', profile: 'p' },
+      },
+      callSequence: 1,
+    },
+  );
+
+  expect(listed).toMatchObject({
+    status: 'ok',
+    result: {
+      accounts: [{ account: ctx.account, label: 'library card', isLocked: true, state: 'ready' }],
+    },
+  });
+});
+
+test('it refuses the approval of a sign-in card as a conflict when the entry was locked after the card opened', async () => {
+  const ctx = await setupTest();
+
+  await ctx.callTool('account.sign_in', ctx.signInInput);
+  await ctx.lockEntry();
+
+  const answer = await ctx.answerCard();
+
+  expect({ answer, fills: ctx.readFills() }).toStrictEqual({
+    answer: {
+      status: 'refused',
+      code: 'CONFLICT',
+      reason: 'the proposal changed since its card showed it',
+    },
+    fills: [],
+  });
 });

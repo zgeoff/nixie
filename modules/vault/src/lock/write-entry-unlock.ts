@@ -2,6 +2,7 @@ import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { vaultLockChangedCodec } from '../record/vault-lock-changed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
+import { removeKeyRows } from '../seal/remove-key-rows';
 import { removeSealedKeys } from '../seal/remove-sealed-keys';
 import { writeKeyMark } from '../seal/write-key-mark';
 import { writeSealedValue } from '../seal/write-sealed-value';
@@ -88,14 +89,15 @@ export async function writeEntryUnlock(
     return outcome;
   }
 
-  await removeSealedKeys(context, outcome.oldKeyIDs);
+  await removeKeyRows(context, outcome.oldKeyIDs);
 
   return {
     kind: 'unlocked',
-    destroyedSequence: await writeKeysDestroyed(context, {
-      entryID: row.entry_id,
-      cause: 'unlock',
-    }),
+    destroyedSequence: await writeKeysDestroyed(
+      context,
+      { entryID: row.entry_id, cause: 'unlock' },
+      outcome.oldKeyIDs,
+    ),
   };
 }
 

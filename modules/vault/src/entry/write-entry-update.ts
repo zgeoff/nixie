@@ -13,6 +13,7 @@ import { writeSealedValue } from '../seal/write-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { readGroupByName } from '../store/read-group-by-name';
 import type { VaultContext } from '../types';
+import { isSealedStale } from './is-sealed-stale';
 
 export interface EntryUpdateRequest {
   readonly account: string;
@@ -55,11 +56,11 @@ export async function writeEntryUpdate(
   }
 
   const secretKeyID = sealed === null ? null : sealed.keyID;
-  const isLocked = sealed === null ? false : sealed.isLocked;
+  const expectedKeyID = sealed === null ? null : sealed.expectedKeyID;
   let outcome: CommitResult;
 
   try {
-    outcome = await commitUpdate(context, request, { secretKeyID, isLocked });
+    outcome = await commitUpdate(context, request, { secretKeyID, expectedKeyID });
   } catch (error) {
     // a key that this removal misses keeps its mark, and the next start removes it
     if (secretKeyID !== null) {
@@ -86,7 +87,10 @@ export async function writeEntryUpdate(
 
 interface SealedSecret {
   readonly keyID: string;
-  readonly isLocked: boolean;
+
+  // the secret key of a locked entry that the new secret was sealed under, which a lock, an unlock or
+  // another new secret since then replaces; null for an entry that was not locked
+  readonly expectedKeyID: string | null;
 }
 
 type SealRefusal = Extract<
@@ -110,7 +114,10 @@ async function sealNewSecret(
   }
 
   if (entry.is_locked === 0) {
-    return { keyID: await writeSealedValue(context, 'secret', password), isLocked: false };
+    return {
+      keyID: await writeSealedValue(context, 'secret', password),
+      expectedKeyID: null,
+    };
   }
 
   if (request.prf === undefined) {
@@ -125,14 +132,17 @@ async function sealNewSecret(
 
   const sealed = await encryptText(opening.key, buildSecretContext(entry.entry_id), password);
 
-  return { keyID: await writeSealedValue(context, 'locked_secret', sealed), isLocked: true };
+  return {
+    keyID: await writeSealedValue(context, 'locked_secret', sealed),
+    expectedKeyID: entry.secret_key_id,
+  };
 }
 
 interface NewSecret {
   readonly secretKeyID: string | null;
 
-  // whether the entry was locked when the secret was sealed, which a lock or an unlock since then breaks
-  readonly isLocked: boolean;
+  // the key that a locked entry's new secret was sealed under; null when the entry was not locked
+  readonly expectedKeyID: string | null;
 }
 
 function commitUpdate(
@@ -157,7 +167,7 @@ function commitUpdate(
       return { kind: 'forgotten' };
     }
 
-    if (secretKeyID !== null && (entry.is_locked === 1) !== newSecret.isLocked) {
+    if (secretKeyID !== null && isSealedStale(entry, newSecret.expectedKeyID)) {
       return { kind: 'changed' };
     }
 

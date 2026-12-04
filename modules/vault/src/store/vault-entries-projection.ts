@@ -183,6 +183,7 @@ export const vaultEntriesProjection: Projection = {
         .updateTable('vault_entries')
         .set({
           state: 'forgotten',
+          is_locked: 0,
           removal_counter: row.removal_counter + 1,
           version: row.version + 1,
           updated_sequence: record.sequence,

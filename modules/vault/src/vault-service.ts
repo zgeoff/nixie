@@ -34,6 +34,7 @@ import { createVaultGuard } from './guard/create-vault-guard';
 import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
 import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readPRFSalt } from './lock/read-prf-salt';
 import { writeEntryLock } from './lock/write-entry-lock';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
@@ -91,6 +92,9 @@ export interface VaultService {
 
   // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
   readonly revokeGuard: RevokeGuard;
+
+  // the sequence of the newest record that made a backup due, or null when no key was destroyed
+  readonly readLastDestroyedSequence: () => Promise<number | null>;
   readonly addGroup: (
     request: Parameters<typeof writeGroupAdd>[1],
   ) => ReturnType<typeof writeGroupAdd>;
@@ -176,7 +180,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
   const keptSites = new Set<string>();
 
   const openKeys = createOpenKeys();
-  const swept = { isPending: false };
+  const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
   return {
     context,
@@ -187,16 +191,18 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     writeDefaultGroup: async () => {
       await writeDefaultGroup(context);
 
-      if (swept.isPending) {
-        swept.isPending = false;
+      if (swept.keyIDs.length > 0) {
+        const keyIDs = swept.keyIDs;
 
-        await writeKeysDestroyed(context, { entryID: null, cause: 'swept' });
+        swept.keyIDs = [];
+
+        await writeKeysDestroyed(context, { entryID: null, cause: 'swept' }, keyIDs);
       }
     },
     sweepKeys: async () => {
       const keyIDs = await sweepVaultKeys(context);
 
-      swept.isPending ||= keyIDs.length > 0;
+      swept.keyIDs = [...swept.keyIDs, ...keyIDs];
 
       return keyIDs;
     },
@@ -213,6 +219,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     addLockPasskey: (request) => writeLockPasskeyAdd(context, request),
     readPRFSalt: (account) => readPRFSalt(context, account),
     revokeGuard: makeRevokeGuard(context),
+    readLastDestroyedSequence: () => readLastDestroyedSequence(context),
     addGroup: (request) => writeGroupAdd(context, request),
     removeGroup: (request) => writeGroupRemove(context, request),
     setDefaultGroup: (request) => writeGroupDefault(context, request),

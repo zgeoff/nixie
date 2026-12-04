@@ -150,7 +150,9 @@ The web client asks for the PRF extension with the salt on a `locked_answer` che
 `prf: { credentialID, output }` from the same assertion beside the passkey. It drops the output once
 the request returns. The server accepts a `prf` only when its credential is the assertion's own, and
 refuses `PRF_MISMATCH` otherwise. A call with no `prf` refuses `NO_PRF`, and so does a passkey that
-returned no output.
+returned no output. The contract accepts only the 32 bytes of a PRF output, as 43 base64url
+characters with or without padding, because a shorter output makes a wrapping key with too few
+values.
 
 ### The calls
 
@@ -169,9 +171,9 @@ returned no output.
 - Each call refuses `NO_COPY` for a `prf` whose credential holds no wrapper for the entry.
 
 The unwrapped secret key and the PRF output live in memory for the one call. A reveal holds the key
-open only while the credential store reads the secret, and the backend reads a locked entry's secret
-only for a reveal, and only through a key a call holds open. Nothing writes either to disk or to a
-log.
+open only inside its own call, and the backend reads a locked entry's secret only for a reveal, and
+only through the key of the call it runs in. A reveal of another call that reaches the backend holds
+no key and reads nothing. Nothing writes either to disk or to a log.
 
 ### Revoking a passkey
 
@@ -179,22 +181,29 @@ The vault fills the revoke guards that `modules/api` keeps. A revoke refuses `PA
 the passkey holds the last copy of a locked entry that is not forgotten, from the client's
 `passkeys.revoke` and from the server's command line alike. Unlock or forget that entry first, or
 add a second passkey. A revoke of a passkey that holds a copy that is not the last removes its
-wrappers once the revoke commits.
+wrappers once the revoke commits. Only a live passkey counts as a copy. A lock or an added passkey
+commits only while the passkey that gets the wrapper is still live, so a revoke that lands between
+the tap and the commit refuses the call. While the vault is off, the locked entries stay on disk, so
+the server fills the guard with one that refuses the revoke of a passkey that holds any copy of an
+entry that is not forgotten.
 
 ### Backups and the lock
 
 A lock, an unlock and each removed wrapper end with a `vault.keys_destroyed` record, which the
 server's backup job counts as a forget end, so each makes a backup due. The record follows the
-removal of the keys, because a set that started in between would hold them. A start that finds the
-marked keys of a stopped write removes them and writes the record. `vault.lock` and `vault.unlock`
-return the backup state read at that record, and the vault screen shows it as it shows
-[a forget's backup state](../deployment/backups.md#a-forgets-backup-state). The lock is whole once
-that state is complete.
+removal of the keys, because a set that started in between would hold them. The record clears the
+marks of the removed keys in its own transaction, so a stop after the last key is gone leaves a
+mark, and the next start removes the keys and writes the record. `vault.lock` and `vault.unlock`
+return the backup state read at that record. `vault.list` returns the state at the newest such
+record, or `null` while no key was destroyed, and the vault screen shows it as it shows
+[a forget's backup state](../deployment/backups.md#a-forgets-backup-state), and reads the list again
+while it is pending. The lock is whole once that state is complete.
 
 ### Forgetting a locked entry
 
 The start of the forget captures each wrapper's key ID with the label and the sealed secret, and
-removes the wrapper rows, so the forget destroys every copy of the secret key.
+removes the wrapper rows, so the forget destroys every copy of the secret key. A forgotten entry is
+no longer locked, so a reveal of it returns `[secret removed]`.
 
 ### The vault screen
 

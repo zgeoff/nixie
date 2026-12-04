@@ -6,14 +6,23 @@ import { useIsHydrated } from '../conversation/use-is-hydrated';
 import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
-import type { ForgetBackup, VaultEntry } from '../types';
+import type { VaultEntry } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeVaultError } from './describe-vault-error';
+
+const backupPollMs = 2000;
 
 // Each entry of the vault with its group and state. A forgotten entry shows no label.
 export function VaultEntries(): ReactNode {
   const nixie = useNixieClient();
-  const entries = useQuery(nixie.queryUtils.vault.list.queryOptions());
+
+  // The backup state of the keys that a lock or an unlock destroyed comes with the list, so it
+  // outlasts a reload, and the list is read again until the backup is no longer pending.
+  const entries = useQuery({
+    ...nixie.queryUtils.vault.list.queryOptions(),
+    refetchInterval: (query) =>
+      query.state.data?.backup?.state === 'pending' ? backupPollMs : false,
+  });
 
   if (entries.isError) {
     return <p role="alert">The vault did not load. Reload to try again.</p>;
@@ -23,16 +32,19 @@ export function VaultEntries(): ReactNode {
     return <p>Reading the vault…</p>;
   }
 
-  if (entries.data.entries.length === 0) {
-    return <p>The vault holds no entry yet.</p>;
-  }
-
   return (
-    <ul aria-label="Entries">
-      {entries.data.entries.map((entry) => (
-        <EntryRow entry={entry} key={entry.account} />
-      ))}
-    </ul>
+    <>
+      {entries.data.entries.length === 0 ? (
+        <p>The vault holds no entry yet.</p>
+      ) : (
+        <ul aria-label="Entries">
+          {entries.data.entries.map((entry) => (
+            <EntryRow entry={entry} key={entry.account} />
+          ))}
+        </ul>
+      )}
+      {entries.data.backup === null ? null : <ForgetBackupLine backup={entries.data.backup} />}
+    </>
   );
 }
 
@@ -61,7 +73,6 @@ function EntryRow(props: EntryRowProps): ReactNode {
   const [isConfirming, setIsConfirming] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState(entry.group);
-  const [lockBackup, setLockBackup] = useState<ForgetBackup | null>(null);
   const groups = useQuery(nixie.queryUtils.vault.groups.list.queryOptions());
 
   // A reveal always asks for a fresh tap, whatever window is open. The password stays in this
@@ -90,9 +101,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
         op: 'lock',
       });
 
-      const result = await nixie.client.vault.lock({ account: entry.account, ...tap });
+      await nixie.client.vault.lock({ account: entry.account, ...tap });
 
-      setLockBackup(result.backup);
       setRevealed(null);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
@@ -106,9 +116,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
         op: 'unlock',
       });
 
-      const result = await nixie.client.vault.unlock({ account: entry.account, ...tap });
+      await nixie.client.vault.unlock({ account: entry.account, ...tap });
 
-      setLockBackup(result.backup);
       setRevealed(null);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
@@ -314,7 +323,6 @@ function EntryRow(props: EntryRowProps): ReactNode {
           </button>
         </form>
       )}
-      {lockBackup === null ? null : <ForgetBackupLine backup={lockBackup} />}
       {error === null ? null : <p role="alert">{describeVaultError(error)}</p>}
     </li>
   );
