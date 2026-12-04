@@ -160,14 +160,14 @@ async function setupTest() {
     return { url, origin: new URL(url).origin, submit, tab: reply.tab };
   };
 
-  const fillRequest = (page: Awaited<ReturnType<typeof open>>): ComputerRequest => ({
-    op: 'fill',
+  const fillRequest = (page: Awaited<ReturnType<typeof open>>) => ({
+    op: 'fill' as const,
     tab: page.tab,
     expectOrigin: page.origin,
     expectURL: page.url,
     fields: [
-      { role: 'username', value: 'nix@example.net' },
-      { role: 'password', value: secret },
+      { role: 'username' as const, value: 'nix@example.net' },
+      { role: 'password' as const, value: secret },
     ],
     submit: { element: page.submit },
   });
