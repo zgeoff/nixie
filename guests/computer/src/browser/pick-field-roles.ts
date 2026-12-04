@@ -29,7 +29,7 @@ export interface FrameFields {
 }
 
 // The submit control of a fill, as the top frame reads it
-export interface SubmitForm {
+interface SubmitForm {
   readonly formKey: number;
 }
 
