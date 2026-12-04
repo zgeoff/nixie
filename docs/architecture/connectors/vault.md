@@ -85,6 +85,9 @@ them.
 | `vault.forget`            | forgets an entry through the erasure runner             | `vault_write`   |
 | `vault.list`              | lists each entry with its label, group and state        | none            |
 | `vault.reveal`            | returns an entry's password and writes `vault.revealed` | `locked_answer` |
+| `vault.lock`              | locks an entry behind the answering passkey             | `locked_answer` |
+| `vault.addLockPasskey`    | gives a second passkey a copy of a locked entry's key   | `locked_answer` |
+| `vault.unlock`            | takes the lock off an entry                             | `locked_answer` |
 | `vault.groups.list`       | lists the groups with their entry counts                | none            |
 | `vault.groups.add`        | adds a group                                            | `vault_write`   |
 | `vault.groups.remove`     | removes an empty group that is not the default          | `vault_write`   |
@@ -106,6 +109,98 @@ that covers it, refuses with `PASSKEY_REQUIRED`.
 `vault.reveal` takes the `locked_answer` check, which is in `alwaysAskKinds`. An open window never
 covers it, so each reveal needs a fresh tap. The server writes `vault.revealed` with the device and
 never the password.
+
+## Locked entries
+
+You can lock an entry, so that only the PRF output of your passkey opens its secret. The label,
+group, username and origins stay readable, so lists, `account.list` and approval cards show a locked
+entry with no unlock. The queue still holds
+[the path by which an approved call reads a locked secret](../../design/queue/locked-entries.md).
+Until it lands, `account.sign_in` and `account.rotate` on a locked entry refuse with
+`ACCOUNT_LOCKED` before a card is written, and `fillEntry` returns `locked` without reading the
+secret.
+
+### Keys
+
+| Key               | Where it lives                                                    | Opens                           |
+| ----------------- | ----------------------------------------------------------------- | ------------------------------- |
+| label key         | the key store, as for any entry                                   | the label                       |
+| sealed secret     | the key store, under the key ID that `secret_key_id` names        | nothing without the secret key  |
+| secret key        | an AES-GCM key that only a wrapper holds                          | the sealed secret               |
+| wrapper, per copy | the key store, under a random key ID that `locked_wrappers` names | the secret key, for one passkey |
+
+The sealed secret is the secret encrypted under the secret key, and its key store row reads as
+`locked_secret`, never as `secret`, so a read of an unlocked secret finds nothing. A wrapper is the
+secret key encrypted under a key that HKDF-SHA256 derives from the passkey's PRF output, the entry's
+salt and the entry's ID. Each ciphertext binds the entry, and a wrapper also binds its credential,
+so a copy moved to another entry or passkey fails to open. Every wrapper of an entry holds the same
+salt, which is also the PRF input that `passkeys.challenge` returns as `prfSalt` for a
+`locked_answer` check. An entry with no wrapper yet gets a salt that an HMAC under the vault's
+binding key makes from its account.
+
+### The checks
+
+`locked_answer` takes the ops `lock`, `add_passkey`, `unlock`, `reveal` and `update`. The challenge
+binds the op and the account, and never the PRF output, so the request that carries the assertion
+and its output answers the challenge with no loop. An `update` check names its fields, and the
+server binds the tap to the keyed digest of them, as a `vault_write` check does, so no new password
+sits in a challenge or in the record of a used tap.
+
+The web client asks for the PRF extension with the salt on a `locked_answer` check, and sends
+`prf: { credentialID, output }` from the same assertion beside the passkey. It drops the output once
+the request returns. The server accepts a `prf` only when its credential is the assertion's own, and
+refuses `PRF_MISMATCH` otherwise. A call with no `prf` refuses `NO_PRF`, and so does a passkey that
+returned no output.
+
+### The calls
+
+- `vault.lock` makes a new secret key, seals the secret under it, wraps the key under the answering
+  passkey's PRF output, and writes `vault.lock_changed`, which sets `is_locked`, names the sealed
+  secret and raises the version. It then removes the old secret key, in that order, so a key-store
+  backup from before the lock cannot open the new sealed secret. It changes nothing when it refuses.
+- `vault.addLockPasskey` takes two challenges and two taps, one from a passkey that holds a copy and
+  one from the passkey to add. It changes nothing unless both verify. The new wrapper holds the new
+  passkey's own PRF output. A passkey that holds a copy already refuses `ALREADY_COPY`.
+- `vault.unlock` makes a new secret key that the key store holds unwrapped again, as for any entry,
+  and removes every wrapper, the sealed secret and their keys.
+- `vault.reveal` takes `prf` for a locked entry only. `vault.update` with a new password on a locked
+  entry takes `prf` and seals the new secret under the same secret key, so the wrappers stay. A
+  group change alone needs no `prf`.
+- Each call refuses `NO_COPY` for a `prf` whose credential holds no wrapper for the entry.
+
+The unwrapped secret key and the PRF output live in memory for the one call. A reveal holds the key
+open only while the credential store reads the secret, and the backend reads a locked entry's secret
+only for a reveal, and only through a key a call holds open. Nothing writes either to disk or to a
+log.
+
+### Revoking a passkey
+
+The vault fills the revoke guards that `modules/api` keeps. A revoke refuses `PASSKEY_NEEDED` while
+the passkey holds the last copy of a locked entry that is not forgotten, from the client's
+`passkeys.revoke` and from the server's command line alike. Unlock or forget that entry first, or
+add a second passkey. A revoke of a passkey that holds a copy that is not the last removes its
+wrappers once the revoke commits.
+
+### Backups and the lock
+
+A lock, an unlock and each removed wrapper end with a `vault.keys_destroyed` record, which the
+server's backup job counts as a forget end, so each makes a backup due. The record follows the
+removal of the keys, because a set that started in between would hold them. A start that finds the
+marked keys of a stopped write removes them and writes the record. `vault.lock` and `vault.unlock`
+return the backup state read at that record, and the vault screen shows it as it shows
+[a forget's backup state](../deployment/backups.md#a-forgets-backup-state). The lock is whole once
+that state is complete.
+
+### Forgetting a locked entry
+
+The start of the forget captures each wrapper's key ID with the label and the sealed secret, and
+removes the wrapper rows, so the forget destroys every copy of the secret key.
+
+### The vault screen
+
+Each unlocked entry has a Lock button, and each locked entry has a Locked mark, an Unlock button and
+a button that adds a passkey. Reveal and a new password on a locked entry ask the passkey for its
+PRF output in the same tap.
 
 ## The credential store backend
 
