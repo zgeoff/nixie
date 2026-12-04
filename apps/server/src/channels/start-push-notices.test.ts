@@ -16,7 +16,6 @@ import { sendClientMessage } from '../test-utils/send-client-message';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 
 async function setupTest() {
-  // no other wait of the server sleeps this long, so the waits of the notifier stand out
   const batchMs = 7000;
   const clock = createFakeClock({ startMs: Date.now() });
   const vapid = createECDH('prime256v1');
