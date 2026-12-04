@@ -23,7 +23,7 @@ Build the rest of this design's work items from it and the built
 Disconnect, the statuses, `pairing`, `stream` and a fetcher with no credential come with their first
 callers; the database backend comes with the
 [Google connections](../../../architecture/connectors/google-connections.md), and the vault backend
-with the [vault](../../queue/accounts.md).
+with the [vault](../../../architecture/connectors/vault.md).
 
 ## Shape
 
@@ -205,12 +205,13 @@ interface FetchOptions {
   value is sealed under a key of its own. `exchange` runs an OAuth token exchange and `refresh` a
   refresh: each puts the client secret and any PKCE verifier in the request body itself, so no
   connector holds either.
-- **Vault.** The vault's records and projection, as the [vault](../../queue/accounts.md) design sets
-  out. `fill` types a value into the browser guest's fill frame, and `reveal` returns a value to a
-  signed-in device after a passkey check. A vault value leaves the server through these 2 methods
-  only. A password rotation is a fill of the new value. An entry holds one password, and a mail
-  reset recovers a rotation the site didn't keep, as [the vault design](../../queue/accounts.md)
-  sets out.
+- **Vault.** The vault's records and projection, as
+  [the vault](../../../architecture/connectors/vault.md) sets out. `fill` types a value into the
+  browser guest's fill frame, and `reveal` returns a value to a signed-in device after a passkey
+  check. A vault value leaves the server through these 2 methods only. A password rotation is a fill
+  of the new value. An entry holds one password, and a mail reset recovers a rotation the site
+  didn't keep, as [the vault](../../../architecture/connectors/vault.md#rotating-a-password) sets
+  out.
 
 ### The fetcher
 

@@ -70,6 +70,10 @@ An entry of [the vault](../connectors/vault.md#forgetting-an-entry) forgets as t
 kind. Its descriptor lists no erasable field, because the label and the password sit sealed under
 the entry's two keys, which the forget removes.
 
+The `account.fill_failed` record of a [failed fill](../connectors/vault.md#debugging-a-fill) lists
+the report's URL and the field labels as erasable fields. Its forget also deletes the page dump that
+the record names, through the descriptor's `removeFiles`.
+
 ## The key store
 
 The key store is `keys.db`, beside `nixie.db` in the data directory. A database backup then holds

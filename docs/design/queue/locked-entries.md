@@ -3,7 +3,7 @@
 - **Status:** agreed
 - **Decision records:** [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
 - **Work items:** [locked vault entries](https://linear.app/zgeoff/issue/GEO-2814). It builds on
-  [accounts and sign-in](accounts.md), which lands first.
+  [the vault](../../architecture/connectors/vault.md).
 
 You can lock a [vault](../../architecture/connectors/vault.md) entry. nixie then holds its secret
 sealed under a key that only your passkey opens, so each use waits for a fresh tap, whatever the
@@ -106,7 +106,8 @@ interface FreshTapCheck {
 - While an action holds a locked secret, the server replaces it with dots in that action's results
   and in any page the action stores. Once the action drops the key, nixie holds no copy of the
   secret to look for, so a page stored later that echoes it goes unredacted, as
-  [accounts](accounts.md#decisions) accepts for an echo that changes the secret's form.
+  [the vault](../../architecture/connectors/vault.md#keeping-the-secret-out-of-the-models-reach)
+  accepts for an echo that changes the secret's form.
 
 ## Decisions
 

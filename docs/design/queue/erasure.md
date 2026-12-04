@@ -22,7 +22,8 @@ Build the work items of this design.
 
 - A vault entry's forget resolves any of its `vault.*` records to the entry, through the entry ID in
   the record, and never to its group. It erases the entry's page dumps, locked or not. The route
-  asks for a passkey, as in the [vault design](accounts.md). The kind is `vault_entry`.
+  asks for a passkey, as in the [vault](../../architecture/connectors/vault.md#the-write-check). The
+  kind is `vault_entry`.
 - A locked entry's forget, of the kind `locked_entry`, deletes every passkey wrapper and waits for
   an attempt to drop its unwrapped key.
 - A vault lock, an unlock and a passkey wrapper's removal each make a backup due, beside

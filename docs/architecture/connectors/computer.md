@@ -527,7 +527,7 @@ until a take-over starts or the ask closes.
 
 ## Filling a sign-in form
 
-The browser guest answers 3 ops that only the `account.*` tools of the [vault](vault.md) send. The
+The browser guest answers 4 ops that only the `account.*` tools of the [vault](vault.md) send. The
 model never sends them.
 
 - `origin` returns the live origin and URL of a tab's top frame.
@@ -548,8 +548,14 @@ model never sends them.
 
 A page after the submit that Chromium failed to load counts as a refusal.
 
-For the `current_password` and `new_password` roles and the page dump, which are still to build,
-read [accounts and sign-in](../../design/queue/accounts.md).
+A sign-up fills the `username` and `new_password` roles, where `new_password` fills every
+new-password field with one value. A rotate fills `current_password` and `new_password`. The
+`inspect` op takes `isDump`, which makes it return a page dump beside the report: the tab's MHTML
+snapshot with every frame, each frame's DOM, the accessibility tree, the requested URLs, the console
+log and a screenshot. The guest takes the dump from a copy of the page in which every input's value
+reads as dots, and leaves the screenshot out when a card field was filled. A fourth op, `clearSite`,
+clears the cookies and storage of the origins it names, which the vault sends when it forgets an
+entry. The [vault](vault.md#debugging-a-fill) writes and redacts the dump.
 
 The browser's profile never saves a password or a card: the guest writes the preferences that turn
 off the password manager and autofill before each launch, and starts Chromium with its password
