@@ -26,20 +26,20 @@ function setupTest() {
   writeFileSync(releasePath, '{"configSchema":{"asset":"config.schema.json"}}\n');
 
   const uploads = {
-    config: 'gh release upload v0.0.0-rehearsal apps/server/config.schema.json --clobber',
+    config: 'gh release upload v0.0.0-rehearsal apps/server/config.schema.json',
     manifest:
-      'gh release upload v0.0.0-rehearsal modules/definitions/definitions-manifest.schema.json --clobber',
-    rules:
-      'gh release upload v0.0.0-rehearsal modules/policy/definitions-rules.schema.json --clobber',
-    release: `gh release upload v0.0.0-rehearsal ${releasePath} --clobber`,
+      'gh release upload v0.0.0-rehearsal modules/definitions/definitions-manifest.schema.json',
+    rules: 'gh release upload v0.0.0-rehearsal modules/policy/definitions-rules.schema.json',
+    release: `gh release upload v0.0.0-rehearsal ${releasePath}`,
   };
 
   const repoRoot = join(import.meta.dir, '../..');
   const uploadedPath = join(directory, 'uploaded');
 
-  // a gh that records each call, fails the upload that the test names, and keeps each file it
-  // uploads, so a path that does not exist fails the upload as it does against GitHub
-  const runPublish = async (failingUpload?: string, cwd = repoRoot) => {
+  // a gh that lists the assets the test names, records each upload, fails the upload that the test
+  // names, and keeps each file it uploads, so a path that does not exist fails the upload as it does
+  // against GitHub
+  const runPublish = async (failingUpload?: string, cwd = repoRoot, held = '') => {
     const stubPath = join(directory, 'bin', 'gh');
 
     mkdirSync(join(directory, 'bin'), { recursive: true });
@@ -49,6 +49,7 @@ function setupTest() {
       stubPath,
       [
         '#!/usr/bin/env bash',
+        String.raw`if [[ $2 == view ]]; then printf '%s' "$STUB_HELD"; exit 0; fi`,
         String.raw`printf 'gh %s\n' "$*" >> "$STUB_CALLS"`,
         '[[ -n "$STUB_FAIL" && "gh $*" == "$STUB_FAIL" ]] && exit 1',
         'cp "$4" "$STUB_UPLOADED/"',
@@ -64,6 +65,7 @@ function setupTest() {
         .env({
           ...process.env,
           PATH: `${join(directory, 'bin')}:${process.env['PATH'] ?? ''}`,
+          STUB_HELD: held,
           STUB_CALLS: callsPath,
           STUB_FAIL: failingUpload ?? '',
           STUB_UPLOADED: uploadedPath,
@@ -189,5 +191,22 @@ test('it uploads nothing when release.json points to another asset', async () =>
       '::error::release.json points to the asset other.schema.json, but the release uploads config.schema.json\n',
     stderr: '',
     calls: '',
+  });
+});
+
+test('it uploads only the assets that the release lacks', async () => {
+  const ctx = setupTest();
+
+  const result = await ctx.runPublish(
+    undefined,
+    ctx.repoRoot,
+    'config.schema.json\ndefinitions-manifest.schema.json\n',
+  );
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: '',
+    stderr: '',
+    calls: `${ctx.uploads.rules}\n${ctx.uploads.release}\n`,
   });
 });

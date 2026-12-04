@@ -38,7 +38,7 @@ function setupTest() {
   };
 }
 
-test('it uploads the built binary in place of an earlier attempt, and writes its sha256', async () => {
+test('it uploads the built binary that the release lacks, and writes its sha256', async () => {
   const ctx = setupTest();
 
   createStubBin(ctx.binPath, 'gh');
@@ -48,7 +48,11 @@ test('it uploads the built binary in place of an earlier attempt, and writes its
   expect(result.exitCode).toBe(0);
 
   expect(readStubCalls(ctx.binPath)).toMatchObject([
-    { name: 'gh', argv: ['release', 'upload', 'v0.59.0', ctx.binaryPath, '--clobber'] },
+    {
+      name: 'gh',
+      argv: ['release', 'view', 'v0.59.0', '--json', 'assets', '--jq', '.assets[].name'],
+    },
+    { name: 'gh', argv: ['release', 'upload', 'v0.59.0', ctx.binaryPath] },
   ]);
 
   expect(readFileSync(ctx.summaryPath, 'utf8')).toBe(
@@ -65,4 +69,17 @@ test('it uploads nothing when the binary is not the one its build job hashed', a
 
   expect(result.exitCode).toBe(1);
   expect(readStubCalls(ctx.binPath)).toStrictEqual([]);
+});
+
+test('it uploads nothing when the release already holds the binary', async () => {
+  const ctx = setupTest();
+
+  createStubBin(ctx.binPath, 'gh', {
+    answers: [{ args: ['release', 'view'], stdout: 'model-gateway-linux-x64\n' }],
+  });
+
+  const result = await ctx.run(ctx.digest);
+
+  expect(result.exitCode).toBe(0);
+  expect(readStubCalls(ctx.binPath).map((call) => call.argv[1])).toStrictEqual(['view']);
 });

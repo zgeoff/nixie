@@ -61,12 +61,12 @@ async function runCLI(): Promise<void> {
     console.log(`${ref} resolves`);
   }
 
-  // the upload script reaches GitHub only through gh, so a gh that accepts each upload of an
-  // existing file rehearses it
+  // the upload script reaches GitHub only through gh, so a gh that lists no asset and accepts each
+  // upload of an existing file rehearses it
   const stubPath = join(runnerTemp, 'gh-stub');
 
   mkdirSync(stubPath, { recursive: true });
-  writeFileSync(join(stubPath, 'gh'), '#!/usr/bin/env bash\ntest -f "$4"\n');
+  writeFileSync(join(stubPath, 'gh'), '#!/usr/bin/env bash\n[[ $2 == view ]] || test -f "$4"\n');
   chmodSync(join(stubPath, 'gh'), 0o755);
 
   await $`bash scripts/release/publish-release-assets.sh v0.0.0-rehearsal ${releasePath}`.env({
