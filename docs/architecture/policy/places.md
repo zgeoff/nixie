@@ -153,8 +153,9 @@ or an always-ask call included. A `raw` key is never offered.
   card shows. An answer echoes both hashes, and the host refuses an answer that holds the action
   hash alone, as it does for an Always allow rule's hash. The card derives the offer again from the
   call's destinations, so nothing is stored.
-- The answer refuses a place that is `blocked`. A blocked place is lifted only by an approval of
-  `place.propose`, which takes the passkey check.
+- The answer refuses a place that is `blocked`, because a card never lifts a block. Lift one with an
+  approval of `place.propose` or on [the places page](#the-places-page). Each takes the passkey
+  check.
 - A raise to `act` takes the passkey check, or the browser's open
   [passkey window](./passkeys.md#the-window). A trust to `read` does not.
 
