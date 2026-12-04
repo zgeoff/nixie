@@ -30,13 +30,14 @@ const offPreferences = {
 };
 
 function buildOffPreferences(held: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries([
-    ...Object.entries(held).filter(([name]) => !(name in offPreferences)),
-    ...Object.entries(offPreferences).map(([name, off]) => [
-      name,
-      buildOffSection(held[name], off),
-    ]),
+  const kept = Object.entries(held).filter(([name]) => !(name in offPreferences));
+
+  const turnedOff = Object.entries(offPreferences).map(([name, off]): [string, unknown] => [
+    name,
+    buildOffSection(held[name], off),
   ]);
+
+  return Object.fromEntries([...kept, ...turnedOff]);
 }
 
 function buildOffSection(held: unknown, off: unknown): unknown {

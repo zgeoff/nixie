@@ -22,7 +22,9 @@ export function startHarnessSite(): ReturnType<typeof Bun.serve> {
             { headers: { 'content-type': 'text/html' } },
           ),
         POST: async (request) => {
-          const form = await request.formData();
+          const body = await request.text();
+
+          const form = new URLSearchParams(body);
 
           const isRight =
             form.get('email') === vaultSignIn.username &&

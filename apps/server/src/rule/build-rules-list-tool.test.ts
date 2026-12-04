@@ -327,7 +327,9 @@ test('it shows a vault group of a standing rule by its name, and by its short ID
 
   vaultGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
 
-  onTestFinished(() => vaultGroupNames.set(null));
+  onTestFinished(() => {
+    vaultGroupNames.set(null);
+  });
 
   await ctx.addRule('sign-in-household', {
     outcome: 'allow',

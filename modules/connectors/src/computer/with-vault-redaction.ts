@@ -38,5 +38,10 @@ async function redactOutcome(
 
   const redacted = await redactComputerResult(options, { message: outcome.message });
 
-  return { ...outcome, message: String(redacted['message'] ?? '') };
+  return { ...outcome, message: pickText(redacted['message']) };
+}
+
+// The value when it is a string, otherwise an empty string
+export function pickText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

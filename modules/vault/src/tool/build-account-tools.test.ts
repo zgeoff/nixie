@@ -160,7 +160,9 @@ async function setupTest() {
 
     entryChangeReaders.set([probeVaultEntryChanged]);
 
-    onTestFinished(() => entryChangeReaders.set([]));
+    onTestFinished(() => {
+      entryChangeReaders.set([]);
+    });
 
     return runActionProposalAnswer(api.context, {
       answer: 'approve',

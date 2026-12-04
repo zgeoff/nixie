@@ -762,7 +762,9 @@ test('it shows a vault group on the card of a proposed rule by its name', async 
 
   vaultGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
 
-  onTestFinished(() => vaultGroupNames.set(null));
+  onTestFinished(() => {
+    vaultGroupNames.set(null);
+  });
 
   await withWriteTransaction(ctx.log.writer, (tx) =>
     writeProposedRule(tx, ctx.context, {

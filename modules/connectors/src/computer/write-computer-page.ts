@@ -6,7 +6,7 @@ import { writeWebFetchPage } from '../web/write-web-fetch-page';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { buildChallengeField } from './handover/build-challenge-field';
 import { refuseComputer } from './run-computer-call';
-import { redactComputerResult } from './with-vault-redaction';
+import { pickText, redactComputerResult } from './with-vault-redaction';
 
 type PageReply = Extract<ComputerReply, { kind: 'page' }>;
 
@@ -28,14 +28,16 @@ export async function writeComputerPage(
   const stored = await writeWebFetchPage(
     options.log,
     {
-      url: String(redacted['url'] ?? ''),
+      url: pickText(redacted['url']),
       fetchURL: 'computer tab',
       status: reply.page.status,
       contentType: null,
       isTruncated: false,
       blocked: 'computer_tab',
-      text: String(redacted['text'] ?? ''),
-      links: Array.isArray(redacted['links']) ? redacted['links'].map(String) : [],
+      text: pickText(redacted['text']),
+      links: Array.isArray(redacted['links'])
+        ? redacted['links'].filter((link) => typeof link === 'string')
+        : [],
     },
     getPageSession(run),
     {
