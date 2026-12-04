@@ -373,6 +373,8 @@ test('it holds an approved sign-in for a fresh tap after a restart, and a tap wi
 
   const client = buildTestClient(again.url, again.token, ctx.origin);
 
+  await restarted.ready;
+
   await ctx.nixie.harness.advance(61_000, { settle: true, settleTimeoutMs: 10_000 });
 
   const held = await waitFor(async () => {
