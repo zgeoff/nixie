@@ -20,8 +20,11 @@ export async function bindChallenge(
   if (requested.kind === 'locked_answer') {
     return {
       kind: 'locked_answer',
-      account: requested.account,
+      ...(requested.account === undefined ? {} : { account: requested.account }),
       op: requested.op,
+      ...(requested.proposalID === undefined ? {} : { proposalID: requested.proposalID }),
+      ...(requested.actionHash === undefined ? {} : { actionHash: requested.actionHash }),
+      ...(requested.actionID === undefined ? {} : { actionID: requested.actionID }),
       ...(requested.fields === undefined
         ? {}
         : { digest: await binder({ op: 'update', fields: requested.fields }) }),

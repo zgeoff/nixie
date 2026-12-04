@@ -9,10 +9,13 @@ import type { ProposalParts } from '../proposal/build-proposal-core-deps';
 import { readScreenPicture } from '../proposal/read-screen-picture';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { dropUnapprovedTap } from './drop-unapproved-tap';
 import { readApprovalItems } from './read-approval-items';
 import { readApprovalProposals } from './read-approval-proposals';
 import type { ApprovalAnswer, ApprovalRun } from './run-approval-answer';
 import { runApprovalAnswer } from './run-approval-answer';
+import { throwAnswerRefusal } from './throw-answer-refusal';
+import { writeLockedHoldAnswer } from './write-locked-hold-answer';
 import { writeUnknownOutcomeAnswer } from './write-unknown-outcome-answer';
 
 export function createApprovalProcedures(context: APIContext, parts: ProposalParts) {
@@ -76,26 +79,28 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
         options.errors.UNAUTHORIZED,
       );
 
+      const gate = createPasskeyAnswerGate(context, {
+        caller,
+        assertion: options.input.passkey,
+        prf: options.input.prf,
+      });
+
       const run = await runApprovalAnswer(context, deps, caller, {
         answer: options.input,
-        passkey: createPasskeyAnswerGate(context, { caller, assertion: options.input.passkey }),
+        passkey: gate,
+      }).catch((error: unknown) => {
+        dropUnapprovedTap(gate, null);
+        throw error;
       });
+
+      dropUnapprovedTap(gate, run);
 
       if (run.status === 'unauthorized') {
         throw options.errors.UNAUTHORIZED();
       }
 
       if (run.status === 'passkey_refused') {
-        throw {
-          PASSKEY_REQUIRED: options.errors.PASSKEY_REQUIRED,
-          NO_PASSKEY: options.errors.NO_PASSKEY,
-          PASSKEY_FAILED: () =>
-            options.errors.PASSKEY_FAILED({
-              data: {
-                reason: run.refusal.error === 'PASSKEY_FAILED' ? run.refusal.reason : 'signature',
-              },
-            }),
-        }[run.refusal.error]();
+        throwAnswerRefusal(run.refusal, options.errors);
       }
 
       if (run.status === 'reused') {
@@ -137,17 +142,34 @@ export function createApprovalProcedures(context: APIContext, parts: ProposalPar
       }
 
       if (result.status === 'passkey_refused') {
-        throw {
-          PASSKEY_REQUIRED: options.errors.PASSKEY_REQUIRED,
-          NO_PASSKEY: options.errors.NO_PASSKEY,
-          PASSKEY_FAILED: () =>
-            options.errors.PASSKEY_FAILED({
-              data: {
-                reason:
-                  result.refusal.error === 'PASSKEY_FAILED' ? result.refusal.reason : 'signature',
-              },
-            }),
-        }[result.refusal.error]();
+        throwAnswerRefusal(result.refusal, options.errors);
+      }
+
+      if (result.status === 'not_allowed') {
+        throw options.errors.NOT_ALLOWED({ data: { reason: result.reason } });
+      }
+
+      throw {
+        reused: options.errors.CLIENT_ACTION_ID_REUSED,
+        unauthorized: options.errors.UNAUTHORIZED,
+      }[result.status]();
+    }),
+
+    answerLockedHold: approvals.answerLockedHold.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      const result = await writeLockedHoldAnswer(context, caller, options.input);
+
+      if (result.status === 'answered') {
+        return { actionID: result.actionID };
+      }
+
+      if (result.status === 'passkey_refused') {
+        throwAnswerRefusal(result.refusal, options.errors);
       }
 
       if (result.status === 'not_allowed') {

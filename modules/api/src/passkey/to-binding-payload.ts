@@ -40,9 +40,12 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
   if (binding.kind === 'locked_answer') {
     return {
       kind: binding.kind,
-      account: binding.account,
+      account: binding.account ?? null,
       op: binding.op,
       digest: binding.digest ?? null,
+      ...(binding.proposalID === undefined ? {} : { proposalID: binding.proposalID }),
+      ...(binding.actionHash === undefined ? {} : { actionHash: binding.actionHash }),
+      ...(binding.actionID === undefined ? {} : { actionID: binding.actionID }),
     };
   }
 

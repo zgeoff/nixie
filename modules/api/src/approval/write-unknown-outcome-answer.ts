@@ -1,7 +1,7 @@
 import { readUnknownWaiting, writeUnknownAnswer } from '@heynixie/actions';
 import type { UnknownChoice } from '@heynixie/actions';
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { PasskeyRefusal } from '@heynixie/proposals';
+import type { AnswerRefusal } from '@heynixie/proposals';
 import { z } from 'zod';
 import type { Assertion } from '../passkey/challenge-for';
 import type { APIContext, Identity } from '../types';
@@ -9,6 +9,7 @@ import { buildInputHash } from '../utils/build-input-hash';
 import { probeLiveIdentity } from '../utils/probe-live-identity';
 import { readClientAction } from '../utils/read-client-action';
 import { writeClientAction } from '../utils/write-client-action';
+import { checkResumeTap } from './check-resume-tap';
 import { checkRetryPasskey } from './check-retry-passkey';
 
 export interface UnknownOutcomeAnswer {
@@ -16,6 +17,7 @@ export interface UnknownOutcomeAnswer {
   readonly choice: UnknownChoice;
   readonly clientActionID: string;
   readonly passkey?: Assertion | undefined;
+  readonly prf?: unknown;
 }
 
 export type UnknownOutcomeAnswerResult =
@@ -23,7 +25,30 @@ export type UnknownOutcomeAnswerResult =
   | { readonly status: 'unauthorized' }
   | { readonly status: 'reused' }
   | { readonly status: 'not_allowed'; readonly reason: string }
-  | { readonly status: 'passkey_refused'; readonly refusal: PasskeyRefusal };
+  | { readonly status: 'passkey_refused'; readonly refusal: AnswerRefusal };
+
+// A checked action: the answer is stored under the client action ID, so a retry of the call gets
+// the same result. A passkey refusal stores nothing, so a retry with a fresh assertion runs every
+// check again.
+export async function writeUnknownOutcomeAnswer(
+  context: APIContext,
+  caller: Identity,
+  answer: UnknownOutcomeAnswer,
+): Promise<UnknownOutcomeAnswerResult> {
+  const opened: { drop: (() => void) | null } = { drop: null };
+
+  try {
+    return await runUnknownOutcomeAnswer(context, caller, { answer, opened });
+  } catch (error) {
+    opened.drop?.();
+    throw error;
+  }
+}
+
+interface UnknownOutcomeRun {
+  readonly answer: UnknownOutcomeAnswer;
+  readonly opened: { drop: (() => void) | null };
+}
 
 const procedure = 'approvals.answerUnknownOutcome';
 
@@ -32,17 +57,17 @@ const storedSchema = z.object({
   choice: z.enum(['happened', 'retry', 'drop']),
 });
 
-// A checked action: the answer is stored under the client action ID, so a retry of the call gets
-// the same result. A passkey refusal stores nothing, so a retry with a fresh assertion runs every
-// check again.
-export function writeUnknownOutcomeAnswer(
+function runUnknownOutcomeAnswer(
   context: APIContext,
   caller: Identity,
-  answer: UnknownOutcomeAnswer,
+  run: UnknownOutcomeRun,
 ): Promise<UnknownOutcomeAnswerResult> {
   return withWriteTransaction(
     context.log.writer,
     async (tx): Promise<UnknownOutcomeAnswerResult> => {
+      const answer = run.answer;
+      const opened = run.opened;
+
       if (!(await probeLiveIdentity(tx, context, caller.identityID))) {
         return { status: 'unauthorized' };
       }
@@ -68,7 +93,29 @@ export function writeUnknownOutcomeAnswer(
         return { status: 'not_allowed', reason: 'not_waiting' };
       }
 
-      const refusal = await checkRetryPasskey(context, tx, { caller, answer, riskClass });
+      // a retry that reads a secret that only a fresh tap opens takes that tap, and not the retry's own
+      const tap =
+        answer.choice === 'retry'
+          ? await checkResumeTap(context, tx, {
+              caller,
+              actionID: answer.actionID,
+              assertion: answer.passkey,
+              prf: answer.prf,
+            })
+          : ({ kind: 'none' } as const);
+
+      if (tap.kind === 'refused') {
+        return { status: 'passkey_refused', refusal: tap.refusal };
+      }
+
+      if (tap.kind === 'opened') {
+        opened.drop = () => tap.opened.check.drop(tap.opened.actionID);
+      }
+
+      const refusal =
+        tap.kind === 'none'
+          ? await checkRetryPasskey(context, tx, { caller, answer, riskClass })
+          : null;
 
       if (refusal !== null) {
         return { status: 'passkey_refused', refusal };

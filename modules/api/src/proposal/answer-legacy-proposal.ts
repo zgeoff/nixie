@@ -69,10 +69,11 @@ export async function answerLegacyProposal(
     throw parts.caller.buildUnauthorized();
   }
 
-  invariant(
-    outcome.status !== 'passkey_refused',
-    'a legacy route answers a choice that takes no passkey, or answers from the host',
-  );
+  // a call that needs a fresh tap is no host command's to approve: the tap and what it carries come
+  // only from a passkey on a device
+  if (outcome.status === 'passkey_refused') {
+    return { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: 'passkey_required' } };
+  }
 
   return outcome;
 }

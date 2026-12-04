@@ -1061,6 +1061,7 @@ test('#approvals.readProposals reads an open row with its choices, its approve l
         chain: item.chain,
         choices: ['approve', 'defer', 'decline'],
         passkeyChoices: [],
+        isFreshTap: false,
         answeredOn: null,
         isAnsweredHere: false,
         call: null,

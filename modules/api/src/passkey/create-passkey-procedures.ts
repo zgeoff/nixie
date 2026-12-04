@@ -9,6 +9,7 @@ import { createRegistrationOptions } from './create-registration-options';
 import { findPasskeyWindow } from './find-passkey-window';
 import { readAllPasskeys } from './read-all-passkeys';
 import { readLivePasskeys } from './read-live-passkeys';
+import { readPRFSalt } from './read-prf-salt';
 import { writePasskeyRevocation } from './write-passkey-revocation';
 import { writeRegistration } from './write-registration';
 
@@ -35,13 +36,11 @@ export function createPasskeyProcedures(context: APIContext) {
         throw options.errors.NO_PASSKEY();
       }
 
-      const salter = context.readVaultPRFSalt?.() ?? null;
+      const salt = binding.kind === 'locked_answer' ? await readPRFSalt(context, binding) : null;
 
       return {
         options: { ...issued, allowCredentials: [] },
-        ...(binding.kind === 'locked_answer' && salter !== null
-          ? { prfSalt: await salter(binding.account) }
-          : {}),
+        ...(salt === null ? {} : { prfSalt: salt }),
       };
     }),
 
