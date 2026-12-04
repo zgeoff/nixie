@@ -59,6 +59,11 @@ export const pageFeatures = [
     ...buildFeatureFiles('vault-sign-in'),
   },
   {
+    name: 'vault-sign-up',
+    summary: 'Sign up for an account, with the vault holding its password',
+    ...buildFeatureFiles('vault-sign-up'),
+  },
+  {
     name: 'mcp-servers',
     summary: 'Connect an MCP server, and call its tool',
     ...buildFeatureFiles('mcp-servers'),

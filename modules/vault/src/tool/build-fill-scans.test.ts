@@ -74,7 +74,7 @@ test('it hides a secret that the form posts percent-encoded to the entry origin'
   );
 
   expect(seen).toStrictEqual([
-    'POST https://library.example.org/login\nhost: library.example.org\n\nold=&new=',
+    'POST https://library.example.org/login\nhost: library.example.org\n\nold=\nnew=',
   ]);
 });
 
@@ -99,6 +99,18 @@ test('it hides each of the secrets of a call that posts two', async () => {
   );
 
   expect(seen).toStrictEqual([
-    'POST https://library.example.org/pw\nhost: library.example.org\n\ncurrent=&new=',
+    'POST https://library.example.org/pw\nhost: library.example.org\n\ncurrent=\nnew=',
+  ]);
+});
+
+test('it puts each field of a form body on its own line once the secret is hidden', async () => {
+  const ctx = setupTest();
+
+  await ctx.scans.scanText(
+    'POST https://library.example.org/join\nhost: library.example.org\n\npassword=fern-and-moss-12&again=fern-and-moss-12',
+  );
+
+  expect(ctx.seen).toStrictEqual([
+    'POST https://library.example.org/join\nhost: library.example.org\n\npassword=\nagain=',
   ]);
 });

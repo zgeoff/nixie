@@ -39,7 +39,14 @@ function isForOrigin(text: string, hosts: ReadonlySet<string>): boolean {
 }
 
 function removeSecrets(text: string, forms: readonly string[]): string {
-  return forms
+  const bare = forms
     .toSorted((left, right) => right.length - left.length)
     .reduce((current, form) => current.replaceAll(form, ''), text);
+
+  // a form body's next field would read as part of an emptied password's value
+  const bodyStart = bare.indexOf('\n\n');
+
+  return bodyStart === -1
+    ? bare
+    : `${bare.slice(0, bodyStart)}${bare.slice(bodyStart).replaceAll('&', '\n')}`;
 }
