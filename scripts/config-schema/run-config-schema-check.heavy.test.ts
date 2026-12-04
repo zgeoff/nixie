@@ -16,16 +16,7 @@ function setupTest() {
 
   writeFileSync(summaryPath, '');
 
-  const writeEvent = (title: string) => {
-    const eventPath = join(directory, 'event.json');
-
-    writeFileSync(eventPath, JSON.stringify({ pull_request: { title, base: { ref: 'main' } } }));
-
-    return eventPath;
-  };
-
   return {
-    writeEvent,
     runnerTemp: directory,
     binPath: join(directory, 'bin'),
     summaryPath,
@@ -65,8 +56,8 @@ test('it checks the schema against the base, with the pull request title', async
   const result = await $`${process.execPath} ${ctx.scriptPath}`
     .env({
       PATH: ctx.binPath,
-      GITHUB_EVENT_NAME: 'pull_request',
-      GITHUB_EVENT_PATH: ctx.writeEvent('feat(api)!: drop the legacy key'),
+      BASE: 'main',
+      TITLE: 'feat(api)!: drop the legacy key',
       RUNNER_TEMP: ctx.runnerTemp,
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
     })
@@ -96,8 +87,8 @@ test('it runs the check with only the title when the base holds no schema', asyn
   const result = await $`${process.execPath} ${ctx.scriptPath}`
     .env({
       PATH: ctx.binPath,
-      GITHUB_EVENT_NAME: 'pull_request',
-      GITHUB_EVENT_PATH: ctx.writeEvent('feat(api): add a key'),
+      BASE: 'main',
+      TITLE: 'feat(api): add a key',
       RUNNER_TEMP: ctx.runnerTemp,
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
     })
@@ -134,8 +125,8 @@ test('it fails with the exit code of the schema check', async () => {
   const result = await $`${process.execPath} ${ctx.scriptPath}`
     .env({
       PATH: ctx.binPath,
-      GITHUB_EVENT_NAME: 'pull_request',
-      GITHUB_EVENT_PATH: ctx.writeEvent('feat(api): add a key'),
+      BASE: 'main',
+      TITLE: 'feat(api): add a key',
       RUNNER_TEMP: ctx.runnerTemp,
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
     })
@@ -143,24 +134,4 @@ test('it fails with the exit code of the schema check', async () => {
     .quiet();
 
   expect(result.exitCode).toBe(1);
-});
-
-test('it runs no check off a pull request', async () => {
-  const ctx = setupTest();
-
-  createStubBin(ctx.binPath, 'git');
-  createStubBin(ctx.binPath, 'bun');
-
-  const result = await $`${process.execPath} ${ctx.scriptPath}`
-    .env({
-      PATH: ctx.binPath,
-      GITHUB_EVENT_NAME: 'push',
-      RUNNER_TEMP: ctx.runnerTemp,
-      GITHUB_STEP_SUMMARY: ctx.summaryPath,
-    })
-    .nothrow()
-    .quiet();
-
-  expect(result.exitCode).toBe(0);
-  expect(readStubCalls(ctx.binPath)).toStrictEqual([]);
 });

@@ -55,4 +55,7 @@ jobs:
 
       # the check imports nothing outside the repo, so it needs no install
       - name: Check the config schema against the base
+        env:
+          BASE: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
         run: bun run --silent ci:config-schema:run-config-schema-check
