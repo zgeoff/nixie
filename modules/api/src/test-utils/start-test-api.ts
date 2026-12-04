@@ -150,6 +150,7 @@ interface TestAPIOptions {
   ) => Pick<
     APIContext,
     | 'readFeatureProcedures'
+    | 'readVaultBinder'
     | 'collectProposalHandlers'
     | 'readChainSessions'
     | 'gateway'

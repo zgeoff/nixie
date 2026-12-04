@@ -120,6 +120,9 @@ export interface DecisionInputs {
   readonly turnMessageSequence: number | null;
   readonly onBehalfOf: readonly number[];
 
+  // the group of the entry the call named, which a rule that lists groups matched
+  readonly entryGroup?: string | null;
+
   // the effects a tool's prepare step set for the call, when it added to the declared ones
   readonly effects?: readonly string[];
 }

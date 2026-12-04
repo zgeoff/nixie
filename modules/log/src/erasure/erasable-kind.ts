@@ -10,6 +10,7 @@ export const erasableKindSchema = z.enum([
   'credential',
   'text',
   'expiry',
+  'vault_entry',
 ]);
 
 export type ErasableKind = z.infer<typeof erasableKindSchema>;

@@ -39,6 +39,10 @@ export type { FeatureProcedures } from './session/feature-procedures';
 export { apiImplementer } from './utils/api-implementer';
 export { probeLiveIdentity } from './utils/probe-live-identity';
 export { requireCaller } from './memory/require-caller';
+export { checkAdminPasskey } from './admin/check-admin-passkey';
+export { makeAdminGuard } from './admin/make-admin-guard';
+export { throwAdminRefusal } from './admin/throw-admin-refusal';
+export type { ChallengeFor } from './passkey/challenge-for';
 export { runComputerAction } from './computer/run-computer-action';
 export { verifySessionToken } from './session/verify-session-token';
 export type { BodyFieldReader } from './utils/body-field-readers';
@@ -61,6 +65,7 @@ export type {
   HostBackups,
   HostRouterOptions,
   Identity,
+  VaultBinder,
   ReadViewMemory,
   StuckForget,
 } from './types';

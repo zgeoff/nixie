@@ -17,6 +17,7 @@ export const liveTopicSchema = z.enum([
   'spend',
   'tasks',
   'triggers',
+  'vault',
 ]);
 
 export type LiveTopic = z.output<typeof liveTopicSchema>;

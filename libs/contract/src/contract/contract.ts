@@ -54,6 +54,7 @@ import {
   spendStopStandsError,
 } from './spend-stop-schema';
 import { threadSchema } from './thread-schema';
+import { vaultContract } from './vault-contract';
 import { viewContract } from './view-contract';
 
 const clientActionIDSchema = z.uuid();
@@ -326,6 +327,7 @@ export const contract = {
   },
   notebook: notebookContract,
   connections: connectionsContract,
+  vault: vaultContract,
   mcp: mcpContract,
   images: imagesContract,
   calls: callsContract,

@@ -33,6 +33,14 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
     return { kind: binding.kind, action: binding.action, target: binding.target };
   }
 
+  if (binding.kind === 'vault_write') {
+    return { kind: binding.kind, op: binding.op, digest: binding.digest };
+  }
+
+  if (binding.kind === 'locked_answer') {
+    return { kind: binding.kind, account: binding.account, op: binding.op };
+  }
+
   if (binding.kind === 'revoke') {
     return { kind: binding.kind, passkeyID: binding.passkeyID };
   }
