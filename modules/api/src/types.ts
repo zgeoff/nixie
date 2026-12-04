@@ -36,7 +36,7 @@ import type { TaskProfile, TasksContext } from '@heynixie/tasks/task';
 import type { ReadZone } from '@heynixie/triggers/source';
 import type { TurnInputs } from '@heynixie/turn-inputs';
 import type { ResponseHeadersPluginContext } from '@orpc/server/plugins';
-import type { Kysely } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 import type { WatchTickets } from './computer/create-watch-tickets';
 import type { ImageErasureRequest } from './image/erasure/build-image-erasable';
 import type { ClientRegistry } from './live/create-client-registry';
@@ -215,6 +215,13 @@ export interface APIContext extends TasksContext {
   // vault starts, and absent where it is off.
   readonly readVaultBinder?: () => VaultBinder | null;
 
+  // The PRF input of a check on a vault entry that only a passkey's PRF output opens, by account.
+  // Null before the vault starts, and absent where it is off.
+  readonly readVaultPRFSalt?: () => VaultPRFSalter | null;
+
+  // The checks that keep a passkey live, which features fill. Empty or absent, nothing holds one.
+  readonly readRevokeGuards?: () => readonly RevokeGuard[];
+
   // The short ID of each vault group that a mandate's rule names, by name. Absent where the vault is
   // off, so every name is unknown.
   readonly readVaultGroupShortIDs?: VaultGroupShortIDReader;
@@ -229,6 +236,19 @@ export interface APIContext extends TasksContext {
     db: Kysely<unknown>,
     changeIDs: readonly string[],
   ) => Promise<ReadonlyMap<string, DefinitionNotice>>;
+}
+
+export type VaultPRFSalter = (account: string) => Promise<string>;
+
+// A feature's claim on a passkey. A revoke asks each guard inside its transaction, and refuses while
+// one says the passkey is needed. A revoke that goes ahead lets each guard release what it holds for
+// the passkey, and runs what each returns once the transaction commits.
+export interface RevokeGuard {
+  readonly probeNeeded: (tx: Transaction<unknown>, credentialID: string) => Promise<boolean>;
+  readonly release: (
+    tx: Transaction<unknown>,
+    credentialID: string,
+  ) => Promise<() => Promise<void>>;
 }
 
 // The keyed digest of a vault request, in which each secret field is replaced by a keyed hash.

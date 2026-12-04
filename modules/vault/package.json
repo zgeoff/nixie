@@ -28,6 +28,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@orpc/server": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

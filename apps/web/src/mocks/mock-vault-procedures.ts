@@ -113,7 +113,10 @@ export const mockVaultProcedures = {
   list: vault.list.handler((options) => {
     requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
 
+    const [backup] = vaultStore.backups.all();
+
     return {
+      backup: pickBackup(backup?.state),
       entries: vaultStore.entries.all().map((entry) => ({
         account: entry.account,
         kind: entry.kind,
@@ -145,7 +148,117 @@ export const mockVaultProcedures = {
       throw options.errors.ACCOUNT_NOT_FOUND();
     }
 
+    if (entry.isLocked && input.prf === undefined) {
+      throw options.errors.NO_PRF();
+    }
+
     return { password: entry.state === 'forgotten' ? removedText : entry.password };
+  }),
+
+  lock: vault.lock.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (entry.isLocked) {
+      throw options.errors.ALREADY_LOCKED();
+    }
+
+    if (input.prf === undefined) {
+      throw options.errors.NO_PRF();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.isLocked = true;
+      },
+    });
+
+    vaultStore.backups.clear();
+
+    await vaultStore.backups.create({ state: 'pending' });
+
+    return { backup: { state: 'pending' as const } };
+  }),
+
+  unlock: vault.unlock.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (!entry.isLocked) {
+      throw options.errors.NOT_LOCKED();
+    }
+
+    if (input.prf === undefined) {
+      throw options.errors.NO_PRF();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.isLocked = false;
+      },
+    });
+
+    vaultStore.backups.clear();
+
+    await vaultStore.backups.create({ state: 'pending' });
+
+    return { backup: { state: 'pending' as const } };
+  }),
+
+  addLockPasskey: vault.addLockPasskey.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (!entry.isLocked) {
+      throw options.errors.NOT_LOCKED();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.copies += 1;
+      },
+    });
+
+    return {};
   }),
 
   groups: {
@@ -257,4 +370,12 @@ function buildAccount(): string {
 
 function findEntry(account: string) {
   return vaultStore.entries.findFirst((query) => query.where({ account }));
+}
+
+function pickBackup(state: 'pending' | 'complete' | undefined) {
+  if (state === undefined) {
+    return null;
+  }
+
+  return state === 'pending' ? { state: 'pending' as const } : { state: 'complete' as const };
 }

@@ -12,6 +12,9 @@ const entries = new Collection({
     label: z.string(),
     group: z.string(),
     isLocked: z.boolean().default(false),
+
+    // the passkeys that hold a copy of the entry's secret key, while it is locked
+    copies: z.number().default(1),
     isAssistantOwned: z.boolean().default(false),
     origins: originsSchema,
     username: z.string().nullable().default(null),
@@ -28,11 +31,21 @@ const groups = new Collection({
   }),
 });
 
+// The backup state of the keys that the newest lock or unlock destroyed. The collection is empty
+// until one of them runs, as the server's list answers with no backup state until a key is destroyed.
+const backups = new Collection({
+  schema: z.object({
+    state: z.enum(['pending', 'complete']),
+  }),
+});
+
 export const vaultStore = {
   entries,
   groups,
+  backups,
   reset: (): void => {
     entries.clear();
     groups.clear();
+    backups.clear();
   },
 };

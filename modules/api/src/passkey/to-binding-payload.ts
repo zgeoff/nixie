@@ -38,7 +38,12 @@ export function toBindingPayload(binding: ChallengeFor): JSONObject {
   }
 
   if (binding.kind === 'locked_answer') {
-    return { kind: binding.kind, account: binding.account, op: binding.op };
+    return {
+      kind: binding.kind,
+      account: binding.account,
+      op: binding.op,
+      digest: binding.digest ?? null,
+    };
   }
 
   if (binding.kind === 'revoke') {

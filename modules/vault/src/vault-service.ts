@@ -1,3 +1,4 @@
+import type { RevokeGuard } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
@@ -31,6 +32,14 @@ import { writeGroupDefault } from './group/write-group-default';
 import { writeGroupRemove } from './group/write-group-remove';
 import { createVaultGuard } from './guard/create-vault-guard';
 import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
+import { createOpenKeys } from './lock/create-open-keys';
+import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
+import { readPRFSalt } from './lock/read-prf-salt';
+import { writeEntryLock } from './lock/write-entry-lock';
+import { writeEntryUnlock } from './lock/write-entry-unlock';
+import { writeKeysDestroyed } from './lock/write-keys-destroyed';
+import { writeLockPasskeyAdd } from './lock/write-lock-passkey-add';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
 import { readEntryByAccount } from './store/read-entry-by-account';
 import { readEntryByID } from './store/read-entry-by-id';
@@ -63,8 +72,29 @@ export interface VaultService {
   ) => ReturnType<typeof writeEntryUpdate>;
   readonly forgetEntry: (account: string, guard: WriteGuard) => ReturnType<typeof forgetEntry>;
   readonly revealEntry: (
-    request: Parameters<typeof revealEntry>[2],
+    request: Parameters<typeof revealEntry>[3],
   ) => ReturnType<typeof revealEntry>;
+
+  // locks an entry under the answering passkey's PRF output, unlocks it, and gives a second passkey a
+  // copy; each result says what it changed
+  readonly lockEntry: (
+    request: Parameters<typeof writeEntryLock>[1],
+  ) => ReturnType<typeof writeEntryLock>;
+  readonly unlockEntry: (
+    request: Parameters<typeof writeEntryUnlock>[1],
+  ) => ReturnType<typeof writeEntryUnlock>;
+  readonly addLockPasskey: (
+    request: Parameters<typeof writeLockPasskeyAdd>[1],
+  ) => ReturnType<typeof writeLockPasskeyAdd>;
+
+  // the PRF input of a check on an entry, which is the same for every passkey that holds a copy
+  readonly readPRFSalt: (account: string) => Promise<string>;
+
+  // keeps a passkey live while it holds the last copy of a locked entry, and removes its other copies
+  readonly revokeGuard: RevokeGuard;
+
+  // the sequence of the newest record that made a backup due, or null when no key was destroyed
+  readonly readLastDestroyedSequence: () => Promise<number | null>;
   readonly addGroup: (
     request: Parameters<typeof writeGroupAdd>[1],
   ) => ReturnType<typeof writeGroupAdd>;
@@ -149,11 +179,33 @@ export function createVaultService(context: VaultContext, store: VaultCredential
 
   const keptSites = new Set<string>();
 
+  const openKeys = createOpenKeys();
+  const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
+
   return {
     context,
-    backend: createVaultBackend(context),
-    writeDefaultGroup: () => writeDefaultGroup(context),
-    sweepKeys: () => sweepVaultKeys(context),
+    backend: createVaultBackend(context, openKeys),
+
+    // a key that a stopped write left was removed before the definitions that a record needs existed,
+    // so the record that makes a backup due follows here
+    writeDefaultGroup: async () => {
+      await writeDefaultGroup(context);
+
+      if (swept.keyIDs.length > 0) {
+        const keyIDs = swept.keyIDs;
+
+        swept.keyIDs = [];
+
+        await writeKeysDestroyed(context, { entryID: null, cause: 'swept' }, keyIDs);
+      }
+    },
+    sweepKeys: async () => {
+      const keyIDs = await sweepVaultKeys(context);
+
+      swept.keyIDs = [...swept.keyIDs, ...keyIDs];
+
+      return keyIDs;
+    },
     bind: (request) => readVaultDigest(context.bindingKey, request),
     readEntries: () => readEntries(context.log),
     readGroups: () => readGroups(context.log),
@@ -161,7 +213,13 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     addEntry: (request) => writeEntryAdd(context, request),
     updateEntry: (request) => writeEntryUpdate(context, request),
     forgetEntry: (account, guard) => forgetEntry(context, bound.handle, account, guard),
-    revealEntry: (request) => revealEntry(context, store, request),
+    revealEntry: (request) => revealEntry(context, store, openKeys, request),
+    lockEntry: (request) => writeEntryLock(context, request),
+    unlockEntry: (request) => writeEntryUnlock(context, request),
+    addLockPasskey: (request) => writeLockPasskeyAdd(context, request),
+    readPRFSalt: (account) => readPRFSalt(context, account),
+    revokeGuard: makeRevokeGuard(context),
+    readLastDestroyedSequence: () => readLastDestroyedSequence(context),
     addGroup: (request) => writeGroupAdd(context, request),
     removeGroup: (request) => writeGroupRemove(context, request),
     setDefaultGroup: (request) => writeGroupDefault(context, request),

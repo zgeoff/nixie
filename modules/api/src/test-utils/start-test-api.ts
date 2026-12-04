@@ -152,6 +152,8 @@ interface TestAPIOptions {
     APIContext,
     | 'readFeatureProcedures'
     | 'readVaultBinder'
+    | 'readVaultPRFSalt'
+    | 'readRevokeGuards'
     | 'readVaultGroupShortIDs'
     | 'collectProposalHandlers'
     | 'readChainSessions'

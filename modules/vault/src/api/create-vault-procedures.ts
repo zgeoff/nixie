@@ -4,10 +4,12 @@ import {
   apiImplementer,
   checkAdminPasskey,
   makeAdminGuard,
+  readForgetBackupState,
   requireCaller,
   throwAdminRefusal,
 } from '@heynixie/api';
 import type { VaultService } from '../vault-service';
+import { readPRFAnswer } from './read-prf-answer';
 
 // The vault procedures of a nixie that has the vault section. Each change asks for a passkey tap
 // bound to its exact request, and a reveal asks for a fresh tap of its own.
@@ -74,26 +76,49 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
-      const { passkey, ...fields } = options.input;
+      const { passkey, prf, ...fields } = options.input;
+
+      // a new secret on a locked entry needs the PRF output of a passkey that holds a copy
+      const entry = await service.readEntryFacts(fields.account);
+
+      const isLockedSecret = entry?.isLocked === true && fields.secret !== undefined;
 
       const refusal = await checkAdminPasskey(context, {
         caller,
         assertion: passkey,
-        binding: await bindWrite({ op: 'update', fields }),
+        binding: isLockedSecret
+          ? {
+              kind: 'locked_answer',
+              account: fields.account,
+              op: 'update',
+              digest: await service.bind({ op: 'update', fields }),
+            }
+          : await bindWrite({ op: 'update', fields }),
       });
 
       if (refusal !== null) {
         throwAdminRefusal(refusal, options.errors);
       }
 
+      const read = isLockedSecret ? readPRFAnswer(passkey, prf) : null;
+
+      if (read?.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (read?.kind === 'mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
       const result = await service.updateEntry({
         account: fields.account,
         group: fields.group,
         password: fields.secret?.password,
+        ...(read?.kind === 'answer' ? { prf: read.answer } : {}),
         guard: makeAdminGuard(context, caller),
       });
 
-      if (result.kind === 'refused') {
+      if (result.kind === 'refused' || result.kind === 'changed') {
         throw options.errors.UNAUTHORIZED();
       }
 
@@ -107,6 +132,14 @@ export function createVaultProcedures(context: APIContext, service: VaultService
 
       if (result.kind === 'unknown_group') {
         throw options.errors.UNKNOWN_GROUP();
+      }
+
+      if (result.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
+        throw options.errors.NO_COPY();
       }
 
       return {};
@@ -149,8 +182,10 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       await requireCaller(context, options.context.sessionToken, options.errors.UNAUTHORIZED);
 
       const entries = await service.readEntries();
+      const destroyed = await service.readLastDestroyedSequence();
 
       return {
+        backup: destroyed === null ? null : await readBackup(context, destroyed),
         entries: entries.map((entry) => ({
           account: entry.account,
           kind: entry.kind,
@@ -172,9 +207,11 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         options.errors.UNAUTHORIZED,
       );
 
+      const passkey = options.input.passkey;
+
       const refusal = await checkAdminPasskey(context, {
         caller,
-        assertion: options.input.passkey,
+        assertion: passkey,
         binding: { kind: 'locked_answer', account: options.input.account, op: 'reveal' },
       });
 
@@ -182,16 +219,228 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throwAdminRefusal(refusal, options.errors);
       }
 
+      const entry = await service.readEntryFacts(options.input.account);
+
+      const read = entry?.isLocked === true ? readPRFAnswer(passkey, options.input.prf) : null;
+
+      if (read?.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (read?.kind === 'mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
       const result = await service.revealEntry({
         account: options.input.account,
         device: caller.identityID,
+        ...(read?.kind === 'answer' ? { prf: read.answer } : {}),
       });
 
       if (result.kind === 'not_found') {
         throw options.errors.ACCOUNT_NOT_FOUND();
       }
 
+      if (result.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
+        throw options.errors.NO_COPY();
+      }
+
       return { password: result.password };
+    }),
+
+    lock: vault.lock.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      const input = options.input;
+
+      const refusal = await checkAdminPasskey(context, {
+        caller,
+        assertion: input.passkey,
+        binding: { kind: 'locked_answer', account: input.account, op: 'lock' },
+      });
+
+      if (refusal !== null) {
+        throwAdminRefusal(refusal, options.errors);
+      }
+
+      const read = readPRFAnswer(input.passkey, input.prf);
+
+      if (read.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (read.kind === 'mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
+      const result = await service.lockEntry({
+        account: input.account,
+        prf: read.answer,
+        guard: makeAdminGuard(context, caller),
+      });
+
+      if (result.kind === 'locked') {
+        return { backup: await readBackup(context, result.destroyedSequence) };
+      }
+
+      if (result.kind === 'not_found') {
+        throw options.errors.ACCOUNT_NOT_FOUND();
+      }
+
+      if (result.kind === 'forgotten') {
+        throw options.errors.ACCOUNT_FORGOTTEN();
+      }
+
+      if (result.kind === 'already_locked') {
+        throw options.errors.ALREADY_LOCKED();
+      }
+
+      if (result.kind === 'bad_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      throw options.errors.UNAUTHORIZED();
+    }),
+
+    unlock: vault.unlock.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      const input = options.input;
+
+      const refusal = await checkAdminPasskey(context, {
+        caller,
+        assertion: input.passkey,
+        binding: { kind: 'locked_answer', account: input.account, op: 'unlock' },
+      });
+
+      if (refusal !== null) {
+        throwAdminRefusal(refusal, options.errors);
+      }
+
+      const read = readPRFAnswer(input.passkey, input.prf);
+
+      if (read.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (read.kind === 'mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
+      const result = await service.unlockEntry({
+        account: input.account,
+        prf: read.answer,
+        guard: makeAdminGuard(context, caller),
+      });
+
+      if (result.kind === 'unlocked') {
+        return { backup: await readBackup(context, result.destroyedSequence) };
+      }
+
+      if (result.kind === 'not_found') {
+        throw options.errors.ACCOUNT_NOT_FOUND();
+      }
+
+      if (result.kind === 'forgotten') {
+        throw options.errors.ACCOUNT_FORGOTTEN();
+      }
+
+      if (result.kind === 'not_locked') {
+        throw options.errors.NOT_LOCKED();
+      }
+
+      if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
+        throw options.errors.NO_COPY();
+      }
+
+      throw options.errors.UNAUTHORIZED();
+    }),
+
+    addLockPasskey: vault.addLockPasskey.handler(async (options) => {
+      const caller = await requireCaller(
+        context,
+        options.context.sessionToken,
+        options.errors.UNAUTHORIZED,
+      );
+
+      const input = options.input;
+      const binding = { kind: 'locked_answer', account: input.account, op: 'add_passkey' } as const;
+
+      const holderRefusal = await checkAdminPasskey(context, {
+        caller,
+        assertion: input.passkey,
+        binding,
+      });
+
+      if (holderRefusal !== null) {
+        throwAdminRefusal(holderRefusal, options.errors);
+      }
+
+      const addedRefusal = await checkAdminPasskey(context, {
+        caller,
+        assertion: input.newPasskey,
+        binding,
+      });
+
+      if (addedRefusal !== null) {
+        throwAdminRefusal(addedRefusal, options.errors);
+      }
+
+      const holder = readPRFAnswer(input.passkey, input.prf);
+      const added = readPRFAnswer(input.newPasskey, input.newPRF);
+
+      if (holder.kind === 'no_prf' || added.kind === 'no_prf') {
+        throw options.errors.NO_PRF();
+      }
+
+      if (holder.kind === 'mismatch' || added.kind === 'mismatch') {
+        throw options.errors.PRF_MISMATCH();
+      }
+
+      const result = await service.addLockPasskey({
+        account: input.account,
+        holder: holder.answer,
+        added: added.answer,
+        guard: makeAdminGuard(context, caller),
+      });
+
+      if (result.kind === 'added') {
+        return {};
+      }
+
+      if (result.kind === 'not_found') {
+        throw options.errors.ACCOUNT_NOT_FOUND();
+      }
+
+      if (result.kind === 'forgotten') {
+        throw options.errors.ACCOUNT_FORGOTTEN();
+      }
+
+      if (result.kind === 'not_locked') {
+        throw options.errors.NOT_LOCKED();
+      }
+
+      if (result.kind === 'already_copy') {
+        throw options.errors.ALREADY_COPY();
+      }
+
+      if (result.kind === 'no_copy' || result.kind === 'bad_prf') {
+        throw options.errors.NO_COPY();
+      }
+
+      throw options.errors.UNAUTHORIZED();
     }),
 
     groups: {
@@ -305,4 +554,12 @@ export function createVaultProcedures(context: APIContext, service: VaultService
       }),
     },
   };
+}
+
+// The backup state of the keys that a lock or an unlock destroyed, read from the record that
+// followed their removal
+function readBackup(context: APIContext, sequence: number) {
+  return readForgetBackupState(context, { stage: 'forgotten', sequence }).catch(
+    () => ({ state: 'unknown' }) as const,
+  );
 }

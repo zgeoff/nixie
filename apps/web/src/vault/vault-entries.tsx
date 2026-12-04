@@ -1,18 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { ForgetBackupLine } from '../components/forget-backup-line';
 import { useIsHydrated } from '../conversation/use-is-hydrated';
-import { askPasskey } from '../passkey/ask-passkey';
+import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeAfterPasskey } from '../place/write-after-passkey';
 import { css } from '../styled-system/css';
 import type { VaultEntry } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
 import { describeVaultError } from './describe-vault-error';
 
+const backupPollMs = 2000;
+
 // Each entry of the vault with its group and state. A forgotten entry shows no label.
 export function VaultEntries(): ReactNode {
   const nixie = useNixieClient();
-  const entries = useQuery(nixie.queryUtils.vault.list.queryOptions());
+
+  // The backup state of the keys that a lock or an unlock destroyed comes with the list, so it
+  // outlasts a reload, and the list is read again until the backup is no longer pending.
+  const entries = useQuery({
+    ...nixie.queryUtils.vault.list.queryOptions(),
+    refetchInterval: (query) =>
+      query.state.data?.backup?.state === 'pending' ? backupPollMs : false,
+  });
 
   if (entries.isError) {
     return <p role="alert">The vault did not load. Reload to try again.</p>;
@@ -22,16 +32,19 @@ export function VaultEntries(): ReactNode {
     return <p>Reading the vault…</p>;
   }
 
-  if (entries.data.entries.length === 0) {
-    return <p>The vault holds no entry yet.</p>;
-  }
-
   return (
-    <ul aria-label="Entries">
-      {entries.data.entries.map((entry) => (
-        <EntryRow entry={entry} key={entry.account} />
-      ))}
-    </ul>
+    <>
+      {entries.data.entries.length === 0 ? (
+        <p>The vault holds no entry yet.</p>
+      ) : (
+        <ul aria-label="Entries">
+          {entries.data.entries.map((entry) => (
+            <EntryRow entry={entry} key={entry.account} />
+          ))}
+        </ul>
+      )}
+      {entries.data.backup === null ? null : <ForgetBackupLine backup={entries.data.backup} />}
+    </>
   );
 }
 
@@ -66,15 +79,64 @@ function EntryRow(props: EntryRowProps): ReactNode {
   // component's state and never in the query cache, and Hide drops it.
   const reveal = useMutation({
     mutationFn: async () => {
-      const passkey = await askPasskey(nixie.client, {
+      const tap = await askLockedPasskey(nixie.client, {
         kind: 'locked_answer',
         account: entry.account,
         op: 'reveal',
       });
 
-      const result = await nixie.client.vault.reveal({ account: entry.account, passkey });
+      const result = await nixie.client.vault.reveal({ account: entry.account, ...tap });
 
       setRevealed(result.password);
+    },
+  });
+
+  // A lock and an unlock each take one tap, and the PRF output of that tap goes out with the request
+  // and is dropped when it returns.
+  const lock = useMutation({
+    mutationFn: async () => {
+      const tap = await askLockedPasskey(nixie.client, {
+        kind: 'locked_answer',
+        account: entry.account,
+        op: 'lock',
+      });
+
+      await nixie.client.vault.lock({ account: entry.account, ...tap });
+
+      setRevealed(null);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
+  });
+
+  const unlock = useMutation({
+    mutationFn: async () => {
+      const tap = await askLockedPasskey(nixie.client, {
+        kind: 'locked_answer',
+        account: entry.account,
+        op: 'unlock',
+      });
+
+      await nixie.client.vault.unlock({ account: entry.account, ...tap });
+
+      setRevealed(null);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
+  });
+
+  // Adding a passkey takes a tap from a passkey that holds a copy, then a tap from the passkey to add
+  const addPasskey = useMutation({
+    mutationFn: async () => {
+      const binding = { kind: 'locked_answer', account: entry.account, op: 'add_passkey' } as const;
+
+      const holder = await askLockedPasskey(nixie.client, binding);
+      const added = await askLockedPasskey(nixie.client, binding);
+
+      await nixie.client.vault.addLockPasskey({
+        account: entry.account,
+        ...holder,
+        newPasskey: added.passkey,
+        ...(added.prf === undefined ? {} : { newPRF: added.prf }),
+      });
     },
   });
 
@@ -98,7 +160,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
 
   // The mutation reads the fields when it sends, so no password sits in the mutation cache.
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const password = passwordInput.current?.value ?? '';
 
       const fields = {
@@ -106,6 +168,18 @@ function EntryRow(props: EntryRowProps): ReactNode {
         ...(group === entry.group ? {} : { group }),
         ...(password === '' ? {} : { secret: { password } }),
       };
+
+      // a new password on a locked entry takes a tap that returns the PRF output of a passkey with a copy
+      if (entry.isLocked && password !== '') {
+        const tap = await askLockedPasskey(nixie.client, {
+          kind: 'locked_answer',
+          account: entry.account,
+          op: 'update',
+          fields,
+        });
+
+        return nixie.client.vault.update({ ...fields, ...tap });
+      }
 
       return writeAfterPasskey(
         nixie.client,
@@ -124,13 +198,15 @@ function EntryRow(props: EntryRowProps): ReactNode {
     onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
   });
 
-  const error = reveal.error ?? forget.error ?? save.error;
+  const error =
+    reveal.error ?? forget.error ?? save.error ?? lock.error ?? unlock.error ?? addPasskey.error;
 
   return (
     <li aria-label={entry.label ?? `Forgotten entry ${entry.account}`} className={row}>
       <strong>{entry.label ?? 'Forgotten entry'}</strong>
       <span className={meta}>
         {isForgotten ? 'Forgotten' : `Group ${entry.group}`}
+        {entry.isLocked ? ' · Locked' : ''}
         {entry.state === 'pending' ? ' · Pending, no sign-in yet' : ''} · {entry.origins.join(', ')}
         {entry.username === null ? '' : ` · ${entry.username}`}
       </span>
@@ -158,6 +234,38 @@ function EntryRow(props: EntryRowProps): ReactNode {
                 Hide password
               </button>
             </>
+          )}
+          {entry.isLocked ? (
+            <>
+              <button
+                disabled={!isHydrated || unlock.isPending}
+                onClick={() => {
+                  unlock.mutate();
+                }}
+                type="button"
+              >
+                Unlock
+              </button>
+              <button
+                disabled={!isHydrated || addPasskey.isPending}
+                onClick={() => {
+                  addPasskey.mutate();
+                }}
+                type="button"
+              >
+                Add a passkey to open this entry
+              </button>
+            </>
+          ) : (
+            <button
+              disabled={!isHydrated || lock.isPending}
+              onClick={() => {
+                lock.mutate();
+              }}
+              type="button"
+            >
+              Lock
+            </button>
           )}
           {isConfirming ? (
             <button

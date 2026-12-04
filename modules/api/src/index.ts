@@ -67,7 +67,9 @@ export type {
   HostBackups,
   HostRouterOptions,
   Identity,
+  RevokeGuard,
   VaultBinder,
+  VaultPRFSalter,
   ReadViewMemory,
   StuckForget,
 } from './types';
@@ -97,5 +99,6 @@ export { resumeRefusals } from './utils/resume-refusals';
 export type { ResumeRefusalReader } from './utils/resume-refusals';
 export { taskRaiseHooks } from './utils/task-raise-hooks';
 export type { TaskRaiseHook } from './utils/task-raise-hooks';
+export { createHostPasskeyProcedures } from './host/create-host-passkey-procedures';
 export { createHostTaskProcedures } from './host/create-host-task-procedures';
 export { createHostNixieProcedures } from './host/create-host-nixie-procedures';

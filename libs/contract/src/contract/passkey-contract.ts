@@ -5,6 +5,7 @@ import { creationOptionsSchema } from './creation-options-schema';
 import { featureOffErrors } from './feature-off-errors';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
+import { passkeyNeededError } from './passkey-needed-error';
 import { registrationResponseSchema } from './registration-response-schema';
 import { requestOptionsSchema } from './request-options-schema';
 import { reusedIDErrors } from './reused-id-errors';
@@ -38,7 +39,14 @@ export const passkeyContract = {
     .errors(featureOffErrors)
     .errors(noPasskeyError)
     .input(z.object({ for: challengeForSchema }))
-    .output(z.object({ options: requestOptionsSchema })),
+    .output(
+      z.object({
+        options: requestOptionsSchema,
+
+        // the PRF input of a check that opens a secret that only a passkey's PRF output opens
+        prfSalt: z.string().optional(),
+      }),
+    ),
 
   window: signedIn
     .errors(featureOffErrors)
@@ -86,6 +94,7 @@ export const passkeyContract = {
     .errors(passkeyFailedError)
     .errors({
       NOT_FOUND: { message: 'No passkey has this ID', status: 404 },
+      PASSKEY_NEEDED: passkeyNeededError,
       PASSKEY_REQUIRED: { message: 'A revoke needs a passkey check', status: 403 },
     })
     .input(

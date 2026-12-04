@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { authenticationResponseSchema } from './authentication-response-schema';
 import { featureOffErrors } from './feature-off-errors';
+import { forgetBackupSchema } from './forget-backup-schema';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
 import { passkeyRequiredError } from './passkey-required-error';
+import { prfUnlockSchema } from './prf-unlock-schema';
 import { signedIn } from './signed-in';
 import {
   vaultAccountSchema,
@@ -22,6 +24,32 @@ const vaultWrite = vaultProcedure
   .errors(passkeyRequiredError);
 
 const passkeySchema = authenticationResponseSchema.optional();
+
+// What a call on a locked entry needs besides the account: the passkey tap and the PRF output of
+// that tap, which only a passkey with a copy of the entry makes. A refusal changes nothing.
+const lockedErrors = {
+  ACCOUNT_NOT_FOUND: { message: 'No entry has this ID', status: 404 },
+  ACCOUNT_FORGOTTEN: { message: 'This entry was forgotten', status: 409 },
+  NO_PRF: {
+    message: 'The passkey returned no PRF output, so it cannot lock or open an entry',
+    status: 409,
+  },
+  PRF_MISMATCH: { message: 'The PRF output is not from the passkey that answered', status: 400 },
+  NO_COPY: { message: 'This passkey holds no copy of the entry', status: 403 },
+} as const;
+
+const prfSchema = prfUnlockSchema.optional();
+
+const updateInputSchema = vaultUpdateFieldsSchema.and(
+  z.object({ passkey: passkeySchema, prf: prfSchema }),
+);
+
+const lockedProcedure = vaultProcedure
+  .errors(noPasskeyError)
+  .errors(passkeyFailedError)
+  .errors(passkeyRequiredError)
+  .errors(lockedErrors);
+
 const accountNotFound = { message: 'No entry has this ID', status: 404 } as const;
 const accountForgotten = { message: 'This entry was forgotten', status: 409 } as const;
 const unknownGroup = { message: 'No group has this name', status: 404 } as const;
@@ -66,7 +94,9 @@ export const vaultContract = {
       ACCOUNT_FORGOTTEN: accountForgotten,
       UNKNOWN_GROUP: unknownGroup,
     })
-    .input(vaultUpdateFieldsSchema.and(z.object({ passkey: passkeySchema })))
+    .errors({ NO_PRF: lockedErrors.NO_PRF, PRF_MISMATCH: lockedErrors.PRF_MISMATCH })
+    .errors({ NO_COPY: lockedErrors.NO_COPY })
+    .input(updateInputSchema)
     .output(z.object({})),
 
   forget: vaultWrite
@@ -74,7 +104,11 @@ export const vaultContract = {
     .input(z.object({ account: vaultAccountSchema, passkey: passkeySchema }))
     .output(z.object({ erasure: z.enum(['pending', 'done']) })),
 
-  list: vaultProcedure.output(z.object({ entries: z.array(listedEntrySchema) })),
+  // The backup state of the keys that the newest lock, unlock or removed copy destroyed; null while
+  // no key was destroyed
+  list: vaultProcedure.output(
+    z.object({ entries: z.array(listedEntrySchema), backup: forgetBackupSchema.nullable() }),
+  ),
 
   // Reveals the secret to a signed-in client after a fresh passkey tap, which no window covers. A
   // forgotten entry reveals `[secret removed]`.
@@ -83,8 +117,62 @@ export const vaultContract = {
     .errors(passkeyFailedError)
     .errors(passkeyRequiredError)
     .errors({ ACCOUNT_NOT_FOUND: accountNotFound })
-    .input(z.object({ account: vaultAccountSchema, passkey: passkeySchema }))
+    .errors({
+      NO_PRF: lockedErrors.NO_PRF,
+      PRF_MISMATCH: lockedErrors.PRF_MISMATCH,
+      NO_COPY: lockedErrors.NO_COPY,
+    })
+    .input(
+      z.object({
+        account: vaultAccountSchema,
+        passkey: passkeySchema,
+        prf: prfSchema,
+      }),
+    )
     .output(z.object({ password: z.string() })),
+
+  // Locks an entry so that only the answering passkey's PRF output opens its secret. The backup
+  // state is the state of the destroyed old key.
+  lock: lockedProcedure
+    .errors({ ALREADY_LOCKED: { message: 'This entry is locked already', status: 409 } })
+    .input(
+      z.object({
+        account: vaultAccountSchema,
+        passkey: passkeySchema,
+        prf: prfSchema,
+      }),
+    )
+    .output(z.object({ backup: forgetBackupSchema })),
+
+  // Adds a passkey that opens a locked entry: a tap from a passkey that holds a copy, and a tap
+  // from the passkey to add. Nothing changes unless both verify.
+  addLockPasskey: lockedProcedure
+    .errors({
+      NOT_LOCKED: { message: 'This entry is not locked', status: 409 },
+      ALREADY_COPY: { message: 'This passkey holds a copy already', status: 409 },
+    })
+    .input(
+      z.object({
+        account: vaultAccountSchema,
+        passkey: passkeySchema,
+        prf: prfSchema,
+        newPasskey: passkeySchema,
+        newPRF: prfSchema,
+      }),
+    )
+    .output(z.object({})),
+
+  // Takes the lock off, so the key store holds the secret unwrapped again
+  unlock: lockedProcedure
+    .errors({ NOT_LOCKED: { message: 'This entry is not locked', status: 409 } })
+    .input(
+      z.object({
+        account: vaultAccountSchema,
+        passkey: passkeySchema,
+        prf: prfSchema,
+      }),
+    )
+    .output(z.object({ backup: forgetBackupSchema })),
 
   groups: {
     list: vaultProcedure.output(z.object({ groups: z.array(listedGroupSchema) })),

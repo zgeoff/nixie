@@ -18,7 +18,14 @@ export async function bindChallenge(
   }
 
   if (requested.kind === 'locked_answer') {
-    return requested;
+    return {
+      kind: 'locked_answer',
+      account: requested.account,
+      op: requested.op,
+      ...(requested.fields === undefined
+        ? {}
+        : { digest: await binder({ op: 'update', fields: requested.fields }) }),
+    };
   }
 
   return { kind: 'vault_write', op: requested.request.op, digest: await binder(requested.request) };

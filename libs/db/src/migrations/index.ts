@@ -114,6 +114,7 @@ import { pushSubscriptionsMigration } from './0112-push-subscriptions-migration'
 import { toolNamesMigration } from './0113-tool-names-migration';
 import { vaultTablesMigration } from './0114-vault-tables-migration';
 import { vaultEntryPendingMigration } from './0115-vault-entry-pending-migration';
+import { lockedWrappersMigration } from './0116-locked-wrappers-migration';
 
 // Every migration file in number order. A new migration file adds its import and its line here.
 export const migrationFiles: readonly MigrationFile[] = [
@@ -277,4 +278,5 @@ export const migrationFiles: readonly MigrationFile[] = [
     fileName: '0115-vault-entry-pending-migration.ts',
     module: { vaultEntryPendingMigration },
   },
+  { fileName: '0116-locked-wrappers-migration.ts', module: { lockedWrappersMigration } },
 ];

@@ -307,3 +307,142 @@ test('it adds a group, makes it the default and removes the old default', async 
     expect(vaultStore.groups.all().map((group) => group.name)).toStrictEqual(['forum', 'club']);
   });
 });
+
+test('it locks an entry with one tap, marks it locked and shows the backup state of the lock', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const lock = await rendered.findByRole('button', { name: 'Lock' });
+
+  await waitFor(() => {
+    expect(lock).toBeEnabled();
+  });
+
+  await ctx.user.click(lock);
+
+  const row = await rendered.findByRole('listitem', { name: 'Forum login' });
+
+  await within(row).findByRole('button', { name: 'Unlock' });
+
+  const backup = await rendered.findByText(/^Key backups:/u);
+
+  expect({
+    mark: row.textContent,
+    taps: prompt.taps(),
+    isLocked: vaultStore.entries.all().map((entry) => entry.isLocked),
+    backup: backup.textContent,
+  }).toStrictEqual({
+    mark: expect.toInclude('Locked'),
+    taps: 1,
+    isLocked: [true],
+    backup: expect.toInclude('Key backups: pending'),
+  });
+});
+
+test('it unlocks a locked entry and offers the lock again', async () => {
+  const ctx = await setupTest();
+
+  registerStubPasskeyPrompt();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-6',
+    isLocked: true,
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const unlock = await rendered.findByRole('button', { name: 'Unlock' });
+
+  await waitFor(() => {
+    expect(unlock).toBeEnabled();
+  });
+
+  await ctx.user.click(unlock);
+  await rendered.findByRole('button', { name: 'Lock' });
+
+  expect(vaultStore.entries.all().map((entry) => entry.isLocked)).toStrictEqual([false]);
+});
+
+test('it adds a passkey to a locked entry after two taps', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-7',
+    isLocked: true,
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey to open this entry' });
+
+  await waitFor(() => {
+    expect(add).toBeEnabled();
+  });
+
+  await ctx.user.click(add);
+
+  await waitFor(() => {
+    expect(vaultStore.entries.all().map((entry) => entry.copies)).toStrictEqual([2]);
+  });
+
+  expect(prompt.taps()).toBe(2);
+});
+
+test('it shows the backup state that an earlier lock left when the page loads', async () => {
+  await setupTest();
+
+  await vaultStore.backups.create({ state: 'pending' });
+
+  const rendered = renderRoute('/vault');
+
+  const line = await rendered.findByText(/^Key backups:/u);
+
+  expect(line.textContent).toInclude('Key backups: pending');
+});
+
+test('it updates the backup state once the backup publishes', async () => {
+  await setupTest();
+
+  const backup = await vaultStore.backups.create({ state: 'pending' });
+
+  const rendered = renderRoute('/vault');
+
+  await rendered.findByText(/^Key backups: pending/u);
+
+  await vaultStore.backups.update(backup, {
+    data: (draft) => {
+      draft.state = 'complete';
+    },
+  });
+
+  const complete = await rendered.findByText(/^Key backups: complete/u, {}, { timeout: 5000 });
+
+  expect(complete).toBeInTheDocument();
+});

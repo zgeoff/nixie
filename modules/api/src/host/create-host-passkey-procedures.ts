@@ -1,7 +1,9 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
 import { withWriteTransaction } from '@heynixie/log/records';
 import { createPasskeyCode } from '../passkey/create-passkey-code';
+import { probePasskeyNeeded } from '../passkey/probe-passkey-needed';
 import { readAllPasskeys } from '../passkey/read-all-passkeys';
+import { releasePasskeyGuards } from '../passkey/release-passkey-guards';
 import { updatePasskeyRevoked } from '../passkey/update-passkey-revoked';
 import type { APIContext, APITables } from '../types';
 import { hostImplementer } from './host-implementer';
@@ -33,6 +35,8 @@ export function createHostPasskeyProcedures(context: APIContext) {
     }),
 
     revoke: passkeys.revoke.handler(async (options) => {
+      const after: { settle: () => Promise<void> } = { settle: () => Promise.resolve() };
+
       const revokedAt = await withWriteTransaction(context.log.writer, async (tx) => {
         const known = await tx
           .$extendTables<APITables>()
@@ -45,6 +49,14 @@ export function createHostPasskeyProcedures(context: APIContext) {
           return null;
         }
 
+        const isNeeded = await probePasskeyNeeded(context, tx, options.input.passkeyID);
+
+        if (isNeeded) {
+          return 'needed';
+        }
+
+        after.settle = await releasePasskeyGuards(context, tx, options.input.passkeyID);
+
         return updatePasskeyRevoked(tx, context, {
           passkeyID: options.input.passkeyID,
           revokedBy: 'host',
@@ -54,6 +66,12 @@ export function createHostPasskeyProcedures(context: APIContext) {
       if (revokedAt === null) {
         throw options.errors.PASSKEY_NOT_FOUND();
       }
+
+      if (revokedAt === 'needed') {
+        throw options.errors.PASSKEY_NEEDED();
+      }
+
+      await after.settle();
 
       return { passkeyID: options.input.passkeyID, revokedAt: new Date(revokedAt) };
     }),

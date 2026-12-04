@@ -6,6 +6,7 @@ import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
 import { vaultEntryReadyCodec } from '../record/vault-entry-ready-codec';
 import { vaultEntryUnsettledCodec } from '../record/vault-entry-unsettled-codec';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
+import { vaultLockChangedCodec } from '../record/vault-lock-changed-codec';
 import { vaultOriginAddedCodec } from '../record/vault-origin-added-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
 import type { VaultTables } from '../types';
@@ -59,6 +60,24 @@ export const vaultEntriesProjection: Projection = {
       await tables
         .updateTable('vault_entries')
         .set({
+          secret_key_id: changed.secretKeyID,
+          version: changed.version,
+          updated_sequence: record.sequence,
+        })
+        .where('entry_id', '=', changed.entryID)
+        .where('state', '!=', 'forgotten')
+        .execute();
+
+      return [changed.entryID];
+    }
+
+    if (record.kind === vaultLockChangedCodec.kind) {
+      const changed = vaultLockChangedCodec.decode(record.payload);
+
+      await tables
+        .updateTable('vault_entries')
+        .set({
+          is_locked: changed.isLocked ? 1 : 0,
           secret_key_id: changed.secretKeyID,
           version: changed.version,
           updated_sequence: record.sequence,
@@ -164,6 +183,7 @@ export const vaultEntriesProjection: Projection = {
         .updateTable('vault_entries')
         .set({
           state: 'forgotten',
+          is_locked: 0,
           removal_counter: row.removal_counter + 1,
           version: row.version + 1,
           updated_sequence: record.sequence,

@@ -24,6 +24,7 @@ export const mockPasskeyProcedures = {
         userVerification: 'required' as const,
         timeout: 300_000,
       },
+      ...(options.input.for.kind === 'locked_answer' ? { prfSalt: 'bW9jay1zYWx0' } : {}),
     };
   }),
 

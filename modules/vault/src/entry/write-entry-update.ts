@@ -1,5 +1,9 @@
 import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import { buildSecretContext } from '../lock/build-secret-context';
+import { encryptText } from '../lock/encrypt-text';
+import type { PRFAnswer } from '../lock/open-secret-key';
+import { openSecretKey } from '../lock/open-secret-key';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
 import { removeKeyMarks } from '../seal/remove-key-marks';
@@ -9,11 +13,16 @@ import { writeSealedValue } from '../seal/write-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { readGroupByName } from '../store/read-group-by-name';
 import type { VaultContext } from '../types';
+import { isSealedStale } from './is-sealed-stale';
 
 export interface EntryUpdateRequest {
   readonly account: string;
   readonly group: string | undefined;
   readonly password: string | undefined;
+
+  // the PRF answer that unwraps a locked entry's secret key; read only for a new secret on an entry
+  // that is locked
+  readonly prf?: PRFAnswer;
   readonly guard: WriteGuard;
 }
 
@@ -22,6 +31,10 @@ export type EntryUpdateResult =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'forgotten' }
   | { readonly kind: 'unknown_group' }
+  | { readonly kind: 'no_prf' }
+  | { readonly kind: 'no_copy' }
+  | { readonly kind: 'bad_prf' }
+  | { readonly kind: 'changed' }
   | { readonly kind: 'refused' };
 
 type CommitResult =
@@ -29,21 +42,25 @@ type CommitResult =
   | { readonly kind: 'done'; readonly oldKeyID: string };
 
 // Changes an entry's group, its secret or both. The version rises with each change, so an approval
-// that named the old version no longer matches. A new secret gets a new key. The commit marks the
-// old key, so a stop before its removal leaves the mark for the next start.
+// that named the old version no longer matches. A new secret gets a new key, sealed on a locked
+// entry under the key that the PRF answer unwraps. The commit marks the old key for a restart.
 export async function writeEntryUpdate(
   context: VaultContext,
   request: EntryUpdateRequest,
 ): Promise<EntryUpdateResult> {
-  const secretKeyID =
-    request.password === undefined
-      ? null
-      : await writeSealedValue(context, 'secret', request.password);
+  const sealed =
+    request.password === undefined ? null : await sealNewSecret(context, request, request.password);
 
+  if (sealed !== null && 'kind' in sealed) {
+    return sealed;
+  }
+
+  const secretKeyID = sealed === null ? null : sealed.keyID;
+  const expectedKeyID = sealed === null ? null : sealed.expectedKeyID;
   let outcome: CommitResult;
 
   try {
-    outcome = await commitUpdate(context, request, secretKeyID);
+    outcome = await commitUpdate(context, request, { secretKeyID, expectedKeyID });
   } catch (error) {
     // a key that this removal misses keeps its mark, and the next start removes it
     if (secretKeyID !== null) {
@@ -68,11 +85,73 @@ export async function writeEntryUpdate(
   return { kind: 'updated' };
 }
 
+interface SealedSecret {
+  readonly keyID: string;
+
+  // the secret key of a locked entry that the new secret was sealed under, which a lock, an unlock or
+  // another new secret since then replaces; null for an entry that was not locked
+  readonly expectedKeyID: string | null;
+}
+
+type SealRefusal = Extract<
+  EntryUpdateResult,
+  { readonly kind: 'not_found' | 'forgotten' | 'no_prf' | 'no_copy' | 'bad_prf' }
+>;
+
+async function sealNewSecret(
+  context: VaultContext,
+  request: EntryUpdateRequest,
+  password: string,
+): Promise<SealedSecret | SealRefusal> {
+  const entry = await readEntryByAccount(context.log.writer.db, request.account);
+
+  if (entry === undefined) {
+    return { kind: 'not_found' };
+  }
+
+  if (entry.state === 'forgotten') {
+    return { kind: 'forgotten' };
+  }
+
+  if (entry.is_locked === 0) {
+    return {
+      keyID: await writeSealedValue(context, 'secret', password),
+      expectedKeyID: null,
+    };
+  }
+
+  if (request.prf === undefined) {
+    return { kind: 'no_prf' };
+  }
+
+  const opening = await openSecretKey(context, entry.entry_id, request.prf);
+
+  if (opening.kind !== 'opened') {
+    return opening;
+  }
+
+  const sealed = await encryptText(opening.key, buildSecretContext(entry.entry_id), password);
+
+  return {
+    keyID: await writeSealedValue(context, 'locked_secret', sealed),
+    expectedKeyID: entry.secret_key_id,
+  };
+}
+
+interface NewSecret {
+  readonly secretKeyID: string | null;
+
+  // the key that a locked entry's new secret was sealed under; null when the entry was not locked
+  readonly expectedKeyID: string | null;
+}
+
 function commitUpdate(
   context: VaultContext,
   request: EntryUpdateRequest,
-  secretKeyID: string | null,
+  newSecret: NewSecret,
 ): Promise<CommitResult> {
+  const secretKeyID = newSecret.secretKeyID;
+
   return withWriteTransaction(context.log.writer, async (tx): Promise<CommitResult> => {
     if (!(await request.guard(tx))) {
       return { kind: 'refused' };
@@ -86,6 +165,10 @@ function commitUpdate(
 
     if (entry.state === 'forgotten') {
       return { kind: 'forgotten' };
+    }
+
+    if (secretKeyID !== null && isSealedStale(entry, newSecret.expectedKeyID)) {
+      return { kind: 'changed' };
     }
 
     const group =

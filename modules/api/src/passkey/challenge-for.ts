@@ -9,7 +9,15 @@ export type RequestedChallengeFor = RequestedCheck;
 // the vault is bound by a keyed digest of its request, so no secret and no label sits in memory or
 // in a record.
 export type ChallengeFor =
-  | Exclude<RequestedCheck, { kind: 'vault_write' }>
-  | { readonly kind: 'vault_write'; readonly op: string; readonly digest: string };
+  | Exclude<RequestedCheck, { kind: 'vault_write' | 'locked_answer' }>
+  | { readonly kind: 'vault_write'; readonly op: string; readonly digest: string }
+  | {
+      readonly kind: 'locked_answer';
+      readonly account: string;
+      readonly op: Extract<RequestedCheck, { kind: 'locked_answer' }>['op'];
+
+      // the keyed digest of the fields that an update names; absent for every other op
+      readonly digest?: string;
+    };
 
 export type Assertion = NonNullable<ContractInputs['approvals']['answerProposal']['passkey']>;
