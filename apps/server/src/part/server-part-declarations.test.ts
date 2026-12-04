@@ -182,3 +182,9 @@ test('it reads the vault from the context part, so the passkey binder finds it',
 
   expect(ctx.findDeclaration('context')?.uses).toContain('vault');
 });
+
+test('it reads the vault from the tool endpoint part, so a mandate finds its vault groups', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('tool_endpoint')?.uses).toContain('vault');
+});

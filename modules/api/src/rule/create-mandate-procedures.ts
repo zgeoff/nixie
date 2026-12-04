@@ -142,6 +142,8 @@ export function createMandateProcedures(context: RuleProcedureContext) {
 
                 return zone ?? defaultZone;
               },
+              readVaultGroupShortIDs:
+                context.readVaultGroupShortIDs ?? (() => Promise.resolve(new Map())),
             },
             { input: parsed.data, proposedBy: 'owner', thread: null },
           );
@@ -168,7 +170,7 @@ export function createMandateProcedures(context: RuleProcedureContext) {
       }
 
       if (run.status === 'refused') {
-        throw options.errors.INVALID({ data: buildExpiryError(run.refusal) });
+        throw options.errors.INVALID({ data: buildRefusalData(run.refusal) });
       }
 
       const stored = storedMandateSchema.parse(run.result);
@@ -259,9 +261,13 @@ function toClosedState(state: string): (typeof closedStates)[number] {
   return z.enum(closedStates).parse(state);
 }
 
-function buildExpiryError(refusal: MandateRefusal) {
+function buildRefusalData(refusal: MandateRefusal) {
   return match(refusal)
     .with({ reason: 'invalid_condition' }, (invalid) => ({ faults: [...invalid.faults] }))
+    .with({ reason: 'unknown_vault_group' }, (unknown) => ({
+      faults: unknown.names.map((name) => `vaultGroups: no vault group is named ${name}`),
+      unknownGroups: [...unknown.names],
+    }))
     .with({ reason: 'expires_past' }, (past) => ({
       faults: [`expires: ${past.reason} (now ${past.now})`],
       expiry: { reason: past.reason, now: past.now },

@@ -71,6 +71,9 @@ const expiryRefusalSchema = z.discriminatedUnion('reason', [
 const faultsSchema = z.object({
   faults: z.array(z.string()),
   expiry: expiryRefusalSchema.optional(),
+
+  // the vault group names of a mandate that no group holds
+  unknownGroups: z.array(z.string()).optional(),
 });
 
 const invalid = {

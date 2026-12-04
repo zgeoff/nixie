@@ -10,6 +10,7 @@ import { revealEntry } from './entry/reveal-entry';
 import { writeEntryAdd } from './entry/write-entry-add';
 import { writeEntryUpdate } from './entry/write-entry-update';
 import type { VaultErasureRequest } from './erasure/start-vault-erasure';
+import { readGroupShortIDs } from './group/read-group-short-ids';
 import { readGroups } from './group/read-groups';
 import { writeDefaultGroup } from './group/write-default-group';
 import { writeGroupAdd } from './group/write-group-add';
@@ -32,6 +33,9 @@ export interface VaultService {
   readonly bind: (request: VaultWriteRequest) => Promise<string>;
   readonly readEntries: () => ReturnType<typeof readEntries>;
   readonly readGroups: () => ReturnType<typeof readGroups>;
+
+  // the short ID of each named group, which a rule stores in place of the name
+  readonly readGroupShortIDs: typeof readGroupShortIDs;
   readonly addEntry: (
     request: Parameters<typeof writeEntryAdd>[1],
   ) => ReturnType<typeof writeEntryAdd>;
@@ -67,6 +71,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     bind: (request) => readVaultDigest(context.bindingKey, request),
     readEntries: () => readEntries(context.log),
     readGroups: () => readGroups(context.log),
+    readGroupShortIDs,
     addEntry: (request) => writeEntryAdd(context, request),
     updateEntry: (request) => writeEntryUpdate(context, request),
     forgetEntry: (account, guard) => forgetEntry(context, bound.handle, account, guard),

@@ -152,6 +152,7 @@ interface TestAPIOptions {
     APIContext,
     | 'readFeatureProcedures'
     | 'readVaultBinder'
+    | 'readVaultGroupShortIDs'
     | 'collectProposalHandlers'
     | 'readChainSessions'
     | 'gateway'

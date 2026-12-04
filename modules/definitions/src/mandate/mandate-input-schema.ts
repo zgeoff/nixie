@@ -1,12 +1,22 @@
+import { vaultGroupNameSchema } from '@heynixie/contract';
 import { ruleObjectSchema } from '@heynixie/policy/rules';
 import { z } from 'zod';
 
 const mandateRuleSchema = ruleObjectSchema
-  .omit({ outcome: true, mandate: true, expires: true })
+  .omit({ outcome: true, mandate: true, expires: true, vaultGroups: true })
   .extend({
     outcome: z
       .literal('allow')
       .describe('Always allow, because a mandate only lets calls through.'),
+    vaultGroups: z
+      .array(vaultGroupNameSchema)
+      .min(1)
+      .optional()
+      .describe(
+        'The names of vault groups, such as household, so the rule matches only a call on an ' +
+          'entry that sits in one of them. Each name must be a group the vault holds. ' +
+          'rule.list shows each group by its short ID. Leave it out to match any entry.',
+      ),
   });
 
 export const mandateInputSchema = z.strictObject({

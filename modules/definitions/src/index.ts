@@ -184,6 +184,7 @@ export { startMandateTimer } from './mandate/start-mandate-timer';
 export type {
   MandateProposalOptions,
   MandateProposalResult,
+  VaultGroupShortIDReader,
 } from './mandate/write-mandate-proposal';
 
 export { writeMandateProposal } from './mandate/write-mandate-proposal';

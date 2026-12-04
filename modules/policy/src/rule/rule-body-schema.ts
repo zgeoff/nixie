@@ -119,8 +119,9 @@ export const ruleObjectSchema = z.strictObject({
     .min(1)
     .optional()
     .describe(
-      'The short IDs of vault groups, from the vault page, so the rule matches only a call on an ' +
-        'entry that sits in one of them. Leave it out to match any entry.',
+      'The short IDs of vault groups, so the rule matches only a call on an entry that sits in ' +
+        'one of them. A mandate names each group by its name, and nixie stores its short ID. ' +
+        'Leave it out to match any entry.',
     ),
   expires: z.iso.datetime({ offset: true }).optional(),
   mandate: z.string().regex(ruleIDPattern).optional(),

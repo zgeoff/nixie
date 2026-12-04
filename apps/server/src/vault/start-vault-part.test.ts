@@ -68,3 +68,39 @@ test('it starts a deployment with its default group before any vault call', asyn
 
   expect(listed.groups).toMatchObject([{ name: 'household', isDefault: true, entries: 0 }]);
 });
+
+test('it takes a mandate whose rule names a vault group the vault holds', async () => {
+  const ctx = await setupTest(['vault:', '  default_group: household']);
+
+  const proposed = await ctx.client.rules.proposeMandate({
+    title: 'Sign in to household accounts',
+    rules: [{ outcome: 'allow', tools: ['account.sign_in'], vaultGroups: ['household'] }],
+    clientActionID: crypto.randomUUID(),
+  });
+
+  expect(proposed).toStrictEqual({
+    proposalID: expect.any(String),
+    mandateID: expect.any(String),
+    expires: expect.any(Date),
+  });
+});
+
+test.each([
+  { setting: 'a vault that holds no group by that name', config: ['vault: {}'] },
+  { setting: 'no vault section', config: [] },
+])('it refuses a mandate whose rule names a vault group, with $setting', async (row) => {
+  const ctx = await setupTest(row.config);
+
+  const proposed = ctx.client.rules.proposeMandate({
+    title: 'Sign in to household accounts',
+    rules: [{ outcome: 'allow', tools: ['account.sign_in'], vaultGroups: ['household'] }],
+    clientActionID: crypto.randomUUID(),
+  });
+
+  await Promise.allSettled([proposed]);
+
+  expect(proposed).rejects.toMatchObject({
+    code: 'INVALID',
+    data: { unknownGroups: ['household'] },
+  });
+});

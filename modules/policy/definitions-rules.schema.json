@@ -211,7 +211,7 @@
         }
       },
       "vaultGroups": {
-        "description": "The short IDs of vault groups, from the vault page, so the rule matches only a call on an entry that sits in one of them. Leave it out to match any entry.",
+        "description": "The short IDs of vault groups, so the rule matches only a call on an entry that sits in one of them. A mandate names each group by its name, and nixie stores its short ID. Leave it out to match any entry.",
         "minItems": 1,
         "type": "array",
         "items": {

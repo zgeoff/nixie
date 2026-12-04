@@ -140,6 +140,8 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readNotebook: () => parts.find('notebook') ?? null,
           readConnections: () => parts.find('connections') ?? null,
           readVaultBinder: () => parts.find('vault')?.service.bind ?? null,
+          readVaultGroupShortIDs: (tx, names) =>
+            parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           collectProposalHandlers: (proposals) =>
             options.config.mcp === undefined
               ? []

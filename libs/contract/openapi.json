@@ -41205,6 +41205,12 @@
                                   ]
                                 }
                               ]
+                            },
+                            "unknownGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [
@@ -41655,6 +41661,12 @@
                                   ]
                                 }
                               ]
+                            },
+                            "unknownGroups": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
                             }
                           },
                           "required": [

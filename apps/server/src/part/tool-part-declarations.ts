@@ -252,6 +252,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'web_search',
       'image_tools',
       'listen_tool',
+      'vault',
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -341,6 +342,8 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           runInForceSeed: () =>
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
+          readVaultGroupShortIDs: (tx, names) =>
+            parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           readDefinitions: () =>
             readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
           vendor:
