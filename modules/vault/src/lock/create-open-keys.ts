@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-export interface OpenKey {
+interface OpenKey {
   readonly entryID: string;
   readonly key: CryptoKey;
 }
