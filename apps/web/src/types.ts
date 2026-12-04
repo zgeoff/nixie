@@ -110,6 +110,8 @@ export type MomentSpanRecord = ReadonlyDeep<
 
 export type MomentDestroyPreview = ReadonlyDeep<ContractOutputs['memory']['previewMomentDestroy']>;
 
+export type VaultEntry = ContractOutputs['vault']['list']['entries'][number];
+
 export type SpendRaiseOutput = ContractOutputs['spend']['raise'];
 
 export type Note = ReadonlyDeep<

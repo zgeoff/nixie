@@ -34,6 +34,7 @@ const entries = [
   { exact: false, label: 'Definitions', to: '/definitions' },
   { exact: false, label: 'Reminders', to: '/reminders' },
   { exact: false, label: 'Spending', to: '/spend', feature: 'spend' },
+  { exact: false, label: 'Vault', to: '/vault', feature: 'vault' },
   { exact: false, label: 'Notices', to: '/notices' },
   { exact: false, label: 'Passkeys', to: '/passkeys' },
   { exact: false, label: 'Admin', to: '/admin' },

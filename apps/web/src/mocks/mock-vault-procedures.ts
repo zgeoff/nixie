@@ -1,0 +1,260 @@
+// oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
+import { checkMockVaultPasskey } from './check-mock-vault-passkey';
+import { mockImplementer } from './mock-implementer';
+import { requireMockSession } from './require-mock-session';
+import { vaultStore } from './vault-store';
+
+const vault = mockImplementer.vault;
+const removedText = '[secret removed]';
+
+export const mockVaultProcedures = {
+  add: vault.add.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    if (input.kind === 'card') {
+      throw options.errors.WALLET_OFF();
+    }
+
+    await checkMockVaultPasskey(
+      { kind: 'vault_write', target: 'add' },
+      input.passkey,
+      options.errors,
+    );
+
+    const group =
+      input.group === undefined
+        ? vaultStore.groups.findFirst((query) => query.where({ isDefault: true }))
+        : findGroupByName(input.group);
+
+    if (group === undefined) {
+      throw options.errors.UNKNOWN_GROUP();
+    }
+
+    const account = buildAccount();
+
+    await vaultStore.entries.create({
+      account,
+      label: input.label,
+      group: group.name,
+      isAssistantOwned: input.isAssistantOwned,
+      origins: input.origins,
+      username: input.username,
+      password: input.secret.password,
+    });
+
+    return { account };
+  }),
+
+  update: vault.update.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'vault_write', target: `update:${input.account}` },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (entry.state === 'forgotten') {
+      throw options.errors.ACCOUNT_FORGOTTEN();
+    }
+
+    if (input.group !== undefined && findGroupByName(input.group) === undefined) {
+      throw options.errors.UNKNOWN_GROUP();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.group = input.group ?? draft.group;
+        draft.password = input.secret?.password ?? draft.password;
+      },
+    });
+
+    return {};
+  }),
+
+  forget: vault.forget.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'vault_write', target: `forget:${input.account}` },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined || entry.state === 'forgotten') {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.state = 'forgotten';
+        draft.password = removedText;
+        draft.label = '';
+      },
+    });
+
+    return { erasure: 'done' as const };
+  }),
+
+  list: vault.list.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return {
+      entries: vaultStore.entries.all().map((entry) => ({
+        account: entry.account,
+        kind: entry.kind,
+        label: entry.state === 'forgotten' ? null : entry.label,
+        group: entry.group,
+        isLocked: entry.isLocked,
+        isAssistantOwned: entry.isAssistantOwned,
+        origins: entry.origins,
+        username: entry.username,
+        state: entry.state,
+      })),
+    };
+  }),
+
+  reveal: vault.reveal.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    return { password: entry.state === 'forgotten' ? removedText : entry.password };
+  }),
+
+  groups: {
+    list: vault.groups.list.handler((options) => {
+      requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      return {
+        groups: vaultStore.groups.all().map((group) => ({
+          groupID: group.groupID,
+          name: group.name,
+          isDefault: group.isDefault,
+          entries: vaultStore.entries.findMany((query) => query.where({ group: group.name }))
+            .length,
+        })),
+      };
+    }),
+
+    add: vault.groups.add.handler(async (options) => {
+      requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      const input = options.input;
+
+      await checkMockVaultPasskey(
+        { kind: 'vault_write', target: `group_add:${input.name}` },
+        input.passkey,
+        options.errors,
+      );
+
+      if (findGroupByName(input.name) !== undefined) {
+        throw options.errors.GROUP_EXISTS();
+      }
+
+      const groupID = crypto.randomUUID();
+
+      await vaultStore.groups.create({ groupID, name: input.name });
+
+      return { groupID };
+    }),
+
+    remove: vault.groups.remove.handler(async (options) => {
+      requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      const input = options.input;
+
+      await checkMockVaultPasskey(
+        { kind: 'vault_write', target: `group_remove:${input.name}` },
+        input.passkey,
+        options.errors,
+      );
+
+      const group = findGroupByName(input.name);
+
+      if (group === undefined) {
+        throw options.errors.UNKNOWN_GROUP();
+      }
+
+      if (group.isDefault) {
+        throw options.errors.GROUP_IS_DEFAULT();
+      }
+
+      if (
+        vaultStore.entries.findFirst((query) => query.where({ group: group.name })) !== undefined
+      ) {
+        throw options.errors.GROUP_NOT_EMPTY();
+      }
+
+      await vaultStore.groups.delete(group);
+
+      return {};
+    }),
+
+    setDefault: vault.groups.setDefault.handler(async (options) => {
+      requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+      const input = options.input;
+
+      await checkMockVaultPasskey(
+        { kind: 'vault_write', target: `group_set_default:${input.name}` },
+        input.passkey,
+        options.errors,
+      );
+
+      const group = findGroupByName(input.name);
+
+      if (group === undefined) {
+        throw options.errors.UNKNOWN_GROUP();
+      }
+
+      for (const other of vaultStore.groups.all()) {
+        await vaultStore.groups.update(other, {
+          data: (draft) => {
+            draft.isDefault = draft.groupID === group.groupID;
+          },
+        });
+      }
+
+      return {};
+    }),
+  },
+};
+
+function findGroupByName(name: string) {
+  return vaultStore.groups.findFirst((query) => query.where({ name }));
+}
+
+function buildAccount(): string {
+  return crypto.randomUUID().replaceAll('-', '').slice(0, 10);
+}
+
+function findEntry(account: string) {
+  return vaultStore.entries.findFirst((query) => query.where({ account }));
+}
