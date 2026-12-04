@@ -54,7 +54,7 @@ test('#revoke refuses a passkey that a guard needs and revokes nothing', async (
 
   const refusal = await ctx.client
     .revoke({ passkeyID: ctx.seeded.passkeyID })
-    .catch((error) => error);
+    .catch((error: unknown) => error);
 
   expect({ refusal, revokedAt: await ctx.readRevokedAt(), released: ctx.released }).toMatchObject({
     refusal: { code: 'PASSKEY_NEEDED' },
