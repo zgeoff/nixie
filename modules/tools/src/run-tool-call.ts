@@ -214,6 +214,7 @@ export async function runToolCall(
     at: options.log.writer.clock.now(),
     ...(connections === undefined ? {} : { connections }),
     ...(effects === undefined ? {} : { effects }),
+    ...(prepared?.entryGroup === undefined ? {} : { entryGroup: prepared.entryGroup }),
     ...(facts === null ? {} : { sources: facts.sources }),
   });
 

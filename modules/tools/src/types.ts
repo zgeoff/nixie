@@ -235,6 +235,9 @@ export interface Prepared {
   // amount
   readonly amount?: number;
 
+  // the group of the vault entry the call names, which a rule that lists vault groups matches
+  readonly entryGroup?: string | null;
+
   // the URL the call expects its page to hold when its action runs; the action hash covers it
   readonly expectURL?: string;
 

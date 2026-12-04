@@ -7,6 +7,8 @@ export const effectNames = [
   'delete',
   'send',
   'spend',
+  'sign_in',
+  'account_origin',
   'schedule',
   'code_run',
   'computer_run',

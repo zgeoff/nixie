@@ -1,5 +1,5 @@
 import { describeCondition, renderRule } from '@heynixie/policy/rules';
-import type { RuleCondition } from '@heynixie/policy/rules';
+import type { RuleCondition, VaultGroupNames } from '@heynixie/policy/rules';
 import type { RuleInForceEntry } from './read-rules-in-force';
 
 export interface StandingRule {
@@ -13,6 +13,7 @@ export interface StandingRule {
 export function collectStandingRules(
   inForce: readonly RuleInForceEntry[],
   now: number,
+  groupNames?: VaultGroupNames,
 ): readonly StandingRule[] {
   return inForce
     .filter(
@@ -24,15 +25,15 @@ export function collectStandingRules(
           entry.rule.rule.contexts.includes('conversation')) &&
         (entry.rule.rule.expires === undefined || Date.parse(entry.rule.rule.expires) > now),
     )
-    .map((entry) => toStandingRule(entry));
+    .map((entry) => toStandingRule(entry, groupNames));
 }
 
-function toStandingRule(entry: RuleInForceEntry): StandingRule {
+function toStandingRule(entry: RuleInForceEntry, groupNames?: VaultGroupNames): StandingRule {
   const condition = describeCondition(entry.rule.rule, 'you');
 
   return {
     ruleID: entry.rule.rule.id,
-    sentence: renderRule(entry.rule.rule),
+    sentence: renderRule(entry.rule.rule, groupNames),
     ...(condition === undefined ? {} : { condition }),
   };
 }

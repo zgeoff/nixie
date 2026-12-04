@@ -32,6 +32,9 @@ export interface ToolPolicyFacts {
 
   // what the run's tool list allows the call's connection
   readonly connections?: ConnectionScope;
+
+  // the group of the vault entry the call names
+  readonly entryGroup?: string | null;
 }
 
 export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): PolicyCall {
@@ -52,5 +55,6 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     onBehalfOf: frame.onBehalfOf,
     snapshot: facts.definitions.snapshotHash,
     ...(facts.effects === undefined ? {} : { effects: facts.effects }),
+    ...(facts.entryGroup === undefined ? {} : { entryGroup: facts.entryGroup }),
   };
 }

@@ -2,9 +2,13 @@ import type { Effect } from '../types';
 import { isReadingCall } from './is-reading-call';
 import type { Trust } from './types';
 
-// Whether a place at this level allows a call with these effects. No level allows a spend call.
+// Effects that no place at any level allows
+const neverPlaceEffects: ReadonlySet<Effect> = new Set(['spend', 'account_origin']);
+
+// Whether a place at this level allows a call with these effects. No level allows a spend call or
+// one that adds an origin to an account.
 export function isPlaceAllowing(trust: Trust, effects: readonly Effect[]): boolean {
-  if (effects.includes('spend')) {
+  if (effects.some((effect) => neverPlaceEffects.has(effect))) {
     return false;
   }
 

@@ -5,6 +5,8 @@ const queuedEffects: ReadonlySet<Effect> = new Set([
   'delete',
   'send',
   'spend',
+  'sign_in',
+  'account_origin',
   'device',
   'computer_run',
   'install_package',

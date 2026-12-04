@@ -1,8 +1,9 @@
 import { match } from 'ts-pattern';
 import type { Rule, RuleCheck, RuleContext, RuleSource } from '../types';
 import { ruleContexts } from './rule-contexts';
+import type { VaultGroupNames } from './vault-group-names';
 
-export function renderRule(rule: Rule): string {
+export function renderRule(rule: Rule, groupNames?: VaultGroupNames): string {
   const isAllow = rule.outcome === 'allow';
 
   const lead = match(rule.outcome)
@@ -28,7 +29,7 @@ export function renderRule(rule: Rule): string {
     ...(rule.vaultGroups === undefined
       ? []
       : [
-          `the entry sits in the vault group ${joinOr(rule.vaultGroups.map((group) => renderCode(group)))}`,
+          `the entry sits in the vault group ${joinOr(rule.vaultGroups.map((group) => renderCode(groupNames?.get(group) ?? group)))}`,
         ]),
   ];
 
