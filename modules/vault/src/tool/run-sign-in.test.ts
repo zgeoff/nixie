@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createTestStep, queueTestAction } from '@heynixie/actions/test-utils';
 import { createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import { withWriteTransaction } from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
@@ -49,14 +50,24 @@ async function setupTest() {
 
     invariant(locked.kind === 'locked', 'the entry is locked');
 
-    return {
-      input: { tab: tools.guest.tab, account: added.account, submit: 'E3' },
+    const input = { tab: tools.guest.tab, account: added.account, submit: 'E3' };
 
-      // the tap of an approval, which holds the key for the action that runApproved runs
+    // the action that an approval queued, which the tap holds the key for
+    const queued = await queueTestAction(tools.api.context, {
+      step: await createTestStep(tools.api.context),
+      tool: 'account.sign_in',
+      actionHash: 'sha256:sign-in-1',
+      arguments: input,
+      decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+    });
+
+    return {
+      input,
+      actionID: queued.actionID,
       openTap: async () => {
         const refusal = await withWriteTransaction(tools.api.writer, (tx) =>
           tools.api.vault.freshTap.open(tx, {
-            target: { actionID: 'action-1', subject: added.account, revision: null },
+            target: { actionID: queued.actionID, subject: added.account, revision: null },
             credentialID: prf.credentialID,
             prf,
           }),
@@ -76,7 +87,7 @@ test('it fills a locked entry with the key that the tap held, and the result nam
 
   await entry.openTap();
 
-  const response = await ctx.runCall('account.sign_in', entry.input);
+  const response = await ctx.runCall('account.sign_in', entry.input, entry.actionID);
 
   expect({
     sent: ctx.readFill().fields.find((field) => field.role === 'password')?.value,
@@ -87,7 +98,7 @@ test('it fills a locked entry with the key that the tap held, and the result nam
 test('it refuses a locked entry with TAP_REQUIRED and fills nothing when the attempt holds no key', async () => {
   const ctx = await setupTest();
   const entry = await ctx.createLockedEntry();
-  const response = await ctx.runCall('account.sign_in', entry.input);
+  const response = await ctx.runCall('account.sign_in', entry.input, entry.actionID);
 
   expect({
     result: JSON.stringify(response),
@@ -119,7 +130,7 @@ test('it stores a page that echoed the locked secret with dots in its place', as
     return { ...ctx.signedIn, isNavigated: false, report: ctx.report };
   };
 
-  await ctx.runCall('account.sign_in', entry.input);
+  await ctx.runCall('account.sign_in', entry.input, entry.actionID);
 
   const folder = getTestDumpFolder(ctx.api);
 

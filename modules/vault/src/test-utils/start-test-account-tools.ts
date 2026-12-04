@@ -84,9 +84,16 @@ export async function startTestAccountTools() {
     return prepared;
   };
 
-  const runApproved = (name: string, input: JSONObject, prepared: Prepared) => {
+  // A call on a locked entry reads its key only under a queued action, so such a test names the
+  // action it queued
+  const runApproved = (
+    name: string,
+    input: JSONObject,
+    prepared: Prepared,
+    actionID = 'action-1',
+  ) => {
     const attempt: ActionAttempt = {
-      actionID: 'action-1',
+      actionID,
       tool: name,
       arguments: input,
       snapshotHash: 'sha256:test',
@@ -108,10 +115,10 @@ export async function startTestAccountTools() {
   };
 
   // prepares the call again and runs it, as each call of the model is prepared on its own
-  const runCall = async (name: string, input: JSONObject) => {
+  const runCall = async (name: string, input: JSONObject, actionID?: string) => {
     const prepared = await prepareReady(name, input);
 
-    return runApproved(name, input, prepared);
+    return runApproved(name, input, prepared, actionID);
   };
 
   const readSecret = async (account: string) => {
