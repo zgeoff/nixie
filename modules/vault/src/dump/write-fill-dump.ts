@@ -1,24 +1,18 @@
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SecretGuard } from '@heynixie/connectors/computer';
 import type { PageDump } from '@heynixie/wire/computer';
 import type { VaultContext } from '../types';
 import { getFillDumpFolder } from './get-fill-dump-folder';
+import { redactWithGuard } from './redact-with-guard';
+import type { DumpRequest, DumpSecrets } from './types';
 
-export interface DumpSecrets {
-  // the vault's guard, which dots out each secret that an entry holds
-  readonly guard: SecretGuard;
-
-  // secrets that no entry holds, such as a password that a rotate made and the site refused
-  readonly extra: readonly string[];
-}
-
-// Writes the guest's page dump as a zstd-compressed tar and returns its name. Every text file goes
-// through the redaction pass first, and the newest `dumps_kept` dumps stay.
+// Writes the guest's page dump as a zstd-compressed tar named `<name>.tar.zst`, and returns the file
+// name. Every text file goes through the redaction pass first, and the newest `dumps_kept` dumps
+// stay.
 export async function writeFillDump(
   context: VaultContext,
   dump: PageDump,
-  secrets: DumpSecrets,
+  request: DumpRequest,
 ): Promise<string> {
   const archive: Record<string, string | Uint8Array> = {};
 
@@ -27,7 +21,7 @@ export async function writeFillDump(
 
     archive[file.name] = file.name.endsWith('.png')
       ? new Uint8Array(bytes)
-      : await redactText(secrets, bytes.toString('utf8'));
+      : await redactText(request.secrets, bytes.toString('utf8'));
   }
 
   const archived = new Bun.Archive(archive);
@@ -35,7 +29,7 @@ export async function writeFillDump(
   const tar = await archived.bytes();
 
   const folder = getFillDumpFolder(context);
-  const name = `${crypto.randomUUID()}.tar.zst`;
+  const name = `${request.name}.tar.zst`;
 
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, name), Bun.zstdCompressSync(tar));
@@ -44,17 +38,10 @@ export async function writeFillDump(
   return name;
 }
 
-const dots = '••••••••';
-
 async function redactText(secrets: DumpSecrets, text: string): Promise<string> {
-  const redacted = await secrets.guard.redactResult({ text });
+  const redacted = await redactWithGuard(secrets, { text });
 
-  const guarded = typeof redacted['text'] === 'string' ? redacted['text'] : text;
-
-  return secrets.extra
-    .filter((secret) => secret !== '')
-    .toSorted((left, right) => right.length - left.length)
-    .reduce((current, secret) => current.replaceAll(secret, dots), guarded);
+  return typeof redacted['text'] === 'string' ? redacted['text'] : text;
 }
 
 async function removeOldDumps(context: VaultContext): Promise<void> {

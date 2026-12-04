@@ -118,9 +118,9 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
   };
 }
 
-// The role of each password input. A caller with a new or a current password reads each input's
-// autocomplete and name, and an input with no mark takes the new role, except the first of 3 when
-// the caller has both.
+// The role of each password input. An input with no mark takes the new role, except the first
+// unmarked one when the caller has both roles, no input is marked current and the form holds 3
+// password inputs or more.
 function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole> {
   const roles = new Map<RawField, FillRole>();
 
@@ -145,6 +145,14 @@ function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole
   );
 
   const unmarked = passwords.filter((field) => pickPasswordMark(field) === null);
+
+  const isCurrentMissing =
+    hasCurrent &&
+    hasNew &&
+    unmarked.length > 0 &&
+    passwords.length >= 3 &&
+    !passwords.some((field) => pickPasswordMark(field) === 'current_password');
+
   const unmarkedRole = hasNew ? 'new_password' : 'current_password';
 
   for (const field of input.frames.flatMap((frame) => frame.fields)) {
@@ -154,7 +162,7 @@ function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole
       roles.set(field, mark);
     } else if (isLook) {
       roles.set(field, 'password');
-    } else if (hasCurrent && hasNew && unmarked.length >= 3 && field === unmarked[0]) {
+    } else if (isCurrentMissing && field === unmarked[0]) {
       roles.set(field, 'current_password');
     } else {
       roles.set(field, unmarkedRole);

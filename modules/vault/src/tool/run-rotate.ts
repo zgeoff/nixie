@@ -1,8 +1,7 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
-import type { JSONObject } from '@heynixie/log/records';
-import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
+import { redactSecretsInObject } from '../guard/redact-secrets-in-object';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { createPassword } from './create-password';
@@ -50,7 +49,11 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     (secret) =>
       run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
-        ...buildFillScans(run.scans, [secret, next], entry.origins),
+        ...buildFillScans(run.scans, {
+          secrets: [secret, next],
+          origins: entry.origins,
+          guard: run.options.service.guard,
+        }),
         request: {
           op: 'fill',
           tab: run.guestTab,
@@ -106,14 +109,17 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
   });
 
   if (result.result['status'] !== 'changed') {
-    return { ...result, result: removeSecret(result.result, next) };
+    return {
+      ...result,
+      result: { ...redactSecretsInObject(result.result, [next]), account: input.account },
+    };
   }
 
   const updated = await run.options.service.updateEntry({
     account: input.account,
     group: undefined,
     password: next,
-    guard: () => Promise.resolve(true),
+    guard: run.options.service.makeVersionGuard(input.account, run.expectation.version),
   });
 
   if (updated.kind !== 'updated') {
@@ -123,13 +129,5 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  return result;
-}
-
-const dots = '••••••••';
-
-function removeSecret(result: JSONObject, secret: string): JSONObject {
-  const escaped = JSON.stringify(secret).slice(1, -1);
-
-  return JSON_OBJECT_SCHEMA.parse(JSON.parse(JSON.stringify(result).replaceAll(escaped, dots)));
+  return { ...result, result: { ...result.result, account: input.account } };
 }

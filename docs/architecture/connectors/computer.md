@@ -552,10 +552,11 @@ A sign-up fills the `username` and `new_password` roles, where `new_password` fi
 new-password field with one value. A rotate fills `current_password` and `new_password`. The
 `inspect` op takes `isDump`, which makes it return a page dump beside the report: the tab's MHTML
 snapshot with every frame, each frame's DOM, the accessibility tree, the requested URLs, the console
-log and a screenshot. The guest takes the dump from a copy of the page in which every input's value
-reads as dots, and leaves the screenshot out when a card field was filled. A fourth op, `clearSite`,
-clears the cookies and storage of the origins it names, which the vault sends when it forgets an
-entry. The [vault](vault.md#debugging-a-fill) writes and redacts the dump.
+log and a screenshot. The guest never edits the live page for the dump: it reads each frame's DOM
+from a detached copy in which every input's value reads as dots, dots the accessibility tree's text
+values, and leaves the screenshot out when a card field was filled. A fourth op, `clearSite`, clears
+the cookies and storage of the origins it names, which the vault sends when it forgets an entry. The
+[vault](vault.md#debugging-a-fill) writes and redacts the dump.
 
 The browser's profile never saves a password or a card: the guest writes the preferences that turn
 off the password manager and autofill before each launch, and starts Chromium with its password

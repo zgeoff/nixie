@@ -39,7 +39,11 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     (secret) =>
       run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
-        ...buildFillScans(run.scans, [secret], entry.origins),
+        ...buildFillScans(run.scans, {
+          secrets: [secret],
+          origins: entry.origins,
+          guard: run.options.service.guard,
+        }),
         request: {
           op: 'fill',
           tab: run.guestTab,

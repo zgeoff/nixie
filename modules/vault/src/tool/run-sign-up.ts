@@ -1,9 +1,12 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
 import type { DirectResult } from '@heynixie/tools/definition';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { createPassword } from './create-password';
+import { isFillUnsent } from './is-fill-unsent';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
 import { refuseAccount } from './refuse-account';
@@ -20,20 +23,14 @@ const signUpArguments = z.object({
 
 const fillTimeoutMs = 60_000;
 
-// The sign-up broker. It writes the pending entry before the guest gets the fill frame. A guest
-// that refuses has filled nothing, so the entry goes. Otherwise it stays, and turns ready when the
-// sign-up reaches signed_in or next_step.
+// The sign-up broker. It writes the pending entry before the fill frame, in the group the call was
+// approved for. The entry goes when the browser pressed nothing, and stays pending when the site
+// may have taken the password. It turns ready at signed_in or next_step.
 export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   const input = signUpArguments.parse(run.attempt.arguments);
+  const approvedGroup = run.expectation.group;
 
-  const group = await run.options.service.readSignUpGroup(input.group);
-
-  if (group === null || group.shortID !== run.expectation.group) {
-    return refuseAccount(
-      'UNKNOWN_GROUP',
-      'the group changed after the call was approved, so nothing was made. Ask again',
-    );
-  }
+  invariant(approvedGroup !== null, 'a sign-up is approved for a group');
 
   const added = await run.options.service.addEntry({
     label: input.label,
@@ -43,8 +40,15 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     group: input.group,
     isAssistantOwned: true,
     state: 'pending',
-    guard: () => Promise.resolve(true),
+    guard: run.options.service.makeSignUpGroupGuard(input.group, approvedGroup),
   });
+
+  if (added.kind === 'refused') {
+    return refuseAccount(
+      'UNKNOWN_GROUP',
+      'the group changed after the call was approved, so nothing was made. Ask again',
+    );
+  }
 
   if (added.kind !== 'added') {
     return refuseAccount('UNKNOWN_GROUP', 'the group is gone, so nothing was made. Ask again');
@@ -63,7 +67,11 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
     (secret) =>
       run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
-        ...buildFillScans(run.scans, [secret], entry.origins),
+        ...buildFillScans(run.scans, {
+          secrets: [secret],
+          origins: entry.origins,
+          guard: run.options.service.guard,
+        }),
         request: {
           op: 'fill',
           tab: run.guestTab,
@@ -85,16 +93,19 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   }
 
   const sorted = sortCallResult(filled.result);
+  const isUnsent = isFillUnsent(filled.result);
 
-  if (
-    sorted.kind === 'refused' ||
-    (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused')
-  ) {
-    await run.options.service.removeUnusedEntry(account);
+  if (sorted.kind === 'refused') {
+    return isUnsent
+      ? await removeUnsent(run, account, sorted.result)
+      : keepPending(sorted.result, account);
+  }
 
-    return sorted.kind === 'refused'
-      ? sorted.result
-      : refuseAccount('COMPUTER_FAILED', 'the browser did not answer the fill with a fill reply');
+  if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
+    return keepPending(
+      refuseAccount('COMPUTER_FAILED', 'the browser did not answer the fill with a fill reply'),
+      account,
+    );
   }
 
   // the dump of a refusal is taken while the entry still holds its password, which the redaction
@@ -116,9 +127,7 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   });
 
   if (!sorted.reply.ok) {
-    await run.options.service.removeUnusedEntry(account);
-
-    return result;
+    return isUnsent ? await removeUnsent(run, account, result) : keepPending(result, account);
   }
 
   const isReady =
@@ -129,4 +138,36 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   }
 
   return { result: { ...result.result, account, state: isReady ? 'ready' : 'pending' } };
+}
+
+async function removeUnsent(
+  run: AttemptRun,
+  account: string,
+  result: DirectResult,
+): Promise<DirectResult> {
+  await run.options.service.removeUnusedEntry(account);
+
+  return result;
+}
+
+// The result of a call whose outcome the site alone knows. A refusal names the entry that may hold
+// the password the site took, and any other result carries it.
+function keepPending(result: DirectResult, account: string): DirectResult {
+  const refused = JSON_OBJECT_SCHEMA.safeParse(result.result['refused']);
+
+  if (!refused.success) {
+    return { ...result, result: { ...result.result, account, state: 'pending' } };
+  }
+
+  const message = typeof refused.data['message'] === 'string' ? refused.data['message'] : '';
+
+  return {
+    ...result,
+    result: {
+      refused: {
+        ...refused.data,
+        message: `${message}. The site may have taken the password, so ${account} stays pending in the vault until its first sign-in`,
+      },
+    },
+  };
 }

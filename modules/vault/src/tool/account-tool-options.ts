@@ -26,6 +26,8 @@ export interface AccountToolOptions {
     | 'addEntry'
     | 'updateEntry'
     | 'readSignUpGroup'
+    | 'makeVersionGuard'
+    | 'makeSignUpGroupGuard'
     | 'readyEntry'
     | 'removeUnusedEntry'
     | 'writeDump'

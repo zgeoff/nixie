@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readRecords } from '@heynixie/log/records';
-import type { FillReport } from '@heynixie/wire/computer';
+import type { ComputerReply, FillReport } from '@heynixie/wire/computer';
 import invariant from 'tiny-invariant';
+import { removeFillDump } from '../dump/remove-fill-dump';
 import { getTestDumpFolder, startTestAccountTools } from '../test-utils';
 
 async function setupTest() {
@@ -142,6 +143,55 @@ test('it removes the entry when the guest refuses the sign-up', async () => {
   expect([response, entries.map((entry) => entry.state)]).toStrictEqual([
     { kind: 'refused', reason: expect.stringMatching(/^NO_FIELD: /u) },
     ['forgotten'],
+  ]);
+});
+
+test.each<{ title: string; reply: ComputerReply }>([
+  {
+    title: 'a browser that failed',
+    reply: { kind: 'failed', ok: false, reason: 'failed', message: 'the page crashed' },
+  },
+  {
+    title: 'a guest that refused with failed after it began',
+    reply: {
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'failed',
+      origin: 'https://library.example.org',
+      report: null,
+    },
+  },
+])('it keeps the entry pending, and names it, after $title', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.guest.state.fillReply = row.reply;
+
+  const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
+  const entries = await ctx.api.vault.readEntries();
+
+  const account = entries[0]?.account ?? '';
+
+  expect([response.kind, entries.map((entry) => [entry.account, entry.state])]).toStrictEqual([
+    'refused',
+    [[account, 'pending']],
+  ]);
+
+  expect(response).toMatchObject({ reason: expect.stringContaining(`${account} stays pending`) });
+});
+
+test('it refuses a sign-up whose default group changed after the approval, and makes no entry', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.prepareReady('account.sign_up', ctx.signUpInput);
+
+  await ctx.api.vault.addGroup({ name: 'club', guard: () => Promise.resolve(true) });
+  await ctx.api.vault.setDefaultGroup({ name: 'club', guard: () => Promise.resolve(true) });
+
+  const response = await ctx.runApproved('account.sign_up', ctx.signUpInput, prepared);
+  const entries = await ctx.api.vault.readEntries();
+
+  expect([response, entries]).toStrictEqual([
+    { kind: 'refused', reason: expect.stringMatching(/^UNKNOWN_GROUP: .*changed after/u) },
+    [],
   ]);
 });
 
@@ -327,10 +377,7 @@ test('it writes the fill record and a dump with no vault secret in it when a sig
 
   invariant(failed, 'a fill_failed record was written');
 
-  const dumpName = failed.record.payload['dump'];
-
-  invariant(typeof dumpName === 'string', 'the record names a dump');
-
+  const dumpName = `${String(failed.record.sequence)}.tar.zst`;
   const folder = getTestDumpFolder(ctx.api);
 
   const packed = await Bun.file(join(folder, dumpName)).bytes();
@@ -360,7 +407,86 @@ test('it writes the fill record and a dump with no vault secret in it when a sig
 
   const names = await readdir(folder);
 
-  expect(names).toContain(dumpName);
+  expect(names).toStrictEqual([dumpName]);
+});
+
+test('it dots out a password that the page echoes in the report and in the dump, in each form', async () => {
+  const ctx = await setupTest();
+
+  ctx.guest.state.answerFill = (request) => {
+    const sent = request.fields.find((field) => field.role === 'new_password')?.value ?? '';
+    const encoded = encodeURIComponent(sent);
+
+    const report: FillReport = {
+      url: `https://library.example.org/join?pw=${encoded}`,
+      frames: [{ origin: 'https://library.example.org', isAllowed: true }],
+      fields: [
+        {
+          element: 'E1',
+          tag: 'input',
+          type: 'password',
+          name: sent,
+          id: sent,
+          autocomplete: null,
+          label: `Choose ${sent}`,
+          frameOrigin: 'https://library.example.org',
+          formAction: null,
+          isVisible: true,
+          role: 'new_password',
+          skipped: null,
+        },
+      ],
+      error: `the page said ${sent}`,
+    };
+
+    ctx.guest.state.inspectReply = {
+      kind: 'inspected',
+      ok: true,
+      report,
+      dump: {
+        files: [
+          {
+            name: 'requests.txt',
+            base64: Buffer.from(`GET https://library.example.org/join?pw=${encoded}`).toString(
+              'base64',
+            ),
+          },
+        ],
+      },
+    };
+
+    return { ...ctx.signedIn, isNavigated: false, report };
+  };
+
+  const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
+  const password = await ctx.readSecret(ctx.readSignedUpAccount(response));
+
+  const [failed] = await readRecords(ctx.api.context.log, {
+    afterSequence: 0,
+    kinds: ['account.fill_failed'],
+    order: 'newest',
+    limit: 1,
+  });
+
+  invariant(failed, 'a fill_failed record was written');
+
+  const [name] = await readdir(getTestDumpFolder(ctx.api));
+
+  invariant(name, 'a dump was written');
+
+  const packed = await Bun.file(join(getTestDumpFolder(ctx.api), name)).bytes();
+
+  const files = await new Bun.Archive(Bun.zstdDecompressSync(packed)).files();
+
+  const requests = await files.get('requests.txt')?.text();
+
+  const held = JSON.stringify([failed.record.payload, failed.record.erasable, requests]);
+
+  expect([
+    held.includes(password),
+    held.includes(encodeURIComponent(password)),
+    requests,
+  ]).toStrictEqual([false, false, 'GET https://library.example.org/join?pw=••••••••']);
 });
 
 test('it deletes the dump of a failed fill when its record is forgotten', async () => {
@@ -391,7 +517,7 @@ test('it deletes the dump of a failed fill when its record is forgotten', async 
 
   const before = await readdir(folder);
 
-  await ctx.api.vault.removeDump(failed.record.sequence);
+  await removeFillDump({ log: ctx.api.vault.context.log }, failed.record.sequence);
 
   const after = await readdir(folder);
 

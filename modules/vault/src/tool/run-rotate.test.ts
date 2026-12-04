@@ -60,7 +60,10 @@ test('it fills the current password and a new one, and swaps the secret when the
   const secret = await ctx.readSecret(entry.account);
 
   expect([response, sent[0], sent[1]?.role, secret]).toStrictEqual([
-    { kind: 'success', result: expect.objectContaining({ status: 'changed' }) },
+    {
+      kind: 'success',
+      result: expect.objectContaining({ status: 'changed', account: entry.account }),
+    },
     { role: 'current_password', value: ctx.old },
     'new_password',
     sent[1]?.value,
@@ -88,7 +91,10 @@ test('it keeps the old secret and shows the new password nowhere when the page s
     JSON.stringify(response).includes(sent),
     records.includes(sent),
   ]).toStrictEqual([
-    { kind: 'success', result: expect.objectContaining({ status: 'filled' }) },
+    {
+      kind: 'success',
+      result: expect.objectContaining({ status: 'filled', account: entry.account }),
+    },
     ctx.old,
     false,
     false,
@@ -161,6 +167,45 @@ test('it refuses NOT_OWN_ACCOUNT before any card for an entry the assistant did 
   const prepared = await ctx.prepare('account.rotate', entry.input);
 
   expect(prepared).toMatchObject({ refusalCode: 'NOT_OWN_ACCOUNT' });
+});
+
+test.each([
+  { title: 'a maxLength of 7', rules: { maxLength: 7 } },
+  { title: 'a maxLength of 65', rules: { maxLength: 65 } },
+])('it refuses BAD_RULES for $title, with no card', async (row) => {
+  const ctx = await setupTest();
+  const entry = await ctx.addEntry(true);
+
+  const prepared = await ctx.prepare('account.rotate', {
+    ...entry.input,
+    passwordRules: row.rules,
+  });
+
+  expect(prepared).toMatchObject({ refusalCode: 'BAD_RULES' });
+});
+
+test('it keeps an edit that the user made while the browser worked, and refuses the rotate', async () => {
+  const ctx = await setupTest();
+  const entry = await ctx.addEntry(true);
+
+  ctx.guest.state.answerFill = async () => {
+    await ctx.api.vault.updateEntry({
+      account: entry.account,
+      group: undefined,
+      password: 'Edited-by-the-user-5521',
+      guard: () => Promise.resolve(true),
+    });
+
+    return { ...ctx.signedIn, filled: ['current_password', 'new_password'] };
+  };
+
+  const response = await ctx.runCall('account.rotate', entry.input);
+  const secret = await ctx.readSecret(entry.account);
+
+  expect([response, secret]).toStrictEqual([
+    { kind: 'refused', reason: expect.stringMatching(/^ENTRY_CHANGED: /u) },
+    'Edited-by-the-user-5521',
+  ]);
 });
 
 test('it makes the new password no longer than the rules say', async () => {

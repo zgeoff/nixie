@@ -25,8 +25,8 @@ const reportSchema = z.object({
   error: z.string().nullable(),
 });
 
-// A fill that refused with a report, or that left the page where it was. The dump is the name of a
-// file in the data folder, or null when the guest took none.
+// A fill that refused with a report, or that left the page where it was. A dump, when the guest took
+// one, is the file that the record's sequence names in the data folder.
 export const fillFailedCodec = defineRecordCodec(
   'account.fill_failed',
   z.object({
@@ -35,7 +35,7 @@ export const fillFailedCodec = defineRecordCodec(
     origin: z.string().nullable(),
     outcome: z.string(),
     report: reportSchema.nullable(),
-    dump: z.string().nullable(),
+    hasDump: z.boolean(),
   }),
 );
 

@@ -91,10 +91,11 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   },
   {
     // Writes a notice record for each pending entry that waited past `pending_notice_after`, once
-    // at the start and then every hour.
+    // at the start and then every hour. It starts after the push notifier, which follows only the
+    // records written after it started, so the first sweep's notices reach it.
     name: 'vault_pending_sweep',
     feature: 'vault',
-    needs: ['server_parts', 'vault', 'vault_default_group'],
+    needs: ['server_parts', 'vault', 'vault_default_group', 'push_notices'],
     start: (reader) => startVaultPendingSweep(reader.get('server_parts'), reader.get('vault')),
   },
   {

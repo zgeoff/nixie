@@ -15,7 +15,11 @@ export interface TestGuestState {
   inspectReply: ComputerReply | null;
 
   // when set, answers a fill from the request itself, such as a page that echoes what it got
-  answerFill: ((request: Extract<ComputerRequest, { op: 'fill' }>) => ComputerReply) | null;
+  answerFill:
+    | ((
+        request: Extract<ComputerRequest, { op: 'fill' }>,
+      ) => ComputerReply | Promise<ComputerReply>)
+    | null;
 
   // while set, a fill waits for it before the guest answers, so the computer stays in use
   holdFill: Promise<void> | null;
@@ -116,6 +120,6 @@ async function answer(state: TestGuestState, request: ComputerRequest): Promise<
   await state.holdFill;
 
   return request.op === 'fill' && state.answerFill !== null
-    ? state.answerFill(request)
+    ? await state.answerFill(request)
     : state.fillReply;
 }

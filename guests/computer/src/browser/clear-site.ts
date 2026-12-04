@@ -3,9 +3,9 @@ import invariant from 'tiny-invariant';
 import { createPage } from './create-page';
 import type { BrowserState } from './types';
 
-// Clears the cookies, the local storage, the databases and the caches that each origin holds in the
-// browser profile. The storage clear runs through a page of the profile, so it opens a page of its
-// own when no tab is open and closes it again.
+// Clears the cookies, local storage, databases and caches that each origin holds in the browser
+// profile, a parent domain's cookies for the origin included. The storage clear runs through a
+// page of the profile, so it opens a page of its own when no tab is open.
 export async function clearSite(
   state: BrowserState,
   origins: readonly string[],
@@ -16,7 +16,19 @@ export async function clearSite(
     return host === undefined ? [] : [host];
   });
 
-  await Promise.all(hosts.map((domain) => state.context.clearCookies({ domain })));
+  const held = await state.context.cookies();
+
+  await Promise.all(
+    held
+      .filter((cookie) => hosts.some((host) => isCookieSentTo(cookie.domain, host)))
+      .map((cookie) =>
+        state.context.clearCookies({
+          name: cookie.name,
+          domain: cookie.domain,
+          path: cookie.path,
+        }),
+      ),
+  );
 
   const [open] = [...state.tabs.values()];
   const ownPage = open === undefined ? await createPage(state) : null;
@@ -39,4 +51,12 @@ export async function clearSite(
   }
 
   return { kind: 'cleared', ok: true };
+}
+
+// Whether the browser sends a cookie of this domain to the host: a host-only cookie names the host,
+// and a cookie of a parent domain starts with a dot or names a parent of it
+function isCookieSentTo(cookieDomain: string, host: string): boolean {
+  const domain = cookieDomain.replace(/^\./u, '').toLowerCase();
+
+  return host === domain || host.endsWith(`.${domain}`);
 }

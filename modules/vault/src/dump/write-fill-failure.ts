@@ -1,7 +1,10 @@
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
-import type { FillReport } from '@heynixie/wire/computer';
+import type { FillReport, PageDump } from '@heynixie/wire/computer';
 import { fillFailedCodec, fillFailedFieldsSchema } from '../record/fill-failed-codec';
 import type { VaultContext } from '../types';
+import { redactWithGuard } from './redact-with-guard';
+import type { DumpSecrets } from './types';
+import { writeFillDump } from './write-fill-dump';
 
 export interface FillFailure {
   readonly tool: string;
@@ -9,39 +12,60 @@ export interface FillFailure {
   readonly origin: string | null;
   readonly outcome: string;
   readonly report: FillReport | null;
-  readonly dump: string | null;
+  readonly dump: PageDump | null;
 }
 
-// Writes the `account.fill_failed` record of a fill that failed. The report's URL and the labels of
-// its fields are text that the site chose, so they sit in the record's erasable fields.
-export function writeFillFailure(context: VaultContext, failure: FillFailure): Promise<void> {
-  return withWriteTransaction(context.log.writer, async (tx) => {
-    await writeRecordsInTransaction(tx, context.log, [
+// Writes the `account.fill_failed` record of a fill that failed, then the page dump named by the
+// record's sequence. A page can echo a secret anywhere in the report, so the redaction runs over
+// the whole record first. A dump that cannot be written never fails the call.
+export async function writeFillFailure(
+  context: VaultContext,
+  failure: FillFailure,
+  secrets: DumpSecrets,
+): Promise<void> {
+  const payload = await redactWithGuard(
+    secrets,
+    fillFailedCodec.encode({
+      tool: failure.tool,
+      account: failure.account,
+      origin: failure.origin,
+      outcome: failure.outcome,
+      report:
+        failure.report === null
+          ? null
+          : {
+              frames: failure.report.frames,
+              fields: failure.report.fields.map((field) => omitLabel(field)),
+              error: failure.report.error,
+            },
+      hasDump: failure.dump !== null,
+    }),
+  );
+
+  const erasable = await redactWithGuard(secrets, {
+    url: failure.report?.url ?? '',
+    labels: failure.report?.fields.map((field) => field.label) ?? [],
+  });
+
+  const [written] = await withWriteTransaction(context.log.writer, (tx) =>
+    writeRecordsInTransaction(tx, context.log, [
       {
         kind: fillFailedCodec.kind,
         definitions: context.definitions(),
-        payload: fillFailedCodec.encode({
-          tool: failure.tool,
-          account: failure.account,
-          origin: failure.origin,
-          outcome: failure.outcome,
-          report:
-            failure.report === null
-              ? null
-              : {
-                  frames: failure.report.frames,
-                  fields: failure.report.fields.map((field) => omitLabel(field)),
-                  error: failure.report.error,
-                },
-          dump: failure.dump,
-        }),
-        erasable: fillFailedFieldsSchema.parse({
-          url: failure.report?.url ?? '',
-          labels: failure.report?.fields.map((field) => field.label) ?? [],
-        }),
+        payload,
+        erasable: fillFailedFieldsSchema.parse(erasable),
       },
-    ]);
-  });
+    ]),
+  );
+
+  if (written === undefined || failure.dump === null) {
+    return;
+  }
+
+  await writeFillDump(context, failure.dump, {
+    name: String(written.sequence),
+    secrets,
+  }).catch(() => null);
 }
 
 function omitLabel(field: FillReport['fields'][number]) {

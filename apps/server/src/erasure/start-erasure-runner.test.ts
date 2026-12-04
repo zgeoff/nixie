@@ -270,7 +270,6 @@ function setupTest() {
           service: {
             bindForget: mock(() => {}),
             clearSite: mock(() => Promise.resolve()),
-            removeDump: mock(() => Promise.resolve()),
           },
         },
         api_gate: { close: mock(() => Promise.resolve()) },

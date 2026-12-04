@@ -2,7 +2,7 @@ import type { ToolDefinition } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { accountInputSchema } from './account-input-schema';
 import type { AccountToolOptions } from './account-tool-options';
-import { passwordRulesSchema } from './password-rules';
+import { hasBadRules, passwordRulesSchema } from './password-rules';
 import { prepareAccountCall } from './prepare-account-call';
 import { refuseAccount } from './refuse-account';
 
@@ -60,6 +60,7 @@ export function buildAccountRotateTool(options: AccountToolOptions): ToolDefinit
       type: 'object',
       properties: {
         status: { type: 'string', enum: ['changed', 'filled'] },
+        account: { type: 'string' },
         tab: { type: 'string' },
         url: { type: 'string' },
         fields: { type: 'array', items: { type: 'string' } },
@@ -80,6 +81,7 @@ export function buildAccountRotateTool(options: AccountToolOptions): ToolDefinit
       content: [],
       results: {
         status: 'owner_data',
+        account: 'owner_data',
         tab: 'owner_data',
         url: 'untrusted',
         fields: 'owner_data',
@@ -94,6 +96,15 @@ export function buildAccountRotateTool(options: AccountToolOptions): ToolDefinit
     execution: 'queued',
     prepare: (input, context) => {
       const parsed = rotateArguments.parse(input);
+
+      if (hasBadRules(parsed.passwordRules)) {
+        return Promise.resolve(
+          refuseAccount(
+            'BAD_RULES',
+            'passwordRules.maxLength must be from 8 to 64, so nothing was changed',
+          ),
+        );
+      }
 
       return prepareAccountCall(options, {
         tool: 'account.rotate',

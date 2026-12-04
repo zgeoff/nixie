@@ -3,12 +3,13 @@ import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
-import { removeFillDump } from './dump/remove-fill-dump';
 import { writeFillDump } from './dump/write-fill-dump';
 import { writeFillFailure } from './dump/write-fill-failure';
 import type { EntryFillRequest } from './entry/fill-entry';
 import { fillEntry } from './entry/fill-entry';
 import { forgetEntry } from './entry/forget-entry';
+import { makeSignUpGroupGuard } from './entry/make-sign-up-group-guard';
+import { makeVersionGuard } from './entry/make-version-guard';
 import { parseOrigins } from './entry/parse-origins';
 import { readEntries } from './entry/read-entries';
 import { readEntryFacts } from './entry/read-entry-facts';
@@ -100,6 +101,12 @@ export interface VaultService {
   // the group a sign-up lands in, or null when no group has the name it gives
   readonly readSignUpGroup: (name: string | undefined) => ReturnType<typeof readSignUpGroup>;
 
+  // a write guard that passes only while the entry is still at the version the caller approved
+  readonly makeVersionGuard: typeof makeVersionGuard;
+
+  // a write guard that passes only while a sign-up still lands in the group the caller approved
+  readonly makeSignUpGroupGuard: typeof makeSignUpGroupGuard;
+
   // turns a pending entry ready; false when the entry is not pending
   readonly readyEntry: (account: string) => ReturnType<typeof writeEntryReady>;
 
@@ -112,16 +119,19 @@ export interface VaultService {
 
   // how many pending entries a notice counts with the other items that wait
   readonly readUnsettledCount: () => ReturnType<typeof readUnsettledCount>;
+
+  // writes a page dump that no record owns, such as the dump of an `account.inspect`, and returns
+  // its name
   readonly writeDump: (
     dump: Parameters<typeof writeFillDump>[1],
-    secrets: Parameters<typeof writeFillDump>[2],
+    secrets: Parameters<typeof writeFillDump>[2]['secrets'],
   ) => ReturnType<typeof writeFillDump>;
+
+  // writes the `account.fill_failed` record and its dump, with the secrets dotted out of both
   readonly writeFillFailure: (
     failure: Parameters<typeof writeFillFailure>[1],
+    secrets: Parameters<typeof writeFillFailure>[2],
   ) => ReturnType<typeof writeFillFailure>;
-
-  // deletes the page dump of the `account.fill_failed` record at the sequence
-  readonly removeDump: (sequence: number) => Promise<void>;
 
   // hands the service what clears a site's cookies and storage in the browser profile
   readonly bindSiteClear: (clear: (origins: readonly string[]) => Promise<void>) => void;
@@ -164,6 +174,8 @@ export function createVaultService(context: VaultContext, store: VaultCredential
       bound.handle = handle;
     },
     readSignUpGroup: (name) => readSignUpGroup(context.log.writer.db, name),
+    makeVersionGuard,
+    makeSignUpGroupGuard,
     readyEntry: (account) => writeEntryReady(context, account),
     removeUnusedEntry: async (account) => {
       const row = await readEntryByAccount(context.log.writer.db, account);
@@ -176,9 +188,9 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     },
     noticePending: () => writePendingNotices(context),
     readUnsettledCount: () => readUnsettledCount(context.log.writer.db),
-    writeDump: (dump, secrets) => writeFillDump(context, dump, secrets),
-    writeFillFailure: (failure) => writeFillFailure(context, failure),
-    removeDump: (sequence) => removeFillDump(context, sequence),
+    writeDump: (dump, secrets) =>
+      writeFillDump(context, dump, { name: crypto.randomUUID(), secrets }),
+    writeFillFailure: (failure, secrets) => writeFillFailure(context, failure, secrets),
     bindSiteClear: (clear) => {
       bound.clear = clear;
     },

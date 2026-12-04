@@ -4,65 +4,42 @@ import type { Tab } from './types';
 
 const textLimitChars = 2_000_000;
 
-// The dump of a tab for a developer. It reads the page while every input, textarea and select shows
-// dots in place of its value, and gives the values back at the end.
+// The dump of a tab for a developer. It never changes the page: each frame's DOM comes from a
+// detached copy whose inputs read as dots, and the server dots out each secret it knows from every
+// text file.
 export async function takePageDump(tab: Tab, report: FillReport): Promise<PageDump> {
   const frames = tab.page.frames();
+  const files: PageDump['files'] = [];
 
-  await Promise.all(frames.map((frame) => dotValues(frame)));
+  const add = (name: string, text: string) => {
+    files.push({ name, base64: Buffer.from(text.slice(0, textLimitChars)).toString('base64') });
+  };
 
-  try {
-    const files: PageDump['files'] = [];
+  const snapshot = await readSnapshot(tab);
 
-    const add = (name: string, text: string) => {
-      files.push({ name, base64: Buffer.from(text.slice(0, textLimitChars)).toString('base64') });
-    };
+  add('report.json', JSON.stringify(report, null, 2));
+  add('requests.txt', tab.requests.join('\n'));
+  add('console.txt', tab.consoleLines.join('\n'));
+  add('page.mhtml', snapshot);
 
-    const snapshot = await readSnapshot(tab);
+  for (const [index, frame] of frames.entries()) {
+    const html = await readDottedHTML(frame);
+    const tree = await readAriaTree(frame);
 
-    add('report.json', JSON.stringify(report, null, 2));
-    add('requests.txt', tab.requests.join('\n'));
-    add('console.txt', tab.consoleLines.join('\n'));
-    add('page.mhtml', snapshot);
-
-    for (const [index, frame] of frames.entries()) {
-      const html = await frame.content().catch(() => '');
-      const tree = await readAriaTree(frame);
-
-      add(`frame-${String(index)}.html`, html);
-      add(`frame-${String(index)}.aria.txt`, tree);
-    }
-
-    const picture = await tab.page.screenshot({ type: 'png' }).catch(() => null);
-
-    if (picture !== null) {
-      files.push({ name: 'screenshot.png', base64: picture.toString('base64') });
-    }
-
-    return { files };
-  } finally {
-    await Promise.all(frames.map((frame) => restoreValues(frame)));
+    add(`frame-${String(index)}.html`, html);
+    add(`frame-${String(index)}.aria.txt`, tree);
   }
+
+  const picture = await readScreenshot(tab);
+
+  if (picture !== null) {
+    files.push({ name: 'screenshot.png', base64: picture });
+  }
+
+  return { files };
 }
 
-const dots = '••••••••';
-
-const dotScript = `(() => {
-  const saved = [];
-  for (const el of document.querySelectorAll('input, textarea, select')) {
-    saved.push([el, el.value, el.getAttribute('value')]);
-    if (el.tagName === 'SELECT') continue;
-    if (el.type === 'checkbox' || el.type === 'radio') continue;
-    el.value = ${JSON.stringify(dots)};
-    el.setAttribute('value', ${JSON.stringify(dots)});
-  }
-  window.__nixieDumpSaved = saved;
-})()`;
-
-async function dotValues(frame: Frame): Promise<void> {
-  await frame.evaluate(dotScript).catch(() => null);
-}
-
+// The snapshot goes through the protocol, which adds nothing to the page
 async function readSnapshot(tab: Tab): Promise<string> {
   const session = await tab.page.context().newCDPSession(tab.page);
 
@@ -77,22 +54,52 @@ async function readSnapshot(tab: Tab): Promise<string> {
   }
 }
 
-function readAriaTree(frame: Frame): Promise<string> {
-  return frame
+const dots = '••••••••';
+
+// A detached document takes the copy, so the page's observers and custom elements never see it
+const dottedHTMLScript = `(() => {
+  const copy = document.implementation.createHTMLDocument('');
+  const root = copy.importNode(document.documentElement, true);
+  for (const el of root.querySelectorAll('input, textarea')) {
+    if (el.type === 'checkbox' || el.type === 'radio') continue;
+    if (el.tagName === 'TEXTAREA') el.textContent = ${JSON.stringify(dots)};
+    else el.setAttribute('value', ${JSON.stringify(dots)});
+  }
+  const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '';
+  return doctype + root.outerHTML;
+})()`;
+
+async function readDottedHTML(frame: Frame): Promise<string> {
+  const html: unknown = await frame.evaluate(dottedHTMLScript).catch(() => '');
+
+  return typeof html === 'string' ? html : '';
+}
+
+const valueLine =
+  /^(?<head>\s*- (?:textbox|searchbox|combobox|spinbutton)(?: "(?:[^"\\]|\\.)*")?(?: \[[^\]]*\])*):.*$/gmu;
+
+// The accessibility tree shows the value of a text control after a colon, which the dump dots out
+async function readAriaTree(frame: Frame): Promise<string> {
+  const tree = await frame
     .locator('body')
     .ariaSnapshot({ timeout: 5000 })
     .catch(() => '');
+
+  return tree.replaceAll(valueLine, `$<head>: ${dots}`);
 }
 
-const restoreScript = `(() => {
-  for (const [el, value, attribute] of window.__nixieDumpSaved || []) {
-    if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') continue;
-    el.value = value;
-    if (attribute === null) el.removeAttribute('value'); else el.setAttribute('value', attribute);
-  }
-  delete window.__nixieDumpSaved;
-})()`;
+// The screenshot call of the browser library adds a style element to the page, so this one goes
+// through the protocol
+async function readScreenshot(tab: Tab): Promise<string | null> {
+  const session = await tab.page.context().newCDPSession(tab.page);
 
-async function restoreValues(frame: Frame): Promise<void> {
-  await frame.evaluate(restoreScript).catch(() => null);
+  try {
+    const shot = await session.send('Page.captureScreenshot', { format: 'png' });
+
+    return shot.data;
+  } catch {
+    return null;
+  } finally {
+    await session.detach().catch(() => null);
+  }
 }

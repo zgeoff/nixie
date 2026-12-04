@@ -1,5 +1,5 @@
 import { sortCallResult } from '@heynixie/connectors/computer';
-import type { FillReply } from '@heynixie/wire/computer';
+import type { FillReply, PageDump } from '@heynixie/wire/computer';
 import type { AttemptRun } from './attempt-run';
 
 export interface FillFailureFacts {
@@ -12,8 +12,7 @@ export interface FillFailureFacts {
 }
 
 // Writes the `account.fill_failed` record of a fill that refused with a report or left the page
-// where it was, with the page dump of the tab. A dump that cannot be taken or written leaves the
-// record with no dump, and never fails the call.
+// where it was, with the tab's page dump. A dump that cannot be taken never fails the call.
 export async function writeFillFailureRecord(
   run: AttemptRun,
   facts: FillFailureFacts,
@@ -24,16 +23,19 @@ export async function writeFillFailureRecord(
     return;
   }
 
-  const dump = await writeDump(run, facts).catch(() => null);
+  const dump = await readDump(run).catch(() => null);
 
-  await run.options.service.writeFillFailure({
-    tool: facts.tool,
-    account: facts.account,
-    origin: facts.reply.origin,
-    outcome: facts.reply.ok ? 'filled' : facts.reply.reason,
-    report,
-    dump,
-  });
+  await run.options.service.writeFillFailure(
+    {
+      tool: facts.tool,
+      account: facts.account,
+      origin: facts.reply.origin,
+      outcome: facts.reply.ok ? 'filled' : facts.reply.reason,
+      report,
+      dump,
+    },
+    { guard: run.options.service.guard, extra: facts.extraSecrets },
+  );
 }
 
 // The report of a failed fill: null for a page that stayed with no report, undefined for a fill that
@@ -48,7 +50,7 @@ function pickFailureReport(reply: FillReply) {
 
 const dumpTimeoutMs = 60_000;
 
-async function writeDump(run: AttemptRun, facts: FillFailureFacts): Promise<string | null> {
+async function readDump(run: AttemptRun): Promise<PageDump | null> {
   const called = await run.options.computer.computer.call({
     timeoutMs: dumpTimeoutMs,
     ...run.scans,
@@ -57,16 +59,5 @@ async function writeDump(run: AttemptRun, facts: FillFailureFacts): Promise<stri
 
   const sorted = sortCallResult(called);
 
-  if (
-    sorted.kind === 'refused' ||
-    sorted.reply.kind !== 'inspected' ||
-    sorted.reply.dump === null
-  ) {
-    return null;
-  }
-
-  return run.options.service.writeDump(sorted.reply.dump, {
-    guard: run.options.service.guard,
-    extra: facts.extraSecrets,
-  });
+  return sorted.kind === 'refused' || sorted.reply.kind !== 'inspected' ? null : sorted.reply.dump;
 }

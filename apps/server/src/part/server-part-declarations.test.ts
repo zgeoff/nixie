@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { featureIDs } from '@heynixie/contract';
+import { planPartOrder } from './plan-part-order';
 import { planParts } from './plan-parts';
 import { serverPartDeclarations } from './server-part-declarations';
 
@@ -187,4 +189,15 @@ test('it reads the vault from the tool endpoint part, so a mandate finds its vau
   const ctx = setupTest();
 
   expect(ctx.findDeclaration('tool_endpoint')?.uses).toContain('vault');
+});
+
+test('it starts the push notifier before the pending sweep, so the first sweep’s notices reach it', () => {
+  const plan = planParts(featureIDs, [
+    { name: 'inputs', needs: [], start: () => Promise.reject(new Error('never started')) },
+    ...serverPartDeclarations,
+  ]);
+
+  const order = planPartOrder(plan.parts, plan.leftOut).map((declaration) => declaration.name);
+
+  expect(order.indexOf('push_notices')).toBeLessThan(order.indexOf('vault_pending_sweep'));
 });

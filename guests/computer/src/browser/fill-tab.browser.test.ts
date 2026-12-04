@@ -187,6 +187,9 @@ async function setupTest() {
       '/sets-cookie': new Response('<html><title>Cookie</title><body>cookie</body></html>', {
         headers: { ...html.headers, 'Set-Cookie': 'session=abc; Path=/' },
       }),
+      '/sets-parent-cookie': new Response('<html><title>Cookie</title><body>cookie</body></html>', {
+        headers: { ...html.headers, 'Set-Cookie': 'wide=abc; Domain=pages.test; Path=/' },
+      }),
       '/cross': new Response(
         `<html><title>Cross</title><body>
         <form action="http://other.test:${String(otherSite.port)}/session" method="post">
@@ -239,8 +242,8 @@ async function setupTest() {
       () => Promise.resolve(),
     );
 
-  const open = async (path: string) => {
-    const url = `http://pages.test:${String(site.port)}${path}`;
+  const open = async (path: string, host = 'pages.test') => {
+    const url = `http://${host}:${String(site.port)}${path}`;
 
     const reply = await send({
       op: 'open',
@@ -625,15 +628,30 @@ test('it fills the new passwords alone on a reset page that has no current-passw
   ]);
 });
 
-test('it returns a dump whose inputs read as dots and puts the typed values back', async () => {
+test('it returns a dump whose inputs read as dots and leaves the page unchanged', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/stays');
 
   await ctx.send(ctx.fillRequest(page));
+  await ctx.send({ op: 'takeoverBegin' });
+
+  const live = ctx.driven.state?.tabs.get('t1')?.page;
+
+  invariant(live, 'the tab is open');
+
+  await live.evaluate(`(() => {
+    window.__mutations = 0;
+    window.__watcher = new MutationObserver((records) => { window.__mutations += records.length; });
+    window.__watcher.observe(document, { subtree: true, attributes: true, childList: true, characterData: true });
+  })()`);
 
   const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: true });
 
   invariant(reply.kind === 'inspected' && reply.dump !== null, 'the guest took a dump');
+
+  const mutations = await live.evaluate(
+    `new Promise((resolve) => setTimeout(() => resolve(window.__mutations + window.__watcher.takeRecords().length), 50))`,
+  );
 
   const files = new Map(
     reply.dump.files.map((file) => [file.name, Buffer.from(file.base64, 'base64').toString()]),
@@ -648,6 +666,7 @@ test('it returns a dump whose inputs read as dots and puts the typed values back
     [...files.keys()].toSorted(),
     text.includes(ctx.secret),
     files.get('frame-0.html')?.includes('••••••••'),
+    mutations,
     await ctx.readValues(),
   ]).toStrictEqual([
     [
@@ -661,6 +680,7 @@ test('it returns a dump whose inputs read as dots and puts the typed values back
     ],
     false,
     true,
+    0,
     [`nix@example.net|${ctx.secret}`],
   ]);
 });
@@ -694,6 +714,32 @@ test('it clears the cookies that an origin holds', async () => {
 
   expect([before.map((cookie) => cookie.name), reply, after]).toStrictEqual([
     ['session'],
+    { kind: 'cleared', ok: true },
+    [],
+  ]);
+});
+
+test('it clears a cookie that a parent domain holds for the origin', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/sets-parent-cookie', 'www.pages.test');
+  await ctx.send({ op: 'takeoverBegin' });
+
+  const state = ctx.driven.state;
+
+  invariant(state, 'the browser started');
+
+  const before = await state.context.cookies();
+
+  const reply = await ctx.send({
+    op: 'clearSite',
+    origins: [`http://www.pages.test:${String(ctx.site.port)}`],
+  });
+
+  const after = await state.context.cookies();
+
+  expect([before.map((cookie) => cookie.name), reply, after]).toStrictEqual([
+    ['wide'],
     { kind: 'cleared', ok: true },
     [],
   ]);

@@ -152,6 +152,22 @@ test('it reads the first of 3 unmarked password fields as the current one', () =
   expect(roles).toStrictEqual(['current_password', 'new_password', 'new_password']);
 });
 
+test('it reads the one unmarked password field of a form with 2 new-password fields as the current one', () => {
+  const ctx = setupTest();
+
+  const roles = ctx.pick(
+    [
+      ctx.field({ type: 'password', ordinal: 0 }),
+      ctx.field({ type: 'password', ordinal: 1, name: 'new_pw', element: 'E2' }),
+      ctx.field({ type: 'password', ordinal: 2, name: 'confirm_pw', element: 'E3' }),
+    ],
+    'https://site.test',
+    ['current_password', 'new_password'],
+  );
+
+  expect(roles).toStrictEqual(['current_password', 'new_password', 'new_password']);
+});
+
 test('it gives the 2 unmarked password fields of a reset page the new_password role only', () => {
   const ctx = setupTest();
 
