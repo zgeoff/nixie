@@ -756,8 +756,8 @@ jobs:
   # run, before `release` can tag, so a packaging failure stops the run before any tag. The
   # Kubernetes component runs the release's backup image as its backup job's default.
   pack:
-    needs: [images]
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.images.result == 'success' }}
+    needs: [pick-tests, checks, images]
+    if: ${{ fromJSON(needs.pick-tests.outputs.runs)['pack'] && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -804,6 +804,7 @@ jobs:
   #   by hand, so merge stays off.
   # - the first passed run after that merge tags the release, and the jobs below ship the images this
   #   run stored and the npm packages.
+  # chex-allow release-shape: publish needs release, so release cannot need publish
   release:
     needs:
       [
@@ -928,10 +929,11 @@ jobs:
   # workflow, which skips each version npm holds already. The next passed push run retries a failed
   # publish, as does a rerun of this run's failed jobs.
   publish:
-    needs: [pack, release-images]
+    needs: [release, pack, release-images]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
-      !contains(needs.*.result, 'cancelled') && needs.pack.result == 'success' }}
+      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
+      needs.pack.result == 'success' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
     concurrency:
       group: release
       cancel-in-progress: false

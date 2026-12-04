@@ -116,5 +116,6 @@ slow-tests:
       - preview/**
       - scripts/compose/**
       - scripts/lib/**
+  pack: always
   images: always
   model-gateway: always
