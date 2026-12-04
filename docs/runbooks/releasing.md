@@ -42,7 +42,7 @@ token step, and no release pull request opens.
    gh run watch "$(gh run list --repo <owner>/nixie --workflow main.yml --branch main --json databaseId --jq '.[0].databaseId')" --repo <owner>/nixie
    ```
 
-   Expect every job to pass, ending with `pack` and `publish`. Expect the GitHub release to list the
+   Expect every job to pass, ending with `publish`. Expect the GitHub release to list the
    migrations, the config schema result and the image digests, and to hold the assets
    `release.json`, `config.schema.json`, `definitions-manifest.schema.json` and
    `model-gateway-linux-x64`. The first release, and any release that adds a sandbox image, stops at
@@ -78,9 +78,9 @@ private package only with a GHCR credential that can read it.
 ## Set up a new npm package
 
 The release publishes each npm package through trusted publishing, and npm adds a trusted publisher
-only to a package that exists on the registry. Until then, the `publish` job passes with
-`npm holds no <package_name> yet` and publishes nothing. Do this once for each package the release
-publishes, such as `@heynixie/contract`.
+only to a package that exists on the registry. Until then, the `publish` job fails for a package
+that npm lacks, because no trusted publisher can authorise it. Do this once for each package the
+release publishes, such as `@heynixie/contract`.
 
 1. Create the package with a first publish under your own npm login, from an empty folder outside
    the repo. A placeholder `package.json` that holds only the name and version `0.0.0` is enough, so
@@ -98,8 +98,8 @@ publishes, such as `@heynixie/contract`.
    environment name `release`.
 3. Publish within 2 days, because npm needs a new trusted publisher to make its first successful
    publish in that window. Merge the release pull request, as in [Cut a release](#cut-a-release).
-   When a Main run since the package joined the release already skipped it, the next push to `main`
-   publishes it. To publish sooner, dispatch the run: `gh workflow run main.yml --ref main`.
+   When a Main run since the package joined the release already failed on it, the next push to
+   `main` publishes it. To publish sooner, dispatch the run: `gh workflow run main.yml --ref main`.
 
    Expect the `publish` log to end with `+ <package_name>@<version>`, and
    `npm view <package_name> version` to print that version.
@@ -130,8 +130,8 @@ before a rollback to it.
 
 - **A job failed.** Re-run the failed jobs of the run, as in the visibility steps. The run resumes
   from the job that failed, and a partly tagged release finishes with the same digests. The next
-  push to `main` also retries a failed `pack` or `publish`, because each passed push run packs and
-  publishes a version that npm lacks.
+  push to `main` also retries a failed `publish`, because each passed push run packs the packages
+  and the shared workflow publishes each version that npm lacks.
 - **The run is gone, or the tag stage tagged some images and its run can no longer re-run.** Finish
   the tags from the digests in the release notes, in the order `.github/scripts/tag-images.sh` tags
   them, from a checkout of the repo. When the notes are lost, take each image's digest from its

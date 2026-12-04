@@ -81,6 +81,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the tests read the last release's tag
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - name: Set up Bun
@@ -748,6 +751,49 @@ jobs:
         if: always()
         run: docker compose down --volumes
 
+  # Packs the 2 npm packages at the version the tested commit's release manifest holds, with no
+  # credential, so package code never runs beside a token that can publish. It runs on every push
+  # run, before `release` can tag, so a packaging failure stops the run before any tag. The
+  # Kubernetes component runs the release's backup image as its backup job's default.
+  pack:
+    needs: [images]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.images.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      packed: ${{ steps.pack.outputs.packed }}
+    env:
+      TARBALLS: dist/npm-packages
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Pack the packages
+        id: pack
+        env:
+          BACKUP_IMAGE: ${{ needs.images.outputs.backup }}
+        run: bun run --silent ci:release:pack-npm-packages
+
+      - name: Upload the tarballs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-tarballs
+          path: dist/npm-packages
+          if-no-files-found: error
+
   # The release jobs run only on a push to main, and only after every test job passed or was skipped
   # for its files: a skipped job counts as passed, and a failed or cancelled one stops the release.
   # One group keeps every waiting release job, so two runs never release at once and none is dropped.
@@ -773,6 +819,7 @@ jobs:
         preview,
         e2e-browser,
         shell-namespaces,
+        pack,
       ]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
@@ -791,64 +838,13 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # Packs the 2 npm packages at the version the tested commit's release manifest holds, when npm
-  # lacks it, with no credential, so package code never runs beside a token that can publish. It
-  # runs on every passed push run, so the next run retries a publish that failed. The Kubernetes
-  # component runs the release's backup image as its backup job's default.
-  pack:
-    needs: [release, images]
-    if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.release.result == 'success' &&
-      needs.images.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    outputs:
-      version: ${{ steps.find.outputs.version }}
-      packed: ${{ steps.pack.outputs.packed }}
-    steps:
-      - name: Checkout the tested commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-          no-cache: true
-
-      - name: Install
-        run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Find the version that npm lacks
-        id: find
-        run: bun run --silent ci:release:find-unpublished-version
-
-      - name: Pack the packages
-        id: pack
-        if: ${{ steps.find.outputs.needed == 'true' }}
-        env:
-          VERSION: ${{ steps.find.outputs.version }}
-          BACKUP_IMAGE: ${{ needs.images.outputs.backup }}
-        run: bun run --silent ci:release:pack-npm-packages
-
-      - name: Upload the tarballs
-        if: ${{ steps.find.outputs.needed == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: npm-tarballs
-          path: dist/npm-packages
-          if-no-files-found: error
-
   # Tags the images that the images job of this run stored, by their digests, and attaches the
   # release assets. It builds nothing: the tag names the release PR's merge commit, and the images
   # and the model gateway binary are the ones the tested commit built. It runs only in the run that
-  # tagged the release, after pack, so a packaging failure stops the release before any tag, and a
-  # rerun of that run finishes a release that failed halfway.
+  # tagged the release, and a rerun of that run finishes a release that failed halfway. pack ran
+  # before release, so a packaging failure stopped the run before any tag.
   release-images:
-    needs: [release, images, model-gateway, pack]
+    needs: [release, images, model-gateway]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && needs.release.outputs.releases_created ==
       'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -928,56 +924,23 @@ jobs:
           CONFIG_SCHEMA: ${{ steps.notes.outputs.config-schema }}
         run: bun run --silent ci:release:publish-release-json
 
-  # Publishes the tarballs that pack built from the tested commit, when npm lacks their version. It
-  # installs nothing and runs no package script while it holds the OIDC token, so no npm token
-  # exists anywhere in this repository. A failed publish is retried by the next passed push run,
-  # whose pack job finds the version still missing, or by rerunning this run's failed jobs.
+  # Publishes the tarballs that pack built from the tested commit, through the shared npm-publish
+  # workflow, which skips each version npm holds already. The next passed push run retries a failed
+  # publish, as does a rerun of this run's failed jobs.
   publish:
     needs: [pack, release-images]
     if: >-
-      ${{ !cancelled() && github.event_name == 'push' && needs.pack.outputs.packed != '' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    environment: release
+      ${{ !cancelled() && github.event_name == 'push' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') && needs.pack.result == 'success' }}
     concurrency:
       group: release
       cancel-in-progress: false
       queue: max
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    steps:
-      - name: Checkout the tested commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-          no-cache: true
-
-      # npm's trusted publishing needs npm 11.5.1 or later; Node 26.14.0 bundles npm 11.21.3, and the
-      # exact version keeps a runner update from changing the Node and npm that publish
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26.14.0
-
-      - name: Download the tarballs
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: npm-tarballs
-          path: npm-tarballs
-
-      # runs the step script under Bun with no install: it imports only Node built-ins and relative
-      # modules
-      - name: Publish the packages
-        env:
-          VERSION: ${{ needs.pack.outputs.version }}
-          TARBALLS: npm-tarballs
-          PACKED: ${{ needs.pack.outputs.packed }}
-        run: bun run --silent ci:release:publish-npm-packages
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@7664a868fab07d6d559da05822d89b360bfe2acf # main
+    with:
+      artifact: npm-tarballs
+      packed: ${{ needs.pack.outputs.packed }}

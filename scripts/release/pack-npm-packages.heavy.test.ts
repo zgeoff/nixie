@@ -14,8 +14,10 @@ function setupTest() {
 
   const outputPath = join(directory, 'output');
   const summaryPath = join(directory, 'summary');
+  const tarballsPath = join(directory, 'tarballs');
 
   writeFileSync(outputPath, '');
+  writeFileSync(join(directory, '.release-please-manifest.json'), JSON.stringify({ '.': '1.2.3' }));
   writeFileSync(summaryPath, '');
 
   for (const [folder, name] of [
@@ -36,13 +38,14 @@ printf 'tarball of %s' "$2" > "$4/$(basename "$2")-$3.tgz"
     repoPath: directory,
     binPath: join(directory, 'bin'),
     outputPath,
+    tarballsPath,
     summaryPath,
     script,
     scriptPath: join(import.meta.dir, 'pack-npm-packages.ts'),
   };
 }
 
-test('it packs both packages at the version and gives each tarball with its sha256', async () => {
+test('it packs both packages at the manifest version and gives each tarball with its sha256', async () => {
   const ctx = setupTest();
 
   createStubBin(ctx.binPath, 'bash', { script: ctx.script });
@@ -51,7 +54,7 @@ test('it packs both packages at the version and gives each tarball with its sha2
     .cwd(ctx.repoPath)
     .env({
       PATH: `${ctx.binPath}:${process.env['PATH'] ?? ''}`,
-      VERSION: '1.2.3',
+      TARBALLS: ctx.tarballsPath,
       GITHUB_OUTPUT: ctx.outputPath,
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
     })
@@ -64,13 +67,17 @@ test('it packs both packages at the version and gives each tarball with its sha2
 
   expect(JSON.parse(written.replace(/^packed=/u, ''))).toStrictEqual([
     {
+      folder: 'deploy/pulumi-k8s',
       name: '@example/kube',
-      file: 'pulumi-k8s-1.2.3.tgz',
+      version: '1.2.3',
+      file: 'pulumi-k8s/pulumi-k8s-1.2.3.tgz',
       sha256: new Bun.CryptoHasher('sha256').update('tarball of deploy/pulumi-k8s').digest('hex'),
     },
     {
+      folder: 'libs/contract',
       name: '@example/contract',
-      file: 'contract-1.2.3.tgz',
+      version: '1.2.3',
+      file: 'contract/contract-1.2.3.tgz',
       sha256: new Bun.CryptoHasher('sha256').update('tarball of libs/contract').digest('hex'),
     },
   ]);
@@ -85,7 +92,7 @@ test('it fails when the pack script leaves no tarball', async () => {
     .cwd(ctx.repoPath)
     .env({
       PATH: `${ctx.binPath}:${process.env['PATH'] ?? ''}`,
-      VERSION: '1.2.3',
+      TARBALLS: ctx.tarballsPath,
       GITHUB_OUTPUT: ctx.outputPath,
       GITHUB_STEP_SUMMARY: ctx.summaryPath,
     })
