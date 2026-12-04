@@ -12,6 +12,8 @@ async function setupTest(extraConfig: readonly string[]) {
 
   const client = buildTestClient(api.url, api.token, origin);
 
+  const authenticator = await createTestAuthenticator();
+
   return {
     client,
     registerPasskey: async () => {
@@ -19,11 +21,28 @@ async function setupTest(extraConfig: readonly string[]) {
 
       const code = issued.stdout.split('\n')[0] ?? '';
 
-      const authenticator = await createTestAuthenticator();
       const registration = await client.passkeys.registrationOptions({ code });
       const response = await authenticator.register(registration.options, { origin });
 
       await client.passkeys.register({ clientActionID: crypto.randomUUID(), response });
+    },
+    sign: async (binding: Parameters<typeof client.passkeys.challenge>[0]['for']) => {
+      const issued = await client.passkeys.challenge({ for: binding });
+
+      return authenticator.assert(issued.options, { origin });
+    },
+
+    // each file of the data folder whose raw bytes hold the text, and the server's log when a line
+    // of it does
+    readClearPlaces: async (text: string) => {
+      const files = await nixie.readDataFiles();
+
+      const events = nixie.readLogEvents().map((event) => JSON.stringify(event));
+
+      return [
+        ...files.filter((file) => file.text.includes(text)).map((file) => file.name),
+        ...(events.some((line) => line.includes(text)) ? ['server log'] : []),
+      ];
     },
   };
 }
@@ -67,6 +86,36 @@ test('it starts a deployment with its default group before any vault call', asyn
   const listed = await ctx.client.vault.groups.list({});
 
   expect(listed.groups).toMatchObject([{ name: 'household', isDefault: true, entries: 0 }]);
+});
+
+test('it holds an added entry password and label in no data file and no server log line', async () => {
+  const ctx = await setupTest(['vault: {}']);
+
+  await ctx.registerPasskey();
+
+  const fields = {
+    kind: 'password' as const,
+    label: 'forum login of the garden club',
+    origins: ['https://forum.example.org'],
+    username: 'sam@example.net',
+    secret: { password: 'Zk3-plain-password-77' },
+    isAssistantOwned: false,
+  };
+
+  await ctx.client.vault.add({
+    ...fields,
+    passkey: await ctx.sign({ kind: 'vault_write', request: { op: 'add', fields } }),
+  });
+
+  expect({
+    password: await ctx.readClearPlaces('Zk3-plain-password-77'),
+    label: await ctx.readClearPlaces('forum login of the garden club'),
+    username: await ctx.readClearPlaces('sam@example.net'),
+  }).toStrictEqual({
+    password: [],
+    label: [],
+    username: expect.arrayContaining([expect.stringMatching(/^nixie\.db/u)]),
+  });
 });
 
 test('it takes a mandate whose rule names a vault group the vault holds', async () => {
