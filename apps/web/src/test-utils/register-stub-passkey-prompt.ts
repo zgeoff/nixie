@@ -17,10 +17,10 @@ export function registerStubPasskeyPrompt(): StubPasskeyPrompt {
   Object.defineProperty(navigator, 'credentials', {
     configurable: true,
     value: {
-      get: () => {
+      get: (options: CredentialRequestOptions) => {
         taps.count += 1;
 
-        return Promise.resolve(buildStubCredential());
+        return Promise.resolve(buildStubCredential(options));
       },
     },
   });
@@ -38,7 +38,8 @@ export function registerStubPasskeyPrompt(): StubPasskeyPrompt {
   return { taps: () => taps.count };
 }
 
-function buildStubCredential() {
+// A request that carries a PRF input gets a PRF output back, as a passkey that supports it does
+function buildStubCredential(options: CredentialRequestOptions) {
   const bytes = new TextEncoder().encode('tap');
 
   return {
@@ -51,6 +52,9 @@ function buildStubCredential() {
       clientDataJSON: bytes.buffer,
       signature: bytes.buffer,
     },
-    getClientExtensionResults: () => ({}),
+    getClientExtensionResults: () =>
+      options.publicKey?.extensions?.prf?.eval === undefined
+        ? {}
+        : { prf: { results: { first: new Uint8Array(32).fill(7).buffer } } },
   };
 }

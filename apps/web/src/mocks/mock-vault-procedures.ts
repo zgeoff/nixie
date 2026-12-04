@@ -169,6 +169,10 @@ export const mockVaultProcedures = {
       throw options.errors.ALREADY_LOCKED();
     }
 
+    if (input.prf === undefined) {
+      throw options.errors.NO_PRF();
+    }
+
     await vaultStore.entries.update(entry, {
       data: (draft) => {
         draft.isLocked = true;
@@ -197,6 +201,10 @@ export const mockVaultProcedures = {
 
     if (!entry.isLocked) {
       throw options.errors.NOT_LOCKED();
+    }
+
+    if (input.prf === undefined) {
+      throw options.errors.NO_PRF();
     }
 
     await vaultStore.entries.update(entry, {

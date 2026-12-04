@@ -1,5 +1,5 @@
 import type { ContractClient, ContractInputs } from '@heynixie/contract';
-import { startAuthentication } from '@simplewebauthn/browser';
+import { startAssertion } from './start-assertion';
 
 type ChallengeFor = ContractInputs['passkeys']['challenge']['for'];
 
@@ -11,36 +11,7 @@ export async function askPasskey(
   client: ContractClient,
   binding: ChallengeFor,
 ): Promise<Assertion> {
-  const challenge = await client.passkeys.challenge({ for: binding });
+  const started = await startAssertion(client, binding);
 
-  const options = challenge.options;
-
-  const response = await startAuthentication({
-    optionsJSON: {
-      challenge: options.challenge,
-      rpId: options.rpId,
-      userVerification: options.userVerification,
-      timeout: options.timeout,
-      allowCredentials: [],
-    },
-  });
-
-  // The server reads no client extension result, so the assertion leaves them out.
-  return {
-    id: response.id,
-    rawId: response.rawId,
-    type: response.type,
-    clientExtensionResults: {},
-    response: {
-      clientDataJSON: response.response.clientDataJSON,
-      authenticatorData: response.response.authenticatorData,
-      signature: response.response.signature,
-      ...(response.response.userHandle === undefined
-        ? {}
-        : { userHandle: response.response.userHandle }),
-    },
-    ...(response.authenticatorAttachment === undefined
-      ? {}
-      : { authenticatorAttachment: response.authenticatorAttachment }),
-  };
+  return started.assertion;
 }

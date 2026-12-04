@@ -8,6 +8,13 @@ const words: Readonly<Record<string, string>> = {
   GROUP_EXISTS: 'A group has that name already.',
   GROUP_NOT_EMPTY: 'An entry still sits in that group. Move or forget it first.',
   GROUP_IS_DEFAULT: 'The default group cannot be removed. Make another group the default first.',
+  NO_PRF:
+    'Your passkey returned no PRF output, so it cannot lock or open an entry. Nothing changed. Try another passkey.',
+  PRF_MISMATCH: 'The PRF output did not come from the passkey that answered. Nothing changed.',
+  NO_COPY: 'That passkey holds no copy of this entry, so nothing changed. Tap a passkey that does.',
+  ALREADY_LOCKED: 'This entry is locked already.',
+  NOT_LOCKED: 'This entry is not locked.',
+  ALREADY_COPY: 'That passkey opens this entry already. Tap a different passkey to add.',
   WALLET_OFF: 'Card entries need the wallet, which is off in this nixie.',
 };
 
