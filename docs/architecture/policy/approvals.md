@@ -192,8 +192,8 @@ first that fails:
    Otherwise the answer is refused with the current hashes, so the client shows the changed
    proposal.
 4. The choice is one the row offers, a note is neither empty nor too long, a memory edit goes only
-   with approving a memory write, and a defer time lies within the limits the host sets. Otherwise
-   the answer is refused as not allowed.
+   with approving a memory write, a mail edit goes only with approving an action, and a defer time
+   lies within the limits the host sets. Otherwise the answer is refused as not allowed.
 5. For an `approve` or `always_allow` on an `always_ask` or `lifting` row, the caller's passkey
    assertion, or the caller's open [passkey window](./passkeys.md#the-window), passes the
    [passkey check](./passkeys.md). Otherwise the answer is refused as `NO_PASSKEY`,
@@ -212,6 +212,39 @@ guard inside it that repeats the checks at the commit.
 
 A refusal other than a passkey refusal is stored under the client action ID in the same transaction,
 so a retry gets the same refusal. A batch answer settles each of its answers alone.
+
+## A mail edit
+
+An approve of an action proposal can carry `mail`: `{ subject?, text? }`, the parts of a mail that
+the user changed on its card. The contract adds the field and the card body's `html` and `mailEdit`
+without changing any other, because `@heynixie/contract` publishes to npm. The checks of
+[the answer](#the-answer) run first, so a stale action hash refuses the answer as a conflict before
+anything reads the edit. The policy module then hands the call's input to the editor that the tool's
+own module registers, and the editor answers one of these:
+
+| The editor answers | What the host does                                                              |
+| ------------------ | ------------------------------------------------------------------------------- |
+| edited             | queues the action with the edited input, and records the edit's hash            |
+| unchanged          | queues the action as the card showed it, and records no edit                    |
+| refused            | refuses the answer as not allowed, with the editor's reason, and queues nothing |
+| none               | refuses the answer as not allowed with `mail_not_editable`, and queues nothing  |
+
+The Gmail editor takes `gmail.send` and `gmail.reply` only, as the
+[Gmail tools](../connectors/gmail-tools.md#sends) set. Its reasons are `mail_edit_invalid` for a
+text or a subject outside the tool's limits, `mail_reply_subject` for a subject on a reply and
+`mail_unreadable` for a call whose input no longer parses. A decline, an always allow and a card
+that is not an action card take no edit and are refused with `mail`. A card that reopens an action
+already in the queue is refused with `mail_edit_held`, because the queue releases that action as it
+holds it, and the card body offers no edit for it. That card shows the call's input as the queue
+holds it, so an edited mail shows as the user edited it.
+
+The action keeps the proposal's action hash, so a repeat of the original call still finds the
+action. `policy.action_answered` records the hash of the edited call as `editedActionHash`, and the
+edited arguments in its erasable fields, so the approval names exactly the mail that was queued. The
+hash of the answer that makes a retry idempotent covers the subject and the text of the edit along
+with the rest of the answer, so a retry with the same answer ID and another edit is a reuse of the
+ID, while the hash itself holds no words. An edit is not part of a passkey assertion, as a memory
+edit is not.
 
 ## An approved call on its card
 

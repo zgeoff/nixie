@@ -1,4 +1,5 @@
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connections/connector';
+import { buildEditedResult } from './build-edited-result';
 import { buildItemID } from './build-item-id';
 import { callGmail } from './call-gmail';
 import { gmailToolNames } from './gmail-tool-names';
@@ -85,6 +86,7 @@ export async function runGmailSend(
       message: buildItemID(context.connection, id),
       thread: buildItemID(context.connection, threadID),
       replyRule,
+      ...buildEditedResult(tool, attempt.arguments, plan.subject),
     },
   };
 }

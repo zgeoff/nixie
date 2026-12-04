@@ -114,6 +114,12 @@ const bodySchema = z.object({
   // the places of a proposal, which the card lists with a tick for each
   places: z.array(proposedPlaceSchema).optional(),
   rule: z.record(z.string(), z.unknown()).optional(),
+
+  // the HTML body of a mail, which the card shows in a sealed frame beside its text
+  html: z.string().optional(),
+
+  // what the user may edit on a mail card before approving it
+  mailEdit: z.object({ subject: z.boolean() }).optional(),
   memory: memoryProposalSchema.optional(),
   package: proposalPackageSchema.optional(),
   code: proposalCodeSchema.optional(),
@@ -197,6 +203,12 @@ const memoryAnswerSchema = z.object({
   ignoreCloseMatch: z.boolean().optional(),
 });
 
+// An edit of a mail card, on an approve. Each part that is absent stays as the card showed it.
+const mailAnswerSchema = z.object({
+  subject: z.string().optional(),
+  text: z.string().optional(),
+});
+
 const answerSchema = z.object({
   proposalID: z.string().min(1).max(200),
   actionHash: z.string().min(1),
@@ -214,6 +226,7 @@ const answerSchema = z.object({
   note: z.string().min(1).max(500).optional(),
   clientActionID: z.uuid(),
   memory: memoryAnswerSchema.optional(),
+  mail: mailAnswerSchema.optional(),
 });
 
 const passkeyAnswerSchema = answerSchema.extend({

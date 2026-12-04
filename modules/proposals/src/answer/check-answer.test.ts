@@ -9,6 +9,8 @@ interface PlaceAnswer {
   readonly trust?: 'read' | 'act';
   readonly placeHash?: string;
   readonly choice?: 'approve' | 'decline';
+  readonly mail?: { readonly subject?: string; readonly text?: string };
+  readonly actionHash?: string;
 }
 
 async function setupTest() {
@@ -56,9 +58,10 @@ async function setupTest() {
         proposals.deps,
         {
           proposalID: proposed.proposalID,
-          actionHash: 'hash-a',
+          actionHash: extra.actionHash ?? 'hash-a',
           choice: extra.choice ?? 'approve',
           identityID: 'owner',
+          ...(extra.mail === undefined ? {} : { mail: extra.mail }),
           ...(extra.trust === undefined ? {} : { trust: extra.trust }),
           ...(extra.placeHash === undefined ? {} : { placeHash: extra.placeHash }),
         },
@@ -126,5 +129,32 @@ test('it asks for the passkey on a trust to act, though the row is routine', asy
   expect(outcome).toStrictEqual({
     status: 'passkey_refused',
     refusal: { error: 'PASSKEY_REQUIRED' },
+  });
+});
+
+test('it answers an approval of an action row that carries a mail edit', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.answer({ mail: { text: 'Hello.' } });
+
+  expect(outcome.status).toBe('answered');
+});
+
+test('it refuses a mail edit on a decline', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.answer({ choice: 'decline', mail: { text: 'Hello.' } });
+
+  expect(outcome).toStrictEqual({
+    status: 'refused',
+    refusal: { error: 'NOT_ALLOWED', reason: 'mail' },
+  });
+});
+
+test('it refuses a mail edit against a stale action hash before it reads the edit', async () => {
+  const ctx = await setupTest();
+  const outcome = await ctx.answer({ actionHash: 'hash-old', mail: { text: 'Hello.' } });
+
+  expect(outcome).toStrictEqual({
+    status: 'refused',
+    refusal: { error: 'CONFLICT', current: { actionHash: 'hash-a', ruleHash: null } },
   });
 });

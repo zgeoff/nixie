@@ -1,18 +1,26 @@
 import { expect, test } from 'bun:test';
 import { nixieSchema } from '@heynixie/db/migration';
 import { withWriteTransaction, writeRecords } from '@heynixie/log/records';
+import type { RecordInput } from '@heynixie/log/records';
 import { startTestLog } from '@heynixie/log/test-utils';
 import { buildMockSharedProposal } from '@heynixie/proposals/test-utils';
 import invariant from 'tiny-invariant';
 import { buildActionHash } from './build-action-hash';
 import { buildActionProposalInput } from './build-action-proposal-input';
-import type { HeldActionFacts } from './make-action-proposal-handler';
+import type { ApprovedActionFacts, HeldActionFacts } from './make-action-proposal-handler';
 import { makeActionProposalHandler } from './make-action-proposal-handler';
+
+interface MailApproval {
+  readonly mail: { readonly subject?: string; readonly text?: string };
+  readonly tool?: string;
+}
 
 async function setupTest() {
   const started = await startTestLog();
 
   const queuedTools: string[] = [];
+  const queued: ApprovedActionFacts[] = [];
+  const answeredRecords: RecordInput[] = [];
   const held: { current: HeldActionFacts | null } = { current: null };
 
   const handler = makeActionProposalHandler({
@@ -29,10 +37,42 @@ async function setupTest() {
         fields: { items: '[ab12] tent poles' },
       });
     },
-    writeThreadRecord: () => Promise.resolve(),
+    buildEditedInput: (request) => {
+      if (request.tool !== 'test.mail') {
+        return { status: 'none' };
+      }
+
+      if (request.mail.text === '') {
+        return { status: 'refused', reason: 'mail_edit_invalid' };
+      }
+
+      if (request.mail.text === request.input['text']) {
+        return { status: 'unchanged' };
+      }
+
+      return {
+        status: 'edited',
+        input: {
+          ...request.input,
+          subject:
+            request.mail.subject ??
+            (typeof request.input['subject'] === 'string' ? request.input['subject'] : ''),
+          text:
+            request.mail.text ??
+            (typeof request.input['text'] === 'string' ? request.input['text'] : ''),
+          edited: true,
+        },
+      };
+    },
+    writeThreadRecord: (_tx, input) => {
+      answeredRecords.push(input);
+
+      return Promise.resolve();
+    },
     writeRule: () => Promise.resolve(),
     queueApproved: (_tx, approved) => {
       queuedTools.push(approved.tool);
+      queued.push(approved);
 
       return Promise.resolve('action-1');
     },
@@ -46,6 +86,56 @@ async function setupTest() {
   return {
     ...started,
     queuedTools,
+    queued,
+    answeredRecords,
+    approveMail: async (request: MailApproval) => {
+      const input = {
+        to: 'sam@example.org',
+        subject: 'Q3',
+        text: 'Hi Sam.',
+        html: '<p>Hi Sam.</p>',
+      };
+
+      const tool = request.tool ?? 'test.mail';
+      const actionHash = buildActionHash({ tool, input, destinations: ['sam@example.org'] });
+
+      const proposed = buildActionProposalInput({
+        definitions: { snapshotHash: 'snapshot-1' },
+        thread: 'conversation',
+        callSequence: 1,
+        tool,
+        actionHash,
+        effects: ['send'],
+        cause: 'no_rule',
+        input,
+        destinations: [{ value: 'sam@example.org', replyTarget: false }],
+      });
+
+      const [stored] = await writeRecords(started.log, [proposed.record]);
+
+      const row = buildMockSharedProposal({
+        id: proposed.proposalID,
+        thread: 'conversation',
+        createdSequence: stored?.sequence ?? 0,
+        actionHash,
+      });
+
+      const outcome = await withWriteTransaction(started.writer, (tx) =>
+        handler.approve(
+          { tx, guard: () => Promise.resolve(), settle: () => Promise.resolve() },
+          row,
+          {
+            proposalID: row.id,
+            actionHash,
+            choice: 'approve',
+            identityID: 'identity-1',
+            mail: request.mail,
+          },
+        ),
+      );
+
+      return { outcome, input, tool, actionHash };
+    },
     approveVariantCall: async () => {
       const input = { name: 'Login fix', brief: 'Fix it.', runner: 'atc' };
 
@@ -368,3 +458,73 @@ test.each([
     });
   },
 );
+
+test('it queues the edited arguments under the hash of the card, and records the hash of the edit', async () => {
+  const ctx = await setupTest();
+  const approved = await ctx.approveMail({ mail: { subject: 'Q3 revised', text: 'Hello Sam.' } });
+
+  const editedInput = {
+    to: 'sam@example.org',
+    subject: 'Q3 revised',
+    text: 'Hello Sam.',
+    html: '<p>Hi Sam.</p>',
+    edited: true,
+  };
+
+  expect({
+    status: approved.outcome.status,
+    queued: ctx.queued.map((action) => [action.arguments, action.actionHash]),
+    recordedHash: ctx.answeredRecords[0]?.payload?.['editedActionHash'],
+    recordedArguments: ctx.answeredRecords[0]?.erasable,
+  }).toStrictEqual({
+    status: 'done',
+    queued: [[editedInput, approved.actionHash]],
+    recordedHash: buildActionHash({
+      tool: 'test.mail',
+      input: editedInput,
+      destinations: ['sam@example.org'],
+    }),
+    recordedArguments: { arguments: editedInput },
+  });
+});
+
+test('it queues the card as shown when the edit equals it', async () => {
+  const ctx = await setupTest();
+  const approved = await ctx.approveMail({ mail: { text: 'Hi Sam.' } });
+
+  expect({
+    queued: ctx.queued.map((action) => action.arguments),
+    recordedHash: ctx.answeredRecords[0]?.payload?.['editedActionHash'],
+    status: approved.outcome.status,
+  }).toStrictEqual({
+    queued: [{ to: 'sam@example.org', subject: 'Q3', text: 'Hi Sam.', html: '<p>Hi Sam.</p>' }],
+    recordedHash: undefined,
+    status: 'done',
+  });
+});
+
+test.each([
+  {
+    name: 'a tool that takes no edit',
+    request: { tool: 'test.buy', mail: { text: 'No.' } },
+    reason: 'mail_not_editable',
+  },
+  {
+    name: 'an edit the tool refuses',
+    request: { mail: { text: '' } },
+    reason: 'mail_edit_invalid',
+  },
+])('it refuses with $reason the edit of $name, and queues nothing', async (row) => {
+  const ctx = await setupTest();
+  const approved = await ctx.approveMail(row.request);
+
+  expect({
+    outcome: approved.outcome,
+    queued: ctx.queued,
+    answeredRecords: ctx.answeredRecords,
+  }).toStrictEqual({
+    outcome: { status: 'refused', refusal: { error: 'NOT_ALLOWED', reason: row.reason } },
+    queued: [],
+    answeredRecords: [],
+  });
+});

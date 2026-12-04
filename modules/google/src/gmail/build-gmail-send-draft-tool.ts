@@ -1,4 +1,10 @@
-import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/definition';
+import type { ConnectorContext } from '@heynixie/connections/connector';
+import type {
+  ConnectorFailure,
+  PrepareRefusal,
+  Prepared,
+  ToolDefinition,
+} from '@heynixie/tools/definition';
 import { z } from 'zod';
 import { buildFailureRefusal } from '../call/build-failure-refusal';
 import { forgottenOutcome } from '../call/forgotten-outcome';
@@ -7,7 +13,7 @@ import { collectAddresses } from './collect-addresses';
 import { collectMessageContent } from './collect-message-content';
 import { decodeHeaderWords } from './decode-header-words';
 import { decodePartText } from './decode-part-text';
-import { buildCardAttachment, formatCardFiles, joinCardList } from './gmail-card';
+import { buildCardAttachment, buildCardHTML, formatCardFiles, joinCardList } from './gmail-card';
 import { gmailDeclarations } from './gmail-declarations';
 import { gmailToolNames } from './gmail-tool-names';
 import { makeResolveGmailDraftInput } from './make-resolve-gmail-draft-input';
@@ -17,7 +23,7 @@ import { readGmailDraft } from './read-gmail-draft';
 import { readGmailRaw } from './read-gmail-raw';
 import { readPartBytes } from './read-part-bytes';
 import { sendDraftArgumentsSchema, sendDraftInputSchema } from './send-arguments-schema';
-import type { GmailDeps } from './types';
+import type { GmailDeps, GmailPart } from './types';
 
 // gmail.send_draft: sends a draft of the account. `prepare` reads the draft's recipients, subject,
 // text and files, so the decision point checks each recipient and the card shows the whole mail.
@@ -95,16 +101,15 @@ export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
         return { status: 'error', message: 'NO_RECIPIENT: the draft has no recipient' };
       }
 
-      const text =
-        content.textPart === null
-          ? null
-          : await readPartBytes(deps.hosts, account, {
-              message: read.message.id,
-              part: content.textPart,
-            });
+      const text = await readDraftPartText(deps, account, read.message.id, content.textPart);
+      const html = await readDraftPartText(deps, account, read.message.id, content.htmlPart);
 
-      if (text?.kind === 'failed') {
+      if (text.kind === 'failed') {
         return buildFailureRefusal(text.failure);
+      }
+
+      if (html.kind === 'failed') {
+        return buildFailureRefusal(html.failure);
       }
 
       return {
@@ -116,10 +121,8 @@ export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
             cc: joinCardList(cc),
             bcc: joinCardList(bcc),
             subject: decodeHeaderWords(headers.get('subject') ?? ''),
-            text:
-              text?.kind === 'bytes' && content.textPart !== null
-                ? decodePartText(text.bytes, content.textPart.headers.get('content-type'))
-                : '',
+            text: text.text,
+            ...buildCardHTML(html.text),
             files: formatCardFiles(content.attachments),
           }),
         ],
@@ -128,4 +131,26 @@ export function buildGmailSendDraftTool(deps: GmailDeps): ToolDefinition {
     run: () =>
       Promise.resolve({ status: 'error', message: `${gmailToolNames.sendDraft} runs only queued` }),
   };
+}
+
+type DraftPartText =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'failed'; readonly failure: ConnectorFailure };
+
+// The text of a body part of the draft, empty when the draft has no such part.
+async function readDraftPartText(
+  deps: GmailDeps,
+  account: ConnectorContext,
+  message: string,
+  part: GmailPart | null,
+): Promise<DraftPartText> {
+  if (part === null) {
+    return { kind: 'text', text: '' };
+  }
+
+  const bytes = await readPartBytes(deps.hosts, account, { message, part });
+
+  return bytes.kind === 'failed'
+    ? { kind: 'failed', failure: bytes.failure }
+    : { kind: 'text', text: decodePartText(bytes.bytes, part.headers.get('content-type')) };
 }

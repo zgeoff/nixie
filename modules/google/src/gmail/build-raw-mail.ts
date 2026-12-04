@@ -52,10 +52,40 @@ export function buildRawMail(draft: RawMailDraft): string {
   return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64url');
 }
 
+// A subject with a character outside ASCII becomes encoded words of at most 75 characters each, one
+// to a folded line, so no header line passes the limit.
 function encodeHeaderText(text: string): string {
   return /^[ -~]*$/u.test(text)
     ? text
-    : `=?UTF-8?B?${Buffer.from(text, 'utf8').toString('base64')}?=`;
+    : splitEncodedChunks(text)
+        .map((chunk) => `=?UTF-8?B?${Buffer.from(chunk, 'utf8').toString('base64')}?=`)
+        .join('\r\n ');
+}
+
+const maxChunkBytes = 45;
+
+// Chunks of at most 45 bytes of UTF-8, which encode to at most 72 characters, split between
+// characters so no encoded word holds half of one.
+function splitEncodedChunks(text: string): string[] {
+  const chunks: string[] = [];
+  let chunk = '';
+  let bytes = 0;
+
+  for (const character of text) {
+    const size = Buffer.byteLength(character, 'utf8');
+
+    if (bytes + size > maxChunkBytes) {
+      chunks.push(chunk);
+
+      chunk = '';
+      bytes = 0;
+    }
+
+    chunk += character;
+    bytes += size;
+  }
+
+  return [...chunks, chunk];
 }
 
 interface MimeBody {

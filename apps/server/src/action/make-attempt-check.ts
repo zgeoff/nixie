@@ -35,9 +35,9 @@ export interface AttemptCheckOptions {
   readonly findRunnerDeclaration: (tool: string) => EffectDeclaration | null;
 }
 
-// Decides an action again before each attempt, from the stored call, against the rules in force now
-// and at the attempt's time. A call from before the full decision point holds no inputs, so it goes
-// ahead as it was decided.
+// Decides an action again before each attempt, on its queued arguments, which an approval may have
+// edited, against the rules in force now. A call from before the full decision point holds no
+// inputs, so it goes ahead as it was decided.
 export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
   return async (input) => {
     if (input.action.is_runner === 1) {
@@ -51,7 +51,7 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       return { kind: 'go', destinations: [] };
     }
 
-    const policyTool = pickPolicyToolName(options.registry, stored.tool, stored.input);
+    const policyTool = pickPolicyToolName(options.registry, stored.tool, input.arguments);
     const declaration = findToolDeclaration(options.registry, policyTool);
 
     const decide = makeFaultSafeDecisionPoint(
@@ -71,7 +71,7 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       ...(stored.inputs.connections === undefined
         ? {}
         : { connections: stored.inputs.connections }),
-      args: stored.input,
+      args: input.arguments,
       destinations: stored.destinations,
       sources: stored.inputs.sources,
       at: options.clock.now(),

@@ -22,6 +22,11 @@ export function parseCardAttachment(bytes: Uint8Array): GmailCard | null {
   }
 }
 
+// The card's HTML line: the mail's HTML body, and nothing for a mail with none
+export function buildCardHTML(html: string | null | undefined): { readonly html?: string } {
+  return html === undefined || html === null || html === '' ? {} : { html };
+}
+
 // `a, b`; empty when the list is
 export function joinCardList(values: readonly string[]): string {
   return values.join(', ');

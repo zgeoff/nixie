@@ -3,9 +3,9 @@ import type { JSONObject } from '@heynixie/log/records';
 
 type ApprovalAnswer = ContractInputs['approvals']['answerProposal'];
 
-// The trust fields join the hash only when set, so an answer that carries none hashes as it did
-// before they existed and a retry across an upgrade still matches.
-// A hash of free text alone confirms a guess at the text, so the note and an edit count as flags.
+// The trust and mail fields join the hash only when set, so an answer that carries none hashes as it
+// did before they existed. The note and a memory edit count as flags, because a hash of free text
+// alone confirms a guess. A mail edit joins as its text, so another edit never settles as the first.
 export function buildHashedInput(answer: ApprovalAnswer): JSONObject {
   return {
     proposalID: answer.proposalID,
@@ -20,5 +20,11 @@ export function buildHashedInput(answer: ApprovalAnswer): JSONObject {
     isEdited: answer.memory?.editedText !== undefined,
     revisionOf: answer.memory?.revisionOf?.itemID ?? null,
     ignoreCloseMatch: answer.memory?.ignoreCloseMatch ?? null,
+    ...(answer.mail === undefined
+      ? {}
+      : {
+          mailSubject: answer.mail.subject ?? null,
+          mailText: answer.mail.text ?? null,
+        }),
   };
 }

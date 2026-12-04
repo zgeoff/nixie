@@ -2,14 +2,19 @@ import type { PrepareRefusal, Prepared, ToolDefinition } from '@heynixie/tools/d
 import { z } from 'zod';
 import { forgottenOutcome } from '../call/forgotten-outcome';
 import { formatReplyWake } from './format-reply-wake';
-import { buildCardAttachment, formatCardFiles, joinCardList } from './gmail-card';
+import { buildCardAttachment, buildCardHTML, formatCardFiles, joinCardList } from './gmail-card';
 import { gmailDeclarations } from './gmail-declarations';
 import { gmailToolNames } from './gmail-tool-names';
 import { makeResolveGmailInput } from './make-resolve-gmail-input';
 import { normalizeAddresses } from './normalize-addresses';
 import { readCallContext } from './read-call-context';
 import { readSendFiles } from './read-send-files';
-import { draftInputSchema, newMailInputSchema, sendArgumentsSchema } from './send-arguments-schema';
+import {
+  draftInputSchema,
+  editedOutput,
+  newMailInputSchema,
+  sendArgumentsSchema,
+} from './send-arguments-schema';
 import type { GmailDeps } from './types';
 
 const sentOutput = {
@@ -18,6 +23,7 @@ const sentOutput = {
     message: { type: 'string' },
     thread: { type: 'string' },
     replyRule: { type: ['string', 'null'] },
+    edited: editedOutput,
   },
   required: ['message', 'thread'],
   additionalProperties: false,
@@ -49,7 +55,9 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
           'rule covers each recipient, and mail to their own Google address needs none. The ' +
           'result holds the sent message and its thread when the send finishes within a few ' +
           "seconds, and the action's ID otherwise. A reply in the thread wakes you, for as " +
-          'long as replyWake says.'
+          'long as replyWake says. When {{ owner.name }} changed the subject or the text on the ' +
+          'card, edited holds what they wrote, with null for a part they left as you wrote it, and ' +
+          'edited itself is null when they sent your mail as it was.'
         : 'Writes a draft mail in a connected Google account, and sends nothing. Use it when ' +
           '{{ owner.name }} wants to read or edit a mail before it goes. The result holds the ' +
           "draft's ID when it finishes within a few seconds, and the action's ID otherwise. To " +
@@ -62,8 +70,11 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
     prepare: async (input, context): Promise<Prepared | PrepareRefusal> => {
       const parsed = schema.safeParse(input);
 
-      if (!parsed.success) {
-        return { status: 'error', message: z.prettifyError(parsed.error) };
+      if (!parsed.success || input['edited'] !== undefined) {
+        return {
+          status: 'error',
+          message: parsed.success ? 'edited is not an argument' : z.prettifyError(parsed.error),
+        };
       }
 
       const mail = collectMailFacts(parsed.data);
@@ -93,6 +104,7 @@ export function buildGmailSendTool(deps: GmailDeps, kind: NewMailKind): ToolDefi
             cc: joinCardList(mail.cc),
             bcc: joinCardList(mail.bcc),
             subject: mail.subject,
+            ...buildCardHTML(parsed.data.html),
             files: formatCardFiles(files.files),
             replyWake: formatReplyWake(parsed.data.replyWake, deps.wake.replyExpiryMs),
           }),

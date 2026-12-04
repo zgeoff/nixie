@@ -687,6 +687,14 @@ A `code.run` card also shows where the code runs, its network, its credentials, 
 and each input file it gets, by path and source. The card reads them from the `code` block of the
 proposal's body, and never shows the program or a file's contents.
 
+A mail card whose body has `mailEdit` shows an Edit button beside Approve. Edit opens a field for
+the subject, which a reply leaves out, and a text area for the body, and Cancel edit restores the
+mail as the card showed it. Approve sends the parts that differ from the card as `mail`, so an edit
+that matches the card sends none. Always allow is off while the edit differs from the card, because
+the rule would send the original. When the body has `html`, the card shows it in a sealed frame, as
+[the Gmail card](../connectors/gmail-tools.md#the-card) describes, until the user edits the text.
+The edit then drops the HTML body, and the card says so.
+
 The card shows the approve label on its Approve button, and offers only the choices the host lists.
 A lifting row shows the rule's bounds before Approve takes effect. Always allow shows the rule it
 adds on the card, and after it the card shows "Rule added" with Undo, and Edit when the rule has

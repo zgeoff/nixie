@@ -28,6 +28,8 @@ export type {
   BodyFieldsRequest,
   HeldActionFacts,
   HeldActionRequest,
+  InputEdit,
+  InputEditRequest,
 } from '../../action/make-action-proposal-handler';
 
 export { makeActionProposalHandler } from '../../action/make-action-proposal-handler';

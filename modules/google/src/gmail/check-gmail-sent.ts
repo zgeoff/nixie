@@ -3,9 +3,11 @@ import type {
   CheckResponse,
   ConnectorContext,
 } from '@heynixie/connections/connector';
+import { buildEditedResult } from './build-edited-result';
 import { buildItemID } from './build-item-id';
 import { buildSendMessageID } from './build-send-message-id';
 import { callGmail } from './call-gmail';
+import { decodeHeaderWords } from './decode-header-words';
 import { listMessagesSchema } from './list-messages-schema';
 import { readCallContext } from './read-call-context';
 import { readGmailMessage } from './read-gmail-message';
@@ -62,6 +64,11 @@ export async function checkGmailSent(
         message: buildItemID(context.connection, found.message.id),
         thread: buildItemID(context.connection, threadID),
         replyRule,
+        ...buildEditedResult(
+          attempt.tool,
+          attempt.arguments,
+          decodeHeaderWords(found.message.payload.headers.get('subject') ?? ''),
+        ),
       },
     };
   }

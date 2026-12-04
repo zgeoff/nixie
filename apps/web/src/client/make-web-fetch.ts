@@ -133,6 +133,10 @@ function toDeviceResponse(response: Response): Response {
   return page;
 }
 
+// No page may be framed. A page's own frames hold an inline document only, such as the HTML body of
+// a mail on an approval card, so a link in one cannot take the frame to another site.
+const privateContentSecurityPolicy = "frame-ancestors 'none'; frame-src about:";
+
 // A rendered page holds the conversation of the session that asked for it, so no cache between the
 // browser and the web server may keep it or serve it to another browser.
 // The computer page passes a person's keys to a real desktop, so no page may be framed.
@@ -141,7 +145,7 @@ function toPrivateResponse(response: Response): Response {
 
   headers.set('cache-control', 'private, no-store');
   headers.append('vary', 'cookie');
-  headers.set('content-security-policy', "frame-ancestors 'none'");
+  headers.set('content-security-policy', privateContentSecurityPolicy);
   headers.set('x-frame-options', 'DENY');
 
   return new Response(response.body, {

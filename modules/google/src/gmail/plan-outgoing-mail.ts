@@ -8,6 +8,7 @@ import { buildRawMail } from './build-raw-mail';
 import type { RawMailFile } from './build-raw-mail';
 import { buildSendMessageID } from './build-send-message-id';
 import { collectAddresses } from './collect-addresses';
+import { decodeHeaderWords } from './decode-header-words';
 import { gmailToolNames } from './gmail-tool-names';
 import { normalizeAddresses } from './normalize-addresses';
 import { parseItemID } from './parse-item-id';
@@ -30,6 +31,9 @@ export type OutgoingPlan =
 
       // the base64url MIME message
       readonly raw: string;
+
+      // the subject of the mail as it goes out
+      readonly subject: string;
       readonly threadID: string | null;
 
       // the draft that a sent draft leaves behind, which the attempt removes
@@ -102,6 +106,7 @@ export async function planOutgoingMail(
       inReplyTo: null,
       references: [],
     }),
+    subject: parsed.data.subject,
     threadID: null,
     draftID: null,
   };
@@ -166,6 +171,7 @@ async function planSentDraft(
   return {
     kind: 'ready',
     raw: replaceMessageID(Buffer.from(raw.text, 'base64url').toString('utf8'), request.messageID),
+    subject: decodeHeaderWords(read.message.payload.headers.get('subject') ?? ''),
     threadID: read.message.threadID,
     draftID: item.id,
   };
@@ -260,6 +266,7 @@ async function planReplyMail(
       inReplyTo: plan.inReplyTo,
       references: plan.references,
     }),
+    subject: plan.subject,
     threadID: read.message.threadID,
     draftID: null,
   };

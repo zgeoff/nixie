@@ -83,6 +83,11 @@ export interface ProposalAnswerInput {
         readonly ignoreCloseMatch?: boolean | undefined;
       }
     | undefined;
+
+  // an edit of a mail card's subject and text, on approve
+  readonly mail?:
+    | { readonly subject?: string | undefined; readonly text?: string | undefined }
+    | undefined;
 }
 
 export type AnswerResult =
@@ -205,6 +210,12 @@ export interface ProposalBody {
 
   // the rule form that a proposed rule's card opens in its Edit
   readonly rule?: Readonly<Record<string, unknown>>;
+
+  // the HTML body of a mail, which the card shows in a sealed frame
+  readonly html?: string;
+
+  // what the user may edit on a mail card; the subject only on a new mail
+  readonly mailEdit?: { readonly subject: boolean };
 
   // The place a held call reaches, in words, when the card offers to trust it, with the hash that
   // each level's answer echoes.

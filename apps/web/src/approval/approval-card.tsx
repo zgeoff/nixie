@@ -12,6 +12,8 @@ import { ApprovalChanges } from './approval-changes';
 import { ApprovalCode } from './approval-code';
 import { ApprovalControls } from './approval-controls';
 import { ApprovalImages } from './approval-images';
+import { ApprovalMailEditor } from './approval-mail-editor';
+import { ApprovalMailHTML } from './approval-mail-html';
 import { ApprovalMemoryBody } from './approval-memory-body';
 import { ApprovalPackage } from './approval-package';
 import { ApprovalRuleEditor } from './approval-rule-editor';
@@ -23,6 +25,8 @@ import { formatApprovalCause } from './format-approval-cause';
 import { formatApprovalState } from './format-approval-state';
 import { formatLapsesIn } from './format-lapses-in';
 import { formatRefusalReason } from './format-refusal-reason';
+import { pickMailEdit } from './pick-mail-edit';
+import type { MailDraft } from './types';
 import type { ApprovalOutcome } from './use-approval-answer';
 import { useApprovalAnswer } from './use-approval-answer';
 import { useCardSeen } from './use-card-seen';
@@ -80,6 +84,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
   const [outcome, setOutcome] = useState<ApprovalOutcome | null>(null);
   const [ruleID, setRuleID] = useState<string | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
+  const [mailDraft, setMailDraft] = useState<MailDraft | null>(null);
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
   const [hasSeenBounds, setSeenBounds] = useState(false);
   const isOpen = proposal.state === 'pending' || proposal.state === 'deferred';
@@ -116,6 +121,9 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
   const memory = body?.memory;
   const proposedRule = proposal.cause === 'proposed_rule' ? body?.rule : undefined;
   const editedText = memory === undefined || draft === null || draft === memory.text ? null : draft;
+  const mailEdit = body?.mailEdit;
+  const editedMail = mailDraft === null || body === null ? null : pickMailEdit(body, mailDraft);
+  const isDroppingHTML = body?.html !== undefined && editedMail?.text !== undefined;
 
   const closeMatch =
     outcome?.status === 'answered' && outcome.result.state === 'pending'
@@ -155,8 +163,17 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
               Show the rule's bounds
             </button>
           ) : (
-            <ApprovalBounds body={body} />
+            <ApprovalBounds body={mailDraft === null ? body : omitMailFields(body)} />
           )}
+          {mailEdit === undefined || mailDraft === null ? null : (
+            <ApprovalMailEditor
+              draft={mailDraft}
+              hasSubject={mailEdit.subject}
+              isDroppingHTML={isDroppingHTML}
+              onDraft={setMailDraft}
+            />
+          )}
+          {body.html === undefined || isDroppingHTML ? null : <ApprovalMailHTML html={body.html} />}
           {body.images === undefined || body.images.length === 0 ? null : (
             <ApprovalImages imageIDs={body.images} />
           )}
@@ -233,16 +250,31 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
         <ApprovalControls
           answerer={answerer}
           defer={props.defer}
+          editedMail={editedMail}
           editedText={editedText}
           isApprovable={!isLifting || hasSeenBounds}
           isEditable={
             (memory?.operation === 'remember' && memory.labels?.isLabelOnly !== true) ||
-            proposedRule !== undefined
+            proposedRule !== undefined ||
+            mailEdit !== undefined
           }
-          isEditing={draft !== null || ruleDraft !== null}
+          isEditing={draft !== null || ruleDraft !== null || mailDraft !== null}
           isRuleProposal={proposal.cause === 'proposed_rule'}
           item={item}
           onEditToggle={() => {
+            if (mailEdit !== undefined) {
+              const original = {
+                subject: body?.fields['subject'] ?? '',
+                text: body?.fields['text'] ?? '',
+              };
+
+              const next = mailDraft === null ? original : null;
+
+              setMailDraft(next);
+
+              return;
+            }
+
             if (proposedRule !== undefined) {
               const nextRule = ruleDraft === null ? toRuleDraft(proposedRule) : null;
 
@@ -260,6 +292,15 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
       {ruleID === null ? null : <ApprovalRuleNotice ruleID={ruleID} />}
     </section>
   );
+}
+
+// The subject and the text show in the editor while the user edits the mail.
+function omitMailFields(
+  body: NonNullable<ApprovalRead['body']>,
+): NonNullable<ApprovalRead['body']> {
+  const { subject: _subject, text: _text, ...rest } = body.fields;
+
+  return { ...body, fields: rest };
 }
 
 const chainKinds = { message: 'Message', task: 'Task', coding: 'Coding session' } as const;

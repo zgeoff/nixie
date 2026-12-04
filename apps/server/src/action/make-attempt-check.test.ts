@@ -823,6 +823,86 @@ test('it asks again about a queued mail to a destination that the definition of 
   expect(verdict).toMatchObject({ kind: 'ask', cause: 'outside_steering' });
 });
 
+test('it denies an attempt on the queued arguments, which an approval edited, when a rule denies them', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  ctx.rules.push(
+    {
+      id: 'allow-sends',
+      revision: 1,
+      rule: { id: 'allow-sends', outcome: 'allow', effects: ['send'] },
+    },
+    {
+      id: 'deny-banned',
+      revision: 1,
+      rule: {
+        id: 'deny-banned',
+        outcome: 'deny',
+        tools: ['notes.post'],
+        cel: 'args.topic == "banned"',
+        note: 'No banned topics.',
+      },
+    },
+  );
+
+  const [called] = await writeRecords(ctx.context.log, [
+    {
+      kind: toolCalledCodec.kind,
+      definitions: { snapshotHash: 'sha256:test' },
+      thread: step.lease.workID,
+      payload: toolCalledCodec.encode({
+        callID: 'call-edited',
+        runID: 'run-1',
+        toolUseID: 'toolu_1',
+        tool: 'notes.post',
+        model: 'claude-test-1',
+        profile: 'chat-direct',
+      }),
+      decision: {
+        outcome: 'allow',
+        stage: 9,
+        rule: null,
+        inputs: {
+          toolList: ['notes.post'],
+          context: 'task',
+          definitionID: 'board-notes',
+          sources: ['task'],
+          turnMessageSequence: null,
+          onBehalfOf: [],
+        },
+      },
+      erasable: { input: { topic: 'fine', text: 'Hi' }, destinations: [] },
+    },
+  ]);
+
+  invariant(called, 'the call is recorded');
+
+  const queued = await queueTestAction(ctx.context, {
+    step,
+    tool: 'notes.post',
+    actionHash: 'sha256:edited-1',
+    arguments: { topic: 'banned', text: 'Hi' },
+    decision: { outcome: 'allow', stage: 9, rule: null },
+    callSequence: called.sequence,
+  });
+
+  const action = await readTestAction(ctx.writer, queued.actionID);
+
+  const verdict = await ctx.check({
+    action,
+    arguments: { topic: 'banned', text: 'Hi' },
+    proposalID: action.action_id,
+    version: {},
+  });
+
+  expect(verdict).toStrictEqual({
+    kind: 'deny',
+    rule: { id: 'deny-banned', revision: 1 },
+    message: 'rule deny-banned (r1)',
+  });
+});
+
 test('it writes no act record until the verdict runs its act writer', async () => {
   const ctx = await setupTest();
   const queued = await ctx.queueMailToActPlace();

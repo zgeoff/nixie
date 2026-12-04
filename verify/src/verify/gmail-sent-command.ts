@@ -9,6 +9,9 @@ import { throwRefusal } from './throw-refusal';
 const argsSchema = z.strictObject({
   count: z.int().nonnegative(),
   to: z.string().min(1).optional(),
+  subject: z.string().min(1).optional(),
+  text: z.string().min(1).optional(),
+  html: z.enum(['with', 'without']).optional(),
 });
 
 interface GmailSentContext {
@@ -20,7 +23,8 @@ interface GmailSentContext {
 // with `check-failed` when their count, or the address of the only one, differs from the journey's.
 export const gmailSentCommand = {
   path: ['gmail', 'sent'],
-  summary: 'Check that the fake Gmail took --count sent mails, and that the only one went to --to',
+  summary:
+    'Check that the fake Gmail took --count sent mails, and that the only one went to --to, has the --subject and --text, and has an HTML part when --html is `with`, and none when it is `without`',
   effect: 'read',
   args: argsSchema,
   data: controlRoutes.gmailSent.output,
@@ -29,7 +33,13 @@ export const gmailSentCommand = {
 
     const read = await postControl(ctx.drivers.http, controlRoutes.gmailSent, {});
 
-    throwRefusal(pickGmailSentRefusal(read.sent, args), read);
+    throwRefusal(
+      pickGmailSentRefusal(read.sent, {
+        ...args,
+        hasHTML: args.html === undefined ? undefined : args.html === 'with',
+      }),
+      read,
+    );
 
     return read;
   },

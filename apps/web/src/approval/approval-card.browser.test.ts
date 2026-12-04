@@ -62,6 +62,103 @@ async function setupTest() {
 
   const waitInView = (expression: string) => waitForPage(view, expression, 8000);
 
+  // A frame with a sandbox runs in a process of its own, which the page's session cannot reach. The
+  // browser attaches a session to each such frame, and its answers come back as events.
+  const frameSessions = new Map<string, string>();
+  const frameReplies = new Map<number, (result: unknown) => void>();
+
+  let lastMessageID = 0;
+  const targetInfoSchema = z.object({ targetId: z.string() });
+
+  const attachedSchema = z.looseObject({
+    data: z.object({ sessionId: z.string(), targetInfo: targetInfoSchema }),
+  });
+
+  const receivedSchema = z.looseObject({ data: z.object({ message: z.string() }) });
+  const replySchema = z.object({ id: z.number(), result: z.unknown() });
+
+  view.addEventListener('Target.attachedToTarget', (event) => {
+    const attached = attachedSchema.parse(event).data;
+
+    frameSessions.set(attached.targetInfo.targetId, attached.sessionId);
+  });
+
+  view.addEventListener('Target.receivedMessageFromTarget', (event) => {
+    const received = receivedSchema.parse(event).data;
+    const reply = replySchema.parse(JSON.parse(received.message));
+
+    frameReplies.get(reply.id)?.(reply.result);
+  });
+
+  await view.cdp('Target.setAutoAttach', {
+    autoAttach: true,
+    waitForDebuggerOnStart: false,
+    flatten: false,
+  });
+
+  // Sends a command to the session of the card's frame, and waits for its answer.
+  const sendToCardFrame = async (method: string, params: object) => {
+    const [sessionID] = frameSessions.values();
+
+    lastMessageID += 1;
+
+    const id = lastMessageID;
+
+    const answered = new Promise<unknown>((resolve) => {
+      frameReplies.set(id, resolve);
+    });
+
+    await view.cdp('Target.sendMessageToTarget', {
+      sessionId: sessionID,
+      message: JSON.stringify({ id, method, params }),
+    });
+
+    return answered;
+  };
+
+  const evaluatedSchema = z.object({ result: z.object({ value: z.unknown() }) });
+  const childFrameSchema = z.object({ frame: z.object({ id: z.string() }) });
+
+  const frameTreeSchema = z.object({
+    frameTree: z.object({ childFrames: childFrameSchema.array() }),
+  });
+
+  const worldSchema = z.object({ executionContextId: z.number() });
+
+  // Runs an expression in the document of the card's frame, which has a sandbox, or of the page's
+  // one other frame.
+  const evaluateInFrame = async (frame: 'card' | 'plain', expression: string) => {
+    if (frame === 'card') {
+      const answered = await sendToCardFrame('Runtime.evaluate', {
+        expression,
+        returnByValue: true,
+      });
+
+      return evaluatedSchema.parse(answered).result.value;
+    }
+
+    const treeRaw = await view.cdp('Page.getFrameTree');
+
+    const tree = frameTreeSchema.parse(treeRaw);
+
+    const worldRaw = await view.cdp('Page.createIsolatedWorld', {
+      frameId: tree.frameTree.childFrames[0]?.frame.id,
+      worldName: 'approval-test',
+    });
+
+    const world = worldSchema.parse(worldRaw);
+
+    const resultRaw = await view.cdp('Runtime.evaluate', {
+      contextId: world.executionContextId,
+      expression,
+      returnByValue: true,
+    });
+
+    return evaluatedSchema.parse(resultRaw).result.value;
+  };
+
+  const pointSchema = z.object({ x: z.number(), y: z.number() });
+
   return {
     api,
     view,
@@ -89,6 +186,42 @@ async function setupTest() {
       await view.click('form[aria-label="Add a passkey"] button[type=submit]');
 
       await waitInView(`document.querySelector('ul[aria-label="Passkeys"] li') !== null`);
+    },
+    readFrameText: async (frame: 'card' | 'plain') => {
+      const text = await evaluateInFrame(frame, `document.getElementById('body-text').textContent`);
+
+      return z.string().parse(text);
+    },
+    readFrameURL: async (frame: 'card' | 'plain') => {
+      const url = await evaluateInFrame(frame, 'location.href');
+
+      return z.string().parse(url);
+    },
+    clickInFrame: async (frame: 'card' | 'plain', selector: string) => {
+      const insideRaw = await evaluateInFrame(
+        frame,
+        `(() => { const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`,
+      );
+
+      const inside = pointSchema.parse(insideRaw);
+
+      // the card's frame has a process of its own, which takes the click from its own session
+      if (frame === 'card') {
+        const point = { ...inside, button: 'left', clickCount: 1 };
+
+        await sendToCardFrame('Input.dispatchMouseEvent', { type: 'mousePressed', ...point });
+        await sendToCardFrame('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point });
+
+        return;
+      }
+
+      const frameBoxRaw = await view.evaluate(
+        `(() => { const frame = document.querySelector('iframe:not([sandbox])'); frame.scrollIntoView(); const box = frame.getBoundingClientRect(); return { x: box.x, y: box.y }; })()`,
+      );
+
+      const frameBox = pointSchema.parse(frameBoxRaw);
+
+      await view.click(frameBox.x + inside.x, frameBox.y + inside.y);
     },
     openLine: async (sentence: string) => {
       await view.navigate(`${appURL}/proposals`);
@@ -613,4 +746,96 @@ test.each([
   );
 
   expect(shown).toStrictEqual([text]);
+});
+
+test('it shows the HTML body of a mail in a frame that runs no script, makes no request and follows no link', async () => {
+  const ctx = await setupTest();
+
+  const requested: string[] = [];
+
+  const answerRequest = (request: Request): Response => {
+    const path = new URL(request.url).pathname;
+
+    requested.push(path);
+
+    return new Response('', { headers: { 'content-type': 'text/plain' } });
+  };
+
+  const remote = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
+
+  onTestFinished(() => remote.stop(true));
+
+  const origin = `http://127.0.0.1:${String(remote.port)}`;
+
+  const buildHTML = (prefix: string) =>
+    `<p id="body-text">Hello from the mail</p>` +
+    `<script>document.getElementById('body-text').textContent = 'A script ran'</script>` +
+    `<script>fetch('${origin}/${prefix}/fetch', { mode: 'no-cors' })</script>` +
+    `<script src="${origin}/${prefix}/script.js"></script>` +
+    `<img src="${origin}/${prefix}/pixel.png">` +
+    `<link rel="stylesheet" href="${origin}/${prefix}/style.css">` +
+    `<style>@import url('${origin}/${prefix}/import.css'); p { background: url('${origin}/${prefix}/background.png'); }</style>` +
+    `<a id="follow" href="${origin}/${prefix}/navigate">Follow this link</a>`;
+
+  await store.approvalRows.create({
+    approveLabel: 'Send email',
+    choices: ['approve', 'defer', 'decline'],
+    fields: { to: 'sam@example.org', subject: 'Q3 numbers', text: 'Hi Sam.' },
+    html: buildHTML('card'),
+    mailEdit: { subject: true },
+    sentence: 'Send an email to sam@example.org about Q3 numbers.',
+  });
+
+  await ctx.openLine('Send an email to sam@example.org about Q3 numbers.');
+  await ctx.waitForPage(`document.querySelector('iframe[sandbox=""]') !== null`);
+
+  // the control: the same markup in a frame with no sandbox and no policy runs its script and
+  // reaches the host for each kind of request, so a silent host after it means the card's frame held
+  // each one back
+  await ctx.view.evaluate(
+    `(() => { const control = document.createElement('iframe'); control.id = 'control'; control.srcdoc = ${JSON.stringify(buildHTML('control'))}; document.body.append(control); })()`,
+  );
+
+  await waitFor(
+    () => {
+      expect(requested.toSorted()).toStrictEqual([
+        '/control/background.png',
+        '/control/fetch',
+        '/control/import.css',
+        '/control/pixel.png',
+        '/control/script.js',
+        '/control/style.css',
+      ]);
+    },
+    { timeout: 8000 },
+  );
+
+  const card = await ctx.readFrameText('card');
+  const control = await ctx.readFrameText('plain');
+
+  // a link in the card's frame asks to take the frame to the remote host, which the page's own
+  // policy refuses and reports to the page
+  await ctx.view.evaluate(
+    `(() => { window.violations = []; document.addEventListener('securitypolicyviolation', (event) => window.violations.push(event.violatedDirective + ' ' + event.blockedURI)); })()`,
+  );
+
+  await ctx.clickInFrame('card', '#follow');
+  await ctx.waitForPage('window.violations.length > 0');
+
+  const violations = await ctx.view.evaluate('window.violations');
+  const frameURL = await ctx.readFrameURL('card');
+
+  expect({
+    cardText: card,
+    controlText: control,
+    cardRequests: requested.filter((path) => path.startsWith('/card/')),
+    violations,
+    frameURL,
+  }).toStrictEqual({
+    cardText: 'Hello from the mail',
+    controlText: 'A script ran',
+    cardRequests: [],
+    violations: [`frame-src ${origin}`],
+    frameURL: 'chrome-error://chromewebdata/',
+  });
 });

@@ -17,6 +17,7 @@ import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 import { fillBodyFieldReaders } from '../feature/fill-body-field-readers';
 import { fillDefinitionSections } from '../feature/fill-definition-sections';
 import { fillInboxKinds } from '../feature/fill-inbox-kinds';
+import { fillInputEditors } from '../feature/fill-input-editors';
 import { fillProposalKinds } from '../feature/fill-proposal-kinds';
 import { listFeaturesOn } from '../feature/list-features-on';
 import { fillMailLists } from '../mail/fill-mail-lists';
@@ -102,6 +103,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
 
   fillComputerLists(inputs.config);
   fillBodyFieldReaders(inputs.config);
+  fillInputEditors(inputs.config);
   fillDefinitionSections(inputs.config);
   fillInboxKinds(inputs.config);
   fillProposalKinds();

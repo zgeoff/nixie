@@ -73,6 +73,34 @@ test('it encodes a subject with non-ASCII letters as an encoded word', () => {
   expect(parsed.headers.find(([name]) => name === 'Subject')?.[1]).toStartWith('=?UTF-8?B?');
 });
 
+test('it keeps each header line of a long Unicode subject within an encoded word and 998 characters', () => {
+  const ctx = setupTest();
+  const raw = Buffer.from(buildRawMail({ ...ctx.draft, subject: 'ü'.repeat(500) }), 'base64url');
+  const head = raw.toString('utf8').split('\r\n\r\n')[0] ?? '';
+  const lines = head.split('\r\n');
+
+  const subjectLines = lines.slice(
+    lines.findIndex((line) => line.startsWith('Subject: ')),
+    lines.findIndex((line) => line.startsWith('Message-ID: ')),
+  );
+
+  expect(subjectLines).toSatisfyAll(
+    (line: string) => line.length <= 998 && line.replace(/^(?:Subject:)? /u, '').length <= 75,
+  );
+});
+
+test('it fits the longest ASCII subject on one header line of 998 characters', () => {
+  const ctx = setupTest();
+  const raw = Buffer.from(buildRawMail({ ...ctx.draft, subject: 'x'.repeat(989) }), 'base64url');
+
+  const line = raw
+    .toString('utf8')
+    .split('\r\n')
+    .find((candidate) => candidate.startsWith('Subject: '));
+
+  expect(line?.length).toBe(998);
+});
+
 test('it writes a mail with HTML and a file as a mixed message that holds the file whole', () => {
   const ctx = setupTest();
 

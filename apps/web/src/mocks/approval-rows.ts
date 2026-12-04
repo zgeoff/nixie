@@ -54,6 +54,7 @@ const chainStepSchema = z.object({
   name: z.string(),
 });
 
+const mailEditSchema = z.object({ subject: z.boolean() });
 const fieldsRuleSchema = z.record(z.string(), z.unknown());
 const ruleRefSchema = z.object({ destinations: z.array(z.string()), ruleID: z.string() });
 
@@ -92,6 +93,10 @@ export const approvalRows = new Collection({
     code: codeSchema.optional(),
     fields: fieldsSchema.default(() => ({})),
     isBodyGone: z.boolean().default(false),
+
+    // the HTML body of a mail, and what its card lets the user edit
+    html: z.string().optional(),
+    mailEdit: mailEditSchema.optional(),
     kind: z.enum(['action', 'memory_write', 'internal_change']).default('action'),
     lapsesAt: z.date().default(() => faker.date.soon({ days: 3 })),
     memory: z.custom<ApprovalMemory>().optional(),

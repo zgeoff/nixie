@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { z } from 'zod';
 import { server } from '../mocks/server';
@@ -28,56 +28,85 @@ function setupTest() {
     }),
   );
 
+  // the answers that the card sends, as the host receives them
+  const answers: unknown[] = [];
+
+  server.use(
+    http.post('*/rpc/approvals/answerProposal', async (info) => {
+      const raw: unknown = await info.request.clone().json();
+
+      answers.push(raw);
+
+      return HttpResponse.json({ json: { proposalID: 'proposal-1', state: 'approved' } });
+    }),
+  );
+
+  const show = (overrides: Partial<ApprovalRead>) => {
+    const item: ApprovalRead = {
+      proposal: {
+        proposalID: 'proposal-1',
+        shortID: 'k3p9m2x7qa',
+        kind: 'action',
+        riskClass: 'routine',
+        actionHash: 'sha256:action',
+        ruleHash: null,
+        cause: 'outside_steering',
+        state: 'pending',
+        createdAt: new Date('2026-11-28T00:00:00Z'),
+        lapsesAt: new Date('2026-12-01T00:00:00Z'),
+        deadlineAt: null,
+        deferGeneration: 0,
+        deferUntil: null,
+        thread: 'conversation',
+        taskID: null,
+        sequence: 1,
+      },
+      body: {
+        sentence: 'Send a mail to the harbour office.',
+        fields: {},
+        ruleSentence: null,
+        approveLabel: 'Approve',
+      },
+      task: null,
+      chain: [],
+      choices: ['approve', 'defer', 'decline'],
+      passkeyChoices: [],
+      answeredOn: null,
+      isAnsweredHere: false,
+      call: null,
+      ...overrides,
+    };
+
+    return render(
+      <ApprovalCard
+        defer={{ defaultMinutes: 60, eveningAt: '18:00', morningAt: '08:00', zone: 'UTC' }}
+        item={item}
+        onRefresh={() => {}}
+        startTimer={timer.startTimer}
+      />,
+    );
+  };
+
+  const showMail = (overrides: Partial<NonNullable<ApprovalRead['body']>> = {}) =>
+    show({
+      body: {
+        sentence: 'Send an email from me@example.test to sam@example.org: "Q3 numbers"',
+        fields: { to: 'sam@example.org', subject: 'Q3 numbers', text: 'Hi Sam.' },
+        ruleSentence: null,
+        approveLabel: 'Send email',
+        mailEdit: { subject: true },
+        ...overrides,
+      },
+    });
+
   return {
     timer,
     intersection,
     seenIDs,
     requests,
-    show: (overrides: Partial<ApprovalRead>) => {
-      const item: ApprovalRead = {
-        proposal: {
-          proposalID: 'proposal-1',
-          shortID: 'k3p9m2x7qa',
-          kind: 'action',
-          riskClass: 'routine',
-          actionHash: 'sha256:action',
-          ruleHash: null,
-          cause: 'outside_steering',
-          state: 'pending',
-          createdAt: new Date('2026-11-28T00:00:00Z'),
-          lapsesAt: new Date('2026-12-01T00:00:00Z'),
-          deadlineAt: null,
-          deferGeneration: 0,
-          deferUntil: null,
-          thread: 'conversation',
-          taskID: null,
-          sequence: 1,
-        },
-        body: {
-          sentence: 'Send a mail to the harbour office.',
-          fields: {},
-          ruleSentence: null,
-          approveLabel: 'Approve',
-        },
-        task: null,
-        chain: [],
-        choices: ['approve', 'defer', 'decline'],
-        passkeyChoices: [],
-        answeredOn: null,
-        isAnsweredHere: false,
-        call: null,
-        ...overrides,
-      };
-
-      return render(
-        <ApprovalCard
-          defer={{ defaultMinutes: 60, eveningAt: '18:00', morningAt: '08:00', zone: 'UTC' }}
-          item={item}
-          onRefresh={() => {}}
-          startTimer={timer.startTimer}
-        />,
-      );
-    },
+    answers,
+    show,
+    showMail,
   };
 }
 
@@ -236,4 +265,148 @@ test('it shows no code block on the card of a proposal that has none', () => {
   const rendered = ctx.show({});
 
   expect(rendered.queryByRole('group', { name: 'Code run' })).toBeNull();
+});
+
+test('it sends the edited subject and text of a mail with the approval', async () => {
+  const ctx = setupTest();
+
+  ctx.showMail();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), {
+    target: { value: 'Q3 numbers, revised' },
+  });
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), {
+    target: { value: 'Hi Sam, the revised numbers.' },
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+
+  await waitFor(() => {
+    expect(ctx.answers).toStrictEqual([
+      {
+        json: {
+          proposalID: 'proposal-1',
+          actionHash: 'sha256:action',
+          choice: 'approve',
+          mail: { subject: 'Q3 numbers, revised', text: 'Hi Sam, the revised numbers.' },
+          clientActionID: expect.any(String),
+        },
+      },
+    ]);
+  });
+});
+
+test('it sends only the part of a mail that changed', async () => {
+  const ctx = setupTest();
+
+  ctx.showMail();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'Hello.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+
+  await waitFor(() => {
+    expect(ctx.answers).toStrictEqual([
+      {
+        json: {
+          proposalID: 'proposal-1',
+          actionHash: 'sha256:action',
+          choice: 'approve',
+          mail: { text: 'Hello.' },
+          clientActionID: expect.any(String),
+        },
+      },
+    ]);
+  });
+});
+
+test('it sends the original mail when Cancel edit restores it', async () => {
+  const ctx = setupTest();
+
+  ctx.showMail();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'Hello.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel edit' }));
+
+  expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
+
+  await waitFor(() => {
+    expect(ctx.answers).toStrictEqual([
+      {
+        json: {
+          proposalID: 'proposal-1',
+          actionHash: 'sha256:action',
+          choice: 'approve',
+          clientActionID: expect.any(String),
+        },
+      },
+    ]);
+  });
+});
+
+test('it offers no subject field on the card of a reply', () => {
+  const ctx = setupTest();
+
+  ctx.showMail({ mailEdit: { subject: false } });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+  expect([
+    screen.queryByRole('textbox', { name: 'Subject' }),
+    screen.getByRole('textbox', { name: 'Text' }),
+  ]).toStrictEqual([null, expect.anything()]);
+});
+
+test('it offers no Edit on a card that takes no mail edit', () => {
+  const ctx = setupTest();
+
+  ctx.showMail({ mailEdit: undefined });
+
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+});
+
+test('it shows the HTML body of a mail in a frame that runs no script and loads nothing remote', () => {
+  const ctx = setupTest();
+
+  ctx.showMail({ html: '<p>Hi Sam</p>' });
+
+  const frame = screen.getByTitle('The HTML version of this mail');
+
+  expect([
+    frame.getAttribute('sandbox'),
+    frame.getAttribute('referrerpolicy'),
+    frame.getAttribute('srcdoc'),
+  ]).toStrictEqual([
+    '',
+    'no-referrer',
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><p>Hi Sam</p>`,
+  ]);
+});
+
+test('it hides the HTML frame and says the HTML body is dropped once the text is edited', () => {
+  const ctx = setupTest();
+
+  ctx.showMail({ html: '<p>Hi Sam</p>' });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'Hello.' } });
+
+  expect([
+    screen.queryByTitle('The HTML version of this mail'),
+    screen.getByRole('status').textContent,
+  ]).toStrictEqual([
+    null,
+    'The HTML version of this mail is dropped, and nixie sends your text alone.',
+  ]);
+});
+
+test('it keeps the HTML frame when only the subject is edited', () => {
+  const ctx = setupTest();
+
+  ctx.showMail({ html: '<p>Hi Sam</p>' });
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), { target: { value: 'New' } });
+
+  expect(screen.getByTitle('The HTML version of this mail')).toBeDefined();
 });
