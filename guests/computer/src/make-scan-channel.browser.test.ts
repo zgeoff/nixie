@@ -200,5 +200,5 @@ test('it scans a request a page makes while no call runs, and fails it in the pa
 
   const kinds = new Set(afterReply.map((frame) => frame.kind));
 
-  expect([...kinds].toSorted()).toStrictEqual(['hop-content', 'page']);
+  expect([...kinds].toSorted()).toStrictEqual(['hop', 'hop-content', 'page']);
 });
