@@ -1,5 +1,5 @@
 import type { SecretGuard, makeActionScans } from '@heynixie/connectors/computer';
-import { buildSecretForms } from '../guard/build-secret-forms';
+import { buildSecretPattern } from '../guard/build-secret-pattern';
 
 type Scans = ReturnType<typeof makeActionScans>;
 
@@ -19,7 +19,7 @@ const heldReason =
 // they are left out before the generic scan. Any other request is refused when it holds a secret
 // of the fill or of the vault. The proxy's Host header names an http origin.
 export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
-  const forms = facts.secrets.flatMap((secret) => buildSecretForms(secret));
+  const pattern = buildSecretPattern(facts.secrets);
 
   const origins = new Set(facts.origins.map((origin) => URL.parse(origin)?.origin ?? ''));
 
@@ -27,7 +27,7 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
     scan: scans.scan,
     scanText: async (text) => {
       const isOwn = origins.has(pickRequestOrigin(text));
-      const checked = isOwn ? removeSecrets(text, forms) : text;
+      const checked = isOwn ? removeSecrets(text, pattern) : text;
 
       const verdict = await scans.scanText(checked);
 
@@ -38,7 +38,7 @@ export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
       const redacted = await facts.guard.redactResult({ text: checked });
 
       const isVaultSecretHeld = redacted['text'] !== checked;
-      const isFillSecretHeld = !isOwn && forms.some((form) => text.includes(form));
+      const isFillSecretHeld = !isOwn && pattern !== null && text.search(pattern) !== -1;
 
       return isVaultSecretHeld || isFillSecretHeld
         ? { kind: 'refuse', reason: heldReason }
@@ -62,10 +62,8 @@ function pickRequestOrigin(text: string): string {
   return headerHost === undefined ? '' : (URL.parse(`http://${headerHost}`)?.origin ?? '');
 }
 
-function removeSecrets(text: string, forms: readonly string[]): string {
-  const bare = forms
-    .toSorted((left, right) => right.length - left.length)
-    .reduce((current, form) => current.replaceAll(form, ''), text);
+function removeSecrets(text: string, pattern: RegExp | null): string {
+  const bare = pattern === null ? text : text.replace(pattern, '');
 
   // a form body's next field would read as part of an emptied password's value
   const bodyStart = bare.indexOf('\n\n');

@@ -21,3 +21,11 @@ test.each([
 ])('it dots out a password $title', (row) => {
   expect(redactSecretText(row.text, ['Ab#c$d+e'])).toBe(row.expected);
 });
+
+test.each([
+  { title: 'with each escape of one character in another case', text: 'pw=caf%C3%a9' },
+  { title: 'with the hex digits of one escape in mixed case', text: 'pw=caf%c3%A9' },
+  { title: 'form-encoded, with a plus for the space', text: 'pw=caf%C3%a9+au+lait' },
+])('it dots out a password with a multi-byte character $title', (row) => {
+  expect(redactSecretText(row.text, ['café au lait', 'café'])).toBe('pw=••••••••');
+});

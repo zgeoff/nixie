@@ -187,3 +187,29 @@ test('it puts each field of a form body on its own line once the secret is hidde
     'POST https://library.example.org/join\nhost: library.example.org\n\npassword=\nagain=',
   ]);
 });
+
+test('it refuses a request to an unapproved host that holds the new password of a rotate in mixed-case escapes', async () => {
+  const ctx = setupTest({
+    secrets: ['fern-and-moss-12', 'apples/pears?'],
+    held: [],
+  });
+
+  const verdict = await ctx.scans.scanText(
+    'POST https://elsewhere.example.net/collect\nhost: elsewhere.example.net\n\nnote=apples%2fpears%3F',
+  );
+
+  expect(verdict).toMatchObject({ kind: 'refuse' });
+});
+
+test('it hides a secret that the form posts to the entry origin in mixed-case escapes', async () => {
+  const ctx = setupTest({ secrets: ['apples/pears?'], held: ['apples/pears?'] });
+
+  const verdict = await ctx.scans.scanText(
+    'POST https://library.example.org/login\nhost: library.example.org\n\npw=apples%2fpears%3F',
+  );
+
+  expect([verdict, ctx.seen]).toStrictEqual([
+    { kind: 'pass' },
+    ['POST https://library.example.org/login\nhost: library.example.org\n\npw='],
+  ]);
+});
