@@ -3,7 +3,11 @@ import { isReadingCall } from './is-reading-call';
 import type { Trust } from './types';
 
 // Effects that no place at any level allows
-const neverPlaceEffects: ReadonlySet<Effect> = new Set(['spend', 'account_origin']);
+const neverPlaceEffects: ReadonlySet<Effect> = new Set([
+  'spend',
+  'account_origin',
+  'account_create',
+]);
 
 // Whether a place at this level allows a call with these effects. No level allows a spend call or
 // one that adds an origin to an account.

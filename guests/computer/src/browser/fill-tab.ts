@@ -1,4 +1,5 @@
 import type { ComputerReply, ComputerRequest, FillReport, FillRole } from '@heynixie/wire/computer';
+import { fillRoles } from '@heynixie/wire/computer';
 import type { Frame, Page } from 'playwright-core';
 import invariant from 'tiny-invariant';
 import { toSelector } from './act-on-tab';
@@ -68,7 +69,11 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
     return refuse('cross_origin_submit', liveOrigin, picked.report);
   }
 
-  if (picked.isBlocked || picked.assignments.length === 0) {
+  const isNewMissing =
+    request.fields.some((field) => field.role === 'new_password') &&
+    !picked.assignments.some((assignment) => assignment.role === 'new_password');
+
+  if (picked.isBlocked || picked.assignments.length === 0 || isNewMissing) {
     return refuse('no_field', liveOrigin, picked.report);
   }
 
@@ -306,7 +311,7 @@ async function readAfter(id: string, tab: Tab, after: AfterFill): Promise<Comput
         url: page.url(),
         topOrigin: toOrigin(page.url()),
         frames: await readFrameFields(page),
-        roles: ['username', 'email', 'password'],
+        roles: fillRoles,
         submit: null,
       }).report;
 

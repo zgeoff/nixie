@@ -1,6 +1,7 @@
 import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
-import type { Page } from 'playwright-core';
+import { createPage } from './create-page';
 import { goTab } from './go-tab';
+import { makeTab } from './make-tab';
 import { readTabPage } from './read-tab-page';
 import type { BrowserState } from './types';
 
@@ -21,7 +22,7 @@ export async function openTab(
   state.counter += 1;
 
   const id = `t${String(state.counter)}`;
-  const tab = { page, status: 0 };
+  const tab = makeTab(page);
 
   state.tabs.set(id, tab);
 
@@ -49,14 +50,4 @@ export async function openTab(
     isDiskNew,
     landing: went.landing,
   });
-}
-
-async function createPage(state: BrowserState): Promise<Page> {
-  state.isOpening = true;
-
-  try {
-    return await state.context.newPage();
-  } finally {
-    state.isOpening = false;
-  }
 }

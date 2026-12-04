@@ -1681,6 +1681,9 @@ test.each<[Trust, readonly Effect[], 'allow' | 'ask']>([
   ['read', ['sign_in'], 'ask'],
   ['act', ['account_origin'], 'ask'],
   ['self', ['account_origin'], 'ask'],
+  ['act', ['account_create'], 'ask'],
+  ['self', ['account_create'], 'ask'],
+  ['read', ['account_create'], 'ask'],
 ])(
   'it answers a place at %s and a call with effects %j with %s',
   async (trust, effects, outcome) => {

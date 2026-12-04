@@ -147,6 +147,46 @@ async function setupTest() {
         <iframe src="/same-origin-frame"></iframe></body></html>`,
         html,
       ),
+      '/sign-up': new Response(
+        `<html><title>Join</title><body>
+        <form action="/session" method="post">
+          <label for="e">Email address</label><input id="e" name="email" type="email" />
+          <input type="password" name="pw1" autocomplete="new-password" />
+          <input type="password" name="pw2" autocomplete="new-password" />
+          <button type="submit">Join</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/sign-in-only': new Response(
+        `<html><title>Join</title><body>
+        <form action="/session" method="post">
+          <input name="email" type="email" />
+          <button type="submit">Join</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/change-password': new Response(
+        `<html><title>Change</title><body>
+        <form action="/session" method="post">
+          <input type="password" name="old_password" />
+          <input type="password" name="new_password" />
+          <input type="password" name="confirm_password" />
+          <button type="submit">Change</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/reset': new Response(
+        `<html><title>Reset</title><body>
+        <form action="/session" method="post">
+          <input type="password" name="pw1" />
+          <input type="password" name="pw2" />
+          <button type="submit">Reset</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/sets-cookie': new Response('<html><title>Cookie</title><body>cookie</body></html>', {
+        headers: { ...html.headers, 'Set-Cookie': 'session=abc; Path=/' },
+      }),
       '/cross': new Response(
         `<html><title>Cross</title><body>
         <form action="http://other.test:${String(otherSite.port)}/session" method="post">
@@ -251,7 +291,7 @@ async function setupTest() {
     return values.map(String);
   };
 
-  return { send, open, fillRequest, posted, readValues, site, secret };
+  return { send, open, fillRequest, posted, readValues, site, secret, driven };
 }
 
 test('it fills the username and the password, presses submit and reads the page after', async () => {
@@ -465,7 +505,7 @@ test('it fills nothing when the password field sits in a frame of another origin
 test('it reports the frame of another origin as skipped', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/framed');
-  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password' });
+  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: false });
 
   expect(reply).toMatchObject({
     kind: 'inspected',
@@ -511,4 +551,150 @@ test('it refuses a fill for a tab that is gone', async () => {
     origin: null,
     report: null,
   });
+});
+
+test('it fills the email and every new-password field of a sign-up page with one password', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-up');
+
+  const reply = await ctx.send({
+    ...ctx.fillRequest(page),
+    fields: [
+      { role: 'username', value: 'nix@example.net' },
+      { role: 'new_password', value: ctx.secret },
+    ],
+  });
+
+  expect([reply.kind === 'filled' ? reply.filled : reply.kind, ctx.posted]).toStrictEqual([
+    ['email', 'new_password'],
+    [`email=nix%40example.net&pw1=${ctx.secret}&pw2=${ctx.secret}`],
+  ]);
+});
+
+test('it refuses a sign-up with no_field when the page holds no new-password field', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in-only');
+
+  const reply = await ctx.send({
+    ...ctx.fillRequest(page),
+    fields: [
+      { role: 'username', value: 'nix@example.net' },
+      { role: 'new_password', value: ctx.secret },
+    ],
+  });
+
+  expect([reply.kind === 'fill-refused' ? reply.reason : reply.kind, ctx.posted]).toStrictEqual([
+    'no_field',
+    [],
+  ]);
+});
+
+test('it fills the current password and every new one on a change-password page', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/change-password');
+
+  const reply = await ctx.send({
+    ...ctx.fillRequest(page),
+    fields: [
+      { role: 'current_password', value: 'old-pass-9' },
+      { role: 'new_password', value: ctx.secret },
+    ],
+  });
+
+  expect([reply.kind === 'filled' ? reply.filled : reply.kind, ctx.posted]).toStrictEqual([
+    ['current_password', 'new_password'],
+    [`old_password=old-pass-9&new_password=${ctx.secret}&confirm_password=${ctx.secret}`],
+  ]);
+});
+
+test('it fills the new passwords alone on a reset page that has no current-password field', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/reset');
+
+  const reply = await ctx.send({
+    ...ctx.fillRequest(page),
+    fields: [
+      { role: 'current_password', value: 'old-pass-9' },
+      { role: 'new_password', value: ctx.secret },
+    ],
+  });
+
+  expect([reply.kind === 'filled' ? reply.filled : reply.kind, ctx.posted]).toStrictEqual([
+    ['new_password'],
+    [`pw1=${ctx.secret}&pw2=${ctx.secret}`],
+  ]);
+});
+
+test('it returns a dump whose inputs read as dots and puts the typed values back', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/stays');
+
+  await ctx.send(ctx.fillRequest(page));
+
+  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: true });
+
+  invariant(reply.kind === 'inspected' && reply.dump !== null, 'the guest took a dump');
+
+  const files = new Map(
+    reply.dump.files.map((file) => [file.name, Buffer.from(file.base64, 'base64').toString()]),
+  );
+
+  const text = [...files.entries()]
+    .filter(([name]) => name !== 'screenshot.png')
+    .map(([, content]) => content)
+    .join('\n');
+
+  expect([
+    [...files.keys()].toSorted(),
+    text.includes(ctx.secret),
+    files.get('frame-0.html')?.includes('••••••••'),
+    await ctx.readValues(),
+  ]).toStrictEqual([
+    [
+      'console.txt',
+      'frame-0.aria.txt',
+      'frame-0.html',
+      'page.mhtml',
+      'report.json',
+      'requests.txt',
+      'screenshot.png',
+    ],
+    false,
+    true,
+    [`nix@example.net|${ctx.secret}`],
+  ]);
+});
+
+test('it returns no dump when the request asks for none', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login');
+  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password', isDump: false });
+
+  expect(reply).toMatchObject({ kind: 'inspected', dump: null });
+});
+
+test('it clears the cookies that an origin holds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/sets-cookie');
+  await ctx.send({ op: 'takeoverBegin' });
+
+  const state = ctx.driven.state;
+
+  invariant(state, 'the browser started');
+
+  const before = await state.context.cookies();
+
+  const reply = await ctx.send({
+    op: 'clearSite',
+    origins: [`http://pages.test:${String(ctx.site.port)}`],
+  });
+
+  const after = await state.context.cookies();
+
+  expect([before.map((cookie) => cookie.name), reply, after]).toStrictEqual([
+    ['session'],
+    { kind: 'cleared', ok: true },
+    [],
+  ]);
 });

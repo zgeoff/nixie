@@ -5,6 +5,10 @@ export interface Tab {
 
   // the status of the tab's last navigation
   status: number;
+
+  // the last requests and console lines of the page, for a page dump
+  readonly requests: string[];
+  readonly consoleLines: string[];
 }
 
 export interface BrowserState {

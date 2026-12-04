@@ -9,6 +9,7 @@ import type { DesktopDriver, ScreenTabs } from '../screen/types';
 import { makeOriginLog, toOrigin } from '../takeover/make-origin-log';
 import { actOnTab } from './act-on-tab';
 import { adoptOpenPages } from './adopt-open-pages';
+import { clearSite } from './clear-site';
 import { downloadTabFile } from './download-tab-file';
 import { fillTab } from './fill-tab';
 import { inspectTab } from './inspect-tab';
@@ -438,7 +439,7 @@ function handleRequest(
     .with({ op: 'inspect' }, (look) => {
       const tab = state.tabs.get(look.tab);
 
-      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab);
+      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab, look.isDump);
     })
     .with({ op: 'fill' }, (fill) => {
       const tab = state.tabs.get(fill.tab);
@@ -453,6 +454,7 @@ function handleRequest(
           })
         : fillTab(fill.tab, tab, fill);
     })
+    .with({ op: 'clearSite' }, (clear) => clearSite(state, clear.origins))
     .with({ op: 'close' }, async (close) => {
       const tab = state.tabs.get(close.tab);
 

@@ -9,6 +9,7 @@ export const effectNames = [
   'spend',
   'sign_in',
   'account_origin',
+  'account_create',
   'schedule',
   'code_run',
   'computer_run',

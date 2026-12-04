@@ -71,16 +71,17 @@ export interface RolePickInput {
 export function pickFieldRoles(input: RolePickInput): RolePick {
   const taken = new Set<FillRole>();
 
+  const passwordRoles = pickPasswordRoles(input);
   const assignments: RoleAssignment[] = [];
   let isBlocked = false;
 
   const fields = input.frames.flatMap((frame) =>
     frame.fields.map((field) => {
-      const outcome = judgeField(input, frame, field);
+      const outcome = judgeField(input, frame, field, passwordRoles);
 
       isBlocked ||= outcome.isBlocked;
 
-      if (outcome.role !== null && taken.has(outcome.role)) {
+      if (outcome.role !== null && outcome.role !== 'new_password' && taken.has(outcome.role)) {
         return toReported(frame, field, null, 'another field took the role');
       }
 
@@ -117,14 +118,88 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
   };
 }
 
+// The role of each password input. A caller with a new or a current password reads each input's
+// autocomplete and name, and an input with no mark takes the new role, except the first of 3 when
+// the caller has both.
+function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole> {
+  const roles = new Map<RawField, FillRole>();
+
+  const hasNew = input.roles.includes('new_password');
+  const hasCurrent = input.roles.includes('current_password');
+
+  if (!hasNew && !hasCurrent) {
+    return roles;
+  }
+
+  const isLook = input.roles.includes('password');
+
+  const passwords = input.frames.flatMap((frame) =>
+    frame.fields.filter(
+      (field) =>
+        field.tag === 'input' &&
+        (field.type ?? '').toLowerCase() === 'password' &&
+        frame.origin === input.topOrigin &&
+        field.isVisible &&
+        !field.isDisabled,
+    ),
+  );
+
+  const unmarked = passwords.filter((field) => pickPasswordMark(field) === null);
+  const unmarkedRole = hasNew ? 'new_password' : 'current_password';
+
+  for (const field of input.frames.flatMap((frame) => frame.fields)) {
+    const mark = pickPasswordMark(field);
+
+    if (mark !== null) {
+      roles.set(field, mark);
+    } else if (isLook) {
+      roles.set(field, 'password');
+    } else if (hasCurrent && hasNew && unmarked.length >= 3 && field === unmarked[0]) {
+      roles.set(field, 'current_password');
+    } else {
+      roles.set(field, unmarkedRole);
+    }
+  }
+
+  return roles;
+}
+
+const newPasswordMark = /(?:^|[^a-z])(?:new|confirm|repeat|retype|again)/iu;
+const currentPasswordMark = /(?:^|[^a-z])(?:current|old|existing)/iu;
+
+function pickPasswordMark(field: RawField): FillRole | null {
+  const autocomplete = (field.autocomplete ?? '').toLowerCase();
+
+  if (autocomplete.includes('new-password')) {
+    return 'new_password';
+  }
+
+  if (autocomplete.includes('current-password')) {
+    return 'current_password';
+  }
+
+  const marks = [field.name, field.id, field.label].filter((text) => text !== null).join(' ');
+
+  if (currentPasswordMark.test(marks)) {
+    return 'current_password';
+  }
+
+  return newPasswordMark.test(marks) ? 'new_password' : null;
+}
+
 interface Judged {
   readonly role: FillRole | null;
   readonly skipped: string | null;
   readonly isBlocked: boolean;
 }
 
-function judgeField(input: RolePickInput, frame: FrameFields, field: RawField): Judged {
-  const mark = pickMark(field);
+function judgeField(
+  input: RolePickInput,
+  frame: FrameFields,
+  field: RawField,
+  passwordRoles: ReadonlyMap<RawField, FillRole>,
+): Judged {
+  const mark = pickMark(field, passwordRoles);
 
   if (mark.role === null) {
     return mark;
@@ -174,7 +249,7 @@ const emailMark = /e-?mail/iu;
 const usernameMark = /user|login|account|identifier|handle/iu;
 
 // The role a control's own marks point to, before any rule about where it sits
-function pickMark(field: RawField): Judged {
+function pickMark(field: RawField, passwordRoles: ReadonlyMap<RawField, FillRole>): Judged {
   if (field.tag !== 'input') {
     return skip(`a ${field.tag}, not a text input`);
   }
@@ -182,7 +257,7 @@ function pickMark(field: RawField): Judged {
   const type = (field.type ?? 'text').toLowerCase();
 
   if (type === 'password') {
-    return { role: 'password', skipped: null, isBlocked: false };
+    return { role: passwordRoles.get(field) ?? 'password', skipped: null, isBlocked: false };
   }
 
   if (skippedTypes.has(type)) {
