@@ -199,13 +199,15 @@ first that fails:
    [passkey check](./passkeys.md). Otherwise the answer is refused as `NO_PASSKEY`,
    `PASSKEY_REQUIRED` or `PASSKEY_FAILED`, and the refusal is not stored.
 
-A row that a feature lists as needing a fresh tap, such as a call on a locked vault entry, is an
-`always_ask` row for which no passkey window counts. `approvals.answerProposal` then takes the
-assertion bound to that proposal and its hash, and an optional `prf` that core passes to the feature
-unread and leaves out of the idempotency hash. `approvals.answerProposals` refuses such a row with
-`PASSKEY_REQUIRED`, the host's route refuses it, and its card offers no "always allow". The
-[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) is the feature that lists such
-calls.
+A feature can add a check to the list of fresh-tap checks that the proposals module keeps. A row
+that such a check matches, such as a call on a locked vault entry, is an `always_ask` row for which
+no passkey window counts, and its card offers no "always allow". `approvals.answerProposal` then
+takes an assertion bound to that proposal and its action hash, and an optional `prf`. Core passes
+`prf` to the feature unread and leaves it out of the idempotency hash, so a PRF output never lands
+in a stored hash or record. `approvals.answerProposals` refuses such a row with `PASSKEY_REQUIRED`,
+and the host's route refuses it too, because neither carries a PRF output. The
+[vault](../connectors/vault.md#approving-a-call-on-a-locked-entry) is the one feature that adds such
+a check.
 
 Approving an action proposal queues the action once, under the proposal's ID, as
 [actions](../core/actions.md#approved-actions) describes. That holds for a call to a tool that runs
@@ -282,9 +284,13 @@ transaction: the caller is a live identity, the action waits on the user, and a 
 that always asks or lifts passes the [passkey check](./passkeys.md#unknown-outcomes). The answer is
 stored under the client action ID, and it records the identity that gave it. A second answer to the
 same action is refused as not allowed. The host's own route needs no passkey. A retry of an action
-that needs a fresh tap takes `prf` beside the passkey. `approvals.answerLockedHold` answers an
-approved action that waits in a [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap)
-with the same two.
+that needs a fresh tap takes `prf` beside the passkey.
+
+`approvals.answerLockedHold` answers an approved action that waits in a
+[hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap). It takes the action ID, a client
+action ID, a passkey bound to the `resume` op and that action, and `prf`. It releases the action for
+its next attempt, and the approved proposal stays closed. The host stores the answer under the
+client action ID, and stores nothing on a refusal, so a retry with a new tap runs every check again.
 
 ## Defer
 

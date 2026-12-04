@@ -259,10 +259,11 @@ host, such as "this key works on all of github.com".
   the host and the value, cut to the broker's 31-character cap. For a value the sandbox host holds,
   the name keeps today's unkeyed digest of the first three, since no value goes in. A rotation gives
   a new name, and a sandbox keeps the value it was granted until it is replaced.
-- nixie removes a broker secret it added once no live sandbox holds a grant of it, at start and
-  after each sandbox destroy. It finds the names it added in the `sandbox.grant_started` records and
-  in the `sandbox.granted` records that carry a reference, and never removes a name the config's
-  host-held profiles give or a name this process added.
+- At start and after each sandbox destroy, nixie removes each broker secret that an earlier server
+  process added and that no live sandbox holds a grant of. It finds the names nixie added in the
+  `sandbox.grant_started` records and in the `sandbox.granted` records that carry a reference. It
+  never removes a name that the config's host-held profiles give, or a name that the running server
+  process added, because a runner may still grant that name from its cache.
 - The store refuses a grant on a token endpoint and a grant of an OAuth client's secret, whatever a
   rule says. imp's broker returns the response body unchanged, so a guest that calls a granted token
   endpoint receives live tokens, as the
@@ -294,15 +295,15 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   the set at each scan, not at start.
 - A scan that cuts a value from a response puts `[secret removed]` in its place, so the model sees
   that something was cut.
-- A locked entry's secret is in the set only while an attempt holds its unwrapped key, as
-  [the vault](../../../architecture/connectors/vault.md#approving-a-call-on-a-locked-entry) sets
-  out.
+- A locked entry's secret is in the set only while a running attempt holds its unwrapped key open,
+  as [the vault](../../../architecture/connectors/vault.md#approving-a-call-on-a-locked-entry) sets
+  out. A key that waits for its attempt adds nothing to the set.
 
 ### Refresh
 
 - The store refreshes an OAuth token on the host, 5 min before expiry by default, and at least every
-  7 days. A request the service rejects as unauthorised gets one refresh and one retry; a second
-  rejection marks the credential `failing`.
+  7 days. A request that the service rejects as unauthorised gets one refresh and one retry. When
+  the service rejects that retry too, the store marks the credential `failing` at once.
 - The store runs one refresh per credential at a time. A refresh that rotates the refresh token
   seals it under a new key, and saves the sealed token and the new key ID in the transaction of the
   refresh's record. The key store and the database commit apart, so the refresh writes the new key
@@ -311,8 +312,8 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   `credential.refresh_started` names. An older data snapshot then can't open the new token, nor a
   newer key snapshot the old one. A crash before the commit loses the rotated token, and when the
   provider spent the old one, the next refresh marks the credential `needs_consent`.
-- A refresh that fails for a while backs off as a [poll](../channels/trigger-source.md#polls) does,
-  and marks the credential `failing` after 3 failures in a row. A refusal for good, such as
+- A scheduled refresh that fails backs off as a [poll](../channels/trigger-source.md#polls) does,
+  and marks the credential `failing` after 3 failed refreshes in a row. A refusal for good, such as
   `invalid_grant`, marks it `needs_consent`.
 - A ChatGPT plan login stays outside the store, in the model gateway, as
   [the plan route](../../../architecture/policy/model-gateway.md#the-plan-route) sets out. A model
@@ -327,7 +328,7 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
 | `needs_consent` | The provider refused the refresh for good, or a refresh's result was lost | Removed            | The status                |
 | `expiring`      | A credential that can't refresh expires soon                              | Available          | The status                |
 | `disconnected`  | You disabled a file credential's binding                                  | Removed            | The status                |
-| `forgotten`     | You forgot it, and its key is gone                                        | Removed            | Nothing                   |
+| `forgotten`     | You forgot it, and its key is gone                                        | Removed            | Never its name            |
 
 - The store keeps the reason for `failing` (`unauthorised`, `service_error` or `no_answer`), the
   time the status began, and the time of the last success.

@@ -112,15 +112,20 @@ never the password.
 
 ## Locked entries
 
-You can lock an entry, so that only the PRF output of your passkey opens its secret. A second seal
-holds the secret: it is encrypted under a random secret key, and one wrapper for each of your
-passkeys holds that key, opened by the passkey's PRF output. The label, group, username and origins
-stay readable, so lists, `account.list` and approval cards show a locked entry with no unlock.
+The user can lock an entry, so that only the PRF output of one of the user's passkeys opens its
+secret, whatever a rule says. A second seal holds the secret: it is encrypted under a random secret
+key, and one wrapper for each passkey that holds a copy holds that key, opened by the passkey's PRF
+output. The label, group, username and origins stay readable, so lists, `account.list` and approval
+cards show a locked entry with no unlock.
 
-You can lock an entry, add a passkey's copy, unlock it, reveal and update a locked entry with a PRF
-output, and approve an `account.sign_in` or `account.rotate` on it with a fresh tap, as
-[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. Whether your passkey
-returns a PRF output is an open question, which the
+**Why:** a rule decides whether nixie may use an entry that the server can read. A wrong rule, a bug
+in the decision point or a tricked assistant still reads nothing from a locked entry. Each use of
+its secret costs the user a tap, so the user locks only the entries that need it.
+
+The user can lock an entry, add a passkey's copy, unlock it, reveal and update a locked entry with a
+PRF output, and approve an `account.sign_in` or `account.rotate` on it with a fresh tap, as
+[Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. Whether the user's
+passkey returns a PRF output is an open question, which the
 [locked vault entries issue](https://linear.app/zgeoff/issue/GEO-2814) tracks. On a passkey with no
 PRF output, `vault.lock` refuses with `NO_PRF`, and every other part of the vault works.
 
@@ -185,36 +190,48 @@ in any other call holds no key and reads nothing. Nothing writes either to disk 
 ### Approving a call on a locked entry
 
 An `account.sign_in` or `account.rotate` on a locked entry writes a card that always asks: it offers
-no "always allow", and an allow decision still asks. The vault lists the call in the fresh-tap list
-that the proposals module keeps, so the module names no feature. For such a row:
+no "always allow", and an allow decision still asks. The vault adds its check to the list of
+fresh-tap checks that the proposals module keeps, so no core module names the vault. For a row that
+the check matches:
 
 - No passkey window covers the answer, so `approvals.answerProposal` takes a passkey every time.
-- `approvals.answerProposals` refuses it with `PASSKEY_REQUIRED`, and a host command refuses it.
+- `approvals.answerProposals` refuses the row with `PASSKEY_REQUIRED`, and the host's route refuses
+  it too, because neither can carry a PRF output.
 - The answer carries `prf` beside the passkey. The `locked_answer` check with the op `answer` binds
   the proposal and its action hash, so a tap for one proposal approves no other.
-- The server unwraps the entry's secret key from `prf` only when its credential is the assertion's
-  own and holds a wrapper for the entry, and when the entry's version is the one the card hashed. It
-  refuses `NO_PRF`, `PRF_MISMATCH`, `NO_COPY` or `ENTRY_CHANGED` otherwise, and reads no secret.
+- The server unwraps the entry's secret key from `prf` only when all of these hold. It refuses with
+  `NO_PRF`, `PRF_MISMATCH`, `NO_COPY` or `ENTRY_CHANGED` otherwise, and reads no secret.
+  - The `prf` credential is the assertion's own credential.
+  - That credential holds a wrapper for the entry.
+  - The entry's version is the one that the card hashed.
 
-The secret key stays in memory for one attempt of that action. It is dropped when the attempt ends
-by success, refusal, timeout, cancel or a throw, when the action ends before its attempt (a decline,
-a lapse, a deadline, a cancel or a forget), and after two minutes. Nothing writes it to disk or to a
-log, and the PRF output is gone once the key is unwrapped. A forget of the entry drops its queued
-keys and ends the access of every attempt that holds one open, before it takes the entry's lock, so
-it waits only for a fill that already runs. A key counts for the redaction pass only while its
-attempt runs, and a pause of the task before the first attempt drops it.
+The server keeps the unwrapped secret key in memory, by action, for one attempt of that action, and
+never writes it or the PRF output to disk or to a log. The PRF output is gone once the key is
+unwrapped. The server drops the key at the first of these:
 
-A retry, a restart and a task that paused before its attempt find no key, even when the task resumed
-before the sweep dropped the paused key. The action queue then holds the approved action in a
-`locked_tap` hold, which `approvals.listItems` returns in `lockedHolds`.
-`approvals.answerLockedHold` takes a passkey for the `resume` op and `prf`, and releases the action
-for its next attempt. The approved proposal stays closed. A retry of an unknown outcome on such an
-action takes `prf` through `approvals.answerUnknownOutcome`.
+- The attempt ends, by success, refusal, timeout, cancel or a throw.
+- The action ends before its attempt, by a decline, a lapse, its deadline, a cancel or a forget.
+- A pause or a close of the task bars the attempt. A barred key counts as none even after the task
+  resumes, before the sweep drops it, so the attempt check and the attempt give the same answer.
+- Two minutes pass.
+
+A retry, a restart and a task that paused before its attempt each find no key, so the action queue
+holds the approved action in a [hold for a fresh tap](../core/actions.md#a-hold-for-a-fresh-tap).
+`approvals.listItems` returns the held action in `lockedHolds`, and `approvals.answerLockedHold`
+takes a passkey for the `resume` op with `prf`, and releases the action for its next attempt. The
+approved proposal stays closed. A retry of an unknown outcome on such an action takes `prf` through
+`approvals.answerUnknownOutcome`. An attempt that runs on a locked entry with no key refuses with
+`TAP_REQUIRED` and fills nothing.
+
+`account.rotate` on a locked entry seals the new password under the same secret key, so every
+passkey's wrapper stays valid. A forget of the entry drops the keys that wait for an attempt, and
+ends the access of each running attempt that holds one open, before it takes the entry's lock. The
+forget then waits only for a fill that already runs.
 
 `account.add_origin` and a group change on a locked entry read no secret, so the rules and the
-passkey window cover them as on any entry. A locked secret that an attempt holds open is dotted out
-of that action's results and of any page it stores. After the attempt drops the key, nixie holds no
-copy to look for.
+passkey window cover them as on any entry. The guard dots out a locked secret, and the proxy's URL
+scan refuses it, only while a running attempt holds its key open. Before the attempt opens the key
+and after the key drops, nixie holds no copy of the secret to look for.
 
 ### Revoking a passkey
 
@@ -276,7 +293,12 @@ entry forgotten. The runner then waits on the entry's lock, and waits again on e
 it removes both keys. It registers the erasable whether or not the vault is on, so a start that
 crashed finishes after a restart. The entry's row stays, with its origins and username, in the state
 `forgotten`. Once the entry is forgotten, nixie also clears the cookies and storage of each of its
-origins in the browser profile, so the assistant is signed out of the site.
+origins in the browser profile, so the assistant is signed out of the site. The clear reaches the
+cookies of a parent domain that the browser sends to the origin.
+
+While the vault is off, `vault.forget` answers `FEATURE_OFF`, so no forget starts. A forget that
+started before the vault was turned off stays unfinished until the vault is on again, because only
+the vault clears the browser's cookies and storage for the entry's origins.
 
 ## Rules
 
@@ -436,9 +458,7 @@ The passwords the fill held cover a password a rotate discarded, and an old pass
 replaced in the vault while the browser worked. The result of the call leaves out the same
 passwords. nixie keeps the newest `dumps_kept` dumps. Forgetting the `account.fill_failed` record
 deletes its dump, whether or not the vault is on, as [erasable fields](../core/erasable-fields.md)
-says, and the model never reads one. Forgetting an entry stays open while the vault is off, because
-the browser's cookies and storage for the entry's origins can only be cleared with it. The clear
-reaches the cookies of a parent domain that the browser sends to the origin.
+says, and the model never reads one.
 
 ### Policy and cards
 
@@ -463,7 +483,7 @@ reaches the cookies of a parent domain that the browser sends to the origin.
 ### Keeping the secret out of the model's reach
 
 The guard that the vault binds reads each live entry's secret, and skips forgotten and locked
-entries. A locked secret that an attempt holds open is dotted as
+entries. A locked secret that a running attempt holds open is dotted as
 [Approving a call on a locked entry](#approving-a-call-on-a-locked-entry) says. The guard dots out a
 secret of any length, so a short password turns each of its occurrences into dots. It matches a
 secret in the clear, percent-encoded with hex digits in either case or a plus for a space, and
