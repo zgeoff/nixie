@@ -210,6 +210,15 @@
           ]
         }
       },
+      "vaultGroups": {
+        "description": "The IDs of vault groups, so the rule matches only a call on an entry that sits in one of them. Leave it out to match any entry.",
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
       "expires": {
         "type": "string",
         "format": "date-time",

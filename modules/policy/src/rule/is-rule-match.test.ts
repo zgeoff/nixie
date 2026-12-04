@@ -338,6 +338,36 @@ test.each<[string, Rule, Partial<RuleCall>, boolean]>([
     {},
     false,
   ],
+  [
+    'an allow that lists a vault group covers a call on an entry in it',
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household'] },
+    { entryGroup: 'group-household' },
+    true,
+  ],
+  [
+    'an allow that lists a vault group leaves a call on an entry in another group',
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household'] },
+    { entryGroup: 'group-nix' },
+    false,
+  ],
+  [
+    'an ask that lists a vault group leaves a call that names no entry',
+    { id: 'ask-household', outcome: 'ask', vaultGroups: ['group-household'] },
+    { entryGroup: null },
+    false,
+  ],
+  [
+    'a deny that lists two vault groups catches a call on an entry in the second',
+    { id: 'deny-groups', outcome: 'deny', vaultGroups: ['group-household', 'group-nix'] },
+    { entryGroup: 'group-nix' },
+    true,
+  ],
+  [
+    'a rule that lists no vault group matches a call on an entry in any group',
+    { id: 'allow-any-entry', outcome: 'allow', tools: ['mail.send'] },
+    { entryGroup: 'group-nix' },
+    true,
+  ],
 ])('it matches when %s: %p', (_label, rule, call, isMatch) => {
   expect(
     isRuleMatch(rule, {

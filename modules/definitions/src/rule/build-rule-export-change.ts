@@ -128,6 +128,7 @@ const ruleFieldOrder = [
   'checks',
   'destinations',
   'sources',
+  'vaultGroups',
   'expires',
   'mandate',
   'lift',

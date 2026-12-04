@@ -49,6 +49,7 @@ export function toStoredDecision(detail: DecisionDetail, call: PolicyCall): Deci
         ? {}
         : { connections: toStoredConnections(call.connections) }),
       sources: [...call.sources],
+      ...(call.entryGroup === undefined ? {} : { entryGroup: call.entryGroup }),
       turnMessageSequence: call.turnMessageSequence,
       onBehalfOf: [...call.onBehalfOf],
       ...(call.effects === undefined ? {} : { effects: [...call.effects] }),

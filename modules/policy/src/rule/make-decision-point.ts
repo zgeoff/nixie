@@ -283,6 +283,7 @@ function buildRuleCall(run: StageInput): RuleCall {
     contentArgs: run.declaration.content.map((name) => name.split(/[.[]/u, 1)[0] ?? name),
     destinations: run.call.destinations.map((destination) => destination.value),
     sources: run.call.sources,
+    ...(run.call.entryGroup === undefined ? {} : { entryGroup: run.call.entryGroup }),
     at: run.call.at,
   };
 }

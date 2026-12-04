@@ -7,6 +7,11 @@ import { renderRule } from './render-rule';
 
 test.each<[string, Rule, string]>([
   [
+    'ask-household-entries',
+    { id: 'ask-household-entries', outcome: 'ask', vaultGroups: ['g-1', 'g-2'] },
+    '**Ask** before a call when the entry sits in the vault group `g-1` or `g-2`.',
+  ],
+  [
     'allow-mail-to-team',
     {
       id: 'allow-mail-to-team',
