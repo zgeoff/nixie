@@ -49,6 +49,11 @@ export const pageFeatures = [
     ...buildFeatureFiles('notices-page'),
   },
   {
+    name: 'vault-page',
+    summary: 'Read the vault and meet its passkey check',
+    ...buildFeatureFiles('vault-page'),
+  },
+  {
     name: 'mcp-servers',
     summary: 'Connect an MCP server, and call its tool',
     ...buildFeatureFiles('mcp-servers'),

@@ -89,6 +89,9 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_PHONE=1 gives nixie its own phone, on a provider in memory.
   const hasPhone = process.env['NIXIE_VERIFY_PHONE'] === '1';
 
+  // A start with NIXIE_VERIFY_VAULT=1 gives nixie a vault, which needs the computer's section.
+  const hasVault = process.env['NIXIE_VERIFY_VAULT'] === '1';
+
   // A start with NIXIE_VERIFY_MCP=1 adds an MCP server to nixie's config: a stand-in on a loopback
   // port, with its own authorization server, that lists one tool.
   const mcp =
@@ -206,6 +209,7 @@ export async function runVerifyHarness(): Promise<void> {
       ...(gateway === null ? [] : buildCodingConfigLines()),
       ...(hasMail ? buildMailConfigLines() : []),
       ...(hasPhone ? buildPhoneConfigLines() : []),
+      ...(hasVault ? ['vault:', '  default_group: household'] : []),
       ...(mcp === null ? [] : buildMcpConfigLines(mcp.mcpURL, mcp.clientID)),
       ...push.configLines,
     ],

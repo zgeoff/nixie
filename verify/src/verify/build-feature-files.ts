@@ -358,6 +358,12 @@ const ownPaths = {
     'apps/server/src/mail/**',
     ...featureSwitch,
   ],
+  'vault-page': [
+    'modules/vault/**',
+    'apps/server/src/vault/**',
+    'apps/web/src/vault/**',
+    'apps/web/src/routes/vault.tsx',
+  ],
   'phone-text': ['modules/phone/**', 'adapters/phone-twilio/**', 'apps/server/src/phone/**'],
   drawing: images,
   'images-page': images,
