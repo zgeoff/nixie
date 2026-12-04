@@ -690,8 +690,8 @@ proposal's body, and never shows the program or a file's contents.
 A mail card whose body has `mailEdit` shows an Edit button beside Approve. Edit opens a field for
 the subject, which a reply leaves out, and a text area for the body, and Cancel edit restores the
 mail as the card showed it. Approve sends the parts that differ from the card as `mail`, so an edit
-that matches the card sends none. Always allow is off while an edit is open, because the rule would
-send the original. When the body has `html`, the card shows it in a sealed frame, as
+that matches the card sends none. Always allow is off while the edit differs from the card, because
+the rule would send the original. When the body has `html`, the card shows it in a sealed frame, as
 [the Gmail card](../connectors/gmail-tools.md#the-card) describes, until the user edits the text.
 The edit then drops the HTML body, and the card says so.
 
