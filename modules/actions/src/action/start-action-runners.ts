@@ -22,6 +22,9 @@ export interface ActionRunnersOptions {
   readonly admitTool?: AdmitTool;
 
   // see ActionAttemptOptions
+  readonly onAttemptEnd?: (actionID: string) => void;
+
+  // see ActionAttemptOptions
   readonly proposalConfig?: ProposalConfig | undefined;
 
   readonly size?: number;
@@ -61,6 +64,7 @@ export function startActionRunners(
           ? {}
           : { readHeldToolPrefixes: options.readHeldToolPrefixes }),
         ...(options.admitTool === undefined ? {} : { admitTool: options.admitTool }),
+        ...(options.onAttemptEnd === undefined ? {} : { onAttemptEnd: options.onAttemptEnd }),
         proposalConfig: options.proposalConfig,
       }),
     onError: options.onError,

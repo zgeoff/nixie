@@ -6,6 +6,8 @@ export type ActionsRecordKind =
   | 'action.reconcile_checked'
   | 'action.held'
   | 'action.released'
+  | 'action.tap_held'
+  | 'action.tap_answered'
   | 'action.unknown_answered';
 
 type ActionsErasableRecordKind =

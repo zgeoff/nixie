@@ -21,6 +21,13 @@ export type {
 
 export { readUnknownOutcomes } from './action/read-unknown-outcomes';
 export { readUnknownWaiting } from './action/read-unknown-waiting';
+export type { TapHeldAction } from './action/read-tap-held-actions';
+export { readTapHeldActions } from './action/read-tap-held-actions';
+export type { ActionArguments } from './action/read-action-arguments';
+export { readActionArguments } from './action/read-action-arguments';
+export { probeActionAwaitingAttempt } from './action/probe-action-awaiting-attempt';
+export { probeTapWaiting } from './action/probe-tap-waiting';
+export { writeTapAnswer } from './action/write-tap-answer';
 export type { UnknownAnswer } from './action/write-unknown-answer';
 export { writeUnknownAnswer } from './action/write-unknown-answer';
 

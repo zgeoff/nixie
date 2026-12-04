@@ -122,6 +122,9 @@ interface ActionTable {
   // 1 for an approved call to a tool that runs inside the turn, which the task's step runs
   readonly runs_in_step: 0 | 1;
   readonly held_by_proposal_id: string | null;
+
+  // 1 while the action waits for its owner's fresh tap, which holds no proposal
+  readonly is_tap_held: 0 | 1;
   readonly unknown_streak: number;
   readonly first_attempt_at: number | null;
   readonly last_attempt_at: number | null;

@@ -12,7 +12,7 @@ import { writeTaskControl } from '@heynixie/tasks/task';
 import { buildTaskSeeder, readTestLeases, useStubHold } from '@heynixie/tasks/test-utils';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
-import { claimAction, runActionAttempt } from '../index';
+import { claimAction, runActionAttempt, writeTapAnswer } from '../index';
 import { buildActionSeeder } from '../test-utils/build-action-seeder';
 import { buildStubConnector } from '../test-utils/build-stub-connector';
 import { buildTestActionsContext } from '../test-utils/build-test-actions-context';
@@ -1627,4 +1627,66 @@ test('it hands the first attempt of an approved action the version of the tool t
   expect(stub.calls.map((call) => [call.pinHash, call.definitionsHash])).toStrictEqual([
     ['pin-2', 'snapshot-2'],
   ]);
+});
+
+test('it holds an action that waits for a tap, runs none of it, and attempts it once the tap is answered', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const queued = await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  const stub = buildStubConnector(() => ({ kind: 'success', result: {} }));
+  const ended: string[] = [];
+
+  const lease = await claimTestAction(ctx.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+  await runActionAttempt(ctx.context, lease, {
+    connectors: new Map([['test.send', stub.connector]]),
+    leaseMs: 60_000,
+    checkAttempt: () => Promise.resolve({ kind: 'tap' }),
+    onAttemptEnd: (actionID) => ended.push(actionID),
+  });
+
+  const held = await readTestAction(ctx.writer, queued.actionID);
+  const claimedWhileHeld = await claimAction(ctx.context, { holder: 'runner-b', leaseMs: 60_000 });
+
+  const answered = await withWriteTransaction(ctx.writer, (tx) =>
+    writeTapAnswer(tx, ctx.context, queued.actionID),
+  );
+
+  const released = await readTestAction(ctx.writer, queued.actionID);
+  const claimedAfter = await claimAction(ctx.context, { holder: 'runner-b', leaseMs: 60_000 });
+
+  expect(stub.calls).toStrictEqual([]);
+  expect(held).toMatchObject({ status: 'pending', is_tap_held: 1, attempt_count: 0 });
+  expect(claimedWhileHeld).toBeNull();
+  expect(answered).toBe(true);
+  expect(released).toMatchObject({ is_tap_held: 0 });
+  expect(claimedAfter).not.toBeNull();
+  expect(ended).toStrictEqual([queued.actionID]);
+});
+
+test('it answers a tap for an action that waits for none with false', async () => {
+  const ctx = await setupTest();
+  const step = await createTestStep(ctx.context);
+
+  const queued = await queueTestAction(ctx.context, {
+    step,
+    tool: 'test.send',
+    actionHash: 'sha256:send-1',
+    arguments: { to: 'team' },
+    decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+  });
+
+  const answered = await withWriteTransaction(ctx.writer, (tx) =>
+    writeTapAnswer(tx, ctx.context, queued.actionID),
+  );
+
+  expect(answered).toBe(false);
 });

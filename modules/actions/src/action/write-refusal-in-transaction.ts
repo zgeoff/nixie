@@ -38,6 +38,19 @@ export async function writeRefusalInTransaction(
     return written.map((record) => record.sequence);
   }
 
+  if (request.step.kind === 'tap') {
+    const tapped = await writeRecordsInTransaction(tx, context.log, [
+      {
+        kind: 'action.tap_held',
+        definitions: context.definitions(),
+        thread: request.attempt.action.task_id,
+        payload: { actionID: request.attempt.action.action_id },
+      },
+    ]);
+
+    return tapped.map((record) => record.sequence);
+  }
+
   await writeActionProposal(
     tx,
     {
