@@ -130,7 +130,8 @@ function EntryRow(props: EntryRowProps): ReactNode {
     <li aria-label={entry.label ?? `Forgotten entry ${entry.account}`} className={row}>
       <strong>{entry.label ?? 'Forgotten entry'}</strong>
       <span className={meta}>
-        {isForgotten ? 'Forgotten' : `Group ${entry.group}`} · {entry.origins.join(', ')}
+        {isForgotten ? 'Forgotten' : `Group ${entry.group}`}
+        {entry.state === 'pending' ? ' · Pending, no sign-in yet' : ''} · {entry.origins.join(', ')}
         {entry.username === null ? '' : ` · ${entry.username}`}
       </span>
       {isForgotten ? null : (

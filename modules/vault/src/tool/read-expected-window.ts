@@ -4,6 +4,7 @@ const windowSchema = z.object({
   account: z.string(),
   origin: z.string(),
   entryVersion: z.number(),
+  group: z.string().optional(),
 });
 
 export type ExpectedWindow = z.infer<typeof windowSchema>;

@@ -13,7 +13,7 @@ export const channelsPartDeclarations: readonly AnyPartDeclaration<ServerPartVal
     // starts the notifier. It starts after the start record, so it sends nothing for earlier ones.
     name: 'push_notices',
     needs: ['inputs', 'server_parts', 'start_record'],
-    uses: ['memory', 'definitions_exports'],
+    uses: ['memory', 'definitions_exports', 'vault'],
     start: async (reader) => {
       const inputs = reader.get('inputs');
       const parts = reader.get('server_parts');
@@ -46,6 +46,7 @@ export const channelsPartDeclarations: readonly AnyPartDeclaration<ServerPartVal
         parts,
         push,
         vapidPrivateKey: privateKey,
+        readUnsettledCount: reader.find('vault')?.service.readUnsettledCount ?? null,
         proposalParts: {
           readMemory: () => reader.find('memory'),
           findPrompts: () => ({

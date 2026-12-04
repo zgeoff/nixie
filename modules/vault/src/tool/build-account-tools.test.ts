@@ -679,7 +679,7 @@ test('it adds no origin when the entry changed after the approval', async () => 
   ]);
 });
 
-test('it declares sign_in and add_origin queued, and add_origin with the effect that always asks', async () => {
+test('it declares the sign-in tools queued, and add_origin with the effect that always asks', async () => {
   const ctx = await setupTest();
 
   const declared = ctx.accounts.tools.map((tool) => [
@@ -692,6 +692,8 @@ test('it declares sign_in and add_origin queued, and add_origin with the effect 
     ['account.list', 'direct', ['note']],
     ['account.inspect', 'direct', ['read']],
     ['account.sign_in', 'queued', ['sign_in']],
+    ['account.sign_up', 'queued', ['account_create']],
+    ['account.rotate', 'queued', ['sign_in']],
     ['account.add_origin', 'queued', ['account_origin']],
   ]);
 });
@@ -701,6 +703,7 @@ test('it hands the guest an inspect request and returns its report', async () =>
 
   ctx.guest.state.fillReply = {
     kind: 'inspected',
+    dump: null,
     ok: true,
     report: { url: 'https://library.example.org/login', frames: [], fields: [], error: null },
   };

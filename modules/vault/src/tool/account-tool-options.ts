@@ -6,14 +6,30 @@ export interface AccountExpectation {
   readonly origin: string;
   readonly url: string;
 
-  // the entry's version when the call was prepared, which the approval covers
+  // the entry's version when the call was prepared, which the approval covers; 0 for a sign-up,
+  // which has no entry yet
   readonly version: number;
+
+  // the short ID of the group a sign-up lands in, which the approval covers; null for any other call
+  readonly group: string | null;
 }
 
 export interface AccountToolOptions {
   readonly service: Pick<
     VaultService,
-    'readEntryFacts' | 'readEntryLabel' | 'readEntries' | 'fillEntry' | 'addOrigin' | 'guard'
+    | 'readEntryFacts'
+    | 'readEntryLabel'
+    | 'readEntries'
+    | 'fillEntry'
+    | 'addOrigin'
+    | 'guard'
+    | 'addEntry'
+    | 'updateEntry'
+    | 'readSignUpGroup'
+    | 'readyEntry'
+    | 'removeUnusedEntry'
+    | 'writeDump'
+    | 'writeFillFailure'
   >;
 
   // what the computer's own tools run on

@@ -266,7 +266,13 @@ function setupTest() {
         sandbox_runner: { cleanupSessions: mock(() => Promise.resolve()) },
         memory: { finishEvidencePurges: finishPurges },
         phone: { bindForget: mock(() => {}) },
-        vault: { service: { bindForget: mock(() => {}) } },
+        vault: {
+          service: {
+            bindForget: mock(() => {}),
+            clearSite: mock(() => Promise.resolve()),
+            removeDump: mock(() => Promise.resolve()),
+          },
+        },
         api_gate: { close: mock(() => Promise.resolve()) },
         log_index: noLogIndex,
       };

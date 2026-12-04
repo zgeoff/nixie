@@ -1,0 +1,135 @@
+import { sortCallResult } from '@heynixie/connectors/computer';
+import type { JSONObject } from '@heynixie/log/records';
+import { JSON_OBJECT_SCHEMA } from '@heynixie/log/records';
+import type { DirectResult } from '@heynixie/tools/definition';
+import { z } from 'zod';
+import type { AttemptRun } from './attempt-run';
+import { buildFillScans } from './build-fill-scans';
+import { createPassword } from './create-password';
+import { passwordRulesSchema } from './password-rules';
+import { pickFillResult } from './pick-fill-result';
+import { refuseAccount } from './refuse-account';
+import { writeFillFailureRecord } from './write-fill-failure-record';
+
+const rotateArguments = z.object({
+  tab: z.string().min(1),
+  account: z.string().min(1),
+  submit: z.string().min(1),
+  passwordRules: passwordRulesSchema.optional(),
+});
+
+const fillTimeoutMs = 60_000;
+
+// The rotate broker. A page that navigated took the new password, so it becomes the entry's secret.
+// A page that stayed did not, and the new password is in no entry, so this call dots it out of its
+// own result and of the dump.
+export async function runRotate(run: AttemptRun): Promise<DirectResult> {
+  const input = rotateArguments.parse(run.attempt.arguments);
+
+  const entry = await run.options.service.readEntryFacts(input.account);
+
+  if (entry === null) {
+    return refuseAccount('UNKNOWN_ACCOUNT', `no account has the ID ${input.account}`);
+  }
+
+  if (entry.state === 'forgotten' || entry.version !== run.expectation.version) {
+    return refuseAccount(
+      'ENTRY_CHANGED',
+      `${input.account} changed after it was approved, so nothing was filled. Ask again`,
+    );
+  }
+
+  if (!entry.isAssistantOwned) {
+    return refuseAccount('NOT_OWN_ACCOUNT', `${input.account} is not an account you made`);
+  }
+
+  const next = createPassword(input.passwordRules);
+
+  const filled = await run.options.service.fillEntry(
+    { account: input.account, expectedVersion: run.expectation.version },
+    (secret) =>
+      run.options.computer.computer.call({
+        timeoutMs: fillTimeoutMs,
+        ...buildFillScans(run.scans, [secret, next], entry.origins),
+        request: {
+          op: 'fill',
+          tab: run.guestTab,
+          expectOrigin: run.expectation.origin,
+          expectURL: run.expectation.url,
+          fields: [
+            { role: 'current_password' as const, value: secret },
+            { role: 'new_password' as const, value: next },
+          ],
+          submit: { element: input.submit },
+        },
+      }),
+  );
+
+  if (filled.kind === 'not_found') {
+    return refuseAccount('UNKNOWN_ACCOUNT', `no account has the ID ${input.account}`);
+  }
+
+  if (filled.kind === 'changed') {
+    return refuseAccount(
+      'ENTRY_CHANGED',
+      `${input.account} changed after it was approved, so nothing was filled. Ask again`,
+    );
+  }
+
+  const sorted = sortCallResult(filled.result);
+
+  if (sorted.kind === 'refused') {
+    return sorted.result;
+  }
+
+  if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
+    return refuseAccount(
+      'COMPUTER_FAILED',
+      'the browser did not answer the fill with a fill reply',
+    );
+  }
+
+  await writeFillFailureRecord(run, {
+    tool: 'account.rotate',
+    account: input.account,
+    reply: sorted.reply,
+    extraSecrets: [next],
+  });
+
+  const result = pickFillResult(sorted.reply, {
+    tool: 'account.rotate',
+    tab: input.tab,
+    account: input.account,
+    isAssistantOwned: true,
+    isMailOn: run.options.isMailOn,
+    ownerName: run.options.ownerName,
+  });
+
+  if (result.result['status'] !== 'changed') {
+    return { ...result, result: removeSecret(result.result, next) };
+  }
+
+  const updated = await run.options.service.updateEntry({
+    account: input.account,
+    group: undefined,
+    password: next,
+    guard: () => Promise.resolve(true),
+  });
+
+  if (updated.kind !== 'updated') {
+    return refuseAccount(
+      'ENTRY_CHANGED',
+      `${input.account} changed while the site took a new password, so the entry no longer holds the password that works. Reset the password through the site, then ask the user to put it in the vault`,
+    );
+  }
+
+  return result;
+}
+
+const dots = '••••••••';
+
+function removeSecret(result: JSONObject, secret: string): JSONObject {
+  const escaped = JSON.stringify(secret).slice(1, -1);
+
+  return JSON_OBJECT_SCHEMA.parse(JSON.parse(JSON.stringify(result).replaceAll(escaped, dots)));
+}

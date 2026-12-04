@@ -20,14 +20,19 @@ export interface RecordErasureRequest {
 
 // The record's runner methods. A forget captures the key of the record, of its place's records, of
 // the start calls that hold its brief, and of what a screen click or an image offer shows. Its
-// children are the images whose bytes it holds.
+// children are the images whose bytes it holds. `removeFiles` deletes its files outside the log.
 export function buildRecordErasable(
   context: APIContext,
   logIndex: LogIndexErasure,
+  removeFiles: (sequence: number) => Promise<void> = () => Promise.resolve(),
 ): Erasable<RecordErasureRequest> {
   return {
     start: (tx, request) => startRecordErasure(tx, context, request),
-    hide: (target) => logIndex.removeRecords([Number(target.targetID)]),
+    hide: async (target) => {
+      await logIndex.removeRecords([Number(target.targetID)]);
+
+      await removeFiles(Number(target.targetID));
+    },
     readChildren: async (tx, target) => {
       const images = await readRecordImageUUIDs(tx, Number(target.targetID));
 
@@ -49,6 +54,8 @@ export function buildRecordErasable(
     cleanIndexes: async (target) => {
       await logIndex.removeRecords([Number(target.targetID)]);
       await logIndex.removeShredded();
+
+      await removeFiles(Number(target.targetID));
     },
     readLegacyOpen: () => readLegacyOpenRecordForgets(context),
   };

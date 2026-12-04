@@ -15,7 +15,7 @@ function setupTest() {
 
   return {
     seen,
-    scans: buildFillScans(scans, 'fern-and-moss-12', ['https://library.example.org']),
+    scans: buildFillScans(scans, ['fern-and-moss-12'], ['https://library.example.org']),
   };
 }
 
@@ -51,4 +51,54 @@ test('it hides the entry secret from the scan of a proxy copy of a request to th
   );
 
   expect(ctx.seen).toStrictEqual(['Host: library.example.org\nContent-Length: 20\n\npassword=']);
+});
+
+test('it hides a secret that the form posts percent-encoded to the entry origin', async () => {
+  const seen: string[] = [];
+
+  const scans = buildFillScans(
+    {
+      scan: () => Promise.resolve({ kind: 'pass' as const }),
+      scanText: (text: string) => {
+        seen.push(text);
+
+        return Promise.resolve({ kind: 'pass' as const });
+      },
+    },
+    ['Ab#c d&e'],
+    ['https://library.example.org'],
+  );
+
+  await scans.scanText(
+    'POST https://library.example.org/login\nhost: library.example.org\n\nold=Ab%23c%20d%26e&new=Ab%23c+d%26e',
+  );
+
+  expect(seen).toStrictEqual([
+    'POST https://library.example.org/login\nhost: library.example.org\n\nold=&new=',
+  ]);
+});
+
+test('it hides each of the secrets of a call that posts two', async () => {
+  const seen: string[] = [];
+
+  const scans = buildFillScans(
+    {
+      scan: () => Promise.resolve({ kind: 'pass' as const }),
+      scanText: (text: string) => {
+        seen.push(text);
+
+        return Promise.resolve({ kind: 'pass' as const });
+      },
+    },
+    ['old-pass-1', 'new-pass-2'],
+    ['https://library.example.org'],
+  );
+
+  await scans.scanText(
+    'POST https://library.example.org/pw\nhost: library.example.org\n\ncurrent=old-pass-1&new=new-pass-2',
+  );
+
+  expect(seen).toStrictEqual([
+    'POST https://library.example.org/pw\nhost: library.example.org\n\ncurrent=&new=',
+  ]);
 });

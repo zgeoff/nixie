@@ -48,7 +48,12 @@ export interface ErasureRunnerValues {
   readonly sandbox_runner: Pick<ServerPartValues['sandbox_runner'], 'cleanupSessions'>;
   readonly memory: Pick<ServerPartValues['memory'], 'finishEvidencePurges'>;
   readonly phone: Pick<ServerPartValues['phone'], 'bindForget'>;
-  readonly vault: { readonly service: Pick<ServerPartValues['vault']['service'], 'bindForget'> };
+  readonly vault: {
+    readonly service: Pick<
+      ServerPartValues['vault']['service'],
+      'bindForget' | 'clearSite' | 'removeDump'
+    >;
+  };
   readonly api_gate: Pick<ServerPartValues['api_gate'], 'close'>;
   readonly log_index: LogIndexErasure;
 }
@@ -133,6 +138,7 @@ export function startErasureRunner(
     ...buildVaultErasable({
       removeCredential: (ref) =>
         parts.vaultSlot.isBound() ? parts.credentials.store.removeVault(ref) : Promise.resolve(),
+      clearSite: (entryID) => reader.find('vault')?.service.clearSite(entryID) ?? Promise.resolve(),
     }),
   });
 
@@ -143,7 +149,11 @@ export function startErasureRunner(
   const forgets = {
     record: runner.register({
       ...recordErasableDescriptor,
-      ...buildRecordErasable(parts.apiContext, logIndex),
+      ...buildRecordErasable(
+        parts.apiContext,
+        logIndex,
+        (sequence) => reader.find('vault')?.service.removeDump(sequence) ?? Promise.resolve(),
+      ),
     }),
     image: runner.register({ ...imageErasableDescriptor, ...buildImageErasable(parts.apiContext) }),
   };

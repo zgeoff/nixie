@@ -5,6 +5,7 @@ import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { pickFillResult } from './pick-fill-result';
 import { refuseAccount } from './refuse-account';
+import { writeFillFailureRecord } from './write-fill-failure-record';
 
 const signInArguments = z.object({
   tab: z.string().min(1),
@@ -38,7 +39,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     (secret) =>
       run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
-        ...buildFillScans(run.scans, secret, entry.origins),
+        ...buildFillScans(run.scans, [secret], entry.origins),
         request: {
           op: 'fill',
           tab: run.guestTab,
@@ -79,7 +80,20 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
+  await writeFillFailureRecord(run, {
+    tool: 'account.sign_in',
+    account: input.account,
+    reply: sorted.reply,
+    extraSecrets: [],
+  });
+
+  // the first sign-in that the site took makes a pending entry ready
+  if (sorted.reply.ok && sorted.reply.isNavigated && entry.state === 'pending') {
+    await run.options.service.readyEntry(input.account);
+  }
+
   return pickFillResult(sorted.reply, {
+    tool: 'account.sign_in',
     tab: input.tab,
     account: input.account,
     isAssistantOwned: entry.isAssistantOwned,

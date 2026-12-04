@@ -42,6 +42,12 @@ export interface HarnessParts {
   readonly readToolNames: () => readonly string[];
 }
 
+const signInToolNames: ReadonlySet<string> = new Set([
+  'account.sign_in',
+  'account.sign_up',
+  'account.rotate',
+]);
+
 export function registerHarnessOperations(
   link: HarnessLink,
   context: TasksContext,
@@ -155,15 +161,16 @@ export function registerHarnessOperations(
     return added.account;
   });
 
-  // The owner's approval of each pending account.sign_in call, which a journey cannot give with a
-  // passkey: the action queue then runs the sign-in as it runs any approved call.
+  // The owner's approval of each pending account.sign_in, account.sign_up and account.rotate call,
+  // which a journey cannot give with a passkey: the action queue then runs the call as it runs any
+  // approved call.
   link.registerOperation('approveSignIn', schemas.approveSignIn, async () => {
     const pending = await readPendingActionProposals(context.log, context.clock.now());
 
-    const waiting = pending.filter((proposal) => proposal.tool === 'account.sign_in');
+    const waiting = pending.filter((proposal) => signInToolNames.has(proposal.tool));
 
     if (waiting.length === 0) {
-      throw new Error('no call of account.sign_in waits for an answer');
+      throw new Error('no call of an account sign-in, sign-up or rotate waits for an answer');
     }
 
     for (const proposal of waiting) {

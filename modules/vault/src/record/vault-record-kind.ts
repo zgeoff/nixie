@@ -6,9 +6,17 @@ export type VaultRecordKind =
   | 'vault.secret_changed'
   | 'vault.group_changed'
   | 'vault.origin_added'
-  | 'vault.revealed';
+  | 'vault.entry_ready'
+  | 'vault.entry_unsettled'
+  | 'vault.revealed'
+  | 'account.fill_failed';
+
+type VaultErasableRecordKind = 'account.fill_failed';
 
 declare module '@heynixie/log/records' {
   // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kinds above to the registry
   interface RecordKinds extends Record<VaultRecordKind, true> {}
+
+  // oxlint-disable-next-line typescript/no-empty-interface -- the merge adds the kind above to the registry
+  interface ErasableRecordKinds extends Record<VaultErasableRecordKind, true> {}
 }

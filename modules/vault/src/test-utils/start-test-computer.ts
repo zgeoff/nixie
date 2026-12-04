@@ -5,11 +5,17 @@ import { buildStubSandboxAdapter } from '@heynixie/connectors/test-utils';
 import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
 import { runComputerGuest } from '@heynixie/wire/computer';
 
-// What the stand-in guest answers: the tab it shows, and the reply to a fill
+// What the stand-in guest answers: the tab it shows, and the replies to a fill and to an inspect
 export interface TestGuestState {
   origin: string;
   url: string;
   fillReply: ComputerReply;
+
+  // the reply to an inspect request, which asks for a page dump; null answers with the fill reply
+  inspectReply: ComputerReply | null;
+
+  // when set, answers a fill from the request itself, such as a page that echoes what it got
+  answerFill: ((request: Extract<ComputerRequest, { op: 'fill' }>) => ComputerReply) | null;
 
   // while set, a fill waits for it before the guest answers, so the computer stays in use
   holdFill: Promise<void> | null;
@@ -22,9 +28,16 @@ export interface TestGuestState {
 // real guest has its own browser tests, so this one only records what the server sent it.
 export async function startTestComputer(
   log: ComputerToolOptions['log'],
-  initial: Pick<TestGuestState, 'origin' | 'url' | 'fillReply'>,
+  initial: Pick<TestGuestState, 'origin' | 'url' | 'fillReply'> &
+    Partial<Pick<TestGuestState, 'inspectReply' | 'answerFill'>>,
 ) {
-  const state: TestGuestState = { ...initial, holdFill: null, requests: [] };
+  const state: TestGuestState = {
+    inspectReply: null,
+    answerFill: null,
+    ...initial,
+    holdFill: null,
+    requests: [],
+  };
 
   const adapter = buildStubSandboxAdapter(async (stdin, stdout) => {
     await runComputerGuest(
@@ -92,7 +105,17 @@ async function answer(state: TestGuestState, request: ComputerRequest): Promise<
     return { kind: 'origin', ok: true, origin: state.origin, url: state.url };
   }
 
+  if (request.op === 'clearSite') {
+    return { kind: 'cleared', ok: true };
+  }
+
+  if (request.op === 'inspect' && state.inspectReply !== null) {
+    return state.inspectReply;
+  }
+
   await state.holdFill;
 
-  return state.fillReply;
+  return request.op === 'fill' && state.answerFill !== null
+    ? state.answerFill(request)
+    : state.fillReply;
 }

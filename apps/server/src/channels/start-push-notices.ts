@@ -24,6 +24,9 @@ export interface PushNoticesOptions {
   // the VAPID private key, which the secrets file holds
   readonly vapidPrivateKey: string;
 
+  // how many pending vault entries went past their notice time; absent with no vault
+  readonly readUnsettledCount: (() => Promise<number>) | null;
+
   // the memory and prompts that the digest's items read, as the API's own approval calls get them
   readonly proposalParts: Parameters<typeof buildProposalCoreDeps>[1];
 }
@@ -54,6 +57,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
   await parts.cleanup.defer(() => proxy.stop());
 
   const pushFetch = makePushFetch(`http://127.0.0.1:${String(proxy.port)}`);
+  const readUnsettled = options.readUnsettledCount;
 
   const notifier = startNotifier({
     clock: context.clock,
@@ -77,6 +81,7 @@ export async function startPushNotices(options: PushNoticesOptions): Promise<voi
         log: context.log,
         readApprovalCount: () =>
           readNoticeApprovalCount(context, deps, options.proposalParts.readMemory),
+        readUnsettledCount: readUnsettled,
         isSpendOn: parts.spendContext !== null,
       }),
     isPresent: (withinMs) => context.clients.presence.isPresent(withinMs),

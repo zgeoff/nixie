@@ -15,10 +15,11 @@ async function setupTest() {
         log: api.context.log,
         definitions: () => api.context.definitions(),
       }).writeAsked({ reason: 'a CAPTCHA blocks the sign-in' }),
-    readState: (approvalCount: number) =>
+    readState: (approvalCount: number, unsettledCount: number | null = null) =>
       readNoticeState({
         log: api.context.log,
         readApprovalCount: () => Promise.resolve(approvalCount),
+        readUnsettledCount: unsettledCount === null ? null : () => Promise.resolve(unsettledCount),
         isSpendOn: false,
       }),
   };
@@ -49,4 +50,11 @@ test('#readNoticeState counts nothing when nothing waits', async () => {
   const state = await ctx.readState(0);
 
   expect(state).toStrictEqual({ count: 0, isStopStanding: false });
+});
+
+test('#readNoticeState counts the pending vault entries beside the other items', async () => {
+  const ctx = await setupTest();
+  const state = await ctx.readState(2, 3);
+
+  expect(state.count).toBe(5);
 });

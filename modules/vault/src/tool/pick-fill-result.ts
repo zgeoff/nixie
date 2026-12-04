@@ -2,9 +2,12 @@ import type { DirectResult } from '@heynixie/tools/definition';
 import type { FillReply } from '@heynixie/wire/computer';
 import { match } from 'ts-pattern';
 import { buildFilledMessage } from './build-filled-message';
+import { buildRotateFilledMessage } from './build-rotate-filled-message';
+import { buildSignUpFilledMessage } from './build-sign-up-filled-message';
 import { refuseAccount } from './refuse-account';
 
 export interface FillResultFacts {
+  readonly tool: 'account.sign_in' | 'account.sign_up' | 'account.rotate';
   readonly tab: string;
   readonly account: string;
   readonly isAssistantOwned: boolean;
@@ -20,8 +23,13 @@ export function pickFillResult(reply: FillReply, facts: FillResultFacts): Direct
     return pickRefusal(reply, facts);
   }
 
-  const status = match({ isNavigated: reply.isNavigated, hasPasswordField: reply.hasPasswordField })
+  const status = match({
+    tool: facts.tool,
+    isNavigated: reply.isNavigated,
+    hasPasswordField: reply.hasPasswordField,
+  })
     .with({ isNavigated: false }, () => 'filled' as const)
+    .with({ tool: 'account.rotate' }, () => 'changed' as const)
     .with({ hasPasswordField: true }, () => 'next_step' as const)
     .otherwise(() => 'signed_in' as const);
 
@@ -39,7 +47,7 @@ export function pickFillResult(reply: FillReply, facts: FillResultFacts): Direct
         result: {
           status,
           ...page,
-          message: buildFilledMessage(facts),
+          message: pickFilledMessage(facts),
           ...(reply.report === null ? {} : { report: reply.report }),
         },
       }
@@ -73,7 +81,7 @@ function pickRefusal(
     .with('no_field', () =>
       refuseAccount(
         'NO_FIELD',
-        'the page holds no field that the sign-in may fill, so nothing was filled. The report says why each field was skipped',
+        'the page holds no field that the fill may use, so nothing was filled. The report says why each field was skipped',
         fields,
       ),
     )
@@ -105,5 +113,13 @@ function pickRefusal(
         fields,
       ),
     )
+    .exhaustive();
+}
+
+function pickFilledMessage(facts: FillResultFacts): string {
+  return match(facts.tool)
+    .with('account.sign_in', () => buildFilledMessage(facts))
+    .with('account.sign_up', () => buildSignUpFilledMessage(facts))
+    .with('account.rotate', () => buildRotateFilledMessage())
     .exhaustive();
 }

@@ -1,6 +1,7 @@
 // Generated from the erasable descriptors: write it again with
 // `bun run --cwd apps/server forgettable-kinds`, never by hand.
 export const forgettableKinds = [
+  'account.fill_failed',
   'action.outcome',
   'action.queued',
   'action.reconcile_checked',

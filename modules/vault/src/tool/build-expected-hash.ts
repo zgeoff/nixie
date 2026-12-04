@@ -30,5 +30,6 @@ export function buildExpectedWindow(call: ExpectedCall): JSONObject {
     account: call.account,
     origin: call.expectation.origin,
     entryVersion: call.expectation.version,
+    ...(call.expectation.group === null ? {} : { group: call.expectation.group }),
   };
 }

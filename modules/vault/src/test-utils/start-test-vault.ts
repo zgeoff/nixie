@@ -81,6 +81,7 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
     ...vaultEntryErasableDescriptor,
     ...buildVaultErasable({
       removeCredential: (ref: VaultCredentialRef) => store.removeVault(ref),
+      clearSite: (entryID) => service.clearSite(entryID),
     }),
   });
 

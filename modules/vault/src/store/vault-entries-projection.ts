@@ -3,6 +3,8 @@ import type { Projection } from '@heynixie/log/records';
 import { z } from 'zod';
 import { vaultEntryErasureKind } from '../erasure/vault-entry-erasure-kind';
 import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
+import { vaultEntryReadyCodec } from '../record/vault-entry-ready-codec';
+import { vaultEntryUnsettledCodec } from '../record/vault-entry-unsettled-codec';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
 import { vaultOriginAddedCodec } from '../record/vault-origin-added-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
@@ -37,7 +39,9 @@ export const vaultEntriesProjection: Projection = {
           label_key_id: added.labelKeyID,
           secret_key_id: added.secretKeyID,
           version: 1,
-          state: 'ready',
+          state: added.state ?? 'ready',
+          created_at: record.recordedAt.getTime(),
+          is_noticed: 0,
           removal_counter: 0,
           updated_sequence: record.sequence,
         })
@@ -111,6 +115,32 @@ export const vaultEntriesProjection: Projection = {
         .execute();
 
       return [changed.entryID];
+    }
+
+    if (record.kind === vaultEntryReadyCodec.kind) {
+      const ready = vaultEntryReadyCodec.decode(record.payload);
+
+      await tables
+        .updateTable('vault_entries')
+        .set({ state: 'ready', updated_sequence: record.sequence })
+        .where('entry_id', '=', ready.entryID)
+        .where('state', '=', 'pending')
+        .execute();
+
+      return [ready.entryID];
+    }
+
+    if (record.kind === vaultEntryUnsettledCodec.kind) {
+      const unsettled = vaultEntryUnsettledCodec.decode(record.payload);
+
+      await tables
+        .updateTable('vault_entries')
+        .set({ is_noticed: 1, updated_sequence: record.sequence })
+        .where('entry_id', '=', unsettled.entryID)
+        .where('state', '=', 'pending')
+        .execute();
+
+      return [unsettled.entryID];
     }
 
     if (record.kind === erasureStartedCodec.kind) {
