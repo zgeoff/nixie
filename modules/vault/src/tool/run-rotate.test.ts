@@ -221,6 +221,36 @@ test('it keeps the old password out of the result, the record and the dump when 
   ]).toStrictEqual([false, false, '••••••••']);
 });
 
+test('it keeps the old password out of a refusal whose report echoes it after the vault password changed', async () => {
+  const ctx = await setupTest();
+  const entry = await ctx.addEntry(true);
+
+  ctx.guest.state.answerFill = async () => {
+    await ctx.api.vault.updateEntry({
+      account: entry.account,
+      group: undefined,
+      password: 'Edited-by-the-user-5521',
+      guard: () => Promise.resolve(true),
+    });
+
+    return {
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'no_field',
+      origin: 'https://library.example.org',
+      hasFilled: false,
+      report: { ...ctx.report, error: `the page said ${ctx.old}` },
+    };
+  };
+
+  const response = await ctx.runCall('account.rotate', entry.input);
+
+  expect([response.kind, JSON.stringify(response).includes(ctx.old)]).toStrictEqual([
+    'refused',
+    false,
+  ]);
+});
+
 test('it refuses NOT_OWN_ACCOUNT before any card for an entry the assistant did not make', async () => {
   const ctx = await setupTest();
   const entry = await ctx.addEntry(false);

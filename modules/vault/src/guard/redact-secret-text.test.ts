@@ -23,6 +23,14 @@ test.each([
 });
 
 test.each([
+  { title: 'HTML', secret: 'tea&', text: 'pw=tea&amp;' },
+  { title: 'JSON', secret: 'tea\\', text: String.raw`pw=tea\\` },
+  { title: 'a URL', secret: 'tea%', text: 'pw=tea%25' },
+])('it dots out whole a password whose last character is escaped for $title', (row) => {
+  expect(redactSecretText(row.text, [row.secret])).toBe('pw=••••••••');
+});
+
+test.each([
   { title: 'with each escape of one character in another case', text: 'pw=caf%C3%a9' },
   { title: 'with the hex digits of one escape in mixed case', text: 'pw=caf%c3%A9' },
   { title: 'form-encoded, with a plus for the space', text: 'pw=caf%C3%a9+au+lait' },
