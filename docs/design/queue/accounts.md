@@ -25,6 +25,9 @@ top of it. With no `vault` section in the deployment config, nixie offers no `ac
 offers no `vault.*` call. The vault's `pending_notice_after` and `dumps_kept` settings belong to
 this design.
 
+Read it to build the second stage of the work item: the `account.*` tools, the broker and the fill
+frame, within the choices under [Builder decides](#builder-decides).
+
 ## Shape
 
 ```mermaid
