@@ -17,6 +17,7 @@ import type { IsOwnerTyped } from '../page/secret-scan';
 import { getPageSession } from '../utils/get-page-session';
 import type { PageView, WebFetchRequest } from '../utils/parse-web-fetch-request';
 import { parseWebFetchRequest } from '../utils/parse-web-fetch-request';
+import type { VaultGuard } from '../utils/vault-guard';
 import { readLinkTarget } from './read-link-target';
 import { readWebFetchPage } from './read-web-fetch-page';
 import type { PageLimits } from './write-web-fetch-page';
@@ -153,6 +154,10 @@ export interface WebFetchToolOptions {
   // whether the exemption of a typed URL covers its redirects
   readonly secretTypedURLCovers: 'named_url' | 'redirects';
 
+  // keeps a vault secret out of a stored page that a later call reads; read at each use, because the
+  // vault starts after this tool
+  readonly readGuard?: () => VaultGuard;
+
   // starts the finder of one call, by its sequence: it finds the short ID of the place that the call's
   // snapshot blocks and that covers a URL, which ends a fetch of it or of a hop
   readonly makeBlockedPlaceFinder?: (
@@ -216,8 +221,10 @@ export function buildWebFetchTool(
     reachesProvider: true,
     resolveDestinations: (input, context) =>
       resolveFetchDestinations(log, getPageSession(context.run).sessionKey, input),
-    run: (call, context) =>
-      runWebFetchCall(
+    run: async (call, context) => {
+      const request = parseWebFetchRequest(call.input);
+
+      const outcome = await runWebFetchCall(
         {
           log,
           readPage,
@@ -240,8 +247,11 @@ export function buildWebFetchTool(
           cacheMs: options.cacheMs,
           reserveImages: context.run.session?.reserveImages ?? null,
         },
-        parseWebFetchRequest(call.input),
-      ),
+        request,
+      );
+
+      return request.kind === 'page' ? redactStoredPage(options.readGuard, outcome) : outcome;
+    },
   };
 }
 
@@ -323,4 +333,17 @@ async function runLinkFetch(
           'page or search showed it, so fetch that page again by its url.',
       }
     : runPageFetch(fetching, url, view, fresh);
+}
+
+// A page that a computer tab stored may hold a secret that was added to the vault after it was
+// stored, so each read of a stored page passes the guard again.
+async function redactStoredPage(
+  readGuard: WebFetchToolOptions['readGuard'],
+  outcome: ToolOutcome,
+): Promise<ToolOutcome> {
+  if (readGuard === undefined || outcome.status !== 'ok') {
+    return outcome;
+  }
+
+  return { ...outcome, result: await readGuard().redactResult(outcome.result) };
 }

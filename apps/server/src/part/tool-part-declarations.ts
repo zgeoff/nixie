@@ -24,6 +24,7 @@ import { buildActions } from '../test-utils/build-actions';
 import { makeProposalHold } from '../test-utils/make-proposal-hold';
 import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
+import { addVaultConnector } from '../vault/add-vault-connector';
 import { startVaultPart } from '../vault/start-vault-part';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
@@ -118,7 +119,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'vault',
     feature: 'vault',
-    needs: ['inputs', 'context'],
+    needs: ['inputs', 'context', 'computer'],
     start: (parts) => {
       const options = parts.get('inputs').options;
 
@@ -128,6 +129,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           credentials: options.credentials,
           vaultSlot: options.vaultSlot,
           bindingKey: options.secrets.fingerprintKey,
+          computer: parts.get('computer'),
         },
         parts.get('context').apiContext,
       );
@@ -205,7 +207,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'actions',
     needs: ['inputs', 'context'],
-    uses: ['computer', 'google_tools', 'phone'],
+    uses: ['computer', 'google_tools', 'phone', 'vault'],
     start: (parts) => {
       const options = parts.get('inputs').options;
       const apiContext = parts.get('context').apiContext;
@@ -224,9 +226,10 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       const mailContext = buildServerMailContext(mail, apiContext, options.log);
       const withMail = addMailConnectors(withCoding, mail, mailContext);
       const withPhone = addPhoneConnectors(withMail, parts.find('phone'));
+      const withVault = addVaultConnector(withPhone, parts.find('vault'));
 
       return Promise.resolve(
-        addGoogleConnectors(withPhone, parts.find('google_tools')?.actions ?? null),
+        addGoogleConnectors(withVault, parts.find('google_tools')?.actions ?? null),
       );
     },
   },
@@ -276,7 +279,12 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
         },
         {
           webFetch: parts.get('web_fetch').tool,
-          computer: parts.find('computer')?.tools ?? [],
+
+          // the account tools drive the computer, so they come with its tools
+          computer: [
+            ...(parts.find('computer')?.tools ?? []),
+            ...(parts.find('vault')?.accounts.tools ?? []),
+          ],
           render: parts.find('render') ?? null,
           coding: buildServerCodingTools(parts.get('context')),
           mail: buildServerMailTools(mailContext, parts.get('web_fetch')),

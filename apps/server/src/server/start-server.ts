@@ -32,6 +32,7 @@ import { isSpendLedgerUpgrade } from '../spend/is-spend-ledger-upgrade';
 import { startSpendChecks } from '../spend/start-spend-checks';
 import type { Cleanup, ServerClock, ServerParts } from '../types';
 import type { VaultSlot } from '../vault/create-vault-slot';
+import { fillVaultLists } from '../vault/fill-vault-lists';
 import { buildCleanup } from './build-cleanup';
 import type { TestCredentialSite } from './build-test-credential-checks';
 import type { ImageSettings } from './create-image-settings';
@@ -111,6 +112,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   fillProposalKinds();
   fillPhoneLists(inputs.config);
   fillMailLists(inputs.config);
+  fillVaultLists(inputs.config);
   fillCodingVocabulary();
 
   const cleanup = buildCleanup();

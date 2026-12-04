@@ -9,5 +9,6 @@ export const vaultRecordTopics = {
   'vault.entry_added': ['vault'],
   'vault.secret_changed': ['vault'],
   'vault.group_changed': ['vault'],
+  'vault.origin_added': ['vault'],
   'vault.revealed': ['vault'],
 } as const satisfies Record<VaultRecordKind, readonly LiveTopic[]>;

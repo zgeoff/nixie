@@ -1,10 +1,14 @@
 import { erasureStartedCodec } from '@heynixie/log/erasure';
 import type { Projection } from '@heynixie/log/records';
+import { z } from 'zod';
 import { vaultEntryErasureKind } from '../erasure/vault-entry-erasure-kind';
 import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
+import { vaultOriginAddedCodec } from '../record/vault-origin-added-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
 import type { VaultTables } from '../types';
+
+const originsSchema = z.array(z.string());
 
 // One row per entry, built from plain fields: no label and no secret. A forget that begins marks the
 // entry forgotten and advances its removal counter, in the transaction that writes the start record,
@@ -28,7 +32,7 @@ export const vaultEntriesProjection: Projection = {
           is_locked: 0,
           is_assistant_owned: added.isAssistantOwned ? 1 : 0,
           origins: JSON.stringify(added.origins),
-          place_id: null,
+          place_id: added.placeID ?? null,
           username: added.username,
           label_key_id: added.labelKeyID,
           secret_key_id: added.secretKeyID,
@@ -60,6 +64,36 @@ export const vaultEntriesProjection: Projection = {
         .execute();
 
       return [changed.entryID];
+    }
+
+    if (record.kind === vaultOriginAddedCodec.kind) {
+      const added = vaultOriginAddedCodec.decode(record.payload);
+
+      const row = await tables
+        .selectFrom('vault_entries')
+        .select('origins')
+        .where('entry_id', '=', added.entryID)
+        .where('state', '!=', 'forgotten')
+        .executeTakeFirst();
+
+      if (row === undefined) {
+        return [];
+      }
+
+      const origins = originsSchema.parse(JSON.parse(row.origins));
+      const next = origins.includes(added.origin) ? origins : [...origins, added.origin];
+
+      await tables
+        .updateTable('vault_entries')
+        .set({
+          origins: JSON.stringify(next),
+          version: added.version,
+          updated_sequence: record.sequence,
+        })
+        .where('entry_id', '=', added.entryID)
+        .execute();
+
+      return [added.entryID];
     }
 
     if (record.kind === vaultGroupChangedCodec.kind) {

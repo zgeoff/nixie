@@ -13,6 +13,9 @@ export const vaultEntryAddedCodec = defineRecordCodec(
     isAssistantOwned: z.boolean(),
     origins: originsSchema,
     username: z.string().nullable(),
+
+    // the trusted place of the first origin's site, which a card entry has none of
+    placeID: z.string().nullable().exactOptional(),
     labelKeyID: z.string(),
     secretKeyID: z.string(),
   }),

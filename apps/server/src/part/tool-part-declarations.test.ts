@@ -14,6 +14,7 @@ import { createTestClient } from '../test-utils/create-test-client';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
 import { writeBootFiles } from '../test-utils/write-boot-files';
 import type { AnyPartDeclaration } from '../types';
+import { createVaultSlot } from '../vault/create-vault-slot';
 import { listImageNeeds } from './list-image-needs';
 import { serverPartDeclarations } from './server-part-declarations';
 import type { ServerPartValues } from './server-part-values';
@@ -52,6 +53,7 @@ async function setupTest() {
         cleanup,
         log: () => {},
         secrets: { ownValues: createOwnValueSet() },
+        vaultSlot: createVaultSlot(),
       },
       adapter: sandboxes.adapter,
       log: testRecorder.log,

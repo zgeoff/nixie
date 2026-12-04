@@ -1,9 +1,9 @@
 import type { BindingRef, CredentialStore } from '@heynixie/credentials';
-import { z } from 'zod';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import type { VaultContext } from '../types';
+import { parseOrigins } from './parse-origins';
 
-export type VaultCredentials = Pick<CredentialStore, 'registerVault' | 'reveal'>;
+export type VaultCredentials = Pick<CredentialStore, 'registerVault' | 'reveal' | 'fill'>;
 
 export type EntryRevealResult =
   | { readonly kind: 'revealed'; readonly password: string }
@@ -13,8 +13,6 @@ export interface EntryRevealRequest {
   readonly account: string;
   readonly device: string;
 }
-
-const originsSchema = z.array(z.string());
 
 // Reveals an entry's secret to a device through the credential store, which checks the entry's
 // removal counter under the lock that a forget takes. A forgotten entry reveals `[secret removed]`.
@@ -34,7 +32,7 @@ export async function revealEntry(
     {
       kind: 'static',
       label: `vault entry ${row.account}`,
-      origins: originsSchema.parse(JSON.parse(row.origins)),
+      origins: parseOrigins(row.origins),
     },
   );
 
