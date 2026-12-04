@@ -37,7 +37,9 @@ export const vaultEntriesProjection: Projection = {
           removal_counter: 0,
           updated_sequence: record.sequence,
         })
-        .onConflict((conflict) => conflict.doNothing())
+
+        // a replay of the same entry is a no-op, and an account that another entry holds throws
+        .onConflict((conflict) => conflict.column('entry_id').doNothing())
         .execute();
 
       return [added.entryID];
