@@ -12,6 +12,7 @@ function setupTest() {
     probeRow: () => Promise.resolve(null),
     probeAction: () => Promise.resolve(null),
     open: () => Promise.resolve(null),
+    probeWanted: (actionID) => Promise.resolve(held.has(actionID)),
     isHeld: (actionID) => held.has(actionID),
     drop: (actionID) => held.delete(actionID),
   };

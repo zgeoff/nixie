@@ -12,7 +12,7 @@ async function setupTest() {
 test('it gives the key back to the action it was held for and to no other', async () => {
   const ctx = await setupTest();
 
-  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key });
+  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key, sequence: 1 });
 
   expect({
     own: ctx.taps.read('action-1')?.entryID,
@@ -23,7 +23,7 @@ test('it gives the key back to the action it was held for and to no other', asyn
 test('it finds no key once the tap lifetime has passed', async () => {
   const ctx = await setupTest();
 
-  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key });
+  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key, sequence: 1 });
 
   ctx.clock.time += tapLifetimeMs;
 
@@ -33,9 +33,9 @@ test('it finds no key once the tap lifetime has passed', async () => {
 test('it drops every key of an entry and names the actions that held them', async () => {
   const ctx = await setupTest();
 
-  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key });
-  ctx.taps.hold('action-2', { entryID: 'entry-1', key: ctx.key });
-  ctx.taps.hold('action-3', { entryID: 'entry-2', key: ctx.key });
+  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key, sequence: 1 });
+  ctx.taps.hold('action-2', { entryID: 'entry-1', key: ctx.key, sequence: 1 });
+  ctx.taps.hold('action-3', { entryID: 'entry-2', key: ctx.key, sequence: 1 });
 
   const dropped = ctx.taps.dropEntry('entry-1');
 
@@ -50,7 +50,7 @@ test('it drops every key of an entry and names the actions that held them', asyn
 test('it lists a key as confirmed only after its answer committed', async () => {
   const ctx = await setupTest();
 
-  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key });
+  ctx.taps.hold('action-1', { entryID: 'entry-1', key: ctx.key, sequence: 1 });
 
   const before = ctx.taps.listConfirmed();
 

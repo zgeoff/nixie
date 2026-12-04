@@ -1,4 +1,3 @@
-import { probeActionWantingTap } from '@heynixie/actions';
 import type { RevokeGuard } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
@@ -41,6 +40,7 @@ import { makeRevokeGuard } from './lock/make-revoke-guard';
 import { readHeldSecrets } from './lock/read-held-secrets';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readPRFSalt } from './lock/read-prf-salt';
+import { readWantedTap } from './lock/read-wanted-tap';
 import { writeEntryLock } from './lock/write-entry-lock';
 import { writeEntryUnlock } from './lock/write-entry-unlock';
 import { writeKeysDestroyed } from './lock/write-keys-destroyed';
@@ -203,37 +203,19 @@ export function createVaultService(context: VaultContext, store: VaultCredential
   const heldTaps = createHeldTaps(context.clock);
   const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
-  // the held key of an action that still has an attempt to open it for; it drops the key of one that
-  // a pause, a stop or a close barred, even when the task has resumed since
-  const readWantedTap = async (actionID: string) => {
-    const tap = heldTaps.read(actionID);
-
-    if (tap === null) {
-      return null;
-    }
-
-    const isWanted = await probeActionWantingTap(context.log.writer.db, actionID, tap.sequence);
-
-    if (!isWanted) {
-      heldTaps.drop(actionID);
-    }
-
-    return isWanted ? tap : null;
-  };
-
   return {
     context,
     backend: createVaultBackend(context, openKeys),
     freshTap: createFreshTapCheck(context, heldTaps),
     holdTap: async (actionID, run) => {
-      const tap = await readWantedTap(actionID);
+      const tap = await readWantedTap(context, heldTaps, actionID);
 
       return tap === null ? run() : openKeys.hold(tap.entryID, tap.key, run);
     },
     readHeldKey: (entryID) => openKeys.readKey(entryID),
     sweepTaps: async () => {
       for (const actionID of heldTaps.listConfirmed()) {
-        await readWantedTap(actionID);
+        await readWantedTap(context, heldTaps, actionID);
       }
     },
 

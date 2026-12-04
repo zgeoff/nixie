@@ -12,6 +12,7 @@ import { readSecretAccount } from '../tool/read-secret-account';
 import type { VaultContext } from '../types';
 import type { HeldTaps } from './create-held-taps';
 import { openSecretKey } from './open-secret-key';
+import { readWantedTap } from './read-wanted-tap';
 
 // The vault's check of a call that needs a fresh tap: a sign_in or a rotate on a locked entry. The
 // call reads its secret only inside an action whose answer carried a PRF output that the server
@@ -105,6 +106,7 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
 
       return null;
     },
+    probeWanted: async (actionID) => (await readWantedTap(context, heldTaps, actionID)) !== null,
     isHeld: (actionID) => heldTaps.read(actionID) !== null,
     drop: (actionID) => heldTaps.drop(actionID),
   };

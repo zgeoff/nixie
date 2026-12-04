@@ -39,7 +39,11 @@ export interface FreshTapCheck {
     request: FreshTapOpening,
   ) => Promise<FreshTapRefusal | null>;
 
-  // whether a tap's result is held for the action
+  // Whether a tap's result is held for the action's next attempt, by the same test that the attempt
+  // itself reads it under: a result that a pause, a stop or a close barred counts as none, and drops.
+  readonly probeWanted: (actionID: string) => Promise<boolean>;
+
+  // whether a tap's result sits in memory for the action, before any check that the action wants it
   readonly isHeld: (actionID: string) => boolean;
 
   // drops what a tap held for the action
