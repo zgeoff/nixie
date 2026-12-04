@@ -49,10 +49,11 @@ in. A count of 1 takes the singular, as in "nixie has 1 thing for you."
 
 The link is the proposals page, whatever the count, and never names an item. The count is the number
 of items the proposals page lists: open proposals, unknown outcomes, an open ask to take over the
-computer, and pending vault entries that waited past `pending_notice_after` with no sign-in. A
-deferred proposal counts again only when it returns. The push payload holds the rendered text, the
-link and whether the notice alerts, and the push service carries it. A test renders every notice the
-notifier can build and checks each against the three sentences.
+computer, and [pending vault entries](../connectors/vault.md#entries-that-wait-for-a-sign-in) that
+waited past `pending_notice_after` with no sign-in. A deferred proposal counts again only when it
+returns. The push payload holds the rendered text, the link and whether the notice alerts, and the
+push service carries it. A test renders every notice the notifier can build and checks each against
+the three sentences.
 
 ## When a notice goes out
 

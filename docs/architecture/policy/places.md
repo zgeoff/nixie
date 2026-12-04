@@ -59,10 +59,10 @@ and an origin: `you`, `proposal`, `card`, `seed` or `nixie_own`. The levels are:
 | `act`     | a call with any effect but `spend`, `account_origin` or `account_create` is allowed, and each such call is recorded |
 | `self`    | one of your own addresses, numbers or handles; allows like `act` with no record                                     |
 
-No level allows `account_origin`, the effect of adding an origin to a
-[vault](../connectors/vault.md#signing-in) entry, because a wrong origin would hand the entry's
-password to another site. No level allows `account_create` either, the effect of signing up for an
-account. `act` does allow `sign_in`, which fills only the entry's own origins.
+No level allows `spend`, `account_origin` or `account_create`. `account_origin` adds an origin to a
+[vault](../connectors/vault.md#signing-in) entry, and a wrong origin would hand the entry's password
+to another site. `account_create` signs the assistant up for an account, and only a rule allows it.
+`act` does allow `sign_in`, which fills only the entry's own origins.
 
 The directory writes `places.added`, `places.changed` and `places.removed`, and `places.acted` and
 `places.narrowed`, which go on the call's thread. Each add, change or removal that the user or a

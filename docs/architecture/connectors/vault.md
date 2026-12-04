@@ -55,10 +55,10 @@ middle leaves a mark, and the vault removes each mark and its key at the next st
 write.
 
 An entry's `account` is a short ID from `createShortID`, the only ID that a call or the model reads.
-The contract has a `card` kind in the shape of the wallet design, with a number, an expiry and a
-code and no origin or username. `vault.add` refuses it with `WALLET_OFF` while nixie has no wallet.
-Two entries never share an `account`: the add draws a new short ID until the entry table holds none
-like it.
+The contract has a `card` kind in the shape of [the wallet design](../../design/queue/wallet.md),
+with a number, an expiry and a code and no origin or username. `vault.add` refuses it with
+`WALLET_OFF` while nixie has no wallet. Two entries never share an `account`: the add draws a new
+short ID until the entry table holds none like it.
 
 ## Groups
 
@@ -254,8 +254,7 @@ The action queue runs the call, and the broker does these in order:
    `NO_FIELD`, `CROSS_ORIGIN_SUBMIT`, `TAB_GONE` or `FAILED`, and carries the report where it helps.
 4. The guest fills each role it finds, presses `submit` and reads the page after.
 
-A sign-in fills the `username`, `email` and `password` roles. A sign-up fills `username` and
-`new_password`, and a rotate fills `current_password` and `new_password`.
+See [the computer's fill op](computer.md#filling-a-sign-in-form) for the roles that each tool fills.
 
 An attempt that ends in a refusal keeps the refusal's code, its sentence and the fill report in the
 reason that the action records, so the assistant reads `CROSS_ORIGIN_SUBMIT` and why each field was
@@ -281,11 +280,9 @@ runs the redaction pass over the whole record before it writes it.
 
 The broker asks the guest to `inspect` with `isDump` set, and writes the dump to
 `debug/fill/<sequence>.tar.zst` in the data folder, named by the sequence of the record, for a
-developer on the server to unpack. It holds the tab's MHTML snapshot with every frame, each frame's
-DOM, the accessibility tree, the URLs the page requested, the console log and the report, and a
-screenshot unless a card field was filled. The guest reads each frame's DOM from a detached copy of
-the page in which every input's value reads as dots and the accessibility tree's text values are
-dotted, and it never edits the live page, so no script of the page sees a dump taken.
+developer on the server to unpack. The dump holds the tab's MHTML snapshot with every frame, each
+frame's DOM, the accessibility tree, the URLs the page requested, the console log, the report and a
+screenshot, as [the page dump](computer.md#the-page-dump) says.
 
 The server runs the redaction pass over every text file before it writes the archive. Each vault
 secret it can read, and each password the fill held when it began, shows as dots, in the clear,
@@ -293,10 +290,10 @@ percent-encoded with hex digits in either case, as a form encodes it, and escape
 The passwords the fill held cover a password a rotate discarded, and an old password that an edit
 replaced in the vault while the browser worked. The result of the call leaves out the same
 passwords. nixie keeps the newest `dumps_kept` dumps. Forgetting the `account.fill_failed` record
-deletes its dump, whether or not the vault is on, and the model never reads one. Forgetting an entry
-stays open while the vault is off, because the browser's cookies and storage for the entry's origins
-can only be cleared with it. The clear reaches the cookies of a parent domain that the browser sends
-to the origin.
+deletes its dump, whether or not the vault is on, as [erasable fields](../core/erasable-fields.md)
+says, and the model never reads one. Forgetting an entry stays open while the vault is off, because
+the browser's cookies and storage for the entry's origins can only be cleared with it. The clear
+reaches the cookies of a parent domain that the browser sends to the origin.
 
 ### Policy and cards
 
@@ -321,8 +318,11 @@ to the origin.
 ### Keeping the secret out of the model's reach
 
 The guard that the vault binds reads each live entry's secret, and skips forgotten and locked
-entries. It dots out a secret of any length, so a short password turns each of its occurrences into
-dots.
+entries. A locked secret is dotted as the [locked entries](../../design/queue/locked-entries.md)
+design says. The guard dots out a secret of any length, so a short password turns each of its
+occurrences into dots. It matches a secret in the clear, percent-encoded with hex digits in either
+case or a plus for a space, and escaped for JSON or HTML. An echo in any other form, such as base64,
+stays as the page wrote it.
 
 - Before a result of an `account.*` or `computer.*` tool reaches the model, the guard replaces each
   secret in its text with dots. A page that `computer.browser_open` stores is dotted before it is

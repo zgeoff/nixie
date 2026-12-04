@@ -7,7 +7,7 @@ nixie forgets each of them through one erasure runner, as
 [forgetting in the memory store](../../architecture/memory/store.md#forgetting) describes. This
 design holds what is left: the vault and locked entries, which still need a kind of their own.
 
-Build the work items of this design.
+Build the `locked_entry` kind with [locked vault entries](https://linear.app/zgeoff/issue/GEO-2814).
 
 ## Terms
 

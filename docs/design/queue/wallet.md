@@ -148,6 +148,8 @@ vault.add({
 // wire lib: the card's additions to the fill frame of the computer guest
 type TotalRequest = { op: 'total'; tab: string }; // → { ok: true; pageTotal: string | null } | tab_gone
 // FillRole gains 'card_number' | 'card_expiry' | 'card_code'
+// InspectRequest.kind gains 'card'. account.inspect takes kind: 'card' to report a checkout's
+//   card fields, and kind defaults to 'password'
 // FillRequest gains frameOrigins: string[], the card's allowed payment frames
 // FillRequest.submit gains expectTotal: string | null: the total the approval bound; null only when
 //   the prepare hook found none, and then the guest clicks with no total check
