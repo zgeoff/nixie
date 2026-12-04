@@ -168,6 +168,29 @@ test('it reads the one unmarked password field of a form with 2 new-password fie
   expect(roles).toStrictEqual(['current_password', 'new_password', 'new_password']);
 });
 
+test.each([
+  { title: 'a marked current-password field', overrides: { name: 'old_pw' } },
+  { title: 'an unmarked password field', overrides: {} },
+])(
+  'it reads the first of 3 unmarked password fields as the current one beside $title in another form',
+  (row) => {
+    const ctx = setupTest();
+
+    const roles = ctx.pick(
+      [
+        ctx.field({ type: 'password', ordinal: 0, formKey: 1, element: 'E1', ...row.overrides }),
+        ctx.field({ type: 'password', ordinal: 1, element: 'E2' }),
+        ctx.field({ type: 'password', ordinal: 2, element: 'E3' }),
+        ctx.field({ type: 'password', ordinal: 3, element: 'E4' }),
+      ],
+      'https://site.test',
+      ['current_password', 'new_password'],
+    );
+
+    expect(roles).toStrictEqual(['current_password', 'new_password', 'new_password']);
+  },
+);
+
 test('it gives the 2 unmarked password fields of a reset page the new_password role only', () => {
   const ctx = setupTest();
 

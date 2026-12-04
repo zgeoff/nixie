@@ -119,8 +119,8 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
 }
 
 // The role of each password input. An input with no mark takes the new role, except the first
-// unmarked one when the caller has both roles, no input is marked current and the form holds 3
-// password inputs or more.
+// unmarked one when the caller has both roles, no input of the submitted form is marked current and
+// that form holds 3 password inputs or more.
 function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole> {
   const roles = new Map<RawField, FillRole>();
 
@@ -139,6 +139,7 @@ function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole
         field.tag === 'input' &&
         (field.type ?? '').toLowerCase() === 'password' &&
         frame.origin === input.topOrigin &&
+        isInSubmittedForm(input, frame, field) &&
         field.isVisible &&
         !field.isDisabled,
     ),
@@ -170,6 +171,12 @@ function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole
   }
 
   return roles;
+}
+
+// A field of a frame below the top one counts as the form's own, because the submit control's form
+// lives in the top frame. A look asks for no form, so every field counts.
+function isInSubmittedForm(input: RolePickInput, frame: FrameFields, field: RawField): boolean {
+  return input.submit === null || frame.frameIndex !== 0 || field.formKey === input.submit.formKey;
 }
 
 const newPasswordMark = /(?:^|[^a-z])(?:new|confirm|repeat|retype|again)/iu;
@@ -231,7 +238,7 @@ function judgeField(
     return skip('form posts to another origin', isRequested);
   }
 
-  if (input.submit !== null && frame.frameIndex === 0 && field.formKey !== input.submit.formKey) {
+  if (!isInSubmittedForm(input, frame, field)) {
     return skip('not in the form of the submit control');
   }
 
