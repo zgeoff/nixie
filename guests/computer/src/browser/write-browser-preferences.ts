@@ -16,7 +16,7 @@ export async function writeBrowserPreferences(profile: string): Promise<void> {
     .then((text) => preferencesSchema.parse(JSON.parse(text)))
     .catch(() => ({}));
 
-  await writeFile(path, JSON.stringify(mergeOff(held)));
+  await writeFile(path, JSON.stringify(buildOffPreferences(held)));
 }
 
 // What the profile never does: offer to save a password or a card, or fill a field of its own
@@ -29,14 +29,17 @@ const offPreferences = {
   payments: { can_make_payment_enabled: false },
 };
 
-function mergeOff(held: Record<string, unknown>): Record<string, unknown> {
+function buildOffPreferences(held: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries([
     ...Object.entries(held).filter(([name]) => !(name in offPreferences)),
-    ...Object.entries(offPreferences).map(([name, off]) => [name, mergeSection(held[name], off)]),
+    ...Object.entries(offPreferences).map(([name, off]) => [
+      name,
+      buildOffSection(held[name], off),
+    ]),
   ]);
 }
 
-function mergeSection(held: unknown, off: unknown): unknown {
+function buildOffSection(held: unknown, off: unknown): unknown {
   const heldSection = preferencesSchema.safeParse(held);
   const offSection = preferencesSchema.safeParse(off);
 

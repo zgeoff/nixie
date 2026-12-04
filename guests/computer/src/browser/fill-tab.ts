@@ -60,7 +60,7 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
     url: liveURL,
     topOrigin: liveOrigin,
     frames,
-    roles: expandRoles(request.fields.map((field) => field.role)),
+    roles: buildFillRoles(request.fields.map((field) => field.role)),
     submit: { formKey: submit.formKey },
   });
 
@@ -104,7 +104,7 @@ function refuse(
 }
 
 // A site may take its email where the caller named a username, and the other way round
-function expandRoles(roles: readonly FillRole[]): readonly FillRole[] {
+function buildFillRoles(roles: readonly FillRole[]): readonly FillRole[] {
   const set = new Set(roles);
 
   if (set.has('username') || set.has('email')) {
