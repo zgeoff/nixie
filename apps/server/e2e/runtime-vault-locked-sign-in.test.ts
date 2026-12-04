@@ -145,11 +145,16 @@ async function setupTest() {
     username,
     taken,
 
-    // every attempt of an action starts with a record, whether or not its form reaches the site
+    // every attempt of the sign-in starts with a record, whether or not its form reaches the site;
+    // the turn's other actions, such as its log, start attempts of their own
     readAttemptCount: async () => {
       const records = await nixie.readRecords();
 
-      return records.filter((record) => record.kind === 'action.attempt_started').length;
+      return records.filter(
+        (record) =>
+          record.kind === 'action.attempt_started' &&
+          record.payload['actionID'] === item.proposal.proposalID,
+      ).length;
     },
     siteURL,
     item,
@@ -487,11 +492,13 @@ test('it holds an approved sign-in for a fresh tap after a restart, and a tap wi
     hasSalt: restarted.resume.prfSalt !== undefined,
     outcome: outcome.payload['status'],
     stillHeld: after.lockedHolds,
+    attempts: await ctx.readAttemptCount(),
   }).toStrictEqual({
     held: [item.proposal.proposalID],
     hasSalt: true,
     outcome: 'failed',
     stillHeld: [],
+    attempts: 1,
   });
 });
 
