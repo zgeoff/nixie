@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { removeBrowserSingletons } from './remove-browser-singletons';
 import { viewport } from './shoot-tab';
 import type { BrowserState, ScanGate } from './types';
+import { writeBrowserPreferences } from './write-browser-preferences';
 
 export interface BrowserLaunch {
   readonly home: string;
@@ -30,6 +31,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
 
   await mkdir(profile, { recursive: true });
   await removeBrowserSingletons(profile);
+  await writeBrowserPreferences(profile);
 
   const isUsed = await stat(marker)
     .then(() => true)
@@ -51,7 +53,8 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     proxy: { server: `http://127.0.0.1:${String(launch.proxyPort)}`, bypass: '<-loopback>' },
     args: [
       '--disable-quic',
-      '--disable-features=WebRtcHideLocalIpsWithMdns',
+      '--password-store=basic',
+      '--disable-features=WebRtcHideLocalIpsWithMdns,PasswordManagerOnboarding,AutofillServerCommunication',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
       ...(launch.isHeadless
