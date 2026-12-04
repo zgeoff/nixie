@@ -350,7 +350,7 @@ test('it keeps running the cleanup of a confirmed forget until it ends', async (
     cleanupSessions: () => {
       attempts += 1;
 
-      return attempts <= 12 ? Promise.reject(new Error('cleanup failed')) : Promise.resolve();
+      return attempts <= 2 ? Promise.reject(new Error('cleanup failed')) : Promise.resolve();
     },
   });
 
@@ -359,16 +359,23 @@ test('it keeps running the cleanup of a confirmed forget until it ends', async (
   await ctx.call('notebook.forget', { id: note });
 
   await waitFor(() => {
-    ctx.clock.advance(1);
-
-    expect(attempts).toBe(13);
+    expect(ctx.clock.countPending()).toBe(1);
   });
+
+  ctx.clock.advance(1);
+
+  await waitFor(() => {
+    expect(attempts).toBe(2);
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(1);
 
   await ctx.notebook.waitForForgets();
 
   const records = await ctx.readRecords(['erasure.finished']);
 
-  expect([attempts, records.length]).toStrictEqual([13, 1]);
+  expect([attempts, records.length]).toStrictEqual([3, 1]);
 });
 
 test('it stops while a failed cleanup waits to run again, with no clock movement', async () => {

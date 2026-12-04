@@ -6,6 +6,7 @@ import { startTestTasks } from '../test-utils/start-test-tasks';
 import type { StartedClaim } from '../types';
 import { conversationTaskID } from '../utils/conversation-task-id';
 import { writeInboxRecords } from './projection/write-inbox-records';
+import type { RunningStep } from './read-running-step';
 import { readRunningStep } from './read-running-step';
 import { waitForStepEnd } from './wait-for-step-end';
 
@@ -24,7 +25,7 @@ async function setupTest() {
     ...tasks,
     stopping,
     reads,
-    startWait: (claim: StartedClaim) => {
+    startWait: (claim: StartedClaim, firstRead?: Promise<RunningStep | null>) => {
       const outcome: { state: 'pending' | 'resolved' | 'rejected' } = { state: 'pending' };
 
       const track = async (): Promise<void> => {
@@ -33,6 +34,10 @@ async function setupTest() {
             context: tasks.context,
             readStep: () => {
               reads.count += 1;
+
+              if (firstRead !== undefined && reads.count === 1) {
+                return firstRead;
+              }
 
               return readRunningStep(tasks.context, conversationTaskID);
             },
@@ -131,5 +136,44 @@ test('it rejects at once when the stop signal aborts', async () => {
 
   await waitFor(() => {
     expect(wait.state).toBe('rejected');
+  });
+});
+
+test('it rejects when the stop signal aborts while the step read is in flight', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedConversationStep(ctx.context);
+
+  const firstRead = Promise.withResolvers<RunningStep | null>();
+  const wait = ctx.startWait(seeded.claim, firstRead.promise);
+
+  await waitFor(() => {
+    expect(ctx.reads.count).toBe(1);
+  });
+
+  ctx.stopping.abort();
+  firstRead.resolve(null);
+
+  await waitFor(() => {
+    expect(wait.state).toBe('rejected');
+  });
+});
+
+test('it resolves when the lease expires while the step read is in flight', async () => {
+  const ctx = await setupTest();
+  const seeded = await seedConversationStep(ctx.context);
+  const running = await readRunningStep(ctx.context, conversationTaskID);
+
+  const firstRead = Promise.withResolvers<RunningStep | null>();
+  const wait = ctx.startWait(seeded.claim, firstRead.promise);
+
+  await waitFor(() => {
+    expect(ctx.reads.count).toBe(1);
+  });
+
+  ctx.clock.advance(60_001);
+  firstRead.resolve(running);
+
+  await waitFor(() => {
+    expect(wait.state).toBe('resolved');
   });
 });

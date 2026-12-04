@@ -46,11 +46,15 @@ export async function waitForStepEnd(wait: StepEndWait): Promise<void> {
 
       const current = await wait.readStep();
 
+      stopping.throwIfAborted();
+
       if (!isSameStep(current, step)) {
         return;
       }
 
-      stopping.throwIfAborted();
+      if (current.expiresAtMs <= wait.context.clock.now()) {
+        continue;
+      }
 
       if (!round.hasCommit) {
         const clock = wait.context.clock;

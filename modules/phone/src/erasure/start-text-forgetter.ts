@@ -31,7 +31,13 @@ export function startTextForgetter(options: TextForgetterOptions): TextForgetter
       if (step !== null) {
         await waitForStepEnd({
           context: options.context,
-          readStep: () => readRunningStep(options.context, thread),
+          readStep: async () => {
+            const running = await readRunningStep(options.context, thread);
+
+            return running?.stepKey === step.stepKey
+              ? { ...running, generation: step.generation }
+              : running;
+          },
           step,
           stopping: stopping.signal,
         });
