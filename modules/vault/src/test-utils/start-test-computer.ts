@@ -120,6 +120,6 @@ async function answer(state: TestGuestState, request: ComputerRequest): Promise<
   await state.holdFill;
 
   return request.op === 'fill' && state.answerFill !== null
-    ? await state.answerFill(request)
+    ? state.answerFill(request)
     : state.fillReply;
 }

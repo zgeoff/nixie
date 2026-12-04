@@ -151,7 +151,7 @@ test('it keeps the discarded new password out of the dump of a rotate that faile
 
   const [name] = await readdir(folder);
 
-  invariant(name, 'a dump was written');
+  invariant(name !== undefined, 'a dump was written');
 
   const packed = await Bun.file(join(folder, name)).bytes();
 
@@ -206,7 +206,7 @@ test('it keeps the old password out of the result, the record and the dump when 
 
   const [name] = await readdir(folder);
 
-  invariant(name, 'a dump was written');
+  invariant(name !== undefined, 'a dump was written');
 
   const packed = await Bun.file(join(folder, name)).bytes();
 

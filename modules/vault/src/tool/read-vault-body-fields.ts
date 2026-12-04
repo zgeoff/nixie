@@ -85,7 +85,8 @@ async function readSignUpFields(
 ): Promise<BodyFields> {
   const window = readExpectedWindow(request.expectWindow);
   const origin = window?.origin ?? '';
-  const label = String(request.input['label'] ?? '');
+  const rawLabel = request.input['label'];
+  const label = typeof rawLabel === 'string' ? rawLabel : '';
 
   const group =
     window?.group === undefined ? undefined : await readGroupByShortID(log.writer.db, window.group);

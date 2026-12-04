@@ -46,7 +46,7 @@ function pickFailureReport(reply: FillReply) {
     return reply.isNavigated ? undefined : reply.report;
   }
 
-  return reply.report === null ? undefined : reply.report;
+  return reply.report ?? undefined;
 }
 
 const dumpTimeoutMs = 60_000;

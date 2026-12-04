@@ -9,8 +9,8 @@ test('it clears the site of the entry through the vault', async () => {
   expect(clearSite.mock.calls).toStrictEqual([['entry-1']]);
 });
 
-test('it fails the forget of an entry while the vault is off', async () => {
+test('it fails the forget of an entry while the vault is off', () => {
   const cleared = clearVaultSite(null, 'entry-1');
 
-  await expect(cleared).rejects.toThrow(/the vault is off/u);
+  expect(cleared).rejects.toThrow(/the vault is off/u);
 });

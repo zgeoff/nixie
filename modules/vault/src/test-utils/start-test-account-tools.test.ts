@@ -16,7 +16,8 @@ test('it reads the secret of an entry that a sign-up made', async () => {
   const tools = await startTestAccountTools();
   const response = await tools.runCall('account.sign_up', tools.signUpInput);
 
-  const account = response.kind === 'success' ? String(response.result['account']) : '';
+  const created = response.kind === 'success' ? response.result['account'] : '';
+  const account = typeof created === 'string' ? created : '';
 
   const secret = await tools.readSecret(account);
 

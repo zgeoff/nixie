@@ -102,7 +102,7 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   if (sorted.kind === 'refused') {
     const refused = redactHeldSecrets(sorted.result, held);
 
-    return isUnsent ? await removeUnsent(run, account, refused) : keepPending(refused, account);
+    return isUnsent ? removeUnsent(run, account, refused) : keepPending(refused, account);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -132,7 +132,7 @@ export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   );
 
   if (!sorted.reply.ok) {
-    return isUnsent ? await removeUnsent(run, account, result) : keepPending(result, account);
+    return isUnsent ? removeUnsent(run, account, result) : keepPending(result, account);
   }
 
   const isReady =

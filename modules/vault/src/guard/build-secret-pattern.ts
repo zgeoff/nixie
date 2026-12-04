@@ -37,23 +37,21 @@ function escapeRegex(text: string): string {
 // Each character as it is or as its UTF-8 bytes percent-encoded, so a URL that escapes only some
 // characters, or writes some escapes in lower case, still matches
 function buildEncodedPattern(secret: string): string {
-  return [...secret]
-    .map((character) => {
-      const escapes = [...new TextEncoder().encode(character)]
-        .map((byte) => `%${buildHexPattern(byte)}`)
-        .join('');
+  return Array.from(secret, (character) => {
+    const escapes = [...new TextEncoder().encode(character)]
+      .map((byte) => `%${buildHexPattern(byte)}`)
+      .join('');
 
-      const plus = character === ' ' ? String.raw`|\+` : '';
+    const plus = character === ' ' ? String.raw`|\+` : '';
 
-      // the escape goes before the character, so a secret that ends in a percent sign matches its
-      // whole escape
-      return `(?:${escapes}${plus}|${escapeRegex(character)})`;
-    })
-    .join('');
+    // the escape goes before the character, so a secret that ends in a percent sign matches its
+    // whole escape
+    return `(?:${escapes}${plus}|${escapeRegex(character)})`;
+  }).join('');
 }
 
 function buildHexPattern(byte: number): string {
-  return [...byte.toString(16).padStart(2, '0')]
-    .map((digit) => (/[a-f]/u.test(digit) ? `[${digit}${digit.toUpperCase()}]` : digit))
-    .join('');
+  return Array.from(byte.toString(16).padStart(2, '0'), (digit) =>
+    /[a-f]/u.test(digit) ? `[${digit}${digit.toUpperCase()}]` : digit,
+  ).join('');
 }

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-export const minPasswordLength = 8;
-export const maxPasswordLength = 64;
+const minPasswordLength = 8;
+const maxPasswordLength = 64;
+
 export const defaultPasswordLength = 24;
 
 // The site's stated rules for a password it takes. Without them the password has 24 characters with

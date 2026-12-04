@@ -505,7 +505,7 @@ test('it dots out a password that the page echoes in the report and in the dump,
 
   const [name] = await readdir(getTestDumpFolder(ctx.api));
 
-  invariant(name, 'a dump was written');
+  invariant(name !== undefined, 'a dump was written');
 
   const packed = await Bun.file(join(getTestDumpFolder(ctx.api), name)).bytes();
 
