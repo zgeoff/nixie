@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import { runProjectionRebuild } from '@heynixie/log/records';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
+import { startLineLog } from '@heynixie/logger';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -28,7 +29,17 @@ async function setupTest() {
     isAssistantOwned: false,
   };
 
+  // the lines the server's own logger writes, as main.ts starts it
+  const lines: string[] = [];
+
+  const lineLog = await startLineLog((line) => {
+    lines.push(line);
+  });
+
   const api = await startTestVault();
+
+  api.defer(lineLog.stop);
+
   const laptop = await createDeviceSession(api.context, 'laptop');
 
   const client = buildTestClient(api.url, laptop.token, origin);
@@ -64,8 +75,8 @@ async function setupTest() {
         passkey: await sign({ kind: 'vault_write', request: { op: 'forget', account } }),
       }),
 
-    // every cell of every table of the database and of the key store, text and bytes alike, and the
-    // lines of the server log, as text that a search can scan
+    // every cell of every table of the database and of the key store, text and bytes alike, the
+    // calls the API logger got and the lines the server's logger wrote, as text that a search can scan
     readEverything: async () => {
       const dumps = [];
 
@@ -87,7 +98,7 @@ async function setupTest() {
         }
       }
 
-      return `${dumps.join('\n')}\n${api.logged.join('\n')}`;
+      return `${dumps.join('\n')}\n${api.logged.join('\n')}\n${lines.join('\n')}`;
     },
 
     // each change of the vault, with a passkey assertion when one is given
