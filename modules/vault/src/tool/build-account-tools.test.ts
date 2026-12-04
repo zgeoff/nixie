@@ -158,6 +158,10 @@ async function setupTest() {
 
     invariant(card, 'a card was written');
 
+    const shortID = card.record.payload['shortID'];
+
+    invariant(typeof shortID === 'string', 'the card has a short ID');
+
     entryChangeReaders.set([probeVaultEntryChanged]);
 
     onTestFinished(() => {
@@ -166,7 +170,7 @@ async function setupTest() {
 
     return runActionProposalAnswer(api.context, {
       answer: 'approve',
-      proposalID: String(card.record.payload['shortID']),
+      proposalID: shortID,
     });
   };
 
