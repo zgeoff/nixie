@@ -3,20 +3,28 @@ export type {
   ComputerFailureReason,
   ComputerFocus,
   ComputerReply,
+  FillRefusalReason,
+  FillReply,
+  FillReport,
   TakeoverNow,
   TakeoverTab,
 } from '../../computer/computer-reply';
 
-export { computerFailureReasons, computerReplySchema } from '../../computer/computer-reply';
+export {
+  computerFailureReasons,
+  computerReplySchema,
+  fillRefusalReasons,
+} from '../../computer/computer-reply';
 
 export type {
   ComputerAct,
   ComputerRequest,
+  FillRole,
   ScreenAct,
   ScreenBinding,
 } from '../../computer/computer-request';
 
-export { computerRequestSchema } from '../../computer/computer-request';
+export { computerRequestSchema, fillRoles } from '../../computer/computer-request';
 export type { ComputerGuestFrame } from '../../computer/decode-computer-guest-frame';
 export { decodeComputerGuestFrame } from '../../computer/decode-computer-guest-frame';
 export { decodeComputerRequest } from '../../computer/decode-computer-request';

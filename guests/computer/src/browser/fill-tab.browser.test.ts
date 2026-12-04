@@ -1,0 +1,369 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
+import { makeStubDriver } from '../screen/make-stub-driver';
+import { makeBrowserHandler } from './make-browser-handler';
+import type { BrowserState } from './types';
+
+async function setupTest() {
+  const html = { headers: { 'Content-Type': 'text/html' } };
+  const secret = 'Zq7-sample-password-41';
+
+  const home = await mkdtemp(join(tmpdir(), 'fill-'));
+
+  const posted: string[] = [];
+  const driven: { state: BrowserState | null } = { state: null };
+
+  const otherSite = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    routes: {
+      '/password-frame': new Response(
+        '<html><body><input type="password" name="pw" /></body></html>',
+        html,
+      ),
+      '/session': {
+        POST: async (request: Request) => {
+          const body = await request.text();
+
+          posted.push(body);
+
+          return new Response('elsewhere', html);
+        },
+      },
+    },
+  });
+
+  const site = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    routes: {
+      '/login': new Response(
+        `<html><title>Sign in</title><body>
+        <form action="/session" method="post">
+          <label for="u">Email address</label><input id="u" name="login" type="text" />
+          <input type="password" name="password" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/session': {
+        POST: async (request: Request) => {
+          const body = await request.text();
+
+          posted.push(body);
+
+          return new Response(null, { status: 303, headers: { Location: '/account' } });
+        },
+      },
+      '/account': new Response(
+        '<html><title>Account</title><body>Signed in as a member</body></html>',
+        html,
+      ),
+      '/first-step': new Response(
+        `<html><title>Step one</title><body>
+        <form action="/second-step" method="get">
+          <input type="email" name="who" /><button type="submit">Next</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/second-step': new Response(
+        `<html><title>Step two</title><body>
+        <form action="/session" method="post"><input type="password" name="password" />
+        <button type="submit">Sign in</button></form></body></html>`,
+        html,
+      ),
+      '/stays': new Response(
+        `<html><title>Stays</title><body>
+        <form action="/session" method="post" onsubmit="event.preventDefault(); document.title = 'Rejected'">
+          <input name="user" type="text" /><input type="password" name="password" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/cross': new Response(
+        `<html><title>Cross</title><body>
+        <form action="http://other.test:${String(otherSite.port)}/session" method="post">
+          <input name="user" type="text" /><input type="password" name="password" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/framed': new Response(
+        `<html><title>Framed</title><body>
+        <form action="/session" method="post" onsubmit="event.preventDefault()"><input name="user" type="text" />
+        <button type="submit">Continue</button></form>
+        <iframe src="http://other.test:${String(otherSite.port)}/password-frame"></iframe>
+        </body></html>`,
+        html,
+      ),
+    },
+  });
+
+  const handle = makeBrowserHandler({
+    home,
+    deniedRanges: [],
+    timeZone: 'UTC',
+    isHeadless: true,
+    gate: { scan: () => Promise.resolve(), scanText: () => Promise.resolve() },
+    checkAddress: () => true,
+    resolveHost: () => Promise.resolve(['127.0.0.1']),
+    screen: {
+      makeDriver: (state) => {
+        driven.state = state;
+
+        return makeStubDriver(state.tabs);
+      },
+      settleMs: 50,
+    },
+  });
+
+  onTestFinished(async () => {
+    await handle.stop();
+    await site.stop(true);
+    await otherSite.stop(true);
+
+    await rm(home, { recursive: true, force: true });
+  });
+
+  const send = (request: ComputerRequest): Promise<ComputerReply> =>
+    handle(
+      request,
+      () => Promise.resolve(),
+      () => Promise.resolve(),
+    );
+
+  const open = async (path: string) => {
+    const url = `http://pages.test:${String(site.port)}${path}`;
+
+    const reply = await send({
+      op: 'open',
+      url,
+      limits: {
+        bodyBytes: 1_000_000,
+        timeoutMs: 20_000,
+        redirects: 5,
+        textBytes: 20_000,
+        imageBytes: 0,
+      },
+      deniedRanges: [],
+    });
+
+    if (reply.kind !== 'page') {
+      throw new Error(`the page did not open: ${JSON.stringify(reply)}`);
+    }
+
+    const submit = /\[(?<id>E\d+) button/u.exec(reply.page.text)?.groups?.['id'] ?? 'E0';
+
+    return { url, origin: new URL(url).origin, submit, tab: reply.tab };
+  };
+
+  const fillRequest = (page: Awaited<ReturnType<typeof open>>): ComputerRequest => ({
+    op: 'fill',
+    tab: page.tab,
+    expectOrigin: page.origin,
+    expectURL: page.url,
+    fields: [
+      { role: 'username', value: 'nix@example.net' },
+      { role: 'password', value: secret },
+    ],
+    submit: { element: page.submit },
+  });
+
+  // each control's value, read in the tab's own frames
+  const readValues = async (): Promise<string[]> => {
+    await send({ op: 'takeoverBegin' });
+
+    const frames = driven.state?.tabs.get('t1')?.page.frames() ?? [];
+
+    const values = await Promise.all(
+      frames.map((frame) =>
+        frame.evaluate(`[...document.querySelectorAll('input')].map((el) => el.value).join('|')`),
+      ),
+    );
+
+    return values.map(String);
+  };
+
+  return { send, open, fillRequest, posted, readValues, site, secret };
+}
+
+test('it fills the username and the password, presses submit and reads the page after', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  expect(reply).toMatchObject({
+    kind: 'filled',
+    origin: page.origin,
+    filled: ['email', 'password'],
+    isNavigated: true,
+    hasPasswordField: false,
+    report: null,
+    page: { url: `${page.origin}/account`, text: expect.stringContaining('Signed in') },
+  });
+
+  expect(ctx.posted).toStrictEqual([`login=nix%40example.net&password=${ctx.secret}`]);
+});
+
+test('it reports a password field on the page after a first step', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/first-step');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  expect(reply).toMatchObject({
+    kind: 'filled',
+    filled: ['email'],
+    isNavigated: true,
+    hasPasswordField: true,
+  });
+});
+
+test('it returns a report when the page stays after the submit', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/stays');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  expect(reply).toMatchObject({
+    kind: 'filled',
+    isNavigated: false,
+    page: { title: 'Rejected' },
+    report: { fields: [{ role: 'username' }, { role: 'password' }] },
+  });
+});
+
+test('it never holds a value in the report of a page that stayed', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/stays');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  const report = reply.kind === 'filled' ? reply.report : null;
+
+  expect(JSON.stringify(report)).not.toContain(ctx.secret);
+});
+
+test('it fills nothing when the live origin is not the expected one', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login');
+
+  const reply = await ctx.send({
+    ...ctx.fillRequest(page),
+    expectOrigin: 'https://elsewhere.test',
+  });
+
+  const values = await ctx.readValues();
+
+  expect([reply, values, ctx.posted]).toStrictEqual([
+    {
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'origin_mismatch',
+      origin: page.origin,
+      report: null,
+    },
+    ['|'],
+    [],
+  ]);
+});
+
+test('it fills nothing when the live address is not the expected one', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login');
+  const reply = await ctx.send({ ...ctx.fillRequest(page), expectURL: `${page.origin}/other` });
+  const values = await ctx.readValues();
+
+  expect([reply.kind === 'fill-refused' ? reply.reason : reply.kind, values]).toStrictEqual([
+    'page_changed',
+    ['|'],
+  ]);
+});
+
+test('it fills nothing when the submit control lost its number', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login');
+  const reply = await ctx.send({ ...ctx.fillRequest(page), submit: { element: 'E99' } });
+  const values = await ctx.readValues();
+
+  expect([reply.kind === 'fill-refused' ? reply.reason : reply.kind, values]).toStrictEqual([
+    'stale_element',
+    ['|'],
+  ]);
+});
+
+test('it fills nothing when the form posts to another origin', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/cross');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([
+    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    values,
+    ctx.posted,
+  ]).toStrictEqual(['cross_origin_submit', ['|'], []]);
+});
+
+test('it never puts the password in a frame of another origin', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/framed');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([reply.kind === 'filled' ? reply.filled : reply.kind, values]).toStrictEqual([
+    ['username'],
+    ['nix@example.net', ''],
+  ]);
+});
+
+test('it reports the frame of another origin as skipped', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/framed');
+  const reply = await ctx.send({ op: 'inspect', tab: page.tab, kind: 'password' });
+
+  expect(reply).toMatchObject({
+    kind: 'inspected',
+    report: {
+      frames: [{ isAllowed: true }, { isAllowed: false }],
+      fields: [
+        { role: 'username', skipped: null },
+        { role: null, skipped: 'frame of another origin', type: 'password' },
+      ],
+    },
+  });
+});
+
+test('it reads the live origin and address of a tab', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/login');
+  const reply = await ctx.send({ op: 'origin', tab: page.tab });
+
+  expect(reply).toStrictEqual({
+    kind: 'origin',
+    ok: true,
+    origin: page.origin,
+    url: page.url,
+  });
+});
+
+test('it refuses a fill for a tab that is gone', async () => {
+  const ctx = await setupTest();
+
+  const reply = await ctx.send({
+    op: 'fill',
+    tab: 't9',
+    expectOrigin: 'https://pages.test',
+    expectURL: 'https://pages.test/',
+    fields: [{ role: 'password', value: 'Zq7-sample-password-41' }],
+    submit: { element: 'E1' },
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'fill-refused',
+    ok: false,
+    reason: 'tab_gone',
+    origin: null,
+    report: null,
+  });
+});

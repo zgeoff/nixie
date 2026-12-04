@@ -78,6 +78,34 @@ const actRequestSchema = z.strictObject({
   submit: z.boolean(),
 });
 
+// Reads the live origin and URL of a tab's top frame, for the decision about an account call
+const originSchema = z.strictObject({ op: z.literal('origin'), tab: z.string() });
+
+// Looks for the fields of a sign-in form and reports the role it would give each. It fills nothing
+// and reads no secret.
+const inspectSchema = z.strictObject({
+  op: z.literal('inspect'),
+  tab: z.string(),
+  kind: z.enum(['password']),
+});
+
+export const fillRoles = ['username', 'email', 'password'] as const;
+export const fillRoleSchema = z.enum(fillRoles);
+
+// The server sends it over the guest's private channel; no tool sends or reads it. The guest fills
+// each role it finds, then clicks the submit control, and refuses it all when the live page is not
+// the one the server read.
+const fillValueSchema = z.strictObject({ role: fillRoleSchema, value: z.string() });
+
+const fillRequestSchema = z.strictObject({
+  op: z.literal('fill'),
+  tab: z.string(),
+  expectOrigin: z.string(),
+  expectURL: z.string(),
+  fields: z.array(fillValueSchema),
+  submit: z.strictObject({ element: z.string() }),
+});
+
 // The window a screen act binds to. tab is the guest's own tab ID, and url the page that tab holds.
 export const screenBindingSchema = z.strictObject({
   windowID: z.string(),
@@ -165,6 +193,9 @@ export const computerRequestSchema = z.discriminatedUnion('op', [
   takeoverBeginSchema,
   takeoverEndSchema,
   actRequestSchema,
+  originSchema,
+  inspectSchema,
+  fillRequestSchema,
   closeSchema,
   downloadSchema,
   runSchema,
@@ -179,3 +210,5 @@ export type ComputerAct = z.infer<typeof actSchema>;
 export type ScreenBinding = z.infer<typeof screenBindingSchema>;
 
 export type ScreenAct = z.infer<typeof screenActSchema>;
+
+export type FillRole = z.infer<typeof fillRoleSchema>;
