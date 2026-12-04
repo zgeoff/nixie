@@ -1013,6 +1013,26 @@ test('#revoke refuses the passkey that holds the last copy of a locked entry', a
   expect(refusal).toMatchObject({ code: 'PASSKEY_NEEDED' });
 });
 
+test('#revoke through the host refuses the passkey that holds the last copy of a locked entry and revokes nothing', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const refusal = await ctx.refusalOf(ctx.locked.hostRevoke(ctx.locked.first));
+  const wrappers = await ctx.locked.readWrapperRows(account);
+
+  expect({
+    refusal,
+    credentials: wrappers.map((wrapper) => wrapper.credential_id),
+    revealed: await ctx.locked.revealPassword(account),
+  }).toMatchObject({
+    refusal: { code: 'PASSKEY_NEEDED' },
+    credentials: [ctx.locked.first.authenticator.credentialID],
+    revealed: ctx.password,
+  });
+});
+
 test('#revoke removes the wrapper of a passkey that holds a copy that is not the last', async () => {
   const ctx = await setupTest();
   const account = await ctx.locked.addEntry();

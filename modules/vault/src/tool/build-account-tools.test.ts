@@ -871,11 +871,25 @@ test('it lists a locked account with its label and no secret', async () => {
     },
   );
 
-  expect(listed).toMatchObject({
-    status: 'ok',
-    result: {
-      accounts: [{ account: ctx.account, label: 'library card', isLocked: true, state: 'ready' }],
+  expect({ listed, hasSecret: JSON.stringify(listed).includes(ctx.password) }).toStrictEqual({
+    listed: {
+      status: 'ok',
+      result: {
+        accounts: [
+          {
+            account: ctx.account,
+            kind: 'password',
+            label: 'library card',
+            group: 'household',
+            isLocked: true,
+            origins: ['https://library.example.org'],
+            username: 'nix@example.net',
+            state: 'ready',
+          },
+        ],
+      },
     },
+    hasSecret: false,
   });
 });
 
@@ -886,13 +900,19 @@ test('it refuses the approval of a sign-in card as a conflict when the entry was
   await ctx.lockEntry();
 
   const answer = await ctx.answerCard();
+  const records = await readRecords(ctx.api.context.log, { afterSequence: 0 });
 
-  expect({ answer, fills: ctx.readFills() }).toStrictEqual({
+  expect({
+    answer,
+    fills: ctx.readFills(),
+    hasSecret: JSON.stringify([answer, records]).includes(ctx.password),
+  }).toStrictEqual({
     answer: {
       status: 'refused',
       code: 'CONFLICT',
       reason: 'the proposal changed since its card showed it',
     },
     fills: [],
+    hasSecret: false,
   });
 });
