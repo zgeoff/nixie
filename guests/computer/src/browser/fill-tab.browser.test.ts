@@ -120,6 +120,33 @@ async function setupTest() {
         </form></body></html>`,
         html,
       ),
+      '/drops-after-first': new Response(
+        `<html><title>Drops</title><body>
+        <form action="/session" method="post">
+          <input name="user" type="text" oninput="document.querySelector('button')?.remove()" />
+          <input type="password" name="password" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/moves-after-first': new Response(
+        `<html><title>Moves</title><body>
+        <form action="/session" method="post">
+          <input name="user" type="text" oninput="history.pushState(null, '', '/moved')" />
+          <input type="password" name="password" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/frame-drops-after-first': new Response(
+        `<html><title>Frame drops</title><body>
+        <form action="/session" method="post">
+          <input name="user" type="text" oninput="frames[0].document.querySelector('input').remove()" />
+          <button type="submit">Sign in</button>
+        </form>
+        <iframe src="/same-origin-frame"></iframe></body></html>`,
+        html,
+      ),
       '/cross': new Response(
         `<html><title>Cross</title><body>
         <form action="http://other.test:${String(otherSite.port)}/session" method="post">
@@ -369,6 +396,45 @@ test('it fills nothing when the submit control disappears after the fields were 
     values,
     ctx.posted,
   ]).toStrictEqual(['stale_element', ['|'], []]);
+});
+
+test('it fills nothing more when the submit control disappears during the fill', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/drops-after-first');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([
+    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    values,
+    ctx.posted,
+  ]).toStrictEqual(['stale_element', ['nix@example.net|'], []]);
+});
+
+test('it fills nothing more when the page moves during the fill', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/moves-after-first');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([
+    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    values,
+    ctx.posted,
+  ]).toStrictEqual(['page_changed', ['nix@example.net|'], []]);
+});
+
+test('it fills nothing more when a marked control leaves its frame during the fill', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/frame-drops-after-first');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([
+    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    values,
+    ctx.posted,
+  ]).toStrictEqual(['stale_element', ['nix@example.net', ''], []]);
 });
 
 test('it fills nothing when the form posts to another origin', async () => {

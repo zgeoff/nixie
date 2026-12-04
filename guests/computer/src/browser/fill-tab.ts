@@ -4,14 +4,16 @@ import invariant from 'tiny-invariant';
 import { toSelector } from './act-on-tab';
 import type { FrameFields, RoleAssignment } from './pick-field-roles';
 import { pickFieldRoles } from './pick-field-roles';
+import type { SubmitFacts } from './read-frame-fields';
 import { readFrameFields, readSubmitFacts, toOrigin } from './read-frame-fields';
 import { readTabPage } from './read-tab-page';
 import type { Tab } from './types';
 
 type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
 
-// Fills the roles a sign-in form holds and presses its submit control, in one action. Any refusal
-// leaves the page as it was. No report, error text or log holds a value.
+// Fills the roles a sign-in form holds and presses its submit control, in one action. A refusal
+// before the first fill leaves the page as it was, and one during the fill fills nothing more and
+// presses nothing. No report, error text or log holds a value.
 export async function fillTab(id: string, tab: Tab, request: FillRequest): Promise<ComputerReply> {
   try {
     return await runFill(id, tab, request);
@@ -35,7 +37,7 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
 
   // Read the fields, then the submit control, then compare the live page with the expected one, so
   // a page that moved while they were read fills nothing. The control is read last so that a page
-  // that dropped it during the field reads is seen here, and read again before the first fill.
+  // that dropped it during the field reads is seen here, and read again before each fill.
   const frames = await readFrameFields(page);
   const submit = await readSubmitFacts(page, selector);
 
@@ -71,18 +73,10 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
   }
 
   const staleReason = await fillAssignments(page, picked.assignments, request.fields, {
-    origin: liveOrigin,
-    confirm: async () => {
-      const again = await readSubmitFacts(page, selector);
-
-      if (page.url() !== request.expectURL) {
-        return 'page_changed';
-      }
-
-      return again?.formKey === submit.formKey && again.formAction === submit.formAction
-        ? null
-        : 'stale_element';
-    },
+    expectOrigin: request.expectOrigin,
+    expectURL: request.expectURL,
+    selector,
+    submit,
   });
 
   if (staleReason !== null) {
@@ -123,24 +117,24 @@ function expandRoles(roles: readonly FillRole[]): readonly FillRole[] {
 
 const fillMark = 'data-nixie-fill';
 
-interface FillGuard {
-  // the origin each frame that takes a value must still have
-  readonly origin: string;
+type StaleReason = 'origin_mismatch' | 'page_changed' | 'stale_element';
 
-  // runs after every control is marked and before any value goes in, and names the refusal when
-  // the page no longer holds the submit control it was read with
-  readonly confirm: () => Promise<'page_changed' | 'stale_element' | null>;
+interface FillGuard {
+  readonly expectOrigin: string;
+  readonly expectURL: string;
+  readonly selector: string;
+  readonly submit: SubmitFacts;
 }
 
-// Marks every control first and checks that it is still the one the fields were read from, in a
-// frame that still has the approved origin. Then confirms the submit control once more and fills
-// each marked control. A failed check fills nothing.
+// Marks every control first, so a control that changed since the read fills nothing. Then checks
+// the page, the submit control and the control's frame right before each fill, and once more before
+// the submit, because the page can change in reply to a fill.
 async function fillAssignments(
   page: Page,
   assignments: readonly RoleAssignment[],
   values: FillRequest['fields'],
   guard: FillGuard,
-): Promise<'page_changed' | 'stale_element' | null> {
+): Promise<StaleReason | null> {
   const frames = page.frames();
 
   const touched = new Set<Frame>();
@@ -156,7 +150,7 @@ async function fillAssignments(
       touched.add(frame);
 
       const isSame: unknown = await frame.evaluate(
-        buildMarkScript(assignment, index, guard.origin),
+        buildMarkScript(assignment, index, guard.expectOrigin),
       );
 
       if (isSame !== true) {
@@ -164,23 +158,23 @@ async function fillAssignments(
       }
     }
 
-    const refusal = await guard.confirm();
-
-    if (refusal !== null) {
-      return refusal;
-    }
-
     for (const [index, assignment] of assignments.entries()) {
       const frame = frames[assignment.frameIndex];
 
       invariant(frame !== undefined, 'the frame was marked a moment ago');
+
+      const refusal = await readStaleReason(page, guard, { frame, index });
+
+      if (refusal !== null) {
+        return refusal;
+      }
 
       await frame
         .locator(`[${fillMark}="${String(index)}"]`)
         .fill(pickValue(values, assignment.role), { timeout: actionTimeoutMs });
     }
 
-    return null;
+    return await readStaleReason(page, guard, null);
   } finally {
     await Promise.all(
       [...touched].map((frame) =>
@@ -205,6 +199,49 @@ function buildMarkScript(assignment: RoleAssignment, index: number, origin: stri
   if (!same(el.getAttribute('id'), ${JSON.stringify(assignment.id)})) return false;
   el.setAttribute('${fillMark}', '${String(index)}');
   return true;
+})()`;
+}
+
+interface MarkedControl {
+  readonly frame: Frame;
+  readonly index: number;
+}
+
+async function readStaleReason(
+  page: Page,
+  guard: FillGuard,
+  control: MarkedControl | null,
+): Promise<StaleReason | null> {
+  // a frame that navigated or closed during a check throws, and holds neither control
+  const submit = await readSubmitFacts(page, guard.selector).catch(() => null);
+
+  const controlState: unknown =
+    control === null
+      ? 'present'
+      : await control.frame
+          .evaluate(buildControlStateScript(control.index, guard.expectOrigin))
+          .catch(() => 'gone');
+
+  const liveURL = page.url();
+
+  if (toOrigin(liveURL) !== guard.expectOrigin || controlState === 'other_origin') {
+    return 'origin_mismatch';
+  }
+
+  if (liveURL !== guard.expectURL) {
+    return 'page_changed';
+  }
+
+  const isSameSubmit =
+    submit?.formKey === guard.submit.formKey && submit.formAction === guard.submit.formAction;
+
+  return isSameSubmit && controlState === 'present' ? null : 'stale_element';
+}
+
+function buildControlStateScript(index: number, origin: string): string {
+  return `(() => {
+  if (location.origin !== ${JSON.stringify(origin)}) return 'other_origin';
+  return document.querySelector('[${fillMark}="${String(index)}"]') ? 'present' : 'gone';
 })()`;
 }
 
