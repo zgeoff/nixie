@@ -95,21 +95,20 @@ Each release job runs only on a push, after every test job passed or was skipped
 
 ```mermaid
 flowchart LR
-  tests[checks, slow tests and images] --> release[release-please]
-  release --> pack[pack]
-  pack --> images[release-images]
+  tests[checks, slow tests, images and pack] --> release[release-please]
+  release --> images[release-images]
   images --> publish[publish]
 ```
 
 1. **release-please.** The shared `release` job opens or updates the release pull request. It
    reports a release only in a passed run that holds the merge of that pull request, and
    `release-images` runs only then.
-2. **`pack`.** `pack` runs on every passed push run, before `release-images`, so a packaging failure
-   stops the release before any image gets its version tag. It reads the version in the tested
-   commit's release manifest and, in a job with no credentials, packs the
+2. **`pack`.** `pack` is a test job that runs on every push run, so a packaging failure stops the
+   run before `release-please` tags anything. It reads the version in the tested commit's release
+   manifest and, in a job with no credentials, packs the
    [Pulumi component](kubernetes.md#the-pulumi-component) and the API contract at that version. It
-   packs a package only when npm holds the package but not that version. It writes the backup
-   image's tag and digest into the component as its backup job's default.
+   writes the backup image's tag and digest into the component as its backup job's default, and
+   outputs each tarball's folder, name, version, file and sha256.
 3. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
    fails while a sandbox package is private. It adds the migration list, the config schema result
    and every image digest to the GitHub release, then gives the version tag to each stored digest:
@@ -118,10 +117,9 @@ flowchart LR
    `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
    `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, so a reader
    that finds it finds every image under its version tag.
-4. **`publish`.** `publish` runs on every passed push run that packed a tarball. It runs in the
-   `release` environment, checks each tarball's sha256, and publishes the tarballs to npm with
-   provenance. It installs nothing, runs on an exact Node version, and skips a version that npm
-   holds already, and a package that npm does not hold yet.
+4. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow on every passed push run. It
+   runs in the `release` environment, checks each tarball's sha256, and publishes the tarballs to
+   npm with provenance. It installs nothing, and skips a version that npm holds already.
 
 The nixie image needs the sandbox digests, so the sandbox images go first. A failed nixie build
 stops the run before the release jobs start, so no release tags a web image that calls an API no
@@ -244,15 +242,16 @@ npm publishes each tarball through trusted publishing, which ties the package to
 `release` environment by the job's own OIDC token, so the repo holds no npm token. The publish job
 runs `npm publish` on the tarball with `--ignore-scripts`, so no package code runs beside the token.
 npm sets up a trusted publisher only on a package that exists, so the publish of a package that npm
-does not hold passes with a warning, and
+does not hold fails until someone creates it, and
 [Releasing](../../runbooks/releasing.md#set-up-a-new-npm-package) holds the steps that create it.
 
 Before the publish job sees a tarball, the pack script checks that the tarball holds the release's
 version and no `catalog:` or `workspace:` version, no TypeScript source, and no import of a module
 the package does not declare. Every relative import in a declaration file carries a `.js` extension,
 so Node's strictest module resolution finds it. For the Kubernetes component, the script also checks
-that the build carries the backup image it was given. Every passed push run asks npm for the release
-manifest's version, so the next push retries a pack or a publish that failed.
+that the build carries the backup image it was given. Every passed push run packs the release
+manifest's version and the shared publish skips what npm holds, so the next push retries a publish
+that failed.
 
 ## Attestations
 
