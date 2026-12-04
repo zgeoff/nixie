@@ -19,7 +19,11 @@ metadata:
 
 ## Departures
 
-None.
+- `breaking-change.yml` compares with `against: base`, not the shared default of the last release,
+  so a breaking change that merged with its `!` never fails a later pull request, which answers only
+  for its own change (principle 4).
+- The `config-schema` job sits in `breaking-change.yml`, not in `pr.yml`, because it reads the pull
+  request title and `pr.yml` does not run on a title edit.
 
 ## The Compose recipe
 
