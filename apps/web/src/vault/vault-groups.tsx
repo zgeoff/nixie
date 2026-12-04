@@ -52,7 +52,7 @@ export function VaultGroups(): ReactNode {
       </h2>
       <ul aria-label="Groups">
         {groups.data.groups.map((group) => (
-          <li key={group.groupID} aria-label={group.name} className={row}>
+          <li key={group.shortID} aria-label={group.name} className={row}>
             <strong>{group.name}</strong>
             <span>
               {group.isDefault ? 'Default · ' : ''}

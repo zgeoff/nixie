@@ -31,35 +31,46 @@ vault does.
 ## What the vault stores
 
 An entry is a password with a label, one or more exact origins, an optional username and a group.
-The plain fields sit in two projections of the `vault.*` records, and the sealed values sit in a
-table that no projection builds:
+The plain fields sit in two projections of the `vault.*` records, and a third table marks keys that
+a write is about to remove:
 
-| Table           | Holds                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `vault_groups`  | one row per live group: its random ID, its name and a default flag                          |
-| `vault_entries` | one row per entry: its IDs, kind, group, origins, username, version, state, removal counter |
-| `vault_sealed`  | the sealed label and the sealed password, by key ID                                         |
+| Table             | Holds                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `vault_groups`    | one row per live group: its random ID, its short ID, its name and a default flag            |
+| `vault_entries`   | one row per entry: its IDs, kind, group, origins, username, version, state, removal counter |
+| `vault_key_marks` | the key IDs that a write made or is about to remove                                         |
 
-The label and the password each get a random key in the key store, and the entry's record names only
-the two key IDs. The server seals each value with AES-GCM under its key and binds the key ID and the
-column into the sealed bytes, so a value copied under another key fails to open. No event record,
-projection row or log line holds a label or a password. A write that does not commit removes the
-keys it made, and a changed password removes its old key after the change commits.
+The label and the password each get a random key ID, and the entry's record names only the two key
+IDs. The key store holds each value itself: the server packs the value with its key ID and its
+column, wraps the bytes with the deployment key, and saves them under the key ID. A value copied
+under another key ID or column fails to open. The database holds no copy of a label or a password,
+so a forget that deletes the two key store rows destroys both for good. No event record, projection
+row or log line holds either.
+
+A write marks each key it makes before it makes it, and the transaction that commits the entry
+clears those marks. A write that does not commit, or that throws, removes its keys. A changed
+password marks its old key in the same transaction, and removes it after the commit. A stop in the
+middle leaves a mark, and the vault removes each mark and its key at the next start, before any
+write.
 
 An entry's `account` is a short ID from `createShortID`, the only ID that a call or the model reads.
-The contract has a `card` kind, and `vault.add` refuses it with `WALLET_OFF` while nixie has no
-wallet.
+The contract has a `card` kind in the shape of the wallet design, with a number, an expiry and a
+code and no origin or username. `vault.add` refuses it with `WALLET_OFF` while nixie has no wallet.
+Two entries never share an `account`: the add draws a new short ID until the entry table holds none
+like it.
 
 ## Groups
 
 A deployment starts with one group, named by `default_group`. The server writes it as a
-`vault.group_added` record and a `vault.group_default_set` record when no group row exists. A group
-name is 1 to 32 lowercase letters, digits and hyphens, unique among live groups.
+`vault.group_added` record and a `vault.group_default_set` record when it starts, once the
+definitions snapshot exists, and only when no group row exists. A group name is 1 to 32 lowercase
+letters, digits and hyphens, unique among live groups. Each group has a short ID from
+`createShortID`, which `vault.groups.list` returns and a rule names.
 
 - An entry added with no group lands in the default group.
 - The default group cannot be removed: `GROUP_IS_DEFAULT`.
 - A group that holds any entry cannot be removed, a forgotten entry included: `GROUP_NOT_EMPTY`.
-- A group removed and added again under the same name gets a new ID.
+- A group removed and added again under the same name gets a new short ID.
 
 ## The calls
 
@@ -112,18 +123,19 @@ carries the entry's removal counter, as a database binding does.
 ## Forgetting an entry
 
 `vault.forget` runs through the erasure runner as the `vault_entry` kind. The start transaction
-captures the label key and the password key, and the `vault_entries` projection folds
-`erasure.started` of that kind: it marks the entry `forgotten`, advances its removal counter and
-raises its version. A rebuild from the records therefore keeps the entry forgotten. The runner then
-waits on the entry's lock, removes both keys and deletes the sealed rows. It registers the erasable
-whether or not the vault is on, so a start that crashed finishes after a restart. The entry's row
-stays, with its origins and username, in the state `forgotten`.
+rechecks the caller's device and captures the label key and the password key, and the
+`vault_entries` projection folds `erasure.started` of that kind: it marks the entry `forgotten`,
+advances its removal counter and raises its version. A rebuild from the records therefore keeps the
+entry forgotten. The runner then waits on the entry's lock, and waits again on every retry, before
+it removes both keys. It registers the erasable whether or not the vault is on, so a start that
+crashed finishes after a restart. The entry's row stays, with its origins and username, in the state
+`forgotten`.
 
 ## Rules
 
-A rule can hold `vaultGroups`, a list of group IDs. A rule that names it matches only a call whose
-`entryGroup` is one of them, and a call on no entry matches no such rule. Removing `vaultGroups`
-from an allow widens it, so the widening check asks for it.
+A rule can hold `vaultGroups`, a list of group short IDs. A rule that names it matches only a call
+whose `entryGroup` is one of them, and a call on no entry matches no such rule. Removing
+`vaultGroups` from an allow widens it, so the widening check asks for it.
 
 ## The vault screen
 

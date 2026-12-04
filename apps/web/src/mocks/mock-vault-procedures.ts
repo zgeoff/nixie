@@ -154,7 +154,7 @@ export const mockVaultProcedures = {
 
       return {
         groups: vaultStore.groups.all().map((group) => ({
-          groupID: group.groupID,
+          shortID: group.shortID,
           name: group.name,
           isDefault: group.isDefault,
           entries: vaultStore.entries.findMany((query) => query.where({ group: group.name }))
@@ -178,11 +178,11 @@ export const mockVaultProcedures = {
         throw options.errors.GROUP_EXISTS();
       }
 
-      const groupID = crypto.randomUUID();
+      const shortID = crypto.randomUUID();
 
-      await vaultStore.groups.create({ groupID, name: input.name });
+      await vaultStore.groups.create({ shortID, name: input.name });
 
-      return { groupID };
+      return { shortID };
     }),
 
     remove: vault.groups.remove.handler(async (options) => {
@@ -237,7 +237,7 @@ export const mockVaultProcedures = {
       for (const other of vaultStore.groups.all()) {
         await vaultStore.groups.update(other, {
           data: (draft) => {
-            draft.isDefault = draft.groupID === group.groupID;
+            draft.isDefault = draft.shortID === group.shortID;
           },
         });
       }

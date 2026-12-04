@@ -1,6 +1,7 @@
 import { startTestAPI } from '@heynixie/api/test-utils';
 import type { BindingRef, CredentialSpec, VaultCredentialRef } from '@heynixie/credentials';
 import { createTestCredentials } from '@heynixie/credentials/test-utils';
+import { createShortID } from '@heynixie/db/database';
 import { buildVaultFeatureProcedures } from '../api/build-vault-feature-procedures';
 import { buildVaultErasable } from '../erasure/build-vault-erasable';
 import { vaultEntryErasableDescriptor } from '../erasure/vault-entry-erasable-descriptor';
@@ -48,6 +49,7 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
         definitions: () => ({ snapshotHash: 'sha256:test' }),
         settings: { defaultGroup: 'household', pendingNoticeAfterMs: 604_800_000, dumpsKept: 50 },
         bindingKey,
+        createShortID,
       };
 
       const service = createVaultService(context, store);
@@ -77,12 +79,13 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
   const handle = api.runner.register({
     ...vaultEntryErasableDescriptor,
     ...buildVaultErasable({
-      log: api.context.log,
       removeCredential: (ref: VaultCredentialRef) => store.removeVault(ref),
     }),
   });
 
   service.bindForget(handle);
+
+  await service.writeDefaultGroup();
 
   return Object.assign(api, {
     vault: service,

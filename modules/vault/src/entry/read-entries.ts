@@ -1,8 +1,6 @@
-import { readRecordKeys } from '@heynixie/log/records';
 import type { Log } from '@heynixie/log/records';
 import { z } from 'zod';
-import { openValue } from '../seal/seal-value';
-import { readSealed } from '../store/read-sealed';
+import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultState, VaultTables } from '../types';
 
 export interface ListedEntry {
@@ -35,29 +33,16 @@ export async function readEntries(
 
   const groups = await db.selectFrom('vault_groups').select(['group_id', 'name']).execute();
 
-  const keys = await readRecordKeys(
-    log,
-    rows.map((row) => row.label_key_id),
-  );
-
   const names = new Map(groups.map((group) => [group.group_id, group.name]));
 
   return Promise.all(
     rows.map(async (row): Promise<ListedEntry> => {
       const state = row.state === 'pending' || row.state === 'ready' ? row.state : 'forgotten';
-      const key = keys.get(row.label_key_id) ?? null;
-
-      const sealed = await readSealed(log, row.label_key_id);
 
       return {
         account: row.account,
         kind: row.kind === 'card' ? 'card' : 'password',
-        label:
-          state === 'forgotten' || key === null || sealed === null
-            ? null
-            : await openValue(key, { keyID: row.label_key_id, column: 'label' }, sealed).catch(
-                () => null,
-              ),
+        label: state === 'forgotten' ? null : await readSealedValue(log, row.label_key_id, 'label'),
         group: names.get(row.group_id) ?? '',
         isLocked: row.is_locked === 1,
         isAssistantOwned: row.is_assistant_owned === 1,

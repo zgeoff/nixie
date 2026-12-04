@@ -2,13 +2,14 @@ import { sql } from 'kysely';
 import type { Migration } from '../types';
 
 // The vault's tables. The groups and the entries are projections of the vault records, and hold no
-// label and no secret. The sealed values sit in a table of their own, under the key IDs that the
-// entries name, so a projection that is rebuilt from the records keeps them.
+// label and no secret: the sealed values sit in the key store, under the key IDs that the entries
+// name. The key marks list the keys that a write made or will remove, for a start to clear.
 export const vaultTablesMigration: Migration = {
-  name: 'create the tables of the vault: its groups, its entries and its sealed values',
+  name: 'create the tables of the vault: its groups, its entries and its key marks',
   up: async (tx) => {
     await sql`create table if not exists vault_groups (
       group_id text primary key,
+      short_id text not null unique,
       name text not null unique,
       is_default integer not null,
       updated_sequence integer not null
@@ -35,9 +36,9 @@ export const vaultTablesMigration: Migration = {
     await sql`create index if not exists vault_entries_by_group
       on vault_entries (group_id)`.execute(tx);
 
-    await sql`create table if not exists vault_sealed (
+    await sql`create table if not exists vault_key_marks (
       key_id text primary key,
-      sealed blob not null
+      marked_at integer not null
     ) strict`.execute(tx);
   },
 };

@@ -129,7 +129,10 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         throwAdminRefusal(refusal, options.errors);
       }
 
-      const result = await service.forgetEntry(options.input.account);
+      const result = await service.forgetEntry(
+        options.input.account,
+        makeAdminGuard(context, caller),
+      );
 
       if (result.kind === 'forgotten') {
         return { erasure: result.erasure };
@@ -221,7 +224,7 @@ export function createVaultProcedures(context: APIContext, service: VaultService
         });
 
         if (result.kind === 'added') {
-          return { groupID: result.groupID };
+          return { shortID: result.shortID };
         }
 
         throw result.kind === 'exists'

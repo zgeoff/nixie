@@ -1120,13 +1120,14 @@ export interface NixieTables {
   };
   readonly vault_groups: {
     readonly group_id: string;
+    readonly short_id: string;
     readonly name: string;
     readonly is_default: number;
     readonly updated_sequence: number;
   };
-  readonly vault_sealed: {
+  readonly vault_key_marks: {
     readonly key_id: string;
-    readonly sealed: Uint8Array<ArrayBuffer>;
+    readonly marked_at: number;
   };
   readonly wake_arrival_cleanup: {
     readonly arrived_seq: number;

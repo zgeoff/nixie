@@ -27,21 +27,25 @@ interface VaultEntryTable {
 
 interface VaultGroupTable {
   readonly group_id: string;
+
+  // the group's short ID, the only ID a rule and the model read
+  readonly short_id: string;
   readonly name: string;
   readonly is_default: number;
   readonly updated_sequence: number;
 }
 
-interface VaultSealedTable {
+// A key that a write made or is about to remove. A start removes each one that is still marked.
+interface VaultKeyMarkTable {
   readonly key_id: string;
-  readonly sealed: Uint8Array<ArrayBuffer>;
+  readonly marked_at: number;
 }
 
 export type VaultTables = CheckedTables<
   Readonly<{
     vault_entries: VaultEntryTable;
     vault_groups: VaultGroupTable;
-    vault_sealed: VaultSealedTable;
+    vault_key_marks: VaultKeyMarkTable;
   }>
 >;
 
@@ -61,6 +65,9 @@ export interface VaultContext {
 
   // keys the digest of a request, so a binding holds no unkeyed hash of a secret
   readonly bindingKey: CryptoKey;
+
+  // makes the short ID of an entry or a group, which the model reads
+  readonly createShortID: () => string;
 }
 
 export function toVaultSettings(config: VaultConfig): VaultSettings {

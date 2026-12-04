@@ -59,7 +59,7 @@ function EntryRow(props: EntryRowProps): ReactNode {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
-  const groupSelect = useRef<HTMLSelectElement>(null);
+  const [group, setGroup] = useState(entry.group);
   const groups = useQuery(nixie.queryUtils.vault.groups.list.queryOptions());
 
   // A reveal always asks for a fresh tap, whatever window is open. The password stays in this
@@ -100,11 +100,10 @@ function EntryRow(props: EntryRowProps): ReactNode {
   const save = useMutation({
     mutationFn: () => {
       const password = passwordInput.current?.value ?? '';
-      const group = groupSelect.current?.value ?? '';
 
       const fields = {
         account: entry.account,
-        ...(group === '' || group === entry.group ? {} : { group }),
+        ...(group === entry.group ? {} : { group }),
         ...(password === '' ? {} : { secret: { password } }),
       };
 
@@ -191,10 +190,16 @@ function EntryRow(props: EntryRowProps): ReactNode {
             save.mutate();
           }}
         >
-          <select aria-label="Group" defaultValue={entry.group} ref={groupSelect}>
-            {(groups.data?.groups ?? []).map((group) => (
-              <option key={group.groupID} value={group.name}>
-                {group.name}
+          <select
+            aria-label="Group"
+            onChange={(event) => {
+              setGroup(event.target.value);
+            }}
+            value={group}
+          >
+            {(groups.data?.groups ?? []).map((option) => (
+              <option key={option.shortID} value={option.name}>
+                {option.name}
               </option>
             ))}
           </select>

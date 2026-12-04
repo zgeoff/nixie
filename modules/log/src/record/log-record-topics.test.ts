@@ -41,12 +41,12 @@ test('it marks the topics of a pause on the started writer', async () => {
 });
 
 test.each(['erasure.started', 'erasure.finished'] as const)(
-  'it marks the memory and notebook topics for %s on the started writer',
+  'it marks the memory, notebook and vault topics for %s on the started writer',
   async (kind) => {
     const ctx = await setupTest();
 
     await ctx.seed.record({ kind, payload: { kind: 'memory_item' } });
 
-    expect(ctx.changes).toStrictEqual([['memory', 'notebook']]);
+    expect(ctx.changes).toStrictEqual([['memory', 'notebook', 'vault']]);
   },
 );

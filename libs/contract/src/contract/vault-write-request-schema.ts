@@ -15,21 +15,43 @@ const originSchema = z
 
 const labelSchema = z.string().min(1).max(200);
 const passwordSchema = z.string().min(1).max(1024);
+const groupFieldSchema = vaultGroupNameSchema.optional();
 
-// The fields of vault.add, which the passkey check binds to as well
-export const vaultAddFieldsSchema = z.object({
-  kind: z.enum(['password', 'card']),
+const vaultPasswordAddSchema = z.object({
+  kind: z.literal('password'),
   label: labelSchema,
   origins: z.array(originSchema).min(1).max(20),
   username: z.string().min(1).max(320).nullable(),
   secret: z.object({ password: passwordSchema }),
 
   // the name of an existing group; the default group when left out
-  group: vaultGroupNameSchema.optional(),
+  group: groupFieldSchema,
 
   // an account you share, which the assistant never rotates or resets
   isAssistantOwned: z.boolean(),
 });
+
+// A card has no origins, no username and no password, as the wallet design sets out. The vault
+// refuses it while nixie has no wallet.
+const vaultCardAddSchema = z.object({
+  kind: z.literal('card'),
+  label: labelSchema,
+  currency: z.string().min(1).max(10).nullable().optional(),
+  secret: z.object({
+    number: z.string().min(1).max(64),
+    expiry: z.string().min(1).max(16),
+    code: z.string().min(1).max(16),
+  }),
+  frameOrigins: z.array(originSchema).max(20).optional(),
+  group: groupFieldSchema,
+  monthlyBudget: z.string().min(1).max(32).optional(),
+});
+
+// The fields of vault.add, which the passkey check binds to as well
+export const vaultAddFieldsSchema = z.discriminatedUnion('kind', [
+  vaultPasswordAddSchema,
+  vaultCardAddSchema,
+]);
 
 export const vaultUpdateFieldsSchema = z
   .object({

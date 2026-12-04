@@ -47,7 +47,7 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
   {
     name: 'context',
     needs: ['inputs'],
-    uses: ['sandbox_adapter', 'notebook', 'computer', 'erasure', 'connections', 'mcp'],
+    uses: ['sandbox_adapter', 'notebook', 'computer', 'erasure', 'connections', 'mcp', 'vault'],
     start: async (parts) => {
       const options = parts.get('inputs').options;
 

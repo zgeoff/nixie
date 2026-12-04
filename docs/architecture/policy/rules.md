@@ -44,7 +44,7 @@ Every field but the outcome is optional, and a field that is missing matches eve
 | `checks`       | Argument checks: an argument path, the operator `eq`, `in` or `matches`, and a value                      |
 | `destinations` | Patterns for the call's destinations                                                                      |
 | `sources`      | Where the call's content came from: `owner`, `own_data`, `task` or `outside`                              |
-| `vaultGroups`  | IDs of [vault](../connectors/vault.md) groups; the rule matches only a call on an entry in one of them    |
+| `vaultGroups`  | Short IDs of [vault](../connectors/vault.md) groups; the rule matches only a call on an entry in one      |
 | `expires`      | When the rule stops matching, as an ISO date and time; a rule with `mandate` needs one                    |
 | `mandate`      | The mandate the rule belongs to                                                                           |
 | `lift`         | On an allow rule: `perAction` dollars and a `budget` ID, as [budgets](budgets.md#lifts) describes         |

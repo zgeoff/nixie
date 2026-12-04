@@ -1,5 +1,6 @@
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
+import type { WriteGuard } from '@heynixie/log/records';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
 import { forgetEntry } from './entry/forget-entry';
@@ -14,6 +15,7 @@ import { writeDefaultGroup } from './group/write-default-group';
 import { writeGroupAdd } from './group/write-group-add';
 import { writeGroupDefault } from './group/write-group-default';
 import { writeGroupRemove } from './group/write-group-remove';
+import { sweepVaultKeys } from './seal/sweep-vault-keys';
 import type { VaultContext } from './types';
 
 // What the vault's procedures and the server use: the calls of the user, the backend that the
@@ -21,6 +23,12 @@ import type { VaultContext } from './types';
 export interface VaultService {
   readonly context: VaultContext;
   readonly backend: ReturnType<typeof createVaultBackend>;
+
+  // writes the deployment's first group, once the definitions snapshot that a record needs exists
+  readonly writeDefaultGroup: () => Promise<void>;
+
+  // removes the keys that a write that stopped left behind; run it before any write starts
+  readonly sweepKeys: () => Promise<readonly string[]>;
   readonly bind: (request: VaultWriteRequest) => Promise<string>;
   readonly readEntries: () => ReturnType<typeof readEntries>;
   readonly readGroups: () => ReturnType<typeof readGroups>;
@@ -30,7 +38,7 @@ export interface VaultService {
   readonly updateEntry: (
     request: Parameters<typeof writeEntryUpdate>[1],
   ) => ReturnType<typeof writeEntryUpdate>;
-  readonly forgetEntry: (account: string) => ReturnType<typeof forgetEntry>;
+  readonly forgetEntry: (account: string, guard: WriteGuard) => ReturnType<typeof forgetEntry>;
   readonly revealEntry: (
     request: Parameters<typeof revealEntry>[2],
   ) => ReturnType<typeof revealEntry>;
@@ -50,44 +58,22 @@ export interface VaultService {
 
 export function createVaultService(context: VaultContext, store: VaultCredentials): VaultService {
   const bound: { handle: ErasureHandle<VaultErasureRequest> | null } = { handle: null };
-  const seeding: { done: Promise<void> | null } = { done: null };
-
-  // The definitions snapshot a record needs is not there when the vault part starts, so the first
-  // call writes the default group. A failed write clears the memo, so the next call tries again.
-  const writeDefaultGroupOnce = async (): Promise<void> => {
-    try {
-      await writeDefaultGroup(context);
-    } catch (error) {
-      seeding.done = null;
-      throw error;
-    }
-  };
-
-  const ensureDefaultGroup = (): Promise<void> => {
-    seeding.done ??= writeDefaultGroupOnce();
-
-    return seeding.done;
-  };
-
-  const afterSeed = async <Result>(run: () => Promise<Result>): Promise<Result> => {
-    await ensureDefaultGroup();
-
-    return run();
-  };
 
   return {
     context,
     backend: createVaultBackend(context),
+    writeDefaultGroup: () => writeDefaultGroup(context),
+    sweepKeys: () => sweepVaultKeys(context),
     bind: (request) => readVaultDigest(context.bindingKey, request),
-    readEntries: () => afterSeed(() => readEntries(context.log)),
-    readGroups: () => afterSeed(() => readGroups(context.log)),
-    addEntry: (request) => afterSeed(() => writeEntryAdd(context, request)),
-    updateEntry: (request) => afterSeed(() => writeEntryUpdate(context, request)),
-    forgetEntry: (account) => forgetEntry(context, bound.handle, account),
+    readEntries: () => readEntries(context.log),
+    readGroups: () => readGroups(context.log),
+    addEntry: (request) => writeEntryAdd(context, request),
+    updateEntry: (request) => writeEntryUpdate(context, request),
+    forgetEntry: (account, guard) => forgetEntry(context, bound.handle, account, guard),
     revealEntry: (request) => revealEntry(context, store, request),
-    addGroup: (request) => afterSeed(() => writeGroupAdd(context, request)),
-    removeGroup: (request) => afterSeed(() => writeGroupRemove(context, request)),
-    setDefaultGroup: (request) => afterSeed(() => writeGroupDefault(context, request)),
+    addGroup: (request) => writeGroupAdd(context, request),
+    removeGroup: (request) => writeGroupRemove(context, request),
+    setDefaultGroup: (request) => writeGroupDefault(context, request),
     bindForget: (handle) => {
       bound.handle = handle;
     },

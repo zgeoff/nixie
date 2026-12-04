@@ -1,24 +1,26 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
-import { readRecordKeys, runProjectionRebuild } from '@heynixie/log/records';
+import { runProjectionRebuild } from '@heynixie/log/records';
+import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { startTestVault } from '../test-utils';
 
 type Client = ReturnType<typeof buildTestClient>;
 
-type VaultAddFields = Omit<Parameters<Client['vault']['add']>[0], 'passkey'>;
-
 type Binding = Parameters<Client['passkeys']['challenge']>[0]['for'];
+
+type Assertion = NonNullable<Parameters<Client['vault']['forget']>[0]['passkey']>;
 
 async function setupTest() {
   const origin = 'https://nixie.example.org';
   const password = 'Zk3-plain-password-77';
   const label = 'forum login of the garden club';
 
-  const addFields: VaultAddFields = {
-    kind: 'password',
+  const addFields = {
+    kind: 'password' as const,
     label,
     origins: ['https://forum.example.org'],
     username: 'sam@example.net',
@@ -61,26 +63,76 @@ async function setupTest() {
         account,
         passkey: await sign({ kind: 'vault_write', request: { op: 'forget', account } }),
       }),
+
+    // every cell of every table of the database and of the key store, text and bytes alike, and the
+    // lines of the server log, as text that a search can scan
     readEverything: async () => {
-      const tables = await sql`
-        select name from sqlite_master where type = 'table' and name not like 'sqlite_%'
-      `.execute(api.writer.db);
-
       const dumps = [];
-      const names = z.object({ name: z.string() }).array().parse(tables.rows);
 
-      for (const table of names) {
-        const rows = await sql`select * from ${sql.table(table.name)}`.execute(api.writer.db);
+      for (const db of [api.writer.db, api.writer.keys]) {
+        const tables = await sql`
+          select name from sqlite_master where type = 'table' and name not like 'sqlite_%'
+        `.execute(db);
 
-        dumps.push(
-          JSON.stringify(rows.rows, (_key, value) =>
-            value instanceof Uint8Array ? 'bytes' : value,
-          ),
-        );
+        const names = z.object({ name: z.string() }).array().parse(tables.rows);
+
+        for (const table of names) {
+          const rows = await sql`select * from ${sql.table(table.name)}`.execute(db);
+
+          dumps.push(
+            JSON.stringify(rows.rows, (_key, value) =>
+              value instanceof Uint8Array ? new TextDecoder('latin1').decode(value) : value,
+            ),
+          );
+        }
       }
 
       return `${dumps.join('\n')}\n${api.logged.join('\n')}`;
     },
+
+    // each change of the vault, with a passkey assertion when one is given
+    writes: {
+      update: (account: string, assertion?: Assertion) =>
+        client.vault.update({ account, group: 'nix', passkey: assertion }),
+      forget: (account: string, assertion?: Assertion) =>
+        client.vault.forget({ account, passkey: assertion }),
+      'groups.add': (_account: string, assertion?: Assertion) =>
+        client.vault.groups.add({ name: 'club', passkey: assertion }),
+      'groups.remove': (_account: string, assertion?: Assertion) =>
+        client.vault.groups.remove({ name: 'nix', passkey: assertion }),
+      'groups.setDefault': (_account: string, assertion?: Assertion) =>
+        client.vault.groups.setDefault({ name: 'nix', passkey: assertion }),
+    },
+    readVaultState: async () => {
+      const listed = await client.vault.list({});
+      const groups = await client.vault.groups.list({});
+
+      return { entries: listed.entries, groups: groups.groups };
+    },
+
+    // an entry and a group put in place with no tap, so a tap's window covers none of the writes
+    addWithoutTap: async () => {
+      await api.vault.addGroup({ name: 'nix', guard: () => Promise.resolve(true) });
+
+      const added = await api.vault.addEntry({
+        label,
+        origins: addFields.origins,
+        username: addFields.username,
+        password,
+        group: undefined,
+        isAssistantOwned: false,
+        guard: () => Promise.resolve(true),
+      });
+
+      invariant(added.kind === 'added', 'the seeded entry is added');
+
+      return added;
+    },
+    groupAdd: async (name: string) =>
+      client.vault.groups.add({
+        name,
+        passkey: await sign({ kind: 'vault_write', request: { op: 'group_add', name } }),
+      }),
     refusalOf: async (call: Promise<unknown>) => {
       try {
         return await call;
@@ -102,6 +154,33 @@ test('it holds neither the password nor the label in the clear anywhere after an
     hasPassword: everything.includes(ctx.password),
     hasLabel: everything.includes(ctx.label),
   }).toStrictEqual({ hasPassword: false, hasLabel: false });
+});
+
+test('it keeps the label and the password of an entry in the key store and in no database table', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.addEntry();
+  const row = await readEntryByAccount(ctx.api.writer.db, added.account);
+  const keys = await readTestRecordKeyRows(ctx.api.writer);
+
+  const tables =
+    await sql`select name from sqlite_master where name like 'vault_%' order by name`.execute(
+      ctx.api.writer.db,
+    );
+
+  expect({
+    keyStoreHoldsBoth: [row?.label_key_id, row?.secret_key_id].map((keyID) =>
+      keys.some((key) => key.key_id === keyID),
+    ),
+    tables: tables.rows,
+  }).toStrictEqual({
+    keyStoreHoldsBoth: [true, true],
+    tables: [
+      { name: 'vault_entries' },
+      { name: 'vault_entries_by_group' },
+      { name: 'vault_groups' },
+      { name: 'vault_key_marks' },
+    ],
+  });
 });
 
 test('it lists an added entry with its label and no password', async () => {
@@ -188,9 +267,19 @@ test('it refuses an assertion for a group change when it is used to forget an en
   expect(outcome).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
 });
 
-test('it refuses a card entry while the wallet is off', async () => {
+test('it refuses a card entry in its documented shape while the wallet is off', async () => {
   const ctx = await setupTest();
-  const outcome = await ctx.refusalOf(ctx.client.vault.add({ ...ctx.addFields, kind: 'card' }));
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.vault.add({
+      kind: 'card',
+      label: 'wallet',
+      currency: 'AUD',
+      secret: { number: '4111111111111111', expiry: '12/30', code: '123' },
+      frameOrigins: [],
+      monthlyBudget: '65.00',
+    }),
+  );
 
   expect(outcome).toMatchObject({ code: 'WALLET_OFF' });
 });
@@ -218,15 +307,19 @@ test('it leaves no key of the entry in the key store after a forget', async () =
   const added = await ctx.addEntry();
   const row = await readEntryByAccount(ctx.api.writer.db, added.account);
 
-  const keyIDs = [row?.label_key_id ?? '', row?.secret_key_id ?? ''];
+  const entryKeyIDs = new Set([row?.label_key_id, row?.secret_key_id]);
 
-  const before = await readRecordKeys(ctx.api.context.log, keyIDs);
+  const countKeys = async () => {
+    const keys = await readTestRecordKeyRows(ctx.api.writer);
+
+    return keys.filter((key) => entryKeyIDs.has(key.key_id)).length;
+  };
+
+  const before = await countKeys();
 
   await ctx.forget(added.account);
 
-  const after = await readRecordKeys(ctx.api.context.log, keyIDs);
-
-  expect({ before: before.size, after: after.size }).toStrictEqual({ before: 2, after: 0 });
+  expect({ before, after: await countKeys() }).toStrictEqual({ before: 2, after: 0 });
 });
 
 test('it refuses to remove the default group, and a group that holds an entry', async () => {
@@ -339,4 +432,72 @@ test('it changes an entry group and its secret, and reveals the new secret', asy
     entries: [{ group: 'nix' }],
     revealed: { password: 'fresh-password-31' },
   });
+});
+
+test.each(['update', 'forget', 'groups.add', 'groups.remove', 'groups.setDefault'] as const)(
+  'it refuses %s with no assertion, and changes nothing',
+  async (write) => {
+    const ctx = await setupTest();
+    const added = await ctx.addWithoutTap();
+    const before = await ctx.readVaultState();
+    const outcome = await ctx.refusalOf(ctx.writes[write](added.account));
+    const after = await ctx.readVaultState();
+
+    expect({ outcome, after }).toMatchObject({
+      outcome: { code: 'PASSKEY_REQUIRED' },
+      after: before,
+    });
+  },
+);
+
+test.each(['update', 'forget', 'groups.add', 'groups.remove', 'groups.setDefault'] as const)(
+  'it refuses %s with an assertion bound to another request, and changes nothing',
+  async (write) => {
+    const ctx = await setupTest();
+    const added = await ctx.addWithoutTap();
+    const before = await ctx.readVaultState();
+
+    const assertion = await ctx.sign({
+      kind: 'vault_write',
+      request: { op: 'group_add', name: 'another-group' },
+    });
+
+    const outcome = await ctx.refusalOf(ctx.writes[write](added.account, assertion));
+    const after = await ctx.readVaultState();
+
+    expect({ outcome, after }).toMatchObject({
+      outcome: { code: 'PASSKEY_FAILED', data: { reason: 'binding' } },
+      after: before,
+    });
+  },
+);
+
+test('it names each group by a short ID that the list returns and a rule can name', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.groupAdd('nix');
+  const listed = await ctx.client.vault.groups.list({});
+
+  expect({
+    added: added.shortID,
+    listed: listed.groups.map((group) => group.shortID),
+  }).toStrictEqual({
+    added: expect.stringMatching(/^[0-9a-z]{10}$/u),
+    listed: [expect.stringMatching(/^[0-9a-z]{10}$/u), added.shortID],
+  });
+});
+
+test('it refuses a reveal challenge for a group change as another request', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.addEntry();
+
+  const assertion = await ctx.sign({
+    kind: 'vault_write',
+    request: { op: 'forget', account: added.account },
+  });
+
+  const outcome = await ctx.refusalOf(
+    ctx.client.vault.reveal({ account: added.account, passkey: assertion }),
+  );
+
+  expect(outcome).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
 });

@@ -18,6 +18,7 @@ export const vaultGroupsProjection: Projection = {
         .insertInto('vault_groups')
         .values({
           group_id: added.groupID,
+          short_id: added.shortID,
           name: added.name,
           is_default: 0,
           updated_sequence: record.sequence,

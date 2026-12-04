@@ -52,6 +52,18 @@ test('it answers FEATURE_OFF to a passkey challenge for a vault change while the
   expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
 });
 
+test('it answers FEATURE_OFF to a passkey challenge for a reveal while the vault is off', async () => {
+  const ctx = await setupTest();
+
+  const challenge = ctx.client.passkeys.challenge({
+    for: { kind: 'locked_answer', account: 'a7q2m9x4kd', op: 'reveal' },
+  });
+
+  await Promise.allSettled([challenge]);
+
+  expect(challenge).rejects.toMatchObject({ code: 'FEATURE_OFF', data: { feature: 'vault' } });
+});
+
 test('it refuses vault.list from a caller with no session when no vault feature is mounted', async () => {
   const ctx = await setupTest();
 

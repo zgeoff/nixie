@@ -31,14 +31,14 @@ test('it is the migration of version 114', () => {
   expect(nixieSchema.migrations.indexOf(vaultTablesMigration) + 1).toBe(114);
 });
 
-test('it creates the sealed table with a key and a blob only', async () => {
+test('it creates the key marks table with a key and a time only', async () => {
   const ctx = await setupTest();
 
   await ctx.upgrade();
 
-  const columns = await ctx.readColumns('vault_sealed');
+  const columns = await ctx.readColumns('vault_key_marks');
 
-  expect(columns).toStrictEqual(['key_id', 'sealed']);
+  expect(columns).toStrictEqual(['key_id', 'marked_at']);
 });
 
 test('it creates the group table', async () => {
@@ -48,7 +48,7 @@ test('it creates the group table', async () => {
 
   const columns = await ctx.readColumns('vault_groups');
 
-  expect(columns).toStrictEqual(['group_id', 'name', 'is_default', 'updated_sequence']);
+  expect(columns).toStrictEqual(['group_id', 'short_id', 'name', 'is_default', 'updated_sequence']);
 });
 
 test('it runs twice with no change', async () => {

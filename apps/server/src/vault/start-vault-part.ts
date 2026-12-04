@@ -1,4 +1,5 @@
 import type { APIContext } from '@heynixie/api';
+import { createShortID } from '@heynixie/db/database';
 import type { ModelCredentials } from '@heynixie/models';
 import type { VaultService } from '@heynixie/vault';
 import { createVaultService, toVaultSettings } from '@heynixie/vault';
@@ -17,9 +18,10 @@ interface VaultPartInputs {
   readonly bindingKey: CryptoKey;
 }
 
-// The vault over the log, with its backend bound into the credential store. The part exists only
-// while the config sets a `vault` section.
-export function startVaultPart(
+// The vault over the log, with its backend bound into the credential store, after it removes the
+// keys that a write which stopped left behind. The part exists only while the config sets a `vault`
+// section.
+export async function startVaultPart(
   inputs: VaultPartInputs,
   context: Pick<APIContext, 'log' | 'clock' | 'definitions'>,
 ): Promise<VaultPart> {
@@ -32,11 +34,14 @@ export function startVaultPart(
       definitions: context.definitions,
       settings: toVaultSettings(inputs.config.vault),
       bindingKey: inputs.bindingKey,
+      createShortID,
     },
     inputs.credentials.store,
   );
 
+  await service.sweepKeys();
+
   inputs.vaultSlot.bind(() => service.backend);
 
-  return Promise.resolve({ service });
+  return { service };
 }

@@ -2,7 +2,8 @@ import type { Log } from '@heynixie/log/records';
 import type { VaultTables } from '../types';
 
 export interface ListedGroup {
-  readonly groupID: string;
+  // the group's short ID, which a rule names
+  readonly shortID: string;
   readonly name: string;
   readonly isDefault: boolean;
   readonly entries: number;
@@ -16,7 +17,7 @@ export async function readGroups(log: Pick<Log, 'writer'>): Promise<readonly Lis
   const entries = await db.selectFrom('vault_entries').select('group_id').execute();
 
   return groups.map((group) => ({
-    groupID: group.group_id,
+    shortID: group.short_id,
     name: group.name,
     isDefault: group.is_default === 1,
     entries: entries.filter((entry) => entry.group_id === group.group_id).length,

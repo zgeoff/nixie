@@ -1,11 +1,14 @@
-import { createShortID } from '@heynixie/db/database';
 import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
+import { removeKeyMarks } from '../seal/remove-key-marks';
+import { removeSealedKeys } from '../seal/remove-sealed-keys';
+import { writeSealedValue } from '../seal/write-sealed-value';
 import { readDefaultGroup } from '../store/read-default-group';
+import { readEntryByAccount } from '../store/read-entry-by-account';
+import { readFreeShortID } from '../store/read-free-short-id';
 import { readGroupByName } from '../store/read-group-by-name';
-import type { VaultContext, VaultTables } from '../types';
-import { mintSealedValue, removeMintedKeys } from './mint-sealed-value';
+import type { VaultContext } from '../types';
 
 export interface EntryAddRequest {
   readonly label: string;
@@ -22,9 +25,9 @@ export type EntryAddResult =
   | { readonly kind: 'unknown_group' }
   | { readonly kind: 'refused' };
 
-// Adds a password entry. The label and the password are sealed under keys of their own, which the
-// record names, so no record, row or log line holds either. A write that does not commit removes
-// the keys it made.
+// Adds a password entry. The label and the password are sealed in the key store under keys of their
+// own, which the record names, so no record, row or log line holds either. A write that does not
+// commit, or that throws, removes the keys it made.
 export async function writeEntryAdd(
   context: VaultContext,
   request: EntryAddRequest,
@@ -40,63 +43,71 @@ export async function writeEntryAdd(
     return { kind: 'unknown_group' };
   }
 
-  const label = await mintSealedValue(context, 'label', request.label);
-  const secret = await mintSealedValue(context, 'secret', request.password);
+  const keyIDs: string[] = [];
 
-  const entryID = crypto.randomUUID();
-  const account = createShortID();
+  try {
+    const labelKeyID = await writeSealedValue(context, 'label', request.label);
 
-  const result = await withWriteTransaction(
-    context.log.writer,
-    async (tx): Promise<EntryAddResult> => {
-      if (!(await request.guard(tx))) {
-        return { kind: 'refused' };
-      }
+    keyIDs.push(labelKeyID);
 
-      const group =
-        request.group === undefined
-          ? await readDefaultGroup(tx)
-          : await readGroupByName(tx, request.group);
+    const secretKeyID = await writeSealedValue(context, 'secret', request.password);
 
-      if (group === undefined) {
-        return { kind: 'unknown_group' };
-      }
+    keyIDs.push(secretKeyID);
 
-      const tables = tx.$extendTables<VaultTables>();
+    const result = await withWriteTransaction(
+      context.log.writer,
+      async (tx): Promise<EntryAddResult> => {
+        if (!(await request.guard(tx))) {
+          return { kind: 'refused' };
+        }
 
-      await tables
-        .insertInto('vault_sealed')
-        .values([
-          { key_id: label.keyID, sealed: label.sealed },
-          { key_id: secret.keyID, sealed: secret.sealed },
-        ])
-        .execute();
+        const group =
+          request.group === undefined
+            ? await readDefaultGroup(tx)
+            : await readGroupByName(tx, request.group);
 
-      await writeRecordsInTransaction(tx, context.log, [
-        {
-          kind: vaultEntryAddedCodec.kind,
-          definitions: context.definitions(),
-          payload: vaultEntryAddedCodec.encode({
-            entryID,
-            account,
-            kind: 'password',
-            groupID: group.group_id,
-            isAssistantOwned: request.isAssistantOwned,
-            origins: [...request.origins],
-            username: request.username,
-            labelKeyID: label.keyID,
-            secretKeyID: secret.keyID,
-          }),
-        },
-      ]);
+        if (group === undefined) {
+          return { kind: 'unknown_group' };
+        }
 
-      return { kind: 'added', account };
-    },
-  );
+        const account = await readFreeShortID(
+          context.createShortID,
+          async (shortID) => (await readEntryByAccount(tx, shortID)) !== undefined,
+        );
 
-  if (result.kind !== 'added') {
-    await removeMintedKeys(context, [label.keyID, secret.keyID]);
+        await writeRecordsInTransaction(tx, context.log, [
+          {
+            kind: vaultEntryAddedCodec.kind,
+            definitions: context.definitions(),
+            payload: vaultEntryAddedCodec.encode({
+              entryID: crypto.randomUUID(),
+              account,
+              kind: 'password',
+              groupID: group.group_id,
+              isAssistantOwned: request.isAssistantOwned,
+              origins: [...request.origins],
+              username: request.username,
+              labelKeyID,
+              secretKeyID,
+            }),
+          },
+        ]);
+
+        await removeKeyMarks(tx, keyIDs);
+
+        return { kind: 'added', account };
+      },
+    );
+
+    if (result.kind !== 'added') {
+      await removeSealedKeys(context, keyIDs);
+    }
+
+    return result;
+  } catch (error) {
+    // a key that this removal misses keeps its mark, and the next start removes it
+    await removeSealedKeys(context, keyIDs).catch(() => null);
+
+    throw error;
   }
-
-  return result;
 }

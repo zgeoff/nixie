@@ -68,7 +68,7 @@ export function VaultAddForm(): ReactNode {
         <select name="group">
           <option value="">The default group</option>
           {(groups.data?.groups ?? []).map((group) => (
-            <option key={group.groupID} value={group.name}>
+            <option key={group.shortID} value={group.name}>
               {group.name}
             </option>
           ))}

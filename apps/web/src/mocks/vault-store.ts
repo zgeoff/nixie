@@ -22,7 +22,7 @@ const entries = new Collection({
 
 const groups = new Collection({
   schema: z.object({
-    groupID: z.string(),
+    shortID: z.string(),
     name: z.string(),
     isDefault: z.boolean().default(false),
   }),

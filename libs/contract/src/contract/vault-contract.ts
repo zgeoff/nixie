@@ -41,7 +41,8 @@ const listedEntrySchema = z.object({
 });
 
 const listedGroupSchema = z.object({
-  groupID: z.string(),
+  // the short ID that a rule's `vaultGroups` names
+  shortID: z.string(),
   name: z.string(),
   isDefault: z.boolean(),
   entries: z.int().nonnegative(),
@@ -56,7 +57,7 @@ export const vaultContract = {
         status: 409,
       },
     })
-    .input(vaultAddFieldsSchema.extend({ passkey: passkeySchema }))
+    .input(vaultAddFieldsSchema.and(z.object({ passkey: passkeySchema })))
     .output(z.object({ account: z.string() })),
 
   update: vaultWrite
@@ -91,7 +92,7 @@ export const vaultContract = {
     add: vaultWrite
       .errors({ GROUP_EXISTS: { message: 'A group has this name already', status: 409 } })
       .input(z.object({ name: vaultGroupNameSchema, passkey: passkeySchema }))
-      .output(z.object({ groupID: z.string() })),
+      .output(z.object({ shortID: z.string() })),
 
     remove: vaultWrite
       .errors({

@@ -40,12 +40,12 @@ Before you start, run `NIXIE_VERIFY_VAULT=1 bun verify up --restart` and `bun ve
    S=$(bun verify browser snapshot --until-text 'No passkey is set up yet' --get snapshot)
    [[ $S != *'The entry is added'* ]]
    bun verify db query "select count(*) as held from vault_entries" --expect-data '{"rows":[{"held":0}]}'
-   bun verify db query "select count(*) as held from vault_sealed" --expect-data '{"rows":[{"held":0}]}'
+   bun verify db query "select count(*) as held from vault_key_marks" --expect-data '{"rows":[{"held":0}]}'
    ```
 
 ## End state
 
 - Step 1: the page showed the heading "Vault", no entry and the group `household`, and the
   `vault_groups` table holds that one row as the default.
-- Step 2: nixie refused the add with the alert, and the `vault_entries` and `vault_sealed` tables
+- Step 2: nixie refused the add with the alert, and the `vault_entries` and `vault_key_marks` tables
   hold no row.

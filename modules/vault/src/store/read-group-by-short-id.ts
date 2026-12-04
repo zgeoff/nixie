@@ -1,10 +1,10 @@
 import type { VaultRowReader, VaultTables } from '../types';
 
-export function readGroupByID(reader: VaultRowReader, groupID: string) {
+export function readGroupByShortID(reader: VaultRowReader, shortID: string) {
   return reader
     .$extendTables<VaultTables>()
     .selectFrom('vault_groups')
     .selectAll()
-    .where('group_id', '=', groupID)
+    .where('short_id', '=', shortID)
     .executeTakeFirst();
 }

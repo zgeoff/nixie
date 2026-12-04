@@ -131,7 +131,6 @@ export function startErasureRunner(
   const forgetEntry = runner.register({
     ...vaultEntryErasableDescriptor,
     ...buildVaultErasable({
-      log: parts.context.log,
       removeCredential: (ref) =>
         parts.vaultSlot.isBound() ? parts.credentials.store.removeVault(ref) : Promise.resolve(),
     }),

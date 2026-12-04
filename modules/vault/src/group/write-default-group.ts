@@ -19,13 +19,18 @@ export function writeDefaultGroup(context: VaultContext): Promise<void> {
     }
 
     const groupID = crypto.randomUUID();
+    const shortID = context.createShortID();
     const definitions = context.definitions();
 
     await writeRecordsInTransaction(tx, context.log, [
       {
         kind: vaultGroupAddedCodec.kind,
         definitions,
-        payload: vaultGroupAddedCodec.encode({ groupID, name: context.settings.defaultGroup }),
+        payload: vaultGroupAddedCodec.encode({
+          groupID,
+          shortID,
+          name: context.settings.defaultGroup,
+        }),
       },
       {
         kind: vaultGroupDefaultSetCodec.kind,

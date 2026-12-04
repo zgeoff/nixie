@@ -43,7 +43,7 @@ export interface RuleCall {
   readonly destinations: readonly string[];
   readonly sources: readonly RuleSource[];
 
-  // the ID of the group of the entry that the call names; absent or null when it names none
+  // the short ID of the group of the entry that the call names; absent or null when it names none
   readonly entryGroup?: string | null;
   readonly at: number;
 }
@@ -108,7 +108,7 @@ export interface PolicyCall {
   readonly destinations: readonly CallDestination[];
   readonly sources: readonly RuleSource[];
 
-  // The ID of the group of the entry that the call names, which a rule that lists groups matches.
+  // The short ID of the group of the entry that the call names, which a rule that lists groups matches.
   // Absent or null for a call on no entry.
   readonly entryGroup?: string | null;
   readonly at: number;
