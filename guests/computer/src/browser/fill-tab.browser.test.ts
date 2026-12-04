@@ -105,6 +105,21 @@ async function setupTest() {
         </form></body></html>`,
         html,
       ),
+      '/vanishing': new Response(
+        `<html><title>Vanishing</title><body>
+        <script>
+          const mark = Element.prototype.setAttribute;
+          Element.prototype.setAttribute = function (name, value) {
+            mark.call(this, name, value);
+            if (name === 'data-nixie-fill' && value === '1') document.querySelector('button').remove();
+          };
+        </script>
+        <form action="/session" method="post">
+          <input name="user" type="text" /><input type="password" name="password" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
       '/cross': new Response(
         `<html><title>Cross</title><body>
         <form action="http://other.test:${String(otherSite.port)}/session" method="post">
@@ -341,6 +356,19 @@ test('it fills nothing when the submit control lost its number', async () => {
     'stale_element',
     ['|'],
   ]);
+});
+
+test('it fills nothing when the submit control disappears after the fields were read', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/vanishing');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([
+    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    values,
+    ctx.posted,
+  ]).toStrictEqual(['stale_element', ['|'], []]);
 });
 
 test('it fills nothing when the form posts to another origin', async () => {

@@ -1,14 +1,21 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
+import { entryChangeReaders, runActionProposalAnswer } from '@heynixie/api';
 import type { ActionAttempt } from '@heynixie/connectors/connector';
 import type { JSONObject } from '@heynixie/log/records';
+import { readRecords } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
+import { readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import type { Prepared, ToolDefinition, ToolRun } from '@heynixie/tools/definition';
+import { buildToolRegistry, findToolDeclaration } from '@heynixie/tools/registry';
+import { runToolCall } from '@heynixie/tools/run';
+import { buildStubActionQueue, testToolTextValues } from '@heynixie/tools/test-utils';
 import type { ComputerReply } from '@heynixie/wire/computer';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
 import { seedCardEntry, startTestComputer, startTestVault } from '../test-utils';
 import { buildAccountTools } from './build-account-tools';
+import { probeVaultEntryChanged } from './probe-vault-entry-changed';
 
 type Context = Awaited<ReturnType<typeof setupTest>>;
 
@@ -121,6 +128,46 @@ async function setupTest() {
     return accounts.connector.run(attempt);
   };
 
+  // calls the tool as the model does, through the registry and the decision point, so a call that
+  // is not refused first writes its card
+  const registry = buildToolRegistry(accounts.tools, testToolTextValues);
+  const queue = buildStubActionQueue();
+
+  const callTool = (name: string, input: JSONObject) =>
+    runToolCall({ tool: name, input, toolUseID: null }, run, {
+      registry,
+      decide: readStarterDecisionPoint((tool) => findToolDeclaration(registry, tool)),
+      log: api.context.log,
+      definitions: () => ({ snapshotHash: 'sha256:test' }),
+      queue: queue.queue,
+      queuedWaitMs: 10_000,
+    });
+
+  const readCardKinds = async () => {
+    const written = await readRecords(api.context.log, { afterSequence: 0 });
+
+    return written
+      .map((entry) => entry.record.kind)
+      .filter((kind) => kind === 'policy.action_proposed');
+  };
+
+  const answerCard = async () => {
+    const written = await readRecords(api.context.log, { afterSequence: 0 });
+
+    const card = written.find((entry) => entry.record.kind === 'policy.action_proposed');
+
+    invariant(card, 'a card was written');
+
+    entryChangeReaders.set([probeVaultEntryChanged]);
+
+    onTestFinished(() => entryChangeReaders.set([]));
+
+    return runActionProposalAnswer(api.context, {
+      answer: 'approve',
+      proposalID: String(card.record.payload['shortID']),
+    });
+  };
+
   const readFills = () => guest.state.requests.filter((request) => request.op === 'fill');
 
   return {
@@ -136,6 +183,10 @@ async function setupTest() {
     runApproved,
     readFills,
     findTool,
+    callTool,
+    readCardKinds,
+    answerCard,
+    queue,
   };
 }
 
@@ -479,20 +530,51 @@ test.each([
     }),
   },
 ] as const)(
-  'it refuses $title with $code from the prepare step, and the call has no destination to decide on',
+  'it refuses $title with $code from the prepare step, and writes no card',
   async (row) => {
     const ctx = await setupTest();
     const input = await row.arrangeInput(ctx);
-    const prepared = await ctx.prepare('account.sign_in', input);
+    const result = await ctx.callTool('account.sign_in', input);
+    const cards = await ctx.readCardKinds();
 
-    expect(prepared).toMatchObject({
-      result: { refused: { code: row.code } },
-      refusalCode: row.code,
-    });
-
-    expect(prepared).not.toHaveProperty('destinations');
+    expect([result.structuredContent, cards, ctx.queue.actions]).toStrictEqual([
+      { refused: expect.objectContaining({ code: row.code }) },
+      [],
+      [],
+    ]);
   },
 );
+
+test('it writes one card for a sign-in that the prepare step lets through', async () => {
+  const ctx = await setupTest();
+
+  await ctx.callTool('account.sign_in', ctx.signInInput);
+
+  const cards = await ctx.readCardKinds();
+
+  expect(cards).toStrictEqual(['policy.action_proposed']);
+});
+
+test('it refuses the approval of a sign-in card as a conflict when the entry changed after the card opened', async () => {
+  const ctx = await setupTest();
+
+  await ctx.callTool('account.sign_in', ctx.signInInput);
+
+  await ctx.api.vault.updateEntry({
+    account: ctx.account,
+    group: undefined,
+    password: 'Another-password-99',
+    guard: () => Promise.resolve(true),
+  });
+
+  const answer = await ctx.answerCard();
+
+  expect(answer).toStrictEqual({
+    status: 'refused',
+    code: 'CONFLICT',
+    reason: 'the proposal changed since its card showed it',
+  });
+});
 
 test('it lists the accounts with no password and leaves a forgotten one out', async () => {
   const ctx = await setupTest();

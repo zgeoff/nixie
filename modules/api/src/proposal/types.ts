@@ -6,6 +6,6 @@ export type ActionProposalResult =
   | { readonly status: 'approved' | 'declined'; readonly proposalID: string }
   | {
       readonly status: 'refused';
-      readonly code: 'NOT_FOUND' | 'PROPOSAL_CLOSED';
+      readonly code: 'NOT_FOUND' | 'PROPOSAL_CLOSED' | 'CONFLICT';
       readonly reason: string;
     };

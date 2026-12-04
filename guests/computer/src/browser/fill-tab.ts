@@ -33,10 +33,11 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
   const page = tab.page;
   const selector = toSelector(request.submit.element);
 
-  // Resolve the submit control and the fields first, then compare the live page with the expected
-  // one, so a page that moved while they were read fills nothing
-  const submit = await readSubmitFacts(page, selector);
+  // Read the fields, then the submit control, then compare the live page with the expected one, so
+  // a page that moved while they were read fills nothing. The control is read last so that a page
+  // that dropped it during the field reads is seen here, and read again before the first fill.
   const frames = await readFrameFields(page);
+  const submit = await readSubmitFacts(page, selector);
 
   const liveURL = page.url();
   const liveOrigin = toOrigin(liveURL);
@@ -69,7 +70,24 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
     return refuse('no_field', liveOrigin, picked.report);
   }
 
-  await fillAssignments(page, picked.assignments, request.fields);
+  const staleReason = await fillAssignments(page, picked.assignments, request.fields, {
+    origin: liveOrigin,
+    confirm: async () => {
+      const again = await readSubmitFacts(page, selector);
+
+      if (page.url() !== request.expectURL) {
+        return 'page_changed';
+      }
+
+      return again?.formKey === submit.formKey && again.formAction === submit.formAction
+        ? null
+        : 'stale_element';
+    },
+  });
+
+  if (staleReason !== null) {
+    return refuse(staleReason, liveOrigin, picked.report);
+  }
 
   await page.evaluate('window.__nixieFill = 1');
   await page.locator(selector).click({ timeout: actionTimeoutMs });
@@ -105,13 +123,24 @@ function expandRoles(roles: readonly FillRole[]): readonly FillRole[] {
 
 const fillMark = 'data-nixie-fill';
 
-// Marks every control first and checks that it is still the one the fields were read from, so a
-// page that replaced a control fills nothing. Then fills each marked control.
+interface FillGuard {
+  // the origin each frame that takes a value must still have
+  readonly origin: string;
+
+  // runs after every control is marked and before any value goes in, and names the refusal when
+  // the page no longer holds the submit control it was read with
+  readonly confirm: () => Promise<'page_changed' | 'stale_element' | null>;
+}
+
+// Marks every control first and checks that it is still the one the fields were read from, in a
+// frame that still has the approved origin. Then confirms the submit control once more and fills
+// each marked control. A failed check fills nothing.
 async function fillAssignments(
   page: Page,
   assignments: readonly RoleAssignment[],
   values: FillRequest['fields'],
-): Promise<void> {
+  guard: FillGuard,
+): Promise<'page_changed' | 'stale_element' | null> {
   const frames = page.frames();
 
   const touched = new Set<Frame>();
@@ -126,11 +155,19 @@ async function fillAssignments(
 
       touched.add(frame);
 
-      const isSame: unknown = await frame.evaluate(buildMarkScript(assignment, index));
+      const isSame: unknown = await frame.evaluate(
+        buildMarkScript(assignment, index, guard.origin),
+      );
 
       if (isSame !== true) {
         throw new Error('a control changed');
       }
+    }
+
+    const refusal = await guard.confirm();
+
+    if (refusal !== null) {
+      return refusal;
     }
 
     for (const [index, assignment] of assignments.entries()) {
@@ -142,6 +179,8 @@ async function fillAssignments(
         .locator(`[${fillMark}="${String(index)}"]`)
         .fill(pickValue(values, assignment.role), { timeout: actionTimeoutMs });
     }
+
+    return null;
   } finally {
     await Promise.all(
       [...touched].map((frame) =>
@@ -155,8 +194,9 @@ async function fillAssignments(
   }
 }
 
-function buildMarkScript(assignment: RoleAssignment, index: number): string {
+function buildMarkScript(assignment: RoleAssignment, index: number, origin: string): string {
   return `(() => {
+  if (location.origin !== ${JSON.stringify(origin)}) return false;
   const el = document.querySelectorAll('input, select, textarea')[${String(assignment.ordinal)}];
   const same = (value, expected) => (value === null || value === undefined ? null : String(value).trim().replace(/\\s+/g, ' ').slice(0, 80)) === expected;
   if (!el || el.tagName.toLowerCase() !== ${JSON.stringify(assignment.tag)}) return false;

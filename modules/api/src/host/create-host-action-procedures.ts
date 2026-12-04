@@ -54,7 +54,7 @@ interface ErrorOptions {
 
 interface AnswerOptions {
   readonly errors: Readonly<
-    Record<'NOT_FOUND' | 'PROPOSAL_CLOSED', (options: ErrorOptions) => Error>
+    Record<'NOT_FOUND' | 'PROPOSAL_CLOSED' | 'CONFLICT', (options: ErrorOptions) => Error>
   >;
 }
 

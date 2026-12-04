@@ -4,6 +4,10 @@ import { waitFor } from '@zgeoff/testing';
 
 async function setupTest() {
   const phrase = 'orchard-gate-plum-41';
+  const username = 'nix@example.net';
+
+  // the email of each form the site took, in order
+  const taken: string[] = [];
 
   const site = Bun.serve({
     port: 0,
@@ -17,12 +21,16 @@ async function setupTest() {
         POST: async (request) => {
           const form = await request.formData();
 
-          return form.get('password') === phrase
-            ? new Response(null, { status: 303, headers: { location: '/account' } })
-            : new Response('<h1>Sign-in failed</h1>', {
-                status: 401,
-                headers: { 'content-type': 'text/html' },
-              });
+          if (form.get('password') === phrase && form.get('email') === username) {
+            taken.push(username);
+
+            return new Response(null, { status: 303, headers: { location: '/account' } });
+          }
+
+          return new Response('<h1>Sign-in failed</h1>', {
+            status: 401,
+            headers: { 'content-type': 'text/html' },
+          });
         },
       },
       '/account': () =>
@@ -38,7 +46,14 @@ async function setupTest() {
 
   const siteURL = `http://pages.test:${String(site.port)}/`;
 
-  return { nixie, siteURL, phrase, isTurn: makeHasTool('mcp__nixie__account_sign_in') };
+  return {
+    nixie,
+    siteURL,
+    phrase,
+    username,
+    taken,
+    isTurn: makeHasTool('mcp__nixie__account_sign_in'),
+  };
 }
 
 test('it signs in to the page, and the password reaches no model request, record, server log or file', async () => {
@@ -51,7 +66,7 @@ test('it signs in to the page, and the password reaches no model request, record
   const account = await process.request('addVaultEntry', {
     label: 'library card',
     origin: new URL(ctx.siteURL).origin,
-    username: 'nix@example.net',
+    username: ctx.username,
     password: ctx.phrase,
   });
 
@@ -113,8 +128,18 @@ test('it signs in to the page, and the password reaches no model request, record
     .filter(([, text]) => text.includes(ctx.phrase))
     .map(([name]) => name);
 
-  expect({ status: outcome.payload['status'], holders }).toStrictEqual({
+  // the model's result is JSON inside the JSON of its request, so each quote carries backslashes
+  const isSignedIn = requests.some((text) => /status\\*":\\*"signed_in\\*"/u.test(text));
+
+  expect({
+    status: outcome.payload['status'],
+    isSignedIn,
+    taken: ctx.taken,
+    holders,
+  }).toStrictEqual({
     status: 'done',
+    isSignedIn: true,
+    taken: [ctx.username],
     holders: [],
   });
 });
