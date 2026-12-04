@@ -96,7 +96,9 @@ async function setupTest() {
         for (const table of names) {
           const rows = await sql`select * from ${sql.table(table.name)}`.execute(db);
 
-          const cells = rows.rows.flatMap((row) => Object.values(z.record(z.unknown()).parse(row)));
+          const cells = rows.rows.flatMap((row) =>
+            Object.values(z.record(z.string(), z.unknown()).parse(row)),
+          );
 
           const isFound = cells.some((cell) =>
             cell instanceof Uint8Array
