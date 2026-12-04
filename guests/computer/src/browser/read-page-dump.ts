@@ -7,7 +7,7 @@ const textLimitChars = 2_000_000;
 // The dump of a tab for a developer. It never changes the page: each frame's DOM comes from a
 // detached copy whose inputs read as dots, and the server dots out each secret it knows from every
 // text file.
-export async function takePageDump(tab: Tab, report: FillReport): Promise<PageDump> {
+export async function readPageDump(tab: Tab, report: FillReport): Promise<PageDump> {
   const frames = tab.page.frames();
   const files: PageDump['files'] = [];
 

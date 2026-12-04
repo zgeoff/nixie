@@ -9,7 +9,6 @@ import type { DesktopDriver, ScreenTabs } from '../screen/types';
 import { makeOriginLog, toOrigin } from '../takeover/make-origin-log';
 import { actOnTab } from './act-on-tab';
 import { adoptOpenPages } from './adopt-open-pages';
-import { clearSite } from './clear-site';
 import { downloadTabFile } from './download-tab-file';
 import { fillTab } from './fill-tab';
 import { inspectTab } from './inspect-tab';
@@ -23,6 +22,7 @@ import { readScanRefusal } from './read-scan-refusal';
 import { readTabElement } from './read-tab-element';
 import { readTabPage } from './read-tab-page';
 import { reloadTab } from './reload-tab';
+import { removeSiteData } from './remove-site-data';
 import { scrollTab } from './scroll-tab';
 import { shootTab } from './shoot-tab';
 import { trackHoldPages } from './track-hold-pages';
@@ -455,7 +455,7 @@ function handleRequest(
           })
         : fillTab(fill.tab, tab, fill);
     })
-    .with({ op: 'clearSite' }, (clear) => clearSite(state, clear.origins))
+    .with({ op: 'clearSite' }, (clear) => removeSiteData(state, clear.origins))
     .with({ op: 'close' }, async (close) => {
       const tab = state.tabs.get(close.tab);
 

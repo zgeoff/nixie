@@ -6,7 +6,7 @@ import type { BrowserState } from './types';
 // Clears the cookies, local storage, databases and caches that each origin holds in the browser
 // profile, a parent domain's cookies for the origin included. The storage clear runs through a
 // page of the profile, so it opens a page of its own when no tab is open.
-export async function clearSite(
+export async function removeSiteData(
   state: BrowserState,
   origins: readonly string[],
 ): Promise<ComputerReply> {
