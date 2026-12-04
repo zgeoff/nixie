@@ -77,7 +77,11 @@ function toRefusal(error: unknown): LockedHoldResult {
   }
 
   if (error instanceof ORPCError) {
-    return failureCodes.has(error.code) ? { status: 'passkey_failed' } : { status: 'refused' };
+    const code: unknown = error.code;
+
+    return typeof code === 'string' && failureCodes.has(code)
+      ? { status: 'passkey_failed' }
+      : { status: 'refused' };
   }
 
   throw error;

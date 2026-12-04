@@ -53,7 +53,9 @@ export function createHeldTaps(clock: Pick<Clock, 'now'>): HeldTaps {
     hold: (actionID, tap) => {
       drop(actionID);
 
-      const timer = setTimeout(() => drop(actionID), tapLifetimeMs);
+      const timer = setTimeout(() => {
+        drop(actionID);
+      }, tapLifetimeMs);
 
       timer.unref();
 

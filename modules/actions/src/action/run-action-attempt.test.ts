@@ -1650,7 +1650,9 @@ test('it holds an action that waits for a tap, runs none of it, and attempts it 
     connectors: new Map([['test.send', stub.connector]]),
     leaseMs: 60_000,
     checkAttempt: () => Promise.resolve({ kind: 'tap' }),
-    onAttemptEnd: (actionID) => ended.push(actionID),
+    onAttemptEnd: (actionID) => {
+      ended.push(actionID);
+    },
   });
 
   const held = await readTestAction(ctx.writer, queued.actionID);

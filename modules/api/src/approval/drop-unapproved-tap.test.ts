@@ -14,7 +14,9 @@ function setupTest() {
     open: () => Promise.resolve(null),
     probeWanted: (actionID) => Promise.resolve(held.has(actionID)),
     isHeld: (actionID) => held.has(actionID),
-    drop: (actionID) => held.delete(actionID),
+    drop: (actionID) => {
+      held.delete(actionID);
+    },
   };
 
   const gate: AnswerGate = {

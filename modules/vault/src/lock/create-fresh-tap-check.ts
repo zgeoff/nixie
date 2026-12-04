@@ -102,13 +102,17 @@ export function createFreshTapCheck(context: VaultContext, heldTaps: HeldTaps): 
       });
 
       // the answer may roll back, so the key counts for the sweep only once it committed
-      queueCommitHook(tx, () => heldTaps.confirm(request.target.actionID));
+      queueCommitHook(tx, () => {
+        heldTaps.confirm(request.target.actionID);
+      });
 
       return null;
     },
     probeWanted: async (actionID) => (await readWantedTap(context, heldTaps, actionID)) !== null,
     isHeld: (actionID) => heldTaps.read(actionID) !== null,
-    drop: (actionID) => heldTaps.drop(actionID),
+    drop: (actionID) => {
+      heldTaps.drop(actionID);
+    },
   };
 }
 

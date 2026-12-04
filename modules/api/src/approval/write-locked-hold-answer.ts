@@ -75,7 +75,9 @@ export async function writeLockedHoldAnswer(
         }
 
         if (tap.kind === 'opened') {
-          opened.drop = () => tap.opened.check.drop(tap.opened.actionID);
+          opened.drop = () => {
+            tap.opened.check.drop(tap.opened.actionID);
+          };
         }
 
         await writeTapAnswer(tx, context, answer.actionID);
