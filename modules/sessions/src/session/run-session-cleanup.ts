@@ -2,10 +2,9 @@ import { removeSummaryKeys } from '@heynixie/compaction';
 import { removeWebFetchThread } from '@heynixie/connectors/web';
 import { writeRecords } from '@heynixie/log/records';
 import { modelSessionCleanupCompletedCodec } from '@heynixie/models';
-import { conversationTaskID } from '@heynixie/tasks/task';
+import { conversationTaskID, readRunningStep, waitForStepEnd } from '@heynixie/tasks/task';
 import type { ConversationRun, SessionCleanupCause } from '../types';
 import { runGuestPurge } from '../utils/run-guest-purge';
-import { waitForStepEnd } from '../utils/wait-for-step-end';
 import { writeSessionInvalidated } from './write-session-invalidated';
 
 // A null sandbox is a runner that holds no key yet, so no guest holds a session to purge.
@@ -16,7 +15,14 @@ type CleanupRun = Pick<
 
 export function runSessionCleanup(run: CleanupRun, cause: SessionCleanupCause): Promise<void> {
   return run.session.withInvalidation(async (lastStep, stopping) => {
-    await waitForStepEnd(run.context, conversationTaskID, lastStep, stopping);
+    if (lastStep !== undefined) {
+      await waitForStepEnd({
+        context: run.context,
+        readStep: () => readRunningStep(run.context, conversationTaskID),
+        step: lastStep,
+        stopping,
+      });
+    }
 
     run.clearFetchPauses();
 

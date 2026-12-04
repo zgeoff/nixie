@@ -22,6 +22,7 @@ test('it reads the key and the lease generation of the step that runs', async ()
   expect(running).toStrictEqual({
     stepKey: step.claim.stepKey,
     generation: step.claim.lease.generation,
+    expiresAtMs: step.claim.lease.expiresAt,
   });
 });
 
