@@ -119,6 +119,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
   {
     name: 'vault',
     feature: 'vault',
+    requires: ['computer'],
     needs: ['inputs', 'context', 'computer'],
     start: (parts) => {
       const options = parts.get('inputs').options;

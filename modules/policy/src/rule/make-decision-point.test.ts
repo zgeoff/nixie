@@ -447,7 +447,7 @@ test('it asks at stage 6 for a lifted purchase that an ask rule matches', async 
   expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 6 });
 });
 
-test.each(['policy_widen', 'budget_raise', 'install_package'] as const)(
+test.each(['policy_widen', 'budget_raise', 'install_package', 'account_origin'] as const)(
   'it asks at stage 4 for the effect %s',
   async (effect) => {
     const ctx = buildTestDecisionPoint({
@@ -1676,6 +1676,11 @@ test.each<[Trust, readonly Effect[], 'allow' | 'ask']>([
   ['act', ['spend'], 'ask'],
   ['self', ['spend'], 'ask'],
   ['read', ['spend'], 'ask'],
+  ['act', ['sign_in'], 'allow'],
+  ['self', ['sign_in'], 'allow'],
+  ['read', ['sign_in'], 'ask'],
+  ['act', ['account_origin'], 'ask'],
+  ['self', ['account_origin'], 'ask'],
 ])(
   'it answers a place at %s and a call with effects %j with %s',
   async (trust, effects, outcome) => {
@@ -1897,4 +1902,54 @@ test('it matches a raw place on the exact declared string only', async () => {
   );
 
   expect(exact.decision).toMatchObject({ outcome: 'allow', stage: 7 });
+});
+
+test('it never lets an allow rule pass a call that adds an origin to an account', async () => {
+  const ctx = buildTestDecisionPoint({
+    rules: [buildRuleEntry('allow-all', { outcome: 'allow', effects: ['account_origin'] })],
+    declaration: buildTestDeclaration({ effects: ['account_origin'], destinations: [] }),
+  });
+
+  const decided = await ctx.decide(buildPolicyCall());
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
+});
+
+test('it lets a vault group rule allow a sign-in on an entry of one of its groups only', async () => {
+  const ctx = buildTestDecisionPoint({
+    rules: [
+      buildRuleEntry('allow-household', {
+        outcome: 'allow',
+        tools: ['account.sign_in'],
+        vaultGroups: ['k3m9q2x7wa'],
+      }),
+    ],
+    declaration: buildTestDeclaration({ effects: ['sign_in'], destinations: [] }),
+  });
+
+  const inGroup = await ctx.decide(
+    buildPolicyCall({
+      tool: 'account.sign_in',
+      toolList: ['account.sign_in'],
+      entryGroup: 'k3m9q2x7wa',
+    }),
+  );
+
+  const elsewhere = await ctx.decide(
+    buildPolicyCall({
+      tool: 'account.sign_in',
+      toolList: ['account.sign_in'],
+      entryGroup: 'z9z9z9z9z9',
+    }),
+  );
+
+  const noEntry = await ctx.decide(
+    buildPolicyCall({ tool: 'account.sign_in', toolList: ['account.sign_in'] }),
+  );
+
+  expect([
+    inGroup.decision.outcome,
+    elsewhere.decision.outcome,
+    noEntry.decision.outcome,
+  ]).toStrictEqual(['allow', 'ask', 'ask']);
 });

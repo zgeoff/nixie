@@ -13,7 +13,7 @@ export interface AccountExpectation {
 export interface AccountToolOptions {
   readonly service: Pick<
     VaultService,
-    'readEntryFacts' | 'readEntryLabel' | 'readEntries' | 'fillEntry' | 'addOrigin'
+    'readEntryFacts' | 'readEntryLabel' | 'readEntries' | 'fillEntry' | 'addOrigin' | 'guard'
   >;
 
   // what the computer's own tools run on

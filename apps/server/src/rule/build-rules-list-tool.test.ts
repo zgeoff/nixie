@@ -1,7 +1,8 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { startTestRules } from '@heynixie/api/test-utils';
 import { runMandateEnd, runMandateExpiry, writeRuntimeRule } from '@heynixie/definitions';
 import type { MandateInput } from '@heynixie/definitions';
+import { vaultGroupNames } from '@heynixie/policy/rules';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { runProposalLapses, writeProposalSeen } from '@heynixie/proposals';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
@@ -319,4 +320,24 @@ test('it is allowed under the starter rules in the conversation with no approval
     ['read'],
     'allow',
   ]);
+});
+
+test('it shows a vault group of a standing rule by its name, and by its short ID once the name is gone', async () => {
+  const ctx = await setupTest();
+
+  vaultGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
+
+  onTestFinished(() => vaultGroupNames.set(null));
+
+  await ctx.addRule('sign-in-household', {
+    outcome: 'allow',
+    tools: ['account.sign_in'],
+    vaultGroups: ['k3m9q2x7wa', 'z9z9z9z9z9'],
+  });
+
+  const listed = await ctx.list();
+
+  expect(listed).toMatchObject({
+    rules: [{ sentence: expect.stringContaining('the vault group `household` or `z9z9z9z9z9`') }],
+  });
 });
