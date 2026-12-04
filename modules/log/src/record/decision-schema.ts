@@ -82,6 +82,7 @@ export const decisionSchema = z.object({
       connections: connectionScopeSchema.exactOptional(),
       sources: sourceSchema.array(),
       entryGroup: z.string().nullable().exactOptional(),
+      alwaysAsk: z.boolean().exactOptional(),
       turnMessageSequence: z.number().nullable(),
       onBehalfOf: z.number().array(),
       effects: z.string().array().exactOptional(),

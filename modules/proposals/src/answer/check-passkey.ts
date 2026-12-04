@@ -1,35 +1,42 @@
 import type { Transaction } from 'kysely';
 import { pickPasskeyChoices } from './pick-passkey-choices';
 import type { ProposalAnswerInput, SharedProposal } from './proposal-kind-handler';
-import type { PasskeyGate, PasskeyRefusal } from './types';
+import { readFreshTap } from './read-fresh-tap';
+import type { AnswerRefusal, PasskeyGate } from './types';
 
 interface PasskeyQuery {
   readonly row: SharedProposal;
   readonly answer: ProposalAnswerInput;
 }
 
-// The passkey step, between the check of the offered choices and the kind's handler. A choice that
-// takes no passkey passes untouched. A trust of the place to act takes one on any row, because it
-// raises what nixie may do there with no further ask.
-export function checkPasskey(
+const gatedChoices = new Set(['approve', 'always_allow']);
+
+// The passkey step, between the check of the offered choices and the kind's handler. A trust of the
+// place to act takes one on any row. An approval of a row that needs a fresh tap takes one whatever
+// its risk class says, and a host command never gives it.
+export async function checkPasskey(
   tx: Transaction<unknown>,
   gate: PasskeyGate | undefined,
   query: PasskeyQuery,
-): Promise<PasskeyRefusal | null> {
+): Promise<AnswerRefusal | null> {
+  const tap = gatedChoices.has(query.answer.choice) ? await readFreshTap(tx, query.row) : null;
+
   const isGated =
-    pickPasskeyChoices(query.row).includes(query.answer.choice) || query.answer.trust === 'act';
+    tap !== null ||
+    pickPasskeyChoices(query.row).includes(query.answer.choice) ||
+    query.answer.trust === 'act';
 
   if (!isGated) {
-    return Promise.resolve(null);
+    return null;
   }
 
   if (gate === undefined) {
-    return Promise.resolve({ error: 'PASSKEY_REQUIRED' });
+    return { error: 'PASSKEY_REQUIRED' };
   }
 
   if (gate.kind === 'host') {
-    return Promise.resolve(null);
+    return tap === null ? null : { error: 'PASSKEY_REQUIRED' };
   }
 
-  return gate.check(tx, query.row, query.answer);
+  return gate.check(tx, query.row, query.answer, tap);
 }

@@ -16,9 +16,9 @@ import { RefusedError } from './refused-error';
 import type {
   AnswerHooks,
   AnswerOutcome,
+  AnswerRefusal,
   AnswerSettlement,
   Checked,
-  PasskeyRefusal,
   ProposalCoreDeps,
 } from './types';
 import { UnauthorizedError } from './unauthorized-error';
@@ -54,7 +54,7 @@ type Ready = Extract<Checked, { readonly status: 'checked' }>;
 
 type Decision =
   | { readonly status: 'unauthorized' }
-  | { readonly status: 'passkey_refused'; readonly refusal: PasskeyRefusal }
+  | { readonly status: 'passkey_refused'; readonly refusal: AnswerRefusal }
   | { readonly status: 'owned'; readonly ready: Ready }
   | (AnswerSettlement & { readonly afterCommit?: () => Promise<void> });
 
@@ -246,7 +246,7 @@ async function applyOwned(
 ): Promise<
   | ApplyOutcome
   | { readonly status: 'unauthorized' }
-  | { readonly status: 'passkey_refused'; readonly refusal: PasskeyRefusal }
+  | { readonly status: 'passkey_refused'; readonly refusal: AnswerRefusal }
 > {
   try {
     return await applyChoice(ready, answer, run);

@@ -1,12 +1,4 @@
-import type {
-  Definitions,
-  JSONObject,
-  Log,
-  LogRecord,
-  LogTables,
-  RecordInput,
-} from '@heynixie/log/records';
-import { readRecords } from '@heynixie/log/records';
+import type { Definitions, JSONObject, Log, LogRecord, RecordInput } from '@heynixie/log/records';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -18,9 +10,7 @@ import type {
 } from '@heynixie/proposals';
 import { buildDiscardedOutcome } from '@heynixie/proposals';
 import type { Transaction } from 'kysely';
-import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { buildCardPlaceOffer } from '../place/build-card-place-offer';
 import { parseProposedPlaces } from '../place/parse-proposed-places';
 import type { PlaceContext } from '../place/place-context';
@@ -33,6 +23,7 @@ import { buildApprovalEdit } from './build-approval-edit';
 import { findErasable, toJSONObject } from './find-erasable';
 import { probeActionEntryChanged } from './probe-action-entry-changed';
 import { checkApproval, queueAction } from './queue-action';
+import { readProposedRecords } from './read-proposed-records';
 import { toExpectations } from './to-expectations';
 import { writeApprovalTrusts } from './write-approval-trusts';
 
@@ -240,55 +231,6 @@ export function makeActionProposalHandler(deps: ActionHandlerDeps): ProposalKind
       return buildDiscardedOutcome(row, outcome);
     },
   };
-}
-
-const bodyIDSchema = z.object({ proposalID: z.string() });
-
-// The record that holds each row's body, keyed by the row's created sequence. The body record
-// follows the one that created the row, and names the row's ID.
-async function readProposedRecords(
-  deps: ActionHandlerDeps,
-  db: Parameters<ProposalKindHandler['readBodies']>[0],
-  rows: readonly SharedProposal[],
-): Promise<ReadonlyMap<number, LogRecord>> {
-  if (rows.length === 0) {
-    return new Map();
-  }
-
-  const found = await db
-    .$extendTables<LogTables>()
-    .selectFrom('records')
-    .select(['sequence', 'payload'])
-    .where('kind', '=', actionProposedCodec.kind)
-    .where(
-      sql`json_extract(payload, '$.proposalID')`,
-      'in',
-      rows.map((row) => row.id),
-    )
-    .execute();
-
-  const read = await readRecords(
-    { ...deps.log, writer: { ...deps.log.writer, db } },
-    { afterSequence: 0, sequences: found.map((entry) => entry.sequence), limit: found.length },
-  );
-
-  const bySequence = new Map(read.map((entry) => [entry.record.sequence, entry.record]));
-
-  const sequenceByID = new Map(
-    found.map((entry) => [
-      bodyIDSchema.parse(JSON.parse(entry.payload)).proposalID,
-      entry.sequence,
-    ]),
-  );
-
-  return new Map(
-    rows.flatMap((row) => {
-      const sequence = sequenceByID.get(row.id);
-      const record = sequence === undefined ? undefined : bySequence.get(sequence);
-
-      return record === undefined ? [] : [[row.createdSequence, record] as const];
-    }),
-  );
 }
 
 async function readBody(

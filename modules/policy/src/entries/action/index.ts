@@ -16,6 +16,8 @@ export type { PendingActionProposal } from '../../action/read-pending-action-pro
 export { readPendingActionProposals } from '../../action/read-pending-action-proposals';
 export type { ActionProposalState } from '../../action/read-action-proposals';
 export { readActionProposals } from '../../action/read-action-proposals';
+export type { ActionProposalCall } from '../../action/read-action-proposal-call';
+export { readActionProposalCall } from '../../action/read-action-proposal-call';
 export { contactMarkedKnownCodec } from '../../contact/contact-marked-known-codec';
 export { readEvidenceMessages } from '../../consent/read-evidence-messages';
 export type { ConsentAnswer, ConsentMessage, RunConsentCheck } from '../../types';
