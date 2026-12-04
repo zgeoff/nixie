@@ -70,12 +70,38 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
     })();
   };
 
-  const stopGuest = async (ended: StreamExit) => {
+  const ended = { isEnded: false };
+
+  const stopGuest = async (exited: StreamExit) => {
+    ended.isEnded = true;
+
     await sending.done;
 
     await writer.close().catch(() => {});
 
-    exit.resolve(ended);
+    exit.resolve(exited);
+  };
+
+  // A guest that gets a frame it cannot decode answers with a failed frame and exits 0, as the real
+  // guest does, and then reads no more frames. The exit does not wait for a reader of the output.
+  const failOnFrame = (error: unknown) => {
+    emit([{ type: 'failed', reason: 'error', detail: String(error) }]);
+
+    ended.isEnded = true;
+
+    stopping.abort(new Error('the stub guest got a frame it could not decode'));
+    exit.resolve({ code: 0, signal: null, stderr: noStderr });
+    void closeAfter(sending.done, writer);
+  };
+
+  const readHostFrame = (bytes: Uint8Array): HostFrame | null => {
+    try {
+      return decodeTurnFrame(hostFrameSchema, bytes);
+    } catch (error) {
+      failOnFrame(error);
+
+      return null;
+    }
   };
 
   const runScript = async (first: FirstFrame) => {
@@ -100,7 +126,15 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
   return {
     messages: output.readable,
     send: (bytes) => {
-      const frame = decodeTurnFrame(hostFrameSchema, bytes);
+      if (ended.isEnded) {
+        return Promise.resolve();
+      }
+
+      const frame = readHostFrame(bytes);
+
+      if (frame === null) {
+        return Promise.resolve();
+      }
 
       hooks.onFrame?.(frame);
 
@@ -120,6 +154,10 @@ export function startStubGuest(hooks: StubGuestHooks): ExecStream {
     },
     exit: exit.promise,
     stop: async () => {
+      if (ended.isEnded) {
+        return exit.promise;
+      }
+
       stopping.abort(new Error('the host stopped the guest'));
 
       await stopGuest({ code: null, signal: 'SIGTERM', stderr: noStderr });
@@ -191,6 +229,15 @@ async function writeFrames(
   for (const frame of frames) {
     await writer.write(encodeTurnFrame(frame)).catch(() => {});
   }
+}
+
+async function closeAfter(
+  sending: Promise<void>,
+  writer: WritableStreamDefaultWriter<Uint8Array<ArrayBuffer>>,
+): Promise<void> {
+  await sending;
+
+  await writer.close().catch(() => {});
 }
 
 async function tryRunFirstFrame(

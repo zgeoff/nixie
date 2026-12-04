@@ -21,6 +21,7 @@ import { runStubGuestSummary } from './run-stub-guest-summary';
 import type { StubGuestReply, StubGuestToolCaller } from './run-stub-guest-turn';
 import { runStubGuestTurn } from './run-stub-guest-turn';
 import { startStubCheck } from './start-stub-check';
+import { startStubComputer } from './start-stub-computer';
 import { startStubGuest } from './start-stub-guest';
 
 type TurnFrame = Extract<HostFrame, { type: 'turn' }>;
@@ -225,6 +226,15 @@ function buildSandbox(state: StubState, id: string, spec: SandboxSpec, own: Sand
 
       if (spec.kind === 'checker') {
         return startStubCheck((request) => answerCheck(state, request));
+      }
+
+      if (spec.kind === 'computer') {
+        return startStubComputer(() => ({
+          kind: 'failed',
+          ok: false,
+          reason: 'failed',
+          message: 'the stub computer answers no request',
+        }));
       }
 
       const home = findGuestHome(state.options.hostRoot, id, command.env ?? {});

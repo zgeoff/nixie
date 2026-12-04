@@ -10,6 +10,26 @@ import { buildMockSummarizeFrame, buildMockTurnFrame } from '@heynixie/wire/test
 import invariant from 'tiny-invariant';
 import { startStubGuest } from './start-stub-guest';
 
+function setupTest() {
+  const purges: string[] = [];
+
+  const stream = startStubGuest({
+    onTurn: (_turn, guest) => {
+      guest.emit?.([{ type: 'failed', reason: 'error', detail: 'queued' }]);
+
+      return new Promise(() => {});
+    },
+    onSummary: () => [],
+    onPurge: () => {
+      purges.push('purged');
+
+      return [];
+    },
+  });
+
+  return { stream, purges };
+}
+
 test('it ends on a stop while a script never settles', async () => {
   const stream = startStubGuest({
     onTurn: () => [],
@@ -63,4 +83,44 @@ test('it aborts the script guest interrupt signal on an interrupt frame', async 
   expect(messages.map((message) => decodeTurnFrame(guestFrameSchema, message))).toStrictEqual([
     { type: 'failed', reason: 'error', detail: 'interrupted' },
   ]);
+});
+
+test('it answers a frame it cannot decode with a failed frame, then exits 0, as the guest does', async () => {
+  const ctx = setupTest();
+
+  await ctx.stream.send(new TextEncoder().encode('{"op":"close","tab":"t1"}'));
+
+  const messages = await Array.fromAsync(ctx.stream.messages);
+  const exited = await ctx.stream.exit;
+
+  expect(messages.map((message) => decodeTurnFrame(guestFrameSchema, message))).toStrictEqual([
+    { type: 'failed', reason: 'error', detail: expect.stringContaining('discriminator') },
+  ]);
+
+  expect(exited).toMatchObject({ code: 0, signal: null });
+});
+
+test('it exits on a frame it cannot decode while output waits for a reader, and runs no later frame', async () => {
+  const ctx = setupTest();
+
+  await ctx.stream.send(encodeHostFrame(harnessCapabilities['agent-sdk'], buildMockTurnFrame()));
+  await ctx.stream.send(new TextEncoder().encode('{"op":"close","tab":"t1"}'));
+
+  const exited = await ctx.stream.exit;
+
+  await ctx.stream.send(new TextEncoder().encode('{"type":"purge"}'));
+
+  expect(exited).toMatchObject({ code: 0, signal: null });
+  expect(ctx.purges).toStrictEqual([]);
+});
+
+test('it stops with its exit after a frame it cannot decode, with no reader of its output', async () => {
+  const ctx = setupTest();
+
+  await ctx.stream.send(encodeHostFrame(harnessCapabilities['agent-sdk'], buildMockTurnFrame()));
+  await ctx.stream.send(new TextEncoder().encode('{"op":"close","tab":"t1"}'));
+
+  const settled = await ctx.stream.stop();
+
+  expect(settled).toMatchObject({ code: 0, signal: null });
 });
