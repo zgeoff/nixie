@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { readConnectionRowByID } from '../connection/read-connection-rows';
 import { startGoogleConnections } from '../test-utils/start-google-connections';
+import type { ConnectionRow } from '../types';
 import { waitForForget } from './wait-for-forget';
 
 async function setupTest() {
@@ -21,7 +23,15 @@ async function setupTest() {
   return {
     ...ctx,
     startWait: () =>
-      waitForForget({ log: ctx.log, clock: ctx.clock, forgetWaitMs: 200 }, row.connection_id),
+      waitForForget({
+        context: { log: ctx.log, clock: ctx.clock, forgetWaitMs: 200 },
+        readRow: () => readConnectionRowByID(ctx.log, row.connection_id),
+      }),
+    startWaitWith: (readRow: () => Promise<ConnectionRow | null>) =>
+      waitForForget({
+        context: { log: ctx.log, clock: ctx.clock, forgetWaitMs: 200 },
+        readRow,
+      }),
   };
 }
 
@@ -31,7 +41,7 @@ test('it resolves true when a commit finishes the forget', async () => {
   const waiting = ctx.startWait();
 
   await waitFor(() => {
-    expect(ctx.clock.countPending()).toBe(1);
+    expect(ctx.clock.countPending()).toBe(2);
   });
 
   await ctx.runner.finishOpen();
@@ -47,7 +57,7 @@ test('it resolves false when the deadline passes with no commit that finishes th
   const waiting = ctx.startWait();
 
   await waitFor(() => {
-    expect(ctx.clock.countPending()).toBe(1);
+    expect(ctx.clock.countPending()).toBe(2);
   });
 
   ctx.clock.advance(201);
@@ -63,16 +73,50 @@ test('it stays pending while a commit leaves the forget unfinished', async () =>
   const waiting = ctx.startWait();
 
   await waitFor(() => {
-    expect(ctx.clock.countPending()).toBe(1);
+    expect(ctx.clock.countPending()).toBe(2);
   });
 
   await ctx.start('session-a');
 
   await waitFor(() => {
-    expect(ctx.clock.countPending()).toBe(1);
+    expect(ctx.clock.countPending()).toBe(2);
   });
 
   const result = await Promise.race([waiting, Promise.resolve('pending')]);
 
+  ctx.clock.advance(201);
+
+  await waiting;
+
   expect(result).toBe('pending');
+});
+
+test('it resolves true when a commit lands during a read that returns stale data at the deadline', async () => {
+  const ctx = await setupTest();
+
+  const firstRead = Promise.withResolvers<ConnectionRow | null>();
+  const reads = { count: 0 };
+
+  const waiting = ctx.startWaitWith(() => {
+    reads.count += 1;
+
+    return reads.count === 1 ? firstRead.promise : Promise.resolve(null);
+  });
+
+  await waitFor(() => {
+    expect(reads.count).toBe(1);
+  });
+
+  const [stale] = await ctx.readRows();
+
+  ctx.clock.advance(199);
+
+  await ctx.start('session-a');
+
+  ctx.clock.advance(1);
+  firstRead.resolve(stale ?? null);
+
+  const result = await waiting;
+
+  expect(result).toBe(true);
 });

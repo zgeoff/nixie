@@ -205,7 +205,10 @@ async function settleConsent(
     return settled.result;
   }
 
-  const isFinished = await waitForForget(context, settled.connectionID);
+  const isFinished = await waitForForget({
+    context,
+    readRow: () => readConnectionRowByID(context.log, settled.connectionID),
+  });
 
   return isFinished
     ? settleConsent(context, finished, again)
