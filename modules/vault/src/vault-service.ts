@@ -110,8 +110,8 @@ export interface VaultService {
   // turns a pending entry ready; false when the entry is not pending
   readonly readyEntry: (account: string) => ReturnType<typeof writeEntryReady>;
 
-  // removes an entry that no site saw, such as the entry of a sign-up the guest refused. It keeps
-  // the site's cookies, because the guest filled nothing and the page may hold a session.
+  // removes an entry that no site saw, such as the entry of a sign-up the guest refused before it
+  // filled a field. It keeps the site's cookies, because the page may hold a session.
   readonly removeUnusedEntry: (account: string) => Promise<boolean>;
 
   // writes a notice record for each pending entry that waited past `pending_notice_after`

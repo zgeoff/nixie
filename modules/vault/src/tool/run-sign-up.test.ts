@@ -26,6 +26,7 @@ async function setupTest() {
       ok: false,
       reason: 'no_field',
       origin: 'https://library.example.org',
+      hasFilled: false,
       report: null,
     };
   };
@@ -158,6 +159,18 @@ test.each<{ title: string; reply: ComputerReply }>([
       ok: false,
       reason: 'failed',
       origin: 'https://library.example.org',
+      hasFilled: true,
+      report: null,
+    },
+  },
+  {
+    title: 'a guest whose submit control went once the password was filled',
+    reply: {
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'stale_element',
+      origin: 'https://library.example.org',
+      hasFilled: true,
       report: null,
     },
   },

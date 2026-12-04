@@ -192,13 +192,13 @@ After the approval, the broker makes the password and writes the entry as `pendi
 the guest a fill frame, in the same transaction that checks the group is still the one the call was
 approved for. A group that changed since the approval refuses with `UNKNOWN_GROUP` and makes no
 entry. The frame fills the `username` role and every `new_password` field with the one password.
-When the computer never started the call, or the guest refused for any reason but `failed`, the
-guest pressed no submit control and the site never saw the password, so the broker removes the entry
-and keeps the site's cookies. Any other outcome keeps the entry, because the site may have taken the
-password: a reply that never came, a browser that threw, or a refusal of `failed`. The result then
-names the entry, and the entry stays `pending`. The result of a fill that ran is the sign-in's, with
-the entry's `account` and its `state`. The state is `ready` for `signed_in` and `next_step`, and
-`pending` for `filled`, when the page stayed.
+When the computer never started the call, or the guest refused and says it filled no field, the page
+never saw the password, so the broker removes the entry and keeps the site's cookies. Any other
+outcome keeps the entry, because the page may hold the password and the site may have taken it: a
+refusal after the guest filled a field, a reply that never came, or a browser that threw. The result
+then names the entry, and the entry stays `pending`. The result of a fill that ran is the sign-in's,
+with the entry's `account` and its `state`. The state is `ready` for `signed_in` and `next_step`,
+and `pending` for `filled`, when the page stayed.
 
 ### Rotating a password
 
@@ -267,8 +267,9 @@ leaves the secrets of the fill out when the request goes to one of the entry's o
 port included, because the generic secret scan refuses every request that holds `password=`. A
 request to any other origin is scanned whole, and refused when it holds a secret of the fill, the
 new password of a rotate included, or any other secret of the vault, in the clear or as a form or a
-URL encodes it. The scan reads a form body one field per line once it has left the secret out, so an
-emptied password field does not run into the next field and read as a value.
+URL encodes it, with the hex digits of each escape in either case. The scan reads a form body one
+field per line once it has left the secret out, so an emptied password field does not run into the
+next field and read as a value.
 
 ### Debugging a fill
 
@@ -284,14 +285,18 @@ developer on the server to unpack. It holds the tab's MHTML snapshot with every 
 DOM, the accessibility tree, the URLs the page requested, the console log and the report, and a
 screenshot unless a card field was filled. The guest reads each frame's DOM from a detached copy of
 the page in which every input's value reads as dots and the accessibility tree's text values are
-dotted, and it never edits the live page, so no script of the page sees a dump taken. The server
-then runs the redaction pass over every text file before it writes the archive, so each vault secret
-it can read, and a password a rotate discarded, shows as dots, in the clear and percent-encoded, as
-a form encodes it, and escaped for JSON or HTML. nixie keeps the newest `dumps_kept` dumps.
-Forgetting the `account.fill_failed` record deletes its dump, whether or not the vault is on, and
-the model never reads one. Forgetting an entry stays open while the vault is off, because the
-browser's cookies and storage for the entry's origins can only be cleared with it. The clear reaches
-the cookies of a parent domain that the browser sends to the origin.
+dotted, and it never edits the live page, so no script of the page sees a dump taken.
+
+The server runs the redaction pass over every text file before it writes the archive. Each vault
+secret it can read, and each password the fill held when it began, shows as dots, in the clear,
+percent-encoded with hex digits in either case, as a form encodes it, and escaped for JSON or HTML.
+The passwords the fill held cover a password a rotate discarded, and an old password that an edit
+replaced in the vault while the browser worked. The result of the call leaves out the same
+passwords. nixie keeps the newest `dumps_kept` dumps. Forgetting the `account.fill_failed` record
+deletes its dump, whether or not the vault is on, and the model never reads one. Forgetting an entry
+stays open while the vault is off, because the browser's cookies and storage for the entry's origins
+can only be cleared with it. The clear reaches the cookies of a parent domain that the browser sends
+to the origin.
 
 ### Policy and cards
 

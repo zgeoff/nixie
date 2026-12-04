@@ -247,6 +247,9 @@ const fillRefusedReplySchema = z.strictObject({
   reason: z.enum(fillRefusalReasons),
   origin: textSchema.nullable(),
 
+  // true once the browser began to type a value into any field, so the page may hold it
+  hasFilled: z.boolean(),
+
   // set for no_field, cross_origin_submit and failed
   report: fillReportSchema.nullable(),
 });

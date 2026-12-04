@@ -450,6 +450,7 @@ function handleRequest(
             ok: false as const,
             reason: 'tab_gone' as const,
             origin: null,
+            hasFilled: false,
             report: null,
           })
         : fillTab(fill.tab, tab, fill);

@@ -63,18 +63,23 @@ function pickRefusal(
     report: reply.report,
   };
 
+  // the page can change between 2 fields, so these refusals can come after a field was filled
+  const stopped = reply.hasFilled
+    ? 'so the fill stopped before the submit'
+    : 'so nothing was filled';
+
   return match(reply.reason)
     .with('origin_mismatch', () =>
       refuseAccount(
         'ORIGIN_MISMATCH',
-        `the tab moved to another origin before the fill, so nothing was filled. Open the sign-in page of ${facts.account} again`,
+        `the tab moved to another origin, ${stopped}. Open the sign-in page of ${facts.account} again`,
         fields,
       ),
     )
     .with('page_changed', () =>
       refuseAccount(
         'PAGE_CHANGED',
-        'the tab shows another page than the one this call was prepared for, so nothing was filled. Read the page again and ask again',
+        `the tab shows another page than the one this call was prepared for, ${stopped}. Read the page again and ask again`,
         fields,
       ),
     )
@@ -102,7 +107,7 @@ function pickRefusal(
     .with('stale_element', () =>
       refuseAccount(
         'STALE_ELEMENT',
-        'the submit control no longer holds its number, so nothing was filled. Read the tab in snapshot mode and ask again',
+        `the submit control no longer holds its number, ${stopped}. Read the tab in snapshot mode and ask again`,
         fields,
       ),
     )

@@ -129,6 +129,15 @@ async function setupTest() {
         </form></body></html>`,
         html,
       ),
+      '/drops-after-password': new Response(
+        `<html><title>Drops</title><body>
+        <form action="/session" method="post">
+          <input name="user" type="text" />
+          <input type="password" name="password" oninput="document.querySelector('button')?.remove()" />
+          <button type="submit">Sign in</button>
+        </form></body></html>`,
+        html,
+      ),
       '/moves-after-first': new Response(
         `<html><title>Moves</title><body>
         <form action="/session" method="post">
@@ -397,6 +406,7 @@ test('it fills nothing when the live origin is not the expected one', async () =
       ok: false,
       reason: 'origin_mismatch',
       origin: page.origin,
+      hasFilled: false,
       report: null,
     },
     ['|'],
@@ -435,49 +445,62 @@ test('it fills nothing when the submit control disappears after the fields were 
   const values = await ctx.readValues();
 
   expect([
-    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    reply.kind === 'fill-refused' ? [reply.reason, reply.hasFilled] : reply.kind,
     values,
     ctx.posted,
-  ]).toStrictEqual(['stale_element', ['|'], []]);
+  ]).toStrictEqual([['stale_element', false], ['|'], []]);
 });
 
-test('it fills nothing more when the submit control disappears during the fill', async () => {
+test('it fills nothing more, and says it filled, when the submit control disappears during the fill', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/drops-after-first');
   const reply = await ctx.send(ctx.fillRequest(page));
   const values = await ctx.readValues();
 
   expect([
-    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    reply.kind === 'fill-refused' ? [reply.reason, reply.hasFilled] : reply.kind,
     values,
     ctx.posted,
-  ]).toStrictEqual(['stale_element', ['nix@example.net|'], []]);
+  ]).toStrictEqual([['stale_element', true], ['nix@example.net|'], []]);
 });
 
-test('it fills nothing more when the page moves during the fill', async () => {
+test('it presses nothing, and says it filled, when the submit control disappears after the password was filled', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/drops-after-password');
+  const reply = await ctx.send(ctx.fillRequest(page));
+  const values = await ctx.readValues();
+
+  expect([
+    reply.kind === 'fill-refused' ? [reply.reason, reply.hasFilled] : reply.kind,
+    values,
+    ctx.posted,
+  ]).toStrictEqual([['stale_element', true], [`nix@example.net|${ctx.secret}`], []]);
+});
+
+test('it fills nothing more, and says it filled, when the page moves during the fill', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/moves-after-first');
   const reply = await ctx.send(ctx.fillRequest(page));
   const values = await ctx.readValues();
 
   expect([
-    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    reply.kind === 'fill-refused' ? [reply.reason, reply.hasFilled] : reply.kind,
     values,
     ctx.posted,
-  ]).toStrictEqual(['page_changed', ['nix@example.net|'], []]);
+  ]).toStrictEqual([['page_changed', true], ['nix@example.net|'], []]);
 });
 
-test('it fills nothing more when a marked control leaves its frame during the fill', async () => {
+test('it fills nothing more, and says it filled, when a marked control leaves its frame during the fill', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/frame-drops-after-first');
   const reply = await ctx.send(ctx.fillRequest(page));
   const values = await ctx.readValues();
 
   expect([
-    reply.kind === 'fill-refused' ? reply.reason : reply.kind,
+    reply.kind === 'fill-refused' ? [reply.reason, reply.hasFilled] : reply.kind,
     values,
     ctx.posted,
-  ]).toStrictEqual(['stale_element', ['nix@example.net', ''], []]);
+  ]).toStrictEqual([['stale_element', true], ['nix@example.net', ''], []]);
 });
 
 test('it fills nothing when the form posts to another origin', async () => {
@@ -552,6 +575,7 @@ test('it refuses a fill for a tab that is gone', async () => {
     ok: false,
     reason: 'tab_gone',
     origin: null,
+    hasFilled: false,
     report: null,
   });
 });

@@ -541,10 +541,13 @@ model never sends them.
   form that posts to another origin: it refuses the whole fill, so no role is filled while another
   is left out. It gives a role only to a visible, enabled input in a frame of the top frame's
   origin, whose form posts to that origin or sits in no form, and in the submit control's form for
-  the top frame. It marks each control and checks that the page still holds the control it read
+  the top frame. It tells a current-password field from a new-password field among the fields of
+  that form alone. It marks each control and checks that the page still holds the control it read
   before it fills any. It then fills the fields, presses the submit control and replies with the
   page after, the roles it filled, whether the page navigated and whether the new page holds a
-  password field in a frame of its own origin. A page that stays also returns the report.
+  password field in a frame of its own origin. A page that stays also returns the report. A page
+  that changes between 2 fields stops the fill, and the guest presses nothing. Each refusal carries
+  `hasFilled`, which is true once the guest began to type into any field.
 
 A page after the submit that Chromium failed to load counts as a refusal.
 

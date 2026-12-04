@@ -12,27 +12,40 @@ import type { Tab } from './types';
 
 type FillRequest = Extract<ComputerRequest, { op: 'fill' }>;
 
+// Set just before the first value is typed, because a fill that throws or times out may have typed
+// part of it
+interface FillProgress {
+  hasFilled: boolean;
+}
+
 // Fills the roles a sign-in form holds and presses its submit control, in one action. A refusal
-// before the first fill leaves the page as it was, and one during the fill fills nothing more and
-// presses nothing. No report, error text or log holds a value.
+// during the fill fills nothing more and presses nothing, and says whether any field was filled.
+// No report, error text or log holds a value.
 export async function fillTab(id: string, tab: Tab, request: FillRequest): Promise<ComputerReply> {
+  const progress: FillProgress = { hasFilled: false };
+
   try {
-    return await runFill(id, tab, request);
+    return await runFill(id, tab, request, progress);
   } catch (error) {
     const name = error instanceof Error ? error.name : 'Error';
 
-    return refuse('failed', toOrigin(tab.page.url()), {
-      url: tab.page.url(),
-      frames: [],
-      fields: [],
-      error: `the fill threw ${name}`,
-    });
+    return refuse(
+      'failed',
+      toOrigin(tab.page.url()),
+      { url: tab.page.url(), frames: [], fields: [], error: `the fill threw ${name}` },
+      progress.hasFilled,
+    );
   }
 }
 
 const actionTimeoutMs = 10_000;
 
-async function runFill(id: string, tab: Tab, request: FillRequest): Promise<ComputerReply> {
+async function runFill(
+  id: string,
+  tab: Tab,
+  request: FillRequest,
+  progress: FillProgress,
+): Promise<ComputerReply> {
   const page = tab.page;
   const selector = toSelector(request.submit.element);
 
@@ -46,15 +59,15 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
   const liveOrigin = toOrigin(liveURL);
 
   if (liveOrigin !== request.expectOrigin) {
-    return refuse('origin_mismatch', liveOrigin, null);
+    return refuse('origin_mismatch', liveOrigin, null, false);
   }
 
   if (liveURL !== request.expectURL) {
-    return refuse('page_changed', liveOrigin, null);
+    return refuse('page_changed', liveOrigin, null, false);
   }
 
   if (submit === null) {
-    return refuse('stale_element', liveOrigin, null);
+    return refuse('stale_element', liveOrigin, null, false);
   }
 
   const picked = pickFieldRoles({
@@ -66,7 +79,7 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
   });
 
   if (submit.formAction !== null && submit.formAction !== liveOrigin) {
-    return refuse('cross_origin_submit', liveOrigin, picked.report);
+    return refuse('cross_origin_submit', liveOrigin, picked.report, false);
   }
 
   const isNewMissing =
@@ -74,18 +87,16 @@ async function runFill(id: string, tab: Tab, request: FillRequest): Promise<Comp
     !picked.assignments.some((assignment) => assignment.role === 'new_password');
 
   if (picked.isBlocked || picked.assignments.length === 0 || isNewMissing) {
-    return refuse('no_field', liveOrigin, picked.report);
+    return refuse('no_field', liveOrigin, picked.report, false);
   }
 
   const staleReason = await fillAssignments(page, picked.assignments, request.fields, {
-    expectOrigin: request.expectOrigin,
-    expectURL: request.expectURL,
-    selector,
-    submit,
+    guard: { expectOrigin: request.expectOrigin, expectURL: request.expectURL, selector, submit },
+    progress,
   });
 
   if (staleReason !== null) {
-    return refuse(staleReason, liveOrigin, picked.report);
+    return refuse(staleReason, liveOrigin, picked.report, progress.hasFilled);
   }
 
   await page.evaluate('window.__nixieFill = 1');
@@ -104,8 +115,9 @@ function refuse(
   reason: Extract<ComputerReply, { kind: 'fill-refused' }>['reason'],
   origin: string | null,
   report: FillReport | null,
+  hasFilled: boolean,
 ): FillReply {
-  return { kind: 'fill-refused', ok: false, reason, origin, report };
+  return { kind: 'fill-refused', ok: false, reason, origin, hasFilled, report };
 }
 
 // A site may take its email where the caller named a username, and the other way round
@@ -131,6 +143,11 @@ interface FillGuard {
   readonly submit: SubmitFacts;
 }
 
+interface FillChecks {
+  readonly guard: FillGuard;
+  readonly progress: FillProgress;
+}
+
 // Marks every control first, so a control that changed since the read fills nothing. Then checks
 // the page, the submit control and the control's frame right before each fill, and once more before
 // the submit, because the page can change in reply to a fill.
@@ -138,7 +155,7 @@ async function fillAssignments(
   page: Page,
   assignments: readonly RoleAssignment[],
   values: FillRequest['fields'],
-  guard: FillGuard,
+  checks: FillChecks,
 ): Promise<StaleReason | null> {
   const frames = page.frames();
 
@@ -155,7 +172,7 @@ async function fillAssignments(
       touched.add(frame);
 
       const isSame: unknown = await frame.evaluate(
-        buildMarkScript(assignment, index, guard.expectOrigin),
+        buildMarkScript(assignment, index, checks.guard.expectOrigin),
       );
 
       if (isSame !== true) {
@@ -168,18 +185,20 @@ async function fillAssignments(
 
       invariant(frame !== undefined, 'the frame was marked a moment ago');
 
-      const refusal = await readStaleReason(page, guard, { frame, index });
+      const refusal = await readStaleReason(page, checks.guard, { frame, index });
 
       if (refusal !== null) {
         return refusal;
       }
+
+      checks.progress.hasFilled = true;
 
       await frame
         .locator(`[${fillMark}="${String(index)}"]`)
         .fill(pickValue(values, assignment.role), { timeout: actionTimeoutMs });
     }
 
-    return await readStaleReason(page, guard, null);
+    return await readStaleReason(page, checks.guard, null);
   } finally {
     await Promise.all(
       [...touched].map((frame) =>
@@ -294,13 +313,7 @@ async function readAfter(id: string, tab: Tab, after: AfterFill): Promise<Comput
   });
 
   if (read.page.url.startsWith('chrome-error:')) {
-    return {
-      kind: 'fill-refused',
-      ok: false,
-      reason: 'failed',
-      origin: after.origin,
-      report: null,
-    };
+    return refuse('failed', after.origin, null, true);
   }
 
   const hasPasswordField = await probePasswordField(page);

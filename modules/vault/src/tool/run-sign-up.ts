@@ -25,8 +25,8 @@ const signUpArguments = z.object({
 const fillTimeoutMs = 60_000;
 
 // The sign-up broker. It writes the pending entry before the fill frame, in the group the call was
-// approved for. The entry goes when the browser pressed nothing, and stays pending when the site
-// may have taken the password. It turns ready at signed_in or next_step.
+// approved for. The entry goes when the browser filled no field, and stays pending when the page
+// may hold the password. It turns ready at signed_in or next_step.
 export async function runSignUp(run: AttemptRun): Promise<DirectResult> {
   const input = signUpArguments.parse(run.attempt.arguments);
   const approvedGroup = run.expectation.group;
