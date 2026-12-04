@@ -8,6 +8,7 @@ import type { AccountTools, VaultService } from '@heynixie/vault';
 import { buildAccountTools, createVaultService, toVaultSettings } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
+import type { Cleanup } from '../types';
 import type { VaultSlot } from './create-vault-slot';
 
 const clearSiteTimeoutMs = 30_000;
@@ -27,6 +28,8 @@ interface VaultPartInputs {
 
   // the computer that the account tools drive, which a vault section needs the config to hold
   readonly computer: ComputerTools;
+
+  readonly cleanup: Pick<Cleanup, 'defer'>;
 }
 
 // The vault over the log, with its backend bound into the credential store, after it removes the
@@ -72,6 +75,14 @@ export async function startVaultPart(
 
   // a call that reads a locked secret waits for a fresh tap, which this check opens
   freshTapChecks.set([service.freshTap]);
+
+  // The list outlives the server in its process, and the check reads through this server's
+  // database, which closes at stop. A later server may have set its own check, so keep that one.
+  await inputs.cleanup.defer(() => {
+    if (freshTapChecks.list().includes(service.freshTap)) {
+      freshTapChecks.set([]);
+    }
+  });
 
   return {
     service,

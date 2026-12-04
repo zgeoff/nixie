@@ -131,6 +131,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           vaultSlot: options.vaultSlot,
           bindingKey: options.secrets.fingerprintKey,
           computer: parts.get('computer'),
+          cleanup: options.cleanup,
         },
         parts.get('context').apiContext,
       );

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createTestAuthenticator } from '@heynixie/api/test-utils';
+import { freshTapChecks } from '@heynixie/proposals';
 import { createTestClient } from '../test-utils/create-test-client';
 import { runHostCommand } from '../test-utils/run-host-command';
 import { startInProcessNixie } from '../test-utils/start-in-process-nixie';
@@ -16,6 +17,12 @@ async function setupTest(extraConfig: readonly string[]) {
 
   return {
     client,
+    stop: async () => {
+      nixie.signalStop();
+
+      await nixie.exited;
+    },
+    readFreshTapChecks: () => freshTapChecks.list(),
     registerPasskey: async () => {
       const issued = await runHostCommand(nixie.configPath, ['passkey-code']);
 
@@ -64,6 +71,14 @@ test('it issues a challenge for a vault write and for a reveal where the vault s
     'string',
     'string',
   ]);
+});
+
+test('it empties the fresh tap list when the server with a vault section stops', async () => {
+  const ctx = await setupTest(['vault: {}']);
+
+  await ctx.stop();
+
+  expect(ctx.readFreshTapChecks()).toStrictEqual([]);
 });
 
 test.each([
