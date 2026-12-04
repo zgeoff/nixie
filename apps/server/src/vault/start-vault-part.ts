@@ -3,6 +3,7 @@ import type { ComputerTools } from '@heynixie/connectors/computer';
 import { makeActionScans, sortCallResult } from '@heynixie/connectors/computer';
 import { createShortID } from '@heynixie/db/database';
 import type { ModelCredentials } from '@heynixie/models';
+import { freshTapChecks } from '@heynixie/proposals';
 import type { AccountTools, VaultService } from '@heynixie/vault';
 import { buildAccountTools, createVaultService, toVaultSettings } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
@@ -68,6 +69,9 @@ export async function startVaultPart(
   });
 
   inputs.vaultSlot.bindGuard(service.guard);
+
+  // a call that reads a locked secret waits for a fresh tap, which this check opens
+  freshTapChecks.set([service.freshTap]);
 
   return {
     service,

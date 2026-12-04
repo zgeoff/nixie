@@ -32,6 +32,8 @@ export interface AccountToolOptions {
     | 'removeUnusedEntry'
     | 'writeDump'
     | 'writeFillFailure'
+    | 'holdTap'
+    | 'readHeldKey'
   >;
 
   // what the computer's own tools run on

@@ -16,6 +16,7 @@ export interface SecretHolderReader {
 
 export function makeSecretHolderReader(
   log: Pick<Log, 'writer' | 'deploymentKey'>,
+  readHeld: () => Promise<readonly SecretHolder[]> = () => Promise.resolve([]),
 ): SecretHolderReader {
   const opened = new Map<string, string | null>();
 
@@ -51,7 +52,7 @@ export function makeSecretHolderReader(
         }),
       );
 
-      return holders.flat();
+      return [...holders.flat(), ...(await readHeld())];
     },
   };
 }

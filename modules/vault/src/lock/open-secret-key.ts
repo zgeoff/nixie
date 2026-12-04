@@ -1,5 +1,5 @@
 import { readSealedValue } from '../seal/read-sealed-value';
-import type { VaultContext } from '../types';
+import type { VaultContext, VaultRowReader } from '../types';
 import { buildWrapperContext } from './build-wrapper-context';
 import { decryptText } from './decrypt-text';
 import { deriveWrappingKey } from './derive-wrapping-key';
@@ -17,13 +17,15 @@ export type SecretKeyOpening =
   | { readonly kind: 'bad_prf' };
 
 // Unwraps an entry's secret key with the PRF output of a passkey that holds a copy. The key lives in
-// the caller's memory, and nothing writes it or the output anywhere.
+// the caller's memory, and nothing writes it or the output anywhere. A caller inside a write
+// transaction passes it as the reader, because a read on the writer's handle waits for it.
 export async function openSecretKey(
   context: VaultContext,
   entryID: string,
   answer: PRFAnswer,
+  reader: VaultRowReader = context.log.writer.db,
 ): Promise<SecretKeyOpening> {
-  const wrappers = await readWrappers(context.log.writer.db, entryID);
+  const wrappers = await readWrappers(reader, entryID);
 
   const wrapper = wrappers.find((candidate) => candidate.credential_id === answer.credentialID);
 

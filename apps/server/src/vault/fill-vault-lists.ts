@@ -1,5 +1,6 @@
 import { entryChangeReaders } from '@heynixie/api';
 import { ruleGroupNames } from '@heynixie/policy/rules';
+import { freshTapChecks } from '@heynixie/proposals';
 import { probeVaultEntryChanged, readVaultGroupNames } from '@heynixie/vault';
 
 interface VaultListsConfig {
@@ -11,11 +12,15 @@ interface VaultListsConfig {
 export function fillVaultLists(config: VaultListsConfig): void {
   if (config.vault === undefined) {
     entryChangeReaders.set([]);
+    freshTapChecks.set([]);
     ruleGroupNames.set(null);
 
     return;
   }
 
   entryChangeReaders.set([probeVaultEntryChanged]);
+
+  // the vault part fills this list once it starts, because the check needs the vault's service
+  freshTapChecks.set([]);
   ruleGroupNames.set(readVaultGroupNames);
 }

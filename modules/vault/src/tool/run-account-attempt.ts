@@ -80,11 +80,14 @@ async function runAttempt(
   };
 
   try {
-    return await match(attempt.tool)
-      .with('account.sign_in', () => runSignIn(run))
-      .with('account.sign_up', () => runSignUp(run))
-      .with('account.rotate', () => runRotate(run))
-      .otherwise(() => runAddOrigin(run));
+    // a locked entry's secret reads only inside the key that the action's tap holds open
+    return await options.service.holdTap(attempt.actionID, () =>
+      match(attempt.tool)
+        .with('account.sign_in', () => runSignIn(run))
+        .with('account.sign_up', () => runSignUp(run))
+        .with('account.rotate', () => runRotate(run))
+        .otherwise(() => runAddOrigin(run)),
+    );
   } catch (error) {
     if (error instanceof CredentialRemovedError) {
       return refuseAccount(

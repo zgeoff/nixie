@@ -1,7 +1,9 @@
+import { probeActionAwaitingAttempt } from '@heynixie/actions';
 import type { RevokeGuard } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
+import type { FreshTapCheck } from '@heynixie/proposals';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
 import { writeFillDump } from './dump/write-fill-dump';
@@ -32,8 +34,11 @@ import { writeGroupDefault } from './group/write-group-default';
 import { writeGroupRemove } from './group/write-group-remove';
 import { createVaultGuard } from './guard/create-vault-guard';
 import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
+import { createFreshTapCheck } from './lock/create-fresh-tap-check';
+import { createHeldTaps } from './lock/create-held-taps';
 import { createOpenKeys } from './lock/create-open-keys';
 import { makeRevokeGuard } from './lock/make-revoke-guard';
+import { readHeldSecrets } from './lock/read-held-secrets';
 import { readLastDestroyedSequence } from './lock/read-last-destroyed-sequence';
 import { readPRFSalt } from './lock/read-prf-salt';
 import { writeEntryLock } from './lock/write-entry-lock';
@@ -86,6 +91,21 @@ export interface VaultService {
   readonly addLockPasskey: (
     request: Parameters<typeof writeLockPasskeyAdd>[1],
   ) => ReturnType<typeof writeLockPasskeyAdd>;
+
+  // the check of a call that reads a locked secret, which the server adds to the list of fresh-tap
+  // checks; it holds the key a tap opened for one attempt of one action
+  readonly freshTap: FreshTapCheck;
+
+  // Runs an attempt of an action inside the secret key that a tap held for it, when one is held. A
+  // locked entry's secret reads only inside such a call.
+  readonly holdTap: <Result>(actionID: string, run: () => Promise<Result>) => Promise<Result>;
+
+  // the secret key that the running attempt holds open for the entry, or null
+  readonly readHeldKey: (entryID: string) => CryptoKey | null;
+
+  // Drops each held key whose action no longer waits for its attempt. The server runs it after each
+  // commit, so a cancel, a lapse or a failed action leaves no key behind.
+  readonly sweepTaps: () => Promise<void>;
 
   // the PRF input of a check on an entry, which is the same for every passkey that holds a copy
   readonly readPRFSalt: (account: string) => Promise<string>;
@@ -180,11 +200,28 @@ export function createVaultService(context: VaultContext, store: VaultCredential
   const keptSites = new Set<string>();
 
   const openKeys = createOpenKeys();
+  const heldTaps = createHeldTaps(context.clock);
   const swept: { keyIDs: readonly string[] } = { keyIDs: [] };
 
   return {
     context,
     backend: createVaultBackend(context, openKeys),
+    freshTap: createFreshTapCheck(context, heldTaps),
+    holdTap: (actionID, run) => {
+      const tap = heldTaps.read(actionID);
+
+      return tap === null ? run() : openKeys.hold(tap.entryID, tap.key, run);
+    },
+    readHeldKey: (entryID) => openKeys.readKey(entryID),
+    sweepTaps: async () => {
+      for (const actionID of heldTaps.listConfirmed()) {
+        const isWaiting = await probeActionAwaitingAttempt(context.log.writer.db, actionID);
+
+        if (!isWaiting) {
+          heldTaps.drop(actionID);
+        }
+      }
+    },
 
     // a key that a stopped write left was removed before the definitions that a record needs existed,
     // so the record that makes a backup due follows here
@@ -212,7 +249,17 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     readGroupShortIDs,
     addEntry: (request) => writeEntryAdd(context, request),
     updateEntry: (request) => writeEntryUpdate(context, request),
-    forgetEntry: (account, guard) => forgetEntry(context, bound.handle, account, guard),
+    forgetEntry: async (account, guard) => {
+      const row = await readEntryByAccount(context.log.writer.db, account);
+
+      // an attempt on the entry reads no more secret once its key is gone, and the forget waits for
+      // the one that still runs, so it ends before the forget completes
+      if (row !== undefined) {
+        heldTaps.dropEntry(row.entry_id);
+      }
+
+      return forgetEntry(context, bound.handle, account, guard);
+    },
     revealEntry: (request) => revealEntry(context, store, openKeys, request),
     lockEntry: (request) => writeEntryLock(context, request),
     unlockEntry: (request) => writeEntryUnlock(context, request),
@@ -225,9 +272,11 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     setDefaultGroup: (request) => writeGroupDefault(context, request),
     readEntryFacts: (account) => readEntryFacts(context.log.writer.db, account),
     readEntryLabel: (account) => readEntryLabel(context.log, account),
-    fillEntry: (request, hand) => fillEntry(context, store, request, hand),
+    fillEntry: (request, hand) => fillEntry(context, { store, openKeys }, request, hand),
     addOrigin: (request) => writeOriginAdd(context, request),
-    guard: createVaultGuard(makeSecretHolderReader(context.log)),
+    guard: createVaultGuard(
+      makeSecretHolderReader(context.log, () => readHeldSecrets(context, heldTaps)),
+    ),
     bindForget: (handle) => {
       bound.handle = handle;
     },
