@@ -2,18 +2,19 @@ import { parseOrigins } from '../entry/parse-origins';
 import type { SecretHolder } from '../guard/make-secret-holder-reader';
 import { readEntryByID } from '../store/read-entry-by-id';
 import type { VaultContext } from '../types';
-import type { HeldTaps } from './create-held-taps';
+import type { OpenKeys } from './create-open-keys';
 import { readLockedSecret } from './read-locked-secret';
 
-// The locked secrets that an attempt holds open now, so the guard dots them out of a result and
-// refuses a URL that carries one. Nothing keeps the opened text once the guard is done with it.
+// The locked secrets that a running attempt holds open now, never a key that still waits for its
+// attempt, so the guard dots them out of a result and refuses a URL that carries one. Nothing keeps
+// the opened text once the guard is done with it.
 export async function readHeldSecrets(
   context: VaultContext,
-  heldTaps: HeldTaps,
+  openKeys: OpenKeys,
 ): Promise<readonly SecretHolder[]> {
   const holders: SecretHolder[] = [];
 
-  for (const tap of heldTaps.listHeld()) {
+  for (const tap of openKeys.listOpen()) {
     const row = await readEntryByID(context.log.writer.db, tap.entryID);
 
     if (row === undefined || row.state === 'forgotten' || row.is_locked === 0) {

@@ -1,0 +1,286 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { claimAction, runActionAttempt } from '@heynixie/actions';
+import type { ActionAttemptOptions } from '@heynixie/actions';
+import { createTestStep, queueTestAction, readTestAction } from '@heynixie/actions/test-utils';
+import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
+import type { ActionConnector } from '@heynixie/connectors/connector';
+import { withWriteTransaction } from '@heynixie/log/records';
+import { freshTapChecks } from '@heynixie/proposals';
+import { writeStepCommit } from '@heynixie/tasks/runner';
+import { writeTaskControl } from '@heynixie/tasks/task';
+import { startTestVault } from '@heynixie/vault/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { dropFreshTaps } from '../action/drop-fresh-taps';
+import { withFreshTapCheck } from '../action/with-fresh-tap-check';
+import { startVaultTapSweep } from './start-vault-tap-sweep';
+
+async function setupTest() {
+  const password = 'Zk3-plain-password-77';
+  const origin = 'https://nixie.example.org';
+
+  const api = await startTestVault();
+
+  freshTapChecks.set([api.vault.freshTap]);
+
+  onTestFinished(() => {
+    freshTapChecks.set([]);
+  });
+
+  await startVaultTapSweep(
+    {
+      log: () => {},
+      apiContext: api.context,
+      cleanup: {
+        defer: (undo) => {
+          onTestFinished(undo);
+
+          return Promise.resolve();
+        },
+      },
+    },
+    { service: api.vault },
+  );
+
+  // adds a locked entry and queues an action that signs in to it
+  const createLockedAction = async () => {
+    const added = await api.vault.addEntry({
+      label: 'library card',
+      origins: ['https://library.example.org'],
+      username: 'nix@example.net',
+      password,
+      group: undefined,
+      isAssistantOwned: false,
+      guard: () => Promise.resolve(true),
+    });
+
+    invariant(added.kind === 'added', 'the entry is added');
+
+    const laptop = await createDeviceSession(api.context, 'laptop');
+    const passkey = await seedPasskey(api.context, { caller: laptop.caller, origin });
+
+    const prf = {
+      credentialID: passkey.authenticator.credentialID,
+      output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
+    };
+
+    const locked = await api.vault.lockEntry({
+      account: added.account,
+      prf,
+      guard: () => Promise.resolve(true),
+    });
+
+    invariant(locked.kind === 'locked', 'the entry is locked');
+
+    const step = await createTestStep(api.context);
+
+    const queued = await queueTestAction(api.context, {
+      step,
+      tool: 'account.sign_in',
+      actionHash: 'sha256:sign-in-1',
+      arguments: { account: added.account },
+      decision: { outcome: 'allow', stage: 4, rule: { id: 'test-rule', revision: 1 } },
+    });
+
+    return {
+      account: added.account,
+      actionID: queued.actionID,
+      step,
+
+      // the tap that resumes the action, which only the passkey that locked the entry can give
+      answerHold: async () => {
+        const client = buildTestClient(api.url, laptop.token, origin);
+
+        const issued = await client.passkeys.challenge({
+          for: { kind: 'locked_answer', op: 'resume', actionID: queued.actionID },
+        });
+
+        const assertion = await passkey.authenticator.assert(issued.options, { origin });
+
+        return client.approvals.answerLockedHold({
+          actionID: queued.actionID,
+          clientActionID: crypto.randomUUID(),
+          passkey: assertion,
+          prf,
+        });
+      },
+
+      // the answer's transaction holds the key that the tap opened, as an approval does
+      openTap: async () => {
+        const refusal = await withWriteTransaction(api.writer, (tx) =>
+          api.vault.freshTap.open(tx, {
+            target: { actionID: queued.actionID, subject: added.account, revision: null },
+            credentialID: prf.credentialID,
+            prf,
+          }),
+        );
+
+        invariant(refusal === null, 'the tap opened the key');
+      },
+      readIsHeld: () => api.vault.freshTap.isHeld(queued.actionID),
+      waitUntilDropped: () =>
+        waitFor(() => {
+          expect(api.vault.freshTap.isHeld(queued.actionID)).toBe(false);
+        }),
+    };
+  };
+
+  return { api, password, createLockedAction };
+}
+
+test('it keeps the key of an action that still waits for its attempt', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+  await ctx.api.vault.sweepTaps();
+
+  expect(action.readIsHeld()).toBe(true);
+});
+
+test('it drops the key of an action that a stop cancelled', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+
+  await writeTaskControl(ctx.api.context, { taskID: action.step.lease.workID, control: 'stop' });
+
+  await action.waitUntilDropped();
+});
+
+test('it drops the key of an action whose task paused before its first attempt', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+
+  await writeTaskControl(ctx.api.context, { taskID: action.step.lease.workID, control: 'pause' });
+
+  await writeStepCommit(ctx.api.context, action.step, {
+    next: 'wait',
+    records: [],
+    acknowledged: [],
+  });
+
+  await action.waitUntilDropped();
+});
+
+test('it drops the key of an entry that was forgotten', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+  await ctx.api.vault.forgetEntry(action.account, () => Promise.resolve(true));
+
+  expect(action.readIsHeld()).toBe(false);
+});
+
+test('it ends the access of a running attempt when its entry is forgotten', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+
+  const entry = await ctx.api.vault.readEntryFacts(action.account);
+
+  invariant(entry, 'the entry exists');
+
+  const keys = await ctx.api.vault.holdTap(action.actionID, async () => {
+    const before = ctx.api.vault.readHeldKey(entry.entryID);
+
+    await ctx.api.vault.forgetEntry(action.account, () => Promise.resolve(true));
+
+    return { isHeldBefore: before !== null, isHeldAfter: ctx.api.vault.readHeldKey(entry.entryID) };
+  });
+
+  expect(keys).toStrictEqual({ isHeldBefore: true, isHeldAfter: null });
+});
+
+test('it dots out a locked secret only while an attempt holds its key', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+
+  const result = { text: `Your password is ${ctx.password}.` };
+
+  const waiting = await ctx.api.vault.guard.redactResult(result);
+
+  const running = await ctx.api.vault.holdTap(action.actionID, () =>
+    ctx.api.vault.guard.redactResult(result),
+  );
+
+  expect({ waiting, running }).toStrictEqual({
+    waiting: result,
+    running: { text: 'Your password is ••••••••.' },
+  });
+});
+
+test('it holds a retry for a fresh tap after a real locked attempt, and the tap resumes it with a key', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+  const entry = await ctx.api.vault.readEntryFacts(action.account);
+
+  invariant(entry, 'the entry exists');
+
+  const keys: boolean[] = [];
+
+  // an attempt that sweeps while it runs, and that the site refuses at first
+  const connector: ActionConnector = {
+    run: (call) =>
+      ctx.api.vault.holdTap(call.actionID, async () => {
+        await ctx.api.vault.sweepTaps();
+
+        keys.push(ctx.api.vault.readHeldKey(entry.entryID) !== null);
+
+        return keys.length === 1
+          ? { kind: 'refused_retryable', reason: 'the computer is busy' }
+          : { kind: 'success', result: {} };
+      }),
+  };
+
+  const options = {
+    connectors: new Map([['account.sign_in', connector]]),
+    leaseMs: 60_000,
+    checkAttempt: withFreshTapCheck(
+      () => Promise.resolve({ kind: 'go', destinations: [] }),
+      ctx.api.writer.db,
+    ),
+    onAttemptEnd: dropFreshTaps,
+  } satisfies ActionAttemptOptions;
+
+  const runNext = async () => {
+    const lease = await claimAction(ctx.api.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+    invariant(lease !== null, 'an action is due');
+
+    await runActionAttempt(ctx.api.context, lease, options);
+  };
+
+  await action.openTap();
+
+  await runNext();
+
+  ctx.api.clock.advance(3_600_000);
+
+  await runNext();
+
+  const held = await readTestAction(ctx.api.writer, action.actionID);
+
+  await action.answerHold();
+
+  await runNext();
+
+  const done = await readTestAction(ctx.api.writer, action.actionID);
+
+  expect({
+    keys,
+    held: { isTapHeld: held.is_tap_held, attempts: held.attempt_count, status: held.status },
+    done: { isTapHeld: done.is_tap_held, attempts: done.attempt_count, status: done.status },
+  }).toStrictEqual({
+    keys: [true, true],
+    held: { isTapHeld: 1, attempts: 1, status: 'pending' },
+    done: { isTapHeld: 0, attempts: 2, status: 'done' },
+  });
+});

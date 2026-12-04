@@ -197,8 +197,10 @@ that the proposals module keeps, so the module names no feature. For such a row:
 The secret key stays in memory for one attempt of that action. It is dropped when the attempt ends
 by success, refusal, timeout, cancel or a throw, when the action ends before its attempt (a decline,
 a lapse, a deadline, a cancel or a forget), and after two minutes. Nothing writes it to disk or to a
-log, and the PRF output is gone once the key is unwrapped. A forget of the entry drops its keys
-before it takes the entry's lock, so it waits only for a fill that already runs.
+log, and the PRF output is gone once the key is unwrapped. A forget of the entry drops its queued
+keys and ends the access of every attempt that holds one open, before it takes the entry's lock, so
+it waits only for a fill that already runs. A key counts for the redaction pass only while its
+attempt runs, and a pause of the task before the first attempt drops it.
 
 A retry, a restart and a task that paused before its attempt find no key. The action queue then
 holds the approved action in a `locked_tap` hold, which `approvals.listItems` returns in

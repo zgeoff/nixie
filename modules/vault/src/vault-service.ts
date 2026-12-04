@@ -1,4 +1,4 @@
-import { probeActionAwaitingAttempt } from '@heynixie/actions';
+import { probeActionWantingTap } from '@heynixie/actions';
 import type { RevokeGuard } from '@heynixie/api';
 import type { VaultWriteRequest } from '@heynixie/contract';
 import type { ErasureHandle } from '@heynixie/log/erasure';
@@ -215,9 +215,9 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     readHeldKey: (entryID) => openKeys.readKey(entryID),
     sweepTaps: async () => {
       for (const actionID of heldTaps.listConfirmed()) {
-        const isWaiting = await probeActionAwaitingAttempt(context.log.writer.db, actionID);
+        const isWanted = await probeActionWantingTap(context.log.writer.db, actionID);
 
-        if (!isWaiting) {
+        if (!isWanted) {
           heldTaps.drop(actionID);
         }
       }
@@ -252,10 +252,11 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     forgetEntry: async (account, guard) => {
       const row = await readEntryByAccount(context.log.writer.db, account);
 
-      // an attempt on the entry reads no more secret once its key is gone, and the forget waits for
-      // the one that still runs, so it ends before the forget completes
+      // an attempt on the entry reads no more secret once its key is gone: the queued keys drop and
+      // each running attempt loses its key, so none reads the secret again before the forget completes
       if (row !== undefined) {
         heldTaps.dropEntry(row.entry_id);
+        openKeys.revokeEntry(row.entry_id);
       }
 
       return forgetEntry(context, bound.handle, account, guard);
@@ -275,7 +276,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     fillEntry: (request, hand) => fillEntry(context, { store, openKeys }, request, hand),
     addOrigin: (request) => writeOriginAdd(context, request),
     guard: createVaultGuard(
-      makeSecretHolderReader(context.log, () => readHeldSecrets(context, heldTaps)),
+      makeSecretHolderReader(context.log, () => readHeldSecrets(context, openKeys)),
     ),
     bindForget: (handle) => {
       bound.handle = handle;

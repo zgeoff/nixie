@@ -147,6 +147,77 @@ async function setupTest() {
     siteURL,
     item,
     origin,
+
+    // Approves the sign-in, stops nixie before the attempt starts, and starts it again, so the
+    // approved action waits for a fresh tap
+    holdAfterRestart: async () => {
+      await nixie.waitForQueueCheck();
+      await process.request('arm', { point: 'claim.after', kind: 'action' });
+
+      const tap = await sign({
+        kind: 'locked_answer',
+        op: 'answer',
+        proposalID: item.proposal.proposalID,
+        actionHash: item.proposal.actionHash,
+      });
+
+      await client.approvals.answerProposal({
+        proposalID: item.proposal.proposalID,
+        actionHash: item.proposal.actionHash,
+        choice: 'approve',
+        clientActionID: crypto.randomUUID(),
+        passkey: tap.assertion,
+        prf,
+      });
+
+      await process.waitForArrival('claim.after');
+      await process.kill();
+
+      const restarted = nixie.harness.start();
+
+      const again = await createTestClient(restarted, { token: api.token });
+
+      const restartedClient = buildTestClient(again.url, again.token, origin);
+
+      await restarted.ready;
+
+      await nixie.harness.advance(61_000, { settle: true, settleTimeoutMs: 10_000 });
+
+      const held = await waitFor(async () => {
+        const items = await restartedClient.approvals.listItems();
+
+        expect(items.lockedHolds).toHaveLength(1);
+
+        return items.lockedHolds;
+      });
+
+      const resume = await restartedClient.passkeys.challenge({
+        for: { kind: 'locked_answer', op: 'resume', actionID: item.proposal.proposalID },
+      });
+
+      const assertion = await authenticator.assert(resume.options, { origin });
+
+      return { client: restartedClient, held, resume, assertion };
+    },
+
+    // registers a second passkey, which holds no copy of the locked entry
+    registerSecondPasskey: async () => {
+      const second = await createTestAuthenticator();
+      const reissued = await runHostCommand(nixie.configPath, ['passkey-code']);
+
+      const secondRegistration = await client.passkeys.registrationOptions({
+        code: reissued.stdout.split('\n')[0] ?? '',
+      });
+
+      const secondResponse = await second.register(secondRegistration.options, { origin });
+
+      await client.passkeys.register({
+        clientActionID: crypto.randomUUID(),
+        response: secondResponse,
+      });
+
+      return second;
+    },
   };
 }
 
@@ -340,61 +411,50 @@ test.each([
   expect(ctx.taken).toStrictEqual([]);
 });
 
+test('it refuses the answer from a passkey that holds no copy of the entry, and fills nothing', async () => {
+  const ctx = await setupTest();
+
+  const item = ctx.item;
+
+  const second = await ctx.registerSecondPasskey();
+
+  const challenge = await ctx.client.passkeys.challenge({
+    for: {
+      kind: 'locked_answer',
+      op: 'answer',
+      proposalID: item.proposal.proposalID,
+      actionHash: item.proposal.actionHash,
+    },
+  });
+
+  const assertion = await second.assert(challenge.options, { origin: ctx.origin });
+
+  const answered = ctx.client.approvals.answerProposal({
+    proposalID: item.proposal.proposalID,
+    actionHash: item.proposal.actionHash,
+    choice: 'approve',
+    clientActionID: crypto.randomUUID(),
+    passkey: assertion,
+    prf: { credentialID: second.credentialID, output: ctx.prfOutput },
+  });
+
+  await Promise.allSettled([answered]);
+
+  expect(answered).rejects.toMatchObject({ code: 'NO_COPY' });
+  expect(ctx.taken).toStrictEqual([]);
+});
+
 test('it holds an approved sign-in for a fresh tap after a restart, and a tap with a prf releases it', async () => {
   const ctx = await setupTest();
 
   const item = ctx.item;
 
-  await ctx.nixie.waitForQueueCheck();
-  await ctx.process.request('arm', { point: 'claim.after', kind: 'action' });
+  const restarted = await ctx.holdAfterRestart();
 
-  const tap = await ctx.sign({
-    kind: 'locked_answer',
-    op: 'answer',
-    proposalID: item.proposal.proposalID,
-    actionHash: item.proposal.actionHash,
-  });
-
-  await ctx.client.approvals.answerProposal({
-    proposalID: item.proposal.proposalID,
-    actionHash: item.proposal.actionHash,
-    choice: 'approve',
-    clientActionID: crypto.randomUUID(),
-    passkey: tap.assertion,
-    prf: ctx.prf,
-  });
-
-  await ctx.process.waitForArrival('claim.after');
-  await ctx.process.kill();
-
-  const restarted = ctx.nixie.harness.start();
-
-  const again = await createTestClient(restarted, { token: ctx.token });
-
-  const client = buildTestClient(again.url, again.token, ctx.origin);
-
-  await restarted.ready;
-
-  await ctx.nixie.harness.advance(61_000, { settle: true, settleTimeoutMs: 10_000 });
-
-  const held = await waitFor(async () => {
-    const items = await client.approvals.listItems();
-
-    expect(items.lockedHolds).toHaveLength(1);
-
-    return items.lockedHolds;
-  });
-
-  const resume = await client.passkeys.challenge({
-    for: { kind: 'locked_answer', op: 'resume', actionID: item.proposal.proposalID },
-  });
-
-  const assertion = await ctx.authenticator.assert(resume.options, { origin: ctx.origin });
-
-  await client.approvals.answerLockedHold({
+  await restarted.client.approvals.answerLockedHold({
     actionID: item.proposal.proposalID,
     clientActionID: crypto.randomUUID(),
-    passkey: assertion,
+    passkey: restarted.assertion,
     prf: ctx.prf,
   });
 
@@ -402,11 +462,11 @@ test('it holds an approved sign-in for a fresh tap after a restart, and a tap wi
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'account.sign_in',
   );
 
-  const after = await client.approvals.listItems();
+  const after = await restarted.client.approvals.listItems();
 
   expect({
-    held: held.map((entry) => entry.action.actionID),
-    hasSalt: resume.prfSalt !== undefined,
+    held: restarted.held.map((entry) => entry.action.actionID),
+    hasSalt: restarted.resume.prfSalt !== undefined,
     outcome: outcome.payload['status'],
     stillHeld: after.lockedHolds,
   }).toStrictEqual({
@@ -415,4 +475,52 @@ test('it holds an approved sign-in for a fresh tap after a restart, and a tap wi
     outcome: 'failed',
     stillHeld: [],
   });
+});
+
+test('it refuses the tap that resumes a held sign-in after the entry changed since the approval', async () => {
+  const ctx = await setupTest();
+
+  const item = ctx.item;
+
+  const restarted = await ctx.holdAfterRestart();
+
+  const signWrite = async (request: Parameters<typeof ctx.client.passkeys.challenge>[0]['for']) => {
+    const challenge = await restarted.client.passkeys.challenge({ for: request });
+
+    return ctx.authenticator.assert(challenge.options, { origin: ctx.origin });
+  };
+
+  await restarted.client.vault.groups.add({
+    name: 'club',
+    passkey: await signWrite({ kind: 'vault_write', request: { op: 'group_add', name: 'club' } }),
+  });
+
+  await restarted.client.vault.update({
+    account: ctx.account,
+    group: 'club',
+    passkey: await signWrite({
+      kind: 'vault_write',
+      request: { op: 'update', fields: { account: ctx.account, group: 'club' } },
+    }),
+  });
+
+  const resume = await restarted.client.passkeys.challenge({
+    for: { kind: 'locked_answer', op: 'resume', actionID: item.proposal.proposalID },
+  });
+
+  const answered = restarted.client.approvals.answerLockedHold({
+    actionID: item.proposal.proposalID,
+    clientActionID: crypto.randomUUID(),
+    passkey: await ctx.authenticator.assert(resume.options, { origin: ctx.origin }),
+    prf: ctx.prf,
+  });
+
+  await Promise.allSettled([answered]);
+
+  expect(answered).rejects.toMatchObject({
+    code: 'NOT_ALLOWED',
+    data: { reason: 'entry_changed' },
+  });
+
+  expect(ctx.taken).toStrictEqual([]);
 });

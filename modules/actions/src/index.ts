@@ -25,7 +25,7 @@ export type { TapHeldAction } from './action/read-tap-held-actions';
 export { readTapHeldActions } from './action/read-tap-held-actions';
 export type { ActionArguments } from './action/read-action-arguments';
 export { readActionArguments } from './action/read-action-arguments';
-export { probeActionAwaitingAttempt } from './action/probe-action-awaiting-attempt';
+export { probeActionWantingTap } from './action/probe-action-wanting-tap';
 export { probeTapWaiting } from './action/probe-tap-waiting';
 export { writeTapAnswer } from './action/write-tap-answer';
 export type { UnknownAnswer } from './action/write-unknown-answer';

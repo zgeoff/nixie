@@ -31,9 +31,6 @@ export interface HeldTaps {
 
   // the actions whose keys committed answers hold
   readonly listConfirmed: () => readonly string[];
-
-  // the distinct keys held now, one per entry
-  readonly listHeld: () => readonly HeldTap[];
 }
 
 export function createHeldTaps(clock: Pick<Clock, 'now'>): HeldTaps {
@@ -97,6 +94,5 @@ export function createHeldTaps(clock: Pick<Clock, 'now'>): HeldTaps {
       return dropped.map(([actionID]) => actionID);
     },
     listConfirmed: () => [...held].filter(([, entry]) => entry.isConfirmed).map(([id]) => id),
-    listHeld: () => [...held.values()].map((entry) => ({ entryID: entry.entryID, key: entry.key })),
   };
 }
