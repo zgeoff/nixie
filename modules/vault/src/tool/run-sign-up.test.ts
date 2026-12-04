@@ -179,6 +179,26 @@ test.each<{ title: string; reply: ComputerReply }>([
   expect(response).toMatchObject({ reason: expect.stringContaining(`${account} stays pending`) });
 });
 
+test('it keeps the entry pending, and names it, when the guest stops answering after the fill began', async () => {
+  const ctx = await setupTest();
+
+  ctx.guest.state.answerFill = () => {
+    throw new Error('the guest died');
+  };
+
+  const response = await ctx.runCall('account.sign_up', ctx.signUpInput);
+  const entries = await ctx.api.vault.readEntries();
+
+  const account = entries[0]?.account ?? '';
+
+  expect([response.kind, entries.map((entry) => [entry.account, entry.state])]).toStrictEqual([
+    'refused',
+    [[account, 'pending']],
+  ]);
+
+  expect(response).toMatchObject({ reason: expect.stringContaining(`${account} stays pending`) });
+});
+
 test('it refuses a sign-up whose default group changed after the approval, and makes no entry', async () => {
   const ctx = await setupTest();
   const prepared = await ctx.prepareReady('account.sign_up', ctx.signUpInput);
