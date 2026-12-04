@@ -1,10 +1,11 @@
-import type { Log } from '@heynixie/log/records';
 import type { BodyFieldsRequest } from '@heynixie/policy/action';
+import type { ProposalKindHandler } from '@heynixie/proposals';
 
 // Whether the vault entry a call names changed since the call's proposal. A feature that owns such
-// calls answers; a call that is not its own is not changed.
+// calls answers; a call that is not its own is not changed. It reads through the handle it gets, which
+// may be a write transaction that a read on any other handle would wait on.
 export type EntryChangeReader = (
-  log: Pick<Log, 'deploymentKey' | 'writer'>,
+  db: Parameters<ProposalKindHandler['readBodies']>[0],
   request: BodyFieldsRequest,
 ) => Promise<boolean>;
 

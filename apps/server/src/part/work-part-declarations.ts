@@ -432,6 +432,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'gmail_source',
       'calls',
       'phone',
+      'vault',
       'vault_default_group',
     ],
     start: async (reader) => {
@@ -455,6 +456,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           calls: reader.find('calls')?.context,
           mail: reader.get('context').mail?.memory ?? null,
           phone: reader.find('phone')?.fake ?? null,
+          vault: reader.find('vault')?.service ?? null,
           notebook: reader.get('notebook'),
           apiContext: parts.apiContext,
           runInForceSeed: () => runInForceSeedAndWake(parts, null),

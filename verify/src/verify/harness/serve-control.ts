@@ -20,6 +20,7 @@ export interface ControlHandlers {
   ) => Promise<number>;
 
   readonly approveHeldMcp: () => Promise<number>;
+  readonly signInToAccount: (text: string) => Promise<{ account: string; replies: number }>;
   readonly approveHeldMandate: () => Promise<number>;
 
   // adds the site to the directory at read, and returns the short ID of its entry
@@ -107,6 +108,11 @@ export function serveControl(handlers: ControlHandlers): Bun.Server<undefined> {
         POST: makeRouteHandler(controlRoutes.listenToAudio, async (listen) => ({
           replies: await handlers.listenToAudio(listen),
         })),
+      },
+      [controlRoutes.signInToAccount.path]: {
+        POST: makeRouteHandler(controlRoutes.signInToAccount, (input) =>
+          handlers.signInToAccount(input.text),
+        ),
       },
       [controlRoutes.approveHeldMcp.path]: {
         POST: makeRouteHandler(controlRoutes.approveHeldMcp, async () => ({

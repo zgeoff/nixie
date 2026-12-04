@@ -113,5 +113,5 @@ async function readRequestText(request: Request): Promise<string> {
 
   const lines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`);
 
-  return `${lines.join('\n')}\n\n${request.postDataBuffer()?.toString('utf8') ?? ''}`;
+  return `${request.method()} ${request.url()}\n${lines.join('\n')}\n\n${request.postDataBuffer()?.toString('utf8') ?? ''}`;
 }

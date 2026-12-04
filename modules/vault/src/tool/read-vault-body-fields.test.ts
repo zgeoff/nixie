@@ -102,8 +102,15 @@ test('it finds an entry that changed since the proposal', async () => {
     guard: () => Promise.resolve(true),
   });
 
-  const changed = await probeVaultEntryChanged(ctx.log, ctx.request('account.sign_in', 1));
-  const unchanged = await probeVaultEntryChanged(ctx.log, ctx.request('account.sign_in', 2));
+  const changed = await probeVaultEntryChanged(
+    ctx.log.writer.db,
+    ctx.request('account.sign_in', 1),
+  );
+
+  const unchanged = await probeVaultEntryChanged(
+    ctx.log.writer.db,
+    ctx.request('account.sign_in', 2),
+  );
 
   expect([changed, unchanged]).toStrictEqual([true, false]);
 });

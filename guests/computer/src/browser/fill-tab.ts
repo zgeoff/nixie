@@ -193,6 +193,16 @@ async function readAfter(id: string, tab: Tab, after: AfterFill): Promise<Comput
     landing: null,
   });
 
+  if (read.page.url.startsWith('chrome-error:')) {
+    return {
+      kind: 'fill-refused',
+      ok: false,
+      reason: 'failed',
+      origin: after.origin,
+      report: null,
+    };
+  }
+
   const hasPasswordField = await probePasswordField(page);
 
   const report = isNavigated

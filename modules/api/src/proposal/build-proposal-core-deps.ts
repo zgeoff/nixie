@@ -73,7 +73,7 @@ export function buildProposalCoreDeps(
           request,
           context.settings?.approvals?.defaultZone ?? 'UTC',
         ),
-      probeEntryChanged: (_db, request) => probeEntryChanged(context.log, request),
+      probeEntryChanged,
       buildEditedInput,
       writeThreadRecord,
       ...(parts.readPlaces === undefined ? {} : { readPlaces: parts.readPlaces }),

@@ -2,6 +2,7 @@ import { sortCallResult } from '@heynixie/connectors/computer';
 import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AttemptRun } from './attempt-run';
+import { buildFillScans } from './build-fill-scans';
 import { pickFillResult } from './pick-fill-result';
 import { refuseAccount } from './refuse-account';
 
@@ -35,7 +36,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
   const filled = await run.options.service.fillEntry(input.account, (secret) =>
     run.options.computer.computer.call({
       timeoutMs: fillTimeoutMs,
-      ...run.scans,
+      ...buildFillScans(run.scans, secret, entry.origins),
       request: {
         op: 'fill',
         tab: run.guestTab,
