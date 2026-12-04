@@ -172,13 +172,14 @@ now and at the attempt's time. This is the same decision point the call went thr
 
 A feature can list a call that reads a secret that only a fresh tap opens, such as an approved
 `account.sign_in` on a locked vault entry. When such an action would go ahead and the feature holds
-no key for it, the attempt check returns a tap verdict. The queue writes `action.tap_held`, which
-sets `is_tap_held`, and claims nothing for the action until `action.tap_answered` clears it and sets
-the time of the next attempt. A retry, a restart and a task that paused before its attempt each end
-in this hold. `approvals.listItems` lists such an action in `lockedHolds`, and
-`approvals.answerLockedHold` writes the answer. The runner calls `onAttemptEnd` when an attempt
-ends, so a feature drops what the tap opened. A feature also drops it when the action ends before
-its attempt.
+no key that its attempt can use, the attempt check returns a tap verdict. The check asks the feature
+the same question that the attempt asks, so a key that a pause barred counts as none, even before
+the feature drops it. The queue writes `action.tap_held`, which sets `is_tap_held`, and claims
+nothing for the action until `action.tap_answered` clears it and sets the time of the next attempt.
+A retry, a restart and a task that paused before its attempt each end in this hold.
+`approvals.listItems` lists such an action in `lockedHolds`, and `approvals.answerLockedHold` writes
+the answer. The runner calls `onAttemptEnd` when an attempt ends, so a feature drops what the tap
+opened. A feature also drops it when the action ends before its attempt.
 
 ## Attempts
 

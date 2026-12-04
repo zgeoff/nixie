@@ -204,11 +204,12 @@ keys and ends the access of every attempt that holds one open, before it takes t
 it waits only for a fill that already runs. A key counts for the redaction pass only while its
 attempt runs, and a pause of the task before the first attempt drops it.
 
-A retry, a restart and a task that paused before its attempt find no key. The action queue then
-holds the approved action in a `locked_tap` hold, which `approvals.listItems` returns in
-`lockedHolds`. `approvals.answerLockedHold` takes a passkey for the `resume` op and `prf`, and
-releases the action for its next attempt. The approved proposal stays closed. A retry of an unknown
-outcome on such an action takes `prf` through `approvals.answerUnknownOutcome`.
+A retry, a restart and a task that paused before its attempt find no key, even when the task resumed
+before the sweep dropped the paused key. The action queue then holds the approved action in a
+`locked_tap` hold, which `approvals.listItems` returns in `lockedHolds`.
+`approvals.answerLockedHold` takes a passkey for the `resume` op and `prf`, and releases the action
+for its next attempt. The approved proposal stays closed. A retry of an unknown outcome on such an
+action takes `prf` through `approvals.answerUnknownOutcome`.
 
 `account.add_origin` and a group change on a locked entry read no secret, so the rules and the
 passkey window cover them as on any entry. A locked secret that an attempt holds open is dotted out
