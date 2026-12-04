@@ -150,7 +150,8 @@ ID matches nothing.
 ## Signing in
 
 The vault adds 4 tools while the vault feature is on. The vault part builds them on the computer's
-tools, so a `vault` section needs a `computer` section.
+tools and on the browser guest's [fill ops](computer.md#filling-a-sign-in-form), so a `vault`
+section needs a `computer` section.
 
 | Tool                 | Effect           | Runs   | Does                                                                    |
 | -------------------- | ---------------- | ------ | ----------------------------------------------------------------------- |
@@ -208,8 +209,10 @@ scanned whole.
 ### Policy and cards
 
 - `sign_in` is an effect that a trusted place at `act` allows with no card. `account_origin` is in
-  `alwaysAskEffects`, and no trust level allows it, as none allows `spend`, so `add_origin` always
-  asks and offers no "always allow".
+  `alwaysAskEffects`, and no [trust level](../policy/places.md#the-directory) allows it, just as
+  none allows `spend`. `add_origin` therefore always asks and offers no "always allow", as
+  [the decision point](../policy/decision-point.md#the-stages) says. A wrong origin would hand the
+  entry's password to another site.
 - A rule's `vaultGroups` field matches a `sign_in` or `add_origin` only on an entry in one of its
   groups, by the entry's group short ID.
 - The card shows the entry's account ID, label, group name, username and origin, and "forgotten"

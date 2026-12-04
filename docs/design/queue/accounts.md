@@ -17,7 +17,7 @@ what is left: `account.sign_up`, `account.rotate`, entries that wait for a first
 debug dump of a fill that did not work. [The wallet](wallet.md) fills cards the same way, and an
 entry can be [locked](locked-entries.md).
 
-Read it to build the third stage of the work item, within the choices under
+Read it to build what is left, the third stage of the work item, within the choices under
 [Builder decides](#builder-decides).
 
 ## Contracts
@@ -70,8 +70,8 @@ These refusals are new. `sign_up` and `rotate` also refuse with the built ones t
 ```ts
 // vault module: what the sign-up adds to the built vault
 // records: vault.entry_ready, and account.fill_failed
-// VaultEntry gains placeID, set to the trusted place of the first origin's site (a card has none),
-//   and state 'pending', which the built vault holds as 'ready' or 'forgotten' only.
+// VaultEntry gains state 'pending', which the built vault holds as 'ready' or 'forgotten' only.
+// The built placeID already holds the place of the first origin's site.
 ```
 
 ### The fill frame

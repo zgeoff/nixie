@@ -527,14 +527,14 @@ until a take-over starts or the ask closes.
 
 ## Filling a sign-in form
 
-The browser guest answers 3 ops that only the [vault](vault.md)'s `account.*` tools send. The model
-never sends them.
+The browser guest answers 3 ops that only the `account.*` tools of the [vault](vault.md) send. The
+model never sends them.
 
 - `origin` returns the live origin and URL of a tab's top frame.
 - `inspect` returns a report of each field and frame the guest would consider, with the role it
   gives each field and why it skips the rest. It holds no value, typed or filled.
 - `fill` takes the origin and URL that the server read, the values for the `username`, `email` and
-  `password` roles, and one submit element. The guest reads the submit control and the fields first,
+  `password` roles, and one submit element. The guest reads the fields and then the submit control,
   and only then compares the live origin and URL with the server's, so a page that moved while it
   read fills nothing. It fills nothing either when the submit element no longer holds its number,
   when no field fits, or when a field that has a value sits in a frame of another origin or in a
@@ -546,7 +546,10 @@ never sends them.
   page after, the roles it filled, whether the page navigated and whether the new page holds a
   password field in a frame of its own origin. A page that stays also returns the report.
 
-A page after the submit that Chromium failed to load is a refusal, not a sign-in.
+A page after the submit that Chromium failed to load counts as a refusal.
+
+For the `current_password` and `new_password` roles and the page dump, which are still to build,
+read [accounts and sign-in](../../design/queue/accounts.md).
 
 The browser's profile never saves a password or a card: the guest writes the preferences that turn
 off the password manager and autofill before each launch, and starts Chromium with its password

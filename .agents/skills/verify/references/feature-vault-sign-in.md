@@ -19,8 +19,11 @@ Run this journey on `local` only, on an `up` of its own:
 The vault page adds an entry only after a passkey tap, which a journey cannot give. The action
 `sign-in-to-account` adds the entry `library card` for the harness page as the host does.
 
-Before you start, run `NIXIE_VERIFY_VAULT=1 bun verify up --restart` and `bun verify doctor`. Run
-this journey once per `up`, because it adds the entry and uses the tab `t1`.
+Before each run of this journey, run `NIXIE_VERIFY_VAULT=1 bun verify up --restart` and
+`bun verify doctor`. The journey adds the entry, uses the tab `t1` and expects one `account.sign_in`
+action, so a second run on the same `up` fails. When a step fails, act on it as step 5 of the
+[verify skill](../SKILL.md#check-a-change) says, and keep `NIXIE_VERIFY_VAULT=1` on each
+`up --restart` it asks for.
 
 ## Journey
 

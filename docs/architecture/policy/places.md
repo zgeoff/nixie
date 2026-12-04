@@ -59,6 +59,10 @@ and an origin: `you`, `proposal`, `card`, `seed` or `nixie_own`. The levels are:
 | `act`     | a call with any effect but `spend` or `account_origin` is allowed, and each such call is recorded |
 | `self`    | one of your own addresses, numbers or handles; allows like `act` with no record                   |
 
+No level allows `account_origin`, the effect of adding an origin to a
+[vault](../connectors/vault.md#signing-in) entry, because a wrong origin would hand the entry's
+password to another site. `act` does allow `sign_in`, which fills only the entry's own origins.
+
 The directory writes `places.added`, `places.changed` and `places.removed`, and `places.acted` and
 `places.narrowed`, which go on the call's thread. Each add, change or removal that the user or a
 tool makes runs the in-force seed inside the write transaction of its record. The in-force seed puts
