@@ -139,9 +139,9 @@ result of `filled` carries `report` too.
 //   - alwaysAskEffects: account_origin, so add_origin always asks and offers no "always allow";
 //   - the trusted places list of effects that act never allows: account_create and account_origin,
 //     beside spend, so only sign_in and rotate pass at an act place;
-//   - the entry's group short ID, which the decision point reads from the entry the call names, so
-//     the built `vaultGroups` rule field matches it. A mandate gives the group as `household`, and
-//     nixie stores that group's short ID in the rule:
+//   - the entry's group short ID, which the decision point reads from the entry the call names and
+//     matches against the built `vaultGroups` rule field. Name the group `household` in a mandate,
+//     and nixie stores that group's short ID in the rule:
 //     { tools: ['account.sign_in'], vaultGroups: ['k3m9q2x7wa'], outcome: 'ask' }
 // A call that reads a locked entry's secret (sign_in, rotate) is an always_ask row of the decision
 //   point, as locked-entries.md says. Any other call on a locked entry follows the rules as usual.
@@ -283,8 +283,8 @@ Entry state:
 - After `pending_notice_after` with no sign-in, a pending entry raises a push notice that counts it
   with the other items that wait, and its link opens the proposals page. Keep or forget the entry on
   the vault screen. nixie never forgets a filled entry on its own.
-- A forget of an entry also clears the site's cookies and storage in the browser profile, which the
-  built erasure of the entry does not yet do. The built erasure makes a backup due when backups are
+- Forgetting an entry also clears the site's cookies and storage in the browser profile. The built
+  erasure of the entry does not do that yet. The built erasure makes a backup due when backups are
   on, as every finished erasure does.
 - `account.fill_failed` is declared in `ErasableRecordKinds`, the server record-kind map and one
   descriptor list, with its erasable fields.

@@ -137,13 +137,14 @@ A rule can hold `vaultGroups`, a list of group short IDs. A rule that names it m
 whose `entryGroup` is one of them, and a call on no entry matches no such rule. Removing
 `vaultGroups` from an allow widens it, so the widening check asks for it.
 
-A mandate gives each group by its name, through the model's `rule.propose_mandate` tool or the
-`rules.proposeMandate` call. nixie looks up each name in `vault_groups` in the proposal's
-transaction and stores the group's short ID in the rule, so the model never passes a group's UUID.
-nixie refuses the whole mandate with the reason `unknown_vault_group` when no group holds a name,
-and the API returns that refusal as `INVALID` with the names in `unknownGroups`. With the vault off,
-every name is unknown. A group that is removed and then added again under the same name gets a new
-short ID, so a rule that held the old group's short ID matches nothing.
+The model or the user names each group of a mandate by its name, through the model's
+`rule.propose_mandate` tool or the `rules.proposeMandate` call. nixie looks up each name in
+`vault_groups` in the proposal's transaction and stores the group's short ID in the rule, so the
+model never passes a group's UUID. nixie refuses the whole mandate with the reason
+`unknown_vault_group` when no group holds a name, and the API returns that refusal as `INVALID` with
+the names in `unknownGroups`. With the vault off, every name is unknown. A group that is removed and
+then added again under the same name gets a new short ID, so a rule that held the old group's short
+ID matches nothing.
 
 ## The vault screen
 

@@ -34,22 +34,22 @@ rule that nixie adds while it runs takes an ID from how it was made:
 
 Every field but the outcome is optional, and a field that is missing matches every call:
 
-| Field          | Holds                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `outcome`      | `allow`, `ask` or `deny`                                                                                                                  |
-| `tools`        | Tool names or patterns, such as `mail.*`, or a tool variant such as `task.start/sandbox`                                                  |
-| `effects`      | Declared effects                                                                                                                          |
-| `contexts`     | `conversation`, `task` or `coding`; `task` covers a task that nixie starts and a task run of a definition                                 |
-| `definitions`  | Task definition IDs; the rule matches a task run of one of them                                                                           |
-| `checks`       | Argument checks: an argument path, the operator `eq`, `in` or `matches`, and a value                                                      |
-| `destinations` | Patterns for the call's destinations                                                                                                      |
-| `sources`      | Where the call's content came from: `owner`, `own_data`, `task` or `outside`                                                              |
-| `vaultGroups`  | Short IDs of [vault](../connectors/vault.md#rules) groups, which a mandate gives by name; the rule matches only a call on an entry in one |
-| `expires`      | When the rule stops matching, as an ISO date and time; a rule with `mandate` needs one                                                    |
-| `mandate`      | The mandate the rule belongs to                                                                                                           |
-| `lift`         | On an allow rule: `perAction` dollars and a `budget` ID, as [budgets](budgets.md#lifts) describes                                         |
-| `cel`          | A CEL condition, as [rule conditions](rule-conditions.md) describes; it needs a `note`                                                    |
-| `note`         | The user's own words about the rule; a rule with `cel` must have one                                                                      |
+| Field          | Holds                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `outcome`      | `allow`, `ask` or `deny`                                                                                                          |
+| `tools`        | Tool names or patterns, such as `mail.*`, or a tool variant such as `task.start/sandbox`                                          |
+| `effects`      | Declared effects                                                                                                                  |
+| `contexts`     | `conversation`, `task` or `coding`; `task` covers a task that nixie starts and a task run of a definition                         |
+| `definitions`  | Task definition IDs; the rule matches a task run of one of them                                                                   |
+| `checks`       | Argument checks: an argument path, the operator `eq`, `in` or `matches`, and a value                                              |
+| `destinations` | Patterns for the call's destinations                                                                                              |
+| `sources`      | Where the call's content came from: `owner`, `own_data`, `task` or `outside`                                                      |
+| `vaultGroups`  | Short IDs of [vault](../connectors/vault.md#rules) groups, which a mandate names; the rule matches only a call on an entry in one |
+| `expires`      | When the rule stops matching, as an ISO date and time; a rule with `mandate` needs one                                            |
+| `mandate`      | The mandate the rule belongs to                                                                                                   |
+| `lift`         | On an allow rule: `perAction` dollars and a `budget` ID, as [budgets](budgets.md#lifts) describes                                 |
+| `cel`          | A CEL condition, as [rule conditions](rule-conditions.md) describes; it needs a `note`                                            |
+| `note`         | The user's own words about the rule; a rule with `cel` must have one                                                              |
 
 A rule with `cel` and no `note` fails the check with `condition_note_missing`, as
 [checking a condition](rule-conditions.md#checking-a-condition) describes.
