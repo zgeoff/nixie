@@ -1959,6 +1959,33 @@ test('it dots out a vault secret that a page echoes in the result of an open', a
   });
 });
 
+test('it dots out a vault secret that the address of a page carries before it stores the page', async () => {
+  const guard: VaultGuard = {
+    redactResult: (result) =>
+      Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('hunter22', '\u2022\u2022'))),
+    readURLRefusal: () => Promise.resolve(null),
+  };
+
+  const ctx = await setupTest({
+    guard,
+    answer: (replies) => () =>
+      Promise.resolve({
+        ...replies.page,
+        page: {
+          ...replies.page.page,
+          url: 'https://site.test/form?key=hunter22',
+          links: ['https://site.test/next?key=hunter22'],
+        },
+      }),
+  });
+
+  const outcome = await ctx.call('computer.browser_open', {
+    url: 'https://site.test/form?key=hunter22',
+  });
+
+  expect(JSON.stringify(outcome)).not.toContain('hunter22');
+});
+
 test('it refuses a request whose URL the vault guard refuses', async () => {
   const guard: VaultGuard = {
     redactResult: (result) => Promise.resolve(result),

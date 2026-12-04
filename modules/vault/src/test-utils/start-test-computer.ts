@@ -11,6 +11,9 @@ export interface TestGuestState {
   url: string;
   fillReply: ComputerReply;
 
+  // while set, a fill waits for it before the guest answers, so the computer stays in use
+  holdFill: Promise<void> | null;
+
   // each request the guest got, in order
   readonly requests: ComputerRequest[];
 }
@@ -21,7 +24,7 @@ export async function startTestComputer(
   log: ComputerToolOptions['log'],
   initial: Pick<TestGuestState, 'origin' | 'url' | 'fillReply'>,
 ) {
-  const state: TestGuestState = { ...initial, requests: [] };
+  const state: TestGuestState = { ...initial, holdFill: null, requests: [] };
 
   const adapter = buildStubSandboxAdapter(async (stdin, stdout) => {
     await runComputerGuest(
@@ -29,7 +32,7 @@ export async function startTestComputer(
       (request) => {
         state.requests.push(request);
 
-        return Promise.resolve(answer(state, request));
+        return answer(state, request);
       },
       10_000_000,
     );
@@ -48,6 +51,9 @@ export async function startTestComputer(
     deniedRanges: [],
     timeZone: 'UTC',
     logger: () => {},
+
+    // a call that finds the computer in use answers busy at once, as a test of a retry needs
+    turnWaitMs: 50,
   });
 
   onTestFinished(() => computer.stop());
@@ -81,10 +87,12 @@ export async function startTestComputer(
   return { state, options, tab: computer.tabs.add('g1') };
 }
 
-function answer(state: TestGuestState, request: ComputerRequest): ComputerReply {
+async function answer(state: TestGuestState, request: ComputerRequest): Promise<ComputerReply> {
   if (request.op === 'origin') {
     return { kind: 'origin', ok: true, origin: state.origin, url: state.url };
   }
+
+  await state.holdFill;
 
   return state.fillReply;
 }

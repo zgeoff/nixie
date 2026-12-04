@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
+import { writePlaceAdded } from '@heynixie/policy/place';
 import { sql } from 'kysely';
+import invariant from 'tiny-invariant';
 import { startTestVault } from '../test-utils';
 import { writeEntryAdd } from './write-entry-add';
 
@@ -90,4 +92,43 @@ test('it gives a second entry another account when the first short ID is taken',
     first: { kind: 'added', account: 'takenaccount' },
     second: { kind: 'added', account: 'freeaccount' },
   });
+});
+
+test('it keeps the place of the first origin’s site on the entry', async () => {
+  const ctx = await setupTest();
+
+  const place = await writePlaceAdded(
+    {
+      log: ctx.api.context.log,
+      definitions: ctx.context.definitions,
+      runInForce: () => Promise.resolve(),
+    },
+    {
+      key: { kind: 'site', domain: 'forum.example.org', subdomains: false },
+      trust: 'known',
+      name: null,
+      addedBy: 'you',
+    },
+  );
+
+  invariant(place.status === 'added', 'the place is added');
+
+  const added = await writeEntryAdd(ctx.context, ctx.request);
+
+  invariant(added.kind === 'added', 'the entry is added');
+
+  const facts = await ctx.api.vault.readEntryFacts(added.account);
+
+  expect(facts?.placeID).toBe(place.placeID);
+});
+
+test('it keeps no place on an entry whose first origin has none', async () => {
+  const ctx = await setupTest();
+  const added = await writeEntryAdd(ctx.context, ctx.request);
+
+  invariant(added.kind === 'added', 'the entry is added');
+
+  const facts = await ctx.api.vault.readEntryFacts(added.account);
+
+  expect(facts?.placeID).toBeNull();
 });

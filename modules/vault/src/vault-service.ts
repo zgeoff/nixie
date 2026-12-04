@@ -3,6 +3,7 @@ import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
+import type { EntryFillRequest } from './entry/fill-entry';
 import { fillEntry } from './entry/fill-entry';
 import { forgetEntry } from './entry/forget-entry';
 import { readEntries } from './entry/read-entries';
@@ -69,9 +70,10 @@ export interface VaultService {
   readonly readEntryLabel: (account: string) => ReturnType<typeof readEntryLabel>;
 
   // Hands an entry's secret to `hand` under the credential store's checks, and refuses with
-  // CredentialRemovedError once the entry is forgotten. The sign-in broker calls it.
+  // CredentialRemovedError once the entry is forgotten. It hands nothing off once the entry's
+  // version is not the expected one. The sign-in broker calls it.
   readonly fillEntry: <Result>(
-    account: string,
+    request: EntryFillRequest,
     hand: (secret: string) => Promise<Result> | Result,
   ) => ReturnType<typeof fillEntry<Result>>;
   readonly addOrigin: (
@@ -106,7 +108,7 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     setDefaultGroup: (request) => writeGroupDefault(context, request),
     readEntryFacts: (account) => readEntryFacts(context.log.writer.db, account),
     readEntryLabel: (account) => readEntryLabel(context.log, account),
-    fillEntry: (account, hand) => fillEntry(context, store, account, hand),
+    fillEntry: (request, hand) => fillEntry(context, store, request, hand),
     addOrigin: (request) => writeOriginAdd(context, request),
     guard: createVaultGuard(makeSecretHolderReader(context.log)),
     bindForget: (handle) => {

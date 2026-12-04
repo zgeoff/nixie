@@ -19,19 +19,23 @@ export async function writeComputerPage(
   tab: string,
   reply: PageReply,
 ): Promise<DirectResult> {
-  const redacted = await redactComputerResult(options, { text: reply.page.text });
+  const redacted = await redactComputerResult(options, {
+    text: reply.page.text,
+    url: reply.page.url,
+    links: reply.page.links,
+  });
 
   const stored = await writeWebFetchPage(
     options.log,
     {
-      url: reply.page.url,
+      url: String(redacted['url'] ?? ''),
       fetchURL: 'computer tab',
       status: reply.page.status,
       contentType: null,
       isTruncated: false,
       blocked: 'computer_tab',
       text: String(redacted['text'] ?? ''),
-      links: reply.page.links,
+      links: Array.isArray(redacted['links']) ? redacted['links'].map(String) : [],
     },
     getPageSession(run),
     {

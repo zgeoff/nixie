@@ -31,6 +31,7 @@ async function setupTest() {
       '/': new Response('<html><body>ready</body></html>', {
         headers: { 'Content-Type': 'text/html' },
       }),
+      '/note': new Response('ok'),
       '/up': {
         POST: async (request) => {
           received.push({ header: request.headers.get('x-note'), body: await request.text() });
@@ -44,7 +45,8 @@ async function setupTest() {
   const scannedTexts: string[] = [];
 
   const gate = {
-    scan: () => Promise.resolve(),
+    scan: (url: string) =>
+      url.includes('url-secret') ? Promise.reject(new Error('refused')) : Promise.resolve(),
     scanText: (text: string) => {
       scannedTexts.push(text);
 
@@ -112,6 +114,18 @@ test('it scans the headers and body of an HTTPS request that passes', async () =
 
   expect(ctx.received).toStrictEqual([{ header: 'hello', body: 'plain body' }]);
   expect(ctx.scannedTexts).toSatisfyAny((text: string) => text.endsWith('\n\nplain body'));
+});
+
+test('it stops a request that is not a navigation when its address carries a secret', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.page.evaluate(() =>
+    fetch('/note?key=url-secret')
+      .then(() => 'sent')
+      .catch(() => 'blocked'),
+  );
+
+  expect(outcome).toBe('blocked');
 });
 
 test('it runs the pages in the time zone it is given', async () => {

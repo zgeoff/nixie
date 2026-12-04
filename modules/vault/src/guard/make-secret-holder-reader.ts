@@ -3,9 +3,6 @@ import { parseOrigins } from '../entry/parse-origins';
 import { readSealedValue } from '../seal/read-sealed-value';
 import type { VaultTables } from '../types';
 
-// A secret too short to tell from ordinary text is neither found nor dotted out
-const minSecretChars = 6;
-
 export interface SecretHolder {
   readonly secret: string;
   readonly origins: readonly string[];
@@ -50,9 +47,7 @@ export function makeSecretHolderReader(
 
           const secret = opened.get(row.secret_key_id) ?? null;
 
-          return secret === null || secret.length < minSecretChars
-            ? []
-            : [{ secret, origins: parseOrigins(row.origins) }];
+          return secret === null ? [] : [{ secret, origins: parseOrigins(row.origins) }];
         }),
       );
 

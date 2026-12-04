@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { buildTestField, pickTestRoles } from '../test-utils/pick-test-roles';
+import { pickFieldRoles } from './pick-field-roles';
 
 function setupTest() {
   return { field: buildTestField, pick: pickTestRoles };
@@ -50,4 +51,41 @@ test('it gives a role to the first field only when two fields compete for it', (
   ]);
 
   expect(roles).toStrictEqual(['password']);
+});
+
+test.each([
+  {
+    title: 'a password in a frame of another origin',
+    frameOrigin: 'https://ads.test',
+    overrides: {},
+    isBlocked: true,
+  },
+  {
+    title: 'a password whose form posts to another origin',
+    frameOrigin: 'https://site.test',
+    overrides: { formAction: 'https://evil.test' },
+    isBlocked: true,
+  },
+  {
+    title: 'a password that is not visible',
+    frameOrigin: 'https://site.test',
+    overrides: { isVisible: false },
+    isBlocked: false,
+  },
+])('it reports $title as blocked: $isBlocked', (row) => {
+  const picked = pickFieldRoles({
+    url: 'https://site.test/login',
+    topOrigin: 'https://site.test',
+    frames: [
+      {
+        frameIndex: 0,
+        origin: row.frameOrigin,
+        fields: [buildTestField({ type: 'password', ...row.overrides })],
+      },
+    ],
+    roles: ['password'],
+    submit: { formKey: 0 },
+  });
+
+  expect(picked.isBlocked).toBe(row.isBlocked);
 });

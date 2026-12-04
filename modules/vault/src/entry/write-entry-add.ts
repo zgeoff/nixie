@@ -9,6 +9,7 @@ import { readEntryByAccount } from '../store/read-entry-by-account';
 import { readFreeShortID } from '../store/read-free-short-id';
 import { readGroupByName } from '../store/read-group-by-name';
 import type { VaultContext } from '../types';
+import { readOriginPlaceID } from './read-origin-place-id';
 
 export interface EntryAddRequest {
   readonly label: string;
@@ -42,6 +43,8 @@ export async function writeEntryAdd(
   if (known === undefined) {
     return { kind: 'unknown_group' };
   }
+
+  const placeID = await readOriginPlaceID(context, request.origins[0]);
 
   const keyIDs: string[] = [];
 
@@ -87,6 +90,7 @@ export async function writeEntryAdd(
               isAssistantOwned: request.isAssistantOwned,
               origins: [...request.origins],
               username: request.username,
+              placeID,
               labelKeyID,
               secretKeyID,
             }),

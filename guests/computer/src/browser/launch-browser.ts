@@ -23,8 +23,8 @@ export interface BrowserLaunch {
 }
 
 // Starts Chromium on the profile in the home folder. Every connection goes to the checking proxy,
-// QUIC and WebRTC are off, and each request has its headers and body scanned here through the
-// guest's scan channel, because the proxy cannot read them inside an encrypted tunnel.
+// QUIC and WebRTC are off, and each request has its address, headers and body scanned here through
+// the guest's scan channel, because the proxy cannot read them inside an encrypted tunnel.
 export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState> {
   const profile = join(launch.home, 'profile');
   const marker = join(launch.home, '.nixie-disk-used');
@@ -81,9 +81,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<BrowserState
     const request = route.request();
 
     try {
-      if (request.isNavigationRequest()) {
-        await launch.gate.scan(request.url());
-      }
+      await launch.gate.scan(request.url());
 
       const text = await readRequestText(request);
 

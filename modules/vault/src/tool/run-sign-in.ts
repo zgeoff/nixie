@@ -33,28 +33,37 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const filled = await run.options.service.fillEntry(input.account, (secret) =>
-    run.options.computer.computer.call({
-      timeoutMs: fillTimeoutMs,
-      ...buildFillScans(run.scans, secret, entry.origins),
-      request: {
-        op: 'fill',
-        tab: run.guestTab,
-        expectOrigin: run.expectation.origin,
-        expectURL: run.expectation.url,
-        fields: [
-          ...(entry.username === null
-            ? []
-            : [{ role: 'username' as const, value: entry.username }]),
-          { role: 'password' as const, value: secret },
-        ],
-        submit: { element: input.submit },
-      },
-    }),
+  const filled = await run.options.service.fillEntry(
+    { account: input.account, expectedVersion: run.expectation.version },
+    (secret) =>
+      run.options.computer.computer.call({
+        timeoutMs: fillTimeoutMs,
+        ...buildFillScans(run.scans, secret, entry.origins),
+        request: {
+          op: 'fill',
+          tab: run.guestTab,
+          expectOrigin: run.expectation.origin,
+          expectURL: run.expectation.url,
+          fields: [
+            ...(entry.username === null
+              ? []
+              : [{ role: 'username' as const, value: entry.username }]),
+            { role: 'password' as const, value: secret },
+          ],
+          submit: { element: input.submit },
+        },
+      }),
   );
 
-  if (filled === null) {
+  if (filled.kind === 'not_found') {
     return refuseAccount('UNKNOWN_ACCOUNT', `no account has the ID ${input.account}`);
+  }
+
+  if (filled.kind === 'changed') {
+    return refuseAccount(
+      'ENTRY_CHANGED',
+      `${input.account} changed after it was approved, so nothing was filled. Ask again`,
+    );
   }
 
   const sorted = sortCallResult(filled.result);

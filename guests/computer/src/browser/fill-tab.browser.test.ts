@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ComputerReply, ComputerRequest } from '@heynixie/wire/computer';
+import invariant from 'tiny-invariant';
 import { makeStubDriver } from '../screen/make-stub-driver';
 import { makeBrowserHandler } from './make-browser-handler';
 import type { BrowserState } from './types';
@@ -72,6 +73,27 @@ async function setupTest() {
       '/second-step': new Response(
         `<html><title>Step two</title><body>
         <form action="/session" method="post"><input type="password" name="password" />
+        <button type="submit">Sign in</button></form></body></html>`,
+        html,
+      ),
+      '/first-step-framed': new Response(
+        `<html><title>Step one</title><body>
+        <form action="/second-step-framed" method="get">
+          <input type="email" name="who" /><button type="submit">Next</button>
+        </form></body></html>`,
+        html,
+      ),
+      '/second-step-framed': new Response(
+        '<html><title>Step two</title><body><iframe src="/same-origin-frame"></iframe></body></html>',
+        html,
+      ),
+      '/same-origin-frame': new Response(
+        '<html><body><input type="password" name="pw" /></body></html>',
+        html,
+      ),
+      '/prefilled': new Response(
+        `<html><title>Prefilled</title><body>
+        <form action="/session" method="post"><input type="password" value="Zq7-sample-password-41" />
         <button type="submit">Sign in</button></form></body></html>`,
         html,
       ),
@@ -221,6 +243,35 @@ test('it reports a password field on the page after a first step', async () => {
   });
 });
 
+test('it reports a password field in a frame of the same origin after a first step', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/first-step-framed');
+  const reply = await ctx.send(ctx.fillRequest(page));
+
+  expect(reply).toMatchObject({ kind: 'filled', isNavigated: true, hasPasswordField: true });
+});
+
+test('it leaves the value of a password field without a label out of the snapshot', async () => {
+  const ctx = await setupTest();
+
+  const reply = await ctx.send({
+    op: 'open',
+    url: `http://pages.test:${String(ctx.site.port)}/prefilled`,
+    limits: {
+      bodyBytes: 1_000_000,
+      timeoutMs: 20_000,
+      redirects: 5,
+      textBytes: 20_000,
+      imageBytes: 0,
+    },
+    deniedRanges: [],
+  });
+
+  invariant(reply.kind === 'page', 'the page opened');
+
+  expect(reply.page.text).not.toContain(ctx.secret.slice(0, 8));
+});
+
 test('it returns a report when the page stays after the submit', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/stays');
@@ -305,15 +356,15 @@ test('it fills nothing when the form posts to another origin', async () => {
   ]).toStrictEqual(['cross_origin_submit', ['|'], []]);
 });
 
-test('it never puts the password in a frame of another origin', async () => {
+test('it fills nothing when the password field sits in a frame of another origin', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/framed');
   const reply = await ctx.send(ctx.fillRequest(page));
   const values = await ctx.readValues();
 
-  expect([reply.kind === 'filled' ? reply.filled : reply.kind, values]).toStrictEqual([
-    ['username'],
-    ['nix@example.net', ''],
+  expect([reply.kind === 'fill-refused' ? reply.reason : reply.kind, values]).toStrictEqual([
+    'no_field',
+    ['', ''],
   ]);
 });
 

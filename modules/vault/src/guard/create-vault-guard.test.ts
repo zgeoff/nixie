@@ -77,3 +77,21 @@ test('it dots out the secret in every string of a nested result', async () => {
     nested: { list: ['••••••••', 'plain'], count: 2 },
   });
 });
+
+test('it dots out a secret of 3 characters', async () => {
+  const ctx = await setupTest();
+
+  const added = await writeEntryAdd(ctx.api.vault.context, {
+    label: 'garden shed',
+    origins: ['https://shed.example.org'],
+    username: null,
+    password: 'q7z',
+    group: undefined,
+    isAssistantOwned: false,
+    guard: () => Promise.resolve(true),
+  });
+
+  const redacted = await ctx.guard.redactResult({ text: 'typed q7z' });
+
+  expect([added.kind, redacted]).toStrictEqual(['added', { text: 'typed ••••••••' }]);
+});

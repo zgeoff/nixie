@@ -5,29 +5,43 @@ import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AccountToolOptions } from './account-tool-options';
 import type { AttemptRun } from './attempt-run';
+import { formatRefusalReason } from './format-refusal-reason';
 import { refuseAccount } from './refuse-account';
 import { runAddOrigin } from './run-add-origin';
 import { runSignIn } from './run-sign-in';
 
+const refusalSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  report: z.unknown().optional(),
+});
+
 // Runs one attempt of an approved account call and sorts its outcome for the action queue. A
-// refusal ends the action with its sentence, and a busy computer asks the queue to retry.
+// refusal ends the action with its code, its sentence and the fill report, and a busy computer asks
+// the queue to retry, so it keeps what the attempt expects of the page for the next one.
 export async function runAccountAttempt(
   options: AccountToolOptions,
   attempt: ActionAttempt,
 ): Promise<ProviderResponse> {
   const result = await runAttempt(options, attempt);
 
-  const refused = z
-    .object({ code: z.string(), message: z.string() })
-    .safeParse(result.result['refused']);
+  const refused = refusalSchema.safeParse(result.result['refused']);
 
   if (!refused.success) {
+    options.expectations.delete(attempt.actionHash);
+
     return { kind: 'success', result: result.result };
   }
 
-  return refused.data.code === 'BUSY' || refused.data.code === 'COMPUTER_MOVING'
-    ? { kind: 'refused_retryable', reason: refused.data.message }
-    : { kind: 'refused', reason: refused.data.message };
+  const reason = formatRefusalReason(refused.data);
+
+  if (refused.data.code === 'BUSY' || refused.data.code === 'COMPUTER_MOVING') {
+    return { kind: 'refused_retryable', reason };
+  }
+
+  options.expectations.delete(attempt.actionHash);
+
+  return { kind: 'refused', reason };
 }
 
 const accountArguments = z.object({ tab: z.string().min(1), account: z.string().min(1) });
@@ -37,9 +51,6 @@ async function runAttempt(
   attempt: ActionAttempt,
 ): Promise<DirectResult> {
   const expectation = options.expectations.get(attempt.actionHash);
-
-  options.expectations.delete(attempt.actionHash);
-
   const parsed = accountArguments.parse(attempt.arguments);
   const guestTab = options.computer.computer.tabs.find(parsed.tab);
 

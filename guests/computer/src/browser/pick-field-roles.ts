@@ -37,11 +37,21 @@ export interface RoleAssignment {
   readonly frameIndex: number;
   readonly ordinal: number;
   readonly role: FillRole;
+
+  // what the control looked like when it was read, so the fill can tell that the page replaced it
+  readonly tag: string;
+  readonly type: string | null;
+  readonly name: string | null;
+  readonly id: string | null;
 }
 
 export interface RolePick {
   readonly report: FillReport;
   readonly assignments: readonly RoleAssignment[];
+
+  // whether a field that the caller has a value for sits where a fill must never go: in a frame of
+  // another origin, or in a form that posts to another origin
+  readonly isBlocked: boolean;
 }
 
 export interface RolePickInput {
@@ -62,10 +72,13 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
   const taken = new Set<FillRole>();
 
   const assignments: RoleAssignment[] = [];
+  let isBlocked = false;
 
   const fields = input.frames.flatMap((frame) =>
     frame.fields.map((field) => {
       const outcome = judgeField(input, frame, field);
+
+      isBlocked ||= outcome.isBlocked;
 
       if (outcome.role !== null && taken.has(outcome.role)) {
         return toReported(frame, field, null, 'another field took the role');
@@ -78,6 +91,10 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
           frameIndex: frame.frameIndex,
           ordinal: field.ordinal,
           role: outcome.role,
+          tag: field.tag,
+          type: field.type,
+          name: field.name,
+          id: field.id,
         });
       }
 
@@ -96,12 +113,14 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
       error: null,
     },
     assignments,
+    isBlocked,
   };
 }
 
 interface Judged {
   readonly role: FillRole | null;
   readonly skipped: string | null;
+  readonly isBlocked: boolean;
 }
 
 function judgeField(input: RolePickInput, frame: FrameFields, field: RawField): Judged {
@@ -119,19 +138,21 @@ function judgeField(input: RolePickInput, frame: FrameFields, field: RawField): 
     return skip('disabled');
   }
 
+  const isRequested = input.roles.includes(mark.role);
+
   if (frame.origin !== input.topOrigin) {
-    return skip('frame of another origin');
+    return skip('frame of another origin', isRequested);
   }
 
   if (field.formAction !== null && field.formAction !== input.topOrigin) {
-    return skip('form posts to another origin');
+    return skip('form posts to another origin', isRequested);
   }
 
   if (input.submit !== null && frame.frameIndex === 0 && field.formKey !== input.submit.formKey) {
     return skip('not in the form of the submit control');
   }
 
-  return input.roles.includes(mark.role) ? mark : skip('no value for the role');
+  return isRequested ? mark : skip('no value for the role');
 }
 
 const skippedTypes: ReadonlySet<string> = new Set([
@@ -161,7 +182,7 @@ function pickMark(field: RawField): Judged {
   const type = (field.type ?? 'text').toLowerCase();
 
   if (type === 'password') {
-    return { role: 'password', skipped: null };
+    return { role: 'password', skipped: null, isBlocked: false };
   }
 
   if (skippedTypes.has(type)) {
@@ -169,32 +190,32 @@ function pickMark(field: RawField): Judged {
   }
 
   if (type === 'email') {
-    return { role: 'email', skipped: null };
+    return { role: 'email', skipped: null, isBlocked: false };
   }
 
   const autocomplete = (field.autocomplete ?? '').toLowerCase();
 
   if (autocomplete.includes('email')) {
-    return { role: 'email', skipped: null };
+    return { role: 'email', skipped: null, isBlocked: false };
   }
 
   if (autocomplete.includes('username')) {
-    return { role: 'username', skipped: null };
+    return { role: 'username', skipped: null, isBlocked: false };
   }
 
   const marks = [field.name, field.id, field.label].filter((text) => text !== null).join(' ');
 
   if (emailMark.test(marks)) {
-    return { role: 'email', skipped: null };
+    return { role: 'email', skipped: null, isBlocked: false };
   }
 
   return usernameMark.test(marks)
-    ? { role: 'username', skipped: null }
+    ? { role: 'username', skipped: null, isBlocked: false }
     : skip('nothing on it marks a sign-in field');
 }
 
-function skip(reason: string): Judged {
-  return { role: null, skipped: reason };
+function skip(reason: string, isBlocked = false): Judged {
+  return { role: null, skipped: reason, isBlocked };
 }
 
 function toReported(

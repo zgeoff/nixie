@@ -4,10 +4,13 @@ import type { JSONObject } from '@heynixie/log/records';
 import { buildActionHash } from '@heynixie/policy/action';
 import type { Prepared, ToolDefinition, ToolRun } from '@heynixie/tools/definition';
 import type { ComputerReply } from '@heynixie/wire/computer';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { writeEntryAdd } from '../entry/write-entry-add';
-import { startTestComputer, startTestVault } from '../test-utils';
+import { seedCardEntry, startTestComputer, startTestVault } from '../test-utils';
 import { buildAccountTools } from './build-account-tools';
+
+type Context = Awaited<ReturnType<typeof setupTest>>;
 
 async function setupTest() {
   const password = 'Zk3-plain-password-77';
@@ -332,8 +335,76 @@ test.each([
 
   const response = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
 
-  expect(response).toMatchObject({ kind: 'refused', reason: expect.stringMatching(/\w/u) });
+  expect(response).toMatchObject({
+    kind: 'refused',
+    reason: expect.stringMatching(new RegExp(`^${row.code}: `, 'u')),
+  });
+
   expect(ctx.readFills()).toHaveLength(1);
+});
+
+test('it keeps the fill report in the reason of a refusal', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.prepareReady('account.sign_in', ctx.signInInput);
+
+  const report = {
+    url: 'https://library.example.org/login',
+    frames: [{ origin: 'https://library.example.org', isAllowed: true }],
+    fields: [],
+    error: null,
+  };
+
+  ctx.guest.state.fillReply = {
+    kind: 'fill-refused',
+    ok: false,
+    reason: 'no_field',
+    origin: 'https://library.example.org',
+    report,
+  };
+
+  const response = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
+
+  expect(response).toStrictEqual({
+    kind: 'refused',
+    reason: expect.stringContaining(`. Report: ${JSON.stringify(report)}`),
+  });
+});
+
+test('it keeps what the call expects of the page when the computer is busy, so the retry fills', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.prepareReady('account.sign_in', ctx.signInInput);
+
+  const hold = Promise.withResolvers<void>();
+
+  ctx.guest.state.holdFill = hold.promise;
+
+  const occupied = ctx.guest.options.computer.call({
+    request: {
+      op: 'fill',
+      tab: 'g1',
+      expectOrigin: 'https://library.example.org',
+      expectURL: 'https://library.example.org/login',
+      fields: [{ role: 'password', value: 'unrelated' }],
+      submit: { element: 'E1' },
+    },
+    timeoutMs: 10_000,
+    scan: () => Promise.resolve({ kind: 'pass' }),
+    scanText: () => Promise.resolve({ kind: 'pass' }),
+  });
+
+  await waitFor(() => ctx.readFills().length === 1);
+
+  const busy = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
+
+  hold.resolve();
+
+  await occupied;
+
+  ctx.guest.state.holdFill = null;
+
+  const retried = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
+
+  expect([busy.kind, retried.kind]).toStrictEqual(['refused_retryable', 'success']);
 });
 
 test('it refuses with ENTRY_CHANGED before any fill when the entry changed after the approval', async () => {
@@ -370,35 +441,58 @@ test('it refuses with ENTRY_CHANGED before any fill when the entry was forgotten
 });
 
 test.each([
-  { title: 'an account no entry holds', code: 'UNKNOWN_ACCOUNT' },
-  { title: 'a tab whose origin is none of the entry’s', code: 'ORIGIN_MISMATCH' },
-  { title: 'a tab that is gone', code: 'TAB_GONE' },
-  { title: 'a forgotten entry', code: 'ACCOUNT_FORGOTTEN' },
-] as const)('it refuses $title with $code from the prepare step, with no card', async (row) => {
-  const ctx = await setupTest();
-
-  const setups = {
-    UNKNOWN_ACCOUNT: () => ({ ...ctx.signInInput, account: 'nosuchacct' }),
-    ORIGIN_MISMATCH: () => {
+  {
+    title: 'an account no entry holds',
+    code: 'UNKNOWN_ACCOUNT',
+    arrangeInput: (ctx: Context) => Promise.resolve({ ...ctx.signInInput, account: 'nosuchacct' }),
+  },
+  {
+    title: 'a tab whose origin is none of the entry’s',
+    code: 'ORIGIN_MISMATCH',
+    arrangeInput: (ctx: Context) => {
       ctx.guest.state.origin = 'https://login.library.example.org';
       ctx.guest.state.url = 'https://login.library.example.org/';
 
+      return Promise.resolve(ctx.signInInput);
+    },
+  },
+  {
+    title: 'a tab that is gone',
+    code: 'TAB_GONE',
+    arrangeInput: (ctx: Context) => Promise.resolve({ ...ctx.signInInput, tab: 't9' }),
+  },
+  {
+    title: 'a forgotten entry',
+    code: 'ACCOUNT_FORGOTTEN',
+    arrangeInput: async (ctx: Context) => {
+      await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true));
+
       return ctx.signInInput;
     },
-    TAB_GONE: () => ({ ...ctx.signInInput, tab: 't9' }),
-    ACCOUNT_FORGOTTEN: () => ctx.signInInput,
-  };
+  },
+  {
+    title: 'an account that is a card',
+    code: 'WRONG_KIND',
+    arrangeInput: async (ctx: Context) => ({
+      ...ctx.signInInput,
+      account: await seedCardEntry(ctx.api.vault.context),
+    }),
+  },
+] as const)(
+  'it refuses $title with $code from the prepare step, and the call has no destination to decide on',
+  async (row) => {
+    const ctx = await setupTest();
+    const input = await row.arrangeInput(ctx);
+    const prepared = await ctx.prepare('account.sign_in', input);
 
-  const input = setups[row.code]();
+    expect(prepared).toMatchObject({
+      result: { refused: { code: row.code } },
+      refusalCode: row.code,
+    });
 
-  if (row.code === 'ACCOUNT_FORGOTTEN') {
-    await ctx.api.vault.forgetEntry(ctx.account, () => Promise.resolve(true));
-  }
-
-  const prepared = await ctx.prepare('account.sign_in', input);
-
-  expect(prepared).toMatchObject({ refusalCode: row.code });
-});
+    expect(prepared).not.toHaveProperty('destinations');
+  },
+);
 
 test('it lists the accounts with no password and leaves a forgotten one out', async () => {
   const ctx = await setupTest();

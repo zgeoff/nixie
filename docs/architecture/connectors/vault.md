@@ -187,11 +187,18 @@ The action queue runs the call, and the broker does these in order:
 1. It reads the entry again and refuses with `ENTRY_CHANGED` when the entry is forgotten or its
    version differs from the one the card showed.
 2. It reads the secret through `fill` and sends the guest a fill frame over the private channel. The
-   secret lives inside that call, and nothing logs the frame's body.
+   secret lives inside that call, and nothing logs the frame's body. An update takes no lock, so
+   `fill` reads the entry's version again after it reads the secret, and hands nothing off when the
+   version moved: the attempt then refuses with `ENTRY_CHANGED`.
 3. The guest checks the live origin and URL, then the submit element, then the form, and fills
    nothing when a check fails. A refusal is `ORIGIN_MISMATCH`, `PAGE_CHANGED`, `STALE_ELEMENT`,
    `NO_FIELD`, `CROSS_ORIGIN_SUBMIT`, `TAB_GONE` or `FAILED`, and carries the report where it helps.
 4. The guest fills each role it finds, presses `submit` and reads the page after.
+
+An attempt that ends in a refusal keeps the refusal's code, its sentence and the fill report in the
+reason that the action records, so the assistant reads `CROSS_ORIGIN_SUBMIT` and why each field was
+skipped. A call that finds the computer busy or moving asks the queue to retry, and keeps what it
+expects of the page for the retry.
 
 Policy runs again before each attempt, and a deny wins. The attempt's scan of the form's request
 leaves the entry's own secret out when the request goes to one of the entry's origins, because the
@@ -210,13 +217,15 @@ scanned whole.
   `rule.list`, a mandate card and a rule's sentence show each group by its name.
 - "Always allow" on a `sign_in` pins the site place and the call's arguments, the account included.
 - An answer to a card whose entry changed since the proposal fails as `CONFLICT`: the handler
-  appends `:entry_changed` to the action hash it compares with the client's. An attempt that finds
+  appends `:entry_changed` to the action hash it compares with the client's, or with the hash the
+  proposal was made under when the route sends none, as the host's route does. An attempt that finds
   the change later refuses with `ENTRY_CHANGED`.
 
 ### Keeping the secret out of the model's reach
 
 The guard that the vault binds reads each live entry's secret, and skips forgotten and locked
-entries and any secret under 6 characters.
+entries. It dots out a secret of any length, so a short password turns each of its occurrences into
+dots.
 
 - Before a result of an `account.*` or `computer.*` tool reaches the model, the guard replaces each
   secret in its text with dots. A page that `computer.browser_open` stores is dotted before it is
@@ -225,7 +234,8 @@ entries and any secret under 6 characters.
   outside the entry's origins.
 - Chromium's password manager and autofill are off, so the profile never saves a password.
 
-An entry's `place_id` column is part of the entry, and nothing sets it yet.
+An entry's `place_id` column holds the place that covers the first origin's site when the entry is
+added, and stays empty for an origin that has no place or that a block covers.
 
 ## The vault screen
 
