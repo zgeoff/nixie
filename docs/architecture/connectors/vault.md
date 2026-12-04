@@ -112,13 +112,16 @@ never the password.
 
 ## Locked entries
 
-You can lock an entry, so that only the PRF output of your passkey opens its secret. The label,
-group, username and origins stay readable, so lists, `account.list` and approval cards show a locked
-entry with no unlock. The queue still holds
-[the path by which an approved call reads a locked secret](../../design/queue/locked-entries.md).
-Until it lands, `account.sign_in` and `account.rotate` on a locked entry refuse with
-`ACCOUNT_LOCKED` before a card is written, and `fillEntry` returns `locked` without reading the
-secret.
+You can lock an entry, so that only the PRF output of your passkey opens its secret. A second seal
+holds the secret: it is encrypted under a random secret key, and one wrapper for each of your
+passkeys holds that key, opened by the passkey's PRF output. The label, group, username and origins
+stay readable, so lists, `account.list` and approval cards show a locked entry with no unlock.
+
+This build locks an entry, adds a passkey's copy, unlocks it, and reveals and updates a locked entry
+with a PRF output. The path by which an approved call reads a locked secret is not built yet. Until
+it lands, `account.sign_in` and `account.rotate` on a locked entry refuse with `ACCOUNT_LOCKED`
+before a card is written, and `fillEntry` returns `locked` without reading the secret. Its design is
+[locked entries](../../design/queue/locked-entries.md).
 
 ### Keys
 

@@ -11,6 +11,9 @@ that only your passkey opens. This design is the part that is not built: a call 
 secret, such as `sign_in` and `rotate`, waits for a fresh tap, whatever the rules say. Until it
 lands, those two tools refuse a locked entry with `ACCOUNT_LOCKED`.
 
+Read this to build or review that fresh-tap path. Build it as Contracts and Constraints set it out,
+then trim this doc as each part lands. Before you build, settle the open question at the end.
+
 ## Contracts
 
 ```ts
