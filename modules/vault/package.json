@@ -18,14 +18,11 @@
     "@heynixie/db": "workspace:*",
     "@heynixie/log": "workspace:*",
     "@heynixie/logger": "workspace:*",
-    "@orpc/server": "catalog:",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
-    "ts-pattern": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/testing": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

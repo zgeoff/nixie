@@ -4,7 +4,7 @@ import { createVaultCredentials } from './create-vault-credentials';
 import type { VaultCredentials } from './create-vault-credentials';
 import type { VaultBackend } from './types';
 
-export interface VaultSectionBinding {
+interface VaultSectionBinding {
   readonly ref: CredentialRef;
   readonly spec: CredentialSpec;
 }

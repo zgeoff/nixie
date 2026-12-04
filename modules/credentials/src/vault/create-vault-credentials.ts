@@ -3,7 +3,7 @@ import { CredentialRemovedError } from '../held/credential-removed-error';
 import type { VaultBackend } from './types';
 
 // A binding of the vault backend, with the label that an error names.
-export interface VaultHandle {
+interface VaultHandle {
   readonly entryID: string;
   readonly removalCounter: number;
   readonly label: string;
