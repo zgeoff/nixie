@@ -5,7 +5,7 @@ import { createTestStep, queueTestAction, readTestAction } from '@heynixie/actio
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
 import type { ActionConnector } from '@heynixie/connectors/connector';
 import { withWriteTransaction } from '@heynixie/log/records';
-import { freshTapChecks } from '@heynixie/proposals';
+import { defaultProposalConfig, freshTapChecks } from '@heynixie/proposals';
 import { writeStepCommit } from '@heynixie/tasks/runner';
 import { writeTaskControl } from '@heynixie/tasks/task';
 import { startTestVault } from '@heynixie/vault/test-utils';
@@ -118,6 +118,61 @@ async function setupTest() {
         invariant(refusal === null, 'the tap opened the key');
       },
 
+      // A rule that now asks about the action holds it under a new proposal, as an attempt check does,
+      // and the decline of that proposal is the answer the client sends
+      holdForAsk: async () => {
+        const lease = await claimAction(api.context, { holder: 'runner-a', leaseMs: 60_000 });
+
+        invariant(lease !== null, 'the action is due');
+
+        await runActionAttempt(api.context, lease, {
+          connectors: new Map([
+            [
+              'account.sign_in',
+              {
+                run: () => Promise.resolve({ kind: 'success', result: {} }),
+              } satisfies ActionConnector,
+            ],
+          ]),
+          leaseMs: 60_000,
+          checkAttempt: () =>
+            Promise.resolve({
+              kind: 'ask',
+              cause: 'ask_rule',
+              destinations: [],
+              proposalID: queued.actionID,
+              proposal: {
+                definitions: api.context.definitions(),
+                thread: step.lease.workID,
+                callSequence: 1,
+                tool: 'account.sign_in',
+                effects: ['send'],
+                cause: 'ask_rule',
+                input: { account: added.account },
+                destinations: [],
+                reopen: { proposalID: queued.actionID, actionID: queued.actionID },
+              },
+            }),
+          proposalConfig: defaultProposalConfig,
+        });
+      },
+      decline: async () => {
+        const client = buildTestClient(api.url, laptop.token, origin);
+
+        const listed = await client.approvals.listItems();
+
+        const [item] = listed.items;
+
+        invariant(item, 'the held action waits for an answer');
+
+        return client.approvals.answerProposal({
+          proposalID: item.proposal.proposalID,
+          actionHash: item.proposal.actionHash,
+          choice: 'decline',
+          clientActionID: crypto.randomUUID(),
+        });
+      },
+
       readIsHeld: () => api.vault.freshTap.isHeld(queued.actionID),
       waitUntilDropped: () =>
         waitFor(() => {
@@ -164,6 +219,20 @@ test('it drops the key of an action whose task paused before its first attempt',
     acknowledged: [],
   });
 
+  await action.waitUntilDropped();
+});
+
+test('it drops the key of an action whose asking proposal was declined', async () => {
+  const ctx = await setupTest();
+  const action = await ctx.createLockedAction();
+
+  await action.openTap();
+  await action.holdForAsk();
+  await ctx.api.vault.sweepTaps();
+
+  invariant(action.readIsHeld(), 'the held action still wants its key before the decline');
+
+  await action.decline();
   await action.waitUntilDropped();
 });
 

@@ -39,13 +39,6 @@ test('it keeps the tap of an answer that approved the row', () => {
 
 test.each([
   {
-    title: 'declined',
-    run: {
-      status: 'settled',
-      settlement: { status: 'answered', result: { proposalID: 'proposal-1', state: 'declined' } },
-    },
-  },
-  {
     title: 'deferred',
     run: {
       status: 'settled',
