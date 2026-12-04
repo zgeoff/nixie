@@ -1,13 +1,15 @@
 # Fails a pull request that changes the API contract, a migration or the config schema, unless its
 # title marks a breaking change with "!" before the colon, which also makes release-please list the
 # change under the changelog's breaking changes. The shared workflow runs the compare command at the
-# pull request's head and at its base, so each pull request answers only for its own change. An
-# edit of the title reruns both jobs, because a skipped run would replace a failed one, and the
-# config schema check reads the edited title.
+# pull request's head and at its base. The command moves the base's tree to the merge base, so a
+# change that another pull request merged into the base never counts against this one, and each
+# pull request answers only for its own change. An edit of the title reruns both jobs, because a
+# skipped run would replace a failed one, and the config schema check reads the edited title.
 #
 # The command runs in a checkout of the base too, so it uses only files the base holds. It prints
 # the contract with no descriptions, summaries or examples, so a reworded tool text is no change,
-# and the checksum of each migration, so an edit of an existing migration counts too.
+# and the checksum of each migration, so a new migration counts. It fails whatever the title says
+# when the pull request edits or removes a migration that the last release holds.
 name: Breaking change
 
 on:
@@ -28,7 +30,12 @@ jobs:
     uses: zgeoff/tools/.github/workflows/breaking-change.yml@70a941042b1627330b66a15337e58ff6dfa4d2c7 # main
     with:
       compare: >-
-        jq 'del(..|.description?,.summary?,.example?,.examples?)' libs/contract/openapi.json &&
+        mb=$(git merge-base "$HEAD_SHA" "$BASE_SHA") && { [ "$(git rev-parse HEAD)" != "$BASE_SHA" ]
+        || git checkout -q "$mb"; } && tag=$(git describe --tags --abbrev=0 --match 'v*' "$mb"
+        2>/dev/null || true) && { [ -z "$tag" ] || git diff --quiet "$mb" HEAD -- $(git ls-tree -r
+        --name-only "$tag" libs/db/src/migrations) || { echo "::error::this change edits or removes
+        a migration that release $tag holds; add a new migration" >&2; exit 1; }; } && jq
+        'del(..|.description?,.summary?,.example?,.examples?)' libs/contract/openapi.json &&
         sha256sum libs/db/src/migrations/[0-9]*-migration.ts
       against: base
 

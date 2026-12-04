@@ -109,17 +109,22 @@ flowchart LR
    [Pulumi component](kubernetes.md#the-pulumi-component) and the API contract at that version. It
    writes the backup image's tag and digest into the component as its backup job's default, and
    outputs each tarball's folder, name, version, file and sha256.
-3. **`release-images`.** The job pulls each sandbox image with no credentials, as impd does, and
-   fails while a sandbox package is private. It adds the migration list, the config schema result
-   and every image digest to the GitHub release, then gives the version tag to each stored digest:
-   the sandbox images first, then the backup image, web, then nixie. It attaches the model gateway
-   binary that `model-gateway` built, after it checks the binary's sha256. It uploads the committed
-   `config.schema.json` and `definitions-manifest.schema.json`, then builds and uploads
-   `release.json`, replacing the assets of an earlier attempt. `release.json` goes last, so a reader
-   that finds it finds every image under its version tag.
-4. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow on every passed push run. It
-   runs in the `release` environment, checks each tarball's sha256, and publishes the tarballs to
-   npm with provenance. It installs nothing, and skips a version that npm holds already.
+3. **`release-images`.** The job first checks that release-please tagged the commit that the run
+   tested, because the run's images and binary belong to that commit alone, and fails when the tag
+   names an older merge of the release pull request. It pulls each sandbox image with no
+   credentials, as impd does, and fails while a sandbox package is private. It adds the migration
+   list, the config schema result and every image digest to the GitHub release, then gives the
+   version tag to each stored digest: the sandbox images first, then the backup image, web, then
+   nixie. It attaches the model gateway binary that `model-gateway` built, after it checks the
+   binary's sha256. It uploads the committed `config.schema.json` and
+   `definitions-manifest.schema.json`, then builds and uploads `release.json`. A file that the
+   release already holds with the same bytes is skipped, a file with other bytes fails the job, and
+   no upload deletes an asset. `release.json` goes last, so a reader that finds it finds every image
+   under its version tag. Only the steps that call `gh` hold the write token.
+4. **`publish`.** `publish` calls the shared `npm-publish.yml` workflow in the run that tagged the
+   release, once `release-images` passed, so the tarballs hold the release's code. It runs in the
+   `release` environment, checks each tarball's sha256, and publishes the tarballs to npm with
+   provenance. It installs nothing, and skips a version that npm holds already.
 
 The nixie image needs the sandbox digests, so the sandbox images go first. A failed nixie build
 stops the run before the release jobs start, so no release tags a web image that calls an API no
@@ -250,8 +255,9 @@ version and no `catalog:` or `workspace:` version, no TypeScript source, and no 
 the package does not declare. Every relative import in a declaration file carries a `.js` extension,
 so Node's strictest module resolution finds it. For the Kubernetes component, the script also checks
 that the build carries the backup image it was given. Every passed push run packs the release
-manifest's version and the shared publish skips what npm holds, so the next push retries a publish
-that failed.
+manifest's version, but only the run that tagged the release publishes, and the shared publish skips
+what npm holds. A later push never publishes its own code under a version that an earlier commit
+tagged.
 
 ## Attestations
 
@@ -266,12 +272,14 @@ Nothing verifies an attestation at deploy yet.
 
 The shared `breaking-change` workflow compares each pull request with its base. It prints the API
 contract with no descriptions, summaries or examples, and the checksum of each migration, once in
-the pull request's tree and once in a checkout of the base. The pull request fails when the two
-outputs differ and its title lacks `!` before the colon. An edit of an existing migration changes
-its checksum, so it counts as a change. Each pull request answers only for its own change, because
-the workflow compares it with its base. The squash merge makes the title the commit header, and
-release-please lists the commit under the changelog's breaking changes. The workflow runs again when
-a title is edited, as does the `config-schema` job beside it; see
+the pull request's tree and once in a checkout of the base that the command moves to the merge base.
+The pull request fails when the two outputs differ and its title lacks `!` before the colon. A new
+migration counts as a change. The command also fails whatever the title says when the pull request
+edits or removes a migration that the last release holds, because a released migration never
+changes. Each pull request answers only for its own change, because a change that another pull
+request merged into the base sits in neither output. The squash merge makes the title the commit
+header, and release-please lists the commit under the changelog's breaking changes. The workflow
+runs again when a title is edited, as does the `config-schema` job beside it; see
 [Clear a failed config schema check](../../runbooks/releasing.md#clear-a-failed-config-schema-check).
 
 The contract's output is the committed `libs/contract/openapi.json`, which the contract's own test

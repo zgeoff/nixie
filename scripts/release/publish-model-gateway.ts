@@ -1,4 +1,5 @@
 import { appendFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
 import { parseStepCommand } from '../lib/parse-step-command.ts';
@@ -31,8 +32,8 @@ async function runCLI(): Promise<void> {
     return;
   }
 
-  // --clobber, because a re-run replaces the binary of an earlier attempt
-  await $`gh release upload ${tag} ${binaryPath} --clobber`;
+  // a re-run finds the same binary already attached, and a different one fails the step
+  await $`bash ${join(import.meta.dir, 'upload-release-asset.sh')} ${tag} ${binaryPath}`;
 
   appendFileSync(
     getStepEnv(process.env, 'GITHUB_STEP_SUMMARY'),

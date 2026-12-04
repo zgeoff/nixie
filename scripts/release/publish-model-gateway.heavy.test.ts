@@ -27,7 +27,8 @@ function setupTest() {
     run: (expectedDigest: string) =>
       $`${process.execPath} ${join(import.meta.dir, 'publish-model-gateway.ts')}`
         .env({
-          PATH: join(directory, 'bin'),
+          PATH: `${join(directory, 'bin')}:${process.env['PATH'] ?? ''}`,
+          GH_REPO: 'invented/repo',
           TAG: 'v0.59.0',
           BINARY: binaryPath,
           EXPECTED_SHA256: expectedDigest,
@@ -38,17 +39,23 @@ function setupTest() {
   };
 }
 
-test('it uploads the built binary in place of an earlier attempt, and writes its sha256', async () => {
+test('it uploads the built binary, and writes its sha256', async () => {
   const ctx = setupTest();
 
-  createStubBin(ctx.binPath, 'gh');
+  createStubBin(ctx.binPath, 'gh', {
+    answers: [
+      { args: ['api', 'repos/invented/repo/releases/tags/v0.59.0'], stdout: '{"assets":[]}' },
+      { args: ['release', 'upload', 'v0.59.0', ctx.binaryPath] },
+    ],
+  });
 
   const result = await ctx.run(ctx.digest);
 
   expect(result.exitCode).toBe(0);
 
   expect(readStubCalls(ctx.binPath)).toMatchObject([
-    { name: 'gh', argv: ['release', 'upload', 'v0.59.0', ctx.binaryPath, '--clobber'] },
+    { name: 'gh', argv: ['api', 'repos/invented/repo/releases/tags/v0.59.0'] },
+    { name: 'gh', argv: ['release', 'upload', 'v0.59.0', ctx.binaryPath] },
   ]);
 
   expect(readFileSync(ctx.summaryPath, 'utf8')).toBe(
@@ -65,4 +72,24 @@ test('it uploads nothing when the binary is not the one its build job hashed', a
 
   expect(result.exitCode).toBe(1);
   expect(readStubCalls(ctx.binPath)).toStrictEqual([]);
+});
+
+test('it fails and uploads nothing when the release holds another binary of the name', async () => {
+  const ctx = setupTest();
+
+  createStubBin(ctx.binPath, 'gh', {
+    answers: [
+      {
+        args: ['api', 'repos/invented/repo/releases/tags/v0.59.0'],
+        stdout: JSON.stringify({
+          assets: [{ name: 'model-gateway-linux-x64', digest: `sha256:${'0'.repeat(64)}` }],
+        }),
+      },
+    ],
+  });
+
+  const result = await ctx.run(ctx.digest);
+
+  expect(result.exitCode).toBe(1);
+  expect(readStubCalls(ctx.binPath).map((call) => call.argv[0])).toStrictEqual(['api']);
 });

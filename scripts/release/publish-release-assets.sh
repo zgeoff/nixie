@@ -3,9 +3,10 @@
 # its release.json, to the GitHub release of <tag>:
 #   publish-release-assets.sh <tag> <release.json>
 # release.json goes last and only after the schema uploads succeed, so a reader that finds it finds
-# the schema it points to. --clobber replaces the assets of an earlier attempt.
+# the schema it points to. A rerun skips each asset that holds the same bytes and deletes none.
 set -euo pipefail
 
+upload=$(dirname "${BASH_SOURCE[0]}")/upload-release-asset.sh
 tag=$1
 manifest=$2
 schema=apps/server/config.schema.json
@@ -18,7 +19,7 @@ if [[ $asset != "$(basename "$schema")" ]]; then
   exit 1
 fi
 
-gh release upload "$tag" "$schema" --clobber
-gh release upload "$tag" "$manifest_schema" --clobber
-gh release upload "$tag" "$rules_schema" --clobber
-gh release upload "$tag" "$manifest" --clobber
+bash "$upload" "$tag" "$schema"
+bash "$upload" "$tag" "$manifest_schema"
+bash "$upload" "$tag" "$rules_schema"
+bash "$upload" "$tag" "$manifest"

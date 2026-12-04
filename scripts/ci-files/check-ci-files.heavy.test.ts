@@ -55,3 +55,29 @@ test('it lets the four kept unit tests start a server', () => {
 
   expect(checkCIFiles(ctx.main, reasons)).toStrictEqual([]);
 });
+
+test.each([
+  [
+    'the release job lost its push condition',
+    "github.event_name == 'push' && !contains(needs.*.result, 'failure')",
+    "!contains(needs.*.result, 'failure')",
+    'the release job does not run on a push only',
+  ],
+  [
+    'the publish job lost its push condition',
+    "github.event_name == 'push' && needs.release.outputs.releases_created ==\n      'true' && needs.release-images.result",
+    "needs.release.outputs.releases_created ==\n      'true' && needs.release-images.result",
+    'the publish job does not run on a push only',
+  ],
+  [
+    'the release job stopped waiting for pack',
+    '        shell-namespaces,\n        pack,\n      ]',
+    '        shell-namespaces,\n      ]',
+    'the release job does not need the pack job',
+  ],
+])('it names a fault when %s', (_title, from, to, fault) => {
+  const ctx = setupTest();
+
+  expect(ctx.main).toContain(from);
+  expect(checkCIFiles(ctx.main.replace(from, to), ctx.noReasons)).toStrictEqual([fault]);
+});

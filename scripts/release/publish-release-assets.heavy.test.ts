@@ -26,12 +26,11 @@ function setupTest() {
   writeFileSync(releasePath, '{"configSchema":{"asset":"config.schema.json"}}\n');
 
   const uploads = {
-    config: 'gh release upload v0.0.0-rehearsal apps/server/config.schema.json --clobber',
+    config: 'gh release upload v0.0.0-rehearsal apps/server/config.schema.json',
     manifest:
-      'gh release upload v0.0.0-rehearsal modules/definitions/definitions-manifest.schema.json --clobber',
-    rules:
-      'gh release upload v0.0.0-rehearsal modules/policy/definitions-rules.schema.json --clobber',
-    release: `gh release upload v0.0.0-rehearsal ${releasePath} --clobber`,
+      'gh release upload v0.0.0-rehearsal modules/definitions/definitions-manifest.schema.json',
+    rules: 'gh release upload v0.0.0-rehearsal modules/policy/definitions-rules.schema.json',
+    release: `gh release upload v0.0.0-rehearsal ${releasePath}`,
   };
 
   const repoRoot = join(import.meta.dir, '../..');
@@ -39,7 +38,7 @@ function setupTest() {
 
   // a gh that records each call, fails the upload that the test names, and keeps each file it
   // uploads, so a path that does not exist fails the upload as it does against GitHub
-  const runPublish = async (failingUpload?: string, cwd = repoRoot) => {
+  const runPublish = async (failingUpload?: string, cwd = repoRoot, release = '{"assets":[]}') => {
     const stubPath = join(directory, 'bin', 'gh');
 
     mkdirSync(join(directory, 'bin'), { recursive: true });
@@ -49,6 +48,7 @@ function setupTest() {
       stubPath,
       [
         '#!/usr/bin/env bash',
+        String.raw`if [[ "$1" == api ]]; then printf '%s\n' "$STUB_RELEASE"; exit 0; fi`,
         String.raw`printf 'gh %s\n' "$*" >> "$STUB_CALLS"`,
         '[[ -n "$STUB_FAIL" && "gh $*" == "$STUB_FAIL" ]] && exit 1',
         'cp "$4" "$STUB_UPLOADED/"',
@@ -64,6 +64,8 @@ function setupTest() {
         .env({
           ...process.env,
           PATH: `${join(directory, 'bin')}:${process.env['PATH'] ?? ''}`,
+          GH_REPO: 'invented/repo',
+          STUB_RELEASE: release,
           STUB_CALLS: callsPath,
           STUB_FAIL: failingUpload ?? '',
           STUB_UPLOADED: uploadedPath,
@@ -131,8 +133,8 @@ test('it fails the run when a schema file does not exist', async () => {
   expect({ ...result, uploaded: readdirSync(ctx.uploadedPath) }).toStrictEqual({
     exitCode: 1,
     stdout: '',
-    stderr: "cp: cannot stat 'apps/server/config.schema.json': No such file or directory\n",
-    calls: `${ctx.uploads.config}\n`,
+    stderr: 'sha256sum: apps/server/config.schema.json: No such file or directory\n',
+    calls: '',
     uploaded: [],
   });
 });
@@ -187,6 +189,23 @@ test('it uploads nothing when release.json points to another asset', async () =>
     exitCode: 1,
     stdout:
       '::error::release.json points to the asset other.schema.json, but the release uploads config.schema.json\n',
+    stderr: '',
+    calls: '',
+  });
+});
+
+test('it fails and uploads nothing more when the release holds a schema with other bytes', async () => {
+  const ctx = setupTest();
+
+  const release = JSON.stringify({
+    assets: [{ name: 'config.schema.json', digest: `sha256:${'0'.repeat(64)}` }],
+  });
+
+  const result = await ctx.runPublish(undefined, ctx.repoRoot, release);
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('::error::v0.0.0-rehearsal already holds config.schema.json'),
     stderr: '',
     calls: '',
   });
