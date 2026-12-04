@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { CredentialStore } from '@heynixie/credentials';
 import type { ErasureHandle, ErasureRegistry } from '@heynixie/log/erasure';
 import type { Definitions, Log, WriteGuard } from '@heynixie/log/records';
@@ -60,6 +61,9 @@ export interface ConnectionsOptions {
   readonly erasure: ErasureRegistry;
   readonly now: () => number;
 
+  // waits for a consent's Forget, so it gives up when this clock reaches the limit
+  readonly clock: Clock;
+
   // the provider's connector, which signs in with OAuth
   readonly connector: Connector;
 
@@ -81,9 +85,8 @@ export interface ConnectionsOptions {
   // how long a break lasts before the model is told once more, in ms; 2 days by default
   readonly breakNoticeMs?: number;
 
-  // how long a consent waits for the Forget of its account, and how often it looks, in ms
+  // how long a consent waits for the Forget of its account, in ms
   readonly forgetWaitMs?: number;
-  readonly forgetPollMs?: number;
 }
 
 // The API's way into the connections: what a signed-in owner can ask of them.
@@ -182,7 +185,6 @@ export interface Connections extends ConnectionsPort {
 const defaultBreakNoticeMs = 2 * 24 * 60 * 60 * 1000;
 const defaultConsentLifetimeMs = 10 * 60 * 1000;
 const defaultForgetWaitMs = 30_000;
-const defaultForgetPollMs = 250;
 
 // Registers the connection's erasable with the runner, and returns what the server runs at start
 // and what the API calls.
@@ -219,10 +221,10 @@ export function startConnections(options: ConnectionsOptions): Connections {
     endpoints,
     forget,
     now: options.now,
+    clock: options.clock,
     lock: makeSerialLock(),
     consentLifetimeMs: options.consentLifetimeMs ?? defaultConsentLifetimeMs,
     forgetWaitMs: options.forgetWaitMs ?? defaultForgetWaitMs,
-    forgetPollMs: options.forgetPollMs ?? defaultForgetPollMs,
   };
 
   return {

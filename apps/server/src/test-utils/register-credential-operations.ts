@@ -1,3 +1,4 @@
+import { systemClock } from '@heynixie/clock';
 import type { ConnectionTables } from '@heynixie/connections/runtime';
 import { startConnections } from '@heynixie/connections/runtime';
 import { createGoogleProvider } from '@heynixie/connector-google';
@@ -144,6 +145,7 @@ export function registerCredentialOperations(
       backend: held.backend,
       erasure,
       now: () => Date.now(),
+      clock: systemClock,
       connector: buildGoogleConnector(createGoogleProvider()),
       endpoints: {
         name: 'Google',
