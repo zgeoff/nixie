@@ -36,6 +36,7 @@ export async function startConnectionsPart(
     backend,
     erasure,
     now,
+    clock: parts.context.clock,
     breakNoticeMs,
     connector: buildGoogleConnector(createGoogleProvider(google.hosts), [...google.actions]),
     eraseDependents: (connectionID) =>

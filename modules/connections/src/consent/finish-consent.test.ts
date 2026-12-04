@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readRecords } from '@heynixie/log/records';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { connectedCodec } from '../record/connected-codec';
 import { consentDiscardedCodec } from '../record/consent-discarded-codec';
@@ -372,7 +373,17 @@ test('it answers FORGET_IN_PROGRESS for an account whose Forget does not finish 
 
   await ctx.connections.forgetConnection(work.connection);
 
-  const result = await ctx.connect('code-work');
+  const started = await ctx.start('session-a');
+
+  const finishing = ctx.finish('session-a', started.state);
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(201);
+
+  const result = await finishing;
   const records = await ctx.readKinds();
 
   const discarded = records

@@ -818,6 +818,7 @@
       "name": "@heynixie/connections",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/clock": "workspace:*",
         "@heynixie/credentials": "workspace:*",
         "@heynixie/db": "workspace:*",
         "@heynixie/egress": "workspace:*",

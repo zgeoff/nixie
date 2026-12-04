@@ -1,3 +1,4 @@
+import type { Clock } from '@heynixie/clock';
 import type { CredentialStore } from '@heynixie/credentials';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { Definitions, Log } from '@heynixie/log/records';
@@ -18,10 +19,10 @@ export interface ServiceContext {
   readonly endpoints: ProviderEndpoints;
   readonly forget: ErasureHandle<ConnectionErasureRequest>;
   readonly now: () => number;
+  readonly clock: Clock;
   readonly lock: SerialLock;
   readonly consentLifetimeMs: number;
 
-  // how long a consent waits for the Forget of its account, and how often it looks
+  // how long a consent waits for the Forget of its account
   readonly forgetWaitMs: number;
-  readonly forgetPollMs: number;
 }
