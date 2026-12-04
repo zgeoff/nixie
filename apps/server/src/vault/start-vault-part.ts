@@ -17,9 +17,9 @@ interface VaultPartInputs {
   readonly bindingKey: CryptoKey;
 }
 
-// The vault over the log, with its backend bound into the credential store and its default group
-// seeded. The part exists only while the config sets a `vault` section.
-export async function startVaultPart(
+// The vault over the log, with its backend bound into the credential store. The part exists only
+// while the config sets a `vault` section.
+export function startVaultPart(
   inputs: VaultPartInputs,
   context: Pick<APIContext, 'log' | 'clock' | 'definitions'>,
 ): Promise<VaultPart> {
@@ -38,7 +38,5 @@ export async function startVaultPart(
 
   inputs.vaultSlot.bind(() => service.backend);
 
-  await service.writeDefaultGroup();
-
-  return { service };
+  return Promise.resolve({ service });
 }

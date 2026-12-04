@@ -84,8 +84,6 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
 
   service.bindForget(handle);
 
-  await service.writeDefaultGroup();
-
   return Object.assign(api, {
     vault: service,
     store,
