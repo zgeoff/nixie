@@ -1,5 +1,3 @@
-import invariant from 'tiny-invariant';
-
 const MAX_ATTEMPTS = 8;
 
 // Makes short IDs until one is free. Two rows that share one would let a call name the wrong row.
@@ -15,5 +13,5 @@ export async function readFreeShortID(
     }
   }
 
-  invariant(false, 'a short ID is free within a few attempts');
+  throw new Error('no free short ID within a few attempts');
 }

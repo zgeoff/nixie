@@ -212,7 +212,7 @@ export const mockVaultProcedures = {
         throw options.errors.GROUP_NOT_EMPTY();
       }
 
-      await vaultStore.groups.delete(group);
+      vaultStore.groups.delete(group);
 
       return {};
     }),
