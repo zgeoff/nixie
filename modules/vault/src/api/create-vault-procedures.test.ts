@@ -75,12 +75,18 @@ async function setupTest() {
         passkey: await sign({ kind: 'vault_write', request: { op: 'forget', account } }),
       }),
 
-    // every cell of every table of the database and of the key store, text and bytes alike, the
-    // calls the API logger got and the lines the server's logger wrote, as text that a search can scan
-    readEverything: async () => {
-      const dumps = [];
+    // where the text sits in the clear: each table of the database and of the key store whose cells
+    // hold it, as text, as a BLOB decoded as UTF-8 or as the BLOB's raw bytes, and each log that
+    // holds it, of the calls the API logger got and the lines the server's logger wrote
+    readClearPlaces: async (text: string) => {
+      const needle = new TextEncoder().encode(text);
 
-      for (const db of [api.writer.db, api.writer.keys]) {
+      const places: string[] = [];
+
+      for (const [store, db] of [
+        ['database', api.writer.db],
+        ['key store', api.writer.keys],
+      ] as const) {
         const tables = await sql`
           select name from sqlite_master where type = 'table' and name not like 'sqlite_%'
         `.execute(db);
@@ -90,15 +96,29 @@ async function setupTest() {
         for (const table of names) {
           const rows = await sql`select * from ${sql.table(table.name)}`.execute(db);
 
-          dumps.push(
-            JSON.stringify(rows.rows, (_key, value) =>
-              value instanceof Uint8Array ? new TextDecoder('latin1').decode(value) : value,
-            ),
+          const cells = rows.rows.flatMap((row) => Object.values(z.record(z.unknown()).parse(row)));
+
+          const isFound = cells.some((cell) =>
+            cell instanceof Uint8Array
+              ? new TextDecoder().decode(cell).includes(text) || Buffer.from(cell).includes(needle)
+              : String(cell).includes(text),
           );
+
+          if (isFound) {
+            places.push(`${store} ${table.name}`);
+          }
         }
       }
 
-      return `${dumps.join('\n')}\n${api.logged.join('\n')}\n${lines.join('\n')}`;
+      if (api.logged.some((line) => line.includes(text))) {
+        places.push('API logger');
+      }
+
+      if (lines.some((line) => line.includes(text))) {
+        places.push('server log');
+      }
+
+      return places;
     },
 
     // each change of the vault, with a passkey assertion when one is given
@@ -159,12 +179,24 @@ test('it holds neither the password nor the label in the clear anywhere after an
 
   await ctx.addEntry();
 
-  const everything = await ctx.readEverything();
-
   expect({
-    hasPassword: everything.includes(ctx.password),
-    hasLabel: everything.includes(ctx.label),
-  }).toStrictEqual({ hasPassword: false, hasLabel: false });
+    password: await ctx.readClearPlaces(ctx.password),
+    label: await ctx.readClearPlaces(ctx.label),
+  }).toStrictEqual({ password: [], label: [] });
+});
+
+test('it finds the username, which an entry keeps in the clear, in the entry table and its record', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addEntry();
+
+  const places = await ctx.readClearPlaces('sam@example.net');
+
+  expect(places).toIncludeSameMembers([
+    'database records',
+    'database projection_changes',
+    'database vault_entries',
+  ]);
 });
 
 test('it keeps the label and the password of an entry in the key store and in no database table', async () => {
