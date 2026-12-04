@@ -27,6 +27,7 @@ export const mockApprovalProcedures = {
       },
       items: readMockApprovalItems(),
       unknownOutcomes: readMockUnknownOutcomes(),
+      lockedHolds: [],
     };
   }),
 
@@ -96,6 +97,12 @@ export const mockApprovalProcedures = {
     }
 
     throw options.errors.NOT_ALLOWED({ data: { reason: 'not_waiting' } });
+  }),
+
+  answerLockedHold: approvals.answerLockedHold.handler((options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    return { actionID: options.input.actionID };
   }),
 
   answerProposals: approvals.answerProposals.handler(async (options) => {

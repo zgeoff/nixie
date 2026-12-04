@@ -3,6 +3,7 @@ import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { z } from 'zod';
+import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeWithPasskey } from '../passkey/write-with-passkey';
 import { useNixieClient } from '../utils/use-nixie-client';
 
@@ -40,6 +41,10 @@ export interface ApprovalAnswerOptions {
 
   // the choices of the row that take a passkey, which the answer asks for before it sends one
   readonly passkeyChoices: readonly ApprovalAnswerInput['choice'][];
+
+  // true when approving the row reads a secret that only a fresh tap opens, so the answer asks the
+  // passkey for its PRF output too and no window covers it
+  readonly isFreshTap?: boolean;
 }
 
 // Sends one answer through the checked path. A second send of the same answer reuses its client
@@ -65,6 +70,25 @@ export function useApprovalAnswer(options: ApprovalAnswerOptions): ApprovalAnswe
             clientActionID,
             ...(passkey === undefined ? {} : { passkey }),
           });
+
+        if (options.isFreshTap === true && input.choice === 'approve') {
+          const tap = await askLockedPasskey(client, {
+            kind: 'locked_answer',
+            op: 'answer',
+            proposalID: input.proposalID,
+            actionHash: input.actionHash,
+          });
+
+          // the PRF output lives in this call alone and is not kept after the request returns
+          const result = await client.approvals.answerProposal({
+            ...input,
+            clientActionID,
+            passkey: tap.passkey,
+            ...(tap.prf === undefined ? {} : { prf: tap.prf }),
+          });
+
+          return { status: 'answered', result };
+        }
 
         if (!options.passkeyChoices.includes(input.choice) && input.trust !== 'act') {
           return { status: 'answered', result: await answer(undefined) };
@@ -123,6 +147,10 @@ function toRefusal(error: unknown): ApprovalOutcome | null {
 
   if (!(error instanceof ORPCError)) {
     return null;
+  }
+
+  if (error.code === 'NO_PRF' || error.code === 'PRF_MISMATCH' || error.code === 'NO_COPY') {
+    return { status: 'passkey_failed' };
   }
 
   if (error.code === 'NO_PASSKEY') {

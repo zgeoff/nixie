@@ -3,8 +3,11 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { z } from 'zod';
 import { server } from '../mocks/server';
+import { store } from '../mocks/store';
 import { buildStubTimer } from '../test-utils/build-stub-timer';
+import { createDeviceSession } from '../test-utils/create-device-session';
 import { registerStubIntersectionObserver } from '../test-utils/register-stub-intersection-observer';
+import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
 import { render } from '../test-utils/render';
 import type { ApprovalRead } from '../types';
 import { ApprovalCard } from './approval-card';
@@ -71,6 +74,7 @@ function setupTest() {
       chain: [],
       choices: ['approve', 'defer', 'decline'],
       passkeyChoices: [],
+      isFreshTap: false,
       answeredOn: null,
       isAnsweredHere: false,
       call: null,
@@ -409,4 +413,46 @@ test('it keeps the HTML frame when only the subject is edited', () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), { target: { value: 'New' } });
 
   expect(screen.getByTitle('The HTML version of this mail')).toBeDefined();
+});
+
+test('it asks the passkey for its PRF output on a fresh-tap row, sends it with the answer and offers no always allow', async () => {
+  const ctx = setupTest();
+  const prompt = registerStubPasskeyPrompt();
+
+  await createDeviceSession();
+
+  await store.passkeyRows.create({});
+
+  ctx.show({
+    choices: ['approve', 'defer', 'decline'],
+    passkeyChoices: ['approve'],
+    isFreshTap: true,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+  await waitFor(() => {
+    expect(ctx.answers).toHaveLength(1);
+  });
+
+  expect({
+    taps: prompt.taps(),
+    answer: ctx.answers,
+    alwaysAllow: screen.queryByRole('button', { name: /always allow/iu }),
+  }).toStrictEqual({
+    taps: 1,
+    answer: [
+      {
+        json: {
+          proposalID: 'proposal-1',
+          actionHash: 'sha256:action',
+          choice: 'approve',
+          clientActionID: expect.any(String),
+          passkey: expect.objectContaining({ id: 'stub-credential' }),
+          prf: { credentialID: 'stub-credential', output: expect.any(String) },
+        },
+      },
+    ],
+    alwaysAllow: null,
+  });
 });
