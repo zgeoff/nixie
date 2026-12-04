@@ -9,10 +9,19 @@ import type { MandateInput } from './mandate-input-schema';
 import { mandateProposedCodec } from './mandate-proposed-codec';
 import { pickMandate } from './pick-mandate';
 import type { MandateRefusal } from './pick-mandate';
+import { pickVaultGroupRules } from './pick-vault-group-rules';
+
+// The short ID of each named vault group that the vault holds, by name. A name with no group is left
+// out, and a deployment with no vault returns an empty map.
+export type VaultGroupShortIDReader = (
+  tx: Transaction<unknown>,
+  names: readonly string[],
+) => Promise<ReadonlyMap<string, string>>;
 
 export interface MandateProposalOptions {
   readonly maxHours: number;
   readonly readZone: (tx: Transaction<unknown>) => Promise<string>;
+  readonly readVaultGroupShortIDs: VaultGroupShortIDReader;
 }
 
 export interface MandateProposal {
@@ -48,14 +57,27 @@ export async function writeMandateProposal(
     return { status: 'refused', reason: 'invalid_condition', faults };
   }
 
+  const groupNames = [...new Set(proposal.input.rules.flatMap((rule) => rule.vaultGroups ?? []))];
+
+  const shortIDs = await options.readVaultGroupShortIDs(tx, groupNames);
+
+  const groups = pickVaultGroupRules(proposal.input.rules, shortIDs);
+
+  if (groups.status === 'unknown') {
+    return { status: 'refused', reason: 'unknown_vault_group', names: groups.names };
+  }
+
   const mandateID = createShortID().toLowerCase();
 
-  const picked = pickMandate(proposal.input, {
-    mandateID,
-    now: context.clock.now(),
-    zone: await options.readZone(tx),
-    maxHours: options.maxHours,
-  });
+  const picked = pickMandate(
+    { ...proposal.input, rules: [...groups.rules] },
+    {
+      mandateID,
+      now: context.clock.now(),
+      zone: await options.readZone(tx),
+      maxHours: options.maxHours,
+    },
+  );
 
   if (picked.status === 'refused') {
     return picked;

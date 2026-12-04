@@ -24,6 +24,7 @@ import { sandboxesProjection } from '@heynixie/sandbox';
 import { spendProjections } from '@heynixie/spend';
 import { tasksProjections } from '@heynixie/tasks/task';
 import { triggersProjections } from '@heynixie/triggers/source';
+import { vaultEntriesProjection, vaultGroupsProjection } from '@heynixie/vault';
 
 export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
   return {
@@ -54,6 +55,8 @@ export function buildServerLog(writer: Writer, deploymentKey: CryptoKey): Log {
       proposalsProjection,
       ...spendProjections,
       ...budgetProjections,
+      vaultGroupsProjection,
+      vaultEntriesProjection,
     ],
   };
 }

@@ -6,6 +6,7 @@ import type { createHostMcpOffProcedures } from './create-host-mcp-off-procedure
 import type { createHostSpendOffProcedures } from './create-host-spend-off-procedures';
 import type { createMcpOffProcedures } from './create-mcp-off-procedures';
 import type { createSpendOffProcedures } from './create-spend-off-procedures';
+import type { createVaultOffProcedures } from './create-vault-off-procedures';
 
 type CallsProcedures = ReturnType<typeof createCallsOffProcedures>;
 
@@ -16,6 +17,8 @@ type McpProcedures = ReturnType<typeof createMcpOffProcedures>;
 type HostMcpProcedures = ReturnType<typeof createHostMcpOffProcedures>;
 
 type SpendProcedures = ReturnType<typeof createSpendOffProcedures>;
+
+type VaultProcedures = ReturnType<typeof createVaultOffProcedures>;
 
 type HostSpendProcedures = ReturnType<typeof createHostSpendOffProcedures>;
 
@@ -46,6 +49,7 @@ export interface FeatureProcedures {
   readonly mcp?: (context: APIContext) => McpProcedures;
   readonly hostMcp?: (context: APIContext) => HostMcpProcedures;
   readonly spend?: (context: APIContext) => SpendProcedures;
+  readonly vault?: (context: APIContext) => VaultProcedures;
   readonly hostSpend?: (context: APIContext) => HostSpendProcedures;
 
   // Answers a request for a device page's frame or file, or null for any other path.

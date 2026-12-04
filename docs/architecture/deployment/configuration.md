@@ -21,6 +21,8 @@ Read each part's doc for the meaning of its settings. The sections cover:
 - the user's name and pronouns, and the names the user calls the agent by
 - the number and the Twilio IDs of the [phone](../connectors/phone.md#configuration), when the
   deployment turns the phone on
+- the `vault` section: the [vault's](../connectors/vault.md) default group and its two sign-in
+  settings, when the deployment turns the vault on
 - the hashes of the API's [read-only tokens](../channels/api.md#read-only-tokens)
 - the `channels.push` section: the origin that each [notice](../channels/notices.md) links, the
   VAPID keys, how long a client holds a notice back, and the batch window. Its private key is a

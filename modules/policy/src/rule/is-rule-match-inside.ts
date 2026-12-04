@@ -13,6 +13,7 @@ export function isRuleMatchInside(inner: Rule, outer: Rule): boolean {
     isSetInside(inner.contexts, outer.contexts) &&
     isSetInside(inner.definitions, outer.definitions) &&
     isSetInside(inner.sources, outer.sources) &&
+    isSetInside(inner.vaultGroups, outer.vaultGroups) &&
     isPatternListInside(inner.destinations, outer.destinations, isPatternInside) &&
     (outer.checks ?? []).every((weak) =>
       (inner.checks ?? []).some((strong) => isCheckImplied(strong, weak)),

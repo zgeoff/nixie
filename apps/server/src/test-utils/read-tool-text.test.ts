@@ -15,7 +15,7 @@ test('it has every feature that adds a tool on, so the checks see every tool', a
   const ctx = await setupTest();
 
   expect(ctx.features.toSorted()).toStrictEqual(
-    featureIDs.filter((feature) => feature !== 'spend').toSorted(),
+    featureIDs.filter((feature) => feature !== 'spend' && feature !== 'vault').toSorted(),
   );
 });
 

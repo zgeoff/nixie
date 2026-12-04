@@ -25,6 +25,7 @@ import { mockReadPayloadProcedure } from './mock-read-payload-procedure';
 import { mockReminderProcedures } from './mock-reminder-procedures';
 import { mockRuleProcedures } from './mock-rule-procedures';
 import { mockSpendProcedures } from './mock-spend-procedures';
+import { mockVaultProcedures } from './mock-vault-procedures';
 import { readMockBackupNotice } from './read-mock-backup-notice';
 import { readMockDefinitions } from './read-mock-definitions';
 import { readMockEndedRuns } from './read-mock-ended-runs';
@@ -61,6 +62,7 @@ export const mockAPIRouter = os.router({
   calls: mockCallsProcedures,
   computer: mockComputerProcedures,
   connections: mockConnectionProcedures,
+  vault: mockVaultProcedures,
   mcp: mockMcpProcedures,
   devices: mockDeviceProcedures,
   erasure: mockErasureProcedures,

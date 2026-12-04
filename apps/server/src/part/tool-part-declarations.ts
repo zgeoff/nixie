@@ -24,6 +24,7 @@ import { buildActions } from '../test-utils/build-actions';
 import { makeProposalHold } from '../test-utils/make-proposal-hold';
 import type { AnyPartDeclaration } from '../types';
 import { buildTestSendTool, testSendKinds } from '../utils/build-test-send-tool';
+import { startVaultPart } from '../vault/start-vault-part';
 import { buildDeviceFetch } from './build-device-fetch';
 import { collectHostHeldNames } from './collect-host-held-names';
 import { makeLazyToolSource } from './make-lazy-tool-source';
@@ -113,6 +114,24 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
           parts.get('inputs').options.log,
         ),
       ),
+  },
+  {
+    name: 'vault',
+    feature: 'vault',
+    needs: ['inputs', 'context'],
+    start: (parts) => {
+      const options = parts.get('inputs').options;
+
+      return startVaultPart(
+        {
+          config: options.config,
+          credentials: options.credentials,
+          vaultSlot: options.vaultSlot,
+          bindingKey: options.secrets.fingerprintKey,
+        },
+        parts.get('context').apiContext,
+      );
+    },
   },
   {
     // The sandbox that draws the preview of a device page.
@@ -233,6 +252,7 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'web_search',
       'image_tools',
       'listen_tool',
+      'vault',
     ],
     start: (parts) => {
       const options = parts.get('inputs').options;
@@ -322,6 +342,8 @@ export const toolPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
             readPlaceContext(parts.find('server_parts'), parts.find('definitions_exports')),
           runInForceSeed: () =>
             runInForceSeedAndWake(parts.find('server_parts'), parts.find('definitions_exports')),
+          readVaultGroupShortIDs: (tx, names) =>
+            parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           readDefinitions: () =>
             readDefinitionsContext(parts.find('server_parts'), parts.find('definitions_exports')),
           vendor:

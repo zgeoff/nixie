@@ -31,6 +31,7 @@ export type {
   ResolveCredential,
   SecretsFile,
   StoredCredentialRef,
+  VaultCredentialRef,
 } from './types';
 
 export { buildHostHeldName } from './grant/build-host-held-name';
@@ -80,3 +81,6 @@ export type {
   WriteStoredResult,
   WriteTokenResult,
 } from './held/types';
+
+export type { VaultBackend, VaultReader } from './vault/types';
+export { removedSecretText } from './vault/create-vault-credentials';

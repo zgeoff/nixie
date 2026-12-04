@@ -1,6 +1,6 @@
 import { readMessageTimeZone } from '@heynixie/connectors/time';
 import { mandateInputSchema, writeMandateProposal } from '@heynixie/definitions';
-import type { MandateRefusal } from '@heynixie/definitions';
+import type { MandateRefusal, VaultGroupShortIDReader } from '@heynixie/definitions';
 import { withWriteTransaction } from '@heynixie/log/records';
 import { listUncoveredMemoryWrites } from '@heynixie/policy/rules';
 import type { ProposalConfig, ProposalContext } from '@heynixie/proposals';
@@ -46,6 +46,7 @@ export interface MandateToolOptions {
   readonly proposalConfig?: ProposalConfig | undefined;
   readonly maxHours: number;
   readonly defaultZone: string;
+  readonly readVaultGroupShortIDs: VaultGroupShortIDReader;
 }
 
 // Declares note, because its call only writes a proposal that the owner answers on a card. The
@@ -116,6 +117,7 @@ export function buildMandateTool(options: MandateToolOptions): ToolDefinition {
 
               return zone ?? options.defaultZone;
             },
+            readVaultGroupShortIDs: options.readVaultGroupShortIDs,
           },
           { input: parsed.data, proposedBy: 'nixie', thread: toolContext.run.thread },
         ),
@@ -150,6 +152,11 @@ function formatRefusal(refusal: MandateRefusal): string {
       { reason: 'invalid_condition' },
       (invalid) =>
         `The mandate was refused: ${invalid.faults.join('; ')}. Propose again with a condition inside the subset, and a note that says what it means.`,
+    )
+    .with(
+      { reason: 'unknown_vault_group' },
+      (unknown) =>
+        `The mandate was refused: unknown_vault_group. names: ${unknown.names.join(', ')}. Propose again with only the names of groups the vault holds.`,
     )
     .with(
       { reason: 'expires_past' },

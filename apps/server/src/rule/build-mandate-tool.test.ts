@@ -25,6 +25,12 @@ async function setupTest(maxHours = 24) {
     },
     maxHours,
     defaultZone: 'Australia/Sydney',
+
+    // the vault holds one group, household, under this short ID
+    readVaultGroupShortIDs: (_tx, names) =>
+      Promise.resolve(
+        new Map(names.filter((name) => name === 'household').map((name) => [name, 'k3m9q2x7wa'])),
+      ),
   });
 
   const call = (input: JSONObject, thread = 'conversation') =>
@@ -106,6 +112,61 @@ test('it refuses an expiry in the past', async () => {
     status: 'error',
     message: `The mandate was refused: expires_past. now: 2026-10-16T20:00:00+11:00. Propose again with expires after now, or leave expires out for the next midnight.`,
   });
+});
+
+test('it stores a rule that names a vault group by its name with the short ID of the group', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.call({
+    title: 'Sign in to household accounts',
+    rules: [{ outcome: 'allow', tools: ['account.sign_in'], vaultGroups: ['household'] }],
+  });
+
+  expect(outcome).toMatchObject({
+    status: 'ok',
+    result: {
+      sentences: [
+        '**Allow** `account.sign_in` when the entry sits in the vault group `k3m9q2x7wa`, until 2026-10-16T13:00:00.000Z.',
+      ],
+    },
+  });
+});
+
+test('it refuses a vault group name that no group holds, and proposes nothing', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.call({
+    title: 'Sign in to garden accounts',
+    rules: [{ outcome: 'allow', tools: ['account.sign_in'], vaultGroups: ['household', 'garden'] }],
+  });
+
+  const threads = await ctx.readProposedThreads();
+
+  expect({ outcome, threads }).toStrictEqual({
+    outcome: {
+      status: 'error',
+      message:
+        'The mandate was refused: unknown_vault_group. names: garden. Propose again with only the names of groups the vault holds.',
+    },
+    threads: [],
+  });
+});
+
+test('it refuses a vault group given by anything but a group name', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.call({
+    title: 'Sign in by group ID',
+    rules: [
+      {
+        outcome: 'allow',
+        tools: ['account.sign_in'],
+        vaultGroups: ['8C6F1B2E-4D2A-4C1B-9A7E-2F3D4B5C6A7E'],
+      },
+    ],
+  });
+
+  expect(outcome.status).toBe('error');
 });
 
 test('it refuses an expiry beyond the longest mandate and names the latest end', async () => {

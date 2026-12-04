@@ -26,6 +26,7 @@ import type { ServerResetControl } from '../server/build-server-reset';
 import type { ServerParts } from '../types';
 import type { APIGate } from '../utils/build-api-gate';
 import type { DecisionPointFactory } from '../utils/make-server-decisions';
+import type { VaultPart } from '../vault/start-vault-part';
 import type { ServerInputs } from './server-inputs';
 import type { CallsPart } from './start-calls-part';
 import type { CodeRunPart } from './start-code-run-part';
@@ -44,6 +45,8 @@ export interface ServerPartValues {
   readonly web_fetch: Tools['webFetch'];
   readonly computer: ComputerTools;
   readonly phone: PhonePart;
+  readonly vault: VaultPart;
+  readonly vault_default_group: void;
   readonly render: RenderSandbox | null;
   readonly code_run: CodeRunPart;
   readonly web_search: ConversationSearch;

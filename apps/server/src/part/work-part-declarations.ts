@@ -81,6 +81,14 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     }),
   },
   {
+    // Writes the group that a deployment with a vault starts with. A record needs the definitions
+    // snapshot, which the seed makes.
+    name: 'vault_default_group',
+    feature: 'vault',
+    needs: ['vault', 'definitions_seed'],
+    start: (reader) => reader.get('vault').service.writeDefaultGroup(),
+  },
+  {
     name: 'heartbeat',
     needs: ['server_parts', 'start_record'],
     start: async (reader) => {
@@ -418,7 +426,14 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'erasure',
       'tool_endpoint',
     ],
-    uses: ['takeover_restart', 'connections', 'gmail_source', 'calls', 'phone'],
+    uses: [
+      'takeover_restart',
+      'connections',
+      'gmail_source',
+      'calls',
+      'phone',
+      'vault_default_group',
+    ],
     start: async (reader) => {
       const parts = reader.get('server_parts');
 

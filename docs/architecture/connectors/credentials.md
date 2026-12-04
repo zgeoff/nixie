@@ -124,6 +124,10 @@ connection and the body cap apply. The client secret, the authorization code, th
 the refresh token go in the request body, never in a header, and no connector holds them. The
 fetcher cuts the client secret from the reply and from any error.
 
+[The vault](vault.md#the-credential-store-backend) is a third backend. A vault binding carries the
+entry's removal counter, `reveal` and `fill` check it under the lock that a forget takes, and the
+store builds the backend at the first vault credential.
+
 The held backend interface is `HeldBackend`. It stores a client's secret, a token with its state,
 and the removal counter, and it keeps each token's key under a random UUID. `writeToken` saves a
 token only when the credential's counter still equals the one the caller read, and `remove` deletes

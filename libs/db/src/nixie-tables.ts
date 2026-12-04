@@ -1101,6 +1101,34 @@ export interface NixieTables {
     readonly state: string;
     readonly removed_cause: string | null;
   };
+  readonly vault_entries: {
+    readonly entry_id: string;
+    readonly account: string;
+    readonly kind: string;
+    readonly group_id: string;
+    readonly is_locked: number;
+    readonly is_assistant_owned: number;
+    readonly origins: string;
+    readonly place_id: string | null;
+    readonly username: string | null;
+    readonly label_key_id: string;
+    readonly secret_key_id: string;
+    readonly version: number;
+    readonly state: string;
+    readonly removal_counter: number;
+    readonly updated_sequence: number;
+  };
+  readonly vault_groups: {
+    readonly group_id: string;
+    readonly short_id: string;
+    readonly name: string;
+    readonly is_default: number;
+    readonly updated_sequence: number;
+  };
+  readonly vault_key_marks: {
+    readonly key_id: string;
+    readonly marked_at: number;
+  };
   readonly wake_arrival_cleanup: {
     readonly arrived_seq: number;
   };

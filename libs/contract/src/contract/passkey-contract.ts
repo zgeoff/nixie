@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { authenticationResponseSchema } from './authentication-response-schema';
 import { challengeForSchema } from './challenge-for-schema';
 import { creationOptionsSchema } from './creation-options-schema';
+import { featureOffErrors } from './feature-off-errors';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
 import { registrationResponseSchema } from './registration-response-schema';
@@ -32,12 +33,15 @@ const registrationErrors = {
 };
 
 export const passkeyContract = {
+  // A challenge for a change in a feature that is off answers FEATURE_OFF.
   challenge: signedIn
+    .errors(featureOffErrors)
     .errors(noPasskeyError)
     .input(z.object({ for: challengeForSchema }))
     .output(z.object({ options: requestOptionsSchema })),
 
   window: signedIn
+    .errors(featureOffErrors)
     .input(z.object({ for: challengeForSchema }))
     .output(z.object({ isOpen: z.boolean() })),
 

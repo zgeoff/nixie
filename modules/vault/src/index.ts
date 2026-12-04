@@ -1,0 +1,16 @@
+export type { VaultConfig } from './config/vault-config-schema';
+export { vaultConfigSchema } from './config/vault-config-schema';
+export { createVaultService } from './vault-service';
+export type { VaultService } from './vault-service';
+export type { VaultCredentials } from './entry/reveal-entry';
+export type { VaultContext, VaultSettings, VaultTables } from './types';
+export { toVaultSettings } from './types';
+export { vaultEntriesProjection } from './store/vault-entries-projection';
+export { vaultGroupsProjection } from './store/vault-groups-projection';
+export { vaultRecordTopics } from './record/vault-record-topics';
+export type { VaultRecordKind } from './record/vault-record-kind';
+export { vaultEntryErasableDescriptor } from './erasure/vault-entry-erasable-descriptor';
+export { buildVaultErasable } from './erasure/build-vault-erasable';
+export type { VaultErasureRequest } from './erasure/start-vault-erasure';
+export { buildVaultFeatureProcedures } from './api/build-vault-feature-procedures';
+export { readVaultDigest } from './binding/read-vault-digest';

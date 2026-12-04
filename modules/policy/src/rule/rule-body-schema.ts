@@ -114,6 +114,15 @@ export const ruleObjectSchema = z.strictObject({
         'outside any pasted part, own_data for stored data of your own, task for the work of a ' +
         'task, or outside for anything else. Leave it out to match any source.',
     ),
+  vaultGroups: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      'The short IDs of vault groups, so the rule matches only a call on an entry that sits in ' +
+        'one of them. A mandate names each group by its name, and nixie stores its short ID. ' +
+        'Leave it out to match any entry.',
+    ),
   expires: z.iso.datetime({ offset: true }).optional(),
   mandate: z.string().regex(ruleIDPattern).optional(),
   lift: liftSchema.optional(),

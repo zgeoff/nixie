@@ -6,10 +6,11 @@ import type {
   DefinitionNotice,
   FeatureID,
   ImageMediaType,
+  VaultWriteRequest,
   approvalChainKinds,
 } from '@heynixie/contract';
 import type { CheckedTables } from '@heynixie/db/migration';
-import type { DefinitionsContext } from '@heynixie/definitions';
+import type { DefinitionsContext, VaultGroupShortIDReader } from '@heynixie/definitions';
 import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { RecordKind, WriteGuard } from '@heynixie/log/records';
 import type { Logger } from '@heynixie/logger';
@@ -210,6 +211,14 @@ export interface APIContext extends TasksContext {
   // where the server holds none.
   readonly readConnections?: () => ConnectionsPort | null;
 
+  // Binds a passkey tap to a change in the vault: the keyed digest of the request. Null before the
+  // vault starts, and absent where it is off.
+  readonly readVaultBinder?: () => VaultBinder | null;
+
+  // The short ID of each vault group that a mandate's rule names, by name. Absent where the vault is
+  // off, so every name is unknown.
+  readonly readVaultGroupShortIDs?: VaultGroupShortIDReader;
+
   // The notebook, which starts after the API context. Null before it starts, and absent where the
   // server holds none.
   readonly readNotebook?: () => ViewNotebookStore | null;
@@ -221,6 +230,9 @@ export interface APIContext extends TasksContext {
     changeIDs: readonly string[],
   ) => Promise<ReadonlyMap<string, DefinitionNotice>>;
 }
+
+// The keyed digest of a vault request, in which each secret field is replaced by a keyed hash.
+export type VaultBinder = (request: VaultWriteRequest) => Promise<string>;
 
 // A key that the admin page stores for the model profiles that name it as `stored:<name>`.
 export interface ModelKeySlot {

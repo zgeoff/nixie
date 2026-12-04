@@ -26,6 +26,7 @@ Write this file with `features --markdown --get markdown`. `lint` fails a hand e
 | google-off         | Turn Google off                           | [feature-google-off.md](feature-google-off.md)                 |
 | admin-page         | Read health, meet the passkey             | [feature-admin-page.md](feature-admin-page.md)                 |
 | notices-page       | Turn notices on                           | [feature-notices-page.md](feature-notices-page.md)             |
+| vault-page         | Read the vault and meet its passkey check | [feature-vault-page.md](feature-vault-page.md)                 |
 | mcp-servers        | Connect an MCP server, and call its tool  | [feature-mcp-servers.md](feature-mcp-servers.md)               |
 | computer-shell     | Write and read back a shell file          | [feature-computer-shell.md](feature-computer-shell.md)         |
 | computer-browser   | Open a page in the assistant's browser    | [feature-computer-browser.md](feature-computer-browser.md)     |

@@ -154,7 +154,11 @@ async function setupTest() {
           writeMandateProposal(
             tx,
             context,
-            { maxHours: 24, readZone: () => Promise.resolve('UTC') },
+            {
+              maxHours: 24,
+              readZone: () => Promise.resolve('UTC'),
+              readVaultGroupShortIDs: () => Promise.resolve(new Map()),
+            },
             {
               input: {
                 title: 'Reply to invites',

@@ -90,6 +90,8 @@ export {
   pageMessageLimitBytes,
 } from './contract/devices-contract';
 
+export type { VaultWriteRequest } from './contract/vault-write-request-schema';
+export { vaultAddFieldsSchema, vaultGroupNameSchema } from './contract/vault-write-request-schema';
 export type { RegionBackground } from './contract/region-background-schema';
 
 export {

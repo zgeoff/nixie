@@ -8,6 +8,7 @@ import {
 } from '@heynixie/api';
 import { writeBackupFloor } from '@heynixie/backup';
 import { makeCodeRunCleanup } from '@heynixie/connectors/code';
+import type { CredentialStore } from '@heynixie/credentials';
 import type { ErasureHandle, ErasureRunnerControl } from '@heynixie/log/erasure';
 import { makeErasureRunner } from '@heynixie/log/erasure';
 import { localDataStorage } from '@heynixie/log/storage';
@@ -16,10 +17,12 @@ import type { ExpiryRequest, LogIndexErasure } from '@heynixie/memory';
 import { buildTextErasable, phoneTextErasableDescriptor } from '@heynixie/phone';
 import { readCleanedTaskIDs } from '@heynixie/sessions/runner';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
+import { buildVaultErasable, vaultEntryErasableDescriptor } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import type { ServerPartValues } from '../part/server-part-values';
 import { makeStopWork } from '../server/make-stop-work';
 import type { PartReader, ServerParts } from '../types';
+import type { VaultSlot } from '../vault/create-vault-slot';
 import type {
   ConversationErasableOptions,
   ConversationErasureRequest,
@@ -30,6 +33,8 @@ import { collectCleanedCauses } from './collect-cleaned-causes';
 // What the runner takes of the server's parts and of the started parts, so a test supplies each
 // one for real.
 export type ErasureRunnerParts = Pick<ServerParts, 'context' | 'apiContext' | 'turnInputs'> & {
+  readonly credentials: { readonly store: Pick<CredentialStore, 'removeVault'> };
+  readonly vaultSlot: Pick<VaultSlot, 'isBound'>;
   readonly tools: {
     readonly adapter: ConversationErasableOptions['adapter'];
     readonly webFetch: { readonly clearPauses: () => void };
@@ -43,6 +48,7 @@ export interface ErasureRunnerValues {
   readonly sandbox_runner: Pick<ServerPartValues['sandbox_runner'], 'cleanupSessions'>;
   readonly memory: Pick<ServerPartValues['memory'], 'finishEvidencePurges'>;
   readonly phone: Pick<ServerPartValues['phone'], 'bindForget'>;
+  readonly vault: { readonly service: Pick<ServerPartValues['vault']['service'], 'bindForget'> };
   readonly api_gate: Pick<ServerPartValues['api_gate'], 'close'>;
   readonly log_index: LogIndexErasure;
 }
@@ -119,6 +125,18 @@ export function startErasureRunner(
   const forgetText = runner.register({ ...phoneTextErasableDescriptor, ...buildTextErasable() });
 
   reader.find('phone')?.bindForget(forgetText);
+
+  // Registered whether or not the vault is on, because a forget of an entry that a crash cut short
+  // finishes at the next start. Without a vault there is no reveal or fill in flight to wait for.
+  const forgetEntry = runner.register({
+    ...vaultEntryErasableDescriptor,
+    ...buildVaultErasable({
+      removeCredential: (ref) =>
+        parts.vaultSlot.isBound() ? parts.credentials.store.removeVault(ref) : Promise.resolve(),
+    }),
+  });
+
+  reader.find('vault')?.service.bindForget(forgetEntry);
 
   // Registered whether or not the images feature is on, because a forget that a crash cut short
   // finishes at the next start, and each entry reads only the log.

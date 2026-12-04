@@ -16,6 +16,7 @@ import { loadSandboxManifest } from '../sandbox/load-sandbox-manifest';
 import { pickNeededImages } from '../sandbox/pick-needed-images';
 import { resolveSandboxSettings } from '../sandbox/resolve-sandbox-settings';
 import { createSpendInputs } from '../spend/create-spend-inputs';
+import { createVaultSlot } from '../vault/create-vault-slot';
 import { buildTestCredentialChecks } from './build-test-credential-checks';
 import { createImageSettings } from './create-image-settings';
 import { createListenSettings } from './create-listen-settings';
@@ -28,6 +29,7 @@ export type ServerInputs = Pick<
   | 'secrets'
   | 'credentials'
   | 'heldSlot'
+  | 'vaultSlot'
   | 'images'
   | 'sandbox'
   | 'definitionsExport'
@@ -60,10 +62,12 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
   const sandbox = resolveSandboxSettings(loaded, secrets.impdToken);
   const publicEgress = sandbox.adapter === 'imp' ? sandbox.imp.publicEgress : null;
   const heldSlot = createHeldSlot();
+  const vaultSlot = createVaultSlot();
 
   const store = createCredentialStore({
     secrets,
     held: heldSlot.read,
+    vault: vaultSlot.read,
     denied: [...(publicEgress?.hostAddresses ?? []), ...(publicEgress?.egressDeny ?? [])],
     ...(NIXIE_TEST_BUILD
       ? buildTestCredentialChecks(
@@ -109,6 +113,7 @@ export async function loadServerInputs(options: ServerOptions): Promise<ServerIn
     secrets,
     credentials,
     heldSlot,
+    vaultSlot,
     images,
     sandbox,
     definitionsExport,

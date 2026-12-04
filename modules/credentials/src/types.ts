@@ -18,7 +18,15 @@ export interface DatabaseCredentialRef {
   readonly credentialID: string;
 }
 
-export type CredentialRef = FileCredentialRef | DatabaseCredentialRef;
+// An entry of the vault, which fills a page and reaches no origin through a fetcher.
+export interface VaultCredentialRef {
+  readonly backend: 'vault';
+
+  // the entry's random UUID
+  readonly entryID: string;
+}
+
+export type CredentialRef = FileCredentialRef | DatabaseCredentialRef | VaultCredentialRef;
 
 // A key that the user stored from the admin page, kept sealed in the database under the name that a
 // model profile's `stored:<name>` reference holds.

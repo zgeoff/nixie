@@ -1,0 +1,309 @@
+import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { store } from '../mocks/store';
+import { vaultStore } from '../mocks/vault-store';
+import { createDeviceSession } from '../test-utils/create-device-session';
+import { registerStubPasskeyPrompt } from '../test-utils/register-stub-passkey-prompt';
+import { renderRoute } from '../test-utils/render-route';
+
+async function setupTest() {
+  await createDeviceSession();
+
+  await vaultStore.groups.create({ shortID: 'g-default', name: 'default', isDefault: true });
+  await vaultStore.groups.create({ shortID: 'g-forum', name: 'forum' });
+
+  return {
+    user: userEvent.setup(),
+    openPasskeyWindow: async () => {
+      await store.passkeyRows.create({});
+
+      await store.passkeyChecks.create({
+        challenge: 'earlier',
+        choice: 'approve',
+        credentialID: 'credential',
+        proposalID: 'earlier',
+      });
+    },
+  };
+}
+
+test('it lists an entry with its group and origin, and never its password', async () => {
+  await setupTest();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    username: 'nix',
+    password: 'hunter2-not-real',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const row = await rendered.findByRole('listitem', { name: 'Forum login' });
+
+  expect({
+    row: row.textContent,
+    leaks: document.body.innerHTML.includes('hunter2-not-real'),
+  }).toStrictEqual({
+    row: expect.toInclude('Group forum · https://forum.example.org · nix'),
+    leaks: false,
+  });
+});
+
+test('it adds an entry in the default group when the passkey window is open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  const rendered = renderRoute('/vault');
+
+  const label = await rendered.findByLabelText('Label');
+
+  const submit = rendered.getByRole('button', { name: 'Add entry' });
+
+  await waitFor(() => {
+    expect(submit).toBeEnabled();
+  });
+
+  await ctx.user.type(label, 'Shop login');
+  await ctx.user.type(rendered.getByLabelText(/^Site/u), 'https://shop.example.org/sign-in');
+  await ctx.user.type(rendered.getByLabelText('Password'), 'pw-not-real-1');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add entry' }));
+  await rendered.findByText('The entry is added.');
+
+  expect(
+    vaultStore.entries.all().map((entry) => ({
+      label: entry.label,
+      group: entry.group,
+      origins: entry.origins,
+    })),
+  ).toStrictEqual([
+    { label: 'Shop login', group: 'default', origins: ['https://shop.example.org'] },
+  ]);
+});
+
+test('it forgets an entry after a confirm and then shows it forgotten without a label', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-2',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  await ctx.user.click(forget);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Confirm forget' }));
+
+  const row = await rendered.findByRole('listitem', { name: 'Forgotten entry acct-1' });
+
+  expect(row.textContent).toInclude('Forgotten');
+});
+
+test('it shows no password and says so when the passkey prompt fails on a reveal', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-3',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const reveal = await rendered.findByRole('button', { name: 'Reveal password' });
+
+  await waitFor(() => {
+    expect(reveal).toBeEnabled();
+  });
+
+  await ctx.user.click(reveal);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    alert: alert.textContent,
+    leaks: document.body.innerHTML.includes('pw-not-real-3'),
+  }).toStrictEqual({
+    alert: expect.any(String),
+    leaks: false,
+  });
+});
+
+test('it offers no removal for the default group', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  const rendered = renderRoute('/vault');
+
+  const defaultRow = await rendered.findByRole('listitem', { name: 'default' });
+
+  const forumRow = rendered.getByRole('listitem', { name: 'forum' });
+
+  expect({
+    defaultRemovals: within(defaultRow).queryAllByRole('button', { name: 'Remove' }).length,
+    forumRemovals: within(forumRow).queryAllByRole('button', { name: 'Remove' }).length,
+  }).toStrictEqual({ defaultRemovals: 0, forumRemovals: 1 });
+});
+
+test('it shows the password after a fresh tap on a reveal, and hides it again', async () => {
+  const ctx = await setupTest();
+
+  const prompt = registerStubPasskeyPrompt();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-4',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const reveal = await rendered.findByRole('button', { name: 'Reveal password' });
+
+  await waitFor(() => {
+    expect(reveal).toBeEnabled();
+  });
+
+  await ctx.user.click(reveal);
+
+  const shown = await rendered.findByLabelText('Password', { selector: 'output' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Hide password' }));
+
+  expect({
+    shown: shown.textContent,
+    taps: prompt.taps(),
+    hiddenAfter: rendered.queryByLabelText('Password', { selector: 'output' }),
+  }).toStrictEqual({ shown: 'pw-not-real-4', taps: 1, hiddenAfter: null });
+});
+
+test('it changes the password of an entry and keeps its group', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-5',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const form = await rendered.findByRole('form', { name: 'Change Forum login' });
+
+  const groupSelect = within(form).getByLabelText('Group');
+
+  await waitFor(() => {
+    expect(groupSelect).toHaveValue('forum');
+  });
+
+  await ctx.user.type(within(form).getByLabelText('New password'), 'pw-not-real-6');
+
+  await waitFor(() => {
+    expect(within(form).getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  });
+
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => {
+    expect(vaultStore.entries.all().map((entry) => entry.password)).toStrictEqual([
+      'pw-not-real-6',
+    ]);
+  });
+
+  expect(vaultStore.entries.all().map((entry) => entry.group)).toStrictEqual(['forum']);
+});
+
+test('it moves an entry to the group that the select names', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  await vaultStore.entries.create({
+    account: 'acct-1',
+    label: 'Forum login',
+    group: 'forum',
+    origins: ['https://forum.example.org'],
+    password: 'pw-not-real-7',
+  });
+
+  const rendered = renderRoute('/vault');
+
+  const form = await rendered.findByRole('form', { name: 'Change Forum login' });
+
+  await waitFor(() => {
+    expect(within(form).getByRole('option', { name: 'default' })).toBeInTheDocument();
+  });
+
+  await ctx.user.selectOptions(within(form).getByLabelText('Group'), 'default');
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save changes' }));
+
+  await waitFor(() => {
+    expect(vaultStore.entries.all().map((entry) => entry.group)).toStrictEqual(['default']);
+  });
+});
+
+test('it adds a group, makes it the default and removes the old default', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPasskeyWindow();
+
+  const rendered = renderRoute('/vault');
+
+  const nameInput = await rendered.findByLabelText('Name of the new group');
+
+  await ctx.user.type(nameInput, 'club');
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Add group' })).toBeEnabled();
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add group' }));
+
+  const clubRow = await rendered.findByRole('listitem', { name: 'club' });
+
+  await ctx.user.click(within(clubRow).getByRole('button', { name: 'Make default' }));
+
+  await waitFor(() => {
+    expect(vaultStore.groups.all().map((group) => [group.name, group.isDefault])).toStrictEqual([
+      ['default', false],
+      ['forum', false],
+      ['club', true],
+    ]);
+  });
+
+  const defaultRow = rendered.getByRole('listitem', { name: 'default' });
+
+  await ctx.user.click(within(defaultRow).getByRole('button', { name: 'Remove' }));
+
+  await waitFor(() => {
+    expect(vaultStore.groups.all().map((group) => group.name)).toStrictEqual(['forum', 'club']);
+  });
+});

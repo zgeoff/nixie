@@ -30,6 +30,7 @@ import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as RemindersRouteImport } from './routes/reminders'
 import { Route as RulesRouteImport } from './routes/rules'
 import { Route as SpendRouteImport } from './routes/spend'
+import { Route as VaultRouteImport } from './routes/vault'
 import { Route as MomentsMomentIDRouteImport } from './routes/moments_.$momentID'
 import { Route as NotebookIndexRouteImport } from './routes/notebook.index'
 import { Route as NotebookNoteRouteImport } from './routes/notebook.$note'
@@ -146,6 +147,11 @@ const SpendRoute = SpendRouteImport.update({
   path: '/spend',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VaultRoute = VaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MomentsMomentIDRoute = MomentsMomentIDRouteImport.update({
   id: '/moments_/$momentID',
   path: '/moments/$momentID',
@@ -221,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/reminders': typeof RemindersRoute
   '/rules': typeof RulesRoute
   '/spend': typeof SpendRoute
+  '/vault': typeof VaultRoute
   '/moments/$momentID': typeof MomentsMomentIDRoute
   '/notebook/$note': typeof NotebookNoteRoute
   '/notebook/check': typeof NotebookCheckRoute
@@ -253,6 +260,7 @@ export interface FileRoutesByTo {
   '/reminders': typeof RemindersRoute
   '/rules': typeof RulesRoute
   '/spend': typeof SpendRoute
+  '/vault': typeof VaultRoute
   '/moments/$momentID': typeof MomentsMomentIDRoute
   '/notebook/$note': typeof NotebookNoteRoute
   '/notebook/check': typeof NotebookCheckRoute
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/reminders': typeof RemindersRoute
   '/rules': typeof RulesRoute
   '/spend': typeof SpendRoute
+  '/vault': typeof VaultRoute
   '/moments_/$momentID': typeof MomentsMomentIDRoute
   '/notebook/$note': typeof NotebookNoteRoute
   '/notebook/check': typeof NotebookCheckRoute
@@ -322,6 +331,7 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/rules'
     | '/spend'
+    | '/vault'
     | '/moments/$momentID'
     | '/notebook/$note'
     | '/notebook/check'
@@ -354,6 +364,7 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/rules'
     | '/spend'
+    | '/vault'
     | '/moments/$momentID'
     | '/notebook/$note'
     | '/notebook/check'
@@ -387,6 +398,7 @@ export interface FileRouteTypes {
     | '/reminders'
     | '/rules'
     | '/spend'
+    | '/vault'
     | '/moments_/$momentID'
     | '/notebook/$note'
     | '/notebook/check'
@@ -421,6 +433,7 @@ export interface RootRouteChildren {
   RemindersRoute: typeof RemindersRoute
   RulesRoute: typeof RulesRoute
   SpendRoute: typeof SpendRoute
+  VaultRoute: typeof VaultRoute
   MomentsMomentIDRoute: typeof MomentsMomentIDRoute
   SettingsMcpRoute: typeof SettingsMcpRoute
   TasksTaskIDRoute: typeof TasksTaskIDRoute
@@ -579,6 +592,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpendRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/vault': {
+      id: '/vault'
+      path: '/vault'
+      fullPath: '/vault'
+      preLoaderRoute: typeof VaultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/moments_/$momentID': {
       id: '/moments_/$momentID'
       path: '/moments/$momentID'
@@ -690,6 +710,7 @@ const rootRouteChildren: RootRouteChildren = {
   RemindersRoute: RemindersRoute,
   RulesRoute: RulesRoute,
   SpendRoute: SpendRoute,
+  VaultRoute: VaultRoute,
   MomentsMomentIDRoute: MomentsMomentIDRoute,
   SettingsMcpRoute: SettingsMcpRoute,
   TasksTaskIDRoute: TasksTaskIDRoute,

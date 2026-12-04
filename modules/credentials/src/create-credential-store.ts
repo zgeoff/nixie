@@ -6,6 +6,8 @@ import type { WriteGuard } from '@heynixie/log/records';
 import type { SecretSpec } from '@heynixie/sandbox';
 import invariant from 'tiny-invariant';
 import { createCredentialFetcher } from './fetch/create-credential-fetcher';
+import { waitForAbort } from './fetch/wait-for-abort';
+import { waitForCallerAbort } from './fetch/wait-for-caller-abort';
 import type { Secrets } from './file/load-secrets';
 import { readFingerprint } from './fingerprint/read-fingerprint';
 import { buildHostHeldName } from './grant/build-host-held-name';
@@ -41,6 +43,9 @@ import type {
   ResolveCredential,
   StoredCredentialRef,
 } from './types';
+import { createVaultSection } from './vault/create-vault-section';
+import type { VaultStoreSection } from './vault/create-vault-section';
+import type { VaultBackend } from './vault/types';
 
 export interface HeldWiring {
   readonly backend: HeldBackend;
@@ -58,6 +63,10 @@ export interface CredentialStoreOptions {
   // store holds file credentials alone. The store calls it at the first database credential, so a
   // server can build the store before the log it needs has started.
   readonly held?: () => HeldWiring;
+
+  // The vault's backend, which the store calls at the first vault credential, so a server can build
+  // the store before the log that the vault needs has started.
+  readonly vault?: () => VaultBackend;
 
   // the clock a refresh reads, and that times each provider request; the system clock by default
   readonly clock?: Clock;
@@ -90,7 +99,7 @@ type GrantSource =
   | { readonly hostHeld: true }
   | { readonly stored: StoredCredentialRef };
 
-export interface CredentialStore {
+export interface CredentialStore extends VaultStoreSection {
   readonly register: (ref: FileCredentialRef, spec: CredentialSpec) => BindingRef<'file'>;
 
   // A database reference reads its removal counter, so its binding carries the counter's value.
@@ -282,6 +291,8 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
     return { bindingID, backend: 'database', removalCounter };
   };
 
+  const vaultSection = createVaultSection({ backend: options.vault, addBinding, getBinding });
+
   const register = (ref: FileCredentialRef, spec: CredentialSpec): BindingRef<'file'> => {
     const bindingID = addBinding(ref, spec);
 
@@ -332,6 +343,10 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
       const fileRef = binding.ref;
 
       return makeSender(() => options.secrets.readFileValue(fileRef));
+    }
+
+    if (binding.ref.backend === 'vault') {
+      throw new Error('a vault credential fills a page and reaches no origin through a fetcher');
     }
 
     const handle = toHandle({ ...ref, backend: 'database' });
@@ -467,6 +482,7 @@ export function createCredentialStore(options: CredentialStoreOptions): Credenti
   return {
     register,
     registerDatabase,
+    ...vaultSection,
     fetcher: (ref, origins, fetchOptions) =>
       Object.assign(createFetch(ref, origins, fetchOptions), {
         openSocket: createSocketOpener(ref, origins),
@@ -574,43 +590,4 @@ async function readReplayableInit(init: RequestInit | undefined): Promise<Reques
   const buffer = await new Response(init.body).arrayBuffer();
 
   return { ...init, body: new Uint8Array(buffer) };
-}
-
-// A promise that rejects with `error` when the signal aborts, and never settles otherwise.
-function waitForAbort(signal: AbortSignal, error: Error): Promise<never> {
-  const aborted = Promise.withResolvers<never>();
-
-  if (signal.aborted) {
-    aborted.reject(error);
-  } else {
-    signal.addEventListener(
-      'abort',
-      () => {
-        aborted.reject(error);
-      },
-      { once: true },
-    );
-  }
-
-  return aborted.promise;
-}
-
-// A promise that resolves when the caller's signal aborts, and never settles otherwise or without a
-// signal.
-function waitForCallerAbort(signal: AbortSignal | null | undefined): Promise<'aborted'> {
-  const aborted = Promise.withResolvers<'aborted'>();
-
-  if (signal?.aborted === true) {
-    aborted.resolve('aborted');
-  } else {
-    signal?.addEventListener(
-      'abort',
-      () => {
-        aborted.resolve('aborted');
-      },
-      { once: true },
-    );
-  }
-
-  return aborted.promise;
 }

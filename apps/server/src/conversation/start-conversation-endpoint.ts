@@ -174,6 +174,9 @@ export interface ConversationEndpointTools {
   readonly refreshDefinitions: () => Promise<DefinitionsInForce | null>;
   readonly runInForceSeed: () => Promise<void>;
 
+  // the short ID of each vault group that a mandate names; none where the vault is off
+  readonly readVaultGroupShortIDs: Parameters<typeof buildMandateTool>[0]['readVaultGroupShortIDs'];
+
   // the directory's write context, which the places tools read each call; null before the server
   // parts start
   readonly readPlaces: () => PlaceContext | null;
@@ -471,6 +474,7 @@ export async function startConversationEndpoint(
       proposalConfig: buildProposalConfig(options.config),
       maxHours: options.config.policy.mandates.maxHours,
       defaultZone: options.config.time.default_zone,
+      readVaultGroupShortIDs: tools.readVaultGroupShortIDs,
     }),
     buildRulesListTool(options.context),
     buildForgetStuckTool(tools.readErasure),

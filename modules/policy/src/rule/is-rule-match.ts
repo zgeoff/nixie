@@ -51,6 +51,10 @@ function isFixedMatch(rule: Rule, call: RuleCall): boolean {
       (call.task !== null && rule.definitions.includes(call.task))) &&
     (rule.effects === undefined || isListMatch(rule.effects, call.effects, isAllow)) &&
     (rule.sources === undefined || isListMatch(rule.sources, call.sources, isAllow)) &&
+    (rule.vaultGroups === undefined ||
+      (call.entryGroup !== undefined &&
+        call.entryGroup !== null &&
+        rule.vaultGroups.includes(call.entryGroup))) &&
     (rule.destinations === undefined ||
       isDestinationMatch(rule.destinations, call.destinations, isAllow)) &&
     (rule.checks === undefined || rule.checks.every((check) => isCheckMet(check, call, isAllow)))

@@ -1,0 +1,115 @@
+import { erasureStartedCodec } from '@heynixie/log/erasure';
+import type { Projection } from '@heynixie/log/records';
+import { vaultEntryErasureKind } from '../erasure/vault-entry-erasure-kind';
+import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
+import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
+import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
+import type { VaultTables } from '../types';
+
+// One row per entry, built from plain fields: no label and no secret. A forget that begins marks the
+// entry forgotten and advances its removal counter, in the transaction that writes the start record,
+// so a rebuild from the records keeps the entry forgotten.
+export const vaultEntriesProjection: Projection = {
+  table: 'vault_entries',
+  keyColumn: 'entry_id',
+  fold: async (tx, record) => {
+    const tables = tx.$extendTables<VaultTables>();
+
+    if (record.kind === vaultEntryAddedCodec.kind) {
+      const added = vaultEntryAddedCodec.decode(record.payload);
+
+      await tables
+        .insertInto('vault_entries')
+        .values({
+          entry_id: added.entryID,
+          account: added.account,
+          kind: added.kind,
+          group_id: added.groupID,
+          is_locked: 0,
+          is_assistant_owned: added.isAssistantOwned ? 1 : 0,
+          origins: JSON.stringify(added.origins),
+          place_id: null,
+          username: added.username,
+          label_key_id: added.labelKeyID,
+          secret_key_id: added.secretKeyID,
+          version: 1,
+          state: 'ready',
+          removal_counter: 0,
+          updated_sequence: record.sequence,
+        })
+
+        // a replay of the same entry is a no-op, and an account that another entry holds throws
+        .onConflict((conflict) => conflict.column('entry_id').doNothing())
+        .execute();
+
+      return [added.entryID];
+    }
+
+    if (record.kind === vaultSecretChangedCodec.kind) {
+      const changed = vaultSecretChangedCodec.decode(record.payload);
+
+      await tables
+        .updateTable('vault_entries')
+        .set({
+          secret_key_id: changed.secretKeyID,
+          version: changed.version,
+          updated_sequence: record.sequence,
+        })
+        .where('entry_id', '=', changed.entryID)
+        .where('state', '!=', 'forgotten')
+        .execute();
+
+      return [changed.entryID];
+    }
+
+    if (record.kind === vaultGroupChangedCodec.kind) {
+      const changed = vaultGroupChangedCodec.decode(record.payload);
+
+      await tables
+        .updateTable('vault_entries')
+        .set({
+          group_id: changed.groupID,
+          version: changed.version,
+          updated_sequence: record.sequence,
+        })
+        .where('entry_id', '=', changed.entryID)
+        .where('state', '!=', 'forgotten')
+        .execute();
+
+      return [changed.entryID];
+    }
+
+    if (record.kind === erasureStartedCodec.kind) {
+      const started = erasureStartedCodec.decode(record.payload);
+
+      if (started.kind !== vaultEntryErasureKind) {
+        return [];
+      }
+
+      const row = await tables
+        .selectFrom('vault_entries')
+        .select(['removal_counter', 'version'])
+        .where('entry_id', '=', started.targetID)
+        .executeTakeFirst();
+
+      if (row === undefined) {
+        return [];
+      }
+
+      await tables
+        .updateTable('vault_entries')
+        .set({
+          state: 'forgotten',
+          removal_counter: row.removal_counter + 1,
+          version: row.version + 1,
+          updated_sequence: record.sequence,
+        })
+        .where('entry_id', '=', started.targetID)
+        .execute();
+
+      return [started.targetID];
+    }
+
+    return [];
+  },
+};

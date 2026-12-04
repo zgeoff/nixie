@@ -25,6 +25,11 @@ export function renderRule(rule: Rule): string {
     ...(rule.checks ?? []).map((check) => renderCheck(check)),
     ...(rule.destinations === undefined ? [] : [renderDestinations(rule.destinations, isAllow)]),
     ...(rule.sources === undefined ? [] : [renderSources(rule.sources, isAllow)]),
+    ...(rule.vaultGroups === undefined
+      ? []
+      : [
+          `the entry sits in the vault group ${joinOr(rule.vaultGroups.map((group) => renderCode(group)))}`,
+        ]),
   ];
 
   const when = conditions.length === 0 ? '' : ` when ${joinAnd(conditions)}`;

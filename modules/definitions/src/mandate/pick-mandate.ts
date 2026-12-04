@@ -25,6 +25,13 @@ export type MandateRefusal =
       // the rule's place in the mandate, as `rules.1`, with the fault code and its detail
       readonly faults: readonly string[];
     }
+  | {
+      readonly status: 'refused';
+      readonly reason: 'unknown_vault_group';
+
+      // the names that no group of the vault holds, each once
+      readonly names: readonly string[];
+    }
   | { readonly status: 'refused'; readonly reason: 'expires_past'; readonly now: string }
   | {
       readonly status: 'refused';

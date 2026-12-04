@@ -152,3 +152,39 @@ test('it leaves the spend watcher out of the plan when the config has no spendSt
 
   expect([...plan.leftOut]).toContain('spend_watcher');
 });
+
+test.each(['vault', 'vault_default_group'])(
+  'it tags the %s part with the vault feature, so a deployment with no vault section plans neither',
+  (part) => {
+    const ctx = setupTest();
+
+    expect(ctx.findDeclaration(part)?.feature).toBe('vault');
+  },
+);
+
+test('it makes the default group wait for the vault and the definitions snapshot', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('vault_default_group')?.needs).toStrictEqual([
+    'vault',
+    'definitions_seed',
+  ]);
+});
+
+test('it starts the default group before the server is ready', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('ready')?.uses).toContain('vault_default_group');
+});
+
+test('it reads the vault from the context part, so the passkey binder finds it', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('context')?.uses).toContain('vault');
+});
+
+test('it reads the vault from the tool endpoint part, so a mandate finds its vault groups', () => {
+  const ctx = setupTest();
+
+  expect(ctx.findDeclaration('tool_endpoint')?.uses).toContain('vault');
+});

@@ -2,6 +2,8 @@
 import { requireCaller } from '../memory/require-caller';
 import type { APIContext } from '../types';
 import { apiImplementer } from '../utils/api-implementer';
+import { refuseFeature } from '../utils/require-feature';
+import { bindChallenge } from './bind-challenge';
 import { createPasskeyChallenge } from './create-passkey-challenge';
 import { createRegistrationOptions } from './create-registration-options';
 import { findPasskeyWindow } from './find-passkey-window';
@@ -21,10 +23,13 @@ export function createPasskeyProcedures(context: APIContext) {
         options.errors.UNAUTHORIZED,
       );
 
-      const issued = await createPasskeyChallenge(context, {
-        caller,
-        binding: options.input.for,
-      });
+      const binding = await bindChallenge(context, options.input.for);
+
+      if (binding === null) {
+        refuseFeature('vault', options.errors.FEATURE_OFF);
+      }
+
+      const issued = await createPasskeyChallenge(context, { caller, binding });
 
       if (issued === null) {
         throw options.errors.NO_PASSKEY();
@@ -41,10 +46,15 @@ export function createPasskeyProcedures(context: APIContext) {
       );
 
       const live = await readLivePasskeys(context.log.writer.db);
+      const binding = await bindChallenge(context, options.input.for);
+
+      if (binding === null) {
+        refuseFeature('vault', options.errors.FEATURE_OFF);
+      }
 
       const passkeyID = findPasskeyWindow(context, {
         identityID: caller.identityID,
-        binding: options.input.for,
+        binding,
         livePasskeyIDs: live.map((row) => row.passkey_id),
       });
 

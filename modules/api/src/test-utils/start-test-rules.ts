@@ -297,7 +297,11 @@ export async function startTestRules(settings: APIContext['settings'] = defaultA
         writeMandateProposal(
           tx,
           context,
-          { maxHours: 24, readZone: () => Promise.resolve('Australia/Sydney') },
+          {
+            maxHours: 24,
+            readZone: () => Promise.resolve('Australia/Sydney'),
+            readVaultGroupShortIDs: () => Promise.resolve(new Map()),
+          },
           { input, proposedBy, thread: null },
         ),
       ),

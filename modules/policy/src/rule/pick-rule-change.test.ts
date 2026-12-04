@@ -4,6 +4,24 @@ import { pickRuleChange } from './pick-rule-change';
 
 test.each<[string, Rule | null, Rule | null, RuleChange]>([
   [
+    'an allow that drops its vault groups',
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household'] },
+    { id: 'allow-household', outcome: 'allow' },
+    'widening',
+  ],
+  [
+    'an allow that adds a vault group',
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household'] },
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household', 'group-nix'] },
+    'widening',
+  ],
+  [
+    'an allow that narrows its vault groups',
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-household', 'group-nix'] },
+    { id: 'allow-household', outcome: 'allow', vaultGroups: ['group-nix'] },
+    'narrowing',
+  ],
+  [
     'adding a deny',
     null,
     { id: 'deny-purges', outcome: 'deny', tools: ['mail.purge'] },

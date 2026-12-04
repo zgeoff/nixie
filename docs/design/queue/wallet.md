@@ -11,9 +11,9 @@ checkout the way it fills a password, so the card's number never reaches the mod
 goes through without asking only under a lift, and only when the total on the page matches the
 amount the assistant declared. Every other purchase asks the user. Each card has a monthly budget of
 its own and lifts of its own, so the assistant's card can lift small purchases while another card
-asks every time. A rule can also name a card's [group](accounts.md#the-vault) to ask or deny. The
-wallet is an optional feature: with no `wallet` section in the deployment config, nixie offers none
-of its tools.
+asks every time. A rule can also name a card's
+[group](../../architecture/connectors/vault.md#groups) to ask or deny. The wallet is an optional
+feature: with no `wallet` section in the deployment config, nixie offers none of its tools.
 
 ## Shape
 

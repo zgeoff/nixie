@@ -5,10 +5,10 @@
 - **Work items:** [locked vault entries](https://linear.app/zgeoff/issue/GEO-2814). It builds on
   [accounts and sign-in](accounts.md), which lands first.
 
-You can lock a [vault](accounts.md#the-vault) entry. nixie then holds its secret sealed under a key
-that only your passkey opens, so each use waits for a fresh tap, whatever the rules say. The label,
-group, username and origins stay readable, so lists and approval cards still show the entry. Locked
-entries are part of the `vault` feature, and need no config of their own.
+You can lock a [vault](../../architecture/connectors/vault.md) entry. nixie then holds its secret
+sealed under a key that only your passkey opens, so each use waits for a fresh tap, whatever the
+rules say. The label, group, username and origins stay readable, so lists and approval cards still
+show the entry. Locked entries are part of the `vault` feature, and need no config of their own.
 
 ## Contracts
 

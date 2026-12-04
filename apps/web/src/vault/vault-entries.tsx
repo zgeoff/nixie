@@ -1,0 +1,220 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import { useIsHydrated } from '../conversation/use-is-hydrated';
+import { askPasskey } from '../passkey/ask-passkey';
+import { writeAfterPasskey } from '../place/write-after-passkey';
+import { css } from '../styled-system/css';
+import type { VaultEntry } from '../types';
+import { useNixieClient } from '../utils/use-nixie-client';
+import { describeVaultError } from './describe-vault-error';
+
+// Each entry of the vault with its group and state. A forgotten entry shows no label.
+export function VaultEntries(): ReactNode {
+  const nixie = useNixieClient();
+  const entries = useQuery(nixie.queryUtils.vault.list.queryOptions());
+
+  if (entries.isError) {
+    return <p role="alert">The vault did not load. Reload to try again.</p>;
+  }
+
+  if (!entries.isSuccess) {
+    return <p>Reading the vault…</p>;
+  }
+
+  if (entries.data.entries.length === 0) {
+    return <p>The vault holds no entry yet.</p>;
+  }
+
+  return (
+    <ul aria-label="Entries">
+      {entries.data.entries.map((entry) => (
+        <EntryRow entry={entry} key={entry.account} />
+      ))}
+    </ul>
+  );
+}
+
+interface EntryRowProps {
+  readonly entry: VaultEntry;
+}
+
+const row = css({
+  borderBottomWidth: '1px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2',
+  paddingBlock: '3',
+});
+
+const meta = css({ color: 'textMuted', fontSize: 'sm' });
+const actions = css({ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '2' });
+
+function EntryRow(props: EntryRowProps): ReactNode {
+  const nixie = useNixieClient();
+  const queryClient = useQueryClient();
+  const isHydrated = useIsHydrated();
+  const entry = props.entry;
+  const isForgotten = entry.state === 'forgotten';
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const [group, setGroup] = useState(entry.group);
+  const groups = useQuery(nixie.queryUtils.vault.groups.list.queryOptions());
+
+  // A reveal always asks for a fresh tap, whatever window is open. The password stays in this
+  // component's state and never in the query cache, and Hide drops it.
+  const reveal = useMutation({
+    mutationFn: async () => {
+      const passkey = await askPasskey(nixie.client, {
+        kind: 'locked_answer',
+        account: entry.account,
+        op: 'reveal',
+      });
+
+      const result = await nixie.client.vault.reveal({ account: entry.account, passkey });
+
+      setRevealed(result.password);
+    },
+  });
+
+  const forget = useMutation({
+    mutationFn: () =>
+      writeAfterPasskey(
+        nixie.client,
+        { kind: 'vault_write', request: { op: 'forget', account: entry.account } },
+        (passkey) =>
+          nixie.client.vault.forget({
+            account: entry.account,
+            ...(passkey === undefined ? {} : { passkey }),
+          }),
+      ),
+    onSuccess: () => {
+      setIsConfirming(false);
+      setRevealed(null);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
+  });
+
+  // The mutation reads the fields when it sends, so no password sits in the mutation cache.
+  const save = useMutation({
+    mutationFn: () => {
+      const password = passwordInput.current?.value ?? '';
+
+      const fields = {
+        account: entry.account,
+        ...(group === entry.group ? {} : { group }),
+        ...(password === '' ? {} : { secret: { password } }),
+      };
+
+      return writeAfterPasskey(
+        nixie.client,
+        { kind: 'vault_write', request: { op: 'update', fields } },
+        (passkey) =>
+          nixie.client.vault.update({ ...fields, ...(passkey === undefined ? {} : { passkey }) }),
+      );
+    },
+    onSuccess: () => {
+      if (passwordInput.current !== null) {
+        passwordInput.current.value = '';
+      }
+
+      setRevealed(null);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nixie.queryUtils.vault.key() }),
+  });
+
+  const error = reveal.error ?? forget.error ?? save.error;
+
+  return (
+    <li aria-label={entry.label ?? `Forgotten entry ${entry.account}`} className={row}>
+      <strong>{entry.label ?? 'Forgotten entry'}</strong>
+      <span className={meta}>
+        {isForgotten ? 'Forgotten' : `Group ${entry.group}`} · {entry.origins.join(', ')}
+        {entry.username === null ? '' : ` · ${entry.username}`}
+      </span>
+      {isForgotten ? null : (
+        <div className={actions}>
+          {revealed === null ? (
+            <button
+              disabled={!isHydrated || reveal.isPending}
+              onClick={() => {
+                reveal.mutate();
+              }}
+              type="button"
+            >
+              Reveal password
+            </button>
+          ) : (
+            <>
+              <output aria-label="Password">{revealed}</output>
+              <button
+                onClick={() => {
+                  setRevealed(null);
+                }}
+                type="button"
+              >
+                Hide password
+              </button>
+            </>
+          )}
+          {isConfirming ? (
+            <button
+              disabled={!isHydrated || forget.isPending}
+              onClick={() => {
+                forget.mutate();
+              }}
+              type="button"
+            >
+              Confirm forget
+            </button>
+          ) : (
+            <button
+              disabled={!isHydrated}
+              onClick={() => {
+                setIsConfirming(true);
+              }}
+              type="button"
+            >
+              Forget
+            </button>
+          )}
+        </div>
+      )}
+      {isForgotten ? null : (
+        <form
+          aria-label={`Change ${entry.label ?? entry.account}`}
+          className={actions}
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+        >
+          <select
+            aria-label="Group"
+            onChange={(event) => {
+              setGroup(event.target.value);
+            }}
+            value={group}
+          >
+            {(groups.data?.groups ?? []).map((option) => (
+              <option key={option.shortID} value={option.name}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="New password"
+            autoComplete="new-password"
+            ref={passwordInput}
+            type="password"
+          />
+          <button disabled={!isHydrated || save.isPending} type="submit">
+            Save changes
+          </button>
+        </form>
+      )}
+      {error === null ? null : <p role="alert">{describeVaultError(error)}</p>}
+    </li>
+  );
+}

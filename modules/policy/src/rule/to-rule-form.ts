@@ -12,6 +12,7 @@ export function toRuleForm(rule: Rule): RuleForm {
     ...(rule.checks === undefined ? {} : { checks: toSortedChecks(rule.checks) }),
     ...(rule.destinations === undefined ? {} : { destinations: toSortedText(rule.destinations) }),
     ...(rule.sources === undefined ? {} : { sources: toSortedSet(rule.sources) }),
+    ...(rule.vaultGroups === undefined ? {} : { vaultGroups: toSortedText(rule.vaultGroups) }),
     ...(rule.expires === undefined ? {} : { expires: new Date(rule.expires).toISOString() }),
     ...(rule.mandate === undefined ? {} : { mandate: rule.mandate }),
     ...(rule.lift === undefined

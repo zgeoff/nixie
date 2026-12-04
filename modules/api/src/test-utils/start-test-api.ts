@@ -19,6 +19,7 @@ import { logProjections, registerRecordTopics } from '@heynixie/log/records';
 import type { Writer } from '@heynixie/log/storage';
 import type { TestErasureEffects } from '@heynixie/log/test-utils';
 import { buildTestErasureEffects, startTestWriter } from '@heynixie/log/test-utils';
+import { makeLogger } from '@heynixie/logger';
 import type { LogIndex, SemanticSearch } from '@heynixie/memory';
 import { memoryProjections, startLogIndex } from '@heynixie/memory';
 import { notebookProjections } from '@heynixie/notebook';
@@ -150,6 +151,8 @@ interface TestAPIOptions {
   ) => Pick<
     APIContext,
     | 'readFeatureProcedures'
+    | 'readVaultBinder'
+    | 'readVaultGroupShortIDs'
     | 'collectProposalHandlers'
     | 'readChainSessions'
     | 'gateway'
@@ -211,6 +214,7 @@ export async function startTestAPI(
   } = { open: null, takeover: null, takeoverReads: 0, isActing: false };
 
   const logged: string[] = [];
+  const serverLogger = makeLogger();
 
   const created = await createTestContext(writer, settings, definitionStore, {
     readNotebook: () => notebook.store,
@@ -226,6 +230,8 @@ export async function startTestAPI(
     readIsActing: () => watching.isActing,
     logger: (event, fields) => {
       logged.push(JSON.stringify({ event, fields }));
+
+      serverLogger(event, fields);
     },
     isGatewayMetered: options.isGatewayMetered === true,
     projections: options.projections ?? [],

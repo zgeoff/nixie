@@ -26,3 +26,20 @@ test.each([
 ])('#buildCanonicalBinding differs between two admin bindings', (first, second) => {
   expect(buildCanonicalBinding(first)).not.toBe(buildCanonicalBinding(second));
 });
+
+test.each([
+  [
+    { kind: 'vault_write' as const, op: 'add' as const, digest: 'digest-a' },
+    { kind: 'vault_write' as const, op: 'add' as const, digest: 'digest-b' },
+  ],
+  [
+    { kind: 'vault_write' as const, op: 'add' as const, digest: 'digest-a' },
+    { kind: 'vault_write' as const, op: 'forget' as const, digest: 'digest-a' },
+  ],
+  [
+    { kind: 'locked_answer' as const, account: 'acct-1', op: 'reveal' as const },
+    { kind: 'locked_answer' as const, account: 'acct-2', op: 'reveal' as const },
+  ],
+])('#buildCanonicalBinding differs between two vault bindings', (first, second) => {
+  expect(buildCanonicalBinding(first)).not.toBe(buildCanonicalBinding(second));
+});

@@ -66,6 +66,10 @@ A text that [the phone](../connectors/phone.md) stored forgets as the `text` kin
 lists `phone.text_received` as erasable and leaves no kind to a record forget, because the text's
 own forget also captures the arrival and the wakes that showed it.
 
+An entry of [the vault](../connectors/vault.md#forgetting-an-entry) forgets as the `vault_entry`
+kind. Its descriptor lists no erasable field, because the label and the password sit sealed under
+the entry's two keys, which the forget removes.
+
 ## The key store
 
 The key store is `keys.db`, beside `nixie.db` in the data directory. A database backup then holds

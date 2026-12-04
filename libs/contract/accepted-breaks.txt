@@ -217,3 +217,45 @@ GEO-2729: POST /spend/counts added the new `listen` enum value to the `oneOf[sub
 GEO-2729: POST /spend/raise added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
 GEO-2729: POST /spend/read added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
 GEO-2729: POST /spend/setCount added the new `listen` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+# GEO-2731: a client of the last release still works. The calls of the other features share the FEATURE_OFF schema and the live topics, which only gain the vault value, and none of them answers with it. nixie.read lists vault only when the config has a vault section, and the web client comes from the same build as the API and reads the features without checking them against its own list.
+GEO-2731: POST /calls/connect added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /calls/get added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /calls/hangUp added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /calls/start added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /computer/handBack added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /computer/readHandover added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /computer/takeOver added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /computer/watch added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/finishConsent added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/forget added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/list added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/readForgetStatus added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/readSetup added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/registerClient added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/removeClient added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/startConsent added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/turnOff added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /connections/turnOn added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/pageData added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/pageError added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/pageEvent added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/readImage added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/register added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/resize added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /devices/setCapability added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /images/forget added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /images/list added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /images/read added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /images/readBytes added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /live/follow added the new `vault` enum value to the `oneOf[subschema #1]/data/anyOf[subschema #3]/topics/items/` response property for the response status `200`
+GEO-2731: POST /live/follow added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /mcp/connect added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /mcp/finishSignIn added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /mcp/listServers added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /mcp/readNotices added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /nixie/read added the new `vault` enum value to the `features/items/` response property for the response status `200`
+GEO-2731: POST /sessions/issueCode added the new `vault` enum value to the `oneOf[subschema #2]/data/feature` response property for the response status `409`
+GEO-2731: POST /spend/counts added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /spend/raise added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /spend/read added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`
+GEO-2731: POST /spend/setCount added the new `vault` enum value to the `oneOf[subschema #1]/data/feature` response property for the response status `409`

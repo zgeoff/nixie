@@ -5,6 +5,7 @@ import { deriveFingerprintKey } from '../fingerprint/derive-fingerprint-key';
 import { createOwnValueSet } from '../own-values/create-own-value-set';
 import type { OwnValueSet } from '../own-values/create-own-value-set';
 import type { FileCredentialRef, ResolveCredential, SecretsFile } from '../types';
+import type { VaultBackend } from '../vault/types';
 import { createInMemoryHeldBackend } from './create-in-memory-held-backend';
 
 export interface TestCredentials {
@@ -36,6 +37,7 @@ export type TestCredentialSite =
 export async function createTestCredentials(
   groups: TestCredentialGroups = {},
   site?: TestCredentialSite,
+  vault?: () => VaultBackend,
 ): Promise<TestCredentials> {
   const file: SecretsFile = {
     deployment_key: Buffer.alloc(32, 5).toString('base64'),
@@ -64,6 +66,7 @@ export async function createTestCredentials(
     resolveHost: () => Promise.resolve(addresses),
     denied: [],
     held: () => ({ backend, recorder }),
+    ...(vault === undefined ? {} : { vault }),
     ...siteTest,
   });
 
