@@ -860,8 +860,6 @@ jobs:
       contents: write
       packages: write
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.release.outputs.tag }}
       VERSION: ${{ needs.release.outputs.version }}
       SANDBOX_MANIFEST: ${{ needs.images.outputs.sandbox-manifest }}
@@ -898,6 +896,9 @@ jobs:
 
       - name: Append the migrations, the config schema and the images to the release notes
         id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: bun run --silent ci:release:write-release-notes
 
       # the sandbox images first and nixie last, so Renovate never sees a nixie version whose
@@ -913,6 +914,8 @@ jobs:
 
       - name: Attach the model gateway binary
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           BINARY: model-gateway/model-gateway-linux-x64
           EXPECTED_SHA256: ${{ needs.model-gateway.outputs.sha256 }}
         run: bun run --silent ci:release:publish-model-gateway
@@ -920,6 +923,8 @@ jobs:
       # last, so a reader that finds release.json finds every image under its version tag
       - name: Publish release.json, the config schema and the definitions schemas
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           MIGRATIONS: ${{ steps.notes.outputs.migrations }}
           CONFIG_SCHEMA: ${{ steps.notes.outputs.config-schema }}
