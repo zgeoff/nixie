@@ -10,6 +10,9 @@ export async function askRegistration(options: RegistrationOptions): Promise<Reg
   const response = await startRegistration({
     optionsJSON: {
       ...options,
+
+      // a passkey made with the PRF extension can later return the output that locks a vault entry
+      extensions: { prf: {} },
       excludeCredentials: options.excludeCredentials.map((credential) => ({
         id: credential.id,
         type: credential.type,

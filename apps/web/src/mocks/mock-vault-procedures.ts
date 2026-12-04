@@ -145,6 +145,10 @@ export const mockVaultProcedures = {
       throw options.errors.ACCOUNT_NOT_FOUND();
     }
 
+    if (entry.isLocked && input.prf === undefined) {
+      throw options.errors.NO_PRF();
+    }
+
     return { password: entry.state === 'forgotten' ? removedText : entry.password };
   }),
 
