@@ -33,7 +33,7 @@ export const memoryPartDeclarations: readonly AnyPartDeclaration<ServerPartValue
   {
     name: 'erasure',
     needs: ['server_parts', 'conversation_imp', 'sandbox_runner', 'api_gate', 'log_index'],
-    uses: ['memory', 'phone'],
+    uses: ['memory', 'phone', 'vault'],
     start: async (reader) => {
       const parts = reader.get('server_parts');
       const runner = startErasureRunner(parts, reader);

@@ -23,6 +23,7 @@ import type { CrashHarness } from './server/join-crash-harness';
 import type { SpendInputs } from './spend/create-spend-inputs';
 import type { StartState } from './utils/build-start-state';
 import type { DecisionPointFactory } from './utils/make-server-decisions';
+import type { VaultSlot } from './vault/create-vault-slot';
 
 export interface Cleanup {
   readonly signal: AbortSignal;
@@ -55,6 +56,7 @@ export interface ServerParts {
   readonly inForce: InForce;
   readonly credentials: ModelCredentials;
   readonly heldSlot: HeldSlot;
+  readonly vaultSlot: VaultSlot;
 
   // the gateway that counts every model request, or null when the config sets no spendStop
   readonly spend: SpendInputs | null;

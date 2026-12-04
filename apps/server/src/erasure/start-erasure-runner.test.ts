@@ -266,6 +266,7 @@ function setupTest() {
         sandbox_runner: { cleanupSessions: mock(() => Promise.resolve()) },
         memory: { finishEvidencePurges: finishPurges },
         phone: { bindForget: mock(() => {}) },
+        vault: { service: { bindForget: mock(() => {}) } },
         api_gate: { close: mock(() => Promise.resolve()) },
         log_index: noLogIndex,
       };
@@ -288,6 +289,8 @@ function setupTest() {
             clients: createClientRegistry({ clock: inputs.clock }),
           },
           turnInputs: inputs.turnInputs,
+          credentials: { store: { removeVault: () => Promise.resolve() } },
+          vaultSlot: { isBound: () => false },
           cleanup: { stop: () => Promise.resolve() },
           tools: {
             adapter: { id: 'stub', list: () => Promise.resolve([]) },

@@ -25,6 +25,7 @@ import { tasksConfigSchema } from '@heynixie/tasks/task';
 import { toolsConfigSchema } from '@heynixie/tools/registry';
 import { wakeRulesConfigSchema } from '@heynixie/triggers/wake';
 import { turnInputLogConfigSchema } from '@heynixie/turn-inputs';
+import { vaultConfigSchema } from '@heynixie/vault';
 import { z } from 'zod';
 import { channelsSectionSchema } from '../channels/channels-section-schema';
 import { erasureConfigSchema } from '../config/erasure-config-schema';
@@ -80,6 +81,7 @@ export const deploymentConfigSchema = z
     channels: channelsSectionSchema.optional(),
     mail: mailConfigSchema.optional(),
     phone: phoneSectionSchema.optional(),
+    vault: vaultConfigSchema.optional(),
     google: googleConfigSchema.optional(),
     gmail: z
       .never({ error: 'The gmail section moved under google: write google: { gmail: { … } }' })
@@ -92,6 +94,14 @@ export const deploymentConfigSchema = z
         code: 'custom',
         path: ['imp'],
         message: 'the imp section is unset, and the imp sandbox adapter needs it',
+      });
+    }
+
+    if (config.vault !== undefined && config.computer === undefined) {
+      issues.addIssue({
+        code: 'custom',
+        path: ['computer'],
+        message: 'the computer section is unset, and the vault needs it',
       });
     }
 

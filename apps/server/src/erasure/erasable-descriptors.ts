@@ -12,9 +12,10 @@ import {
 } from '@heynixie/memory';
 import { noteErasableDescriptor } from '@heynixie/notebook';
 import { phoneTextErasableDescriptor } from '@heynixie/phone';
+import { vaultEntryErasableDescriptor } from '@heynixie/vault';
 
 // The static descriptor of every kind nixie can forget, which the list generator and the partition
-// test read without starting anything. The vault and locked kinds join when they exist.
+// test read without starting anything. The locked kinds join when they exist.
 export const erasableDescriptors: readonly ErasableDescriptor[] = [
   memoryItemErasableDescriptor,
   momentErasableDescriptor,
@@ -25,4 +26,5 @@ export const erasableDescriptors: readonly ErasableDescriptor[] = [
   connectionErasableDescriptor,
   phoneTextErasableDescriptor,
   expiryErasableDescriptor,
+  vaultEntryErasableDescriptor,
 ];

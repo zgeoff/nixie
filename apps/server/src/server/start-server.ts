@@ -31,6 +31,7 @@ import type { SpendInputs } from '../spend/create-spend-inputs';
 import { isSpendLedgerUpgrade } from '../spend/is-spend-ledger-upgrade';
 import { startSpendChecks } from '../spend/start-spend-checks';
 import type { Cleanup, ServerClock, ServerParts } from '../types';
+import type { VaultSlot } from '../vault/create-vault-slot';
 import { buildCleanup } from './build-cleanup';
 import type { TestCredentialSite } from './build-test-credential-checks';
 import type { ImageSettings } from './create-image-settings';
@@ -77,6 +78,7 @@ export type ServerPartsOptions = ServerOptions & {
   readonly secrets: Secrets;
   readonly credentials: ModelCredentials;
   readonly heldSlot: HeldSlot;
+  readonly vaultSlot: VaultSlot;
   readonly images: SandboxImages;
 
   readonly sandbox: SandboxSettings;

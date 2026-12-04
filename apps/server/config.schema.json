@@ -2492,6 +2492,27 @@
       ],
       "additionalProperties": false
     },
+    "vault": {
+      "type": "object",
+      "properties": {
+        "default_group": {
+          "default": "default",
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,32}$"
+        },
+        "pending_notice_after": {
+          "default": "7d",
+          "type": "string"
+        },
+        "dumps_kept": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
     "google": {
       "type": "object",
       "properties": {

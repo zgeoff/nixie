@@ -74,6 +74,7 @@
     "@heynixie/tools": "workspace:*",
     "@heynixie/triggers": "workspace:*",
     "@heynixie/turn-inputs": "workspace:*",
+    "@heynixie/vault": "workspace:*",
     "@heynixie/wire": "workspace:*",
     "@orpc/client": "catalog:",
     "@zgeoff/std": "catalog:",
