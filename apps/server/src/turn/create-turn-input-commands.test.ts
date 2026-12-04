@@ -8,7 +8,7 @@ import {
   withWriteTransaction,
   writeRecordsInTransaction,
 } from '@heynixie/log/records';
-import { vaultGroupNames } from '@heynixie/policy/rules';
+import { ruleGroupNames } from '@heynixie/policy/rules';
 import {
   answerProposal,
   readOpenProposals,
@@ -760,10 +760,10 @@ test('it shows on the card of a proposed rule what the rule will not cover in me
 test('it shows a vault group on the card of a proposed rule by its name', async () => {
   const ctx = await setupTest();
 
-  vaultGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
+  ruleGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
 
   onTestFinished(() => {
-    vaultGroupNames.set(null);
+    ruleGroupNames.set(null);
   });
 
   await withWriteTransaction(ctx.log.writer, (tx) =>

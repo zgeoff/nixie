@@ -2,7 +2,7 @@ import { collectStandingRules, readMandateList, readRulesInForce } from '@heynix
 import type { ListedMandate, StandingRule } from '@heynixie/definitions';
 import type { JSONObject } from '@heynixie/log/records';
 import type { RuleCondition } from '@heynixie/policy/rules';
-import { vaultGroupNames } from '@heynixie/policy/rules';
+import { ruleGroupNames } from '@heynixie/policy/rules';
 import type { ProposalContext } from '@heynixie/proposals';
 import { readOpenProposals, renderSeen } from '@heynixie/proposals';
 import type { ToolDefinition } from '@heynixie/tools/definition';
@@ -111,7 +111,7 @@ export function buildRulesListTool(
 
       const firstSeen = new Map(open.map((row) => [row.shortID, row.firstSeenAt]));
 
-      const groupNames = await vaultGroupNames.read(context.log.writer.db);
+      const groupNames = await ruleGroupNames.read(context.log.writer.db);
 
       return {
         status: 'ok',

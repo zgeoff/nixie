@@ -1,8 +1,8 @@
 import { createShortID } from '@heynixie/db/database';
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
-import type { Rule, VaultGroupNames } from '@heynixie/policy/rules';
-import { ruleBodySchema, vaultGroupNames } from '@heynixie/policy/rules';
+import type { Rule, RuleGroupNames } from '@heynixie/policy/rules';
+import { ruleBodySchema, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -39,7 +39,7 @@ export function makeProposedRuleHandler(deps: ProposedRuleHandlerDeps): Proposal
     readBodies: async (db, rows) => {
       const records = await readProposalRecords(deps.log, db, rows);
       const answeredAt = await readAnsweredAt(db, records.values());
-      const groupNames = await vaultGroupNames.read(db);
+      const groupNames = await ruleGroupNames.read(db);
 
       return new Map(
         rows.map((row) => [
@@ -83,7 +83,7 @@ const erasableSchema = z.object({ rule: ruleBodySchema });
 function toBody(
   record: LogRecord | undefined,
   answeredAt: ReadonlyMap<string, number>,
-  groupNames: VaultGroupNames,
+  groupNames: RuleGroupNames,
 ): ProposalBody | null {
   if (record === undefined || record.erasable.status !== 'readable') {
     return null;

@@ -114,9 +114,9 @@ async function scanURL(
 
   const guarded = await readGuard?.().readURLRefusal(url);
 
-  const vaultReason = guarded ?? null;
+  const guardReason = guarded ?? null;
 
-  return vaultReason === null ? { kind: 'pass' } : { kind: 'refuse', reason: vaultReason };
+  return guardReason === null ? { kind: 'pass' } : { kind: 'refuse', reason: guardReason };
 }
 
 const contentRefusalEvent = 'computer.secret_refused';

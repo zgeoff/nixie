@@ -6,7 +6,7 @@ import { writeWebFetchPage } from '../web/write-web-fetch-page';
 import type { ComputerToolOptions } from './computer-tool-options';
 import { buildChallengeField } from './handover/build-challenge-field';
 import { refuseComputer } from './run-computer-call';
-import { pickText, redactComputerResult } from './with-vault-redaction';
+import { pickText, redactComputerResult } from './with-secret-redaction';
 
 type PageReply = Extract<ComputerReply, { kind: 'page' }>;
 

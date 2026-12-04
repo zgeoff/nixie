@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { startTestRules } from '@heynixie/api/test-utils';
 import { runMandateEnd, runMandateExpiry, writeRuntimeRule } from '@heynixie/definitions';
 import type { MandateInput } from '@heynixie/definitions';
-import { vaultGroupNames } from '@heynixie/policy/rules';
+import { ruleGroupNames } from '@heynixie/policy/rules';
 import { buildPolicyCall, readStarterDecisionPoint } from '@heynixie/policy/test-utils';
 import { runProposalLapses, writeProposalSeen } from '@heynixie/proposals';
 import { buildMockToolContext } from '@heynixie/tools/test-utils';
@@ -325,10 +325,10 @@ test('it is allowed under the starter rules in the conversation with no approval
 test('it shows a vault group of a standing rule by its name, and by its short ID once the name is gone', async () => {
   const ctx = await setupTest();
 
-  vaultGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
+  ruleGroupNames.set(() => Promise.resolve(new Map([['k3m9q2x7wa', 'household']])));
 
   onTestFinished(() => {
-    vaultGroupNames.set(null);
+    ruleGroupNames.set(null);
   });
 
   await ctx.addRule('sign-in-household', {

@@ -1,5 +1,5 @@
 import { entryChangeReaders } from '@heynixie/api';
-import { vaultGroupNames } from '@heynixie/policy/rules';
+import { ruleGroupNames } from '@heynixie/policy/rules';
 import { probeVaultEntryChanged, readVaultGroupNames } from '@heynixie/vault';
 
 interface VaultListsConfig {
@@ -11,11 +11,11 @@ interface VaultListsConfig {
 export function fillVaultLists(config: VaultListsConfig): void {
   if (config.vault === undefined) {
     entryChangeReaders.set([]);
-    vaultGroupNames.set(null);
+    ruleGroupNames.set(null);
 
     return;
   }
 
   entryChangeReaders.set([probeVaultEntryChanged]);
-  vaultGroupNames.set(readVaultGroupNames);
+  ruleGroupNames.set(readVaultGroupNames);
 }

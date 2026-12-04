@@ -1,5 +1,5 @@
 import { describeCondition, renderRule } from '@heynixie/policy/rules';
-import type { RuleCondition, VaultGroupNames } from '@heynixie/policy/rules';
+import type { RuleCondition, RuleGroupNames } from '@heynixie/policy/rules';
 import type { RuleInForceEntry } from './read-rules-in-force';
 
 export interface StandingRule {
@@ -13,7 +13,7 @@ export interface StandingRule {
 export function collectStandingRules(
   inForce: readonly RuleInForceEntry[],
   now: number,
-  groupNames?: VaultGroupNames,
+  groupNames?: RuleGroupNames,
 ): readonly StandingRule[] {
   return inForce
     .filter(
@@ -28,7 +28,7 @@ export function collectStandingRules(
     .map((entry) => toStandingRule(entry, groupNames));
 }
 
-function toStandingRule(entry: RuleInForceEntry, groupNames?: VaultGroupNames): StandingRule {
+function toStandingRule(entry: RuleInForceEntry, groupNames?: RuleGroupNames): StandingRule {
   const condition = describeCondition(entry.rule.rule, 'you');
 
   return {

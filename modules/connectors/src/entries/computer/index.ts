@@ -48,8 +48,8 @@ export { handoverClosedCodec, handoverCloses } from '../../computer/handover/han
 export { computerOwner, legacyComputerOwners } from '../../computer/computer-owner';
 export { makeUnexemptScans } from '../../computer/run-computer-call';
 export { computerTakeoverRecordTopics } from '../../computer/takeover/computer-takeover-record-topics';
-export type { VaultGuard } from '../../utils/vault-guard';
-export { noVaultGuard } from '../../utils/vault-guard';
+export type { SecretGuard } from '../../utils/secret-guard';
+export { noSecretGuard } from '../../utils/secret-guard';
 export { prepareTabRead } from '../../computer/prepare-tab-read';
 export { refuseTabGone } from '../../computer/refuse-tab-gone';
 export type { ComputerOutcome } from '../../computer/run-computer-call';

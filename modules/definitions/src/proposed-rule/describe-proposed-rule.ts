@@ -1,4 +1,4 @@
-import type { Rule, RuleForm, VaultGroupNames } from '@heynixie/policy/rules';
+import type { Rule, RuleForm, RuleGroupNames } from '@heynixie/policy/rules';
 import { renderRule, toRuleForm } from '@heynixie/policy/rules';
 import { buildRuleHash } from '../utils/build-rule-hash';
 import { buildSHA256 } from '../utils/build-sha256';
@@ -24,7 +24,7 @@ export function toRuleBodyForm(body: Omit<Rule, 'id'>): Omit<RuleForm, 'id'> {
 
 export function describeProposedRule(
   body: Omit<Rule, 'id'>,
-  groupNames?: VaultGroupNames,
+  groupNames?: RuleGroupNames,
 ): ProposedRuleFacts {
   const form = toRuleForm({ ...body, id: placeholderID });
   const ruleHash = buildRuleHash(form);

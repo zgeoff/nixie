@@ -1,9 +1,9 @@
 import { match } from 'ts-pattern';
 import type { Rule, RuleCheck, RuleContext, RuleSource } from '../types';
 import { ruleContexts } from './rule-contexts';
-import type { VaultGroupNames } from './vault-group-names';
+import type { RuleGroupNames } from './rule-group-names';
 
-export function renderRule(rule: Rule, groupNames?: VaultGroupNames): string {
+export function renderRule(rule: Rule, groupNames?: RuleGroupNames): string {
   const isAllow = rule.outcome === 'allow';
 
   const lead = match(rule.outcome)

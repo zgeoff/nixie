@@ -1,6 +1,6 @@
 import type { Log } from '@heynixie/log/records';
 import { readRecords } from '@heynixie/log/records';
-import { vaultGroupNames } from '@heynixie/policy/rules';
+import { ruleGroupNames } from '@heynixie/policy/rules';
 import { proposalsSettledCodec } from '@heynixie/proposals';
 import { collectMandateList } from './collect-mandate-list';
 import type { ListedMandate, MandateEvent } from './collect-mandate-list';
@@ -80,7 +80,7 @@ export async function readMandateList(log: Log, now: number): Promise<readonly L
     return [];
   });
 
-  const groupNames = await vaultGroupNames.read(log.writer.db);
+  const groupNames = await ruleGroupNames.read(log.writer.db);
 
   return collectMandateList(events, now, groupNames);
 }

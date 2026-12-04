@@ -2,7 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import type { ToolDefinition, ToolOutcome } from '@heynixie/tools/definition';
 import type { ComputerToolOptions } from './computer-tool-options';
 
-// The result with each vault secret in its text replaced by dots, or the result itself while no
+// The result with each stored secret in its text replaced by dots, or the result itself while no
 // guard is bound
 export function redactComputerResult(
   options: Pick<ComputerToolOptions, 'readGuard'>,
@@ -14,7 +14,7 @@ export function redactComputerResult(
 }
 
 // Passes the outcome of a direct tool through the guard before it reaches the model
-export function withVaultRedaction(
+export function withSecretRedaction(
   options: Pick<ComputerToolOptions, 'readGuard'>,
   tool: ToolDefinition,
 ): ToolDefinition {

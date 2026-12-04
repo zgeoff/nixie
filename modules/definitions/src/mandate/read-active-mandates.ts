@@ -1,4 +1,4 @@
-import { describeCondition, parseRule, renderRule, vaultGroupNames } from '@heynixie/policy/rules';
+import { describeCondition, parseRule, renderRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type { RuleCondition } from '@heynixie/policy/rules';
 import type { Kysely } from 'kysely';
 import type { DefinitionsTables } from '../types';
@@ -34,7 +34,7 @@ export async function readActiveMandates(
     .orderBy('runtime_rules.rule_id')
     .execute();
 
-  const groupNames = await vaultGroupNames.read(db);
+  const groupNames = await ruleGroupNames.read(db);
 
   const mandates = new Map<
     string,

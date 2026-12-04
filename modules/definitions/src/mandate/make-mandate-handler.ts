@@ -1,7 +1,7 @@
 import type { LogRecord } from '@heynixie/log/records';
 import { writeRecordsInTransaction } from '@heynixie/log/records';
-import type { VaultGroupNames } from '@heynixie/policy/rules';
-import { parseRule, renderRule, vaultGroupNames } from '@heynixie/policy/rules';
+import type { RuleGroupNames } from '@heynixie/policy/rules';
+import { parseRule, renderRule, ruleGroupNames } from '@heynixie/policy/rules';
 import type {
   ApplyOutcome,
   ApplyRun,
@@ -29,7 +29,7 @@ export function makeMandateHandler(context: RuleContext): ProposalKindHandler {
     ownsTransaction: false,
     readBodies: async (db, rows) => {
       const records = await readProposalRecords(context.log, db, rows);
-      const groupNames = await vaultGroupNames.read(db);
+      const groupNames = await ruleGroupNames.read(db);
 
       return new Map(
         rows.map((row) => [row.id, toBody(records.get(row.createdSequence), groupNames)]),
@@ -43,7 +43,7 @@ export function makeMandateHandler(context: RuleContext): ProposalKindHandler {
 
 const erasableSchema = z.object({ title: z.string(), rules: z.array(z.unknown()) });
 
-function toBody(record: LogRecord | undefined, groupNames: VaultGroupNames): ProposalBody | null {
+function toBody(record: LogRecord | undefined, groupNames: RuleGroupNames): ProposalBody | null {
   if (record === undefined || record.erasable.status !== 'readable') {
     return null;
   }

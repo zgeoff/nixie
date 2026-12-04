@@ -13,7 +13,7 @@ import { buildHandoverTools } from './handover/build-handover-tools';
 import { refuseComputer, refuseUntilMoved } from './run-computer-call';
 import type { Computer } from './start-computer';
 import type { ComputerAttempt } from './types';
-import { redactComputerResult, withVaultRedaction } from './with-vault-redaction';
+import { redactComputerResult, withSecretRedaction } from './with-secret-redaction';
 
 export interface ComputerTools {
   readonly tools: readonly ToolDefinition[];
@@ -34,7 +34,7 @@ export interface ComputerTools {
   // the assistant's ask for a take-over, which a restart reopens
   readonly handover: Computer['handover'];
 
-  // what the tools run on, which the vault's account tools run on too
+  // what the tools run on, which other features' tools run on too
   readonly toolOptions: ComputerToolOptions;
 }
 
@@ -60,7 +60,7 @@ export function buildComputerTools(options: ComputerToolOptions): ComputerTools 
       ...buildShellTools(options, state),
       ...buildHandoverTools(options),
     ].map((tool) =>
-      withVaultRedaction(options, withTakeoverGate(options, withMoveGate(options, tool))),
+      withSecretRedaction(options, withTakeoverGate(options, withMoveGate(options, tool))),
     ),
     connector: {
       reconcile: { kind: 'none' },

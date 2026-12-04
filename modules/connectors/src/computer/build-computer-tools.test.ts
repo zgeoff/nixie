@@ -20,7 +20,7 @@ import { match } from 'ts-pattern';
 import { buildStubSandboxAdapter } from '../test-utils/build-stub-sandbox-adapter';
 import { encodeTestImage } from '../test-utils/encode-test-image';
 import { startTestLog } from '../test-utils/start-test-log';
-import type { VaultGuard } from '../utils/vault-guard';
+import type { SecretGuard } from '../utils/secret-guard';
 import { buildComputerTools } from './build-computer-tools';
 import { startComputer } from './start-computer';
 
@@ -41,7 +41,7 @@ interface Replies {
 interface SetupOptions {
   readonly answer?: (replies: Replies) => ComputerHandler;
   readonly secret?: string;
-  readonly guard?: VaultGuard;
+  readonly guard?: SecretGuard;
   readonly imageLongEdge?: number;
   readonly turnWaitMs?: number;
 
@@ -1944,7 +1944,7 @@ test('it requires a destination of a click and of typing on the desktop, and of 
 });
 
 test('it dots out a vault secret that a page echoes in the result of an open', async () => {
-  const guard: VaultGuard = {
+  const guard: SecretGuard = {
     redactResult: (result) =>
       Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('[E1', '\u2022\u2022'))),
     readURLRefusal: () => Promise.resolve(null),
@@ -1960,7 +1960,7 @@ test('it dots out a vault secret that a page echoes in the result of an open', a
 });
 
 test('it dots out a vault secret that the address of a page carries before it stores the page', async () => {
-  const guard: VaultGuard = {
+  const guard: SecretGuard = {
     redactResult: (result) =>
       Promise.resolve(JSON.parse(JSON.stringify(result).replaceAll('hunter22', '\u2022\u2022'))),
     readURLRefusal: () => Promise.resolve(null),
@@ -1987,7 +1987,7 @@ test('it dots out a vault secret that the address of a page carries before it st
 });
 
 test('it refuses a request whose URL the vault guard refuses', async () => {
-  const guard: VaultGuard = {
+  const guard: SecretGuard = {
     redactResult: (result) => Promise.resolve(result),
     readURLRefusal: () => Promise.resolve('the URL carries a secret of the vault'),
   };

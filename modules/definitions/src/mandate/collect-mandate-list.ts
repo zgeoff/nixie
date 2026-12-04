@@ -1,6 +1,6 @@
 import type { JSONObject } from '@heynixie/log/records';
 import { describeCondition, parseRule, renderRule } from '@heynixie/policy/rules';
-import type { RuleCondition, VaultGroupNames } from '@heynixie/policy/rules';
+import type { RuleCondition, RuleGroupNames } from '@heynixie/policy/rules';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
@@ -45,7 +45,7 @@ const mandateListLimit = 50;
 export function collectMandateList(
   events: readonly MandateEvent[],
   now: number,
-  groupNames?: VaultGroupNames,
+  groupNames?: RuleGroupNames,
 ): readonly ListedMandate[] {
   const mandates = new Map<string, ListedMandate>();
   const mandateIDs = new Map<string, string>();
@@ -79,7 +79,7 @@ const proposedFieldsSchema = z.object({ title: z.string(), rules: z.array(z.unkn
 
 function buildProposedMandate(
   event: Extract<MandateEvent, { type: 'proposed' }>,
-  groupNames?: VaultGroupNames,
+  groupNames?: RuleGroupNames,
 ): ListedMandate {
   const parsed = event.fields === null ? null : proposedFieldsSchema.parse(event.fields);
   const noteBy = event.proposed.proposedBy === 'nixie' ? 'nixie' : 'you';

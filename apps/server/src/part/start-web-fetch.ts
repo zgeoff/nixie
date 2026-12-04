@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { Clock } from '@heynixie/clock';
 import { systemClock } from '@heynixie/clock';
-import type { VaultGuard } from '@heynixie/connectors/computer';
+import type { SecretGuard } from '@heynixie/connectors/computer';
 import type {
   FetchBackoff,
   FetchSandbox,
@@ -55,7 +55,7 @@ export interface WebFetchOptions {
   ) => (url: string) => Promise<string | null>;
 
   // keeps a vault secret out of a stored page that a later call reads
-  readonly readGuard?: () => VaultGuard;
+  readonly readGuard?: () => SecretGuard;
 
   // whether the devices feature is on, which alone gets a fetch sandbox for the pages of devices
   readonly isDeviceFetchOn?: boolean;

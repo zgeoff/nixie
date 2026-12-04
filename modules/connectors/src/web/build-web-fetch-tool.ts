@@ -17,7 +17,7 @@ import type { IsOwnerTyped } from '../page/secret-scan';
 import { getPageSession } from '../utils/get-page-session';
 import type { PageView, WebFetchRequest } from '../utils/parse-web-fetch-request';
 import { parseWebFetchRequest } from '../utils/parse-web-fetch-request';
-import type { VaultGuard } from '../utils/vault-guard';
+import type { SecretGuard } from '../utils/secret-guard';
 import { readLinkTarget } from './read-link-target';
 import { readWebFetchPage } from './read-web-fetch-page';
 import type { PageLimits } from './write-web-fetch-page';
@@ -154,9 +154,9 @@ export interface WebFetchToolOptions {
   // whether the exemption of a typed URL covers its redirects
   readonly secretTypedURLCovers: 'named_url' | 'redirects';
 
-  // keeps a vault secret out of a stored page that a later call reads; read at each use, because the
-  // vault starts after this tool
-  readonly readGuard?: () => VaultGuard;
+  // keeps a stored secret out of a stored page that a later call reads; read at each use, because
+  // the feature that binds it starts after this tool
+  readonly readGuard?: () => SecretGuard;
 
   // starts the finder of one call, by its sequence: it finds the short ID of the place that the call's
   // snapshot blocks and that covers a URL, which ends a fetch of it or of a hop
@@ -335,7 +335,7 @@ async function runLinkFetch(
     : runPageFetch(fetching, url, view, fresh);
 }
 
-// A page that a computer tab stored may hold a secret that was added to the vault after it was
+// A page that a computer tab stored may hold a secret that the guard learned of after the page was
 // stored, so each read of a stored page passes the guard again.
 async function redactStoredPage(
   readGuard: WebFetchToolOptions['readGuard'],

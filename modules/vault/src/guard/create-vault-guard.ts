@@ -1,9 +1,9 @@
-import type { VaultGuard } from '@heynixie/connectors/computer';
+import type { SecretGuard } from '@heynixie/connectors/computer';
 import type { JSONObject, JSONValue } from '@heynixie/log/records';
 import type { SecretHolder, SecretHolderReader } from './make-secret-holder-reader';
 
 // Keeps each vault secret out of what the model reads and out of a URL that leaves for another site
-export function createVaultGuard(holders: SecretHolderReader): VaultGuard {
+export function createVaultGuard(holders: SecretHolderReader): SecretGuard {
   return {
     redactResult: async (result) => {
       const found = await holders.read();
