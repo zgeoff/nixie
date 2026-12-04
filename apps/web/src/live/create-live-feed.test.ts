@@ -100,6 +100,7 @@ test('it reads every topic again when its first stream opens', async () => {
     'spend',
     'tasks',
     'triggers',
+    'vault',
   ]);
 });
 
