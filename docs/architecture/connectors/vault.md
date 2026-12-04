@@ -2,8 +2,9 @@
 
 The vault holds the passwords of the accounts that the assistant signs in to, each sealed so that
 only the server can open it. The user adds, changes, lists, reveals and forgets entries from the web
-client, and sorts entries into groups that [rules](../policy/rules.md) can name. The vault module
-owns the entries, the groups and their API calls. The credential store reads an entry's secret
+client, and sorts entries into groups that [rules](../policy/rules.md) can name. The assistant signs
+in to an entry's site in its browser without seeing the password. The vault module owns the entries,
+the groups, their API calls and the `account.*` tools. The credential store reads an entry's secret
 through the vault's backend, and the erasure runner forgets an entry.
 
 Read this doc before you change the vault module, its API calls or the vault screen. Read
@@ -24,7 +25,7 @@ vault:
   dumps_kept: 50
 ```
 
-The server validates `pending_notice_after` and `dumps_kept` and holds them for the sign-in design
+The server validates `pending_notice_after` and `dumps_kept` and holds them for the sign-up design
 in [accounts and sign-in](../../design/queue/accounts.md). Only `default_group` changes what the
 vault does.
 
@@ -116,7 +117,7 @@ carries the entry's removal counter, as a database binding does.
   before the read and again before it hands the secret off. A removed secret reads as
   `[secret removed]`, never as an error.
 - `fill(binding, hand)` makes the same checks and refuses with `CredentialRemovedError` when the
-  entry is forgotten. It is the call that the sign-in design's broker makes.
+  entry is forgotten. The sign-in broker makes this call.
 - A forget waits on the same lock before it removes the keys, so a removal lands before the secret
   is read or after it was handed off.
 
@@ -145,6 +146,86 @@ model never passes a group's UUID. nixie refuses the whole mandate with the reas
 the names in `unknownGroups`. With the vault off, every name is unknown. A group that is removed and
 then added again under the same name gets a new short ID, so a rule that held the old group's short
 ID matches nothing.
+
+## Signing in
+
+The vault adds 4 tools while the vault feature is on. The vault part builds them on the computer's
+tools, so a `vault` section needs a `computer` section.
+
+| Tool                 | Effect           | Runs   | Does                                                                    |
+| -------------------- | ---------------- | ------ | ----------------------------------------------------------------------- |
+| `account.list`       | `note`           | direct | lists each live entry with its account, label, group, origins, username |
+| `account.inspect`    | `read`           | direct | reports each field and frame the fill would look at, and fills nothing  |
+| `account.sign_in`    | `sign_in`        | queued | fills the page's username and password fields, and presses `submit`     |
+| `account.add_origin` | `account_origin` | queued | adds the origin of the tab to an entry                                  |
+
+`account.sign_in` takes a `tab`, an `account` and a `submit` element of the tab's latest snapshot.
+It returns the page after the submit and a `status`:
+
+| `status`    | When                                                                          |
+| ----------- | ----------------------------------------------------------------------------- |
+| `signed_in` | the page navigated after the click, and the new page holds no password field  |
+| `next_step` | the page navigated, and the new page holds a password field: a two-step login |
+| `filled`    | the page stayed after the click                                               |
+
+A `filled` result carries the fill report, and tells the assistant to reset the password through its
+own mailbox for an entry it owns, or to ask the user for any other. A call whose page after the
+submit failed to load refuses with `FAILED`.
+
+### What runs before the decision
+
+The `prepare` hook of `sign_in` and `add_origin` reads the tab's origin and URL from the guest, and
+refuses at once, with no card, for `UNKNOWN_ACCOUNT`, `WRONG_KIND`, `ACCOUNT_FORGOTTEN`,
+`ORIGIN_MISMATCH` (the tab's origin is none of the entry's), `ORIGIN_KNOWN` (for `add_origin`),
+`TAB_GONE` and `QUEUED_ONLY`. No tool takes an origin. The hook puts the tab's origin, the tab's URL
+and the entry's version inside the hashed call, and keeps them in memory for the attempt.
+
+### What runs after the approval
+
+The action queue runs the call, and the broker does these in order:
+
+1. It reads the entry again and refuses with `ENTRY_CHANGED` when the entry is forgotten or its
+   version differs from the one the card showed.
+2. It reads the secret through `fill` and sends the guest a fill frame over the private channel. The
+   secret lives inside that call, and nothing logs the frame's body.
+3. The guest checks the live origin and URL, then the submit element, then the form, and fills
+   nothing when a check fails. A refusal is `ORIGIN_MISMATCH`, `PAGE_CHANGED`, `STALE_ELEMENT`,
+   `NO_FIELD`, `CROSS_ORIGIN_SUBMIT`, `TAB_GONE` or `FAILED`, and carries the report where it helps.
+4. The guest fills each role it finds, presses `submit` and reads the page after.
+
+Policy runs again before each attempt, and a deny wins. The attempt's scan of the form's request
+leaves the entry's own secret out when the request goes to one of the entry's origins, because the
+generic secret scan refuses every request that holds `password=`. A request to any other host is
+scanned whole.
+
+### Policy and cards
+
+- `sign_in` is an effect that a trusted place at `act` allows with no card. `account_origin` is in
+  `alwaysAskEffects`, and no trust level allows it, as none allows `spend`, so `add_origin` always
+  asks and offers no "always allow".
+- A rule's `vaultGroups` field matches a `sign_in` or `add_origin` only on an entry in one of its
+  groups, by the entry's group short ID.
+- The card shows the entry's account ID, label, group name, username and origin, and "forgotten"
+  once the entry is. The `add_origin` card shows the entry's origins beside the new one.
+  `rule.list`, a mandate card and a rule's sentence show each group by its name.
+- "Always allow" on a `sign_in` pins the site place and the call's arguments, the account included.
+- An answer to a card whose entry changed since the proposal fails as `CONFLICT`: the handler
+  appends `:entry_changed` to the action hash it compares with the client's. An attempt that finds
+  the change later refuses with `ENTRY_CHANGED`.
+
+### Keeping the secret out of the model's reach
+
+The guard that the vault binds reads each live entry's secret, and skips forgotten and locked
+entries and any secret under 6 characters.
+
+- Before a result of an `account.*` or `computer.*` tool reaches the model, the guard replaces each
+  secret in its text with dots. A page that `computer.browser_open` stores is dotted before it is
+  stored, and a stored page read through `web.fetch` is dotted again.
+- The checking proxy's URL scan refuses a URL that carries a secret, plain or encoded, to a host
+  outside the entry's origins.
+- Chromium's password manager and autofill are off, so the profile never saves a password.
+
+An entry's `place_id` column is part of the entry, and nothing sets it yet.
 
 ## The vault screen
 

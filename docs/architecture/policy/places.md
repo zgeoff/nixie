@@ -51,13 +51,13 @@ parsePlacePattern('*.github.io'); // null: the key would cover a whole public su
 An entry has an ID from `crypto.randomUUID()`, a short ID the model reads, a key, a level, a name
 and an origin: `you`, `proposal`, `card`, `seed` or `nixie_own`. The levels are:
 
-| Level     | Meaning                                                                         |
-| --------- | ------------------------------------------------------------------------------- |
-| `blocked` | every call that declares the place is denied                                    |
-| `known`   | the place passes [stage 5](decision-point.md#the-stages), and the rules decide  |
-| `read`    | a call with only reading effects is allowed                                     |
-| `act`     | a call with any effect but `spend` is allowed, and each such call is recorded   |
-| `self`    | one of your own addresses, numbers or handles; allows like `act` with no record |
+| Level     | Meaning                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| `blocked` | every call that declares the place is denied                                                      |
+| `known`   | the place passes [stage 5](decision-point.md#the-stages), and the rules decide                    |
+| `read`    | a call with only reading effects is allowed                                                       |
+| `act`     | a call with any effect but `spend` or `account_origin` is allowed, and each such call is recorded |
+| `self`    | one of your own addresses, numbers or handles; allows like `act` with no record                   |
 
 The directory writes `places.added`, `places.changed` and `places.removed`, and `places.acted` and
 `places.narrowed`, which go on the call's thread. Each add, change or removal that the user or a

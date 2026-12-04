@@ -525,6 +525,30 @@ defaults to "your human".
 Every connected [web client](../channels/client.md#the-handover-banner) shows the ask on a banner
 until a take-over starts or the ask closes.
 
+## Filling a sign-in form
+
+The browser guest answers 3 ops that only the [vault](vault.md)'s `account.*` tools send. The model
+never sends them.
+
+- `origin` returns the live origin and URL of a tab's top frame.
+- `inspect` returns a report of each field and frame the guest would consider, with the role it
+  gives each field and why it skips the rest. It holds no value, typed or filled.
+- `fill` takes the origin and URL that the server read, the values for the `username`, `email` and
+  `password` roles, and one submit element. The guest fills nothing when the live origin or URL
+  differs, when the submit element no longer holds its number, or when no field fits. It gives a
+  role only to a visible, enabled input in a frame of the top frame's origin, whose form posts to
+  that origin or sits in no form, and in the submit control's form for the top frame. It then fills
+  the fields, presses the submit control and replies with the page after, the roles it filled,
+  whether the page navigated and whether the new page holds a password field. A page that stays also
+  returns the report.
+
+A page after the submit that Chromium failed to load is a refusal, not a sign-in.
+
+The browser's profile never saves a password or a card: the guest writes the preferences that turn
+off the password manager and autofill before each launch, and starts Chromium with its password
+store set to `basic`. The guest sends each request's method and URL on the first line of the text
+that the server scans.
+
 ## The checking proxy
 
 Every connection from the sandbox leaves through a proxy that its guest starts (`libs/egress`). The
@@ -552,7 +576,10 @@ and `/proc` list only the command's processes. The display server, the remote-sc
 the browser's flags stay out of sight. The command's first process, the bridge, is PID 1.
 
 Nixie scans the URL of a click, a fill and a run the same way, with no typed-URL exemption, because
-a queued action has no message to exempt it.
+a queued action has no message to exempt it. The scan of a URL also refuses one that carries a vault
+secret to a host outside its entry's origins, and each result of a `computer.*` tool has vault
+secrets replaced by dots before the model reads it, as
+[the vault](vault.md#keeping-the-secret-out-of-the-models-reach) says.
 
 ## What the test sandbox shows
 
