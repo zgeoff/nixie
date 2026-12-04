@@ -48,10 +48,12 @@ in. A count of 1 takes the singular, as in "nixie has 1 thing for you."
 | Model spending stopped, and every task is paused. 2 things wait for you. | the spending stop stands      |
 
 The link is the proposals page, whatever the count, and never names an item. The count is the number
-of items the proposals page lists: open proposals, unknown outcomes and an open ask to take over the
-computer. A deferred proposal counts again only when it returns. The push payload holds the rendered
-text, the link and whether the notice alerts, and the push service carries it. A test renders every
-notice the notifier can build and checks each against the three sentences.
+of items the proposals page lists: open proposals, unknown outcomes, an open ask to take over the
+computer, and [pending vault entries](../connectors/vault.md#entries-that-wait-for-a-sign-in) that
+waited past `pending_notice_after` with no sign-in. A deferred proposal counts again only when it
+returns. The push payload holds the rendered text, the link and whether the notice alerts, and the
+push service carries it. A test renders every notice the notifier can build and checks each against
+the three sentences.
 
 ## When a notice goes out
 
@@ -67,8 +69,10 @@ the window gathered.
 | a new `always_ask` or `lifting` proposal                | loud  | no                  |
 | `proposals.returned`                                    | loud  | no                  |
 | `computer.handover_asked`                               | loud  | no                  |
+| `vault.entry_unsettled`                                 | quiet | not applicable      |
 | a new routine proposal, or a new memory write proposal  | quiet | not applicable      |
 | an answer, a lapse, a withdrawal, a defer, a stop clear | quiet | not applicable      |
+| `vault.entry_ready`, or a forgotten pending entry       | quiet | not applicable      |
 
 - A window takes the loudest level of its records, and breaks through quiet hours when any record
   does.

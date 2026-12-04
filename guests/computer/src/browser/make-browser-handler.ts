@@ -22,6 +22,7 @@ import { readScanRefusal } from './read-scan-refusal';
 import { readTabElement } from './read-tab-element';
 import { readTabPage } from './read-tab-page';
 import { reloadTab } from './reload-tab';
+import { removeSiteData } from './remove-site-data';
 import { scrollTab } from './scroll-tab';
 import { shootTab } from './shoot-tab';
 import { trackHoldPages } from './track-hold-pages';
@@ -438,7 +439,7 @@ function handleRequest(
     .with({ op: 'inspect' }, (look) => {
       const tab = state.tabs.get(look.tab);
 
-      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab);
+      return tab === undefined ? Promise.resolve(tabGone) : inspectTab(tab, look.isDump);
     })
     .with({ op: 'fill' }, (fill) => {
       const tab = state.tabs.get(fill.tab);
@@ -449,10 +450,12 @@ function handleRequest(
             ok: false as const,
             reason: 'tab_gone' as const,
             origin: null,
+            hasFilled: false,
             report: null,
           })
         : fillTab(fill.tab, tab, fill);
     })
+    .with({ op: 'clearSite' }, (clear) => removeSiteData(state, clear.origins))
     .with({ op: 'close' }, async (close) => {
       const tab = state.tabs.get(close.tab);
 

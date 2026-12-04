@@ -19,3 +19,4 @@ export { accountQueuedToolNames, buildAccountTools } from './tool/build-account-
 export { readVaultBodyFields } from './tool/read-vault-body-fields';
 export { probeVaultEntryChanged } from './tool/probe-vault-entry-changed';
 export { readVaultGroupNames } from './group/read-vault-group-names';
+export { removeFillDump } from './dump/remove-fill-dump';

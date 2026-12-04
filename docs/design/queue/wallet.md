@@ -3,7 +3,7 @@
 - **Status:** agreed
 - **Decision records:** [0057](../../decisions/0057-every-optional-feature-has-a-switch.md)
 - **Work items:** [the wallet](https://linear.app/zgeoff/issue/GEO-2757). It builds on
-  [accounts and sign-in](accounts.md), which lands first.
+  [the vault](../../architecture/connectors/vault.md).
 
 The assistant pays with cards that sit in the same vault as its passwords. It fills a card into a
 checkout the way it fills a password, so the card's number never reaches the model. A purchase is a
@@ -74,7 +74,8 @@ wallet.cancel({ purchase: 'pq3z8w1n5v' }); // after the assistant cancels it on 
 // → { purchase: 'pq3z8w1n5v', cancelledAt }
 ```
 
-`wallet.pay` refuses as [`account.sign_in`](accounts.md#the-tools) does, with these as well:
+`wallet.pay` refuses as [`account.sign_in`](../../architecture/connectors/vault.md#signing-in) does,
+with these as well:
 
 | Refusal            | When                                                         |
 | ------------------ | ------------------------------------------------------------ |
@@ -115,7 +116,7 @@ wallet:
 ```ts
 // wallet module; fields a card entry adds to VaultEntry
 interface VaultEntry {
-  // …the fields that accounts.md#the-vault defines
+  // …the fields that the vault's entries hold
   fingerprint: string | null; // an HMAC of the number under a server key; the only form in records
   frameOrigins: string[]; // the payment frames the user allows, such as https://js.pay.example; else []
   currency: string | null; // the ISO code the card bills in, shown beside USD figures
@@ -144,9 +145,11 @@ vault.add({
 ### The fill frame for a card
 
 ```ts
-// wire lib: the card's additions to the frame in accounts.md#the-fill-frame
+// wire lib: the card's additions to the fill frame of the computer guest
 type TotalRequest = { op: 'total'; tab: string }; // → { ok: true; pageTotal: string | null } | tab_gone
 // FillRole gains 'card_number' | 'card_expiry' | 'card_code'
+// InspectRequest.kind gains 'card'. account.inspect takes kind: 'card' to report a checkout's
+//   card fields, and kind defaults to 'password'
 // FillRequest gains frameOrigins: string[], the card's allowed payment frames
 // FillRequest.submit gains expectTotal: string | null: the total the approval bound; null only when
 //   the prepare hook found none, and then the guest clicks with no total check
@@ -204,7 +207,8 @@ The card on the page:
   until `wallet.pay` submits or the tab closes, and that `computer.browser_read` still reads the
   page. The descriptions of the computer tools say the same.
 - A card fill that fails writes the `account.fill_failed` record and the page dump that
-  [a password fill](accounts.md#constraints) writes, with no screenshot.
+  [a password fill](../../architecture/connectors/vault.md#debugging-a-fill) writes, with no
+  screenshot.
 
 Spending:
 

@@ -1,6 +1,7 @@
 // The records of the features that carry text, which the record forget names. Each feature's own
 // module defines them; the registry here lets the forget list them as kinds with no dependency.
 export type FeatureForgettableRecordKind =
+  | 'account.fill_failed'
   | 'call.handed_off'
   | 'call.rang'
   | 'call.spoke'

@@ -33,6 +33,24 @@ test.each([
     expected: { level: 'loud', breaksThrough: false, isNew: true },
   },
   {
+    title: 'a pending vault entry that went unsettled is a quiet new item',
+    kind: 'vault.entry_unsettled',
+    payload: {},
+    expected: { level: 'quiet', breaksThrough: false, isNew: true },
+  },
+  {
+    title: 'a pending vault entry that turned ready takes an item away',
+    kind: 'vault.entry_ready',
+    payload: {},
+    expected: { level: 'quiet', breaksThrough: false, isNew: false },
+  },
+  {
+    title: 'the forget of a vault entry takes an item away',
+    kind: 'erasure.started',
+    payload: { kind: 'vault_entry' },
+    expected: { level: 'quiet', breaksThrough: false, isNew: false },
+  },
+  {
     title: 'an unknown outcome breaks through quiet hours',
     kind: 'action.outcome',
     payload: { status: 'unknown' },

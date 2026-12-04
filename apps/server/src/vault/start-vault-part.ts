@@ -1,5 +1,6 @@
 import type { APIContext } from '@heynixie/api';
 import type { ComputerTools } from '@heynixie/connectors/computer';
+import { makeActionScans, sortCallResult } from '@heynixie/connectors/computer';
 import { createShortID } from '@heynixie/db/database';
 import type { ModelCredentials } from '@heynixie/models';
 import type { AccountTools, VaultService } from '@heynixie/vault';
@@ -7,6 +8,8 @@ import { buildAccountTools, createVaultService, toVaultSettings } from '@heynixi
 import invariant from 'tiny-invariant';
 import type { DeploymentConfig } from '../deployment/deployment-config-schema';
 import type { VaultSlot } from './create-vault-slot';
+
+const clearSiteTimeoutMs = 30_000;
 
 export interface VaultPart {
   readonly service: VaultService;
@@ -49,6 +52,21 @@ export async function startVaultPart(
   await service.sweepKeys();
 
   inputs.vaultSlot.bind(() => service.backend);
+
+  service.bindSiteClear(async (origins) => {
+    const called = await inputs.computer.toolOptions.computer.call({
+      timeoutMs: clearSiteTimeoutMs,
+      ...makeActionScans(inputs.computer.toolOptions),
+      request: { op: 'clearSite', origins: [...origins] },
+    });
+
+    const sorted = sortCallResult(called);
+
+    if (sorted.kind === 'refused' || sorted.reply.kind !== 'cleared') {
+      throw new Error('the browser did not clear the site, so the forget stays open for a retry');
+    }
+  });
+
   inputs.vaultSlot.bindGuard(service.guard);
 
   return {

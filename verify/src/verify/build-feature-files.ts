@@ -370,6 +370,12 @@ const ownPaths = {
     'guests/computer/**',
     ...computer,
   ],
+  'vault-sign-up': [
+    'modules/vault/**',
+    'apps/server/src/vault/**',
+    'guests/computer/**',
+    ...computer,
+  ],
   'phone-text': ['modules/phone/**', 'adapters/phone-twilio/**', 'apps/server/src/phone/**'],
   drawing: images,
   'images-page': images,

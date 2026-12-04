@@ -1117,6 +1117,8 @@ export interface NixieTables {
     readonly state: string;
     readonly removal_counter: number;
     readonly updated_sequence: number;
+    readonly created_at: number | null;
+    readonly is_noticed: number;
   };
   readonly vault_groups: {
     readonly group_id: string;

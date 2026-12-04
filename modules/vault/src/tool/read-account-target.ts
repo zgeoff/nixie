@@ -6,14 +6,17 @@ import { refuseAccount } from './refuse-account';
 
 const originTimeoutMs = 30_000;
 
-export interface AccountTarget {
-  readonly entry: EntryFacts;
+export interface TabOrigin {
   readonly guestTab: string;
 
   // the live origin and address of the tab's top frame
   readonly origin: string;
   readonly url: string;
   readonly host: string;
+}
+
+export interface AccountTarget extends TabOrigin {
+  readonly entry: EntryFacts;
 }
 
 export interface AccountTargetRequest {
@@ -52,6 +55,27 @@ export async function readAccountTarget(
     );
   }
 
+  const tab = await readTabOrigin(options, request);
+
+  if (!isTabOrigin(tab)) {
+    return tab;
+  }
+
+  return { entry, ...tab };
+}
+
+export interface TabOriginRequest {
+  readonly tab: string;
+  readonly account: string | null;
+  readonly run: ToolRun;
+}
+
+// Reads the live origin and address of the tab a call names, from the guest and never from the
+// model. A tab that shows no web page refuses the call with no card.
+export async function readTabOrigin(
+  options: AccountToolOptions,
+  request: TabOriginRequest,
+): Promise<TabOrigin | DirectResult> {
   const guestTab = options.computer.computer.tabs.find(request.tab);
 
   if (guestTab === null) {
@@ -78,12 +102,16 @@ export async function readAccountTarget(
   if (host === null) {
     return refuseAccount(
       'ORIGIN_MISMATCH',
-      `tab ${request.tab} shows no web page, so it holds no sign-in form of ${request.account}`,
+      `tab ${request.tab} shows no web page, so it holds no sign-in form${request.account === null ? '' : ` of ${request.account}`}`,
       { origin: outcome.reply.origin },
     );
   }
 
-  return { entry, guestTab, origin: outcome.reply.origin, url: outcome.reply.url, host };
+  return { guestTab, origin: outcome.reply.origin, url: outcome.reply.url, host };
+}
+
+export function isTabOrigin(value: TabOrigin | DirectResult): value is TabOrigin {
+  return 'origin' in value;
 }
 
 export function isAccountTarget(value: AccountTarget | DirectResult): value is AccountTarget {

@@ -6,6 +6,7 @@ function setupTest() {
   // Each kind that carries erasable fields, with the names of those fields. A new erasable kind
   // fails the build until it is listed here, and then the tests make its author classify it.
   const erasableFieldNames = {
+    'account.fill_failed': ['url', 'labels'],
     'action.outcome': ['result', 'message'],
     'action.queued': ['arguments'],
     'action.reconcile_checked': ['result', 'message'],

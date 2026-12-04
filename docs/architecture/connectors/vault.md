@@ -25,9 +25,9 @@ vault:
   dumps_kept: 50
 ```
 
-The server validates `pending_notice_after` and `dumps_kept` and holds them for the sign-up design
-in [accounts and sign-in](../../design/queue/accounts.md). Only `default_group` changes what the
-vault does.
+`pending_notice_after` is how long a pending entry waits for a sign-in before it raises a notice,
+and `dumps_kept` is how many page dumps nixie keeps. See
+[entries that wait](#entries-that-wait-for-a-sign-in) and [debugging a fill](#debugging-a-fill).
 
 ## What the vault stores
 
@@ -35,11 +35,11 @@ An entry is a password with a label, one or more exact origins, an optional user
 The plain fields sit in two projections of the `vault.*` records, and a third table marks keys that
 a write is about to remove:
 
-| Table             | Holds                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------- |
-| `vault_groups`    | one row per live group: its random ID, its short ID, its name and a default flag            |
-| `vault_entries`   | one row per entry: its IDs, kind, group, origins, username, version, state, removal counter |
-| `vault_key_marks` | the key IDs that a write made or is about to remove                                         |
+| Table             | Holds                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `vault_groups`    | one row per live group: its random ID, its short ID, its name and a default flag                                           |
+| `vault_entries`   | one row per entry: its IDs, kind, group, origins, username, version, state, removal counter, whether the assistant owns it |
+| `vault_key_marks` | the key IDs that a write made or is about to remove                                                                        |
 
 The label and the password each get a random key ID, and the entry's record names only the two key
 IDs. The key store holds each value itself: the server packs the value with its key ID and its
@@ -55,10 +55,10 @@ middle leaves a mark, and the vault removes each mark and its key at the next st
 write.
 
 An entry's `account` is a short ID from `createShortID`, the only ID that a call or the model reads.
-The contract has a `card` kind in the shape of the wallet design, with a number, an expiry and a
-code and no origin or username. `vault.add` refuses it with `WALLET_OFF` while nixie has no wallet.
-Two entries never share an `account`: the add draws a new short ID until the entry table holds none
-like it.
+The contract has a `card` kind in the shape of [the wallet design](../../design/queue/wallet.md),
+with a number, an expiry and a code and no origin or username. `vault.add` refuses it with
+`WALLET_OFF` while nixie has no wallet. Two entries never share an `account`: the add draws a new
+short ID until the entry table holds none like it.
 
 ## Groups
 
@@ -130,7 +130,8 @@ advances its removal counter and raises its version. A rebuild from the records 
 entry forgotten. The runner then waits on the entry's lock, and waits again on every retry, before
 it removes both keys. It registers the erasable whether or not the vault is on, so a start that
 crashed finishes after a restart. The entry's row stays, with its origins and username, in the state
-`forgotten`.
+`forgotten`. Once the entry is forgotten, nixie also clears the cookies and storage of each of its
+origins in the browser profile, so the assistant is signed out of the site.
 
 ## Rules
 
@@ -149,7 +150,7 @@ ID matches nothing.
 
 ## Signing in
 
-The vault adds 4 tools while the vault feature is on. The vault part builds them on the computer's
+The vault adds 6 tools while the vault feature is on. The vault part builds them on the computer's
 tools and on the browser guest's [fill ops](computer.md#filling-a-sign-in-form), so a `vault`
 section needs a `computer` section.
 
@@ -159,6 +160,8 @@ section needs a `computer` section.
 | `account.inspect`    | `read`           | direct | reports each field and frame the fill would look at, and fills nothing  |
 | `account.sign_in`    | `sign_in`        | queued | fills the page's username and password fields, and presses `submit`     |
 | `account.add_origin` | `account_origin` | queued | adds the origin of the tab to an entry                                  |
+| `account.sign_up`    | `account_create` | queued | makes a password and a new entry, and fills the page's sign-up form     |
+| `account.rotate`     | `sign_in`        | queued | fills a change-password or reset page with a new password               |
 
 `account.sign_in` takes a `tab`, an `account` and a `submit` element of the tab's latest snapshot.
 It returns the page after the submit and a `status`:
@@ -172,6 +175,61 @@ It returns the page after the submit and a `status`:
 A `filled` result carries the fill report, and tells the assistant to reset the password through its
 own mailbox for an entry it owns, or to ask the user for any other. A call whose page after the
 submit failed to load refuses with `FAILED`.
+
+### Signing up
+
+`account.sign_up` takes a `tab`, a `label`, a `username`, a `submit` element and optionally a
+`group` and `passwordRules`. The rules hold a `maxLength` from 8 to 64 and a `symbols` flag. With no
+rules the password has 24 characters with symbols. The assistant fills any other field, such as a
+name, with `computer.browser_fill` before it calls the tool.
+
+The `prepare` hook resolves the group, which is the default group when the call names none, and
+refuses with `BAD_RULES` for a `maxLength` outside 8 to 64, `UNKNOWN_GROUP` for a group no one named
+and the refusals of a sign-in that fit. The hook puts the tab's origin and the group in the hashed
+call. The entry's one origin is the tab's origin, and the entry is owned by the assistant.
+
+After the approval, the broker makes the password and writes the entry as `pending` before it sends
+the guest a fill frame, in the same transaction that checks the group is still the one the call was
+approved for. A group that changed since the approval refuses with `UNKNOWN_GROUP` and makes no
+entry. The frame fills the `username` role and every `new_password` field with the one password.
+When the computer never started the call, or the guest refused and says it filled no field, the page
+never saw the password, so the broker removes the entry and keeps the site's cookies. Any other
+outcome keeps the entry, because the page may hold the password and the site may have taken it: a
+refusal after the guest filled a field, a reply that never came, or a browser that threw. The result
+then names the entry, and the entry stays `pending`. The result of a fill that ran is the sign-in's,
+with the entry's `account` and its `state`. The state is `ready` for `signed_in` and `next_step`,
+and `pending` for `filled`, when the page stayed.
+
+### Rotating a password
+
+`account.rotate` runs on a change-password page or a reset page. It takes a `tab`, an `account`, a
+`submit` element and optionally `passwordRules`. It refuses with `NOT_OWN_ACCOUNT` on an entry that
+the assistant did not make, because a login name alone does not show where the site sends its reset
+mail. A page with a current-password field gets the entry's password in it, and every new-password
+field gets one new password. A reset page with no current-password field gets the new fields alone.
+
+When the page navigated, the result is `changed` and the new password replaces the entry's secret.
+When the page stayed, the result is `filled`, the entry keeps its old password, and the new one
+exists nowhere. The guard, the failure record and the page dump all dot out that discarded password.
+The result of `changed` and of `filled` names the `account`. The entry's new secret is written only
+while the entry is still at the version that the approval named, so an edit that the user made while
+the browser worked is never overwritten. `rotate` refuses `BAD_RULES` before any card, as `sign_up`
+does. A page can fake `changed` by navigating away from a refused password. The next sign-in then
+fails, and a reset through the assistant's mailbox puts the account right, so an entry holds one
+password.
+
+### Entries that wait for a sign-in
+
+An entry is `pending` between a sign-up that has not been seen to work and its first sign-in. A
+pending entry signs in like a ready one, and the first `account.sign_in` that reaches `signed_in` or
+`next_step` writes `vault.entry_ready` and makes it ready. The guard also dots out a pending entry's
+secret.
+
+A sweep runs every hour. It writes one `vault.entry_unsettled` record for each pending entry that
+waited longer than `pending_notice_after` with no sign-in, and never a second for one entry. That
+record raises a quiet [notice](../channels/notices.md), and the entry counts with the other items
+that wait. The notice's link opens the proposals page, and the user keeps or forgets the entry on
+the vault screen. nixie never forgets a filled entry on its own.
 
 ### What runs before the decision
 
@@ -196,15 +254,46 @@ The action queue runs the call, and the broker does these in order:
    `NO_FIELD`, `CROSS_ORIGIN_SUBMIT`, `TAB_GONE` or `FAILED`, and carries the report where it helps.
 4. The guest fills each role it finds, presses `submit` and reads the page after.
 
+See [the computer's fill op](computer.md#filling-a-sign-in-form) for the roles that each tool fills.
+
 An attempt that ends in a refusal keeps the refusal's code, its sentence and the fill report in the
 reason that the action records, so the assistant reads `CROSS_ORIGIN_SUBMIT` and why each field was
 skipped. A call that finds the computer busy or moving asks the queue to retry, and keeps what it
 expects of the page for the retry.
 
 Policy runs again before each attempt, and a deny wins. The attempt's scan of the form's request
-leaves the entry's own secret out when the request goes to one of the entry's origins, because the
-generic secret scan refuses every request that holds `password=`. A request to any other host is
-scanned whole.
+leaves the secrets of the fill out when the request goes to one of the entry's origins, scheme and
+port included, because the generic secret scan refuses every request that holds `password=`. A
+request to any other origin is scanned whole, and refused when it holds a secret of the fill, the
+new password of a rotate included, or any other secret of the vault, in the clear or as a form or a
+URL encodes it, with the hex digits of each escape in either case. The scan reads a form body one
+field per line once it has left the secret out, so an emptied password field does not run into the
+next field and read as a value.
+
+### Debugging a fill
+
+A fill that the guest refuses with a report, or that returns `filled`, writes an
+`account.fill_failed` record with the tool, the account, the origin, the outcome, the report and
+whether it holds a page dump. The report's URL and the field labels are erasable fields of the
+record. A page can echo a password into the report's URL, field names, IDs or labels, so the server
+runs the redaction pass over the whole record before it writes it.
+
+The broker asks the guest to `inspect` with `isDump` set, and writes the dump to
+`debug/fill/<sequence>.tar.zst` in the data folder, named by the sequence of the record, for a
+developer on the server to unpack. The dump holds the tab's MHTML snapshot with every frame, each
+frame's DOM, the accessibility tree, the URLs the page requested, the console log, the report and a
+screenshot, as [the page dump](computer.md#the-page-dump) says.
+
+The server runs the redaction pass over every text file before it writes the archive. Each vault
+secret it can read, and each password the fill held when it began, shows as dots, in the clear,
+percent-encoded with hex digits in either case, as a form encodes it, and escaped for JSON or HTML.
+The passwords the fill held cover a password a rotate discarded, and an old password that an edit
+replaced in the vault while the browser worked. The result of the call leaves out the same
+passwords. nixie keeps the newest `dumps_kept` dumps. Forgetting the `account.fill_failed` record
+deletes its dump, whether or not the vault is on, as [erasable fields](../core/erasable-fields.md)
+says, and the model never reads one. Forgetting an entry stays open while the vault is off, because
+the browser's cookies and storage for the entry's origins can only be cleared with it. The clear
+reaches the cookies of a parent domain that the browser sends to the origin.
 
 ### Policy and cards
 
@@ -212,9 +301,11 @@ scanned whole.
   `alwaysAskEffects`, and no [trust level](../policy/places.md#the-directory) allows it, just as
   none allows `spend`. `add_origin` therefore always asks and offers no "always allow", as
   [the decision point](../policy/decision-point.md#the-stages) says. A wrong origin would hand the
-  entry's password to another site.
-- A rule's `vaultGroups` field matches a `sign_in` or `add_origin` only on an entry in one of its
-  groups, by the entry's group short ID.
+  entry's password to another site. No trust level allows `account_create` either, so a `sign_up`
+  asks unless a rule allows it.
+- A rule's `vaultGroups` field matches a `sign_in`, `rotate` or `add_origin` only on an entry in one
+  of its groups, by the entry's group short ID. It matches a `sign_up` on the group the call names,
+  or the default group.
 - The card shows the entry's account ID, label, group name, username and origin, and "forgotten"
   once the entry is. The `add_origin` card shows the entry's origins beside the new one.
   `rule.list`, a mandate card and a rule's sentence show each group by its name.
@@ -227,8 +318,11 @@ scanned whole.
 ### Keeping the secret out of the model's reach
 
 The guard that the vault binds reads each live entry's secret, and skips forgotten and locked
-entries. It dots out a secret of any length, so a short password turns each of its occurrences into
-dots.
+entries. A locked secret is dotted as the [locked entries](../../design/queue/locked-entries.md)
+design says. The guard dots out a secret of any length, so a short password turns each of its
+occurrences into dots. It matches a secret in the clear, percent-encoded with hex digits in either
+case or a plus for a space, and escaped for JSON or HTML. An echo in any other form, such as base64,
+stays as the page wrote it.
 
 - Before a result of an `account.*` or `computer.*` tool reaches the model, the guard replaces each
   secret in its text with dots. A page that `computer.browser_open` stores is dotted before it is

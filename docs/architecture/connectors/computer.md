@@ -233,13 +233,13 @@ multiplies a point on the picture by 1280 divided by `width`. Each screenshot an
 result carries `focus`, which is `{ kind: 'browser', tab, url }`, `{ kind: 'terminal' }` or
 `{ kind: 'other' }`, and `isWatched`, which is `true` while a [watch](#watching) is open.
 
-While a device holds the desktop, 4 direct reads still run: `browser_read`, `browser_screenshot`,
-`screenshot` and `read_file`. A browser or screen scroll, a page open, a close, a download, a file
-write and a file export answer `TAKEN_OVER`, so the assistant never moves the person's view. A
-scroll is a direct read too, and it moves the view. A queued act stays pending, and the runner
-claims it after the hand-back, as [Taking over](#taking-over) says. A queued act that was prepared
-before a hold began, and runs after it ended, answers `SCREEN_CHANGED`, because the person may have
-moved the page or the focus.
+While a device holds the desktop, the direct calls that leave the view as it is still run, such as
+`browser_read`, `browser_screenshot`, `screenshot` and `read_file`. A direct call that moves the
+view or changes the files answers `TAKEN_OVER`, so the assistant never moves the person's view: a
+browser or screen scroll, a page open, a navigation, a reload, a close, a download, a file write and
+a file export. A queued act stays pending, and the runner claims it after the hand-back, as
+[Taking over](#taking-over) says. A queued act that was prepared before a hold began, and runs after
+it ended, answers `SCREEN_CHANGED`, because the person may have moved the page or the focus.
 
 The result of a screen act carries the picture of the desktop after the act, as a screenshot does.
 The connector's response holds the picture beside the result. The action runner seals its bytes as
@@ -527,34 +527,60 @@ until a take-over starts or the ask closes.
 
 ## Filling a sign-in form
 
-The browser guest answers 3 ops that only the `account.*` tools of the [vault](vault.md) send. The
+The browser guest answers 4 ops that only the `account.*` tools of the [vault](vault.md) send. The
 model never sends them.
 
 - `origin` returns the live origin and URL of a tab's top frame.
 - `inspect` returns a report of each field and frame the guest would consider, with the role it
-  gives each field and why it skips the rest. It holds no value, typed or filled.
-- `fill` takes the origin and URL that the server read, the values for the `username`, `email` and
-  `password` roles, and one submit element. The guest reads the fields and then the submit control,
-  and only then compares the live origin and URL with the server's, so a page that moved while it
-  read fills nothing. It fills nothing either when the submit element no longer holds its number,
-  when no field fits, or when a field that has a value sits in a frame of another origin or in a
-  form that posts to another origin: it refuses the whole fill, so no role is filled while another
-  is left out. It gives a role only to a visible, enabled input in a frame of the top frame's
-  origin, whose form posts to that origin or sits in no form, and in the submit control's form for
-  the top frame. It marks each control and checks that the page still holds the control it read
-  before it fills any. It then fills the fields, presses the submit control and replies with the
-  page after, the roles it filled, whether the page navigated and whether the new page holds a
-  password field in a frame of its own origin. A page that stays also returns the report.
+  gives each field and why it skips the rest. It holds no value, typed or filled. With `isDump` set,
+  it also returns a page dump, as [the page dump](#the-page-dump) says.
+- `fill` takes the origin and URL that the server read, a value for each role it fills, and one
+  submit element. The guest reads the fields and then the submit control, and only then compares the
+  live origin and URL with the server's, so a page that moved while it read fills nothing. It fills
+  nothing either when the submit element no longer holds its number, when no field fits, or when a
+  field that has a value sits in a frame of another origin or in a form that posts to another
+  origin: it refuses the whole fill, so no role is filled while another is left out. It gives a role
+  only to a visible, enabled input in a frame of the top frame's origin, whose form posts to that
+  origin or sits in no form, and in the submit control's form for the top frame. It tells a
+  current-password field from a new-password field among the fields of that form alone. It marks
+  each control and checks that the page still holds the control it read before it fills any. It then
+  fills the fields, presses the submit control and replies with the page after, the roles it filled,
+  whether the page navigated and whether the new page holds a password field in a frame of its own
+  origin. A page that stays also returns the report. A page that changes between 2 fields stops the
+  fill, and the guest presses nothing. Each refusal carries `hasFilled`, which is true once the
+  guest began to type into any field.
+- `clearSite` clears the cookies and storage of the origins it names. The vault sends it when it
+  forgets an entry.
 
 A page after the submit that Chromium failed to load counts as a refusal.
 
-For the `current_password` and `new_password` roles and the page dump, which are still to build,
-read [accounts and sign-in](../../design/queue/accounts.md).
+The roles are `username`, `email`, `password`, `current_password` and `new_password`:
+
+| Tool              | Roles it sends                        |
+| ----------------- | ------------------------------------- |
+| `account.sign_in` | `username` and `password`             |
+| `account.sign_up` | `username` and `new_password`         |
+| `account.rotate`  | `current_password` and `new_password` |
+
+No tool sends `email`. The guest gives the `username` value to an email field when the page asks for
+an email, and the other way round. `new_password` fills every new-password field with one value.
+
+A sign-up refusal removes the vault's pending entry only when `hasFilled` is false, because a page
+that got no field never saw the password. A refusal after any field was filled, or a reply that
+never came, keeps the entry pending, as [signing up](vault.md#signing-up) says.
 
 The browser's profile never saves a password or a card: the guest writes the preferences that turn
 off the password manager and autofill before each launch, and starts Chromium with its password
 store set to `basic`. The guest sends each request's method and URL on the first line of the text
 that the server scans.
+
+### The page dump
+
+The dump holds the tab's MHTML snapshot with every frame, each frame's DOM, the accessibility tree,
+the requested URLs, the console log, the report and a screenshot. The guest never edits the live
+page for the dump, so no script of the page sees it taken. It reads each frame's DOM from a detached
+copy in which every input's value reads as dots, and dots the accessibility tree's text values. The
+[vault](vault.md#debugging-a-fill) writes and redacts the dump.
 
 ## The checking proxy
 

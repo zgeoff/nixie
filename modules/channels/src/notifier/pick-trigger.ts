@@ -24,7 +24,7 @@ const loudBreakthrough = { level: 'loud', breaksThrough: true, isNew: true } as 
 const quietLower = { level: 'quiet', breaksThrough: false, isNew: false } as const;
 
 // The trigger of a record, or null when the record changes no notice. The kinds are the proposal,
-// action, spending-stop and computer hand-over records that change the items that wait.
+// action, spending-stop, computer hand-over and pending vault entry records that change the items that wait.
 export function pickTrigger(record: NoticeRecord): Trigger | null {
   return match(record.kind)
     .with('proposals.proposed', () =>
@@ -38,6 +38,8 @@ export function pickTrigger(record: NoticeRecord): Trigger | null {
     )
     .with('spend.stop_tripped', () => loudBreakthrough)
     .with('computer.handover_asked', () => loudRaise)
+    .with('vault.entry_unsettled', () => quietRaise)
+    .with('erasure.started', () => (record.payload['kind'] === 'vault_entry' ? quietLower : null))
     .with(
       'proposals.settled',
       'proposals.deferred',
@@ -47,6 +49,7 @@ export function pickTrigger(record: NoticeRecord): Trigger | null {
       'spend.stop_cleared',
       'computer.handover_closed',
       'computer.takeover_started',
+      'vault.entry_ready',
       () => quietLower,
     )
     .otherwise(() => null);

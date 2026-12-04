@@ -2,12 +2,17 @@
 
 nixie forgets text by destroying keys. Every free-text field of a record, such as message text, tool
 arguments or a tool result, sits in the record's erasable fields, encrypted under a key that belongs
-to that record alone. The one exception is a memory version's text, which is sealed under its item's
-key (see [Keys](#keys)). The keys live in a key store, a SQLite file of their own beside the
-database. Deleting a record's key leaves the record in the log with its envelope and payload, and
-its text unreadable in every copy of the database that exists, backups included. This is
-crypto-shredding, chosen for memory in [0007](../../decisions/0007-crypto-shredding.md).
-[The event log](./event-log.md) covers the record the fields belong to.
+to that record alone. The exceptions are:
+
+- A memory version's text is sealed under its item's key, as [Keys](#keys) says.
+- A vault entry's label and password never sit in a record. The key store holds each under a key of
+  its own, and the entry's records name only the two key IDs.
+
+The keys live in a key store, a SQLite file of their own beside the database. Deleting a record's
+key leaves the record in the log with its envelope and payload, and its text unreadable in every
+copy of the database that exists, backups included. This is crypto-shredding, chosen for memory in
+[0007](../../decisions/0007-crypto-shredding.md). [The event log](./event-log.md) covers the record
+the fields belong to.
 
 ## Keys
 
@@ -69,6 +74,10 @@ own forget also captures the arrival and the wakes that showed it.
 An entry of [the vault](../connectors/vault.md#forgetting-an-entry) forgets as the `vault_entry`
 kind. Its descriptor lists no erasable field, because the label and the password sit sealed under
 the entry's two keys, which the forget removes.
+
+The `account.fill_failed` record of a [failed fill](../connectors/vault.md#debugging-a-fill) lists
+the report's URL and the field labels as erasable fields. Its forget also deletes the page dump that
+the record names, whether or not the vault is on.
 
 ## The key store
 

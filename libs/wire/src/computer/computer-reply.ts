@@ -199,10 +199,19 @@ const fillReportSchema = z.strictObject({
   error: textSchema.nullable(),
 });
 
+// The files of a page dump, each as base64. The guest takes them from a copy of the page in which
+// every input reads as dots.
+const dumpSchema = z.strictObject({
+  files: z.array(z.strictObject({ name: textSchema, base64: textSchema })),
+});
+
 const inspectedReplySchema = z.strictObject({
   kind: z.literal('inspected'),
   ok: isOk,
   report: fillReportSchema,
+
+  // null unless the request asked for a dump
+  dump: dumpSchema.nullable(),
 });
 
 const filledReplySchema = z.strictObject({
@@ -238,6 +247,9 @@ const fillRefusedReplySchema = z.strictObject({
   reason: z.enum(fillRefusalReasons),
   origin: textSchema.nullable(),
 
+  // true once the browser began to type a value into any field, so the page may hold it
+  hasFilled: z.boolean(),
+
   // set for no_field, cross_origin_submit and failed
   report: fillReportSchema.nullable(),
 });
@@ -268,6 +280,7 @@ const writtenReplySchema = z.strictObject({
   isDiskNew: z.boolean(),
 });
 
+const clearedReplySchema = z.strictObject({ kind: z.literal('cleared'), ok: isOk });
 const closedReplySchema = z.strictObject({ kind: z.literal('closed'), ok: isOk });
 
 const failedReplySchema = z.strictObject({
@@ -292,6 +305,7 @@ export const computerReplySchema = z.discriminatedUnion('kind', [
   runReplySchema,
   fileReplySchema,
   writtenReplySchema,
+  clearedReplySchema,
   closedReplySchema,
   failedReplySchema,
   originReplySchema,
@@ -313,6 +327,8 @@ export type ComputerFocus = z.infer<typeof focusSchema>;
 export type ClickedElement = z.infer<typeof elementReplySchema>['element'];
 
 export type FillReport = z.infer<typeof fillReportSchema>;
+
+export type PageDump = z.infer<typeof dumpSchema>;
 
 export type FillReply = z.infer<typeof filledReplySchema> | z.infer<typeof fillRefusedReplySchema>;
 

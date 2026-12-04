@@ -25,12 +25,13 @@ export function buildTestField(overrides: Partial<RawField>): RawField {
 export function pickTestRoles(
   fields: RawField[],
   frameOrigin = 'https://site.test',
+  roles: readonly FillRole[] = ['username', 'email', 'password'],
 ): readonly FillRole[] {
   return pickFieldRoles({
     url: 'https://site.test/login',
     topOrigin: 'https://site.test',
     frames: [{ frameIndex: 0, origin: frameOrigin, fields }],
-    roles: ['username', 'email', 'password'],
+    roles,
     submit: { formKey: 0 },
   }).assignments.map((assignment) => assignment.role);
 }

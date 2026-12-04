@@ -3,8 +3,8 @@ import type { FeatureID } from '@heynixie/contract';
 import { featureIDs } from '@heynixie/contract';
 import type { AnyPartDeclaration, PartDeclaration, PartGraph, PartReader } from '../types';
 import { MissingPartError } from './missing-part-error';
-import { PartCycleError } from './part-cycle-error';
 import { PartNotStartedError } from './part-not-started-error';
+import { planPartOrder } from './plan-part-order';
 import { planParts } from './plan-parts';
 
 export interface PartGraphOptions {
@@ -29,47 +29,6 @@ export function startPartGraph<Values>(
     waitFor: (name) => state.getWaiter(name).promise,
     done,
   };
-}
-
-function planPartOrder<Values>(
-  declarations: readonly AnyPartDeclaration<Values>[],
-  leftOut: ReadonlySet<keyof Values>,
-): readonly AnyPartDeclaration<Values>[] {
-  const named = new Set(declarations.map((declaration) => declaration.name));
-
-  for (const declaration of declarations) {
-    for (const name of [...declaration.needs, ...(declaration.uses ?? [])]) {
-      if (!named.has(name) && !leftOut.has(name)) {
-        throw new MissingPartError(String(declaration.name), String(name));
-      }
-    }
-  }
-
-  const order: AnyPartDeclaration<Values>[] = [];
-  const pending = [...declarations];
-
-  while (pending.length > 0) {
-    order.push(...pending.splice(pickNextPart(pending, order), 1));
-  }
-
-  return order;
-}
-
-function pickNextPart<Values>(
-  pending: readonly AnyPartDeclaration<Values>[],
-  order: readonly AnyPartDeclaration<Values>[],
-): number {
-  const placed = new Set(order.map((declaration) => declaration.name));
-
-  const next = pending.findIndex((declaration) =>
-    declaration.needs.every((name) => placed.has(name)),
-  );
-
-  if (next === -1) {
-    throw new PartCycleError(pending.map((declaration) => String(declaration.name)));
-  }
-
-  return next;
 }
 
 interface GraphState<Values> {

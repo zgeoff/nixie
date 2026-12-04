@@ -3,15 +3,23 @@ import type { ErasureHandle } from '@heynixie/log/erasure';
 import type { WriteGuard } from '@heynixie/log/records';
 import { createVaultBackend } from './backend/create-vault-backend';
 import { readVaultDigest } from './binding/read-vault-digest';
+import { writeFillDump } from './dump/write-fill-dump';
+import { writeFillFailure } from './dump/write-fill-failure';
 import type { EntryFillRequest } from './entry/fill-entry';
 import { fillEntry } from './entry/fill-entry';
 import { forgetEntry } from './entry/forget-entry';
+import { makeSignUpGroupGuard } from './entry/make-sign-up-group-guard';
+import { makeVersionGuard } from './entry/make-version-guard';
+import { parseOrigins } from './entry/parse-origins';
 import { readEntries } from './entry/read-entries';
 import { readEntryFacts } from './entry/read-entry-facts';
 import { readEntryLabel } from './entry/read-entry-label';
+import { readSignUpGroup } from './entry/read-sign-up-group';
+import { removeEntry } from './entry/remove-entry';
 import type { VaultCredentials } from './entry/reveal-entry';
 import { revealEntry } from './entry/reveal-entry';
 import { writeEntryAdd } from './entry/write-entry-add';
+import { writeEntryReady } from './entry/write-entry-ready';
 import { writeEntryUpdate } from './entry/write-entry-update';
 import { writeOriginAdd } from './entry/write-origin-add';
 import type { VaultErasureRequest } from './erasure/start-vault-erasure';
@@ -24,6 +32,10 @@ import { writeGroupRemove } from './group/write-group-remove';
 import { createVaultGuard } from './guard/create-vault-guard';
 import { makeSecretHolderReader } from './guard/make-secret-holder-reader';
 import { sweepVaultKeys } from './seal/sweep-vault-keys';
+import { readEntryByAccount } from './store/read-entry-by-account';
+import { readEntryByID } from './store/read-entry-by-id';
+import { readUnsettledCount } from './sweep/read-unsettled-count';
+import { writePendingNotices } from './sweep/write-pending-notices';
 import type { VaultContext } from './types';
 
 // What the vault's procedures and the server use: the calls of the user, the backend that the
@@ -85,10 +97,57 @@ export interface VaultService {
 
   // hands the service the runner's handle for an entry, once the runner exists
   readonly bindForget: (handle: ErasureHandle<VaultErasureRequest>) => void;
+
+  // the group a sign-up lands in, or null when no group has the name it gives
+  readonly readSignUpGroup: (name: string | undefined) => ReturnType<typeof readSignUpGroup>;
+
+  // a write guard that passes only while the entry is still at the version the caller approved
+  readonly makeVersionGuard: typeof makeVersionGuard;
+
+  // a write guard that passes only while a sign-up still lands in the group the caller approved
+  readonly makeSignUpGroupGuard: typeof makeSignUpGroupGuard;
+
+  // turns a pending entry ready; false when the entry is not pending
+  readonly readyEntry: (account: string) => ReturnType<typeof writeEntryReady>;
+
+  // removes an entry that no site saw, such as the entry of a sign-up the guest refused before it
+  // filled a field. It keeps the site's cookies, because the page may hold a session.
+  readonly removeUnusedEntry: (account: string) => Promise<boolean>;
+
+  // writes a notice record for each pending entry that waited past `pending_notice_after`
+  readonly noticePending: () => ReturnType<typeof writePendingNotices>;
+
+  // how many pending entries a notice counts with the other items that wait
+  readonly readUnsettledCount: () => ReturnType<typeof readUnsettledCount>;
+
+  // writes a page dump that no record owns, such as the dump of an `account.inspect`, and returns
+  // its name
+  readonly writeDump: (
+    dump: Parameters<typeof writeFillDump>[1],
+    secrets: Parameters<typeof writeFillDump>[2]['secrets'],
+  ) => ReturnType<typeof writeFillDump>;
+
+  // writes the `account.fill_failed` record and its dump, with the secrets dotted out of both
+  readonly writeFillFailure: (
+    failure: Parameters<typeof writeFillFailure>[1],
+    secrets: Parameters<typeof writeFillFailure>[2],
+  ) => ReturnType<typeof writeFillFailure>;
+
+  // hands the service what clears a site's cookies and storage in the browser profile
+  readonly bindSiteClear: (clear: (origins: readonly string[]) => Promise<void>) => void;
+
+  // clears the cookies and storage of each origin of an entry, as part of its erasure; nothing for
+  // an entry that removeUnusedEntry took
+  readonly clearSite: (entryID: string) => Promise<void>;
 }
 
 export function createVaultService(context: VaultContext, store: VaultCredentials): VaultService {
-  const bound: { handle: ErasureHandle<VaultErasureRequest> | null } = { handle: null };
+  const bound: {
+    handle: ErasureHandle<VaultErasureRequest> | null;
+    clear: ((origins: readonly string[]) => Promise<void>) | null;
+  } = { handle: null, clear: null };
+
+  const keptSites = new Set<string>();
 
   return {
     context,
@@ -113,6 +172,36 @@ export function createVaultService(context: VaultContext, store: VaultCredential
     guard: createVaultGuard(makeSecretHolderReader(context.log)),
     bindForget: (handle) => {
       bound.handle = handle;
+    },
+    readSignUpGroup: (name) => readSignUpGroup(context.log.writer.db, name),
+    makeVersionGuard,
+    makeSignUpGroupGuard,
+    readyEntry: (account) => writeEntryReady(context, account),
+    removeUnusedEntry: async (account) => {
+      const row = await readEntryByAccount(context.log.writer.db, account);
+
+      if (row !== undefined) {
+        keptSites.add(row.entry_id);
+      }
+
+      return removeEntry(context, bound.handle, account);
+    },
+    noticePending: () => writePendingNotices(context),
+    readUnsettledCount: () => readUnsettledCount(context.log.writer.db),
+    writeDump: (dump, secrets) =>
+      writeFillDump(context, dump, { name: crypto.randomUUID(), secrets }),
+    writeFillFailure: (failure, secrets) => writeFillFailure(context, failure, secrets),
+    bindSiteClear: (clear) => {
+      bound.clear = clear;
+    },
+    clearSite: async (entryID) => {
+      const row = await readEntryByID(context.log.writer.db, entryID);
+
+      if (row === undefined || bound.clear === null || keptSites.has(entryID)) {
+        return;
+      }
+
+      await bound.clear(parseOrigins(row.origins));
     },
   };
 }

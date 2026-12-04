@@ -87,9 +87,19 @@ const inspectSchema = z.strictObject({
   op: z.literal('inspect'),
   tab: z.string(),
   kind: z.enum(['password']),
+
+  // true asks for the page dump of the tab beside the report
+  isDump: z.boolean(),
 });
 
-export const fillRoles = ['username', 'email', 'password'] as const;
+export const fillRoles = [
+  'username',
+  'email',
+  'password',
+  'current_password',
+  'new_password',
+] as const;
+
 export const fillRoleSchema = z.enum(fillRoles);
 
 // The server sends it over the guest's private channel; no tool sends or reads it. The guest fills
@@ -153,6 +163,10 @@ const takeoverBeginSchema = z.strictObject({ op: z.literal('takeoverBegin') });
 // A hold on the desktop ends: the guest answers with the sites the browser showed and the window in
 // focus, and stops the list
 const takeoverEndSchema = z.strictObject({ op: z.literal('takeoverEnd') });
+
+// Clears the cookies and the storage that each origin holds in the browser profile, as the forget
+// of an account entry does
+const clearSiteSchema = z.strictObject({ op: z.literal('clearSite'), origins: stringListSchema });
 const closeSchema = z.strictObject({ op: z.literal('close'), tab: z.string() });
 
 const downloadSchema = z.strictObject({
@@ -196,6 +210,7 @@ export const computerRequestSchema = z.discriminatedUnion('op', [
   originSchema,
   inspectSchema,
   fillRequestSchema,
+  clearSiteSchema,
   closeSchema,
   downloadSchema,
   runSchema,

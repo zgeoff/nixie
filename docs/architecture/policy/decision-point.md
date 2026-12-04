@@ -96,14 +96,15 @@ A pattern with a `*` never gives the `task` or `rule` permission to an email add
 domain such as `*@example.org` covers no recipient. Only an exact address holds that trust.
 
 At stage 7 a call is allowed when every destination has an entry that allows the call's effects: a
-place at `act` or `self` allows any effect except `spend` and `account_origin`, and a place at
-`read` allows a call that only reads or fetches. `account_origin` adds an origin to a
+place at `act` or `self` allows any effect except `spend`, `account_origin` and `account_create`,
+and a place at `read` allows a call that only reads or fetches. `account_origin` adds an origin to a
 [vault](../connectors/vault.md#signing-in) entry, and a wrong origin would hand the entry's password
-to another site, so that call always reaches the user. A call with no destination never passes this
-way. A tool can declare `requiresDestination`, as a click or typing on the desktop does. When the
-window such a call lands on names no destination, neither a place nor a rule allows it. The decision
-records the places that allowed it, and a call that an `act` place allowed with an acting effect
-writes one `places.acted` record for each such place.
+to another site, so that call always reaches the user. `account_create` signs the assistant up for
+an account, so no place allows it either, and only a rule can. A call with no destination never
+passes this way. A tool can declare `requiresDestination`, as a click or typing on the desktop does.
+When the window such a call lands on names no destination, neither a place nor a rule allows it. The
+decision records the places that allowed it, and a call that an `act` place allowed with an acting
+effect writes one `places.acted` record for each such place.
 
 A destination with no permission asks at stage 5 unless consent covers it. A call reads the places
 of its own snapshot with the level that snapshot holds, so a place removed since still covers a

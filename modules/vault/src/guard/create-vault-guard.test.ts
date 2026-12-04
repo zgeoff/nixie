@@ -95,3 +95,37 @@ test('it dots out a secret of 3 characters', async () => {
 
   expect([added.kind, redacted]).toStrictEqual(['added', { text: 'typed ••••••••' }]);
 });
+
+test.each([
+  { title: 'percent-encoded', render: (secret: string) => encodeURIComponent(secret) },
+  {
+    title: 'percent-encoded in lower case',
+    render: (secret: string) =>
+      encodeURIComponent(secret).replaceAll(/%[0-9A-F]{2}/gu, (escape) => escape.toLowerCase()),
+  },
+  {
+    title: 'form-encoded',
+    render: (secret: string) => new URLSearchParams({ x: secret }).toString().slice(2),
+  },
+  { title: 'escaped for HTML', render: (secret: string) => secret.replaceAll('&', '&amp;') },
+])('it dots out the secret of a result that carries it $title', async (row) => {
+  const api = await startTestVault();
+
+  const password = 'Zk3&plain pass#77';
+
+  await writeEntryAdd(api.vault.context, {
+    label: 'library card',
+    origins: ['https://library.example.org'],
+    username: 'nix@example.net',
+    password,
+    group: undefined,
+    isAssistantOwned: false,
+    guard: () => Promise.resolve(true),
+  });
+
+  const redacted = await api.vault.guard.redactResult({
+    text: `GET https://elsewhere.example.net/?p=${row.render(password)}`,
+  });
+
+  expect(redacted).toStrictEqual({ text: 'GET https://elsewhere.example.net/?p=••••••••' });
+});

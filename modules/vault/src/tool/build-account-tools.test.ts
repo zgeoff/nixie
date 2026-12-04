@@ -261,6 +261,29 @@ test('it dots out the password a page echoes in the text of its page after', asy
   expect(JSON.stringify(response)).not.toContain(ctx.password);
 });
 
+test('it dots out the password a page echoes after the vault password changed during the sign-in', async () => {
+  const ctx = await setupTest();
+  const prepared = await ctx.prepareReady('account.sign_in', ctx.signInInput);
+
+  ctx.guest.state.answerFill = async () => {
+    await ctx.api.vault.updateEntry({
+      account: ctx.signInInput.account,
+      group: undefined,
+      password: 'Edited-by-the-user-5521',
+      guard: () => Promise.resolve(true),
+    });
+
+    return {
+      ...ctx.signedIn,
+      page: { ...ctx.signedIn.page, text: `You typed ${ctx.password} just now` },
+    };
+  };
+
+  const response = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
+
+  expect(JSON.stringify(response)).not.toContain(ctx.password);
+});
+
 test('it shows dots in place of the password in a result that the guard redacts', async () => {
   const ctx = await setupTest();
 
@@ -387,6 +410,7 @@ test.each([
     ok: false,
     reason: row.reason,
     origin: 'https://library.example.org',
+    hasFilled: false,
     report: null,
   };
 
@@ -399,6 +423,34 @@ test.each([
 
   expect(ctx.readFills()).toHaveLength(1);
 });
+
+test.each([
+  { reason: 'origin_mismatch', hasFilled: false, says: 'so nothing was filled' },
+  { reason: 'page_changed', hasFilled: false, says: 'so nothing was filled' },
+  { reason: 'stale_element', hasFilled: false, says: 'so nothing was filled' },
+  { reason: 'origin_mismatch', hasFilled: true, says: 'so the fill stopped before the submit' },
+  { reason: 'page_changed', hasFilled: true, says: 'so the fill stopped before the submit' },
+  { reason: 'stale_element', hasFilled: true, says: 'so the fill stopped before the submit' },
+] as const)(
+  'it says "$says" when the guest refuses with $reason and hasFilled $hasFilled',
+  async (row) => {
+    const ctx = await setupTest();
+    const prepared = await ctx.prepareReady('account.sign_in', ctx.signInInput);
+
+    ctx.guest.state.fillReply = {
+      kind: 'fill-refused',
+      ok: false,
+      reason: row.reason,
+      origin: 'https://library.example.org',
+      hasFilled: row.hasFilled,
+      report: null,
+    };
+
+    const response = await ctx.runApproved('account.sign_in', ctx.signInInput, prepared);
+
+    expect(response).toMatchObject({ kind: 'refused', reason: expect.stringContaining(row.says) });
+  },
+);
 
 test('it keeps the fill report in the reason of a refusal', async () => {
   const ctx = await setupTest();
@@ -416,6 +468,7 @@ test('it keeps the fill report in the reason of a refusal', async () => {
     ok: false,
     reason: 'no_field',
     origin: 'https://library.example.org',
+    hasFilled: false,
     report,
   };
 
@@ -679,7 +732,7 @@ test('it adds no origin when the entry changed after the approval', async () => 
   ]);
 });
 
-test('it declares sign_in and add_origin queued, and add_origin with the effect that always asks', async () => {
+test('it declares the sign-in tools queued, and add_origin with the effect that always asks', async () => {
   const ctx = await setupTest();
 
   const declared = ctx.accounts.tools.map((tool) => [
@@ -692,6 +745,8 @@ test('it declares sign_in and add_origin queued, and add_origin with the effect 
     ['account.list', 'direct', ['note']],
     ['account.inspect', 'direct', ['read']],
     ['account.sign_in', 'queued', ['sign_in']],
+    ['account.sign_up', 'queued', ['account_create']],
+    ['account.rotate', 'queued', ['sign_in']],
     ['account.add_origin', 'queued', ['account_origin']],
   ]);
 });
@@ -701,6 +756,7 @@ test('it hands the guest an inspect request and returns its report', async () =>
 
   ctx.guest.state.fillReply = {
     kind: 'inspected',
+    dump: null,
     ok: true,
     report: { url: 'https://library.example.org/login', frames: [], fields: [], error: null },
   };

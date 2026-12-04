@@ -23,6 +23,12 @@ interface VaultEntryTable {
   // advances when a forget begins, so a binding made before it never matches again
   readonly removal_counter: number;
   readonly updated_sequence: number;
+
+  // when the entry was added, in epoch milliseconds; null for an entry added before the column
+  readonly created_at: number | null;
+
+  // 1 once the notice for a pending entry went out
+  readonly is_noticed: number;
 }
 
 interface VaultGroupTable {

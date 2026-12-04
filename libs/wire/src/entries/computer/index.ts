@@ -6,6 +6,7 @@ export type {
   FillRefusalReason,
   FillReply,
   FillReport,
+  PageDump,
   TakeoverNow,
   TakeoverTab,
 } from '../../computer/computer-reply';

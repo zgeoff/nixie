@@ -18,6 +18,9 @@ export interface EntryAddRequest {
   readonly password: string;
   readonly group: string | undefined;
   readonly isAssistantOwned: boolean;
+
+  // 'pending' for a sign-up's entry; an entry added with none is ready
+  readonly state?: 'pending';
   readonly guard: WriteGuard;
 }
 
@@ -90,6 +93,7 @@ export async function writeEntryAdd(
               isAssistantOwned: request.isAssistantOwned,
               origins: [...request.origins],
               username: request.username,
+              ...(request.state === undefined ? {} : { state: request.state }),
               placeID,
               labelKeyID,
               secretKeyID,

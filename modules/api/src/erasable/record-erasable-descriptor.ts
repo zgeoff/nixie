@@ -7,6 +7,7 @@ export const recordErasableDescriptor = {
   recordKinds: {
     erasable: [],
     forgettable: [
+      'account.fill_failed',
       'action.outcome',
       'action.queued',
       'action.reconcile_checked',

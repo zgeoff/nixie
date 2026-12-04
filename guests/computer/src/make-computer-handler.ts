@@ -26,6 +26,7 @@ export function makeComputerHandler(handlers: ComputerHandlers): ComputerHandler
         'origin',
         'inspect',
         'fill',
+        'clearSite',
         'close',
         'download',
         'desktopShot',

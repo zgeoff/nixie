@@ -3,9 +3,10 @@
 - **Status:** agreed. The first slice is built and described in
   [the credential store](../../../architecture/connectors/credentials.md): the file backend, the
   resolver, the fetcher, the model grant, the fingerprint and the own-value set, with the search,
-  image, spend, owner and model credentials on them. The rest is not built: bindings with a removal
-  counter, `exchange`, `refresh`, the database and vault backends, Disconnect, the statuses,
-  `pairing`, `stream` and the mail and phone entries.
+  image, spend, owner and model credentials on them. Bindings with a removal counter, `exchange`,
+  `refresh`, the database backend and the [vault](../../../architecture/connectors/vault.md) backend
+  are built too. The rest is not built: Disconnect, the statuses, `pairing`, `stream` and the mail
+  and phone entries.
 - Decisions: [0003](../../../decisions/0003-sdk-placement.md), which puts the model loop in a
   sandbox, so its model credential reaches it through a grant
 
@@ -21,9 +22,7 @@ result, a prompt, a log or a record in clear.
 Build the rest of this design's work items from it and the built
 [configuration and secrets](../../../architecture/deployment/configuration.md) it replaces.
 Disconnect, the statuses, `pairing`, `stream` and a fetcher with no credential come with their first
-callers; the database backend comes with the
-[Google connections](../../../architecture/connectors/google-connections.md), and the vault backend
-with the [vault](../../queue/accounts.md).
+callers.
 
 ## Shape
 
@@ -80,7 +79,7 @@ type CredentialQuery =
 // which accept only [\w-] today, accept more.
 const deploymentReference = z.string().regex(/^deployment:.+$/);
 
-// The owner's name and pronouns are settings the prompt needs, not credentials.
+// Your name and pronouns are settings the prompt needs, not credentials.
 readSetting('deployment:owner-name'); // → 'Sam'
 
 type CredentialRef =
@@ -96,10 +95,10 @@ type CredentialRef =
 - The class picks the group: `model` reads `model_credentials`, `connector` reads
   `connector_credentials`, and `setting` reads `settings`. A missing model entry resolves to `null`,
   because the sandbox host holds that credential, as today.
-- `settings` keeps the owner's name and pronouns, which `readSetting` returns, and the spend
-  gateway's token, which resolves with the `setting` class and registers as a static credential.
-  Both stay in `settings` so no deployment's secrets file changes. The spend token joins every scan
-  for your own values, whatever the filter leaves out of `settings`.
+- `settings` keeps your name and pronouns, which `readSetting` returns, and the spend gateway's
+  token, which resolves with the `setting` class and registers as a static credential. Both stay in
+  `settings` so no deployment's secrets file changes. The spend token joins every scan for your own
+  values, whatever the filter leaves out of `settings`.
 - Of the 7 hand-written resolvers, the search, image, spend, owner and model ones go.
 - A tool takes a short ID, and the module that owns the record maps it to the UUID before it calls
   the store. The store never sees a short ID, and the model never sees a UUID.
@@ -205,12 +204,13 @@ interface FetchOptions {
   value is sealed under a key of its own. `exchange` runs an OAuth token exchange and `refresh` a
   refresh: each puts the client secret and any PKCE verifier in the request body itself, so no
   connector holds either.
-- **Vault.** The vault's records and projection, as the [vault](../../queue/accounts.md) design sets
-  out. `fill` types a value into the browser guest's fill frame, and `reveal` returns a value to a
-  signed-in device after a passkey check. A vault value leaves the server through these 2 methods
-  only. A password rotation is a fill of the new value. An entry holds one password, and a mail
-  reset recovers a rotation the site didn't keep, as [the vault design](../../queue/accounts.md)
-  sets out.
+- **Vault.** The vault's records and projection, as
+  [the vault](../../../architecture/connectors/vault.md) sets out. `fill` types a value into the
+  browser guest's fill frame, and `reveal` returns a value to a signed-in device after a passkey
+  check. A vault value leaves the server through these 2 methods only. A password rotation is a fill
+  of the new value. An entry holds one password, and a mail reset recovers a rotation the site
+  didn't keep, as [the vault](../../../architecture/connectors/vault.md#rotating-a-password) sets
+  out.
 
 ### The fetcher
 
@@ -287,8 +287,9 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
 - Every scan for your own values reads one live set. Each backend adds a value to the set when it
   loads or changes the value, and removes it when the credential is forgotten. The loader adds the
   top-level secrets too. Each value carries its group and entry name, so each scan keeps its own
-  filter: `secret_own_values` and its minimum length as today, which leave out `settings` by
-  default.
+  filter. The turn-input search, the web fetch scan and the computer scan keep `secret_own_values`
+  and its minimum length, which leave out `settings` by default. The tool-result scan has no minimum
+  length (see [Constraints](#constraints)).
 - The turn-input search, the web fetch scan, the computer scan and the vault's redaction pass read
   the set at each scan, not at start.
 - A scan that cuts a value from a response puts `[secret removed]` in its place, so the model sees
@@ -335,9 +336,9 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   connection by its short ID.
 - A `forgotten` credential never shows to the model by name. **Why:** a line would carry its label,
   which defaults to the account address, into every later session. A session open when the forget
-  starts gets one line with no name: "A connection was removed by the owner."
-- A `needs_consent` file credential's line tells the model that the owner must fix the value in the
-  secrets file and restart nixie, because no consent flow can change it.
+  starts gets one line with no name: "A connection was removed by the user."
+- On the line for a `needs_consent` file credential, nixie tells the model that you must fix the
+  value in the secrets file and restart nixie, because no consent flow can change it.
 
 ### Disconnect, forget and rotation
 
@@ -345,7 +346,7 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   restart never reconnects it, and nixie never touches the value in the secrets file. Reconnect is a
   checked action, and waits until the disconnect's sandbox replacements finish.
 - A disconnect or a forget during a turn whose sandbox holds a grant of the credential stops that
-  turn at once. The next turn's context says that the owner disconnected a key.
+  turn at once. In the next turn's context, nixie tells the model that you disconnected a key.
 - Disconnect and forget replace every live sandbox that holds a grant of the credential, because a
   broker grant can't be withdrawn from a running sandbox. A grant record with no reference, written
   before this design, counts as a grant of every credential of its profile. The start resumes a
@@ -403,9 +404,9 @@ await readFingerprint(value, fingerprintKey); // → 'a3f09c1e'
   sandbox holds a grant of the same name.
 - A removal ends only when every sandbox that held a grant of the credential is destroyed. A failed
   destroy keeps the removal open and retried, across restarts, and the client shows it as pending.
-- Every tool result passes a scan of every value in the live set, with no filter but the minimum
-  length and the exclusion of the user's name and pronouns, before it reaches the model. A connector
-  that returns another credential's value has it cut, as the fetcher cuts its own.
+- Every tool result passes a scan of every value in the live set but your name and pronouns,
+  whatever a value's length, before it reaches the model. A connector that returns another
+  credential's value has it cut, as the fetcher cuts its own.
 - A secret you enter for a service, such as a mail account's app password, lives in the database
   backend with its connection. The vault holds only your own logins and cards.
 - Each backend keeps its own storage shape. The database backend keeps values in plain tables, so no

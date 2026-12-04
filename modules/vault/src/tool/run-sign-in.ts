@@ -4,7 +4,9 @@ import { z } from 'zod';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
 import { pickFillResult } from './pick-fill-result';
+import { redactHeldSecrets } from './redact-held-secrets';
 import { refuseAccount } from './refuse-account';
+import { writeFillFailureRecord } from './write-fill-failure-record';
 
 const signInArguments = z.object({
   tab: z.string().min(1),
@@ -35,10 +37,15 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
 
   const filled = await run.options.service.fillEntry(
     { account: input.account, expectedVersion: run.expectation.version },
-    (secret) =>
-      run.options.computer.computer.call({
+    async (secret) => ({
+      secret,
+      called: await run.options.computer.computer.call({
         timeoutMs: fillTimeoutMs,
-        ...buildFillScans(run.scans, secret, entry.origins),
+        ...buildFillScans(run.scans, {
+          secrets: [secret],
+          origins: entry.origins,
+          guard: run.options.service.guard,
+        }),
         request: {
           op: 'fill',
           tab: run.guestTab,
@@ -53,6 +60,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
           submit: { element: input.submit },
         },
       }),
+    }),
   );
 
   if (filled.kind === 'not_found') {
@@ -66,10 +74,11 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  const sorted = sortCallResult(filled.result);
+  const held = [filled.result.secret];
+  const sorted = sortCallResult(filled.result.called);
 
   if (sorted.kind === 'refused') {
-    return sorted.result;
+    return redactHeldSecrets(sorted.result, held);
   }
 
   if (sorted.reply.kind !== 'filled' && sorted.reply.kind !== 'fill-refused') {
@@ -79,11 +88,27 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
     );
   }
 
-  return pickFillResult(sorted.reply, {
-    tab: input.tab,
+  await writeFillFailureRecord(run, {
+    tool: 'account.sign_in',
     account: input.account,
-    isAssistantOwned: entry.isAssistantOwned,
-    isMailOn: run.options.isMailOn,
-    ownerName: run.options.ownerName,
+    reply: sorted.reply,
+    heldSecrets: held,
   });
+
+  // the first sign-in that the site took makes a pending entry ready
+  if (sorted.reply.ok && sorted.reply.isNavigated && entry.state === 'pending') {
+    await run.options.service.readyEntry(input.account);
+  }
+
+  return redactHeldSecrets(
+    pickFillResult(sorted.reply, {
+      tool: 'account.sign_in',
+      tab: input.tab,
+      account: input.account,
+      isAssistantOwned: entry.isAssistantOwned,
+      isMailOn: run.options.isMailOn,
+      ownerName: run.options.ownerName,
+    }),
+    held,
+  );
 }

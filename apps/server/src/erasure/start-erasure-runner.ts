@@ -17,7 +17,7 @@ import type { ExpiryRequest, LogIndexErasure } from '@heynixie/memory';
 import { buildTextErasable, phoneTextErasableDescriptor } from '@heynixie/phone';
 import { readCleanedTaskIDs } from '@heynixie/sessions/runner';
 import { waitAtFaultPoint } from '@heynixie/tasks/runner';
-import { buildVaultErasable, vaultEntryErasableDescriptor } from '@heynixie/vault';
+import { buildVaultErasable, removeFillDump, vaultEntryErasableDescriptor } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import type { ServerPartValues } from '../part/server-part-values';
 import { makeStopWork } from '../server/make-stop-work';
@@ -28,6 +28,7 @@ import type {
   ConversationErasureRequest,
 } from './build-conversation-erasable';
 import { buildConversationErasable } from './build-conversation-erasable';
+import { clearVaultSite } from './clear-vault-site';
 import { collectCleanedCauses } from './collect-cleaned-causes';
 
 // What the runner takes of the server's parts and of the started parts, so a test supplies each
@@ -48,7 +49,9 @@ export interface ErasureRunnerValues {
   readonly sandbox_runner: Pick<ServerPartValues['sandbox_runner'], 'cleanupSessions'>;
   readonly memory: Pick<ServerPartValues['memory'], 'finishEvidencePurges'>;
   readonly phone: Pick<ServerPartValues['phone'], 'bindForget'>;
-  readonly vault: { readonly service: Pick<ServerPartValues['vault']['service'], 'bindForget'> };
+  readonly vault: {
+    readonly service: Pick<ServerPartValues['vault']['service'], 'bindForget' | 'clearSite'>;
+  };
   readonly api_gate: Pick<ServerPartValues['api_gate'], 'close'>;
   readonly log_index: LogIndexErasure;
 }
@@ -133,6 +136,7 @@ export function startErasureRunner(
     ...buildVaultErasable({
       removeCredential: (ref) =>
         parts.vaultSlot.isBound() ? parts.credentials.store.removeVault(ref) : Promise.resolve(),
+      clearSite: (entryID) => clearVaultSite(reader.find('vault'), entryID),
     }),
   });
 
@@ -143,7 +147,9 @@ export function startErasureRunner(
   const forgets = {
     record: runner.register({
       ...recordErasableDescriptor,
-      ...buildRecordErasable(parts.apiContext, logIndex),
+      ...buildRecordErasable(parts.apiContext, logIndex, (sequence) =>
+        removeFillDump({ log: parts.apiContext.log }, sequence),
+      ),
     }),
     image: runner.register({ ...imageErasableDescriptor, ...buildImageErasable(parts.apiContext) }),
   };

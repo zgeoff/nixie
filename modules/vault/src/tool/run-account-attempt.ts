@@ -2,13 +2,16 @@ import { makeActionScans, refuseTabGone } from '@heynixie/connectors/computer';
 import type { ActionAttempt, ProviderResponse } from '@heynixie/connectors/connector';
 import { CredentialRemovedError } from '@heynixie/credentials';
 import type { DirectResult } from '@heynixie/tools/definition';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { AccountToolOptions } from './account-tool-options';
 import type { AttemptRun } from './attempt-run';
 import { formatRefusalReason } from './format-refusal-reason';
 import { refuseAccount } from './refuse-account';
 import { runAddOrigin } from './run-add-origin';
+import { runRotate } from './run-rotate';
 import { runSignIn } from './run-sign-in';
+import { runSignUp } from './run-sign-up';
 
 const refusalSchema = z.object({
   code: z.string(),
@@ -44,7 +47,10 @@ export async function runAccountAttempt(
   return { kind: 'refused', reason };
 }
 
-const accountArguments = z.object({ tab: z.string().min(1), account: z.string().min(1) });
+const accountArguments = z.object({
+  tab: z.string().min(1),
+  account: z.string().min(1).optional(),
+});
 
 async function runAttempt(
   options: AccountToolOptions,
@@ -74,12 +80,16 @@ async function runAttempt(
   };
 
   try {
-    return attempt.tool === 'account.sign_in' ? await runSignIn(run) : await runAddOrigin(run);
+    return await match(attempt.tool)
+      .with('account.sign_in', () => runSignIn(run))
+      .with('account.sign_up', () => runSignUp(run))
+      .with('account.rotate', () => runRotate(run))
+      .otherwise(() => runAddOrigin(run));
   } catch (error) {
     if (error instanceof CredentialRemovedError) {
       return refuseAccount(
         'ENTRY_CHANGED',
-        `${parsed.account} was forgotten after it was approved, so nothing was filled. Ask again`,
+        `${parsed.account ?? 'the account'} was forgotten after it was approved, so nothing was filled. Ask again`,
       );
     }
 

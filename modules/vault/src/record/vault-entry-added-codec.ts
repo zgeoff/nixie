@@ -16,6 +16,9 @@ export const vaultEntryAddedCodec = defineRecordCodec(
 
     // the trusted place of the first origin's site, which a card entry has none of
     placeID: z.string().nullable().exactOptional(),
+
+    // 'pending' for a sign-up's entry, which no sign-in has taken yet; a record without it is ready
+    state: z.enum(['pending', 'ready']).exactOptional(),
     labelKeyID: z.string(),
     secretKeyID: z.string(),
   }),

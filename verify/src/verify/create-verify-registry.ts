@@ -295,6 +295,16 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.signInToAccount, input),
     })
     .action({
+      name: 'sign-up-for-account',
+      summary:
+        "Send the owner message that asks the assistant to sign up for the garden forum, and queue the scripted model turn: open the harness's /join page, call account.sign_up with the label `garden forum`, then the closing reply --text. Needs a start with NIXIE_VERIFY_VAULT=1",
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.signUpForAccount.input,
+      data: controlRoutes.signUpForAccount.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.signUpForAccount, input),
+    })
+    .action({
       name: 'use-computer',
       summary:
         "Send the owner message and queue the scripted model turn that uses the assistant's browser (--kind browser: opens the harness page; --kind browser-two-tabs: opens it and its next page in 2 tabs; --kind browser-navigate: sends the open tab to the harness's next page and reloads it; --kind fetch-and-open: fetches the harness page with web.fetch, then opens it), shell (--kind shell: writes a file and reads it back), shell-processes (--kind shell-processes: runs ps -e in the shell, which waits for approval) or screen (--kind screen: takes a screenshot of the desktop and clicks its middle), with the closing reply --text",

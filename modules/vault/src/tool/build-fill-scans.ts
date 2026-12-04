@@ -1,27 +1,74 @@
-import type { makeActionScans } from '@heynixie/connectors/computer';
+import type { SecretGuard, makeActionScans } from '@heynixie/connectors/computer';
+import { buildSecretPattern } from '../guard/build-secret-pattern';
 
 type Scans = ReturnType<typeof makeActionScans>;
 
-// The scans for the fill, with the entry's own secret left out of a request to one of the entry's
-// origins, because the page's form posts the secret there and the generic secret scan would refuse
-// every sign-in. The request line that opens the guest's text, or the Host header of the proxy's, names the host. A request to any other host, and every other secret, goes through the scan whole.
-export function buildFillScans(scans: Scans, secret: string, origins: readonly string[]): Scans {
-  const hosts = new Set(origins.map((origin) => URL.parse(origin)?.host ?? ''));
+export interface FillScanFacts {
+  // the secrets that the fill types, which the form posts to the entry's own origins
+  readonly secrets: readonly string[];
+  readonly origins: readonly string[];
+
+  // every secret of the vault, the entries other than this one included
+  readonly guard: SecretGuard;
+}
+
+const heldReason =
+  'the request holds a secret of the vault to a site that is none of its account’s origins, so it was not sent';
+
+// The scans for the fill. A request to one of the entry's origins may carry the fill's secrets, so
+// they are left out before the generic scan. Any other request is refused when it holds a secret
+// of the fill or of the vault. The proxy's Host header names an http origin.
+export function buildFillScans(scans: Scans, facts: FillScanFacts): Scans {
+  const pattern = buildSecretPattern(facts.secrets);
+
+  const origins = new Set(facts.origins.map((origin) => URL.parse(origin)?.origin ?? ''));
 
   return {
     scan: scans.scan,
-    scanText: (text) =>
-      isForOrigin(text, hosts) ? scans.scanText(text.replaceAll(secret, '')) : scans.scanText(text),
+    scanText: async (text) => {
+      const isOwn = origins.has(pickRequestOrigin(text));
+      const checked = isOwn ? removeSecrets(text, pattern) : text;
+
+      const verdict = await scans.scanText(checked);
+
+      if (verdict.kind === 'refuse') {
+        return verdict;
+      }
+
+      const redacted = await facts.guard.redactResult({ text: checked });
+
+      const isVaultSecretHeld = redacted['text'] !== checked;
+      const isFillSecretHeld = !isOwn && pattern !== null && text.search(pattern) !== -1;
+
+      return isVaultSecretHeld || isFillSecretHeld
+        ? { kind: 'refuse', reason: heldReason }
+        : verdict;
+    },
   };
 }
 
-function isForOrigin(text: string, hosts: ReadonlySet<string>): boolean {
+function pickRequestOrigin(text: string): string {
   const lines = text.split('\n');
   const requestLine = lines[0] ?? '';
-  const requestHost = URL.parse(requestLine.slice(requestLine.indexOf(' ') + 1).trim())?.host;
+  const requestOrigin = URL.parse(requestLine.slice(requestLine.indexOf(' ') + 1).trim())?.origin;
+
+  if (requestOrigin !== undefined && requestOrigin !== 'null') {
+    return requestOrigin;
+  }
+
   const hostLine = lines.find((line) => line.toLowerCase().startsWith('host:'));
   const headerHost = hostLine?.slice('host:'.length).trim();
-  const host = requestHost === undefined || requestHost === '' ? (headerHost ?? '') : requestHost;
 
-  return hosts.has(host);
+  return headerHost === undefined ? '' : (URL.parse(`http://${headerHost}`)?.origin ?? '');
+}
+
+function removeSecrets(text: string, pattern: RegExp | null): string {
+  const bare = pattern === null ? text : text.replace(pattern, '');
+
+  // a form body's next field would read as part of an emptied password's value
+  const bodyStart = bare.indexOf('\n\n');
+
+  return bodyStart === -1
+    ? bare
+    : `${bare.slice(0, bodyStart)}${bare.slice(bodyStart).replaceAll('&', '\n')}`;
 }

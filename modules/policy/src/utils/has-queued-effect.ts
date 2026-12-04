@@ -7,6 +7,7 @@ const queuedEffects: ReadonlySet<Effect> = new Set([
   'spend',
   'sign_in',
   'account_origin',
+  'account_create',
   'device',
   'computer_run',
   'install_package',

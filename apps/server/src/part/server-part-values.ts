@@ -47,6 +47,7 @@ export interface ServerPartValues {
   readonly phone: PhonePart;
   readonly vault: VaultPart;
   readonly vault_default_group: void;
+  readonly vault_pending_sweep: void;
   readonly render: RenderSandbox | null;
   readonly code_run: CodeRunPart;
   readonly web_search: ConversationSearch;

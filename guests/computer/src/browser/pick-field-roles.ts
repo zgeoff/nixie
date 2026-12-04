@@ -71,16 +71,17 @@ export interface RolePickInput {
 export function pickFieldRoles(input: RolePickInput): RolePick {
   const taken = new Set<FillRole>();
 
+  const passwordRoles = pickPasswordRoles(input);
   const assignments: RoleAssignment[] = [];
   let isBlocked = false;
 
   const fields = input.frames.flatMap((frame) =>
     frame.fields.map((field) => {
-      const outcome = judgeField(input, frame, field);
+      const outcome = judgeField(input, frame, field, passwordRoles);
 
       isBlocked ||= outcome.isBlocked;
 
-      if (outcome.role !== null && taken.has(outcome.role)) {
+      if (outcome.role !== null && outcome.role !== 'new_password' && taken.has(outcome.role)) {
         return toReported(frame, field, null, 'another field took the role');
       }
 
@@ -117,14 +118,103 @@ export function pickFieldRoles(input: RolePickInput): RolePick {
   };
 }
 
+// The role of each password input. An input with no mark takes the new role, except the first
+// unmarked one when the caller has both roles, no input of the submitted form is marked current and
+// that form holds 3 password inputs or more.
+function pickPasswordRoles(input: RolePickInput): ReadonlyMap<RawField, FillRole> {
+  const roles = new Map<RawField, FillRole>();
+
+  const hasNew = input.roles.includes('new_password');
+  const hasCurrent = input.roles.includes('current_password');
+
+  if (!hasNew && !hasCurrent) {
+    return roles;
+  }
+
+  const isLook = input.roles.includes('password');
+
+  const passwords = input.frames.flatMap((frame) =>
+    frame.fields.filter(
+      (field) =>
+        field.tag === 'input' &&
+        (field.type ?? '').toLowerCase() === 'password' &&
+        frame.origin === input.topOrigin &&
+        isInSubmittedForm(input, frame, field) &&
+        field.isVisible &&
+        !field.isDisabled,
+    ),
+  );
+
+  const unmarked = passwords.filter((field) => pickPasswordMark(field) === null);
+
+  const isCurrentMissing =
+    hasCurrent &&
+    hasNew &&
+    unmarked.length > 0 &&
+    passwords.length >= 3 &&
+    !passwords.some((field) => pickPasswordMark(field) === 'current_password');
+
+  const unmarkedRole = hasNew ? 'new_password' : 'current_password';
+
+  for (const field of input.frames.flatMap((frame) => frame.fields)) {
+    const mark = pickPasswordMark(field);
+
+    if (mark !== null) {
+      roles.set(field, mark);
+    } else if (isLook) {
+      roles.set(field, 'password');
+    } else if (isCurrentMissing && field === unmarked[0]) {
+      roles.set(field, 'current_password');
+    } else {
+      roles.set(field, unmarkedRole);
+    }
+  }
+
+  return roles;
+}
+
+// A field of a frame below the top one counts as the form's own, because the submit control's form
+// lives in the top frame. A look asks for no form, so every field counts.
+function isInSubmittedForm(input: RolePickInput, frame: FrameFields, field: RawField): boolean {
+  return input.submit === null || frame.frameIndex !== 0 || field.formKey === input.submit.formKey;
+}
+
+const newPasswordMark = /(?:^|[^a-z])(?:new|confirm|repeat|retype|again)/iu;
+const currentPasswordMark = /(?:^|[^a-z])(?:current|old|existing)/iu;
+
+function pickPasswordMark(field: RawField): FillRole | null {
+  const autocomplete = (field.autocomplete ?? '').toLowerCase();
+
+  if (autocomplete.includes('new-password')) {
+    return 'new_password';
+  }
+
+  if (autocomplete.includes('current-password')) {
+    return 'current_password';
+  }
+
+  const marks = [field.name, field.id, field.label].filter((text) => text !== null).join(' ');
+
+  if (currentPasswordMark.test(marks)) {
+    return 'current_password';
+  }
+
+  return newPasswordMark.test(marks) ? 'new_password' : null;
+}
+
 interface Judged {
   readonly role: FillRole | null;
   readonly skipped: string | null;
   readonly isBlocked: boolean;
 }
 
-function judgeField(input: RolePickInput, frame: FrameFields, field: RawField): Judged {
-  const mark = pickMark(field);
+function judgeField(
+  input: RolePickInput,
+  frame: FrameFields,
+  field: RawField,
+  passwordRoles: ReadonlyMap<RawField, FillRole>,
+): Judged {
+  const mark = pickMark(field, passwordRoles);
 
   if (mark.role === null) {
     return mark;
@@ -148,7 +238,7 @@ function judgeField(input: RolePickInput, frame: FrameFields, field: RawField): 
     return skip('form posts to another origin', isRequested);
   }
 
-  if (input.submit !== null && frame.frameIndex === 0 && field.formKey !== input.submit.formKey) {
+  if (!isInSubmittedForm(input, frame, field)) {
     return skip('not in the form of the submit control');
   }
 
@@ -174,7 +264,7 @@ const emailMark = /e-?mail/iu;
 const usernameMark = /user|login|account|identifier|handle/iu;
 
 // The role a control's own marks point to, before any rule about where it sits
-function pickMark(field: RawField): Judged {
+function pickMark(field: RawField, passwordRoles: ReadonlyMap<RawField, FillRole>): Judged {
   if (field.tag !== 'input') {
     return skip(`a ${field.tag}, not a text input`);
   }
@@ -182,7 +272,7 @@ function pickMark(field: RawField): Judged {
   const type = (field.type ?? 'text').toLowerCase();
 
   if (type === 'password') {
-    return { role: 'password', skipped: null, isBlocked: false };
+    return { role: passwordRoles.get(field) ?? 'password', skipped: null, isBlocked: false };
   }
 
   if (skippedTypes.has(type)) {

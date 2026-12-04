@@ -67,3 +67,40 @@ test('it refuses an added entry whose account another entry already holds', asyn
 
   expect(entries.map((entry) => entry.account)).toStrictEqual([first.account]);
 });
+
+test('it holds an entry added as pending, and turns it ready with the ready record only', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.api.vault.addEntry({
+    label: 'garden forum',
+    origins: ['https://forum.example.org'],
+    username: null,
+    password: 'plain-password-12',
+    group: undefined,
+    isAssistantOwned: true,
+    state: 'pending',
+    guard: () => Promise.resolve(true),
+  });
+
+  invariant(added.kind === 'added', 'the entry is added');
+
+  const pending = await ctx.api.vault.readEntryFacts(added.account);
+  const first = await ctx.api.vault.readyEntry(added.account);
+  const again = await ctx.api.vault.readyEntry(added.account);
+  const ready = await ctx.api.vault.readEntryFacts(added.account);
+
+  expect([pending?.state, first, again, ready?.state]).toStrictEqual([
+    'pending',
+    true,
+    false,
+    'ready',
+  ]);
+});
+
+test('it adds an entry whose record names no state as ready', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.addEntry();
+  const facts = await ctx.api.vault.readEntryFacts(added.account);
+
+  expect(facts?.state).toBe('ready');
+});
