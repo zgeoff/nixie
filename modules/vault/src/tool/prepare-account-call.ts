@@ -2,6 +2,7 @@ import type { JSONObject } from '@heynixie/log/records';
 import type { DirectResult, Prepared, ToolRun } from '@heynixie/tools/definition';
 import type { AccountToolOptions } from './account-tool-options';
 import { buildExpectedHash, buildExpectedWindow } from './build-expected-hash';
+import { buildLockedMessage } from './build-locked-message';
 import { isAccountTarget, readAccountTarget } from './read-account-target';
 import { refuseAccount } from './refuse-account';
 
@@ -34,6 +35,10 @@ export async function prepareAccountCall(
 
   if (!isAccountTarget(target)) {
     return target;
+  }
+
+  if (!preparation.isNewOrigin && target.entry.isLocked) {
+    return refuseAccount('ACCOUNT_LOCKED', buildLockedMessage(preparation.account));
   }
 
   if (preparation.isOwnRequired === true && !target.entry.isAssistantOwned) {

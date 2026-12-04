@@ -1,6 +1,6 @@
 import type { KeyStoreTables } from '@heynixie/log/records';
 import { withWriteTransaction } from '@heynixie/log/records';
-import type { VaultContext, VaultTables } from '../types';
+import type { SealedColumn, VaultContext, VaultTables } from '../types';
 import { buildSealedBytes } from './build-sealed-bytes';
 
 export const sealedKeyAlgorithm = { name: 'HMAC', hash: 'SHA-256' } as const;
@@ -10,7 +10,7 @@ export const sealedKeyAlgorithm = { name: 'HMAC', hash: 'SHA-256' } as const;
 // stop before a committed entry names it leaves a mark for the next start to find.
 export async function writeSealedValue(
   context: VaultContext,
-  column: 'label' | 'secret',
+  column: SealedColumn,
   value: string,
 ): Promise<string> {
   const keyID = crypto.randomUUID();

@@ -9,6 +9,8 @@ export type VaultRecordKind =
   | 'vault.entry_ready'
   | 'vault.entry_unsettled'
   | 'vault.revealed'
+  | 'vault.lock_changed'
+  | 'vault.keys_destroyed'
   | 'account.fill_failed';
 
 type VaultErasableRecordKind = 'account.fill_failed';

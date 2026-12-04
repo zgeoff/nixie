@@ -12,11 +12,12 @@ export interface EntryFillRequest {
 export type EntryFillResult<Result> =
   | { readonly kind: 'filled'; readonly result: Result }
   | { readonly kind: 'changed' }
+  | { readonly kind: 'locked' }
   | { readonly kind: 'not_found' };
 
 // Hands the entry's secret to `hand` under the credential store's checks. An update takes no lock,
-// so the entry's version is read again after the secret was read: an entry that is no longer at
-// `expectedVersion` reads as `changed`, and `hand` never sees its secret.
+// so the entry's version is read again after the secret: `hand` sees no secret of an entry that
+// changed from `expectedVersion`, reads as `changed`, or of a locked one, reads as `locked`.
 export async function fillEntry<Result>(
   context: VaultContext,
   store: VaultCredentials,
@@ -27,6 +28,10 @@ export async function fillEntry<Result>(
 
   if (row === undefined) {
     return { kind: 'not_found' };
+  }
+
+  if (row.is_locked === 1) {
+    return { kind: 'locked' };
   }
 
   const binding: BindingRef<'vault'> = await store.registerVault(
@@ -40,6 +45,10 @@ export async function fillEntry<Result>(
 
   return store.fill(binding, async (secret): Promise<EntryFillResult<Result>> => {
     const current = await readEntryByAccount(context.log.writer.db, request.account);
+
+    if (current?.is_locked === 1) {
+      return { kind: 'locked' };
+    }
 
     if (current === undefined || current.version !== request.expectedVersion) {
       return { kind: 'changed' };

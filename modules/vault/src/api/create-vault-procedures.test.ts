@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { buildTestClient, createDeviceSession, seedPasskey } from '@heynixie/api/test-utils';
-import { runProjectionRebuild } from '@heynixie/log/records';
+import { readRecords, runProjectionRebuild } from '@heynixie/log/records';
 import { readTestRecordKeyRows } from '@heynixie/log/test-utils';
 import { startLineLog } from '@heynixie/logger';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readWrappers } from '../lock/read-wrappers';
+import { readSealedValue } from '../seal/read-sealed-value';
 import { readEntryByAccount } from '../store/read-entry-by-account';
 import { startTestVault } from '../test-utils';
 
@@ -52,6 +54,62 @@ async function setupTest() {
     return passkey.authenticator.assert(issued.options, { origin });
   };
 
+  // The second passkey, and the calls on locked entries. An authenticator's PRF output depends on its
+  // credential and the salt of the challenge, as a real one's does.
+  const second = await seedPasskey(api.context, { caller: laptop.caller, origin });
+
+  const first = passkey;
+
+  const tap = async (who: typeof passkey, binding: Binding) => {
+    const issued = await client.passkeys.challenge({ for: binding });
+    const assertion = await who.authenticator.assert(issued.options, { origin });
+
+    const output = new Bun.CryptoHasher('sha256')
+      .update(`${assertion.id}:${issued.prfSalt ?? 'none'}`)
+      .digest()
+      .toBase64({ alphabet: 'base64url' });
+
+    return { passkey: assertion, prf: { credentialID: assertion.id, output } };
+  };
+
+  const act = {
+    lock: async (account: string, who = first) =>
+      client.vault.lock({
+        account,
+        ...(await tap(who, { kind: 'locked_answer', account, op: 'lock' })),
+      }),
+    reveal: async (account: string, who = first) =>
+      client.vault.reveal({
+        account,
+        ...(await tap(who, { kind: 'locked_answer', account, op: 'reveal' })),
+      }),
+    unlock: async (account: string, who = first) =>
+      client.vault.unlock({
+        account,
+        ...(await tap(who, { kind: 'locked_answer', account, op: 'unlock' })),
+      }),
+    update: async (account: string, newPassword: string, who = first) => {
+      const fields = { account, secret: { password: newPassword } };
+
+      return client.vault.update({
+        ...fields,
+        ...(await tap(who, { kind: 'locked_answer', account, op: 'update', fields })),
+      });
+    },
+    addPasskey: async (account: string, holder = first, added = second) => {
+      const holderTap = await tap(holder, { kind: 'locked_answer', account, op: 'add_passkey' });
+      const addedTap = await tap(added, { kind: 'locked_answer', account, op: 'add_passkey' });
+
+      return client.vault.addLockPasskey({
+        account,
+        passkey: holderTap.passkey,
+        prf: holderTap.prf,
+        newPasskey: addedTap.passkey,
+        newPRF: addedTap.prf,
+      });
+    },
+  };
+
   return {
     api,
     client,
@@ -59,6 +117,46 @@ async function setupTest() {
     password,
     label,
     addFields,
+    locked: {
+      first,
+      second,
+      tap,
+      act,
+      addEntry: async () => {
+        const added = await api.vault.addEntry({
+          label,
+          origins: addFields.origins,
+          username: addFields.username,
+          password,
+          group: undefined,
+          isAssistantOwned: false,
+          guard: () => Promise.resolve(true),
+        });
+
+        invariant(added.kind === 'added', 'the entry is added');
+
+        return added.account;
+      },
+      revealPassword: async (account: string, who = first) => {
+        const revealed = await act.reveal(account, who);
+
+        return revealed.password;
+      },
+      readRow: (account: string) => readEntryByAccount(api.writer.db, account),
+      readKeyIDs: async () => {
+        const rows = await readTestRecordKeyRows(api.writer);
+
+        return rows.map((key) => key.key_id);
+      },
+      readWrapperRows: async (account: string) => {
+        const row = await readEntryByAccount(api.writer.db, account);
+
+        invariant(row, 'the entry exists');
+
+        return readWrappers(api.writer.db, row.entry_id);
+      },
+    },
+
     addEntry: async () =>
       client.vault.add({
         ...addFields,
@@ -545,4 +643,434 @@ test('it refuses a reveal challenge for a group change as another request', asyn
   );
 
   expect(outcome).toMatchObject({ code: 'PASSKEY_FAILED', data: { reason: 'binding' } });
+});
+
+test('#lock leaves a secret that no key store read opens, destroys the old key and reveals with the same PRF output', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+  const before = await ctx.locked.readRow(account);
+
+  await ctx.locked.act.lock(account);
+
+  const after = await ctx.locked.readRow(account);
+
+  invariant(before && after, 'the entry exists');
+
+  const keyIDs = await ctx.locked.readKeyIDs();
+
+  expect({
+    isLocked: after.is_locked,
+    plainRead: await readSealedValue(ctx.api.context.log, after.secret_key_id, 'secret'),
+    oldKeyHeld: keyIDs.includes(before.secret_key_id),
+    revealed: await ctx.locked.revealPassword(account),
+  }).toStrictEqual({ isLocked: 1, plainRead: null, oldKeyHeld: false, revealed: ctx.password });
+});
+
+test('#lock holds the wrapped key under a random key ID in the key store and the same salt on every wrapper', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const wrappers = await ctx.locked.readWrapperRows(account);
+  const keyIDs = await ctx.locked.readKeyIDs();
+
+  expect({
+    count: wrappers.length,
+    isHeld: wrappers.every((wrapper) => keyIDs.includes(wrapper.key_id)),
+    saltCount: new Set(wrappers.map((wrapper) => wrapper.salt)).size,
+  }).toStrictEqual({ count: 2, isHeld: true, saltCount: 1 });
+});
+
+test('#lock refuses NO_PRF and changes nothing when the assertion returned no PRF output', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+  const before = await ctx.locked.readRow(account);
+  const keysBefore = await ctx.locked.readKeyIDs();
+
+  const asked = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'lock',
+  });
+
+  const passkey = asked.passkey;
+
+  const refusal = await ctx.refusalOf(ctx.client.vault.lock({ account, passkey }));
+
+  expect({
+    refusal,
+    row: await ctx.locked.readRow(account),
+    keys: await ctx.locked.readKeyIDs(),
+    wrappers: await ctx.locked.readWrapperRows(account),
+  }).toMatchObject({ refusal: { code: 'NO_PRF' }, row: before, keys: keysBefore, wrappers: [] });
+});
+
+test('#reveal refuses a prf whose credential is not the assertion own', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const asked = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'reveal',
+  });
+
+  const passkey = asked.passkey;
+
+  const refusal = await ctx.refusalOf(
+    ctx.client.vault.reveal({
+      account,
+      passkey,
+      prf: { credentialID: ctx.locked.second.authenticator.credentialID, output: 'AAAA' },
+    }),
+  );
+
+  expect(refusal).toMatchObject({ code: 'PRF_MISMATCH' });
+});
+
+test('#reveal refuses a prf from a credential that holds no copy', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const refusal = await ctx.refusalOf(ctx.locked.act.reveal(account, ctx.locked.second));
+
+  expect(refusal).toMatchObject({ code: 'NO_COPY' });
+});
+
+test('#reveal refuses a locked entry that is asked with no prf', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const asked = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'reveal',
+  });
+
+  const passkey = asked.passkey;
+
+  const refusal = await ctx.refusalOf(ctx.client.vault.reveal({ account, passkey }));
+
+  expect(refusal).toMatchObject({ code: 'NO_PRF' });
+});
+
+test('#reveal refuses a PRF output that did not wrap the key', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const asked = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'reveal',
+  });
+
+  const passkey = asked.passkey;
+
+  const refusal = await ctx.refusalOf(
+    ctx.client.vault.reveal({
+      account,
+      passkey,
+      prf: {
+        credentialID: passkey.id,
+        output: new Uint8Array(32).toBase64({ alphabet: 'base64url' }),
+      },
+    }),
+  );
+
+  expect(refusal).toMatchObject({ code: 'NO_COPY' });
+});
+
+test('#addLockPasskey changes nothing when the assertion of the passkey to add is bound to another entry', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const before = await ctx.locked.readWrapperRows(account);
+
+  const holder = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'add_passkey',
+  });
+
+  const added = await ctx.locked.tap(ctx.locked.second, {
+    kind: 'locked_answer',
+    account: 'other-entry',
+    op: 'add_passkey',
+  });
+
+  const refusal = await ctx.refusalOf(
+    ctx.client.vault.addLockPasskey({
+      account,
+      passkey: holder.passkey,
+      prf: holder.prf,
+      newPasskey: added.passkey,
+      newPRF: added.prf,
+    }),
+  );
+
+  expect({ refusal, wrappers: await ctx.locked.readWrapperRows(account) }).toMatchObject({
+    refusal: { code: 'PASSKEY_FAILED' },
+    wrappers: before,
+  });
+});
+
+test('#addLockPasskey lets either passkey reveal once both assertions verify', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  expect({
+    first: await ctx.locked.revealPassword(account, ctx.locked.first),
+    second: await ctx.locked.revealPassword(account, ctx.locked.second),
+  }).toStrictEqual({ first: ctx.password, second: ctx.password });
+});
+
+test('#addLockPasskey refuses a passkey that holds a copy already', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const refusal = await ctx.refusalOf(
+    ctx.locked.act.addPasskey(account, ctx.locked.first, ctx.locked.first),
+  );
+
+  expect(refusal).toMatchObject({ code: 'ALREADY_COPY' });
+});
+
+test('#update on a locked entry keeps the wrappers and reveals the new secret', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const before = await ctx.locked.readWrapperRows(account);
+
+  await ctx.locked.act.update(account, 'Nq8-another-password-31', ctx.locked.second);
+
+  expect({
+    wrappers: await ctx.locked.readWrapperRows(account),
+    revealed: await ctx.locked.revealPassword(account, ctx.locked.first),
+  }).toStrictEqual({ wrappers: before, revealed: 'Nq8-another-password-31' });
+});
+
+test('#update refuses a new secret on a locked entry when the prf is from a credential with no copy', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const refusal = await ctx.refusalOf(
+    ctx.locked.act.update(account, 'Nq8-another-password-31', ctx.locked.second),
+  );
+
+  expect(refusal).toMatchObject({ code: 'NO_COPY' });
+});
+
+test('#update holds the new secret of a locked entry in no clear place of the challenge or the log', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const fields = { account, secret: { password: 'Nq8-another-password-31' } };
+
+  const issued = await ctx.client.passkeys.challenge({
+    for: { kind: 'locked_answer', account, op: 'update', fields },
+  });
+
+  expect(JSON.stringify(issued)).not.toInclude('Nq8-another-password-31');
+});
+
+test('#unlock reveals with no prf and leaves no wrapper', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const rows = await ctx.locked.readWrapperRows(account);
+
+  const wrapperKeyIDs = rows.map((wrapper) => wrapper.key_id);
+
+  await ctx.locked.act.unlock(account);
+
+  const keyIDs = await ctx.locked.readKeyIDs();
+  const row = await ctx.locked.readRow(account);
+
+  const asked = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'locked_answer',
+    account,
+    op: 'reveal',
+  });
+
+  const passkey = asked.passkey;
+
+  const revealed = await ctx.client.vault.reveal({ account, passkey });
+
+  expect({
+    isLocked: row?.is_locked,
+    wrappers: await ctx.locked.readWrapperRows(account),
+    wrapperKeysHeld: wrapperKeyIDs.some((keyID) => keyIDs.includes(keyID)),
+    revealed: revealed.password,
+  }).toStrictEqual({ isLocked: 0, wrappers: [], wrapperKeysHeld: false, revealed: ctx.password });
+});
+
+test('#list shows the label, group, username and origins of a locked entry', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const listed = await ctx.client.vault.list({});
+
+  expect(listed.entries).toStrictEqual([
+    {
+      account,
+      kind: 'password',
+      label: 'forum login of the garden club',
+      group: 'household',
+      isLocked: true,
+      isAssistantOwned: false,
+      origins: ['https://forum.example.org'],
+      username: 'sam@example.net',
+      state: 'ready',
+    },
+  ]);
+});
+
+test('#revoke refuses the passkey that holds the last copy of a locked entry', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+
+  const revoke = await ctx.locked.tap(ctx.locked.second, {
+    kind: 'revoke',
+    passkeyID: ctx.locked.first.passkeyID,
+  });
+
+  const refusal = await ctx.refusalOf(
+    ctx.client.passkeys.revoke({
+      clientActionID: crypto.randomUUID(),
+      passkeyID: ctx.locked.first.passkeyID,
+      passkey: revoke.passkey,
+    }),
+  );
+
+  expect(refusal).toMatchObject({ code: 'PASSKEY_NEEDED' });
+});
+
+test('#revoke removes the wrapper of a passkey that holds a copy that is not the last', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const rowsBefore = await ctx.locked.readWrapperRows(account);
+
+  const second = rowsBefore.find(
+    (wrapper) => wrapper.credential_id === ctx.locked.second.authenticator.credentialID,
+  );
+
+  const revoke = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'revoke',
+    passkeyID: ctx.locked.second.passkeyID,
+  });
+
+  await ctx.client.passkeys.revoke({
+    clientActionID: crypto.randomUUID(),
+    passkeyID: ctx.locked.second.passkeyID,
+    passkey: revoke.passkey,
+  });
+
+  const keyIDs = await ctx.locked.readKeyIDs();
+  const rowsAfter = await ctx.locked.readWrapperRows(account);
+
+  expect({
+    credentials: rowsAfter.map((wrapper) => wrapper.credential_id),
+    keyHeld: keyIDs.includes(second?.key_id ?? ''),
+  }).toStrictEqual({
+    credentials: [ctx.locked.first.authenticator.credentialID],
+    keyHeld: false,
+  });
+});
+
+test('#forget destroys every wrapper of the entry', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const rows = await ctx.locked.readWrapperRows(account);
+
+  const wrapperKeyIDs = rows.map((wrapper) => wrapper.key_id);
+
+  const forgotten = await ctx.api.vault.forgetEntry(account, () => Promise.resolve(true));
+  const keyIDs = await ctx.locked.readKeyIDs();
+
+  expect({
+    forgotten: forgotten.kind,
+    wrappers: await ctx.locked.readWrapperRows(account),
+    wrapperKeysHeld: wrapperKeyIDs.filter((keyID) => keyIDs.includes(keyID)),
+  }).toStrictEqual({ forgotten: 'forgotten', wrappers: [], wrapperKeysHeld: [] });
+});
+
+test('#lock writes the record that makes a backup due, as #unlock and a removed wrapper do', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+
+  const readDestroyed = async () => {
+    const records = await readRecords(ctx.api.context.log, {
+      afterSequence: 0,
+      kinds: ['vault.keys_destroyed'],
+    });
+
+    return records.map((record) => record.record.payload['cause']);
+  };
+
+  await ctx.locked.act.lock(account);
+  await ctx.locked.act.addPasskey(account);
+
+  const revoke = await ctx.locked.tap(ctx.locked.first, {
+    kind: 'revoke',
+    passkeyID: ctx.locked.second.passkeyID,
+  });
+
+  await ctx.client.passkeys.revoke({
+    clientActionID: crypto.randomUUID(),
+    passkeyID: ctx.locked.second.passkeyID,
+    passkey: revoke.passkey,
+  });
+
+  await ctx.locked.act.unlock(account);
+
+  const causes = await readDestroyed();
+
+  expect(causes).toStrictEqual(['lock', 'copy_removed', 'unlock']);
+});
+
+test('#lock returns the backup state of the keys it destroyed', async () => {
+  const ctx = await setupTest();
+  const account = await ctx.locked.addEntry();
+  const locked = await ctx.locked.act.lock(account);
+
+  expect(locked).toStrictEqual({ backup: { state: 'pending' } });
 });

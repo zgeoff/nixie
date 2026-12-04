@@ -86,3 +86,24 @@ test('it returns a check that is not about the vault as it was asked', async () 
 
   expect(bound).toStrictEqual(requested);
 });
+
+test('it binds an update of a locked entry to the keyed digest of its fields, with no password', async () => {
+  const requested = {
+    kind: 'locked_answer',
+    account: 'forum',
+    op: 'update',
+    fields: { account: 'forum', secret: { password: 'Nq8-another-password-31' } },
+  } satisfies RequestedChallengeFor;
+
+  const bound = await bindChallenge(
+    { readVaultBinder: () => (request) => Promise.resolve(`digest-of-${request.op}`) },
+    requested,
+  );
+
+  expect(bound).toStrictEqual({
+    kind: 'locked_answer',
+    account: 'forum',
+    op: 'update',
+    digest: 'digest-of-update',
+  });
+});

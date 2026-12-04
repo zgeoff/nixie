@@ -3,6 +3,7 @@ import type { DirectResult } from '@heynixie/tools/definition';
 import { z } from 'zod';
 import type { AttemptRun } from './attempt-run';
 import { buildFillScans } from './build-fill-scans';
+import { buildLockedMessage } from './build-locked-message';
 import { createPassword } from './create-password';
 import { passwordRulesSchema } from './password-rules';
 import { pickFillResult } from './pick-fill-result';
@@ -72,6 +73,10 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
 
   if (filled.kind === 'not_found') {
     return refuseAccount('UNKNOWN_ACCOUNT', `no account has the ID ${input.account}`);
+  }
+
+  if (filled.kind === 'locked') {
+    return refuseAccount('ACCOUNT_LOCKED', buildLockedMessage(input.account));
   }
 
   if (filled.kind === 'changed') {

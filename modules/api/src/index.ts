@@ -67,7 +67,9 @@ export type {
   HostBackups,
   HostRouterOptions,
   Identity,
+  RevokeGuard,
   VaultBinder,
+  VaultPRFSalter,
   ReadViewMemory,
   StuckForget,
 } from './types';

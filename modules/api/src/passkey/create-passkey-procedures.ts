@@ -35,7 +35,14 @@ export function createPasskeyProcedures(context: APIContext) {
         throw options.errors.NO_PASSKEY();
       }
 
-      return { options: { ...issued, allowCredentials: [] } };
+      const salter = context.readVaultPRFSalt?.() ?? null;
+
+      return {
+        options: { ...issued, allowCredentials: [] },
+        ...(binding.kind === 'locked_answer' && salter !== null
+          ? { prfSalt: await salter(binding.account) }
+          : {}),
+      };
     }),
 
     window: passkeys.window.handler(async (options) => {
@@ -157,6 +164,10 @@ export function createPasskeyProcedures(context: APIContext) {
 
       if (result.status === 'passkey_required') {
         throw options.errors.PASSKEY_REQUIRED();
+      }
+
+      if (result.status === 'needed') {
+        throw options.errors.PASSKEY_NEEDED();
       }
 
       if (result.status === 'failed') {

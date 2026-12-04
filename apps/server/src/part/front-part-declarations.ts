@@ -140,6 +140,12 @@ export const frontPartDeclarations: readonly AnyPartDeclaration<ServerPartValues
           readNotebook: () => parts.find('notebook') ?? null,
           readConnections: () => parts.find('connections') ?? null,
           readVaultBinder: () => parts.find('vault')?.service.bind ?? null,
+          readVaultPRFSalt: () => parts.find('vault')?.service.readPRFSalt ?? null,
+          readRevokeGuards: () => {
+            const vault = parts.find('vault');
+
+            return vault === null ? [] : [vault.service.revokeGuard];
+          },
           readVaultGroupShortIDs: (tx, names) =>
             parts.find('vault')?.service.readGroupShortIDs(tx, names) ?? Promise.resolve(new Map()),
           collectProposalHandlers: (proposals) =>

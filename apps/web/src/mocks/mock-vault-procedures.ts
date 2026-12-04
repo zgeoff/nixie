@@ -148,6 +148,90 @@ export const mockVaultProcedures = {
     return { password: entry.state === 'forgotten' ? removedText : entry.password };
   }),
 
+  lock: vault.lock.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (entry.isLocked) {
+      throw options.errors.ALREADY_LOCKED();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.isLocked = true;
+      },
+    });
+
+    return { backup: { state: 'pending' as const } };
+  }),
+
+  unlock: vault.unlock.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (!entry.isLocked) {
+      throw options.errors.NOT_LOCKED();
+    }
+
+    await vaultStore.entries.update(entry, {
+      data: (draft) => {
+        draft.isLocked = false;
+      },
+    });
+
+    return { backup: { state: 'pending' as const } };
+  }),
+
+  addLockPasskey: vault.addLockPasskey.handler(async (options) => {
+    requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);
+
+    const input = options.input;
+
+    await checkMockVaultPasskey(
+      { kind: 'locked_answer', target: input.account },
+      input.passkey,
+      options.errors,
+    );
+
+    const entry = findEntry(input.account);
+
+    if (entry === undefined) {
+      throw options.errors.ACCOUNT_NOT_FOUND();
+    }
+
+    if (!entry.isLocked) {
+      throw options.errors.NOT_LOCKED();
+    }
+
+    return {};
+  }),
+
   groups: {
     list: vault.groups.list.handler((options) => {
       requireMockSession(options.context.sessionToken, options.errors.UNAUTHORIZED);

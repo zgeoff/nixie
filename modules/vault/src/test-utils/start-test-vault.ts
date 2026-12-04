@@ -62,6 +62,8 @@ export async function startTestVault(...args: Parameters<StartTestAPI>) {
       return {
         ...added,
         readVaultBinder: () => service.bind,
+        readVaultPRFSalt: () => service.readPRFSalt,
+        readRevokeGuards: () => [service.revokeGuard],
         readVaultGroupShortIDs: service.readGroupShortIDs,
         readFeatureProcedures: () => ({
           ...added?.readFeatureProcedures?.(),

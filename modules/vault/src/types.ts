@@ -47,13 +47,30 @@ interface VaultKeyMarkTable {
   readonly marked_at: number;
 }
 
+// One copy of a locked entry's secret key, wrapped under the PRF output of one passkey. The wrapped
+// bytes sit in the key store under key_id, a random ID, so a forget captures them.
+interface LockedWrapperTable {
+  readonly entry_id: string;
+  readonly credential_id: string;
+  readonly key_id: string;
+
+  // the PRF input; every wrapper of one entry holds the same salt
+  readonly salt: string;
+}
+
 export type VaultTables = CheckedTables<
   Readonly<{
     vault_entries: VaultEntryTable;
     vault_groups: VaultGroupTable;
     vault_key_marks: VaultKeyMarkTable;
+    locked_wrappers: LockedWrapperTable;
   }>
 >;
+
+// What a key store row of the vault holds: the label, the secret of an unlocked entry, the secret
+// of a locked entry sealed under its secret key, or a copy of that key wrapped under a passkey's
+// PRF output
+export type SealedColumn = 'label' | 'secret' | 'locked_secret' | 'locked_wrapper';
 
 export type VaultState = 'pending' | 'ready' | 'forgotten';
 

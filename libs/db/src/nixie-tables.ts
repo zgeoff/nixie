@@ -290,6 +290,12 @@ export interface NixieTables {
     readonly charge_id: string;
     readonly period_kind: string | null;
   };
+  readonly locked_wrappers: {
+    readonly entry_id: string;
+    readonly credential_id: string;
+    readonly key_id: string;
+    readonly salt: string;
+  };
   readonly mail_messages: {
     readonly message_id: string;
     readonly short_id: string;

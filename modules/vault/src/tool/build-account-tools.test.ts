@@ -193,6 +193,18 @@ async function setupTest() {
     readCardKinds,
     answerCard,
     queue,
+    lockEntry: async () => {
+      const locked = await api.vault.lockEntry({
+        account: added.account,
+        prf: {
+          credentialID: 'credential-1',
+          output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
+        },
+        guard: () => Promise.resolve(true),
+      });
+
+      invariant(locked.kind === 'locked', 'the entry is locked');
+    },
   };
 }
 
@@ -781,4 +793,57 @@ test('it hands the guest an inspect request and returns its report', async () =>
       report: { url: 'https://library.example.org/login', frames: [], fields: [], error: null },
     },
   });
+});
+
+test('it refuses a sign-in on a locked entry before any card or fill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lockEntry();
+
+  const result = await ctx.callTool('account.sign_in', ctx.signInInput);
+
+  expect({
+    result: JSON.stringify(result),
+    cards: await ctx.readCardKinds(),
+    fills: ctx.readFills(),
+  }).toStrictEqual({
+    result: expect.stringContaining('ACCOUNT_LOCKED'),
+    cards: [],
+    fills: [],
+  });
+});
+
+test('it refuses a rotate on a locked entry before any card or fill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lockEntry();
+
+  const result = await ctx.callTool('account.rotate', ctx.signInInput);
+
+  expect({
+    result: JSON.stringify(result),
+    cards: await ctx.readCardKinds(),
+    fills: ctx.readFills(),
+  }).toStrictEqual({
+    result: expect.stringContaining('ACCOUNT_LOCKED'),
+    cards: [],
+    fills: [],
+  });
+});
+
+test('it hands no secret of a locked entry to a fill', async () => {
+  const ctx = await setupTest();
+
+  await ctx.lockEntry();
+
+  const handed: string[] = [];
+
+  const filled = await ctx.api.vault.fillEntry(
+    { account: ctx.account, expectedVersion: 2 },
+    (secret) => {
+      handed.push(secret);
+    },
+  );
+
+  expect({ kind: filled.kind, handed }).toStrictEqual({ kind: 'locked', handed: [] });
 });

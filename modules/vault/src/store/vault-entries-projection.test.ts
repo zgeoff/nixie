@@ -1,9 +1,15 @@
 import { expect, test } from 'bun:test';
-import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
+import {
+  runProjectionRebuild,
+  withWriteTransaction,
+  writeRecordsInTransaction,
+} from '@heynixie/log/records';
 import invariant from 'tiny-invariant';
+import { writeEntryLock } from '../lock/write-entry-lock';
 import { vaultEntryAddedCodec } from '../record/vault-entry-added-codec';
 import { startTestVault } from '../test-utils';
 import { readDefaultGroup } from './read-default-group';
+import { readEntryByAccount } from './read-entry-by-account';
 
 async function setupTest() {
   const api = await startTestVault();
@@ -103,4 +109,30 @@ test('it adds an entry whose record names no state as ready', async () => {
   const facts = await ctx.api.vault.readEntryFacts(added.account);
 
   expect(facts?.state).toBe('ready');
+});
+
+test('it keeps an entry locked, at its new version and secret key, after a projection rebuild', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.addEntry();
+
+  await writeEntryLock(ctx.api.vault.context, {
+    account: added.account,
+    prf: {
+      credentialID: 'credential-1',
+      output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
+    },
+    guard: () => Promise.resolve(true),
+  });
+
+  const before = await readEntryByAccount(ctx.api.writer.db, added.account);
+
+  await runProjectionRebuild(ctx.api.context.log);
+
+  const after = await readEntryByAccount(ctx.api.writer.db, added.account);
+
+  expect({
+    isLocked: after?.is_locked,
+    version: after?.version,
+    keyID: after?.secret_key_id,
+  }).toStrictEqual({ isLocked: 1, version: 2, keyID: before?.secret_key_id });
 });

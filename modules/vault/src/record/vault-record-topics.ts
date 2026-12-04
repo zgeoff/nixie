@@ -13,5 +13,7 @@ export const vaultRecordTopics = {
   'vault.entry_ready': ['vault'],
   'vault.entry_unsettled': ['vault'],
   'vault.revealed': ['vault'],
+  'vault.lock_changed': ['vault'],
+  'vault.keys_destroyed': [],
   'account.fill_failed': [],
 } as const satisfies Record<VaultRecordKind, readonly LiveTopic[]>;

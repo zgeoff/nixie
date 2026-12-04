@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { passkeyNeededError } from './passkey-needed-error';
 
 const hostPasskeySchema = z.object({
   passkeyID: z.string(),
@@ -20,6 +21,7 @@ export const hostPasskeyContract = {
   revoke: oc
     .errors({
       PASSKEY_NOT_FOUND: { message: 'no passkey has that ID', status: 404 },
+      PASSKEY_NEEDED: passkeyNeededError,
     })
     .input(z.strictObject({ passkeyID: z.string().min(1) }))
     .output(z.object({ passkeyID: z.string(), revokedAt: z.date() })),

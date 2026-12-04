@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { choiceSchema } from './choice-schema';
 import { tickedPlacesSchema } from './ticked-places-schema';
-import { vaultAccountSchema, vaultWriteRequestSchema } from './vault-write-request-schema';
+import {
+  vaultAccountSchema,
+  vaultUpdateFieldsSchema,
+  vaultWriteRequestSchema,
+} from './vault-write-request-schema';
 
 // The check a passkey assertion answers, so an assertion for one answer never approves another.
 export const challengeForSchema = z.discriminatedUnion('kind', [
@@ -40,11 +44,14 @@ export const challengeForSchema = z.discriminatedUnion('kind', [
   // keyed digest of it, so no secret reaches a challenge or a record.
   z.object({ kind: z.literal('vault_write'), request: vaultWriteRequestSchema }),
 
-  // A call that reads a vault secret. It always takes a fresh tap, whatever window is open.
+  // A call that reads or changes a locked vault secret, or reveals one. It always takes a fresh tap,
+  // whatever window is open, and its challenge carries the PRF input. An update names its fields,
+  // and the server binds the tap to a keyed digest of them, so no new password sits in a challenge.
   z.object({
     kind: z.literal('locked_answer'),
     account: vaultAccountSchema,
-    op: z.literal('reveal'),
+    op: z.enum(['lock', 'add_passkey', 'unlock', 'reveal', 'update']),
+    fields: vaultUpdateFieldsSchema.optional(),
   }),
   z.object({ kind: z.literal('register') }),
   z.object({ kind: z.literal('revoke'), passkeyID: z.string().min(1).max(200) }),

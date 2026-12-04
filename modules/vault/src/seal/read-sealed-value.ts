@@ -1,4 +1,5 @@
 import type { KeyStoreTables, Log } from '@heynixie/log/records';
+import type { SealedColumn } from '../types';
 import { parseSealedBytes } from './parse-sealed-bytes';
 import { sealedKeyAlgorithm } from './write-sealed-value';
 
@@ -6,7 +7,7 @@ import { sealedKeyAlgorithm } from './write-sealed-value';
 export async function readSealedValue(
   log: Pick<Log, 'writer' | 'deploymentKey'>,
   keyID: string,
-  column: 'label' | 'secret',
+  column: SealedColumn,
 ): Promise<string | null> {
   const row = await log.writer.keys
     .$extendTables<KeyStoreTables>()
