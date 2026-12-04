@@ -129,3 +129,20 @@ test.each([
 
   expect(redacted).toStrictEqual({ text: 'GET https://elsewhere.example.net/?p=••••••••' });
 });
+
+test('it no longer looks for the secret of an entry once it is locked', async () => {
+  const ctx = await setupTest();
+
+  const locked = await ctx.api.vault.lockEntry({
+    account: ctx.account,
+    prf: {
+      credentialID: 'credential-1',
+      output: crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url' }),
+    },
+    guard: () => Promise.resolve(true),
+  });
+
+  const reason = await ctx.guard.readURLRefusal(`https://elsewhere.example.net/?p=${ctx.password}`);
+
+  expect({ kind: locked.kind, reason }).toStrictEqual({ kind: 'locked', reason: null });
+});
