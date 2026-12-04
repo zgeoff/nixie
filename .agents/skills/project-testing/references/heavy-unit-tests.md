@@ -16,5 +16,5 @@ Give a unit test file that starts a server, spawns a process, runs Docker or dri
   and `run-server-reset` on the plain name, because they caught real failures in pull requests. Move
   them to `.heavy` when the pull request's unit job no longer fits 5 minutes.
 - When you change a file so that it does one of those, rename it with `git mv`, because the test in
-  [`check-ci-files.test.ts`](../../../../scripts/ci-files/check-ci-files.test.ts) fails until you
-  do. When a change leaves the file doing none of them, rename it back to `.test.ts`.
+  [`check-ci-files.heavy.test.ts`](../../../../scripts/ci-files/check-ci-files.heavy.test.ts) fails
+  until you do. When a change leaves the file doing none of them, rename it back to `.test.ts`.

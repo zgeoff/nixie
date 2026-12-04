@@ -99,7 +99,8 @@ release publishes, such as `@heynixie/contract`.
 3. Publish within 2 days, because npm needs a new trusted publisher to make its first successful
    publish in that window. Merge the release pull request, as in [Cut a release](#cut-a-release).
    When a Main run since the package joined the release already failed on it, the next push to
-   `main` publishes it. To publish sooner, dispatch the run: `gh workflow run main.yml --ref main`.
+   `main` publishes it. To publish sooner, re-run the failed jobs of that push run, because pack and
+   publish run only on a push: `gh run rerun <run_id> --repo <owner>/nixie --failed`.
 
    Expect the `publish` log to end with `+ <package_name>@<version>`, and
    `npm view <package_name> version` to print that version.
