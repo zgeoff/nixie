@@ -33,6 +33,10 @@ export type AttemptVerdict =
       readonly writeActs?: () => Promise<void>;
     }
   | {
+      // the action reads a secret that only its owner's fresh tap opens, and no tap is held for it
+      readonly kind: 'tap';
+    }
+  | {
       readonly kind: 'deny';
       readonly rule: { readonly id: string; readonly revision: number } | null;
       readonly message: string;

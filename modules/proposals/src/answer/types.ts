@@ -11,6 +11,7 @@ import type {
   ProposalRefusal,
   SharedProposal,
 } from './proposal-kind-handler';
+import type { FreshTapRead } from './read-fresh-tap';
 
 export interface ProposalCoreDeps {
   readonly log: Pick<Log, 'writer' | 'deploymentKey' | 'projections'>;
@@ -77,12 +78,22 @@ export type PasskeyRefusal =
   | { readonly error: 'NO_PASSKEY' }
   | { readonly error: 'PASSKEY_FAILED'; readonly reason: PasskeyFailure };
 
+// The tap of a row that needs a fresh tap passed, but what it carries does not open the row's call
+export type TapRefusal =
+  | { readonly error: 'NO_PRF' }
+  | { readonly error: 'PRF_MISMATCH' }
+  | { readonly error: 'NO_COPY' }
+  | { readonly error: 'ENTRY_CHANGED' };
+
+// What an answer's gate refuses with
+export type AnswerRefusal = PasskeyRefusal | TapRefusal;
+
 // A passkey refusal is never a settlement: nothing is stored under the client action ID, so a retry
 // with a fresh assertion runs every check again.
 export type AnswerOutcome =
   | AnswerSettlement
   | { readonly status: 'unauthorized' }
-  | { readonly status: 'passkey_refused'; readonly refusal: PasskeyRefusal };
+  | { readonly status: 'passkey_refused'; readonly refusal: AnswerRefusal };
 
 // Who answers decides how a gated choice passes: a host command needs no passkey, a device route
 // checks one, and a route that names neither is refused.
@@ -91,13 +102,14 @@ export type PasskeyGate =
   | {
       readonly kind: 'device';
 
-      // Returns null when the assertion passes, after it writes what the pass changes in the
-      // answer's transaction.
+      // Returns null when the assertion passes. `tap` is the row's fresh-tap target, or null for a
+      // row that needs none, and the gate then opens what the tap holds.
       readonly check: (
         tx: Transaction<unknown>,
         row: SharedProposal,
         answer: ProposalAnswerInput,
-      ) => Promise<PasskeyRefusal | null>;
+        tap: FreshTapRead | null,
+      ) => Promise<AnswerRefusal | null>;
     };
 
 export interface AnswerHooks {

@@ -82,6 +82,10 @@ export type UnknownOutcomeItem = ReadonlyDeep<
   ContractOutputs['approvals']['listItems']['unknownOutcomes'][number]
 >;
 
+export type LockedHoldItem = ReadonlyDeep<
+  ContractOutputs['approvals']['listItems']['lockedHolds'][number]
+>;
+
 export type ApprovalItem = ReadonlyDeep<ContractOutputs['approvals']['listItems']['items'][number]>;
 
 export type ApprovalRead = ReadonlyDeep<

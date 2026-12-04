@@ -123,6 +123,9 @@ export interface DecisionInputs {
   // the group of the entry the call named, which a rule that lists groups matched
   readonly entryGroup?: string | null;
 
+  // true when the call asked whatever a rule said
+  readonly alwaysAsk?: boolean;
+
   // the effects a tool's prepare step set for the call, when it added to the declared ones
   readonly effects?: readonly string[];
 }

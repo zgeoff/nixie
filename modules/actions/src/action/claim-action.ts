@@ -56,6 +56,7 @@ export function claimAction(
           ]),
         )
         .where('actions.held_by_proposal_id', 'is', null)
+        .where('actions.is_tap_held', '=', 0)
 
         // a task's step runs an action of a tool that runs inside the turn
         .where('actions.runs_in_step', '=', 0)

@@ -108,6 +108,7 @@ function readAndWriteStart(
       .select((eb) => eb.or([buildCancelledCheck(eb), buildHeldCheck(eb)]).as('is_barred'))
       .select([
         'actions.held_by_proposal_id',
+        'actions.is_tap_held',
         'actions.deadline_at',
         'actions.tool',
         'actions.attempt_count',
@@ -126,7 +127,13 @@ function readAndWriteStart(
     const isBarred = action.is_barred === 1 || action.is_barred === true;
     const isToolHeld = probeToolHeld(options, action.tool);
 
-    if (isBarred || isGateHeld || isToolHeld || action.held_by_proposal_id !== null) {
+    if (
+      isBarred ||
+      isGateHeld ||
+      isToolHeld ||
+      action.held_by_proposal_id !== null ||
+      action.is_tap_held === 1
+    ) {
       if (options.resetWhenBarred) {
         await resetLease(tx, attempt.lease);
       }

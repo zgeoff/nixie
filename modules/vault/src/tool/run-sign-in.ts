@@ -69,7 +69,7 @@ export async function runSignIn(run: AttemptRun): Promise<DirectResult> {
   }
 
   if (filled.kind === 'locked') {
-    return refuseAccount('ACCOUNT_LOCKED', buildLockedMessage(input.account));
+    return refuseAccount('TAP_REQUIRED', buildLockedMessage(input.account));
   }
 
   if (filled.kind === 'changed') {

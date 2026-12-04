@@ -25,5 +25,6 @@ export function readMockUnknownOutcomes() {
       task: row.taskID === null ? null : { id: row.taskID, name: row.taskID },
       choices: ['happened' as const, 'retry' as const, 'drop' as const],
       passkeyChoices: row.riskClass === 'routine' ? [] : ['retry' as const],
+      isFreshTap: false,
     }));
 }

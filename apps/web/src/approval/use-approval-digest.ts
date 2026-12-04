@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import type { UnknownOutcomeItem } from '../types';
+import type { LockedHoldItem, UnknownOutcomeItem } from '../types';
 import { useNixieClient } from '../utils/use-nixie-client';
 import type { DeferSettings } from './build-defer-times';
 import { collectProposalIDBatches } from './collect-proposal-id-batches';
@@ -11,6 +11,7 @@ export interface ApprovalDigestState {
   readonly status: 'pending' | 'failed' | 'ready';
   readonly entries: readonly SeenApproval[];
   readonly unknownOutcomes: readonly UnknownOutcomeItem[];
+  readonly lockedHolds: readonly LockedHoldItem[];
   readonly defer: DeferSettings | null;
   readonly refresh: () => void;
 }
@@ -29,6 +30,7 @@ export function useApprovalDigest(): ApprovalDigestState {
   const [seen, setSeen] = useState<readonly SeenApproval[]>([]);
   const items = listed.data?.items;
   const unknownOutcomes = listed.data?.unknownOutcomes ?? [];
+  const lockedHolds = listed.data?.lockedHolds ?? [];
   const merged = useMemo(() => mergeSeenApprovals(seen, items ?? []), [seen, items]);
 
   useEffect(() => {
@@ -83,6 +85,7 @@ export function useApprovalDigest(): ApprovalDigestState {
     status: pickStatus(listed),
     entries,
     unknownOutcomes,
+    lockedHolds,
     defer: listed.data?.defer ?? null,
     refresh: () => {
       void refetchList();

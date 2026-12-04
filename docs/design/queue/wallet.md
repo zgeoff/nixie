@@ -203,9 +203,9 @@ The card on the page:
   they wait, as `computer.*` actions do.
 - Before each screen act, the screen tool asks the browser guest, in the same computer sandbox,
   which windows show a tab that holds a filled card.
-- The message of `FILLED_TAB` says the tab holds a filled card, that screenshots and clicks are off
-  until `wallet.pay` submits or the tab closes, and that `computer.browser_read` still reads the
-  page. The descriptions of the computer tools say the same.
+- Write the message of `FILLED_TAB` to tell the model that the tab holds a filled card, that
+  screenshots and clicks are off while it does, and that `computer.browser_read` still reads the
+  page. Write the descriptions of the computer tools to say the same.
 - A card fill that fails writes the `account.fill_failed` record and the page dump that
   [a password fill](../../architecture/connectors/vault.md#debugging-a-fill) writes, with no
   screenshot.
@@ -272,8 +272,12 @@ Spending:
   only.
 - `purchase.recorded` declares `item` in `ErasableRecordKinds`, the server record-kind map and one
   descriptor list. Forgetting it leaves the amounts, which the budget needs.
-- A repeating purchase and a purchase on a locked card join the approvals core list of fresh-tap
-  checks, which [locked entries](locked-entries.md#contracts) defines.
+- The wallet adds a check for a repeating purchase and a purchase on a locked card to the list of
+  fresh-tap checks that the proposals module keeps, as the
+  [vault](../../architecture/connectors/vault.md#approving-a-call-on-a-locked-entry) does for a
+  locked entry. No passkey window covers the answer to a row that the check matches, and its card
+  offers no "always allow". A batch answer refuses such a row with `PASSKEY_REQUIRED`, and the
+  host's route refuses it too. No lift passes a `wallet.pay` on a locked card.
 - The wallet is the `wallet` feature, in its own `modules/wallet` package. It names
   `requires: ['vault', 'computer']`, and no core module names a card, a purchase or the wallet.
 

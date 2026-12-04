@@ -49,6 +49,12 @@ export type ActionRecord =
       readonly actionID: string;
       readonly proposalID: string;
     }
+  | { readonly kind: 'action.tap_held'; readonly actionID: string }
+  | {
+      readonly kind: 'action.tap_answered';
+      readonly actionID: string;
+      readonly nextAttemptAt: number;
+    }
   | {
       readonly kind: 'action.released';
       readonly actionID: string;
@@ -133,6 +139,18 @@ const actionRecordParsers: ReadonlyMap<string, Parser> = new Map<string, Parser>
       kind: 'action.held',
       actionID: toString(getField('actionID')),
       proposalID: toString(getField('proposalID')),
+    }),
+  ],
+  [
+    'action.tap_held',
+    (getField) => ({ kind: 'action.tap_held', actionID: toString(getField('actionID')) }),
+  ],
+  [
+    'action.tap_answered',
+    (getField) => ({
+      kind: 'action.tap_answered',
+      actionID: toString(getField('actionID')),
+      nextAttemptAt: toNumber(getField('nextAttemptAt')),
     }),
   ],
   [

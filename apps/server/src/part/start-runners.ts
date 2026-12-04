@@ -5,7 +5,9 @@ import type { Mcp } from '@heynixie/mcp';
 import type { RunStep } from '@heynixie/tasks/task';
 import { startTaskClaimPools } from '@heynixie/tasks/task';
 import { buildToolRegistry, buildToolTextValues } from '@heynixie/tools/registry';
+import { dropFreshTaps } from '../action/drop-fresh-taps';
 import { makeAttemptCheck } from '../action/make-attempt-check';
+import { withFreshTapCheck } from '../action/with-fresh-tap-check';
 import { makeConversationFailureMarker } from '../conversation/make-conversation-failure-marker';
 import { buildProposalConfig } from '../deployment/build-proposal-config';
 import type { ServerParts } from '../types';
@@ -75,14 +77,20 @@ export async function startRunners(
     ...(parts.tools.actions.admitTool === undefined
       ? {}
       : { admitTool: parts.tools.actions.admitTool }),
-    checkAttempt: makeAttemptCheck({
-      log: parts.apiContext.log,
-      clock: parts.context.clock,
-      definitions: parts.apiContext.definitions,
-      decisions: parts.decisions,
-      registry,
-      findRunnerDeclaration: (tool) => codingActionDeclarations.get(tool) ?? null,
-    }),
+    checkAttempt: withFreshTapCheck(
+      makeAttemptCheck({
+        log: parts.apiContext.log,
+        clock: parts.context.clock,
+        definitions: parts.apiContext.definitions,
+        decisions: parts.decisions,
+        registry,
+        findRunnerDeclaration: (tool) => codingActionDeclarations.get(tool) ?? null,
+      }),
+      parts.apiContext.log.writer.db,
+    ),
+
+    // what a tap held for an attempt goes with the attempt, whatever its end
+    onAttemptEnd: dropFreshTaps,
     proposalConfig: buildProposalConfig(parts.config),
     onError,
     size: parts.config.actions.runners,

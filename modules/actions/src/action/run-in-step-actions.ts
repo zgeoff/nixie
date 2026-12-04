@@ -96,6 +96,7 @@ function readInStepActions(
     .where('actions.runs_in_step', '=', 1)
     .where('actions.status', '=', 'pending')
     .where('actions.held_by_proposal_id', 'is', null)
+    .where('actions.is_tap_held', '=', 0)
     .where((eb) =>
       eb.and(heldPrefixes.map((prefix) => eb('actions.tool', 'not like', `${prefix}%`))),
     )

@@ -168,6 +168,33 @@ now and at the attempt's time. This is the same decision point the call went thr
 - A change in the call's destinations fails the action with `destinations_changed`, and the
   connector can fail an attempt with the same reason.
 
+### A hold for a fresh tap
+
+A feature can add a check to the list of fresh-tap checks that the proposals module keeps, for a
+call that reads a secret only a fresh tap opens. The vault adds the only such check, and it matches
+an approved `account.sign_in` or `account.rotate` on a locked vault entry. The feature adds its
+check through the list, so no core module names a feature.
+
+The server wraps the attempt check in a fresh-tap check. It returns a `tap` verdict when both of
+these hold:
+
+- The verdict lets the action go ahead: a go, or an ask on an action that is already approved,
+  because the approval stands.
+- The feature holds no key that this attempt can use. The check asks the feature the same question
+  that the attempt asks, so a key that a pause or a close of the task barred counts as none, even
+  before the feature drops it.
+
+On a `tap` verdict the queue writes `action.tap_held`, which sets `is_tap_held`, and claims nothing
+for the action until `action.tap_answered` clears the hold and sets the time of the next attempt.
+Without the hold, the attempt would refuse with no key and use up one of the action's attempts. A
+retry, a restart and a task that paused before its attempt each end in this hold. The approved
+proposal stays closed: the hold is a state of the action. `approvals.listItems` lists a held action
+in `lockedHolds`, and `approvals.answerLockedHold` writes the answer.
+
+The runner calls `onAttemptEnd` when any attempt ends, and the feature drops what the tap opened
+then. It drops it too when the action ends before its attempt. Neither the tap nor what it opens
+reaches a record.
+
 ## Attempts
 
 An attempt runs in three stages, each committed under the action's lease:
@@ -196,12 +223,12 @@ time.
 
 The connector's reply picks the outcome:
 
-| Reply                                | Outcome | Wakes the task |
-| ------------------------------------ | ------- | -------------- |
-| Success                              | done    | Yes            |
-| A refusal that cannot clear          | failed  | Yes            |
-| A refusal that can clear             | pending | No             |
-| An ambiguous reply, or a thrown call | unknown | Yes            |
+| Reply                                | Outcome | Wakes the task                |
+| ------------------------------------ | ------- | ----------------------------- |
+| Success                              | done    | Yes                           |
+| A refusal that cannot clear          | failed  | Yes                           |
+| A refusal that can clear             | pending | No                            |
+| An ambiguous reply, or a thrown call | unknown | Only when it goes to the user |
 
 A thrown call counts as ambiguous, because a timeout or a dropped connection may have come after the
 provider acted.

@@ -35,6 +35,14 @@ export async function runActionProposalAnswer(
     return { status: 'refused', code: 'NOT_FOUND', reason: 'nothing has that ID' };
   }
 
+  if (settlement.refusal.error === 'NOT_ALLOWED') {
+    return {
+      status: 'refused',
+      code: 'CONFLICT',
+      reason: 'the call needs a fresh passkey tap, which only a device gives',
+    };
+  }
+
   // An entry that changed since the card opened makes the answer stale, which is not a closed card
   if (settlement.refusal.error === 'CONFLICT') {
     return {

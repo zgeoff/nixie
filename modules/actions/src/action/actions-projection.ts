@@ -84,6 +84,7 @@ async function applyActionRecord(
         is_approved: parsed.isApproved ? 1 : 0,
         runs_in_step: parsed.runsInStep ? 1 : 0,
         held_by_proposal_id: null,
+        is_tap_held: 0,
         unknown_streak: 0,
         first_attempt_at: null,
         last_attempt_at: null,
@@ -157,6 +158,11 @@ function buildActionUpdate(
         : { reconcile_at: null, status: 'pending' as const, next_attempt_at: record.nextAttemptAt },
     )
     .with({ kind: 'action.held' }, (record) => ({ held_by_proposal_id: record.proposalID }))
+    .with({ kind: 'action.tap_held' }, () => ({ is_tap_held: 1 as const }))
+    .with({ kind: 'action.tap_answered' }, (record) => ({
+      is_tap_held: 0 as const,
+      next_attempt_at: record.nextAttemptAt,
+    }))
     .with({ kind: 'action.released' }, (record) => ({
       held_by_proposal_id: null,
       is_approved: 1 as const,
@@ -177,6 +183,7 @@ function buildActionUpdate(
       reason: record.reason,
       outcome_sequence: stamp.sequence,
       held_by_proposal_id: null,
+      is_tap_held: 0 as const,
       reconcile_at: null,
     }))
     .exhaustive();

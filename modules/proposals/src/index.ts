@@ -1,6 +1,8 @@
 export type {
   AnswerHooks,
   AnswerOutcome,
+  AnswerRefusal,
+  TapRefusal,
   AnswerSettlement,
   PasskeyFailure,
   PasskeyGate,
@@ -9,6 +11,17 @@ export type {
 } from './answer/types';
 
 export { answerProposal } from './answer/answer-proposal';
+
+export type {
+  FreshTapCheck,
+  FreshTapOpening,
+  FreshTapRefusal,
+  FreshTapTarget,
+} from './answer/fresh-tap-checks';
+
+export { freshTapChecks } from './answer/fresh-tap-checks';
+export type { FreshTapRead } from './answer/read-fresh-tap';
+export { readActionFreshTap, readFreshTap } from './answer/read-fresh-tap';
 
 export {
   approvalsConfigSchema,

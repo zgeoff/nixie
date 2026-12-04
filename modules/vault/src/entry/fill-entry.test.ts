@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { createOpenKeys } from '../lock/create-open-keys';
 import { startTestVault } from '../test-utils';
 import { fillEntry } from './fill-entry';
 import { writeEntryAdd } from './write-entry-add';
@@ -42,7 +43,7 @@ async function setupTest() {
     fill: (expectedVersion: number, handed: string[]) =>
       fillEntry(
         api.vault.context,
-        api.store,
+        { store: api.store, openKeys: createOpenKeys() },
         { account: added.account, expectedVersion },
         (secret) => {
           handed.push(secret);
@@ -85,7 +86,7 @@ test('it reads an account that does not exist as not found', async () => {
 
   const outcome = await fillEntry(
     ctx.api.vault.context,
-    ctx.api.store,
+    { store: ctx.api.store, openKeys: createOpenKeys() },
     { account: 'zzzzzzzzzz', expectedVersion: 1 },
     () => 'sent',
   );

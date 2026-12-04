@@ -42,6 +42,7 @@ export function UnknownOutcomeCard(props: UnknownOutcomeCardProps): ReactNode {
   const answerer = useUnknownOutcomeAnswer({
     actionID: action.actionID,
     passkeyChoices: props.item.passkeyChoices,
+    isFreshTap: props.item.isFreshTap,
     onResult: (result: UnknownOutcomeAnswerResult) => {
       const failure =
         result.status === 'passkey_failed'

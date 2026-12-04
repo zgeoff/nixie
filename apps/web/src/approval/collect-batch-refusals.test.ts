@@ -31,6 +31,7 @@ function setupTest() {
         chain: [],
         choices: ['approve'],
         passkeyChoices: [],
+        isFreshTap: false,
         answeredOn: null,
         isAnsweredHere: false,
         call: null,

@@ -16,6 +16,10 @@ export interface ActionAttemptOptions {
   // admits each attempt's call past a hold, as the start's transaction ends
   readonly admitTool?: AdmitTool;
 
+  // Runs when an attempt of an action ends, whatever its end, so a secret that only the attempt held
+  // goes with it.
+  readonly onAttemptEnd?: (actionID: string) => void;
+
   // the lapse of each family, which a proposal that holds an action takes
   readonly proposalConfig?: ProposalConfig | undefined;
 }

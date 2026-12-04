@@ -1,9 +1,9 @@
 import type { ContractInputs } from '@heynixie/contract';
 import type {
   AnswerOutcome,
+  AnswerRefusal,
   AnswerSettlement,
   PasskeyGate,
-  PasskeyRefusal,
   ProposalCoreDeps,
   ProposalRefusal,
 } from '@heynixie/proposals';
@@ -25,7 +25,7 @@ export type ApprovalAnswer = ContractInputs['approvals']['answerProposal'];
 export type ApprovalRun =
   | { readonly status: 'settled'; readonly settlement: AnswerSettlement }
   | { readonly status: 'unauthorized' }
-  | { readonly status: 'passkey_refused'; readonly refusal: PasskeyRefusal }
+  | { readonly status: 'passkey_refused'; readonly refusal: AnswerRefusal }
   | { readonly status: 'reused' };
 
 export interface ApprovalAnswerRequest {

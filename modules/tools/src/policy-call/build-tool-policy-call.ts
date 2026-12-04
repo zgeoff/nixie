@@ -35,6 +35,9 @@ export interface ToolPolicyFacts {
 
   // the group of the vault entry the call names
   readonly entryGroup?: string | null;
+
+  // the call asks whatever a rule says
+  readonly alwaysAsk?: boolean;
 }
 
 export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): PolicyCall {
@@ -56,5 +59,6 @@ export function buildToolPolicyCall(run: ToolRun, facts: ToolPolicyFacts): Polic
     snapshot: facts.definitions.snapshotHash,
     ...(facts.effects === undefined ? {} : { effects: facts.effects }),
     ...(facts.entryGroup === undefined ? {} : { entryGroup: facts.entryGroup }),
+    ...(facts.alwaysAsk === true ? { alwaysAsk: true } : {}),
   };
 }

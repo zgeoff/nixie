@@ -75,6 +75,7 @@ export function makeAttemptCheck(options: AttemptCheckOptions): AttemptCheck {
       destinations: stored.destinations,
       sources: stored.inputs.sources,
       ...(stored.inputs.entryGroup === undefined ? {} : { entryGroup: stored.inputs.entryGroup }),
+      ...(stored.inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
       at: options.clock.now(),
       turnMessageSequence: stored.inputs.turnMessageSequence,
       onBehalfOf: stored.inputs.onBehalfOf,

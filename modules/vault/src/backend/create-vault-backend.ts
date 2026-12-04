@@ -9,7 +9,7 @@ import type { VaultContext } from '../types';
 
 // The vault as a backend of the credential store: an entry's removal counter and its opened secret.
 // A forgotten entry has no secret, and a read for a client records the device that asked. A locked
-// entry's secret opens only for a reveal, and only while a call holds the entry's secret key open.
+// entry's secret opens only while a call holds the entry's secret key open, for a reveal or a fill.
 export function createVaultBackend(context: VaultContext, openKeys: OpenKeys): VaultBackend {
   return {
     readRemovalCounter: async (entryID) => {
@@ -24,7 +24,7 @@ export function createVaultBackend(context: VaultContext, openKeys: OpenKeys): V
         return null;
       }
 
-      const secret = await readEntrySecret(context, openKeys, row, reader);
+      const secret = await readEntrySecret(context, openKeys, row);
 
       if (secret !== null && reader.kind === 'reveal') {
         await withWriteTransaction(context.log.writer, (tx) =>
@@ -53,7 +53,6 @@ function readEntrySecret(
   context: VaultContext,
   openKeys: OpenKeys,
   row: SecretRow,
-  reader: Parameters<VaultBackend['readSecret']>[1],
 ): Promise<string | null> {
   if (row.is_locked === 0) {
     return readSealedValue(context.log, row.secret_key_id, 'secret');
@@ -61,7 +60,7 @@ function readEntrySecret(
 
   const key = openKeys.readKey(row.entry_id);
 
-  if (key === null || reader.kind !== 'reveal') {
+  if (key === null) {
     return Promise.resolve(null);
   }
 

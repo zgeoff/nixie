@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { authenticationResponseSchema } from './authentication-response-schema';
 import { choiceSchema } from './choice-schema';
 import { imageNotFoundError } from './image-not-found-error';
+import { lockedTapErrors } from './locked-tap-errors';
 import { memoryProposalSchema } from './memory-view-contract';
 import { noPasskeyError } from './no-passkey-error';
 import { passkeyFailedError } from './passkey-failed-error';
+import { prfUnlockSchema } from './prf-unlock-schema';
 import { reusedIDErrors } from './reused-id-errors';
 import { conditionErrorSchema, ruleConditionSchema } from './rule-condition-schema';
 import { signedIn } from './signed-in';
@@ -133,6 +135,10 @@ const itemSchema = z.object({
   chain: z.array(chainStepSchema),
   choices: z.array(choiceSchema),
   passkeyChoices: z.array(choiceSchema),
+
+  // true for a row whose call reads a secret that only a fresh tap opens: the answer takes the
+  // passkey with its PRF extension, and the card offers no always allow
+  isFreshTap: z.boolean(),
 });
 
 const unknownReasonSchema = z.enum([
@@ -169,6 +175,24 @@ const unknownItemSchema = z.object({
   task: taskSchema.nullable(),
   choices: z.array(unknownChoiceSchema),
   passkeyChoices: z.array(unknownChoiceSchema),
+
+  // true when a retry reads a secret that only a fresh tap opens, so it sends the PRF output
+  isFreshTap: z.boolean(),
+});
+
+const lockedHoldActionSchema = z.object({
+  actionID: z.string(),
+  tool: z.string(),
+  sentence: z.string(),
+  fields: z.record(z.string(), z.string()),
+});
+
+// An approved action that waits for its owner's fresh tap, because its attempt reads a secret that
+// only a tap opens and none is held
+const lockedHoldItemSchema = z.object({
+  group: z.literal('locked_tap'),
+  action: lockedHoldActionSchema,
+  task: taskSchema.nullable(),
 });
 
 const callSchema = z.object({
@@ -183,6 +207,7 @@ const readItemSchema = z.object({
   chain: z.array(chainStepSchema),
   choices: z.array(choiceSchema),
   passkeyChoices: z.array(choiceSchema),
+  isFreshTap: z.boolean(),
   answeredOn: z.string().nullable(),
   isAnsweredHere: z.boolean(),
 
@@ -229,8 +254,13 @@ const answerSchema = z.object({
   mail: mailAnswerSchema.optional(),
 });
 
+const prfSchema = prfUnlockSchema.optional();
+
 const passkeyAnswerSchema = answerSchema.extend({
   passkey: authenticationResponseSchema.optional(),
+
+  // the PRF output of the passkey that answered a row that needs a fresh tap; never stored
+  prf: prfSchema,
 });
 
 const ruleRefSchema = z.object({ id: z.string(), revision: versionSchema });
@@ -283,6 +313,7 @@ const answerErrors = signedIn.errors(reusedIDErrors).errors({
   PASSKEY_REQUIRED: { message: 'This answer needs a passkey check', status: 403 },
   ...noPasskeyError,
   ...passkeyFailedError,
+  ...lockedTapErrors,
 });
 
 const listedSchema = z.object({
@@ -292,6 +323,9 @@ const listedSchema = z.object({
   // apart from items, so a client of the release before reads every item it knows; a client
   // shows these before every group of items
   unknownOutcomes: z.array(unknownItemSchema),
+
+  // approved actions that wait for a fresh tap, before every group of items
+  lockedHolds: z.array(lockedHoldItemSchema),
 });
 
 const unknownAnswerSchema = z.object({
@@ -299,6 +333,16 @@ const unknownAnswerSchema = z.object({
   choice: unknownChoiceSchema,
   clientActionID: z.uuid(),
   passkey: authenticationResponseSchema.optional(),
+
+  // the PRF output of a retry that reads a locked secret; never stored
+  prf: prfSchema,
+});
+
+const lockedHoldAnswerSchema = z.object({
+  actionID: z.string().min(1).max(200),
+  clientActionID: z.uuid(),
+  passkey: authenticationResponseSchema.optional(),
+  prf: prfSchema,
 });
 
 const unknownAnswerErrors = signedIn.errors(reusedIDErrors).errors({
@@ -310,6 +354,19 @@ const unknownAnswerErrors = signedIn.errors(reusedIDErrors).errors({
   PASSKEY_REQUIRED: { message: 'This answer needs a passkey check', status: 403 },
   ...noPasskeyError,
   ...passkeyFailedError,
+  ...lockedTapErrors,
+});
+
+const lockedHoldErrors = signedIn.errors(reusedIDErrors).errors({
+  NOT_ALLOWED: {
+    message: 'The action waits for no tap',
+    status: 403,
+    data: z.object({ reason: z.string() }),
+  },
+  PASSKEY_REQUIRED: { message: 'This answer needs a passkey check', status: 403 },
+  ...noPasskeyError,
+  ...passkeyFailedError,
+  ...lockedTapErrors,
 });
 
 const readInputSchema = z.object({
@@ -342,6 +399,11 @@ export const approvalContract = {
   answerUnknownOutcome: unknownAnswerErrors
     .input(unknownAnswerSchema)
     .output(z.object({ actionID: z.string(), choice: unknownChoiceSchema })),
+
+  // Gives the fresh tap that an approved action waits for. The approved proposal stays closed.
+  answerLockedHold: lockedHoldErrors
+    .input(lockedHoldAnswerSchema)
+    .output(z.object({ actionID: z.string() })),
 
   answerProposals: signedIn
     .errors(reusedIDErrors)

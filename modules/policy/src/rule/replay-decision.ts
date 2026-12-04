@@ -51,6 +51,7 @@ export function replayDecision(
     destinations: record.destinations,
     sources: inputs.sources,
     ...(inputs.entryGroup === undefined ? {} : { entryGroup: inputs.entryGroup }),
+    ...(inputs.alwaysAsk === true ? { alwaysAsk: true } : {}),
     at: record.at,
     ...(inputs.effects === undefined ? {} : { effects: inputs.effects.filter(isEffect) }),
     turnMessageSequence: inputs.turnMessageSequence,

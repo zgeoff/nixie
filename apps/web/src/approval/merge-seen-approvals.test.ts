@@ -35,6 +35,7 @@ function setupTest() {
         chain: [],
         choices: ['approve', 'defer', 'decline'],
         passkeyChoices: [],
+        isFreshTap: false,
       };
 
       return item;

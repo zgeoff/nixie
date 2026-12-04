@@ -18,6 +18,7 @@ export function toApprovalRead(item: ApprovalItem): ApprovalRead {
     chain: item.chain,
     choices: item.choices,
     passkeyChoices: item.passkeyChoices,
+    isFreshTap: item.isFreshTap,
     answeredOn: null,
     isAnsweredHere: false,
     call: null,

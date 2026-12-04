@@ -1,11 +1,11 @@
-import type { PasskeyRefusal } from './types';
+import type { AnswerRefusal } from './types';
 
 export class PasskeyRefusedError extends Error {
   override readonly name = 'PasskeyRefusedError';
 
-  readonly refusal: PasskeyRefusal;
+  readonly refusal: AnswerRefusal;
 
-  constructor(refusal: PasskeyRefusal) {
+  constructor(refusal: AnswerRefusal) {
     super(`the passkey check refuses the answer: ${refusal.error}`);
 
     this.refusal = refusal;

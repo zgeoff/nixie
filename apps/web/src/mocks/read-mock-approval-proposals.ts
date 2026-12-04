@@ -31,6 +31,7 @@ export function readMockApprovalProposals(proposalIDs: readonly string[], caller
       choices: isOpen ? [...row.choices] : [],
       isAnsweredHere: answeredBy === callerSessionID,
       passkeyChoices: isOpen ? [...pickMockPasskeyChoices(row)] : [],
+      isFreshTap: false,
       proposal: toMockApprovalProposal(row),
       task: toMockTask(row, readMockTaskName(row)),
     };

@@ -799,7 +799,7 @@ test('it hands the guest an inspect request and returns its report', async () =>
   });
 });
 
-test('it refuses a sign-in on a locked entry before any card or fill', async () => {
+test('it asks for a card on a locked entry and fills nothing before the tap', async () => {
   const ctx = await setupTest();
 
   await ctx.lockEntry();
@@ -811,28 +811,20 @@ test('it refuses a sign-in on a locked entry before any card or fill', async () 
     cards: await ctx.readCardKinds(),
     fills: ctx.readFills(),
   }).toStrictEqual({
-    result: expect.stringContaining('ACCOUNT_LOCKED'),
-    cards: [],
+    result: expect.any(String),
+    cards: [expect.any(String)],
     fills: [],
   });
 });
 
-test('it refuses a rotate on a locked entry before any card or fill', async () => {
+test('it marks a sign-in on a locked entry as always asked', async () => {
   const ctx = await setupTest();
 
   await ctx.lockEntry();
 
-  const result = await ctx.callTool('account.rotate', ctx.signInInput);
+  const prepared = await ctx.prepareReady('account.sign_in', ctx.signInInput);
 
-  expect({
-    result: JSON.stringify(result),
-    cards: await ctx.readCardKinds(),
-    fills: ctx.readFills(),
-  }).toStrictEqual({
-    result: expect.stringContaining('ACCOUNT_LOCKED'),
-    cards: [],
-    fills: [],
-  });
+  expect(prepared.alwaysAsk).toBe(true);
 });
 
 test('it hands no secret of a locked entry to a fill', async () => {

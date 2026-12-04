@@ -28,6 +28,7 @@ export function readMockApprovalItems() {
       choices: [...entry.row.choices],
       group: entry.group,
       passkeyChoices: [...pickMockPasskeyChoices(entry.row)],
+      isFreshTap: false,
       proposal: toMockApprovalProposal(entry.row),
       task: toMockTask(entry.row, entry.taskName),
     }));

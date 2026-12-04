@@ -1428,6 +1428,7 @@
       "name": "@heynixie/vault",
       "version": "0.0.0",
       "dependencies": {
+        "@heynixie/actions": "workspace:*",
         "@heynixie/api": "workspace:*",
         "@heynixie/clock": "workspace:*",
         "@heynixie/connectors": "workspace:*",
@@ -1437,6 +1438,7 @@
         "@heynixie/log": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@heynixie/policy": "workspace:*",
+        "@heynixie/proposals": "workspace:*",
         "@heynixie/tools": "workspace:*",
         "@heynixie/wire": "workspace:*",
         "kysely": "catalog:",

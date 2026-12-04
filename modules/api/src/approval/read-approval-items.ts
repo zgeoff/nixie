@@ -1,11 +1,13 @@
-import type { UnknownOutcome } from '@heynixie/actions';
-import { readUnknownOutcomes } from '@heynixie/actions';
+import type { TapHeldAction, UnknownOutcome } from '@heynixie/actions';
+import { readTapHeldActions, readUnknownOutcomes } from '@heynixie/actions';
 import { readMessageTimeZone } from '@heynixie/connectors/time';
 import { buildActionProposalSentence } from '@heynixie/policy/action';
 import type { ProposalCoreDeps } from '@heynixie/proposals';
 import {
   pickPasskeyChoices,
   pickProposalChoices,
+  readActionFreshTap,
+  readFreshTap,
   readLeftProposalIDs,
   readOpenProposals,
 } from '@heynixie/proposals';
@@ -81,6 +83,21 @@ export async function readApprovalItems(
 
   const messageZone = await readMessageTimeZone(context.log);
   const unknown = await readUnknownOutcomes(context.log);
+  const lockedHolds = await readTapHeldActions(context.log);
+
+  const ordered = collectOrderedRows(items);
+
+  const freshTaps = new Map<string, boolean>();
+
+  for (const item of ordered) {
+    freshTaps.set(item.proposal.id, (await readFreshTap(db, item.proposal)) !== null);
+  }
+
+  const unknownTaps = new Map<string, boolean>();
+
+  for (const outcome of unknown) {
+    unknownTaps.set(outcome.actionID, (await readActionFreshTap(db, outcome.actionID)) !== null);
+  }
 
   return {
     defer: {
@@ -89,22 +106,32 @@ export async function readApprovalItems(
       morningAt: approvals.morningAt,
       zone: messageZone ?? approvals.defaultZone,
     },
-    items: collectOrderedRows(items).map((item) => ({
+    items: ordered.map((item) => ({
       group: item.group,
       proposal: toApprovalRow(item.proposal),
       body: item.body,
       task: item.taskID === null ? null : { id: item.taskID, name: item.taskName ?? item.taskID },
       chain: item.taskID === null ? [] : (chains.get(item.proposal.id) ?? []),
-      choices: [...pickProposalChoices(item.proposal)],
+      choices: pickProposalChoices(item.proposal).filter(
+        (choice) => freshTaps.get(item.proposal.id) !== true || choice !== 'always_allow',
+      ),
       passkeyChoices: [...pickPasskeyChoices(item.proposal)],
+      isFreshTap: freshTaps.get(item.proposal.id) === true,
     })),
-    unknownOutcomes: unknown.map((outcome) => buildUnknownItem(outcome, directory)),
+    unknownOutcomes: unknown.map((outcome) =>
+      buildUnknownItem(outcome, directory, unknownTaps.get(outcome.actionID) === true),
+    ),
+    lockedHolds: lockedHolds.map((held) => buildLockedHoldItem(held, directory)),
   };
 }
 
 // The unknown outcomes list first, because an action that may have happened is the one thing the
 // owner cannot leave to the digest's order.
-function buildUnknownItem(outcome: UnknownOutcome, directory: ReadonlyMap<string, string>) {
+function buildUnknownItem(
+  outcome: UnknownOutcome,
+  directory: ReadonlyMap<string, string>,
+  isFreshTap: boolean,
+) {
   return {
     group: 'unknown_outcome' as const,
     action: {
@@ -124,5 +151,21 @@ function buildUnknownItem(outcome: UnknownOutcome, directory: ReadonlyMap<string
     task: { id: outcome.taskID, name: directory.get(outcome.taskID) ?? outcome.taskID },
     choices: ['happened' as const, 'retry' as const, 'drop' as const],
     passkeyChoices: outcome.riskClass === 'routine' ? [] : ['retry' as const],
+    isFreshTap,
+  };
+}
+
+// An approved action that waits for its owner's fresh tap, which the digest lists beside the
+// unknown outcomes because the owner alone can release it.
+function buildLockedHoldItem(held: TapHeldAction, directory: ReadonlyMap<string, string>) {
+  return {
+    group: 'locked_tap' as const,
+    action: {
+      actionID: held.actionID,
+      tool: held.tool,
+      sentence: buildActionProposalSentence(held.tool, held.effects, held.destinations),
+      fields: { ...held.fields },
+    },
+    task: { id: held.taskID, name: directory.get(held.taskID) ?? held.taskID },
   };
 }

@@ -1,7 +1,12 @@
 import type { ApprovedCall } from '@heynixie/actions';
 import { readApprovedCalls } from '@heynixie/actions';
 import type { ProposalCoreDeps, SharedProposal } from '@heynixie/proposals';
-import { pickPasskeyChoices, pickProposalChoices, readProposalsByID } from '@heynixie/proposals';
+import {
+  pickPasskeyChoices,
+  pickProposalChoices,
+  readFreshTap,
+  readProposalsByID,
+} from '@heynixie/proposals';
 import type { APIContext, APITables, Identity, ReadViewMemory } from '../types';
 import { readApprovalBodies } from './read-approval-bodies';
 import { readApprovalChains } from './read-approval-chains';
@@ -35,6 +40,14 @@ export async function readApprovalProposals(
     rows.flatMap((row) => (isApprovedAction(row) && row.usedBy !== null ? [row.usedBy] : [])),
   );
 
+  const freshTaps = new Map<string, boolean>();
+
+  for (const row of rows) {
+    const isOpen = row.state === 'pending' || row.state === 'deferred';
+
+    freshTaps.set(row.id, isOpen && (await readFreshTap(db, row)) !== null);
+  }
+
   const directory = new Map(context.settings.taskDirectory.map((task) => [task.taskID, task.name]));
 
   const chains = await readApprovalChains(
@@ -65,8 +78,13 @@ export async function readApprovalProposals(
           body,
           task: taskID === null ? null : { id: taskID, name: directory.get(taskID) ?? taskID },
           chain: taskID === null ? [] : (chains.get(row.id) ?? []),
-          choices: isOpen ? [...pickProposalChoices(row)] : [],
+          choices: isOpen
+            ? pickProposalChoices(row).filter(
+                (choice) => freshTaps.get(row.id) !== true || choice !== 'always_allow',
+              )
+            : [],
           passkeyChoices: isOpen ? [...pickPasskeyChoices(row)] : [],
+          isFreshTap: freshTaps.get(row.id) === true,
           answeredOn: row.answeredBy === null ? null : (labels.get(row.answeredBy) ?? null),
           isAnsweredHere: row.answeredBy === request.caller.identityID,
           call: pickRowCall(row, calls),

@@ -143,3 +143,9 @@ test('it keeps the reply targets of an approved action that goes ahead', () => {
     replyTargets: ['sam@example.org'],
   });
 });
+
+test('it holds an approved action for a tap whatever its approval says', () => {
+  expect(
+    pickAttemptStep({ kind: 'tap' }, { is_approved: 1, risk_class: 'always_ask' }),
+  ).toStrictEqual({ kind: 'tap' });
+});

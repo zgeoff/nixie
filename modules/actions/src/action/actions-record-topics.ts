@@ -10,5 +10,7 @@ export const actionsRecordTopics = {
   'action.reconcile_checked': ['tasks'],
   'action.held': ['tasks', 'approvals'],
   'action.released': ['tasks', 'approvals'],
+  'action.tap_held': ['tasks', 'approvals'],
+  'action.tap_answered': ['tasks', 'approvals'],
   'action.unknown_answered': ['tasks', 'approvals'],
 } as const satisfies Record<ActionsRecordKind, readonly LiveTopic[]>;

@@ -156,6 +156,17 @@ test('it asks at stage 4 for a tool that spends, whatever the rules allow', asyn
   });
 });
 
+test('it asks at stage 4 for a call that a tool marks always asked, whatever the rules allow', async () => {
+  const ctx = buildTestDecisionPoint({
+    declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),
+    rules: [buildRuleEntry('allow-write', { outcome: 'allow', effects: ['write'] })],
+  });
+
+  const decided = await ctx.decide(buildPolicyCall({ alwaysAsk: true }));
+
+  expect(decided.decision).toMatchObject({ outcome: 'ask', stage: 4, cause: 'always_ask' });
+});
+
 test('it reports the effects it judged, with the ones the call added, on an ask', async () => {
   const ctx = buildTestDecisionPoint({
     declaration: buildTestDeclaration({ effects: ['write'], destinations: [] }),

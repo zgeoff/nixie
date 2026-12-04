@@ -97,6 +97,7 @@ export function ApprovalCard(props: ApprovalCardProps): ReactNode {
 
   const answerer = useApprovalAnswer({
     passkeyChoices: item.passkeyChoices,
+    isFreshTap: item.isFreshTap,
     onOutcome: (next) => {
       setOutcome(next);
 

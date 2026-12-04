@@ -2,6 +2,7 @@ import type { ContractInputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { askLockedPasskey } from '../passkey/ask-locked-passkey';
 import { writeWithPasskey } from '../passkey/write-with-passkey';
 import { useNixieClient } from '../utils/use-nixie-client';
 
@@ -24,6 +25,9 @@ export interface UnknownOutcomeAnswerer {
 export interface UnknownOutcomeAnswerOptions {
   readonly actionID: string;
   readonly passkeyChoices: readonly UnknownChoice[];
+
+  // true when a retry reads a secret that only a fresh tap opens, so it sends the PRF output too
+  readonly isFreshTap?: boolean;
   readonly onResult: (result: UnknownOutcomeAnswerResult) => void;
 }
 
@@ -55,7 +59,21 @@ export function useUnknownOutcomeAnswer(
             ...(passkey === undefined ? {} : { passkey }),
           });
 
-        if (options.passkeyChoices.includes(choice)) {
+        if (options.isFreshTap === true && choice === 'retry') {
+          const tap = await askLockedPasskey(client, {
+            kind: 'locked_answer',
+            op: 'resume',
+            actionID: options.actionID,
+          });
+
+          await client.approvals.answerUnknownOutcome({
+            actionID: options.actionID,
+            choice,
+            clientActionID,
+            passkey: tap.passkey,
+            ...(tap.prf === undefined ? {} : { prf: tap.prf }),
+          });
+        } else if (options.passkeyChoices.includes(choice)) {
           await writeWithPasskey(
             client,
             { kind: 'unknown_outcome', actionID: options.actionID, choice: 'retry' },
@@ -89,6 +107,9 @@ function toRefusal(error: unknown): UnknownOutcomeAnswerResult {
 
   if (error instanceof ORPCError) {
     if (
+      error.code === 'NO_PRF' ||
+      error.code === 'PRF_MISMATCH' ||
+      error.code === 'NO_COPY' ||
       error.code === 'NO_PASSKEY' ||
       error.code === 'PASSKEY_FAILED' ||
       error.code === 'PASSKEY_REQUIRED'

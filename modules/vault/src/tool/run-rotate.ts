@@ -76,7 +76,7 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
   }
 
   if (filled.kind === 'locked') {
-    return refuseAccount('ACCOUNT_LOCKED', buildLockedMessage(input.account));
+    return refuseAccount('TAP_REQUIRED', buildLockedMessage(input.account));
   }
 
   if (filled.kind === 'changed') {
@@ -123,10 +123,15 @@ export async function runRotate(run: AttemptRun): Promise<DirectResult> {
     return { ...result, result: { ...result.result, account: input.account } };
   }
 
+  // a locked entry takes its new password under the key that this attempt holds, so the copies of the
+  // key that the passkeys hold stay as they are
+  const heldKey = run.options.service.readHeldKey(entry.entryID);
+
   const updated = await run.options.service.updateEntry({
     account: input.account,
     group: undefined,
     password: next,
+    ...(heldKey === null ? {} : { key: heldKey }),
     guard: run.options.service.makeVersionGuard(input.account, run.expectation.version),
   });
 

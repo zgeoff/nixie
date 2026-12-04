@@ -215,6 +215,7 @@ export async function runToolCall(
     ...(connections === undefined ? {} : { connections }),
     ...(effects === undefined ? {} : { effects }),
     ...(prepared?.entryGroup === undefined ? {} : { entryGroup: prepared.entryGroup }),
+    ...(prepared?.alwaysAsk === true ? { alwaysAsk: true } : {}),
     ...(facts === null ? {} : { sources: facts.sources }),
   });
 

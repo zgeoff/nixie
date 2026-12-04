@@ -13,8 +13,15 @@ export type ChallengeFor =
   | { readonly kind: 'vault_write'; readonly op: string; readonly digest: string }
   | {
       readonly kind: 'locked_answer';
-      readonly account: string;
+
+      // absent for the ops answer and resume, which name a proposal or an action
+      readonly account?: string;
       readonly op: Extract<RequestedCheck, { kind: 'locked_answer' }>['op'];
+
+      // the proposal and the action hash that an answer opens, and the action that a resume opens
+      readonly proposalID?: string;
+      readonly actionHash?: string;
+      readonly actionID?: string;
 
       // the keyed digest of the fields that an update names; absent for every other op
       readonly digest?: string;

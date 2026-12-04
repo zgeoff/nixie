@@ -113,6 +113,10 @@ export interface PolicyCall {
   readonly entryGroup?: string | null;
   readonly at: number;
 
+  // The call asks whatever an allow rule says, and no lift covers it, such as a call that needs its
+  // owner's fresh tap. A deny still refuses it.
+  readonly alwaysAsk?: boolean;
+
   // Joins the effects in force for the tool, for a call whose effects depend on what its input
   // names. A call without it takes the effects in force alone.
   readonly effects?: readonly Effect[];

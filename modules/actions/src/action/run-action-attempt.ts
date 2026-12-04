@@ -47,6 +47,8 @@ export async function runActionAttempt(
     if (!(error instanceof LeaseLostError)) {
       throw error;
     }
+  } finally {
+    options.onAttemptEnd?.(action.action_id);
   }
 }
 

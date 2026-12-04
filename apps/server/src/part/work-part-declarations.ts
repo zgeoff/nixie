@@ -45,6 +45,7 @@ import { buildTriggerCore } from '../triggers/build-trigger-core';
 import type { AnyPartDeclaration } from '../types';
 import { writeStartRecord } from '../utils/write-start-record';
 import { startVaultPendingSweep } from '../vault/start-vault-pending-sweep';
+import { startVaultTapSweep } from '../vault/start-vault-tap-sweep';
 import { makeRetriedStart } from './make-retried-start';
 import { registerHarnessOperations } from './register-harness-operations';
 import type { ServerPartValues } from './server-part-values';
@@ -97,6 +98,13 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
     feature: 'vault',
     needs: ['server_parts', 'vault', 'vault_default_group', 'push_notices'],
     start: (reader) => startVaultPendingSweep(reader.get('server_parts'), reader.get('vault')),
+  },
+  {
+    // Drops the key that a tap holds for an action that no longer waits for its attempt.
+    name: 'vault_tap_sweep',
+    feature: 'vault',
+    needs: ['server_parts', 'vault'],
+    start: (reader) => startVaultTapSweep(reader.get('server_parts'), reader.get('vault')),
   },
   {
     name: 'heartbeat',
@@ -445,6 +453,7 @@ export const workPartDeclarations: readonly AnyPartDeclaration<ServerPartValues>
       'vault',
       'vault_default_group',
       'vault_pending_sweep',
+      'vault_tap_sweep',
     ],
     start: async (reader) => {
       const parts = reader.get('server_parts');

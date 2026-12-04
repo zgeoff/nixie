@@ -2,7 +2,7 @@ import type { WriteGuard } from '@heynixie/log/records';
 import { withWriteTransaction, writeRecordsInTransaction } from '@heynixie/log/records';
 import { buildSecretContext } from '../lock/build-secret-context';
 import { encryptText } from '../lock/encrypt-text';
-import type { PRFAnswer } from '../lock/open-secret-key';
+import type { PRFAnswer, SecretKeyOpening } from '../lock/open-secret-key';
 import { openSecretKey } from '../lock/open-secret-key';
 import { vaultGroupChangedCodec } from '../record/vault-group-changed-codec';
 import { vaultSecretChangedCodec } from '../record/vault-secret-changed-codec';
@@ -23,6 +23,10 @@ export interface EntryUpdateRequest {
   // the PRF answer that unwraps a locked entry's secret key; read only for a new secret on an entry
   // that is locked
   readonly prf?: PRFAnswer;
+
+  // the entry's secret key, held open by the attempt that rotates the secret; it stands in for the
+  // PRF answer
+  readonly key?: CryptoKey;
   readonly guard: WriteGuard;
 }
 
@@ -120,11 +124,7 @@ async function sealNewSecret(
     };
   }
 
-  if (request.prf === undefined) {
-    return { kind: 'no_prf' };
-  }
-
-  const opening = await openSecretKey(context, entry.entry_id, request.prf);
+  const opening = await openUpdateKey(context, entry.entry_id, request);
 
   if (opening.kind !== 'opened') {
     return opening;
@@ -136,6 +136,22 @@ async function sealNewSecret(
     keyID: await writeSealedValue(context, 'locked_secret', sealed),
     expectedKeyID: entry.secret_key_id,
   };
+}
+
+function openUpdateKey(
+  context: VaultContext,
+  entryID: string,
+  request: EntryUpdateRequest,
+): Promise<SecretKeyOpening | { readonly kind: 'no_prf' }> {
+  if (request.key !== undefined) {
+    return Promise.resolve({ kind: 'opened', key: request.key });
+  }
+
+  if (request.prf === undefined) {
+    return Promise.resolve({ kind: 'no_prf' });
+  }
+
+  return openSecretKey(context, entryID, request.prf);
 }
 
 interface NewSecret {
