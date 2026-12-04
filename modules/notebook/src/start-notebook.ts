@@ -2,6 +2,7 @@ import type { ErasureRegistry } from '@heynixie/log/erasure';
 import { readErasureFinishedSequence } from '@heynixie/log/erasure';
 import type { WriteTransaction } from '@heynixie/log/records';
 import type { SemanticSearch } from '@heynixie/memory';
+import { waitForStepEnd } from '@heynixie/tasks/task';
 import type { NotebookCheck } from './check/build-check';
 import { readCheck } from './check/read-check';
 import type { ClientListRequest, ClientNoteList } from './client/list-client-notes';
@@ -78,8 +79,7 @@ export interface StartNotebookOptions extends NotebookContext {
   // the step that the task of a thread runs, or null when none runs or its lease has expired
   readonly readRunningStep: (thread: string) => Promise<RunningStepClaim | null>;
 
-  // the wait before a tool forget's cleanup checks the calling step again, or runs again after it
-  // failed
+  // how long a tool forget's cleanup waits before it runs again after it failed
   readonly cleanupRetryMs?: number;
 }
 
@@ -104,34 +104,24 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
   });
 
   // A tool's forget runs inside a step, and the session cleanup aborts every turn in flight, so the
-  // rest of it starts only once the calling step has committed what it wrote. It runs again until
-  // it ends or the notebook stops, and the next start finishes one that a stop cut short.
+  // rest of it starts only once the calling step has ended. It runs again until it ends or the
+  // notebook stops, and the next start finishes one that a stop cut short.
   const cleanups = new Map<string, Promise<void>>();
 
   const retryMs = options.cleanupRetryMs ?? defaultCleanupRetryMs;
-  const state = { isStopping: false };
 
-  const waitForStepEnd = async (step: CallingStep | null): Promise<void> => {
-    if (step === null) {
-      return;
-    }
-
-    let current = await options.readRunningStep(step.thread);
-
-    while (isSameStep(current, step)) {
-      if (state.isStopping) {
-        throw new Error('the notebook stopped before the calling step ended');
-      }
-
-      await Bun.sleep(retryMs);
-
-      current = await options.readRunningStep(step.thread);
-    }
-  };
+  const stopping = new AbortController();
 
   const runFinishOnce = async (noteID: string, step: CallingStep | null): Promise<boolean> => {
     try {
-      await waitForStepEnd(step);
+      if (step !== null) {
+        await waitForStepEnd({
+          context,
+          readStep: () => options.readRunningStep(step.thread),
+          step,
+          stopping: stopping.signal,
+        });
+      }
 
       await erasure.finish(noteID);
 
@@ -142,8 +132,8 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
   };
 
   const runFinishBeside = async (noteID: string, step: CallingStep | null): Promise<void> => {
-    while (!state.isStopping && !(await runFinishOnce(noteID, step))) {
-      await Bun.sleep(retryMs);
+    while (!stopping.signal.aborted && !(await runFinishOnce(noteID, step))) {
+      await context.clock.sleep(retryMs, stopping.signal);
     }
   };
 
@@ -219,14 +209,10 @@ export async function startNotebook(options: StartNotebookOptions): Promise<Note
     },
     waitForSemanticIndex: () => index.waitForLoadedVectors(),
     stop: async () => {
-      state.isStopping = true;
+      stopping.abort();
 
       await Promise.all(cleanups.values());
       await index.stop();
     },
   };
-}
-
-function isSameStep(running: RunningStepClaim | null, step: RunningStepClaim): boolean {
-  return running?.stepKey === step.stepKey && running.generation === step.generation;
 }

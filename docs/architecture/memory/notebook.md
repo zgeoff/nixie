@@ -51,7 +51,7 @@ The `notebook` section of the deployment config holds these settings:
 - `check_reason_repeats`, which defaults to 3. The check reports a reason only when more links than
   that number repeat it.
 
-The default `notebook.max_notes` sits below the 1,000 notes of the first design, because a start
+The default `notebook.max_notes` is 250, below the 1,000 notes of the first design, because a start
 with that many full notes encoded for longer and held more memory than the notebook's budget allows.
 The measurement and the budget sit in a comment beside the default in the code. A deployment with
 more cores or shorter notes can raise the limit. A retired note counts toward `max_notes`, because
@@ -60,11 +60,12 @@ the start encodes it like any other note so that a search with `includeRetired` 
 
 ## The tools
 
-The 12 tools are `notebook.write`, `edit`, `read`, `history`, `find`, `check`, `link`, `unlink`,
-`walk`, `forget`, `retire` and `unretire`. The 7 that change a note declare the `note` effect, so
-the starter rule `allow-notes` allows them with no approval, and the other 5 declare `read`. Notes
-skip the memory gate, which checks claims about the user, because a note is the assistant's own
-writing. The conversation holds all 12, and a task holds one only when its tool list names it.
+The 12 tools are `notebook.write`, `edit`, `read`, `read_history`, `find`, `check`, `link`,
+`unlink`, `walk`, `forget`, `retire` and `unretire`. The 7 that change a note declare the `note`
+effect, so the starter rule `allow-notes` allows them with no approval, and the other 5 declare
+`read`. Notes skip the memory gate, which checks claims about the user, because a note is the
+assistant's own writing. The conversation holds all 12, and a task holds one only when its tool list
+names it.
 
 - An edit binds to the version it read, and the check and the record commit in one write
   transaction. An edit that sets only `append` binds to the current version at commit, so 2 tasks
@@ -199,14 +200,16 @@ which differ only in who forgot. The client's call is in the
    `notebook.note_forgetting` finishes on the runner at the next start.
 
 The session cleanup aborts every turn in flight and waits for each to end, as
-[the live session](./context.md#forgetting-and-the-live-session) describes. The tool therefore never
-waits for the cleanup: it runs part 1, answers `forgetting`, and starts part 2 beside the turn. Part
-2 deletes the keys and drops the note from the indexes at once, and runs the session cleanup only
-once the step that called the tool has committed, failed or lost its lease. The calling turn is
-never aborted, so its messages get one answer. The notebook checks the step again after a short
-wait. A cleanup that fails runs again after the same wait until it ends, through the same step that
-the server's start runs for a note left `forgetting`. The next start finishes a cleanup that a stop
-cut short.
+[the live session](./context.md#forgetting-and-the-live-session) describes. The tool never waits for
+the cleanup: it runs part 1, answers `forgetting`, and starts part 2 beside the turn. Part 2 deletes
+the keys and drops the note from the indexes at once, and runs the session cleanup only once the
+step that called the tool has committed, failed or lost its lease. The calling turn is never
+aborted, so its messages get one answer. The notebook checks the step again after each commit and
+when the step's lease expires.
+
+A cleanup that fails runs again after a wait on the clock until it ends, through the same step that
+the server's start runs for a note left `forgetting`. A stop ends each of those waits at once, and
+the next start finishes a cleanup that a stop cut short.
 
 Every step is safe to run twice, so the server's start finishes a forget that a crash cut short. The
 session cleanup runs for the conversation and for each open task whose tool list holds a notebook

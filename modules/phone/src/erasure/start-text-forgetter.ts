@@ -1,5 +1,6 @@
 import type { ErasureHandle } from '@heynixie/log/erasure';
-import { readRunningStep } from '@heynixie/tasks/task';
+import type { RunningStep } from '@heynixie/tasks/task';
+import { readRunningStep, waitForStepEnd } from '@heynixie/tasks/task';
 import type { PhoneContext, TextForgetter } from '../types';
 import type { TextErasureRequest } from './start-text-erasure';
 
@@ -9,7 +10,7 @@ export interface TextForgetterOptions {
   // the runner's handle for a text, or null before the runner starts
   readonly readHandle: () => ErasureHandle<TextErasureRequest> | null;
 
-  // how long a failed finish waits before it runs again
+  // how long a failed finish waits on the clock before it runs again
   readonly retryMs: number;
 }
 
@@ -18,26 +19,28 @@ export interface TextForgetterOptions {
 // flight. A finish that fails runs again until it ends or the forgetter stops.
 export function startTextForgetter(options: TextForgetterOptions): TextForgetter {
   const cleanups = new Map<string, Promise<void>>();
-
-  const state = { isStopping: false };
+  const stopping = new AbortController();
 
   const finishOnce = async (
     handle: ErasureHandle<TextErasureRequest>,
     targetID: string,
     thread: string,
-    stepKey: string | null,
+    step: RunningStep | null,
   ): Promise<boolean> => {
     try {
-      let isRunning = await probeStepRunning(options.context, thread, stepKey);
+      if (step !== null) {
+        await waitForStepEnd({
+          context: options.context,
+          readStep: async () => {
+            const running = await readRunningStep(options.context, thread);
 
-      while (isRunning) {
-        if (state.isStopping) {
-          return false;
-        }
-
-        await Bun.sleep(options.retryMs);
-
-        isRunning = await probeStepRunning(options.context, thread, stepKey);
+            return running?.stepKey === step.stepKey
+              ? { ...running, generation: step.generation }
+              : running;
+          },
+          step,
+          stopping: stopping.signal,
+        });
       }
 
       await handle.finish(targetID);
@@ -53,14 +56,11 @@ export function startTextForgetter(options: TextForgetterOptions): TextForgetter
     targetID: string,
     thread: string,
   ): Promise<void> => {
-    const running = await readRunningStep(options.context, thread);
+    const step = await readRunningStep(options.context, thread);
 
     try {
-      while (
-        !state.isStopping &&
-        !(await finishOnce(handle, targetID, thread, running?.stepKey ?? null))
-      ) {
-        await Bun.sleep(options.retryMs);
+      while (!stopping.signal.aborted && !(await finishOnce(handle, targetID, thread, step))) {
+        await options.context.clock.sleep(options.retryMs, stopping.signal);
       }
     } finally {
       cleanups.delete(targetID);
@@ -89,19 +89,9 @@ export function startTextForgetter(options: TextForgetterOptions): TextForgetter
       await Promise.all(cleanups.values());
     },
     stop: async () => {
-      state.isStopping = true;
+      stopping.abort();
 
       await Promise.all(cleanups.values());
     },
   };
-}
-
-async function probeStepRunning(
-  context: TextForgetterOptions['context'],
-  thread: string,
-  stepKey: string | null,
-): Promise<boolean> {
-  const running = await readRunningStep(context, thread);
-
-  return stepKey !== null && running?.stepKey === stepKey;
 }

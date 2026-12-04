@@ -80,7 +80,9 @@ export { readRaisedSandboxLimit } from '../../task/limit/read-raised-sandbox-lim
 export { writeTaskLimitRaise } from '../../task/limit/write-task-limit-raise';
 export { readSessionBoundary } from '../../task/read-session-boundary';
 export { readRunningStep } from '../../task/read-running-step';
-export type { RunningStep } from '../../task/read-running-step';
+export type { RunningStep, StepIdentity } from '../../task/read-running-step';
+export type { StepEndWait } from '../../task/wait-for-step-end';
+export { waitForStepEnd } from '../../task/wait-for-step-end';
 export { resetLease } from '../../utils/reset-lease';
 export { reviveHeldTasks } from '../../task/revive-held-tasks';
 export { runDueTimers } from '../../task/run-due-timers';

@@ -114,7 +114,7 @@ export interface NotebookMemory {
 export interface NotebookContext {
   readonly log: Log;
   readonly definitions: () => Definitions;
-  readonly clock: Pick<Clock, 'now'>;
+  readonly clock: Pick<Clock, 'now' | 'sleep'>;
   readonly settings: NotebookSettings;
   readonly memory: NotebookMemory;
 }
@@ -128,6 +128,9 @@ export interface NoteForgetCaller {
 export interface RunningStepClaim {
   readonly stepKey: string;
   readonly generation: number;
+
+  // when the step's lease expires, on the clock of the notebook
+  readonly expiresAtMs: number;
 }
 
 // Who writes: the conversation, or the task whose run called the tool. The server sets both from

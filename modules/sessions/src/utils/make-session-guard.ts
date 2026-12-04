@@ -1,4 +1,4 @@
-import type { RunningStep } from '@heynixie/tasks/task';
+import type { StepIdentity } from '@heynixie/tasks/task';
 import { raceStop } from './race-stop';
 import { SessionInvalidatedError } from './session-invalidated-error';
 
@@ -6,13 +6,13 @@ export interface SessionGuard {
   // step: the step whose turn this is, which a later cleanup waits for until it commits
   readonly withTurn: <T>(
     run: (signal: AbortSignal) => Promise<T>,
-    step?: RunningStep,
+    step?: StepIdentity,
   ) => Promise<T>;
 
   // lastStep: the step of the last turn that started, whose commit can still be on its way
   // stopping: aborts at a shutdown, which ends the cleanup's waits for a turn or a step
   readonly withInvalidation: (
-    cleanup: (lastStep: RunningStep | undefined, stopping: AbortSignal) => Promise<void>,
+    cleanup: (lastStep: StepIdentity | undefined, stopping: AbortSignal) => Promise<void>,
   ) => Promise<void>;
 }
 
@@ -31,7 +31,7 @@ export function makeSessionGuard(
 
   const active = new Map<AbortController, Promise<void>>();
 
-  const turns: { last?: RunningStep } = {};
+  const turns: { last?: StepIdentity } = {};
 
   return {
     withTurn: async (run, step) => {

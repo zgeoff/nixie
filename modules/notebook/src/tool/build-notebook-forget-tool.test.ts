@@ -190,6 +190,12 @@ test('it finishes a forget whose session cleanup failed once', async () => {
   const note = await ctx.write('Boiler');
   const outcome = await ctx.call('notebook.forget', { id: note });
 
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBeGreaterThan(0);
+  });
+
+  ctx.clock.advance(1);
+
   await ctx.notebook.waitForForgets();
 
   const records = await ctx.readRecords(['erasure.finished']);
@@ -244,7 +250,7 @@ test('it finishes at the next start a forget whose session cleanup kept failing'
 
 test('it runs the session cleanup only once the step that called the forget has ended', async () => {
   const step: { running: RunningStepClaim | null; reads: number } = {
-    running: { stepKey: 'conversation:1', generation: 1 },
+    running: { stepKey: 'conversation:1', generation: 1, expiresAtMs: 2_000_000_000_000 },
     reads: 0,
   };
 
@@ -261,28 +267,32 @@ test('it runs the session cleanup only once the step that called the forget has 
   await ctx.call('notebook.forget', { id: note });
 
   await waitFor(() => {
-    expect(step.reads).toBeGreaterThanOrEqual(3);
+    expect(step.reads).toBeGreaterThanOrEqual(2);
   });
 
   const whileRunning = ctx.cleanups.length;
 
   step.running = null;
 
+  await ctx.write('Radiator');
   await ctx.notebook.waitForForgets();
 
   expect([whileRunning, ctx.cleanups.length]).toStrictEqual([0, 1]);
 });
 
 test('it runs the session cleanup once a rerun of the calling step claims it again', async () => {
-  const step = { running: { stepKey: 'conversation:1', generation: 1 } };
+  const step = {
+    running: { stepKey: 'conversation:1', generation: 1, expiresAtMs: 2_000_000_000_000 },
+  };
 
   const ctx = await setupTest({ readRunningStep: () => Promise.resolve(step.running) });
   const note = await ctx.write('Boiler');
 
   await ctx.call('notebook.forget', { id: note });
 
-  step.running = { stepKey: 'conversation:1', generation: 2 };
+  step.running = { stepKey: 'conversation:1', generation: 2, expiresAtMs: 2_000_000_000_000 };
 
+  await ctx.write('Radiator');
   await ctx.notebook.waitForForgets();
 
   expect(ctx.cleanups).toHaveLength(1);
@@ -295,7 +305,11 @@ test('it drops the note from a search while the step that called the forget stil
     readRunningStep: () => {
       step.reads += 1;
 
-      return Promise.resolve({ stepKey: 'conversation:1', generation: 1 });
+      return Promise.resolve({
+        stepKey: 'conversation:1',
+        generation: 1,
+        expiresAtMs: 2_000_000_000_000,
+      });
     },
   });
 
@@ -314,7 +328,8 @@ test('it drops the note from a search while the step that called the forget stil
 
 test('it finishes at the next start a forget whose calling step still ran at the stop', async () => {
   const ctx = await setupTest({
-    readRunningStep: () => Promise.resolve({ stepKey: 'conversation:1', generation: 1 }),
+    readRunningStep: () =>
+      Promise.resolve({ stepKey: 'conversation:1', generation: 1, expiresAtMs: 2_000_000_000_000 }),
   });
 
   const note = await ctx.write('Boiler');
@@ -335,16 +350,62 @@ test('it keeps running the cleanup of a confirmed forget until it ends', async (
     cleanupSessions: () => {
       attempts += 1;
 
-      return attempts <= 12 ? Promise.reject(new Error('cleanup failed')) : Promise.resolve();
+      return attempts <= 2 ? Promise.reject(new Error('cleanup failed')) : Promise.resolve();
     },
   });
 
   const note = await ctx.write('Boiler');
 
   await ctx.call('notebook.forget', { id: note });
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(1);
+
+  await waitFor(() => {
+    expect(attempts).toBe(2);
+    expect(ctx.clock.countPending()).toBe(1);
+  });
+
+  ctx.clock.advance(1);
+
   await ctx.notebook.waitForForgets();
 
   const records = await ctx.readRecords(['erasure.finished']);
 
-  expect([attempts, records.length]).toStrictEqual([13, 1]);
+  expect([attempts, records.length]).toStrictEqual([3, 1]);
+});
+
+test('it stops while a failed cleanup waits to run again, with no clock movement', async () => {
+  const ctx = await setupTest({
+    cleanupSessions: () => Promise.reject(new Error('cleanup failed')),
+  });
+
+  const note = await ctx.write('Boiler');
+
+  await ctx.call('notebook.forget', { id: note });
+
+  await waitFor(() => {
+    expect(ctx.clock.countPending()).toBeGreaterThan(0);
+  });
+
+  await ctx.notebook.stop();
+
+  expect(ctx.clock.countPending()).toBe(0);
+});
+
+test('it stops while the calling step still runs, with no commit', async () => {
+  const ctx = await setupTest({
+    readRunningStep: () =>
+      Promise.resolve({ stepKey: 'conversation:1', generation: 1, expiresAtMs: 2_000_000_000_000 }),
+  });
+
+  const note = await ctx.write('Boiler');
+
+  await ctx.call('notebook.forget', { id: note });
+  await ctx.notebook.stop();
+
+  expect(ctx.cleanups).toHaveLength(0);
 });

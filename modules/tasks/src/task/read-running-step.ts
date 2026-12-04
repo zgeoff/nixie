@@ -1,10 +1,15 @@
 import type { TasksContext, TasksTables } from '../types';
 
-export interface RunningStep {
+export interface StepIdentity {
   readonly stepKey: string;
 
   // the lease's claim count: a rerun or a takeover of the same step key claims a new one
   readonly generation: number;
+}
+
+export interface RunningStep extends StepIdentity {
+  // when the step's lease expires, on the clock of the context
+  readonly expiresAtMs: number;
 }
 
 // null when no step of the task runs, when the task does not exist, or when the step's lease has
@@ -23,12 +28,16 @@ export async function readRunningStep(
         .on('leases.holder', 'is not', null)
         .on('leases.expires_at', '>', context.clock.now()),
     )
-    .select(['tasks.started_step_key', 'leases.generation'])
+    .select(['tasks.started_step_key', 'leases.generation', 'leases.expires_at'])
     .where('tasks.task_id', '=', taskID)
     .where('tasks.started_step_key', 'is not', null)
     .executeTakeFirst();
 
-  return row === undefined || row.started_step_key === null
+  return row === undefined || row.started_step_key === null || row.expires_at === null
     ? null
-    : { stepKey: row.started_step_key, generation: row.generation };
+    : {
+        stepKey: row.started_step_key,
+        generation: row.generation,
+        expiresAtMs: row.expires_at,
+      };
 }

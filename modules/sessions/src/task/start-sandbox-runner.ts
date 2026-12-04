@@ -17,8 +17,10 @@ import type { RunStep, StepInput, StepResult, TaskUsage } from '@heynixie/tasks/
 import {
   conversationTaskID,
   probePauseRequested,
+  readRunningStep,
   readStartedTaskIDs,
   startClaimPool,
+  waitForStepEnd,
 } from '@heynixie/tasks/task';
 import invariant from 'tiny-invariant';
 import type { Actor } from 'xstate';
@@ -34,7 +36,6 @@ import { makeSessionGuard } from '../utils/make-session-guard';
 import { resolveModelGrant } from '../utils/resolve-model-grant';
 import type { ModelGrantHolder } from '../utils/resolve-model-grant';
 import { runGuestPurge } from '../utils/run-guest-purge';
-import { waitForStepEnd } from '../utils/wait-for-step-end';
 import { buildLimitResult } from './build-limit-result';
 import { buildReachedLimit } from './build-reached-limit';
 import { buildTaskRun } from './build-task-run';
@@ -533,7 +534,15 @@ async function runTaskSessionCleanup(
 
     for (const taskID of cleaned) {
       await resolveTaskGuard(runner, taskID).withInvalidation(async (lastStep, stopping) => {
-        await waitForStepEnd(runner.options.context, taskID, lastStep, stopping);
+        if (lastStep !== undefined) {
+          await waitForStepEnd({
+            context: runner.options.context,
+            readStep: () => readRunningStep(runner.options.context, taskID),
+            step: lastStep,
+            stopping,
+          });
+        }
+
         await cleanTaskSession(runner, taskID, cause);
       });
     }
