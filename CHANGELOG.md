@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.143.0](https://github.com/zgeoff/nixie/compare/v0.142.0...v0.143.0) (2026-12-04)
+
+
+### Features
+
+* **approvals:** edit a mail card before approving and show its html ([#1776](https://github.com/zgeoff/nixie/issues/1776)) ([433f547](https://github.com/zgeoff/nixie/commit/433f547c6a29a1c5c766d2f50bb2b7b75ced9b7d))
+* **vault:** keep account secrets in a vault with groups ([#1779](https://github.com/zgeoff/nixie/issues/1779)) ([813a17a](https://github.com/zgeoff/nixie/commit/813a17aebc3938f2b6db743a686825bd6c890637))
+* **vault:** sign in to an account from the vault ([#1780](https://github.com/zgeoff/nixie/issues/1780)) ([84193c1](https://github.com/zgeoff/nixie/commit/84193c138892dd46d7efb8f7e85ef427a213886c))
+
 ## [0.142.0](https://github.com/zgeoff/nixie/compare/v0.141.0...v0.142.0) (2026-12-03)
 
 
