@@ -16,20 +16,14 @@ request passes your rules like any other action, and on allow the server sends t
 browser guest's private channel, where it goes straight into the page's password field.
 [The wallet](wallet.md) keeps cards in the same vault and fills them the same way.
 
-Each entry sits in a group that you name, such as `nix` or `household`, and rules match a group the
-way they match a host. An entry can be [locked](locked-entries.md), so each use waits for a fresh
-tap of your passkey, whatever the rules say.
+An entry can be [locked](locked-entries.md), so each use waits for a fresh tap of your passkey,
+whatever the rules say.
 
-The vault is the `vault` feature, in its own `modules/vault` package. With no `vault` section in the
-deployment config, nixie offers no `account.*` or `vault.*` call.
-
-```yaml
-# deployment config. Absent: the vault is off. It requires the computer.
-vault:
-  default_group: nix
-  pending_notice_after: 7d
-  dumps_kept: 50
-```
+[The vault](../../architecture/connectors/vault.md) holds the entries, the groups and your calls on
+them, and is built. This design adds the `account.*` tools, the sign-in broker and the fill frame on
+top of it. With no `vault` section in the deployment config, nixie offers no `account.*` call, as it
+offers no `vault.*` call. The vault's `pending_notice_after` and `dumps_kept` settings belong to
+this design.
 
 ## Shape
 
@@ -145,7 +139,8 @@ result of `filled` carries `report` too.
 //   - alwaysAskEffects: account_origin, so add_origin always asks and offers no "always allow";
 //   - the trusted places list of effects that act never allows: account_create and account_origin,
 //     beside spend, so only sign_in and rotate pass at an act place;
-//   - the rule match fields: vaultGroups, read from the entry the call names:
+//   - the entry's group, which the decision point reads from the entry the call names, so the
+//     built `vaultGroups` rule field matches it:
 //     { tools: ['account.sign_in'], vaultGroups: ['household'], outcome: 'ask' }
 // A call that reads a locked entry's secret (sign_in, rotate) is an always_ask row of the decision
 //   point, as locked-entries.md says. Any other call on a locked entry follows the rules as usual.
@@ -158,75 +153,19 @@ The approval card for a sign-in shows the account's short ID, label, group, user
 "locked" for a locked entry, and "forgotten" once the entry is. An entry that changed since the
 proposal fails the answer as `CONFLICT`, and the attempt as `ENTRY_CHANGED`.
 
-### The vault
+### The rest of the vault
 
 ```ts
-// vault module; the vault_entries table, a projection of the vault.* records
-// records: vault.entry_added, vault.entry_ready, vault.secret_changed, vault.origin_added,
-//   vault.revealed, vault.group_changed, vault.lock_changed, and vault.group_added,
-//   vault.group_removed and vault.group_default_set for the vault_groups table. The erasure
-//   runner's own end record marks a forget.
-// The sealed label and the sealed secret sit in the key store under random IDs, as the credential
-//   store keeps its secrets, and entry_added and secret_changed carry only those IDs. So the
-//   projection rebuilds from plain fields, and no record holds a label or a secret.
-interface VaultEntry {
-  entryID: string; // crypto.randomUUID(); keys the entry's erasure keys in the key store
-  account: string; // short ID from createShortID; the only ID the model sees
-  labelKeyID: string; // the key store entry of the label, sealed under the entry's label key, which
-  //   a lock never wraps; reads go through the key store
-  kind: 'password' | 'card'; // a card is added and used only while the wallet is on: see wallet.md
-  groupID: string; // a vault_groups row's random ID; rules match it, and show its name
-  isLocked: boolean; // the secret key is wrapped under your passkeys: see locked-entries.md
-  isAssistantOwned: boolean; // true for a sign_up; you set it on vault.add
-  origins: string[]; // exact origins, no wildcards; a card has none; kept after a forget
-  placeID: string | null; // the trusted place of the first origin's site; a card has none
-  username: string | null; // kept after a forget
-  secretKeyID: string; // the key store entry of the secret, sealed under the entry's secret key: a
-  //   password, or a card's number, expiry and code
-  version: number; // rises on every change to the secret, the group or the lock
-  state: 'pending' | 'ready' | 'forgotten'; // a card starts ready
-  // a card's fingerprint, frameOrigins, currency and budget: see the wallet design
-}
-
-// contract lib: your calls, from a signed-in client's full session. Every vault call that writes
-// takes a passkey check of a new challenge kind, vault_write, which the 10-minute passkey window
-// covers. Its binding is the SHA-256 of the request's canonical JSON with each secret field
-// replaced by an HMAC under a server key, so passkey.used never holds an unkeyed hash of a secret.
-// The calls that carry a prf (vault.lock, vault.unlock, vault.addLockPasskey, vault.reveal, and
-// vault.update of a locked entry's secret) take the locked_answer check of locked-entries.md
-// instead, which always asks for a fresh tap. vault.reveal of an unlocked entry takes it too, with
-// no prf. Card calls refuse FEATURE_OFF while the wallet is off.
-vault.add({
-  kind: 'password',
-  label: 'forum',
-  origins: ['https://forum.example.org'],
-  username,
-  secret: { password },
-  group: 'household',
-  isAssistantOwned: false, // an account you share; the assistant never rotates or resets it
-}); // → { account: 'b5n2x8q1rw' }
-vault.update({ account: 'b5n2x8q1rw', group: 'nix', secret }); // either field; a new secret on a
-//   locked entry also takes prf, as locked-entries.md says
-vault.lock({ account: 'b5n2x8q1rw', prf }); // and vault.unlock: see locked-entries.md
-vault.forget({ account: 'b5n2x8q1rw' }); // through the erasure runner; the row stays as 'forgotten'
-vault.list({}); // → every entry with its state, group and isLocked; a forgotten one shows "forgotten";
-//   while the wallet is off, a card entry lists with its kind and label only, and stays stored
-vault.reveal({ account: 'a7q2m9x4kd', prf }); // → { password }; prf only for a locked entry; writes
-//   vault.revealed, with no secret
-
-vault.groups.list({}); // → { groups: [{ name: 'nix', isDefault: true, entries: 4 }, { name: 'household', … }] }
-vault.groups.add({ name: 'household' });
-vault.groups.remove({ name: 'household' }); // GROUP_NOT_EMPTY while an entry sits in it;
-//   GROUP_IS_DEFAULT for the default group
-vault.groups.setDefault({ name: 'nix' }); // the group a sign_up with no group lands in
-// a deployment starts with one group, the config's default_group, as its default
+// vault module: what the sign-in adds to the built vault
+// records: vault.entry_ready and vault.origin_added, beside the built vault.* records
+// VaultEntry gains placeID: string | null, the trusted place of the first origin's site (a card
+//   has none), and state 'pending' | 'ready' | 'forgotten', which the built vault holds as 'ready'
+//   or 'forgotten' only. isLocked and the prf calls are in locked-entries.md.
 ```
 
-The vault is a backend of the credential store. It adds `fill(binding, frame)`, which the sign-in
-broker calls, and `reveal(binding, device)`, which `vault.reveal` calls. Each checks the store's
-removal counter before it reads a secret, and again when it hands the secret off, under the lock it
-shares with removal, as the built credential store does. So a credential removed mid-call fills
-nothing. A removed secret shows as `[secret removed]`.
+The vault is a backend of the credential store, and its `reveal` is built. The sign-in broker calls
+its `fill(binding, hand)`, which makes the same removal-counter checks as `reveal` and refuses with
+`CredentialRemovedError` for a forgotten entry.
 
 ### The fill frame
 
@@ -312,7 +251,6 @@ Secrets:
   [the computer](../../architecture/connectors/computer.md)), so no command the assistant runs reads
   the page's memory or its profile.
 - The desktop stream that you watch shows a filled page as it is. Only a signed-in client watches.
-- `vault.reveal` asks for a fresh passkey tap, and only a signed-in client's full session calls it.
 
 Filling:
 
@@ -344,13 +282,10 @@ Entry state:
 - After `pending_notice_after` with no sign-in, a pending entry raises a push notice that counts it
   with the other items that wait, and its link opens the proposals page. Keep or forget the entry on
   the vault screen. nixie never forgets a filled entry on its own.
-- Forget is the one verb for an entry. A forget of an entry, or of its `vault.entry_added` or
-  `vault.secret_changed` record, runs through the erasure runner as one `vault_entry` kind, with the
-  capture cause `{ entryID }`. It destroys the entry's keys, its sealed values and their wrappers,
-  clears the site's cookies and storage in the browser profile, and makes a backup due. The group
-  records name no entry, and a forget never targets them.
-- `vault_entry` is declared in `ErasableRecordKinds`, the server record-kind map and one descriptor
-  list, and so is `account.fill_failed` with its erasable fields.
+- A forget of an entry also clears the site's cookies and storage in the browser profile and makes a
+  backup due, which the built erasure of the entry does not yet do.
+- `account.fill_failed` is declared in `ErasableRecordKinds`, the server record-kind map and one
+  descriptor list, with its erasable fields.
 - An entry holds one password. A `rotate` that returns `changed` makes the new password the secret,
   and one that returns `filled` keeps the old one.
 - A `sign_in` that returns `filled` on an entry with `isAssistantOwned` tells the assistant in its
@@ -366,15 +301,8 @@ Entry state:
 
 Groups:
 
-- Every entry sits in exactly one group. A group name is 1 to 32 lowercase letters, digits and
-  hyphens, unique among live groups.
-- A rule names groups and stores their IDs, so a group removed and added again under the same name
-  matches no rule that named the old one. The rule editor shows each ID by its group's name.
-- A rule that names `vaultGroups` matches only a call whose entry sits in one of them. `sign_up`
-  matches on the group it names, or the default group, which its prepare hook resolves before the
-  decision. `wallet.pay` matches on the card's group.
-- Removing `vaultGroups` from an allow or a lift widens the rule, so the widening check asks for it.
-- The default group can't be removed.
+- `sign_up` matches a `vaultGroups` rule on the group it names, or the default group, which its
+  prepare hook resolves before the decision. `wallet.pay` matches on the card's group.
 - An approval records the entry's version. An attempt whose entry's version changed since, or whose
   entry is forgotten, refuses with `ENTRY_CHANGED` before it fills, so the assistant asks again.
   Policy runs again before each attempt, and a deny wins.
@@ -400,9 +328,6 @@ Debugging a fill:
 - **The server fills over the guest's private channel.** A swap of a placeholder on the wire would
   keep the secret out of the guest, and it breaks on a page that hashes the password in script and
   on a payment form in a frame from another origin.
-- **The vault lives in nixie.** Its entries are sealed under keys in nixie's key store, so a forget
-  destroys a secret for good, and a deployment needs no outside password manager. You see each
-  secret through `vault.reveal`.
 - **The assistant adds an origin only with your answer.** A wrong origin hands a password to another
   site, so `add_origin` asks, and no starter rule allows it.
 - **The tool reads the origin, and the guest checks it again.** A model that names the origin can be
@@ -415,9 +340,6 @@ Debugging a fill:
 - **The assistant can reset its own passwords.** Its mailbox is the way back in to every account it
   signed up for, so it resets those alone, and asks you about any other account. The vault keeps
   secrets out of the model's context; it can't stop the assistant from using its own mail.
-- **Groups sit in the vault, and rules match them.** Several vaults with rules of their own would
-  put access rules in two places, the vault and the policy. One vault with groups keeps every rule
-  in the policy.
 - **An entry holds one password, and a reset recovers a wrong one.** A page can make a rotate look
   like it worked when the site kept the old password. A mail reset fixes that with no step of yours,
   where keeping both passwords would ask you to pick one after every rotate.
@@ -426,7 +348,6 @@ Debugging a fill:
 
 - How the guest finds the fields and gives each a role, within the rules above.
 - How the broker makes a password, within the rules it gets.
-- Where the vault's screen sits in the web client.
 - The tools' descriptions and the refusal wording.
 
 ## Out of scope
