@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { createTestClient, makeHasTool, startE2ENixie } from '@heynixie/server/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { readModelRequest } from '../src/test-utils/read-model-request';
 
 async function setupTest() {
   const phrase = 'orchard-gate-plum-41';
@@ -102,10 +103,14 @@ test('it signs in to the page, and the password reaches no model request, record
     (record) => record.kind === 'action.outcome' && record.payload['tool'] === 'account.sign_in',
   );
 
-  await waitFor(() => {
-    const echoes = ctx.nixie.model.requests.map((request) => JSON.stringify(request.body));
+  const signIn = await waitFor(() => {
+    const results = ctx.nixie.model.requests
+      .map((request) => readModelRequest(request.body).readSettledResult('account.sign_in'))
+      .filter((result) => result !== null);
 
-    expect(echoes.some((text) => text.includes('Your password is ••••••••'))).toBeTrue();
+    expect(results).not.toHaveLength(0);
+
+    return results.at(-1);
   });
 
   const requests = ctx.nixie.model.requests.map((request) => JSON.stringify(request.body));
@@ -128,17 +133,22 @@ test('it signs in to the page, and the password reaches no model request, record
     .filter(([, text]) => text.includes(ctx.phrase))
     .map(([name]) => name);
 
-  // the model's result is JSON inside the JSON of its request, so each quote carries backslashes
-  const isSignedIn = requests.some((text) => /status\\*":\\*"signed_in\\*"/u.test(text));
-
   expect({
     status: outcome.payload['status'],
-    isSignedIn,
+    signIn,
     taken: ctx.taken,
     holders,
   }).toStrictEqual({
     status: 'done',
-    isSignedIn: true,
+    signIn: {
+      status: 'signed_in',
+      tab: 't1',
+      url: `${ctx.siteURL}account`,
+      fields: ['email', 'password'],
+      part: 1,
+      parts: 1,
+      text: 'Your account\n\nSigned in. Your password is ••••••••.',
+    },
     taken: [ctx.username],
     holders: [],
   });
